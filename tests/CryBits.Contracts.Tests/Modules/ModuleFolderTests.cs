@@ -1,7 +1,6 @@
 using System.Reflection;
 using CryBits.Contracts.Modules;
 using Mining.Shared;
-using Xunit;
 
 namespace CryBits.Contracts.Tests.Modules;
 
@@ -15,14 +14,20 @@ public interface IBrokenPart;
 
 public sealed class BrokenPart : IBrokenPart
 {
-    public BrokenPart() => throw new InvalidOperationException("boom");
+    public BrokenPart()
+    {
+        throw new InvalidOperationException("boom");
+    }
 }
 
 public interface IStaticBrokenPart;
 
 public sealed class StaticBrokenPart : IStaticBrokenPart
 {
-    static StaticBrokenPart() => throw new InvalidOperationException("static boom");
+    static StaticBrokenPart()
+    {
+        throw new InvalidOperationException("static boom");
+    }
 }
 
 public sealed class ModuleFolderTests : IDisposable
@@ -55,7 +60,8 @@ public sealed class ModuleFolderTests : IDisposable
 
         Assert.Equal(
             [AssemblyName.GetAssemblyName(first).Name, AssemblyName.GetAssemblyName(second).Name],
-            loaded.Select(a => a.GetName().Name));
+            loaded.Select(a => a.GetName().Name)
+        );
     }
 
     [Fact]
@@ -63,7 +69,8 @@ public sealed class ModuleFolderTests : IDisposable
     {
         File.Copy(
             Path.Combine(Path.GetDirectoryName(typeof(MiningShared).Assembly.Location)!, "Mining.Shared.dll"),
-            Path.Combine(Modules().FullName, "Mining.Shared.dll"));
+            Path.Combine(Modules().FullName, "Mining.Shared.dll")
+        );
 
         var withoutSkip = ModuleFolder.Load(_folder.FullName);
         var withSkip = ModuleFolder.Load(_folder.FullName, "CryBits.Contracts");
@@ -77,7 +84,8 @@ public sealed class ModuleFolderTests : IDisposable
     {
         File.Copy(
             Path.Combine(Path.GetDirectoryName(typeof(MiningShared).Assembly.Location)!, "Mining.Shared.dll"),
-            Path.Combine(Modules().FullName, "Mining.Shared.dll"));
+            Path.Combine(Modules().FullName, "Mining.Shared.dll")
+        );
         var skipped = new List<string>();
 
         var loaded = ModuleFolder.Load(_folder.FullName, skipped.Add, "CryBits.Contracts");
@@ -107,7 +115,8 @@ public sealed class ModuleFolderTests : IDisposable
         var modules = Modules();
         File.Copy(
             Path.Combine(Path.GetDirectoryName(typeof(MiningShared).Assembly.Location)!, "Mining.Shared.dll"),
-            Path.Combine(modules.FullName, "Mining.Shared.dll"));
+            Path.Combine(modules.FullName, "Mining.Shared.dll")
+        );
         File.SetUnixFileMode(modules.FullName, UnixFileMode.None);
         try
         {
@@ -119,7 +128,8 @@ public sealed class ModuleFolderTests : IDisposable
         {
             File.SetUnixFileMode(
                 modules.FullName,
-                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            );
         }
     }
 
@@ -144,8 +154,9 @@ public sealed class ModuleFolderTests : IDisposable
     [Fact]
     public void Create_names_the_module_and_type_when_a_constructor_fails()
     {
-        var error = Assert.Throws<ModuleException>(
-            () => ModuleFolder.Create<IBrokenPart>([typeof(BrokenPart).Assembly]).ToList());
+        var error = Assert.Throws<ModuleException>(() =>
+            ModuleFolder.Create<IBrokenPart>([typeof(BrokenPart).Assembly]).ToList()
+        );
 
         Assert.Contains("BrokenPart", error.Message, StringComparison.Ordinal);
         Assert.Contains("boom", error.Message, StringComparison.Ordinal);
@@ -155,8 +166,9 @@ public sealed class ModuleFolderTests : IDisposable
     [Fact]
     public void Create_names_the_module_and_type_when_a_static_constructor_fails()
     {
-        var error = Assert.Throws<ModuleException>(
-            () => ModuleFolder.Create<IStaticBrokenPart>([typeof(StaticBrokenPart).Assembly]).ToList());
+        var error = Assert.Throws<ModuleException>(() =>
+            ModuleFolder.Create<IStaticBrokenPart>([typeof(StaticBrokenPart).Assembly]).ToList()
+        );
 
         Assert.Contains("StaticBrokenPart", error.Message, StringComparison.Ordinal);
         Assert.Contains("static boom", error.Message, StringComparison.Ordinal);

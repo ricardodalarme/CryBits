@@ -1,6 +1,6 @@
+using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
-using CryBits.Client.Events;
 using CryBits.Core.Ids;
 
 namespace CryBits.Client.Combat;
@@ -28,9 +28,10 @@ public sealed class CombatState(ScreenContext context) : ScreenPart(context)
     public void Record(EntityKey other)
     {
         var rules = Context.Content.Rules.FairPlay;
-        var seconds = Context.World.TryGet(other, out var entity) && entity.Profile is not null
-            ? rules.PlayerCombatSeconds
-            : rules.CombatSeconds;
+        var seconds =
+            Context.World.TryGet(other, out var entity) && entity.Profile is not null
+                ? rules.PlayerCombatSeconds
+                : rules.CombatSeconds;
         if (seconds <= 0)
         {
             return;
@@ -58,7 +59,8 @@ public sealed class CombatState(ScreenContext context) : ScreenPart(context)
         switch (raised)
         {
             // Healing starts no fight and picks no target.
-            case DamageRaised when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Subject == self && raised.Target != self:
+            case DamageRaised
+                when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Subject == self && raised.Target != self:
                 Record(raised.Target);
                 break;
             case DamageRaised when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Target == self:

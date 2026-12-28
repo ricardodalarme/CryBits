@@ -27,7 +27,8 @@ public readonly record struct TickResult(
     int ZonesFaulted,
     int SavesEnqueued,
     int SavesRejected,
-    ulong StateHash)
+    ulong StateHash
+)
 {
     /// <summary>
     /// Whether a completed tick could not mark a zone's replication baseline.
@@ -92,8 +93,7 @@ public readonly record struct TickResult(
     public bool FanOutFaulted { get; init; }
 
     /// <summary>Returns <see langword="true"/> when the tick surfaced a fault.</summary>
-    public bool IsFaulted =>
-        ZonesFaulted != 0 || BaselineFaulted || ReplicationFaulted || FanOutFaulted;
+    public bool IsFaulted => ZonesFaulted != 0 || BaselineFaulted || ReplicationFaulted || FanOutFaulted;
 }
 
 /// <summary>

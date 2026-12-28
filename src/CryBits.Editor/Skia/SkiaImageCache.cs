@@ -18,7 +18,6 @@ public sealed class SkiaImageCache : ISkiaImageCache
     private readonly Dictionary<AssetId, ISkiaImageHandle> _images = [];
 
     private ISkiaImageHandle? _white;
-    private ContentRevision _revision = ContentRevision.Empty;
     private bool _disposed;
 
     /// <summary>Creates a cache over an image source and an image factory.</summary>
@@ -37,7 +36,7 @@ public sealed class SkiaImageCache : ISkiaImageCache
     }
 
     /// <inheritdoc />
-    public ContentRevision Revision => _revision;
+    public ContentRevision Revision { get; private set; } = ContentRevision.Empty;
 
     /// <summary>The number of uploaded asset images, excluding the white identity image.</summary>
     public int Count => _images.Count;
@@ -47,17 +46,17 @@ public sealed class SkiaImageCache : ISkiaImageCache
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (_images.TryGetValue(id, out ISkiaImageHandle? cached))
+        if (_images.TryGetValue(id, out var cached))
         {
             return cached;
         }
 
-        if (!_source.TryGet(id, out AssetImage? image))
+        if (!_source.TryGet(id, out var image))
         {
             return null;
         }
 
-        ISkiaImageHandle uploaded = _factory.Create(image);
+        var uploaded = _factory.Create(image);
         _images.Add(id, uploaded);
         return uploaded;
     }
@@ -75,13 +74,13 @@ public sealed class SkiaImageCache : ISkiaImageCache
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (_revision == revision)
+        if (Revision == revision)
         {
             return;
         }
 
         DisposeUploads();
-        _revision = revision;
+        Revision = revision;
     }
 
     /// <inheritdoc />
@@ -98,7 +97,7 @@ public sealed class SkiaImageCache : ISkiaImageCache
 
     private void DisposeUploads()
     {
-        foreach (ISkiaImageHandle image in _images.Values)
+        foreach (var image in _images.Values)
         {
             image.Dispose();
         }

@@ -23,4 +23,5 @@ public readonly record struct EntitySpawnSnapshot(
     WireEntityId Id,
     EntityKey Key,
     EntityKind Kind,
-    ReadOnlyMemory<byte> Components);
+    ReadOnlyMemory<byte> Components
+);

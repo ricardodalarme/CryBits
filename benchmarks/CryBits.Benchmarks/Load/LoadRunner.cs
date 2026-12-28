@@ -47,11 +47,11 @@ internal static class LoadRunner
                 world.QueueMoves();
                 world.ResetCounters();
 
-                long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-                long started = Stopwatch.GetTimestamp();
+                var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+                var started = Stopwatch.GetTimestamp();
                 world.ExecuteTick();
-                long finished = Stopwatch.GetTimestamp();
-                long allocatedAfter = GC.GetAllocatedBytesForCurrentThread();
+                var finished = Stopwatch.GetTimestamp();
+                var allocatedAfter = GC.GetAllocatedBytesForCurrentThread();
 
                 measuredTimes[sample] = (finished - started) * 1000.0 / Stopwatch.Frequency;
                 totalAllocated += allocatedAfter - allocatedBefore;
@@ -83,7 +83,8 @@ internal static class LoadRunner
                 (double)totalSnapshotBytes / players / measured,
                 (double)totalSnapshots / players / measured,
                 flushWatch.Elapsed.TotalMilliseconds,
-                world.SavesSubmitted);
+                world.SavesSubmitted
+            );
         }
     }
 

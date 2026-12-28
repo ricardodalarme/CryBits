@@ -1,5 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Client.Game;
-using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -9,7 +9,6 @@ using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Text;
 using CryBits.Rendering.Views;
 using Microsoft.Xna.Framework.Graphics;
-using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Client.World;
 
@@ -20,26 +19,28 @@ internal sealed partial class WorldView
 
     private static (FontAtlas Font, AssetImage Page) LoadFont(GraphicsDevice device, Interface.InterfaceFiles files)
     {
-        string file = files.Paths()
+        var file = files
+            .Paths()
             .FirstOrDefault(static path =>
                 path.StartsWith("FontCache/", StringComparison.OrdinalIgnoreCase)
                 && Path.GetFileName(path).StartsWith("Font14", StringComparison.OrdinalIgnoreCase)
-                && path.EndsWith("_Bold.fnt", StringComparison.OrdinalIgnoreCase))
+                && path.EndsWith("_Bold.fnt", StringComparison.OrdinalIgnoreCase)
+            )
             ?? throw new InvalidDataException("The interface needs a bold 14 point font in its FontCache folder.");
-        if (!files.TryRead(file, out byte[] fnt))
+        if (!files.TryRead(file, out var fnt))
         {
             throw new InvalidDataException($"The interface font '{file}' could not be read.");
         }
 
         var (atlas, page) = BitmapFont.Parse(System.Text.Encoding.UTF8.GetString(fnt), FontPage);
-        string pagePath = "FontCache/" + page;
-        if (!files.TryRead(pagePath, out byte[] png))
+        var pagePath = "FontCache/" + page;
+        if (!files.TryRead(pagePath, out var png))
         {
             throw new InvalidDataException($"The interface font page '{pagePath}' is missing.");
         }
 
         using var stream = new MemoryStream(png, writable: false);
-        using Texture2D texture = Texture2D.FromStream(device, stream);
+        using var texture = Texture2D.FromStream(device, stream);
         var pixels = new byte[texture.Width * texture.Height * 4];
         texture.GetData(pixels);
         return (atlas, new AssetImage(texture.Width, texture.Height, AssetImageFormat.Rgba8888, pixels));
@@ -49,16 +50,17 @@ internal sealed partial class WorldView
     {
         var ui = Display.InterfaceScale(width, height);
         var subjects = new List<LabelSubject>();
-        foreach (ReplicaEntity entity in _replica.Entities)
+        foreach (var entity in _replica.Entities)
         {
-            WorldPosition at = Placement(entity);
+            var at = Placement(entity);
             var screen = camera.WorldToScreenPixel(at);
 
             // Sprites hang from their pivot; items without one are centred icons.
-            var above = entity.Appearance.HasSprite && _content.Assets.TryGet(entity.Appearance.Sprite, out var sprite)
-                ? sprite.PivotY
-                : 12;
-            var top = (screen.Y - (camera.PixelsFor(above * WorldUnits.PerTile / _content.Rules.TileSize))) / ui;
+            var above =
+                entity.Appearance.HasSprite && _content.Assets.TryGet(entity.Appearance.Sprite, out var sprite)
+                    ? sprite.PivotY
+                    : 12;
+            var top = (screen.Y - camera.PixelsFor(above * WorldUnits.PerTile / _content.Rules.TileSize)) / ui;
             // The camera stops at the map's edge, so a character in the top row keeps its name on screen.
             if (screen.Y >= 0)
             {
@@ -99,7 +101,10 @@ internal sealed partial class WorldView
                 profile.DisplayName,
                 color,
                 health < 1 && !dead ? health : null,
-                style.Title.Length > 0 ? Shortened(Localized(new CryBits.Content.Localization.LocalizationKey(style.Title))) : string.Empty);
+                style.Title.Length > 0
+                    ? Shortened(Localized(new CryBits.Content.Localization.LocalizationKey(style.Title)))
+                    : string.Empty
+            );
         }
 
         if (entity.Npc is { } npc && _content.Definitions.Npcs.TryGet(npc, out var definition))
@@ -118,7 +123,8 @@ internal sealed partial class WorldView
                 friendly ? new Rgba(255, 225, 120, 255) : new Rgba(255, 140, 130, 255),
                 friendly && health >= 1 ? null : health,
                 definition.Title is { } title ? Localized(title) : string.Empty,
-                QuestMark?.Invoke(npc) ?? string.Empty);
+                QuestMark?.Invoke(npc) ?? string.Empty
+            );
         }
 
         return entity.GroundItem is { } ground && _content.Definitions.Items.TryGet(ground.Item, out var item)
@@ -128,7 +134,9 @@ internal sealed partial class WorldView
 
     // A title longer than the check allows must not cover the screen.
     private static string Shortened(string title) =>
-        title.Length <= TitleCommand.MaxLength ? title : string.Concat(title.AsSpan(0, TitleCommand.MaxLength - 3), "...");
+        title.Length <= TitleCommand.MaxLength
+            ? title
+            : string.Concat(title.AsSpan(0, TitleCommand.MaxLength - 3), "...");
 
     private string Localized(CryBits.Content.Localization.LocalizationKey key) =>
         _content.Localization.TryGet(key, out var text) ? text : key.Value;

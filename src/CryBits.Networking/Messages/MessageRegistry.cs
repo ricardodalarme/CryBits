@@ -59,7 +59,7 @@ public static class MessageRegistry
 
     /// <summary>Every message, in number order.</summary>
     public static ImmutableArray<(ushort Id, string Name, Type Type)> Messages { get; } =
-        [.. Entries.Values.OrderBy(e => e.Id).Select(e => (e.Id, e.Name, e.Type))];
+    [.. Entries.Values.OrderBy(e => e.Id).Select(e => (e.Id, e.Name, e.Type))];
 
     /// <summary>The channel a message belongs on.</summary>
     public static bool TryGetChannel(ushort messageId, out MessageChannel channel)
@@ -88,7 +88,8 @@ public static class MessageRegistry
         ushort messageId,
         ReadOnlySpan<byte> payload,
         out object? message,
-        out ProtocolDecodeError error)
+        out ProtocolDecodeError error
+    )
     {
         message = null;
         error = default;
@@ -102,7 +103,8 @@ public static class MessageRegistry
         {
             error = new ProtocolDecodeError(
                 ProtocolDecodeErrorCode.MalformedPayload,
-                $"Message {entry.Name} is truncated, has trailing bytes or holds an invalid value.");
+                $"Message {entry.Name} is truncated, has trailing bytes or holds an invalid value."
+            );
             return false;
         }
 
@@ -110,48 +112,51 @@ public static class MessageRegistry
     }
 
     private static Entry Define<T>(ushort id, MessageChannel channel)
-        where T : struct, IWireContract<T> => new(
-        id,
-        typeof(T).GetCustomAttribute<MessageAttribute>()!.Name,
-        typeof(T),
-        channel,
-        static (message, output) =>
-        {
-            if (message is not T value)
+        where T : struct, IWireContract<T> =>
+        new(
+            id,
+            typeof(T).GetCustomAttribute<MessageAttribute>()!.Name,
+            typeof(T),
+            channel,
+            static (message, output) =>
             {
-                return false;
-            }
+                if (message is not T value)
+                {
+                    return false;
+                }
 
-            if (value is IBoundedMessage bounded && bounded.Violation() is { } violation)
-            {
-                throw new ProtocolEncodeException(violation);
-            }
+                if (value is IBoundedMessage bounded && bounded.Violation() is { } violation)
+                {
+                    throw new ProtocolEncodeException(violation);
+                }
 
-            try
-            {
-                var writer = new WireWriter(output);
-                T.Write(ref writer, in value);
-            }
-            catch (InvalidOperationException exception)
-            {
-                throw new ProtocolEncodeException(exception.Message, exception);
-            }
+                try
+                {
+                    var writer = new WireWriter(output);
+                    T.Write(ref writer, in value);
+                }
+                catch (InvalidOperationException exception)
+                {
+                    throw new ProtocolEncodeException(exception.Message, exception);
+                }
 
-            return true;
-        },
-        (ReadOnlySpan<byte> payload, out object? message) =>
-        {
-            if (!MessageWireBounds.Validate(id, payload))
+                return true;
+            },
+            (payload, out message) =>
             {
-                message = null;
-                return false;
-            }
+                if (!MessageWireBounds.Validate(id, payload))
+                {
+                    message = null;
+                    return false;
+                }
 
-            var ok = WireContract.TryRead<T>(payload, out var value)
-                && (value is not IBoundedMessage bounded || bounded.Violation() is null);
-            message = ok ? value : null;
-            return ok;
-        });
+                var ok =
+                    WireContract.TryRead<T>(payload, out var value)
+                    && (value is not IBoundedMessage bounded || bounded.Violation() is null);
+                message = ok ? value : null;
+                return ok;
+            }
+        );
 
     private sealed record Entry(ushort Id, string Name, Type Type, MessageChannel Channel, Writer Write, Reader Read);
 }

@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless" />
   </ItemGroup>
@@ -13,7 +12,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../CryBits.Rendering.Tests/Assets/FakeImageSource.cs" Link="Skia/%(Filename)%(Extension)" />
+    <Compile
+      Include="../CryBits.Rendering.Tests/Assets/FakeImageSource.cs"
+      Link="Skia/%(Filename)%(Extension)"
+    />
   </ItemGroup>
-
 </Project>

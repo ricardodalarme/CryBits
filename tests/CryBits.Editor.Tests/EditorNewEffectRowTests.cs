@@ -1,20 +1,19 @@
-using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Session;
+using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Properties;
-using CryBits.Core.Ids;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Services;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
 /// <summary>An effect row a maker has just added is already valid.</summary>
 public sealed class EditorNewEffectRowTests : IDisposable
 {
-    private static readonly ContentId<ItemDefinition> HealthPotion =
-        new(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"));
+    private static readonly ContentId<ItemDefinition> HealthPotion = new(
+        Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d")
+    );
 
     private readonly string _game = StarterGameCopy.Create();
 
@@ -26,7 +25,8 @@ public sealed class EditorNewEffectRowTests : IDisposable
         var folder = EditorProjects.Open(_game);
         using var editing = new ProjectSession(
             folder.Snapshot,
-            new FakeContentStore { BaseSnapshot = folder.Snapshot });
+            new FakeContentStore { BaseSnapshot = folder.Snapshot }
+        );
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(editing);
         module.SelectedKind = ContentType.Of<ItemDefinition>();

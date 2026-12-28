@@ -1,15 +1,15 @@
-using CryBits.Content.Pipeline.Session;
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Contracts.Modules;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline;
+using CryBits.Content.Pipeline.Folders;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Content.Pipeline.Folders;
+using CryBits.Gameplay.Shared.Registration;
 
 namespace CryBits.Editor.Services.Play;
 
@@ -22,7 +22,8 @@ public sealed record PlayBuildRequest(
     string ProjectFolder,
     string SessionFolder,
     MapId? StartMap = null,
-    string? StartMapName = null);
+    string? StartMapName = null
+);
 
 /// <summary>The outcome of compiling a game folder for Play.</summary>
 /// <param name="Success">Whether the game bundle was written.</param>
@@ -61,14 +62,14 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
     private static async Task<PlayBuildResult> BuildAsyncCore(PlayBuildRequest request, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        string gameFolder = Path.Combine(request.SessionFolder, "game");
+        var gameFolder = Path.Combine(request.SessionFolder, "game");
         Directory.CreateDirectory(gameFolder);
-        string authoringRoot = request.ProjectFolder;
+        var authoringRoot = request.ProjectFolder;
 
         if (request.StartMap is { IsEmpty: false } startMap)
         {
-            (bool prepared, string? preparedRoot, string? problem) =
-                await TryPrepareStartMapAsync(request, startMap, ct).ConfigureAwait(false);
+            (var prepared, var preparedRoot, var problem) = await TryPrepareStartMapAsync(request, startMap, ct)
+                .ConfigureAwait(false);
             if (!prepared)
             {
                 return new PlayBuildResult(false, gameFolder, [problem!]);
@@ -90,19 +91,26 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
             return new PlayBuildResult(false, gameFolder, [exception.Message]);
         }
 
-        ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
-            authoringRoot,
-            Path.Combine(authoringRoot, "assets"),
-            ContentRevision.New(),
-            ContentSchemaVersion.Current,
-            Strict: true,
-            Path.Combine(gameFolder, "content.cbz"),
-            effects,
-            ModuleDefinitionTypes: definitionTypes));
+        var result = ContentCompiler.Compile(
+            new ContentCompileRequest(
+                authoringRoot,
+                Path.Combine(authoringRoot, "assets"),
+                ContentRevision.New(),
+                ContentSchemaVersion.Current,
+                Strict: true,
+                Path.Combine(gameFolder, "content.cbz"),
+                effects,
+                ModuleDefinitionTypes: definitionTypes
+            )
+        );
         if (!result.Success)
         {
             string[] problems = [.. result.Diagnostics.Select(Describe)];
-            return new PlayBuildResult(false, gameFolder, problems.Length == 0 ? ["The game did not compile."] : problems);
+            return new PlayBuildResult(
+                false,
+                gameFolder,
+                problems.Length == 0 ? ["The game did not compile."] : problems
+            );
         }
 
         CopyModules(request.ProjectFolder, gameFolder);
@@ -112,36 +120,44 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
     private static async Task<(bool Prepared, string? Root, string? Problem)> TryPrepareStartMapAsync(
         PlayBuildRequest request,
         MapId startMap,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        string preparedRoot = Path.Combine(request.SessionFolder, "authoring");
+        var preparedRoot = Path.Combine(request.SessionFolder, "authoring");
         try
         {
             CopyDirectory(request.ProjectFolder, preparedRoot);
-            ProjectFolder folder = EditorProjects.Open(preparedRoot, ModuleFolder.LoadEffects(request.ProjectFolder, new RpgShared()));
-            if (!folder.Snapshot.Maps.TryGet(startMap, out MapContent? map))
+            var folder = EditorProjects.Open(
+                preparedRoot,
+                ModuleFolder.LoadEffects(request.ProjectFolder, new RpgShared())
+            );
+            if (!folder.Snapshot.Maps.TryGet(startMap, out var map))
             {
-                string missing = FormattableString.Invariant(
-                    $"The map '{request.StartMapName ?? startMap.Value.ToString("D")}' is not in the saved project.");
+                var missing = FormattableString.Invariant(
+                    $"The map '{request.StartMapName ?? startMap.Value.ToString("D")}' is not in the saved project."
+                );
                 return (false, null, missing);
             }
 
             var store = new ProjectFolderStore(folder);
             using var session = new ProjectSession(folder.Snapshot, store, folder.Effects);
-            (TilePosition position, Direction facing) = ChooseStart(map);
-            foreach (ClassDefinition definition in folder.Snapshot.Definitions.Classes.All)
+            (var position, var facing) = ChooseStart(map);
+            foreach (var definition in folder.Snapshot.Definitions.Classes.All)
             {
-                session.Apply(new UpdateDefinitionEdit<ClassDefinition>(
-                    definition.Id,
-                    definition with
-                    {
-                        StartMap = startMap,
-                        StartPosition = position,
-                        StartDirection = facing,
-                    }));
+                session.Apply(
+                    new UpdateDefinitionEdit<ClassDefinition>(
+                        definition.Id,
+                        definition with
+                        {
+                            StartMap = startMap,
+                            StartPosition = position,
+                            StartDirection = facing,
+                        }
+                    )
+                );
             }
 
-            SaveResult saved = await session.SaveAsync(ct).ConfigureAwait(false);
+            var saved = await session.SaveAsync(ct).ConfigureAwait(false);
             if (saved.Outcome is not (SaveOutcome.Saved or SaveOutcome.NothingToSave))
             {
                 return (false, null, saved.Message);
@@ -149,11 +165,14 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
 
             return (true, preparedRoot, null);
         }
-        catch (Exception exception) when (exception is ProjectFolderException
-            or IOException
-            or UnauthorizedAccessException
-            or ArgumentException
-            or ModuleException)
+        catch (Exception exception)
+            when (exception
+                    is ProjectFolderException
+                        or IOException
+                        or UnauthorizedAccessException
+                        or ArgumentException
+                        or ModuleException
+            )
         {
             return (false, null, exception.Message);
         }
@@ -177,7 +196,7 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
 
     private static (TilePosition Position, Direction Facing) ChooseStart(MapContent map)
     {
-        foreach (SpawnPoint spawn in map.Definition.Spawns)
+        foreach (var spawn in map.Definition.Spawns)
         {
             if (spawn.Kind == SpawnKind.Player)
             {
@@ -185,15 +204,13 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
             }
         }
 
-        TileRect bounds = map.Definition.Bounds;
+        var bounds = map.Definition.Bounds;
         if (bounds.IsEmpty)
         {
             return (TilePosition.Zero, Direction.Down);
         }
 
-        var preferred = new TilePosition(
-            bounds.X + (bounds.Width / 2),
-            bounds.Y + (bounds.Height / 2));
+        var preferred = new TilePosition(bounds.X + (bounds.Width / 2), bounds.Y + (bounds.Height / 2));
         var radius = Math.Max(bounds.Width, bounds.Height);
         for (var distance = 0; distance <= radius; distance++)
         {
@@ -202,9 +219,11 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
                 for (var x = preferred.X - distance; x <= preferred.X + distance; x++)
                 {
                     var candidate = new TilePosition(x, y);
-                    if (Math.Max(Math.Abs(x - preferred.X), Math.Abs(y - preferred.Y)) == distance
+                    if (
+                        Math.Max(Math.Abs(x - preferred.X), Math.Abs(y - preferred.Y)) == distance
                         && bounds.Contains(candidate)
-                        && !IsBlocked(map, candidate))
+                        && !IsBlocked(map, candidate)
+                    )
                     {
                         return (candidate, Direction.Down);
                     }
@@ -217,20 +236,19 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
 
     private static bool IsBlocked(MapContent map, TilePosition position)
     {
-        if (!map.TryGetChunk(ChunkCoord.FromTile(position), out MapChunk? chunk))
+        if (!map.TryGetChunk(ChunkCoord.FromTile(position), out var chunk))
         {
             return false;
         }
 
-        int localX = TileGeometry.LocalX(position);
-        int localY = TileGeometry.LocalY(position);
+        var localX = TileGeometry.LocalX(position);
+        var localY = TileGeometry.LocalY(position);
         if (chunk.Collision.IsBlocked(localX, localY))
         {
             return true;
         }
 
-        return chunk.TryGetAttribute(TileGeometry.LocalIndex(localX, localY), out TileAttribute? attribute)
-            && attribute.Blocked;
+        return chunk.TryGetAttribute(TileGeometry.LocalIndex(localX, localY), out var attribute) && attribute.Blocked;
     }
 
     private static string Describe(Diagnostic diagnostic) =>
@@ -241,12 +259,12 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
     private static void CopyDirectory(string source, string target)
     {
         Directory.CreateDirectory(target);
-        foreach (string directory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
+        foreach (var directory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
         {
             Directory.CreateDirectory(Path.Combine(target, Path.GetRelativePath(source, directory)));
         }
 
-        foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
         {
             // A running single-player server holds its lock file open.
             if (!file.EndsWith(".server-lock", StringComparison.OrdinalIgnoreCase))

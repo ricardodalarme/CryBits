@@ -19,7 +19,15 @@ public sealed class VisualEffectFieldTests
     {
         Id = default,
         Name = default,
-        Particles = [new VisualEffectParticles { Count = 12, LifeMs = 500, ColorEnd = new LookTint(255, 0, 0, 40) }],
+        Particles =
+        [
+            new VisualEffectParticles
+            {
+                Count = 12,
+                LifeMs = 500,
+                ColorEnd = new LookTint(255, 0, 0, 40),
+            },
+        ],
     };
 
     [Fact]
@@ -43,7 +51,15 @@ public sealed class VisualEffectFieldTests
     {
         var stream = Burst with
         {
-            Particles = [new VisualEffectParticles { Count = 10, EmitMs = 1000, LifeMs = 2000 }],
+            Particles =
+            [
+                new VisualEffectParticles
+                {
+                    Count = 10,
+                    EmitMs = 1000,
+                    LifeMs = 2000,
+                },
+            ],
         };
 
         Assert.True(Draw(stream, 1, 100).Count < Draw(stream, 1, 900).Count);
@@ -114,11 +130,30 @@ public sealed class VisualEffectFieldTests
     public void Pieces_that_stay_behind_trail_a_flying_effect()
     {
         var builder = new DrawListBuilder();
-        var smoke = Burst with { Particles = [new VisualEffectParticles { Count = 8, EmitMs = 400, Speed = 0, LifeMs = 400 }] };
+        var smoke = Burst with
+        {
+            Particles =
+            [
+                new VisualEffectParticles
+                {
+                    Count = 8,
+                    EmitMs = 400,
+                    Speed = 0,
+                    LifeMs = 400,
+                },
+            ],
+        };
 
         VisualEffectField.Add(
-            builder, smoke, 1, 1000, Anchors, Anchors, 64,
-            repeat: new VisualRepeat(double.PositiveInfinity, DriftX: 4));
+            builder,
+            smoke,
+            1,
+            1000,
+            Anchors,
+            Anchors,
+            64,
+            repeat: new VisualRepeat(double.PositiveInfinity, DriftX: 4)
+        );
 
         var xs = Quads(builder).Select(static quad => quad.Destination.X).ToArray();
         Assert.True(xs.Max() <= Anchors.Center.X);
@@ -130,7 +165,19 @@ public sealed class VisualEffectFieldTests
     {
         var stage = new VisualStage();
         var key = new VisualHoldKey(EntityKey.Empty, Guid.Empty);
-        var smoke = Burst with { Particles = [new VisualEffectParticles { Count = 8, EmitMs = 400, Speed = 0, LifeMs = 200 }] };
+        var smoke = Burst with
+        {
+            Particles =
+            [
+                new VisualEffectParticles
+                {
+                    Count = 8,
+                    EmitMs = 400,
+                    Speed = 0,
+                    LifeMs = 200,
+                },
+            ],
+        };
         var far = VisualAnchors.Standing(new WorldPosition(60_000, 10_000), 1000);
 
         Assert.True(stage.Hold(key, smoke, Anchors, driftX: 4));
@@ -227,7 +274,11 @@ public sealed class VisualEffectFieldTests
     [Fact]
     public void Many_effect_lights_are_no_brighter_than_the_brightest_one()
     {
-        var light = new LightSource(1000, 1000, 2000, LightSource.Warm, Flickers: false) { Blends = true, Strength = 0.4f };
+        var light = new LightSource(1000, 1000, 2000, LightSource.Warm, Flickers: false)
+        {
+            Blends = true,
+            Strength = 0.4f,
+        };
 
         Assert.Equal(Night([light]), Night([.. Enumerable.Repeat(light, 20)]));
         Assert.NotEqual(Night([light]), Night([light with { Strength = 1f }]));
@@ -245,7 +296,11 @@ public sealed class VisualEffectFieldTests
     {
         var viewer = new EntityKey(Guid.Parse("e27f0000-0000-4000-8000-000000000010"));
         var stage = new VisualStage { Viewer = viewer };
-        var high = Burst with { Priority = VisualEffectPriority.High, Particles = [Burst.Particles[0] with { Count = 1 }] };
+        var high = Burst with
+        {
+            Priority = VisualEffectPriority.High,
+            Particles = [Burst.Particles[0] with { Count = 1 }],
+        };
         var low = Burst with { Priority = VisualEffectPriority.Low };
         stage.Start(high, 1, EntityKey.Empty, Anchors);
         for (var index = 1; index < VisualStage.Capacity; index++)
@@ -292,7 +347,18 @@ public sealed class VisualEffectFieldTests
     {
         var wild = Burst with
         {
-            Particles = [new VisualEffectParticles { Count = 200, LifeMs = 1000, Speed = 300, Gravity = 500, AreaRadius = 20, OffsetX = 30 }],
+            Particles =
+            [
+                new VisualEffectParticles
+                {
+                    Count = 200,
+                    LifeMs = 1000,
+                    Speed = 300,
+                    Gravity = 500,
+                    AreaRadius = 20,
+                    OffsetX = 30,
+                },
+            ],
         };
         var reach = VisualEffectField.Reach(wild) * 100;
 
@@ -311,16 +377,31 @@ public sealed class VisualEffectFieldTests
     public void Glowing_pictures_of_many_effects_are_drawn_together_and_then_their_particles()
     {
         var sheet = new AssetId(Guid.Parse("e27f0000-0000-4000-8000-0000000000a1"));
-        var assets = new AssetCatalog([new AssetDescriptor(sheet, AssetKind.Texture, ContentHash.From([1]), 96, 16, 0, 0, 0)]);
+        var assets = new AssetCatalog([
+            new AssetDescriptor(sheet, AssetKind.Texture, ContentHash.From([1]), 96, 16, 0, 0, 0),
+        ]);
         var burst = Burst with
         {
-            Pictures = [new VisualEffectPicture { Picture = sheet, Columns = 6, GlowsInDark = true }],
+            Pictures =
+            [
+                new VisualEffectPicture
+                {
+                    Picture = sheet,
+                    Columns = 6,
+                    GlowsInDark = true,
+                },
+            ],
             Particles = [Burst.Particles[0] with { GlowsInDark = true }],
         };
         var stage = new VisualStage();
         for (var index = 0; index < 10; index++)
         {
-            stage.Start(burst, (uint)index, EntityKey.Empty, VisualAnchors.Standing(new WorldPosition(10_000, 10_000 + (index * 1000)), 1000));
+            stage.Start(
+                burst,
+                (uint)index,
+                EntityKey.Empty,
+                VisualAnchors.Standing(new WorldPosition(10_000, 10_000 + (index * 1000)), 1000)
+            );
         }
 
         stage.Advance(0.1, static _ => null);
@@ -336,11 +417,23 @@ public sealed class VisualEffectFieldTests
     public void A_picture_shows_its_frames_in_order_and_then_goes()
     {
         var sheet = new AssetId(Guid.Parse("e27f0000-0000-4000-8000-0000000000a1"));
-        var assets = new AssetCatalog([new AssetDescriptor(sheet, AssetKind.Texture, ContentHash.From([1]), 48, 24, 0, 0, 0)]);
+        var assets = new AssetCatalog([
+            new AssetDescriptor(sheet, AssetKind.Texture, ContentHash.From([1]), 48, 24, 0, 0, 0),
+        ]);
         var effect = Burst with
         {
             Particles = [],
-            Pictures = [new VisualEffectPicture { Picture = sheet, Columns = 2, Rows = 1, FrameMs = 100, Additive = true }],
+            Pictures =
+            [
+                new VisualEffectPicture
+                {
+                    Picture = sheet,
+                    Columns = 2,
+                    Rows = 1,
+                    FrameMs = 100,
+                    Additive = true,
+                },
+            ],
         };
         DrawSprite? At(double age)
         {
@@ -361,10 +454,23 @@ public sealed class VisualEffectFieldTests
     {
         var spray = Burst with
         {
-            Particles = [Burst.Particles[0] with { Turns = true, Direction = 0, Spread = 0, Speed = 100, OffsetX = 5, SizeStart = 1 }],
+            Particles =
+            [
+                Burst.Particles[0] with
+                {
+                    Turns = true,
+                    Direction = 0,
+                    Spread = 0,
+                    Speed = 100,
+                    OffsetX = 5,
+                    SizeStart = 1,
+                },
+            ],
         };
-        float Side(Direction facing) => Draw(spray, 3, 300, angle: VisualAnchors.AngleOf(facing))
-            .Cast<DrawQuad>().Average(static quad => quad.Destination.X) - Anchors.Center.X;
+        float Side(Direction facing) =>
+            Draw(spray, 3, 300, angle: VisualAnchors.AngleOf(facing))
+                .Cast<DrawQuad>()
+                .Average(static quad => quad.Destination.X) - Anchors.Center.X;
 
         Assert.True(Side(Direction.Right) > 0);
         Assert.True(Side(Direction.Left) < 0);
@@ -393,7 +499,17 @@ public sealed class VisualEffectFieldTests
         var caster = VisualAnchors.Standing(new WorldPosition(Anchors.Feet.X, Anchors.Feet.Y - 4000), 1000);
         var builder = new DrawListBuilder();
 
-        VisualEffectField.Add(builder, effect, 1, 0, Anchors, Anchors, 100, assets, source: new VisualSource(caster, caster));
+        VisualEffectField.Add(
+            builder,
+            effect,
+            1,
+            0,
+            Anchors,
+            Anchors,
+            100,
+            assets,
+            source: new VisualSource(caster, caster)
+        );
 
         var sprite = Assert.Single(builder.Build().Commands.OfType<DrawSprite>());
         Assert.Equal(90, sprite.Rotation);
@@ -406,7 +522,16 @@ public sealed class VisualEffectFieldTests
     {
         var chain = Burst with
         {
-            Particles = [Burst.Particles[0] with { Anchor = VisualEffectAnchor.Beam, Count = 100, Speed = 0, SizeStart = 1 }],
+            Particles =
+            [
+                Burst.Particles[0] with
+                {
+                    Anchor = VisualEffectAnchor.Beam,
+                    Count = 100,
+                    Speed = 0,
+                    SizeStart = 1,
+                },
+            ],
         };
         var caster = VisualAnchors.Standing(new WorldPosition(Anchors.Feet.X - 6000, Anchors.Feet.Y), 1000);
         var builder = new DrawListBuilder();
@@ -438,7 +563,9 @@ public sealed class VisualEffectFieldTests
     private static (VisualEffectDefinition Effect, AssetCatalog Assets) Sheet(VisualEffectPicture picture)
     {
         var sheet = new AssetId(Guid.Parse("e27f0000-0000-4000-8000-0000000000a1"));
-        var assets = new AssetCatalog([new AssetDescriptor(sheet, AssetKind.Texture, ContentHash.From([1]), 16, 16, 0, 0, 0)]);
+        var assets = new AssetCatalog([
+            new AssetDescriptor(sheet, AssetKind.Texture, ContentHash.From([1]), 16, 16, 0, 0, 0),
+        ]);
         return (Burst with { Particles = [], Pictures = [picture with { Picture = sheet }] }, assets);
     }
 
@@ -586,7 +713,12 @@ public sealed class VisualEffectFieldTests
     }
 
     private static List<DrawCommand> Draw(
-        VisualEffectDefinition effect, uint seed, double age, VisualAnchors? now = null, int angle = 0)
+        VisualEffectDefinition effect,
+        uint seed,
+        double age,
+        VisualAnchors? now = null,
+        int angle = 0
+    )
     {
         var builder = new DrawListBuilder();
         VisualEffectField.Add(builder, effect, seed, age, Anchors with { Angle = angle }, now ?? Anchors, 100);

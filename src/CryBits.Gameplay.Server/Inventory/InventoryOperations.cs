@@ -1,7 +1,7 @@
-using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Inventory;
 
 namespace CryBits.Gameplay.Server.Inventory;
 
@@ -10,7 +10,7 @@ namespace CryBits.Gameplay.Server.Inventory;
 /// </summary>
 /// <remarks>
 /// The value is internal scheduling data, not wire data. Callers map it to a stable
-/// <see cref="CryBits.Contracts.Common.CommandRejectionReason"/> before emitting a
+/// <see cref="Contracts.Common.CommandRejectionReason"/> before emitting a
 /// rejection, so the reason a client sees never depends on an internal enum numbering.
 /// </remarks>
 internal enum InventoryFailure
@@ -72,8 +72,7 @@ internal static class InventoryOperations
     /// A stackable definition with a non-positive <see cref="ItemDefinition.MaxStack"/> is treated as a cap
     /// of one instead of producing an unusable slot. Content validation owns the authored limit.
     /// </remarks>
-    internal static int MaxStack(in ItemDefinition item) =>
-        item.Stackable ? Math.Max(1, item.MaxStack) : 1;
+    internal static int MaxStack(in ItemDefinition item) => item.Stackable ? Math.Max(1, item.MaxStack) : 1;
 
     /// <summary>Finds the first unreserved empty slot, in ascending slot order.</summary>
     /// <param name="content">The pinned content, which says how big a bag is.</param>
@@ -85,7 +84,8 @@ internal static class InventoryOperations
         ContentSnapshot content,
         in InventoryState inventory,
         IInventoryReservationQuery? reservations,
-        EntityKey owner)
+        EntityKey owner
+    )
     {
         var slots = inventory.Slots[..content.Rules.Sizes.BagSlots];
 
@@ -118,7 +118,8 @@ internal static class InventoryOperations
         int amount,
         IInventoryReservationQuery? reservations,
         EntityKey owner,
-        out InventoryState updated)
+        out InventoryState updated
+    )
     {
         updated = inventory;
 
@@ -200,7 +201,8 @@ internal static class InventoryOperations
         int amount,
         IInventoryReservationQuery? reservations,
         EntityKey owner,
-        out InventoryState updated)
+        out InventoryState updated
+    )
     {
         updated = inventory;
 
@@ -255,9 +257,7 @@ internal static class InventoryOperations
 
             var taken = Math.Min(stack.Amount, remaining);
             remaining -= taken;
-            slots[index] = taken == stack.Amount
-                ? ItemStack.Empty
-                : new ItemStack(item, stack.Amount - taken);
+            slots[index] = taken == stack.Amount ? ItemStack.Empty : new ItemStack(item, stack.Amount - taken);
         }
 
         updated = Commit(inventory, slots);
@@ -276,7 +276,8 @@ internal static class InventoryOperations
         int slot,
         int amount,
         bool reserved,
-        out InventoryState updated)
+        out InventoryState updated
+    )
     {
         updated = inventory;
 
@@ -306,9 +307,8 @@ internal static class InventoryOperations
             return InventoryFailure.NotEnoughItems;
         }
 
-        updated = stack.Amount == amount
-            ? inventory.ClearSlot(slot)
-            : inventory.WithAmount(slot, stack.Amount - amount);
+        updated =
+            stack.Amount == amount ? inventory.ClearSlot(slot) : inventory.WithAmount(slot, stack.Amount - amount);
         return InventoryFailure.None;
     }
 

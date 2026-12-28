@@ -1,11 +1,10 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Chat;
-using CryBits.Contracts.Common;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Gameplay.Shared.Events;
-using CryBits.Core.Collections;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Events;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Events;
@@ -69,10 +68,12 @@ public sealed partial class EventTriggerTests
     {
         var daily = Typed("daily", cooldown: 2);
         var first = daily.Pages[0];
-        var game = new Game(daily with
-        {
-            Pages = [first, first with { Conditions = [new VariableCondition("done", Value: 1)], Commands = [] }],
-        });
+        var game = new Game(
+            daily with
+            {
+                Pages = [first, first with { Conditions = [new VariableCondition("done", Value: 1)], Commands = [] }],
+            }
+        );
         var player = game.Join(1);
 
         game.Type(player, "/daily");
@@ -91,10 +92,12 @@ public sealed partial class EventTriggerTests
     {
         var buy = Typed("buy", cooldown: 60);
         var pay = new EffectsCommand([new TakeItemEffect(ContentId<ItemDefinition>.New(), 1)]);
-        var game = new Game(buy with
-        {
-            Pages = [buy.Pages[0] with { Commands = [new NoticeCommand(new LocalizationKey("events.buy")), pay] }],
-        });
+        var game = new Game(
+            buy with
+            {
+                Pages = [buy.Pages[0] with { Commands = [new NoticeCommand(new LocalizationKey("events.buy")), pay] }],
+            }
+        );
         var player = game.Join(1);
 
         game.Type(player, "/buy");
@@ -147,9 +150,7 @@ public sealed partial class EventTriggerTests
         game.Set(player, "boss", 1);
         game.Type(player, "/help");
 
-        Assert.Equal(
-            [home.Id, kick.Id],
-            game.World.Events<EventCueEvent>().ToArray().Select(static cue => cue.Event));
+        Assert.Equal([home.Id, kick.Id], game.World.Events<EventCueEvent>().ToArray().Select(static cue => cue.Event));
     }
 
     private static EventDefinition Typed(string name, int cooldown = 0, string? values = null)
@@ -165,7 +166,9 @@ public sealed partial class EventTriggerTests
     {
         public void Type(EntityHandle player, string line)
         {
-            World.AddCommand(new PlayerCommand<SendChat>(player, 7, new SendChat(ChatChannel.Local, line, string.Empty)));
+            World.AddCommand(
+                new PlayerCommand<SendChat>(player, 7, new SendChat(ChatChannel.Local, line, string.Empty))
+            );
             World.RunPhase(SystemPhase.Simulation, ++_tick);
         }
 
@@ -173,7 +176,13 @@ public sealed partial class EventTriggerTests
         {
             for (var index = 0; index < times; index++)
             {
-                World.AddCommand(new PlayerCommand<SendChat>(player, (uint)index + 1, new SendChat(ChatChannel.Local, line, string.Empty)));
+                World.AddCommand(
+                    new PlayerCommand<SendChat>(
+                        player,
+                        (uint)index + 1,
+                        new SendChat(ChatChannel.Local, line, string.Empty)
+                    )
+                );
             }
 
             World.RunPhase(SystemPhase.Simulation, ++_tick);

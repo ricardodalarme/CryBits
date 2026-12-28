@@ -22,11 +22,11 @@ public sealed class StepTrackerTests
     public void Walking_triggers_one_step_per_stride()
     {
         var steps = new StepTracker();
-        int x = 2048;
+        var x = 2048;
         Assert.False(steps.Advance(Village, x, 2048));
 
-        int triggered = 0;
-        for (int i = 0; i < 30; i++)
+        var triggered = 0;
+        for (var i = 0; i < 30; i++)
         {
             x += 128; // 30 * 128 = 3840 units = 5 strides of 768
             if (steps.Advance(Village, x, 2048))

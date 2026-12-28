@@ -1,10 +1,10 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Hud;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
-using CryBits.Client.Chat;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -20,30 +20,48 @@ public sealed class ScreenBindingTests
     [Fact]
     public void Hud_bindings_show_the_map_name_and_gold()
     {
-        ContentSnapshot content = ClientContentFixture.Snapshot();
+        var content = ClientContentFixture.Snapshot();
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = PlayerKey };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: PlayerKey);
         var runtime = new ClientRuntime(sync);
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         var screens = new ScreenList(session, runtime, world, player, () => content);
 
         Assert.Equal("Village", screens.Get<HudWindow>().MapName());
         Assert.Equal("Village", screens.Bindings.Values["map.name"]());
         Assert.Equal("0 gold", screens.Bindings.Values["player.gold"]());
 
-        byte[] components = SnapshotFactory.Set(
-            (1, SnapshotFactory.Position(2, 2, (2 * WorldUnits.PerTile) + 512, (2 * WorldUnits.PerTile) + 512, Direction.Down)),
+        var components = SnapshotFactory.Set(
+            (
+                1,
+                SnapshotFactory.Position(
+                    2,
+                    2,
+                    (2 * WorldUnits.PerTile) + 512,
+                    (2 * WorldUnits.PerTile) + 512,
+                    Direction.Down
+                )
+            ),
             (2, SnapshotFactory.Movement()),
-            (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
+            (
+                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                SnapshotFactory.Vitals(100, 50, 100, 50)
+            ),
             (3, SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
             (99, [0x01, 0x02]),
-            (5, SnapshotFactory.Inventory([(ClientContentFixture.Gold.Value, 42)])));
-        SnapshotSyncResult result = sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            spawns: [SnapshotFactory.Spawn(7, PlayerKey, CryBits.Contracts.Common.EntityKind.Player, components)],
-            map: ClientContentFixture.Map)));
+            (5, SnapshotFactory.Inventory([(ClientContentFixture.Gold.Value, 42)]))
+        );
+        var result = sync.Apply(
+            SnapshotFactory.Decode(
+                SnapshotFactory.Encode(
+                    1,
+                    keyframe: true,
+                    spawns: [SnapshotFactory.Spawn(7, PlayerKey, Contracts.Common.EntityKind.Player, components)],
+                    map: ClientContentFixture.Map
+                )
+            )
+        );
 
         Assert.True(result.Applied);
         Assert.Equal("42 gold", screens.Bindings.Values["player.gold"]());
@@ -52,13 +70,18 @@ public sealed class ScreenBindingTests
     [Fact]
     public void Chat_lines_are_coloured_tabbed_and_filtered()
     {
-        ContentSnapshot content = ClientContentFixture.Snapshot();
+        var content = ClientContentFixture.Snapshot();
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = PlayerKey };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: PlayerKey);
         var screens = new ScreenList(
-            HostTestKit.Session(HostTestKit.OnlineOptions()), new ClientRuntime(sync), world, player, () => content);
-        ChatLog log = screens.Context.Log;
+            HostTestKit.Session(HostTestKit.OnlineOptions()),
+            new ClientRuntime(sync),
+            world,
+            player,
+            () => content
+        );
+        var log = screens.Context.Log;
         log.Tab = ChatTab.Game;
 
         log.Add(ChatTab.Talk, "Bruna: hello", new LookTint(1, 2, 3, 255), []);
@@ -73,12 +96,12 @@ public sealed class ScreenBindingTests
     [Fact]
     public void Long_chat_log_shows_only_the_newest_lines_that_fit()
     {
-        ContentSnapshot content = ClientContentFixture.Snapshot();
+        var content = ClientContentFixture.Snapshot();
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = PlayerKey };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: PlayerKey);
         var runtime = new ClientRuntime(sync);
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         var screens = new ScreenList(session, runtime, world, player, () => content);
 
         for (var index = 1; index <= 10; index++)
@@ -86,7 +109,7 @@ public sealed class ScreenBindingTests
             screens.Context.Log.Add("line " + index);
         }
 
-        string shown = screens.Bindings.Values["chat.log"]();
+        var shown = screens.Bindings.Values["chat.log"]();
 
         Assert.Equal("line 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10", shown);
     }
@@ -98,7 +121,7 @@ public sealed class ScreenBindingTests
         var player = new ClientUiLocalPlayer();
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
         var runtime = new ClientRuntime(sync);
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         var screens = new ScreenList(session, runtime, world, player, () => ContentSnapshot.Empty);
 
         Assert.Equal(string.Empty, screens.Bindings.Values["map.name"]());

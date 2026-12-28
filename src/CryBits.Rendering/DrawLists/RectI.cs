@@ -34,10 +34,10 @@ public readonly record struct RectI(int X, int Y, int Width, int Height)
     /// <returns>The overlap, or <see cref="Empty"/> when the rectangles do not intersect.</returns>
     public RectI Intersect(RectI other)
     {
-        int left = Math.Max(X, other.X);
-        int top = Math.Max(Y, other.Y);
-        int right = Math.Min(Right, other.Right);
-        int bottom = Math.Min(Bottom, other.Bottom);
+        var left = Math.Max(X, other.X);
+        var top = Math.Max(Y, other.Y);
+        var right = Math.Min(Right, other.Right);
+        var bottom = Math.Min(Bottom, other.Bottom);
         return right <= left || bottom <= top ? Empty : new RectI(left, top, right - left, bottom - top);
     }
 }

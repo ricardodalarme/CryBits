@@ -1,7 +1,7 @@
+using System.Text.Json.Nodes;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Pipeline.Workspace.Editing;
-using System.Text.Json.Nodes;
 
 namespace CryBits.Content.Pipeline.Tools;
 
@@ -41,7 +41,9 @@ public sealed partial class ContentProject
                 throw new ContentToolException(
                     "content.rules.fallback-locale",
                     FormattableString.Invariant(
-                        $"The fallback locale is '{snapshot.Localization.FallbackLocale}' and changing it is not supported by this tool."));
+                        $"The fallback locale is '{snapshot.Localization.FallbackLocale}' and changing it is not supported by this tool."
+                    )
+                );
             }
         }
 
@@ -94,7 +96,8 @@ public sealed partial class ContentProject
         {
             throw new ContentToolException(
                 "content.localization.not-found",
-                FormattableString.Invariant($"Locale '{locale}' has no entry '{localizationKey.Value}'."));
+                FormattableString.Invariant($"Locale '{locale}' has no entry '{localizationKey.Value}'.")
+            );
         }
 
         return text;
@@ -127,7 +130,8 @@ public sealed partial class ContentProject
         {
             throw new ContentToolException(
                 "content.localization.not-found",
-                FormattableString.Invariant($"Locale '{locale}' has no entry '{localizationKey.Value}'."));
+                FormattableString.Invariant($"Locale '{locale}' has no entry '{localizationKey.Value}'.")
+            );
         }
 
         return ApplyEdits([new SetLocalizationEdit(locale, localizationKey, null)]);
@@ -156,14 +160,15 @@ public sealed partial class ContentProject
                 continue;
             }
 
-            throw InvalidLocale(locale, "a locale code must start with a letter or digit and use single '-' or '_' separators");
+            throw InvalidLocale(
+                locale,
+                "a locale code must start with a letter or digit and use single '-' or '_' separators"
+            );
         }
     }
 
     private static ContentToolException InvalidLocale(string locale, string reason) =>
-        new(
-            "content.locale.invalid",
-            FormattableString.Invariant($"'{locale}' is not a safe locale code: {reason}."));
+        new("content.locale.invalid", FormattableString.Invariant($"'{locale}' is not a safe locale code: {reason}."));
 
     private static LocalizationKey RequireLocalizationKey(string key)
     {
@@ -171,7 +176,8 @@ public sealed partial class ContentProject
         {
             throw new ContentToolException(
                 "content.localization.invalid-key",
-                "A localization key must be non-empty and at most 512 characters.");
+                "A localization key must be non-empty and at most 512 characters."
+            );
         }
 
         foreach (var character in key)
@@ -180,7 +186,8 @@ public sealed partial class ContentProject
             {
                 throw new ContentToolException(
                     "content.localization.invalid-key",
-                    "A localization key must not contain control characters.");
+                    "A localization key must not contain control characters."
+                );
             }
         }
 

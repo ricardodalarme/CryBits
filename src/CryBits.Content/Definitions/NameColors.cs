@@ -12,8 +12,10 @@ public static class NameColors
     {
         color = LookTint.White;
         var digits = text?.Trim().TrimStart('#');
-        if (digits is not { Length: 6 }
-            || !uint.TryParse(digits, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var value))
+        if (
+            digits is not { Length: 6 }
+            || !uint.TryParse(digits, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var value)
+        )
         {
             return false;
         }

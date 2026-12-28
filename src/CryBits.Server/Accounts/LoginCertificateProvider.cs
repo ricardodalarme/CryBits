@@ -1,9 +1,8 @@
+using System.Net;
+using System.Security.Cryptography.X509Certificates;
 using CryBits.Networking.Security;
 using CryBits.Server.Setup;
 using Microsoft.Extensions.Logging;
-using System.Net;
-using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
 
 namespace CryBits.Server.Accounts;
 
@@ -33,34 +32,31 @@ public static class LoginCertificateProvider
         ServerNetworkOptions network,
         bool gameIsLoopback,
         TimeProvider timeProvider,
-        ILogger? logger = null)
+        ILogger? logger = null
+    )
     {
         ArgumentNullException.ThrowIfNull(network);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        ServerLoginTlsOptions tls = network.LoginTls;
-        bool configured = tls.HasConfiguredCertificate;
-        LoginCertificateMode mode = tls.Mode ?? (configured ? LoginCertificateMode.Ca : LoginCertificateMode.Pinned);
-        string? publicHost = ResolvePublicLoginHost(network);
-        if (publicHost is null)
-        {
-            throw new InvalidOperationException(
-                "A public login host is required when the login listener binds a wildcard address.");
-        }
+        var tls = network.LoginTls;
+        var configured = tls.HasConfiguredCertificate;
+        var mode = tls.Mode ?? (configured ? LoginCertificateMode.Ca : LoginCertificateMode.Pinned);
+        var publicHost = ResolvePublicLoginHost(network)
+            ?? throw new InvalidOperationException(
+                "A public login host is required when the login listener binds a wildcard address."
+            );
 
-        logger?.LogInformation(
-            "Login TLS resolved to mode {LoginMode} for host {PublicLoginHost}.",
-            mode,
-            publicHost);
+        logger?.LogInformation("Login TLS resolved to mode {LoginMode} for host {PublicLoginHost}.", mode, publicHost);
 
-        DateTime now = timeProvider.GetUtcNow().UtcDateTime;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         X509Certificate2 certificate;
         if (mode == LoginCertificateMode.Ca)
         {
             if (!configured)
             {
                 throw new InvalidOperationException(
-                    "Login TLS mode Ca requires a configured certificate; it never falls back to a generated certificate.");
+                    "Login TLS mode Ca requires a configured certificate; it never falls back to a generated certificate."
+                );
             }
 
             certificate = LoadSupplied(tls);
@@ -71,41 +67,47 @@ public static class LoginCertificateProvider
         }
         else
         {
-            certificate = LoadOrGeneratePinned(tls, publicHost, gameIsLoopback && IsLoopbackHost(network.EffectiveLoginHost), now);
+            certificate = LoadOrGeneratePinned(
+                tls,
+                publicHost,
+                gameIsLoopback && IsLoopbackHost(network.EffectiveLoginHost),
+                now
+            );
         }
 
         try
         {
-            string? profileError = LoginCertificateProfile.Validate(
+            var profileError = LoginCertificateProfile.Validate(
                 certificate,
                 publicHost,
                 now,
-                requireNotCa: mode == LoginCertificateMode.Pinned);
+                requireNotCa: mode == LoginCertificateMode.Pinned
+            );
             if (profileError is not null)
             {
                 throw new InvalidOperationException(profileError);
             }
 
-            TimeSpan remaining = certificate.NotAfter.ToUniversalTime() - now;
+            var remaining = certificate.NotAfter.ToUniversalTime() - now;
             if (remaining <= SevenDays)
             {
                 logger?.LogWarning(
                     "The login certificate expires within 7 days ({DaysRemaining} days); rotate it explicitly.",
-                    Math.Max(0, (int)remaining.TotalDays));
+                    Math.Max(0, (int)remaining.TotalDays)
+                );
             }
             else if (remaining <= ThirtyDays)
             {
                 logger?.LogWarning(
                     "The login certificate expires within 30 days ({DaysRemaining} days); plan its rotation.",
-                    (int)remaining.TotalDays);
+                    (int)remaining.TotalDays
+                );
             }
 
-            string fingerprint = LoginCertificateProfile.Fingerprint(certificate);
+            var fingerprint = LoginCertificateProfile.Fingerprint(certificate);
             if (mode == LoginCertificateMode.Pinned)
             {
-                logger?.LogInformation(
-                    "Login certificate pinned fingerprint (SHA-256): {Fingerprint}",
-                    fingerprint);
+                logger?.LogInformation("Login certificate pinned fingerprint (SHA-256): {Fingerprint}", fingerprint);
             }
 
             return new LoginCertificateMaterial(certificate, mode, fingerprint, publicHost);
@@ -133,7 +135,7 @@ public static class LoginCertificateProvider
             return network.PublicHost.Trim();
         }
 
-        string host = network.EffectiveLoginHost;
+        var host = network.EffectiveLoginHost;
         if (host is "0.0.0.0" or "::" or "::0" or "*" or "+")
         {
             return null;
@@ -157,7 +159,7 @@ public static class LoginCertificateProvider
             return true;
         }
 
-        return IPAddress.TryParse(host, out IPAddress? address) && IPAddress.IsLoopback(address);
+        return IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address);
     }
 
     private static X509Certificate2 LoadSupplied(ServerLoginTlsOptions tls)
@@ -167,19 +169,22 @@ public static class LoginCertificateProvider
             if (!string.IsNullOrWhiteSpace(tls.CertificatePath) || !string.IsNullOrWhiteSpace(tls.PrivateKeyPath))
             {
                 throw new InvalidOperationException(
-                    "Configure either a PFX bundle or a PEM certificate and key, not both.");
+                    "Configure either a PFX bundle or a PEM certificate and key, not both."
+                );
             }
 
             return X509CertificateLoader.LoadPkcs12FromFile(
                 tls.PfxPath,
                 tls.PfxPassword,
-                X509KeyStorageFlags.DefaultKeySet);
+                X509KeyStorageFlags.DefaultKeySet
+            );
         }
 
         if (string.IsNullOrWhiteSpace(tls.CertificatePath) || string.IsNullOrWhiteSpace(tls.PrivateKeyPath))
         {
             throw new InvalidOperationException(
-                "A supplied login certificate needs both a certificate path and a private key path, or a PFX path.");
+                "A supplied login certificate needs both a certificate path and a private key path, or a PFX path."
+            );
         }
 
         if (!File.Exists(tls.CertificatePath))
@@ -204,32 +209,33 @@ public static class LoginCertificateProvider
         ServerLoginTlsOptions tls,
         string publicHost,
         bool includeLoopbackNames,
-        DateTime now)
+        DateTime now
+    )
     {
-        string directory = string.IsNullOrWhiteSpace(tls.DataDirectory) ? "server-data" : tls.DataDirectory;
-        string certificatePath = Path.Combine(directory, CertificateFileName);
-        string keyPath = Path.Combine(directory, PrivateKeyFileName);
-        bool hasCertificate = File.Exists(certificatePath);
-        bool hasKey = File.Exists(keyPath);
+        var directory = string.IsNullOrWhiteSpace(tls.DataDirectory) ? "server-data" : tls.DataDirectory;
+        var certificatePath = Path.Combine(directory, CertificateFileName);
+        var keyPath = Path.Combine(directory, PrivateKeyFileName);
+        var hasCertificate = File.Exists(certificatePath);
+        var hasKey = File.Exists(keyPath);
 
         if (hasCertificate != hasKey)
         {
             throw new InvalidOperationException(
-                "The generated pinned certificate is incomplete; refusing to generate or serve a replacement silently.");
+                "The generated pinned certificate is incomplete; refusing to generate or serve a replacement silently."
+            );
         }
 
         if (!hasCertificate && !hasKey)
         {
             EnsureOwnerOnlyDirectory(directory);
-            using X509Certificate2 generated = LoginCertificateProfile.GenerateSelfSigned(
-                publicHost,
-                now,
-                includeLoopbackNames);
+            using var generated = LoginCertificateProfile.GenerateSelfSigned(publicHost, now, includeLoopbackNames);
 
-            string certificatePem = generated.ExportCertificatePem();
+            var certificatePem = generated.ExportCertificatePem();
             string keyPem;
-            using (ECDsa key = generated.GetECDsaPrivateKey()
-                ?? throw new InvalidOperationException("The generated certificate has no private key."))
+            using (
+                var key = generated.GetECDsaPrivateKey()
+                    ?? throw new InvalidOperationException("The generated certificate has no private key.")
+            )
             {
                 keyPem = key.ExportPkcs8PrivateKeyPem();
             }
@@ -260,7 +266,7 @@ public static class LoginCertificateProvider
 
         // A key read from PEM is ephemeral: the Windows TLS stack refuses to serve with one and macOS
         // needs a key-chain-backed one. Importing the pair again puts the key in the platform store.
-        byte[] bundle = certificate.Export(X509ContentType.Pkcs12);
+        var bundle = certificate.Export(X509ContentType.Pkcs12);
         certificate.Dispose();
         return X509CertificateLoader.LoadPkcs12(bundle, null, X509KeyStorageFlags.DefaultKeySet);
     }
@@ -275,17 +281,25 @@ public static class LoginCertificateProvider
 
         if (!Directory.Exists(directory))
         {
-            Directory.CreateDirectory(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Directory.CreateDirectory(
+                directory,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            );
         }
 
-        UnixFileMode mode = File.GetUnixFileMode(directory);
-        UnixFileMode groupOrOther =
-            UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute
-            | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+        var mode = File.GetUnixFileMode(directory);
+        var groupOrOther =
+            UnixFileMode.GroupRead
+            | UnixFileMode.GroupWrite
+            | UnixFileMode.GroupExecute
+            | UnixFileMode.OtherRead
+            | UnixFileMode.OtherWrite
+            | UnixFileMode.OtherExecute;
         if ((mode & groupOrOther) != 0)
         {
             throw new InvalidOperationException(
-                "The login certificate directory is accessible by other users; restrict it to the owner (0700).");
+                "The login certificate directory is accessible by other users; restrict it to the owner (0700)."
+            );
         }
     }
 
@@ -296,17 +310,23 @@ public static class LoginCertificateProvider
             return;
         }
 
-        UnixFileMode mode = File.GetUnixFileMode(path);
-        UnixFileMode groupOrOther =
-            UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute
-            | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+        var mode = File.GetUnixFileMode(path);
+        var groupOrOther =
+            UnixFileMode.GroupRead
+            | UnixFileMode.GroupWrite
+            | UnixFileMode.GroupExecute
+            | UnixFileMode.OtherRead
+            | UnixFileMode.OtherWrite
+            | UnixFileMode.OtherExecute;
         if ((mode & groupOrOther) != 0)
         {
             throw new InvalidOperationException(
-                $"{description} is accessible by other users; restrict it to the owner (0600) without printing its contents.");
+                $"{description} is accessible by other users; restrict it to the owner (0600) without printing its contents."
+            );
         }
     }
 
+#pragma warning disable IDE0060 // Directory is not used here; suspected missing ownership validation, kept for a separate ticket.
     private static void WriteOwnerOnlyNew(string directory, string path, string contents)
     {
         var options = new FileStreamOptions
@@ -332,4 +352,5 @@ public static class LoginCertificateProvider
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         }
     }
+#pragma warning restore IDE0060
 }

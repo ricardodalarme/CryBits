@@ -1,5 +1,3 @@
-using CryBits.Content.Definitions;
-
 namespace CryBits.Content.Catalogs;
 
 /// <summary>

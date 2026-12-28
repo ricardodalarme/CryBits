@@ -10,17 +10,16 @@ namespace CryBits.Server.Tests.Setup;
 /// </summary>
 /// <remarks>
 /// The fixture authors only the mandatory rules document, so it compiles into a bundle with every
-/// section present and empty catalogs, and its rules equal <see cref="CryBits.Content.Rules.GameRules.Default"/>.
+/// section present and empty catalogs, and its rules equal <see cref="Content.Rules.GameRules.Default"/>.
 /// That is enough to prove the production decode path without duplicating a full content catalog in the
 /// server tests. The files live in a unique temporary directory that is deleted on dispose.
 /// </remarks>
 internal sealed class CompiledContentFixture : IDisposable
 {
     /// <summary>The revision the fixture bundle declares.</summary>
-    internal static readonly ContentRevision Revision =
-        new(Guid.Parse("12121212-0000-0000-0000-000000000012"));
+    internal static readonly ContentRevision Revision = new(Guid.Parse("12121212-0000-0000-0000-000000000012"));
 
-    private const string RulesJson =
+    private const string RulesJson = /*lang=json,strict*/
         """
         {
           "fallbackLocale": "en",
@@ -64,7 +63,10 @@ internal sealed class CompiledContentFixture : IDisposable
 
     private readonly string _root;
 
-    private CompiledContentFixture(string root) => _root = root;
+    private CompiledContentFixture(string root)
+    {
+        _root = root;
+    }
 
     /// <summary>The authoring root directory.</summary>
     internal string AuthoringRoot => Path.Combine(_root, "content");
@@ -73,9 +75,7 @@ internal sealed class CompiledContentFixture : IDisposable
     /// <returns>The fixture, which deletes itself on dispose.</returns>
     internal static CompiledContentFixture Create()
     {
-        var root = Path.Combine(
-            Path.GetTempPath(),
-            "crybits-w7g-" + Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(Path.GetTempPath(), "crybits-w7g-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(root, "content"));
         Directory.CreateDirectory(Path.Combine(root, "assets"));
         File.WriteAllText(Path.Combine(root, "content", "rules.json"), RulesJson);
@@ -95,15 +95,21 @@ internal sealed class CompiledContentFixture : IDisposable
                 Revision,
                 ContentSchemaVersion.Current,
                 Strict: true,
-                output));
+                output
+            )
+        );
 
         if (!result.Success || string.IsNullOrEmpty(result.BundlePath))
         {
             var diagnostics = string.Join(
                 Environment.NewLine,
-                result.Diagnostics.Select(
-                    static diagnostic => $"{diagnostic.Severity} {diagnostic.Code}: {diagnostic.Message}"));
-            throw new InvalidOperationException("The content fixture does not compile." + Environment.NewLine + diagnostics);
+                result.Diagnostics.Select(static diagnostic =>
+                    $"{diagnostic.Severity} {diagnostic.Code}: {diagnostic.Message}"
+                )
+            );
+            throw new InvalidOperationException(
+                "The content fixture does not compile." + Environment.NewLine + diagnostics
+            );
         }
 
         return (File.ReadAllBytes(result.BundlePath), result.SchemaHash);

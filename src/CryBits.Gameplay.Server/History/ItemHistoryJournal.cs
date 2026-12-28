@@ -37,7 +37,8 @@ public readonly record struct ItemHistoryFact(
     bool IsMoney,
     Tick Tick,
     ulong Reference,
-    EntityKey GroundKey);
+    EntityKey GroundKey
+);
 
 /// <summary>The simulation's in-memory port for the item and money history ledger.</summary>
 /// <remarks>

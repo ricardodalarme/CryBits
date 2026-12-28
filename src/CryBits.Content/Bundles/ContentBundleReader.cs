@@ -48,7 +48,8 @@ public static class ContentBundleReader
             return Fail(
                 ContentBundleErrorCode.LengthMismatch,
                 $"The bundle exceeds the maximum length of {ContentBundleFormat.MaxBundleLength} bytes.",
-                0);
+                0
+            );
         }
 
         if (data.Length < ContentBundleFormat.HeaderSize)
@@ -56,7 +57,8 @@ public static class ContentBundleReader
             return Fail(
                 ContentBundleErrorCode.Truncated,
                 $"The bundle is shorter than its fixed {ContentBundleFormat.HeaderSize}-byte header.",
-                data.Length);
+                data.Length
+            );
         }
 
         if (BinaryPrimitives.ReadUInt32LittleEndian(data) != ContentBundleFormat.Magic)
@@ -69,9 +71,10 @@ public static class ContentBundleReader
         {
             return Fail(
                 ContentBundleErrorCode.UnsupportedVersion,
-                $"Bundle format version {rawVersion} is not supported; this reader accepts version " +
-                $"{ContentFormatVersion.Current.Value}.",
-                4);
+                $"Bundle format version {rawVersion} is not supported; this reader accepts version "
+                    + $"{ContentFormatVersion.Current.Value}.",
+                4
+            );
         }
 
         if (BinaryPrimitives.ReadUInt16LittleEndian(data[6..]) != 0)
@@ -79,15 +82,20 @@ public static class ContentBundleReader
             return Fail(
                 ContentBundleErrorCode.InvalidHeader,
                 "The bundle header flags must be zero for format version 1.",
-                6);
+                6
+            );
         }
 
-        if (BinaryPrimitives.ReadUInt16LittleEndian(data[(ContentBundleFormat.SectionCountOffset + sizeof(ushort))..]) != 0)
+        if (
+            BinaryPrimitives.ReadUInt16LittleEndian(data[(ContentBundleFormat.SectionCountOffset + sizeof(ushort))..])
+            != 0
+        )
         {
             return Fail(
                 ContentBundleErrorCode.InvalidHeader,
                 "The reserved header field must be zero.",
-                ContentBundleFormat.SectionCountOffset + sizeof(ushort));
+                ContentBundleFormat.SectionCountOffset + sizeof(ushort)
+            );
         }
 
         var schemaBytes = data.Slice(ContentBundleFormat.SchemaHashOffset, ContentHash.Size);
@@ -97,27 +105,28 @@ public static class ContentBundleReader
         {
             return Fail(
                 ContentBundleErrorCode.SchemaMismatch,
-                $"The bundle schema {Convert.ToHexString(schemaBytes)} is not the expected schema " +
-                $"{expectedSchemaHash.ToHex()}.",
-                ContentBundleFormat.SchemaHashOffset);
+                $"The bundle schema {Convert.ToHexString(schemaBytes)} is not the expected schema "
+                    + $"{expectedSchemaHash.ToHex()}.",
+                ContentBundleFormat.SchemaHashOffset
+            );
         }
 
         // The revision is a canonical RFC 9562 big-endian UUID; reading it as little-endian would
         // byte-swap the time-low, time-mid, and version fields.
-        var revision = new ContentRevision(new Guid(
-            data.Slice(ContentBundleFormat.RevisionOffset, 16),
-            bigEndian: true));
+        var revision = new ContentRevision(
+            new Guid(data.Slice(ContentBundleFormat.RevisionOffset, 16), bigEndian: true)
+        );
 
         var count = BinaryPrimitives.ReadUInt16LittleEndian(data[ContentBundleFormat.SectionCountOffset..]);
-        var tableOffset = BinaryPrimitives.ReadUInt32LittleEndian(
-            data[ContentBundleFormat.SectionTableOffsetOffset..]);
+        var tableOffset = BinaryPrimitives.ReadUInt32LittleEndian(data[ContentBundleFormat.SectionTableOffsetOffset..]);
 
         if (tableOffset != ContentBundleFormat.HeaderSize)
         {
             return Fail(
                 ContentBundleErrorCode.InvalidSectionTable,
                 $"The section table must start at byte {ContentBundleFormat.HeaderSize}.",
-                ContentBundleFormat.SectionTableOffsetOffset);
+                ContentBundleFormat.SectionTableOffsetOffset
+            );
         }
 
         if (revision.IsEmpty && count > 0)
@@ -125,17 +134,18 @@ public static class ContentBundleReader
             return Fail(
                 ContentBundleErrorCode.InvalidHeader,
                 "A bundle with sections must carry a non-empty content revision.",
-                ContentBundleFormat.RevisionOffset);
+                ContentBundleFormat.RevisionOffset
+            );
         }
 
-        var tableEnd = ContentBundleFormat.HeaderSize +
-            ((long)count * ContentBundleFormat.SectionEntrySize);
+        var tableEnd = ContentBundleFormat.HeaderSize + ((long)count * ContentBundleFormat.SectionEntrySize);
         if (data.Length < tableEnd + ContentBundleFormat.FooterSize)
         {
             return Fail(
                 ContentBundleErrorCode.Truncated,
                 $"The bundle is too short for a {count}-section table and its footer.",
-                data.Length);
+                data.Length
+            );
         }
 
         var entries = new SectionEntry[count];
@@ -163,7 +173,8 @@ public static class ContentBundleReader
                 return Fail(
                     ContentBundleErrorCode.InvalidSectionTable,
                     $"Content section {id} sets unknown flags 0x{flags:X8}.",
-                    entryOffset + 4);
+                    entryOffset + 4
+                );
             }
 
             if (i > 0 && id == previousId)
@@ -171,7 +182,8 @@ public static class ContentBundleReader
                 return Fail(
                     ContentBundleErrorCode.DuplicateSection,
                     $"The section table repeats content section id {id}.",
-                    entryOffset);
+                    entryOffset
+                );
             }
 
             if (i > 0 && id < previousId)
@@ -179,7 +191,8 @@ public static class ContentBundleReader
                 return Fail(
                     ContentBundleErrorCode.InvalidSectionTable,
                     "The section table is not sorted by section id.",
-                    entryOffset);
+                    entryOffset
+                );
             }
 
             previousId = id;
@@ -188,9 +201,10 @@ public static class ContentBundleReader
             {
                 return Fail(
                     ContentBundleErrorCode.LengthMismatch,
-                    $"Content section {id} declares an uncompressed length of {uncompressedLength} bytes, " +
-                    $"above the maximum of {ContentBundleFormat.MaxSectionPayloadLength}.",
-                    entryOffset + 20);
+                    $"Content section {id} declares an uncompressed length of {uncompressedLength} bytes, "
+                        + $"above the maximum of {ContentBundleFormat.MaxSectionPayloadLength}.",
+                    entryOffset + 20
+                );
             }
 
             if ((flags & ContentBundleFormat.SectionFlagCompressed) != 0 && uncompressedLength == 0)
@@ -198,27 +212,31 @@ public static class ContentBundleReader
                 return Fail(
                     ContentBundleErrorCode.LengthMismatch,
                     $"Content section {id} is compressed but declares zero uncompressed length.",
-                    entryOffset + 20);
+                    entryOffset + 20
+                );
             }
 
-            if ((flags & ContentBundleFormat.SectionFlagCompressed) == 0 &&
-                uncompressedLength != compressedLength)
+            if ((flags & ContentBundleFormat.SectionFlagCompressed) == 0 && uncompressedLength != compressedLength)
             {
                 return Fail(
                     ContentBundleErrorCode.LengthMismatch,
                     $"Content section {id} is not compressed but its stored and uncompressed lengths differ.",
-                    entryOffset + 16);
+                    entryOffset + 16
+                );
             }
 
-            if ((flags & ContentBundleFormat.SectionFlagCompressed) == 0 &&
-                uncompressedLength > ContentBundleFormat.CompressionThreshold)
+            if (
+                (flags & ContentBundleFormat.SectionFlagCompressed) == 0
+                && uncompressedLength > ContentBundleFormat.CompressionThreshold
+            )
             {
                 return Fail(
                     ContentBundleErrorCode.LengthMismatch,
-                    $"Content section {id} is stored uncompressed at {uncompressedLength} bytes, above " +
-                    $"the {ContentBundleFormat.CompressionThreshold}-byte compression threshold; the writer " +
-                    "would have compressed it.",
-                    entryOffset + 16);
+                    $"Content section {id} is stored uncompressed at {uncompressedLength} bytes, above "
+                        + $"the {ContentBundleFormat.CompressionThreshold}-byte compression threshold; the writer "
+                        + "would have compressed it.",
+                    entryOffset + 16
+                );
             }
 
             if (offset != (ulong)running)
@@ -226,7 +244,8 @@ public static class ContentBundleReader
                 return Fail(
                     ContentBundleErrorCode.InvalidSectionTable,
                     $"Content section {id} starts at byte {offset} instead of {running}.",
-                    entryOffset + 8);
+                    entryOffset + 8
+                );
             }
 
             if (offset + compressedLength > (ulong)(data.Length - ContentBundleFormat.FooterSize))
@@ -234,7 +253,8 @@ public static class ContentBundleReader
                 return Fail(
                     ContentBundleErrorCode.Truncated,
                     $"Content section {id} declares {compressedLength} payload bytes past the end of the input.",
-                    entryOffset + 8);
+                    entryOffset + 8
+                );
             }
 
             // Bound decompression amplification before a single payload buffer is allocated: the
@@ -244,9 +264,10 @@ public static class ContentBundleReader
             {
                 return Fail(
                     ContentBundleErrorCode.LengthMismatch,
-                    $"The bundle declares {declaredPayloadTotal} decompressed payload bytes, above the " +
-                    $"maximum of {ContentBundleFormat.MaxAggregatePayloadLength}.",
-                    entryOffset + 20);
+                    $"The bundle declares {declaredPayloadTotal} decompressed payload bytes, above the "
+                        + $"maximum of {ContentBundleFormat.MaxAggregatePayloadLength}.",
+                    entryOffset + 20
+                );
             }
 
             entries[i] = new SectionEntry(
@@ -256,17 +277,15 @@ public static class ContentBundleReader
                 (int)running,
                 (int)compressedLength,
                 (int)uncompressedLength,
-                hashOffset);
+                hashOffset
+            );
             running += compressedLength;
         }
 
         var footerStart = running;
         if (data.Length < footerStart + ContentBundleFormat.FooterSize)
         {
-            return Fail(
-                ContentBundleErrorCode.Truncated,
-                "The bundle ends before its footer.",
-                data.Length);
+            return Fail(ContentBundleErrorCode.Truncated, "The bundle ends before its footer.", data.Length);
         }
 
         if (data.Length > footerStart + ContentBundleFormat.FooterSize)
@@ -274,16 +293,20 @@ public static class ContentBundleReader
             return Fail(
                 ContentBundleErrorCode.TrailingData,
                 "The bundle continues past its footer.",
-                footerStart + ContentBundleFormat.FooterSize);
+                footerStart + ContentBundleFormat.FooterSize
+            );
         }
 
-        if (BinaryPrimitives.ReadUInt32LittleEndian(
-                data[(int)(footerStart + ContentHash.Size)..]) != ContentBundleFormat.Magic)
+        if (
+            BinaryPrimitives.ReadUInt32LittleEndian(data[(int)(footerStart + ContentHash.Size)..])
+            != ContentBundleFormat.Magic
+        )
         {
             return Fail(
                 ContentBundleErrorCode.BadMagic,
                 "The bundle footer magic is not CBND.",
-                footerStart + ContentHash.Size);
+                footerStart + ContentHash.Size
+            );
         }
 
         var sections = ImmutableArray.CreateBuilder<ContentSection>(count);
@@ -303,16 +326,17 @@ public static class ContentBundleReader
                     return Fail(
                         ContentBundleErrorCode.DecompressionFailed,
                         $"Content section {entry.Id} is not a valid Zstd frame.",
-                        entry.Offset);
+                        entry.Offset
+                    );
                 }
 
                 if (written != payload.Length)
                 {
                     return Fail(
                         ContentBundleErrorCode.LengthMismatch,
-                        $"Content section {entry.Id} decoded to {written} bytes but declares " +
-                        $"{payload.Length}.",
-                        entry.Offset);
+                        $"Content section {entry.Id} decoded to {written} bytes but declares " + $"{payload.Length}.",
+                        entry.Offset
+                    );
                 }
             }
             else
@@ -326,14 +350,11 @@ public static class ContentBundleReader
                 return Fail(
                     ContentBundleErrorCode.HashMismatch,
                     $"Content section {entry.Id} does not match its recorded hash.",
-                    entry.Offset);
+                    entry.Offset
+                );
             }
 
-            sections.Add(new ContentSection(
-                (ContentSectionId)entry.Id,
-                entry.Version,
-                payload,
-                entry.IsCompressed));
+            sections.Add(new ContentSection((ContentSectionId)entry.Id, entry.Version, payload, entry.IsCompressed));
         }
 
         var merkleRoot = ContentMerkle.ComputeDigest(hashes);
@@ -344,17 +365,14 @@ public static class ContentBundleReader
             return Fail(
                 ContentBundleErrorCode.MerkleMismatch,
                 "The bundle Merkle root does not seal its section table.",
-                footerStart);
+                footerStart
+            );
         }
 
         // The header bytes were just compared byte for byte with expectedSchemaHash, so the caller's
         // value is the parsed and already validated schema identity. Re-parsing the hex would allocate
         // and could only reproduce the same value.
-        return ContentBundleReadResult.Ok(
-            new ContentBundle(
-                revision,
-                expectedSchemaHash,
-                sections.MoveToImmutable()));
+        return ContentBundleReadResult.Ok(new ContentBundle(revision, expectedSchemaHash, sections.MoveToImmutable()));
     }
 
     /// <summary>Reads and validates a bundle from a stream.</summary>
@@ -401,9 +419,7 @@ public static class ContentBundleReader
                 buffer.Write(chunk, 0, read);
             }
 
-            return Read(
-                new ReadOnlySpan<byte>(buffer.GetBuffer(), 0, checked((int)buffer.Length)),
-                expectedSchemaHash);
+            return Read(new ReadOnlySpan<byte>(buffer.GetBuffer(), 0, checked((int)buffer.Length)), expectedSchemaHash);
         }
         finally
         {
@@ -415,12 +431,10 @@ public static class ContentBundleReader
         Fail(
             ContentBundleErrorCode.LengthMismatch,
             $"The bundle exceeds the maximum length of {ContentBundleFormat.MaxBundleLength} bytes.",
-            0);
+            0
+        );
 
-    private static ContentBundleReadResult Fail(
-        ContentBundleErrorCode code,
-        string message,
-        long? offset) =>
+    private static ContentBundleReadResult Fail(ContentBundleErrorCode code, string message, long? offset) =>
         ContentBundleReadResult.Fail(new ContentBundleError(code, message, offset));
 
     /// <summary>One validated section table row.</summary>
@@ -431,7 +445,8 @@ public static class ContentBundleReader
         int Offset,
         int CompressedLength,
         int UncompressedLength,
-        int HashOffset)
+        int HashOffset
+    )
     {
         internal bool IsCompressed => (Flags & ContentBundleFormat.SectionFlagCompressed) != 0;
     }

@@ -20,8 +20,7 @@ public sealed class FlagsCellEditFactory : AbstractCellEditFactory
     /// <inheritdoc />
     public override Control? HandleNewProperty(PropertyCellContext context)
     {
-        if (context.Property is not IImmutablePropertyDescriptor descriptor
-            || !IsFlags(descriptor.Field.ValueType))
+        if (context.Property is not IImmutablePropertyDescriptor descriptor || !IsFlags(descriptor.Field.ValueType))
         {
             return null;
         }
@@ -29,7 +28,8 @@ public sealed class FlagsCellEditFactory : AbstractCellEditFactory
         var control = new FlagsFieldControl(
             descriptor.Field.ValueType,
             descriptor.Field.DisplayName,
-            context.Property.GetValue(context.Target));
+            context.Property.GetValue(context.Target)
+        );
         control.ValueChanged += (_, _) =>
         {
             var next = control.Value;
@@ -57,8 +57,7 @@ public sealed class FlagsCellEditFactory : AbstractCellEditFactory
     /// <inheritdoc />
     public override bool HandlePropertyChanged(PropertyCellContext context)
     {
-        if (context.Property is not IImmutablePropertyDescriptor descriptor
-            || !IsFlags(descriptor.Field.ValueType))
+        if (context.Property is not IImmutablePropertyDescriptor descriptor || !IsFlags(descriptor.Field.ValueType))
         {
             return false;
         }
@@ -76,8 +75,7 @@ public sealed class FlagsCellEditFactory : AbstractCellEditFactory
     /// <summary>Whether a type is an enum whose values combine as flags.</summary>
     /// <param name="type">The candidate type.</param>
     /// <returns><see langword="true"/> when the type is a flags enum.</returns>
-    public static bool IsFlags(Type type) =>
-        type.IsEnum && type.IsDefined(typeof(FlagsAttribute), inherit: false);
+    public static bool IsFlags(Type type) => type.IsEnum && type.IsDefined(typeof(FlagsAttribute), inherit: false);
 }
 
 /// <summary>
@@ -89,7 +87,6 @@ public sealed class FlagsFieldControl : StackPanel
     private readonly Type _enumType;
     private readonly List<(CheckBox Box, ulong Bits)> _boxes = [];
     private bool _updating;
-    private object _value;
 
     /// <summary>Creates the check boxes for the defined single-bit flags of an enum.</summary>
     /// <param name="enumType">The flags enum type.</param>
@@ -99,7 +96,7 @@ public sealed class FlagsFieldControl : StackPanel
     {
         ArgumentNullException.ThrowIfNull(enumType);
         _enumType = enumType;
-        _value = Enum.ToObject(enumType, 0);
+        Value = Enum.ToObject(enumType, 0);
         Orientation = Orientation.Vertical;
         Spacing = 2;
 
@@ -127,7 +124,7 @@ public sealed class FlagsFieldControl : StackPanel
     public event EventHandler? ValueChanged;
 
     /// <summary>The combined enum value the checked boxes represent.</summary>
-    public object Value => _value;
+    public object Value { get; private set; }
 
     /// <summary>Sets the check boxes from a combined value without raising <see cref="ValueChanged"/>.</summary>
     /// <param name="value">The new value, or <see langword="null"/> for zero.</param>
@@ -142,7 +139,7 @@ public sealed class FlagsFieldControl : StackPanel
                 box.IsChecked = (bits & flagBits) == flagBits;
             }
 
-            _value = FromBits(_enumType, bits);
+            Value = FromBits(_enumType, bits);
         }
         finally
         {
@@ -155,7 +152,7 @@ public sealed class FlagsFieldControl : StackPanel
     /// <returns>The raw bits.</returns>
     internal static ulong ToBits(object value)
     {
-        Type underlying = Enum.GetUnderlyingType(value.GetType());
+        var underlying = Enum.GetUnderlyingType(value.GetType());
         return Type.GetTypeCode(underlying) switch
         {
             TypeCode.SByte => unchecked((ulong)Convert.ToSByte(value, CultureInfo.InvariantCulture)),
@@ -176,7 +173,7 @@ public sealed class FlagsFieldControl : StackPanel
     /// <returns>The enum value.</returns>
     internal static object FromBits(Type enumType, ulong bits)
     {
-        Type underlying = Enum.GetUnderlyingType(enumType);
+        var underlying = Enum.GetUnderlyingType(enumType);
         return Enum.ToObject(
             enumType,
             Type.GetTypeCode(underlying) switch
@@ -190,7 +187,8 @@ public sealed class FlagsFieldControl : StackPanel
                 TypeCode.UInt32 => (uint)bits,
                 TypeCode.UInt64 => bits,
                 _ => unchecked((int)bits),
-            });
+            }
+        );
     }
 
     private void Commit()
@@ -209,7 +207,7 @@ public sealed class FlagsFieldControl : StackPanel
             }
         }
 
-        _value = FromBits(_enumType, bits);
+        Value = FromBits(_enumType, bits);
         ValueChanged?.Invoke(this, EventArgs.Empty);
     }
 }

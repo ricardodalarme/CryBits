@@ -15,10 +15,10 @@ public sealed class ContentCacheTests
     {
         var cache = new ContentCache();
         byte[] blob = [1, 2, 3, 4];
-        ContentHash hash = ContentHash.From(blob);
+        var hash = ContentHash.From(blob);
 
-        ContentCacheResult stored = cache.Store(RevisionA, hash, blob);
-        bool hit = cache.TryRead(RevisionA, hash, out ReadOnlyMemory<byte> payload);
+        var stored = cache.Store(RevisionA, hash, blob);
+        var hit = cache.TryRead(RevisionA, hash, out var payload);
 
         Assert.Equal(ContentCacheStatus.Stored, stored.Status);
         Assert.True(stored.Success);
@@ -33,9 +33,9 @@ public sealed class ContentCacheTests
     {
         var cache = new ContentCache();
         byte[] blob = [9, 9, 9];
-        ContentHash claimed = ContentHash.From([1, 1, 1]);
+        var claimed = ContentHash.From([1, 1, 1]);
 
-        ContentCacheResult result = cache.Store(RevisionA, claimed, blob);
+        var result = cache.Store(RevisionA, claimed, blob);
 
         Assert.Equal(ContentCacheStatus.HashMismatch, result.Status);
         Assert.False(result.Success);
@@ -48,9 +48,9 @@ public sealed class ContentCacheTests
     public void TryRead_UnknownBlob_IsAMiss()
     {
         var cache = new ContentCache();
-        ContentHash hash = ContentHash.From([5]);
+        var hash = ContentHash.From([5]);
 
-        Assert.False(cache.TryRead(RevisionA, hash, out ReadOnlyMemory<byte> payload));
+        Assert.False(cache.TryRead(RevisionA, hash, out var payload));
         Assert.True(payload.IsEmpty);
     }
 
@@ -59,10 +59,10 @@ public sealed class ContentCacheTests
     {
         var cache = new ContentCache();
         byte[] blob = [7, 7, 7];
-        ContentHash hash = ContentHash.From(blob);
+        var hash = ContentHash.From(blob);
 
         cache.Store(RevisionA, hash, blob);
-        ContentCacheResult second = cache.Store(RevisionA, hash, blob);
+        var second = cache.Store(RevisionA, hash, blob);
 
         Assert.Equal(ContentCacheStatus.Stored, second.Status);
         Assert.Equal(0, second.EvictedEntries);
@@ -80,7 +80,7 @@ public sealed class ContentCacheTests
         cache.Store(RevisionA, ContentHash.From(first), first);
         cache.Store(RevisionA, ContentHash.From(second), second);
 
-        ContentCacheResult third = cache.Store(RevisionA, ContentHash.From([9, 9, 9, 9]), [9, 9, 9, 9]);
+        var third = cache.Store(RevisionA, ContentHash.From([9, 9, 9, 9]), [9, 9, 9, 9]);
 
         Assert.Equal(1, third.EvictedEntries);
         Assert.Equal(4, third.EvictedBytes);
@@ -111,7 +111,7 @@ public sealed class ContentCacheTests
     {
         var cache = new ContentCache(new ContentCacheOptions { ByteBudget = 4 });
 
-        ContentCacheResult result = cache.Store(RevisionA, ContentHash.From([1, 2, 3, 4, 5]), [1, 2, 3, 4, 5]);
+        var result = cache.Store(RevisionA, ContentHash.From([1, 2, 3, 4, 5]), [1, 2, 3, 4, 5]);
 
         Assert.Equal(ContentCacheStatus.Oversize, result.Status);
         Assert.Equal(0, cache.EntryCount);
@@ -127,7 +127,7 @@ public sealed class ContentCacheTests
         Assert.Equal(ContentCacheStatus.Activated, cache.ActivateStaged().Status);
 
         byte[] stagedBlob = [9, 9, 9, 9, 9, 9];
-        ContentCacheResult result = cache.Store(RevisionB, ContentHash.From(stagedBlob), stagedBlob);
+        var result = cache.Store(RevisionB, ContentHash.From(stagedBlob), stagedBlob);
 
         Assert.Equal(ContentCacheStatus.BudgetExceeded, result.Status);
         Assert.True(cache.TryRead(RevisionA, ContentHash.From(activeBlob), out _));
@@ -147,7 +147,7 @@ public sealed class ContentCacheTests
         // The active blob is pinned, so only the four evictable bytes can be freed, and the new six
         // bytes would still not fit. The store must fail without touching what is resident.
         byte[] tooBig = [9, 9, 9, 9, 9, 9];
-        ContentCacheResult result = cache.Store(RevisionB, ContentHash.From(tooBig), tooBig);
+        var result = cache.Store(RevisionB, ContentHash.From(tooBig), tooBig);
 
         Assert.Equal(ContentCacheStatus.BudgetExceeded, result.Status);
         Assert.Equal(0, result.EvictedBytes);
@@ -172,7 +172,7 @@ public sealed class ContentCacheTests
         Assert.Equal(RevisionB, cache.StagedRevision);
 
         cache.Store(RevisionB, ContentHash.From(newBlob), newBlob);
-        ContentCacheResult activated = cache.ActivateStaged();
+        var activated = cache.ActivateStaged();
 
         Assert.Equal(ContentCacheStatus.Activated, activated.Status);
         Assert.Equal(RevisionB, cache.ActiveRevision);
@@ -186,7 +186,7 @@ public sealed class ContentCacheTests
     {
         var cache = new ContentCache();
 
-        ContentCacheResult result = cache.ActivateStaged();
+        var result = cache.ActivateStaged();
 
         Assert.Equal(ContentCacheStatus.NothingStaged, result.Status);
         Assert.False(result.Success);
@@ -210,14 +210,14 @@ public sealed class ContentCacheTests
     {
         var cache = new ContentCache();
         byte[] good = [1, 2, 3];
-        ContentHash hash = ContentHash.From(good);
+        var hash = ContentHash.From(good);
         cache.Store(RevisionA, hash, good);
 
         // A corrupted download cannot hide behind an identity that is already resident.
-        ContentCacheResult result = cache.Store(RevisionA, hash, [9, 9, 9]);
+        var result = cache.Store(RevisionA, hash, [9, 9, 9]);
 
         Assert.Equal(ContentCacheStatus.HashMismatch, result.Status);
-        Assert.True(cache.TryRead(RevisionA, hash, out ReadOnlyMemory<byte> payload));
+        Assert.True(cache.TryRead(RevisionA, hash, out var payload));
         Assert.Equal(good, payload.ToArray());
         Assert.Equal(1, cache.EntryCount);
     }
@@ -228,12 +228,12 @@ public sealed class ContentCacheTests
         var cache = new ContentCache(new ContentCacheOptions { ByteBudget = 8 });
         byte[] first = [1, 2, 3, 4];
         byte[] second = [5, 6, 7, 8];
-        ContentHash firstHash = ContentHash.From(first);
+        var firstHash = ContentHash.From(first);
         cache.Store(RevisionA, firstHash, first);
         cache.Store(RevisionA, ContentHash.From(second), second);
         cache.Store(RevisionA, ContentHash.From([9, 9, 9, 9]), [9, 9, 9, 9]);
 
-        Assert.False(cache.TryRead(RevisionA, firstHash, out ReadOnlyMemory<byte> payload));
+        Assert.False(cache.TryRead(RevisionA, firstHash, out var payload));
         Assert.True(payload.IsEmpty);
         Assert.Equal(2, cache.EntryCount);
     }
@@ -284,9 +284,9 @@ public sealed class ContentCacheTests
     public void Paths_AreContentAddressedByRevisionAndHash()
     {
         byte[] blob = [1, 2, 3];
-        ContentHash hash = ContentHash.From(blob);
+        var hash = ContentHash.From(blob);
 
-        string path = ContentCachePaths.For(RevisionA, hash);
+        var path = ContentCachePaths.For(RevisionA, hash);
 
         Assert.StartsWith("content/aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa/", path, StringComparison.Ordinal);
         Assert.EndsWith(hash.ToHex(), path, StringComparison.Ordinal);

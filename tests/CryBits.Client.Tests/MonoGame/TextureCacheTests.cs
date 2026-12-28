@@ -1,6 +1,6 @@
+using CryBits.Client.MonoGame;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
-using CryBits.Client.MonoGame;
 using CryBits.Rendering.Tests.Assets;
 
 namespace CryBits.Client.Tests.MonoGame;
@@ -20,8 +20,8 @@ public sealed class TextureCacheTests
         var factory = new RecordingTextureFactory();
         using var cache = new TextureCache(source, factory);
 
-        ITextureHandle? first = cache.Get(SpriteId);
-        ITextureHandle? second = cache.Get(SpriteId);
+        var first = cache.Get(SpriteId);
+        var second = cache.Get(SpriteId);
 
         Assert.Same(first, second);
         Assert.Single(factory.Created);
@@ -48,7 +48,7 @@ public sealed class TextureCacheTests
         var factory = new RecordingTextureFactory();
         using var cache = new TextureCache(source, factory);
         cache.Activate(RevisionA);
-        RecordingTexture texture = (RecordingTexture)cache.Get(SpriteId)!;
+        var texture = (RecordingTexture)cache.Get(SpriteId)!;
 
         cache.Activate(RevisionA);
 
@@ -65,8 +65,8 @@ public sealed class TextureCacheTests
         var factory = new RecordingTextureFactory();
         using var cache = new TextureCache(source, factory);
         cache.Activate(RevisionA);
-        RecordingTexture first = (RecordingTexture)cache.Get(SpriteId)!;
-        RecordingTexture firstWhite = (RecordingTexture)cache.GetWhite();
+        var first = (RecordingTexture)cache.Get(SpriteId)!;
+        var firstWhite = (RecordingTexture)cache.GetWhite();
 
         cache.Activate(RevisionB);
 
@@ -74,7 +74,7 @@ public sealed class TextureCacheTests
         Assert.True(firstWhite.IsDisposed);
         Assert.Equal(0, cache.Count);
 
-        RecordingTexture second = (RecordingTexture)cache.Get(SpriteId)!;
+        var second = (RecordingTexture)cache.Get(SpriteId)!;
         Assert.NotSame(first, second);
         Assert.Equal(3, factory.Created.Count);
     }
@@ -85,8 +85,8 @@ public sealed class TextureCacheTests
         var factory = new RecordingTextureFactory();
         using var cache = new TextureCache(new FakeImageSource(), factory);
 
-        ITextureHandle first = cache.GetWhite();
-        ITextureHandle second = cache.GetWhite();
+        var first = cache.GetWhite();
+        var second = cache.GetWhite();
 
         Assert.Same(first, second);
         Assert.Single(factory.Created);
@@ -100,8 +100,8 @@ public sealed class TextureCacheTests
         source.Images[SpriteId] = Image(2, 2);
         var factory = new RecordingTextureFactory();
         var cache = new TextureCache(source, factory);
-        RecordingTexture texture = (RecordingTexture)cache.Get(SpriteId)!;
-        RecordingTexture white = (RecordingTexture)cache.GetWhite();
+        var texture = (RecordingTexture)cache.Get(SpriteId)!;
+        var white = (RecordingTexture)cache.GetWhite();
 
         cache.Dispose();
 

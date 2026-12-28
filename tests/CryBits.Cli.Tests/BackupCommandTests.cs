@@ -1,12 +1,11 @@
+using System.Diagnostics;
+using System.Text.Json;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.Models;
-using System.Collections.Immutable;
-using System.Diagnostics;
-using System.Text.Json;
 
 namespace CryBits.Cli.Tests;
 
@@ -16,7 +15,7 @@ public sealed class BackupCommandTests
     [Fact]
     public async Task Backup_and_restore_commands_round_trip_a_server_and_compare_one_character()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         var root = Directory.CreateTempSubdirectory("crybits-cli-backup-").FullName;
         try
         {
@@ -30,11 +29,16 @@ public sealed class BackupCommandTests
             var backup = await RunAsync(
                 ct,
                 "backup",
-                "--game", game,
-                "--database", connection,
-                "--to", backups,
-                "--password", "backup-pass-1",
-                "--json");
+                "--game",
+                game,
+                "--database",
+                connection,
+                "--to",
+                backups,
+                "--password",
+                "backup-pass-1",
+                "--json"
+            );
             Assert.True(backup.ExitCode == 0, backup.Output);
             using var backupJson = JsonDocument.Parse(backup.Output);
             Assert.True(backupJson.RootElement.GetProperty("success").GetBoolean());
@@ -48,10 +52,14 @@ public sealed class BackupCommandTests
             var restoredFolder = Path.Combine(root, "test-server");
             var restore = await RunAsync(
                 ct,
-                "restore", backupPath,
-                "--to", restoredFolder,
-                "--password", "backup-pass-1",
-                "--json");
+                "restore",
+                backupPath,
+                "--to",
+                restoredFolder,
+                "--password",
+                "backup-pass-1",
+                "--json"
+            );
             Assert.Equal(0, restore.ExitCode);
             using var restoreJson = JsonDocument.Parse(restore.Output);
             Assert.Equal(1, restoreJson.RootElement.GetProperty("characters").GetInt32());
@@ -72,38 +80,54 @@ public sealed class BackupCommandTests
                 Assert.True(loaded.IsSuccess);
                 var updated = await store.Characters.UpdateAsync(
                     loaded.Value.WithState(
-                        loaded.Value.State with { Level = 99 },
+                        loaded.Value.State with
+                        {
+                            Level = 99,
+                        },
                         loaded.Value.ContentRevision,
                         DateTimeOffset.UnixEpoch.AddDays(2),
-                        null),
+                        null
+                    ),
                     loaded.Value.Version,
-                    ct);
+                    ct
+                );
                 Assert.True(updated.IsSuccess);
             }
 
             var compare = await RunAsync(
                 ct,
-                "restore", backupPath,
-                "--character", "Aria",
-                "--database", $"Data Source={restoredDatabase};Pooling=False",
-                "--password", "backup-pass-1",
-                "--json");
+                "restore",
+                backupPath,
+                "--character",
+                "Aria",
+                "--database",
+                $"Data Source={restoredDatabase};Pooling=False",
+                "--password",
+                "backup-pass-1",
+                "--json"
+            );
             Assert.Equal(2, compare.ExitCode);
             using var compareJson = JsonDocument.Parse(compare.Output);
             Assert.False(compareJson.RootElement.GetProperty("applied").GetBoolean());
             Assert.Contains(
                 "level 99 -> 7",
                 compareJson.RootElement.GetProperty("changes")[0].GetString(),
-                StringComparison.Ordinal);
+                StringComparison.Ordinal
+            );
 
             var apply = await RunAsync(
                 ct,
-                "restore", backupPath,
-                "--character", "Aria",
-                "--database", $"Data Source={restoredDatabase};Pooling=False",
-                "--password", "backup-pass-1",
+                "restore",
+                backupPath,
+                "--character",
+                "Aria",
+                "--database",
+                $"Data Source={restoredDatabase};Pooling=False",
+                "--password",
+                "backup-pass-1",
                 "--force",
-                "--json");
+                "--json"
+            );
             Assert.Equal(0, apply.ExitCode);
             using var applyJson = JsonDocument.Parse(apply.Output);
             Assert.True(applyJson.RootElement.GetProperty("applied").GetBoolean());
@@ -149,21 +173,18 @@ public sealed class BackupCommandTests
             classId,
             "Aria",
             7,
-            [new InventorySlotState(0, new ContentId<ItemDefinition>(Guid.Parse("88888888-8888-8888-8888-888888888888")), 3)],
-            ImmutableArray<EquipmentSlotState>.Empty,
+            [
+                new InventorySlotState(
+                    0,
+                    new ContentId<ItemDefinition>(Guid.Parse("88888888-8888-8888-8888-888888888888")),
+                    3
+                ),
+            ],
+            [],
             42,
-            now);
-        var account = new AccountRecord(
-            AccountId,
-            "ALICE",
-            "Alice",
-            "hash",
-            "argon2id",
-            1,
-            1,
-            0,
-            now,
-            now);
+            now
+        );
+        var account = new AccountRecord(AccountId, "ALICE", "Alice", "hash", "argon2id", 1, 1, 0, now, now);
         var character = new CharacterRecord(
             CharacterId,
             AccountId,
@@ -175,16 +196,15 @@ public sealed class BackupCommandTests
             0,
             now,
             now,
-            null);
+            null
+        );
 
         await using var store = EfPersistenceStore.CreateSqlite(connection);
         Assert.True((await store.Accounts.CreateAsync(account, ct)).IsSuccess);
         Assert.True((await store.Characters.CreateAsync(character, ct)).IsSuccess);
     }
 
-    private static async Task<(int ExitCode, string Output)> RunAsync(
-        CancellationToken ct,
-        params string[] arguments)
+    private static async Task<(int ExitCode, string Output)> RunAsync(CancellationToken ct, params string[] arguments)
     {
         var start = new ProcessStartInfo("dotnet")
         {

@@ -1,11 +1,9 @@
-using CryBits.Content.Tests;
+using System.Text;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using System.Text;
 
 namespace CryBits.Content.Pipeline.Tests.Compiler;
 
@@ -19,8 +17,11 @@ public sealed class CompilerDiagnosticsTests
     [Fact]
     public void Compile_names_the_field_of_a_null_list_entry()
     {
-        using var workspace = CompilerTestWorkspace.Create(static files => files.Authoring["definitions/broken.json"] =
-            """{ "shops": [ { "id": "44444444-0000-0000-0000-0000000000ff", "name": "shop.broken.name", "items": [ null ] } ] }""");
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring["definitions/broken.json"] =
+                /*lang=json,strict*/
+                """{ "shops": [ { "id": "44444444-0000-0000-0000-0000000000ff", "name": "shop.broken.name", "items": [ null ] } ] }"""
+        );
 
         var result = Compile(workspace);
 
@@ -32,22 +33,29 @@ public sealed class CompilerDiagnosticsTests
     [Fact]
     public void Compile_reports_an_empty_name()
     {
-        using var workspace = CompilerTestWorkspace.Create(static files => files.Authoring["definitions/broken.json"] =
-            """{ "rarities": [ { "id": "44444444-0000-0000-0000-0000000000fe", "name": "", "key": "common" } ] }""");
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring["definitions/broken.json"] =
+                /*lang=json,strict*/
+                """{ "rarities": [ { "id": "44444444-0000-0000-0000-0000000000fe", "name": "", "key": "common" } ] }"""
+        );
 
         var result = Compile(workspace);
 
         Assert.False(result.Success);
-        Assert.Contains(result.Diagnostics, static d => d.Message.Contains("rarity definition must reference a non-empty name", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, static d =>
+            d.Message.Contains("rarity definition must reference a non-empty name", StringComparison.Ordinal)
+        );
     }
 
     /// <summary>A negative sprite pivot is an invalid-value diagnostic.</summary>
     [Fact]
     public void Compile_reports_a_negative_pivot()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring["assets.json"] =
-                files.Authoring["assets.json"].Replace("\"pivotX\": 16", "\"pivotX\": -16", StringComparison.Ordinal));
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring["assets.json"] = files
+                .Authoring["assets.json"]
+                .Replace("\"pivotX\": 16", "\"pivotX\": -16", StringComparison.Ordinal)
+        );
 
         var result = Compile(workspace);
 
@@ -59,12 +67,15 @@ public sealed class CompilerDiagnosticsTests
     [Fact]
     public void Compile_reports_a_zero_duration_frame()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring["assets.json"] =
-                ReplaceFirst(
-                    files.Authoring["assets.json"],
-                    "{ \"x\": 0, \"y\": 0, \"width\": 32, \"height\": 32, \"durationTicks\": 4 }",
-                    "{ \"x\": 0, \"y\": 0, \"width\": 32, \"height\": 32, \"durationTicks\": 0 }"));
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring["assets.json"] = ReplaceFirst(
+                files.Authoring["assets.json"],
+                /*lang=json,strict*/
+                "{ \"x\": 0, \"y\": 0, \"width\": 32, \"height\": 32, \"durationTicks\": 4 }",
+                /*lang=json,strict*/
+                "{ \"x\": 0, \"y\": 0, \"width\": 32, \"height\": 32, \"durationTicks\": 0 }"
+            )
+        );
 
         var result = Compile(workspace);
 
@@ -76,12 +87,15 @@ public sealed class CompilerDiagnosticsTests
     [Fact]
     public void Compile_reports_a_zero_size_frame()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring["assets.json"] =
-                ReplaceFirst(
-                    files.Authoring["assets.json"],
-                    "{ \"x\": 0, \"y\": 0, \"width\": 32, \"height\": 32, \"durationTicks\": 4 }",
-                    "{ \"x\": 0, \"y\": 0, \"width\": 0, \"height\": 32, \"durationTicks\": 4 }"));
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring["assets.json"] = ReplaceFirst(
+                files.Authoring["assets.json"],
+                /*lang=json,strict*/
+                "{ \"x\": 0, \"y\": 0, \"width\": 32, \"height\": 32, \"durationTicks\": 4 }",
+                /*lang=json,strict*/
+                "{ \"x\": 0, \"y\": 0, \"width\": 0, \"height\": 32, \"durationTicks\": 4 }"
+            )
+        );
 
         var result = Compile(workspace);
 
@@ -93,12 +107,15 @@ public sealed class CompilerDiagnosticsTests
     [Fact]
     public void Compile_reports_a_negative_frame_origin()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring["assets.json"] =
-                ReplaceFirst(
-                    files.Authoring["assets.json"],
-                    "{ \"x\": 0, \"y\": 0, \"width\": 32, \"height\": 32, \"durationTicks\": 4 }",
-                    "{ \"x\": -1, \"y\": 0, \"width\": 32, \"height\": 32, \"durationTicks\": 4 }"));
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring["assets.json"] = ReplaceFirst(
+                files.Authoring["assets.json"],
+                /*lang=json,strict*/
+                "{ \"x\": 0, \"y\": 0, \"width\": 32, \"height\": 32, \"durationTicks\": 4 }",
+                /*lang=json,strict*/
+                "{ \"x\": -1, \"y\": 0, \"width\": 32, \"height\": 32, \"durationTicks\": 4 }"
+            )
+        );
 
         var result = Compile(workspace);
 
@@ -110,12 +127,15 @@ public sealed class CompilerDiagnosticsTests
     [Fact]
     public void Compile_reports_a_frame_outside_the_sheet()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring["assets.json"] =
-                ReplaceFirst(
-                    files.Authoring["assets.json"],
-                    "{ \"x\": 32, \"y\": 0, \"width\": 32, \"height\": 32, \"durationTicks\": 6 }",
-                    "{ \"x\": 48, \"y\": 0, \"width\": 32, \"height\": 32, \"durationTicks\": 6 }"));
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring["assets.json"] = ReplaceFirst(
+                files.Authoring["assets.json"],
+                /*lang=json,strict*/
+                "{ \"x\": 32, \"y\": 0, \"width\": 32, \"height\": 32, \"durationTicks\": 6 }",
+                /*lang=json,strict*/
+                "{ \"x\": 48, \"y\": 0, \"width\": 32, \"height\": 32, \"durationTicks\": 6 }"
+            )
+        );
 
         var result = Compile(workspace);
 
@@ -130,20 +150,21 @@ public sealed class CompilerDiagnosticsTests
     [InlineData(24)]
     public void Compile_rejects_float_wav_with_the_wrong_sample_width(int bitsPerSample)
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => { });
+        using var workspace = CompilerTestWorkspace.Create(static files => { });
         workspace.Files.Assets["audio/hit.wav"] = WorkspaceFiles.FloatWav(22050, 1, 8, bitsPerSample);
 
         // The fixture is written at construction time; replace the file in place.
-        File.WriteAllBytes(Path.Combine(workspace.AssetRoot, "audio", "hit.wav"), workspace.Files.Assets["audio/hit.wav"]);
+        File.WriteAllBytes(
+            Path.Combine(workspace.AssetRoot, "audio", "hit.wav"),
+            workspace.Files.Assets["audio/hit.wav"]
+        );
 
         var result = Compile(workspace);
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.AudioInvalid
-                && diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.AudioInvalid && diagnostic.Severity == DiagnosticSeverity.Error
+        );
     }
 
     /// <summary>A zero-frame WAV at a non-canonical rate is a diagnostic, not an index exception.</summary>
@@ -157,9 +178,9 @@ public sealed class CompilerDiagnosticsTests
         var result = Compile(workspace);
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.AudioInvalid);
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.AudioInvalid
+        );
     }
 
     /// <summary>An empty revision is an invalid-request diagnostic.</summary>
@@ -173,10 +194,14 @@ public sealed class CompilerDiagnosticsTests
                 workspace.AuthoringRoot,
                 workspace.AssetRoot,
                 ContentRevision.Empty,
-                CompilerTestWorkspace.SchemaVersion));
+                CompilerTestWorkspace.SchemaVersion
+            )
+        );
 
         Assert.False(result.Success);
-        Assert.Contains(result.Diagnostics, static diagnostic => diagnostic.Code == CompileDiagnosticCodes.InvalidRequest);
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.InvalidRequest
+        );
     }
 
     /// <summary>A schema version this compiler does not implement is an invalid-request diagnostic.</summary>
@@ -195,10 +220,14 @@ public sealed class CompilerDiagnosticsTests
                 workspace.AuthoringRoot,
                 workspace.AssetRoot,
                 CompilerTestWorkspace.Revision,
-                new ContentSchemaVersion(value)));
+                new ContentSchemaVersion(value)
+            )
+        );
 
         Assert.False(result.Success);
-        Assert.Contains(result.Diagnostics, static diagnostic => diagnostic.Code == CompileDiagnosticCodes.InvalidRequest);
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.InvalidRequest
+        );
     }
 
     /// <summary>Missing roots are invalid-request diagnostics.</summary>
@@ -212,12 +241,15 @@ public sealed class CompilerDiagnosticsTests
                 string.Empty,
                 string.Empty,
                 CompilerTestWorkspace.Revision,
-                CompilerTestWorkspace.SchemaVersion));
+                CompilerTestWorkspace.SchemaVersion
+            )
+        );
 
         Assert.False(result.Success);
         Assert.Equal(
             2,
-            result.Diagnostics.Count(static diagnostic => diagnostic.Code == CompileDiagnosticCodes.InvalidRequest));
+            result.Diagnostics.Count(static diagnostic => diagnostic.Code == CompileDiagnosticCodes.InvalidRequest)
+        );
     }
 
     /// <summary>A missing authoring root diagnostic names a fixed label, never a host path.</summary>
@@ -232,7 +264,9 @@ public sealed class CompilerDiagnosticsTests
                 missing,
                 workspace.AssetRoot,
                 CompilerTestWorkspace.Revision,
-                CompilerTestWorkspace.SchemaVersion));
+                CompilerTestWorkspace.SchemaVersion
+            )
+        );
 
         Assert.False(result.Success);
         Assert.Contains(result.Diagnostics, static diagnostic => diagnostic.Code == CompileDiagnosticCodes.MissingRoot);
@@ -247,59 +281,60 @@ public sealed class CompilerDiagnosticsTests
     [InlineData("ui/hud.json")]
     public void Compile_reports_malformed_json(string path)
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            files => files.Authoring[path] = "{ \"unterminated\": ");
+        using var workspace = CompilerTestWorkspace.Create(files => files.Authoring[path] = "{ \"unterminated\": ");
 
         var result = Compile(workspace);
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.MalformedJson);
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.MalformedJson
+        );
     }
 
     /// <summary>An out-of-range numeric value is a schema error, not a JSON syntax error.</summary>
     [Fact]
     public void Compile_distinguishes_an_out_of_range_value_from_malformed_json()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring[CompilerTestWorkspace.FirstMapPath] =
-                ReplaceFirst(
-                    files.Authoring[CompilerTestWorkspace.FirstMapPath],
-                    "\"assetIndex\": [0,",
-                    "\"assetIndex\": [70000,"));
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring[CompilerTestWorkspace.FirstMapPath] = ReplaceFirst(
+                files.Authoring[CompilerTestWorkspace.FirstMapPath],
+                "\"assetIndex\": [0,",
+                "\"assetIndex\": [70000,"
+            )
+        );
 
         var result = Compile(workspace);
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.InvalidDocument);
-        Assert.DoesNotContain(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.MalformedJson);
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.InvalidDocument
+        );
+        Assert.DoesNotContain(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.MalformedJson
+        );
     }
 
     /// <summary>A wrongly typed value is a schema error, not a JSON syntax error.</summary>
     [Fact]
     public void Compile_distinguishes_a_wrong_type_from_malformed_json()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring[CompilerTestWorkspace.DefinitionsPath] =
-                ReplaceFirst(
-                    files.Authoring[CompilerTestWorkspace.DefinitionsPath],
-                    "\"startPosition\": { \"x\": 10",
-                    "\"startPosition\": { \"x\": \"5\""));
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring[CompilerTestWorkspace.DefinitionsPath] = ReplaceFirst(
+                files.Authoring[CompilerTestWorkspace.DefinitionsPath],
+                "\"startPosition\": { \"x\": 10",
+                "\"startPosition\": { \"x\": \"5\""
+            )
+        );
 
         var result = Compile(workspace);
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.InvalidDocument);
-        Assert.DoesNotContain(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.MalformedJson);
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.InvalidDocument
+        );
+        Assert.DoesNotContain(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.MalformedJson
+        );
     }
 
     /// <summary>An absolute asset path is rejected before any file is opened.</summary>
@@ -309,14 +344,14 @@ public sealed class CompilerDiagnosticsTests
         using var workspace = CompilerTestWorkspace.Create(static files => { });
         var absolute = (workspace.AssetRoot + "/textures/sprite.png").Replace('\\', '/');
 
-        workspace.Files.Authoring["assets.json"] = workspace.Files.Authoring["assets.json"].Replace(
-            "\"path\": \"textures/sprite.png\"",
-            $"\"path\": \"{absolute}\"",
-            StringComparison.Ordinal);
+        workspace.Files.Authoring["assets.json"] = workspace
+            .Files.Authoring["assets.json"]
+            .Replace("\"path\": \"textures/sprite.png\"", $"\"path\": \"{absolute}\"", StringComparison.Ordinal);
         File.WriteAllText(
             Path.Combine(workspace.AuthoringRoot, "assets.json"),
             workspace.Files.Authoring["assets.json"],
-            new UTF8Encoding(false));
+            new UTF8Encoding(false)
+        );
 
         var result = Compile(workspace);
 
@@ -328,12 +363,15 @@ public sealed class CompilerDiagnosticsTests
     [Fact]
     public void Compile_rejects_a_parent_directory_escape()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring["assets.json"] =
-                files.Authoring["assets.json"].Replace(
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring["assets.json"] = files
+                .Authoring["assets.json"]
+                .Replace(
                     "\"path\": \"textures/sprite.png\"",
                     "\"path\": \"../../escape.png\"",
-                    StringComparison.Ordinal));
+                    StringComparison.Ordinal
+                )
+        );
 
         var result = Compile(workspace);
 
@@ -348,26 +386,26 @@ public sealed class CompilerDiagnosticsTests
         using var workspace = CompilerTestWorkspace.Create(static files => { });
         File.WriteAllBytes(
             Path.Combine(workspace.AssetRoot, "audio", "theme.ogg"),
-            Encoding.ASCII.GetBytes("NOPE not an ogg container"));
+            Encoding.ASCII.GetBytes("NOPE not an ogg container")
+        );
 
         var result = Compile(workspace);
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.AudioInvalid);
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.AudioInvalid
+        );
     }
 
     /// <summary>A failed compile leaves no target file behind.</summary>
     [Fact]
     public void Compile_failure_leaves_no_target_file()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring[CompilerTestWorkspace.DefinitionsPath] =
-                files.Authoring[CompilerTestWorkspace.DefinitionsPath].Replace(
-                    "\"maxStack\": 99",
-                    "\"maxStack\": 0",
-                    StringComparison.Ordinal));
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring[CompilerTestWorkspace.DefinitionsPath] = files
+                .Authoring[CompilerTestWorkspace.DefinitionsPath]
+                .Replace("\"maxStack\": 99", "\"maxStack\": 0", StringComparison.Ordinal)
+        );
         var output = Path.Combine(workspace.Root, "out", "failed.cbz");
 
         var result = workspace.Compile(outputPath: output);
@@ -400,9 +438,7 @@ public sealed class CompilerDiagnosticsTests
         var result = workspace.Compile(outputPath: workspace.Root);
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.WriteFailed);
+        Assert.Contains(result.Diagnostics, static diagnostic => diagnostic.Code == CompileDiagnosticCodes.WriteFailed);
         Assert.False(File.Exists(workspace.Root + ".tmp"));
     }
 
@@ -432,9 +468,7 @@ public sealed class CompilerDiagnosticsTests
         var result = Compile(workspace);
 
         Assert.True(result.Success, CompilerTestWorkspace.Describe(result));
-        Assert.Equal(
-            ContentSchemaIdentity.Compute(CompilerTestWorkspace.SchemaVersion),
-            result.SchemaHash);
+        Assert.Equal(ContentSchemaIdentity.Compute(CompilerTestWorkspace.SchemaVersion), result.SchemaHash);
     }
 
     /// <summary>Renaming authoring files does not change the bundle hash.</summary>
@@ -442,15 +476,14 @@ public sealed class CompilerDiagnosticsTests
     public void Bundle_hash_is_independent_of_authoring_file_names()
     {
         using var baseline = CompilerTestWorkspace.Create();
-        using var renamed = CompilerTestWorkspace.Create(
-            static files =>
-            {
-                Rename(files.Authoring, CompilerTestWorkspace.DefinitionsPath, "definitions/heart.json");
-                Rename(files.Authoring, CompilerTestWorkspace.FirstMapPath, "maps/level-one.json");
-                Rename(files.Authoring, CompilerTestWorkspace.SecondMapPath, "maps/level-two.json");
-                Rename(files.Authoring, CompilerTestWorkspace.LocalizationPath, "localization/english.json");
-                Rename(files.Authoring, CompilerTestWorkspace.UiPath, "ui/panel.json");
-            });
+        using var renamed = CompilerTestWorkspace.Create(static files =>
+        {
+            Rename(files.Authoring, CompilerTestWorkspace.DefinitionsPath, "definitions/heart.json");
+            Rename(files.Authoring, CompilerTestWorkspace.FirstMapPath, "maps/level-one.json");
+            Rename(files.Authoring, CompilerTestWorkspace.SecondMapPath, "maps/level-two.json");
+            Rename(files.Authoring, CompilerTestWorkspace.LocalizationPath, "localization/english.json");
+            Rename(files.Authoring, CompilerTestWorkspace.UiPath, "ui/panel.json");
+        });
 
         var first = baseline.CompileToBytes();
         var second = renamed.CompileToBytes();
@@ -463,8 +496,7 @@ public sealed class CompilerDiagnosticsTests
     [Fact]
     public void Diagnostics_never_contain_a_host_path()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Assets.Remove("textures/icon.png"));
+        using var workspace = CompilerTestWorkspace.Create(static files => files.Assets.Remove("textures/icon.png"));
 
         var result = Compile(workspace);
 
@@ -478,11 +510,12 @@ public sealed class CompilerDiagnosticsTests
                 workspace.AuthoringRoot,
                 workspace.AssetRoot,
                 CompilerTestWorkspace.Revision,
-                CompilerTestWorkspace.SchemaVersion));
+                CompilerTestWorkspace.SchemaVersion
+            )
+        );
 
     private static bool IsInvalidValue(Diagnostic diagnostic) =>
-        diagnostic.Code == CompileDiagnosticCodes.InvalidValue
-        && diagnostic.Severity == DiagnosticSeverity.Error;
+        diagnostic.Code == CompileDiagnosticCodes.InvalidValue && diagnostic.Severity == DiagnosticSeverity.Error;
 
     private static string ReplaceFirst(string text, string oldValue, string newValue)
     {
@@ -500,7 +533,8 @@ public sealed class CompilerDiagnosticsTests
 
     private static void AssertDiagnosticsContainNoAbsolutePath(
         ContentCompileResult result,
-        params string[] absolutePaths)
+        params string[] absolutePaths
+    )
     {
         foreach (var diagnostic in result.Diagnostics)
         {

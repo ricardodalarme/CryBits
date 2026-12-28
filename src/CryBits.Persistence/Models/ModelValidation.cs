@@ -1,11 +1,11 @@
-namespace CryBits.Persistence;
+namespace CryBits.Persistence.Models;
 
 /// <summary>
 /// Shared shape validation for durable records.
 /// </summary>
 /// <remarks>
 /// Invalid record shape is a programming error, so these helpers throw instead of returning a
-/// <see cref="CryBits.Core.Results.Result"/>. Expected storage outcomes use result values.
+/// <see cref="Core.Results.Result"/>. Expected storage outcomes use result values.
 /// </remarks>
 internal static class ModelValidation
 {
@@ -63,7 +63,8 @@ internal static class ModelValidation
         return checkedValue is not null && checkedValue.Length > maxLength
             ? throw new ArgumentException(
                 $"A durable optional text value must not exceed {maxLength} characters.",
-                parameterName)
+                parameterName
+            )
             : checkedValue;
     }
 }

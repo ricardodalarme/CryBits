@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Rendering.Views;
 
@@ -34,8 +34,6 @@ public readonly record struct InventorySlotView(ContentId<ItemDefinition> Item, 
 /// </remarks>
 public sealed class InventoryView
 {
-    private readonly ImmutableArray<InventorySlotView> _slots;
-
     /// <summary>Creates an inventory view.</summary>
     /// <param name="slots">The slots in slot order.</param>
     /// <exception cref="ArgumentException">
@@ -48,11 +46,11 @@ public sealed class InventoryView
             throw new ArgumentException("The slot collection must be initialized.", nameof(slots));
         }
 
-        _slots = slots;
+        Slots = slots;
     }
 
     /// <summary>The slots in slot order.</summary>
-    public ImmutableArray<InventorySlotView> Slots => _slots;
+    public ImmutableArray<InventorySlotView> Slots { get; }
 
     /// <summary>The number of slots that hold a stack.</summary>
     public int UsedSlotCount
@@ -60,9 +58,9 @@ public sealed class InventoryView
         get
         {
             var count = 0;
-            for (var index = 0; index < _slots.Length; index++)
+            for (var index = 0; index < Slots.Length; index++)
             {
-                if (!_slots[index].IsEmpty)
+                if (!Slots[index].IsEmpty)
                 {
                     count++;
                 }
@@ -81,8 +79,8 @@ public sealed class InventoryView
         get
         {
             ArgumentOutOfRangeException.ThrowIfNegative(index);
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, _slots.Length);
-            return _slots[index];
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Slots.Length);
+            return Slots[index];
         }
     }
 

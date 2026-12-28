@@ -19,7 +19,8 @@ public sealed class EventCommandCompilationTests
                   { "do": "repeat", "commands": [{ "do": "notice", "text": "class.warrior.name" }, { "do": "break" }] },
                   { "do": "end" }
                 ] }] }]
-                """);
+                """
+            );
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
         });
 

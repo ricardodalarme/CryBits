@@ -1,12 +1,12 @@
-using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Client.Combat;
-using CryBits.Client.Screens;
-using CryBits.Client.Interface;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
-using CryBits.Rendering.Views;
 using System.Globalization;
 using System.Text;
+using CryBits.Client.Combat;
+using CryBits.Client.Interface;
+using CryBits.Client.Screens;
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Statuses;
 
@@ -27,10 +27,10 @@ public sealed class StatusesWindow(ScreenContext context) : ClientWindow(context
         bindings.Flags["target.statuses_visible"] = () => Target.Entity is { } target && HasVisibleStatuses(target);
     }
 
-    private bool HasVisibleStatuses(ReplicaEntity? entity) =>
+    private static bool HasVisibleStatuses(ReplicaEntity? entity) =>
         entity is not null && !entity.ActiveStatuses.IsEmpty;
 
-    private IReadOnlyList<ListEntry> StatusSlotsFor(ReplicaEntity? entity, bool isSelf)
+    private List<ListEntry> StatusSlotsFor(ReplicaEntity? entity, bool isSelf)
     {
         if (entity is null || entity.ActiveStatuses.IsEmpty)
         {
@@ -55,24 +55,26 @@ public sealed class StatusesWindow(ScreenContext context) : ClientWindow(context
 
         // Own effects first, then Positive, then Negative, then Neutral, then name order.
         var selfKey = Context.Player.Key;
-        ordered.Sort((a, b) =>
-        {
-            var aOwn = a.Entry.Caster == selfKey ? 0 : 1;
-            var bOwn = b.Entry.Caster == selfKey ? 0 : 1;
-            var cmp = aOwn.CompareTo(bOwn);
-            if (cmp != 0)
+        ordered.Sort(
+            (a, b) =>
             {
-                return cmp;
-            }
+                var aOwn = a.Entry.Caster == selfKey ? 0 : 1;
+                var bOwn = b.Entry.Caster == selfKey ? 0 : 1;
+                var cmp = aOwn.CompareTo(bOwn);
+                if (cmp != 0)
+                {
+                    return cmp;
+                }
 
-            cmp = a.Def.Polarity.CompareTo(b.Def.Polarity);
-            if (cmp != 0)
-            {
-                return cmp;
-            }
+                cmp = a.Def.Polarity.CompareTo(b.Def.Polarity);
+                if (cmp != 0)
+                {
+                    return cmp;
+                }
 
-            return string.Compare(a.Def.Key, b.Def.Key, StringComparison.Ordinal);
-        });
+                return string.Compare(a.Def.Key, b.Def.Key, StringComparison.Ordinal);
+            }
+        );
 
         var currentTick = (long)Context.World.LastServerTick;
         var rows = new List<ListEntry>(ordered.Count);
@@ -86,12 +88,15 @@ public sealed class StatusesWindow(ScreenContext context) : ClientWindow(context
             var accent = def.Tint ?? StatusAccent(def.Polarity);
             AssetId? icon = def.Icon.IsEmpty ? null : def.Icon;
 
-            rows.Add(new ListEntry(
-                Context.Texts.Text(def.Name),
-                canCancel
-                    ? () => Context.Requests.Send(() => Context.Session.Commands.CancelStatusAsync(statusId))
-                    : static () => { },
-                Slot: new ItemSlot(icon, badge, tooltip, Accent: accent)));
+            rows.Add(
+                new ListEntry(
+                    Context.Texts.Text(def.Name),
+                    canCancel
+                        ? () => Context.Requests.Send(() => Context.Session.Commands.CancelStatusAsync(statusId))
+                        : static () => { },
+                    Slot: new ItemSlot(icon, badge, tooltip, Accent: accent)
+                )
+            );
         }
 
         return rows;
@@ -109,9 +114,7 @@ public sealed class StatusesWindow(ScreenContext context) : ClientWindow(context
             return string.Create(CultureInfo.InvariantCulture, $"x{stacks}");
         }
 
-        return seconds > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"{seconds}s")
-            : string.Empty;
+        return seconds > 0 ? string.Create(CultureInfo.InvariantCulture, $"{seconds}s") : string.Empty;
     }
 
     private string FormatStatusTooltip(StatusDefinition def, StatusInstance entry, int seconds, bool canCancel)
@@ -154,10 +157,11 @@ public sealed class StatusesWindow(ScreenContext context) : ClientWindow(context
         return sb.ToString();
     }
 
-    private static LookTint StatusAccent(StatusPolarity polarity) => polarity switch
-    {
-        StatusPolarity.Positive => new LookTint(80, 210, 110, 255),
-        StatusPolarity.Negative => new LookTint(220, 75, 75, 255),
-        _ => new LookTint(110, 175, 240, 255),
-    };
+    private static LookTint StatusAccent(StatusPolarity polarity) =>
+        polarity switch
+        {
+            StatusPolarity.Positive => new LookTint(80, 210, 110, 255),
+            StatusPolarity.Negative => new LookTint(220, 75, 75, 255),
+            _ => new LookTint(110, 175, 240, 255),
+        };
 }

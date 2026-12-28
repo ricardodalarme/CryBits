@@ -1,21 +1,19 @@
+using System.Collections.Immutable;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
-using System.Collections.Immutable;
 
 namespace CryBits.Persistence.Tests.Repositories.Fakes;
 
 /// <summary>An in-memory character repository with the same version and uniqueness rules as a provider.</summary>
 internal sealed class InMemoryCharacterRepository : ICharacterRepository
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Dictionary<Guid, CharacterRecord> _characters = [];
-    private readonly Dictionary<string, Guid> _names = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Guid> _names = [with(StringComparer.Ordinal)];
 
     /// <inheritdoc />
-    public Task<Result<CharacterRecord>> GetAsync(
-        Guid characterId,
-        CancellationToken cancellationToken = default)
+    public Task<Result<CharacterRecord>> GetAsync(Guid characterId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -25,21 +23,24 @@ internal sealed class InMemoryCharacterRepository : ICharacterRepository
                 _characters.TryGetValue(characterId, out var character)
                     ? Result<CharacterRecord>.Ok(character)
                     : Result<CharacterRecord>.Fail(
-                        PersistenceErrors.NotFoundError($"No character has identity '{characterId}'.")));
+                        PersistenceErrors.NotFoundError($"No character has identity '{characterId}'.")
+                    )
+            );
         }
     }
 
     /// <inheritdoc />
     public Task<Result<ImmutableArray<CharacterRecord>>> ListByAccountAsync(
         Guid accountId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (_gate)
         {
-            var characters = _characters.Values
-                .Where(character => character.AccountId == accountId)
+            var characters = _characters
+                .Values.Where(character => character.AccountId == accountId)
                 .OrderBy(character => character.NameNormalized, StringComparer.Ordinal)
                 .ToImmutableArray();
 
@@ -50,7 +51,8 @@ internal sealed class InMemoryCharacterRepository : ICharacterRepository
     /// <inheritdoc />
     public Task<Result<CharacterRecord>> CreateAsync(
         CharacterRecord character,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(character);
         cancellationToken.ThrowIfCancellationRequested();
@@ -72,7 +74,8 @@ internal sealed class InMemoryCharacterRepository : ICharacterRepository
     public Task<Result<CharacterRecord>> UpdateAsync(
         CharacterRecord record,
         long expectedVersion,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(record);
         cancellationToken.ThrowIfCancellationRequested();
@@ -83,15 +86,18 @@ internal sealed class InMemoryCharacterRepository : ICharacterRepository
             {
                 return Task.FromResult(
                     Result<CharacterRecord>.Fail(
-                        PersistenceErrors.InvalidStateError(
-                            "The character version must equal the expected version.")));
+                        PersistenceErrors.InvalidStateError("The character version must equal the expected version.")
+                    )
+                );
             }
 
             if (!_characters.TryGetValue(record.Id, out var current))
             {
                 return Task.FromResult(
                     Result<CharacterRecord>.Fail(
-                        PersistenceErrors.NotFoundError($"No character has identity '{record.Id}'.")));
+                        PersistenceErrors.NotFoundError($"No character has identity '{record.Id}'.")
+                    )
+                );
             }
 
             if (_names.TryGetValue(record.NameNormalized, out var holder) && holder != record.Id)
@@ -104,7 +110,10 @@ internal sealed class InMemoryCharacterRepository : ICharacterRepository
                 return Task.FromResult(
                     Result<CharacterRecord>.Fail(
                         PersistenceErrors.ConflictError(
-                            $"Character '{record.Id}' is at version {current.Version}, not {expectedVersion}.")));
+                            $"Character '{record.Id}' is at version {current.Version}, not {expectedVersion}."
+                        )
+                    )
+                );
             }
 
             var updated = record with { Version = checked(expectedVersion + 1) };
@@ -125,8 +134,8 @@ internal sealed class InMemoryCharacterRepository : ICharacterRepository
             if (!_characters.Remove(characterId, out var character))
             {
                 return Task.FromResult(
-                    Result.Fail(
-                        PersistenceErrors.NotFoundError($"No character has identity '{characterId}'.")));
+                    Result.Fail(PersistenceErrors.NotFoundError($"No character has identity '{characterId}'."))
+                );
             }
 
             _names.Remove(character.NameNormalized);
@@ -136,5 +145,6 @@ internal sealed class InMemoryCharacterRepository : ICharacterRepository
 
     private static Result<CharacterRecord> Duplicate(string nameNormalized) =>
         Result<CharacterRecord>.Fail(
-            PersistenceErrors.DuplicateError($"Character name '{nameNormalized}' is already taken."));
+            PersistenceErrors.DuplicateError($"Character name '{nameNormalized}' is already taken.")
+        );
 }

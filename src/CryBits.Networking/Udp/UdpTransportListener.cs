@@ -30,7 +30,7 @@ public sealed class UdpTransportListener : ITransportListener
     private readonly Channel<ISessionChannel> _accepted;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Lock _pendingGate = new();
-    private readonly Dictionary<string, int> _pendingByAddress = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _pendingByAddress = [with(StringComparer.Ordinal)];
     private int _pendingTotal;
     private int _disposed;
 
@@ -40,10 +40,7 @@ public sealed class UdpTransportListener : ITransportListener
     /// <param name="authority">The shared connect-token authority.</param>
     /// <exception cref="ArgumentNullException"><paramref name="authority"/> is <see langword="null"/>.</exception>
     /// <exception cref="TransportException">The address cannot be bound.</exception>
-    public UdpTransportListener(
-        TransportAddress address,
-        UdpTransportOptions? options,
-        ConnectTokenAuthority authority)
+    public UdpTransportListener(TransportAddress address, UdpTransportOptions? options, ConnectTokenAuthority authority)
     {
         ArgumentNullException.ThrowIfNull(authority);
         _settings = options ?? new UdpTransportOptions();
@@ -58,11 +55,9 @@ public sealed class UdpTransportListener : ITransportListener
         _random = _settings.RandomSource ?? SystemSecureRandomSource.Instance;
         _timeProvider = _settings.TimeProvider;
         _monotonic = _settings.MonotonicMilliseconds ?? MonotonicClock.NowMilliseconds;
-        _accepted = Channel.CreateBounded<ISessionChannel>(new BoundedChannelOptions(_settings.MaxSessions)
-        {
-            SingleReader = true,
-            SingleWriter = false,
-        });
+        _accepted = Channel.CreateBounded<ISessionChannel>(
+            new BoundedChannelOptions(_settings.MaxSessions) { SingleReader = true, SingleWriter = false }
+        );
         _host = new UdpHost(_settings, Queue);
 
         var ip = IPAddress.TryParse(address.Host, out var parsed) ? parsed : Dns.GetHostAddresses(address.Host)[0];
@@ -71,9 +66,12 @@ public sealed class UdpTransportListener : ITransportListener
 
         if (!_host.Manager.Start(v6 ? IPAddress.Loopback : ip, v6 ? ip : IPAddress.IPv6Loopback, address.Port))
         {
-            throw new TransportException(new TransportError(
-                TransportErrorCode.Internal,
-                $"Could not listen on {address}. Is the port already in use?"));
+            throw new TransportException(
+                new TransportError(
+                    TransportErrorCode.Internal,
+                    $"Could not listen on {address}. Is the port already in use?"
+                )
+            );
         }
 
         LocalAddress = address with { Port = _host.Manager.LocalPort };
@@ -137,8 +135,10 @@ public sealed class UdpTransportListener : ITransportListener
         await _lifetime.CancelAsync().ConfigureAwait(false);
         _accepted.Writer.TryComplete();
 
-        await Task.WhenAll(_host.Sessions
-            .Select(session => session.CloseAsync(TransportCloseReason.ServerShutdown).AsTask())).ConfigureAwait(false);
+        await Task.WhenAll(
+                _host.Sessions.Select(session => session.CloseAsync(TransportCloseReason.ServerShutdown).AsTask())
+            )
+            .ConfigureAwait(false);
 
         _host.Manager.Stop();
         _lifetime.Dispose();
@@ -162,8 +162,10 @@ public sealed class UdpTransportListener : ITransportListener
             return;
         }
 
-        if (!CanonicalClientAddress.TryParse(session.RemoteAddress, out var sourceAddress)
-            || !TryEnterPending(sourceAddress.ToKey()))
+        if (
+            !CanonicalClientAddress.TryParse(session.RemoteAddress, out var sourceAddress)
+            || !TryEnterPending(sourceAddress.ToKey())
+        )
         {
             _ = session.CloseAsync(TransportCloseReason.TokenRejected).AsTask();
             return;
@@ -172,7 +174,7 @@ public sealed class UdpTransportListener : ITransportListener
         _ = RunHandshakeAsync(session, sourceAddress, sourceAddress.ToKey(), session.RemoteEndPoint);
     }
 
-    private void EnqueueAccepted(ISessionChannel channel)
+    private void EnqueueAccepted(SecureSessionChannel channel)
     {
         if (!_accepted.Writer.TryWrite(channel))
         {
@@ -185,7 +187,8 @@ public sealed class UdpTransportListener : ITransportListener
         UdpSession session,
         CanonicalClientAddress sourceAddress,
         string addressKey,
-        string endpointKey)
+        string endpointKey
+    )
     {
         try
         {
@@ -222,18 +225,19 @@ public sealed class UdpTransportListener : ITransportListener
                     continue;
                 }
 
-                long nowUtcMs = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
-                long monotonicMs = _monotonic();
-                ReadOnlySpan<byte> payload = received.Payload.Span;
+                var nowUtcMs = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+                var monotonicMs = _monotonic();
+                var payload = received.Payload.Span;
 
                 if (handshake.IsPending && payload.Length == TokenHandshakeRecords.RecordSize)
                 {
-                    ServerTokenHandshakeStatus responseStatus = handshake.ReceiveResponse(
+                    var responseStatus = handshake.ReceiveResponse(
                         payload,
                         endpointKey,
                         nowUtcMs,
                         monotonicMs,
-                        out ServerTokenConnection? connection);
+                        out var connection
+                    );
                     switch (responseStatus)
                     {
                         case ServerTokenHandshakeStatus.Accepted when connection is not null:
@@ -244,7 +248,7 @@ public sealed class UdpTransportListener : ITransportListener
                                 return;
                             }
 
-                            SecureSessionChannel channel = connection.CreateChannel(session);
+                            var channel = connection.CreateChannel(session);
                             connection.Dispose();
                             EnqueueAccepted(channel);
                             return;
@@ -257,23 +261,26 @@ public sealed class UdpTransportListener : ITransportListener
                     }
                 }
 
-                ServerTokenHandshakeStatus requestStatus = handshake.ReceiveRequest(
+                var requestStatus = handshake.ReceiveRequest(
                     payload,
                     sourceAddress,
                     endpointKey,
                     nowUtcMs,
                     monotonicMs,
-                    out byte[]? challenge);
+                    out var challenge
+                );
                 switch (requestStatus)
                 {
                     case ServerTokenHandshakeStatus.ChallengeSent:
                     case ServerTokenHandshakeStatus.RetransmitChallenge:
                         try
                         {
-                            await session.SendAsync(
-                                    challenge!,
+                            await session
+                                .SendAsync(
+                                    challenge,
                                     new SendOptions(ChannelKind.Control, DeliveryMode.ReliableOrdered),
-                                    deadline.Token)
+                                    deadline.Token
+                                )
                                 .ConfigureAwait(false);
                         }
                         catch (Exception exception) when (exception is TransportException or OperationCanceledException)
@@ -305,12 +312,15 @@ public sealed class UdpTransportListener : ITransportListener
         }
     }
 
-    private static readonly int MaxHandshakeMessage =
-        Math.Max(TokenHandshakeRecords.RecordSize, ConnectTokenCodec.IpV6TokenSize + 8);
+    private static readonly int MaxHandshakeMessage = Math.Max(
+        TokenHandshakeRecords.RecordSize,
+        ConnectTokenCodec.IpV6TokenSize + 8
+    );
 
     // The session asking is still counted as pending, so it is not one of the players counted here.
     private bool PlayerSlotsFull() =>
-        _host.Sessions.Count(static session => session.CloseReason is null) - PendingHandshakes >= _settings.MaxSessions;
+        _host.Sessions.Count(static session => session.CloseReason is null) - PendingHandshakes
+        >= _settings.MaxSessions;
 
     private bool TryEnterPending(string addressKey)
     {
@@ -321,7 +331,7 @@ public sealed class UdpTransportListener : ITransportListener
                 return false;
             }
 
-            _pendingByAddress.TryGetValue(addressKey, out int count);
+            _pendingByAddress.TryGetValue(addressKey, out var count);
             if (count >= _settings.MaxPendingSecureHandshakesPerAddress)
             {
                 return false;
@@ -338,7 +348,7 @@ public sealed class UdpTransportListener : ITransportListener
         lock (_pendingGate)
         {
             _pendingTotal = Math.Max(0, _pendingTotal - 1);
-            if (_pendingByAddress.TryGetValue(addressKey, out int count))
+            if (_pendingByAddress.TryGetValue(addressKey, out var count))
             {
                 if (count <= 1)
                 {

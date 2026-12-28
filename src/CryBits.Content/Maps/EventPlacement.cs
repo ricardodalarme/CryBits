@@ -18,7 +18,13 @@ public sealed record EventPlacement
     public const int MaxPerMap = 128;
 
     /// <summary>Initializes a placement.</summary>
-    public EventPlacement(Guid key, ContentId<EventDefinition> @event, TilePosition position, int width = 1, int height = 1)
+    public EventPlacement(
+        Guid key,
+        ContentId<EventDefinition> @event,
+        TilePosition position,
+        int width = 1,
+        int height = 1
+    )
     {
         if (key == Guid.Empty)
         {
@@ -28,7 +34,10 @@ public sealed record EventPlacement
         if (width is < 1 or > MaxTiles || height is < 1 or > MaxTiles)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(width), width, $"An event covers 1 to {MaxTiles} tiles on each side.");
+                nameof(width),
+                width,
+                $"An event covers 1 to {MaxTiles} tiles on each side."
+            );
         }
 
         Key = key;

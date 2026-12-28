@@ -31,7 +31,8 @@ public readonly record struct CombatRules
         int attackWindUpTicks,
         int attackHitTicks,
         int attackRecoveryTicks,
-        int attackRangeTiles)
+        int attackRangeTiles
+    )
     {
         BaseDamage = baseDamage;
         DefenseScale = defenseScale;
@@ -57,154 +58,122 @@ public readonly record struct CombatRules
     /// <summary>When true, attacks roll accuracy against <see cref="BaseHitChancePerMille"/>.</summary>
     public bool EnableAccuracy { get; init; }
 
-    private readonly int _baseHit = 950;
-
     /// <summary>Base hit chance in per mille (0..1000) when <see cref="EnableAccuracy"/> is true.</summary>
     public int BaseHitChancePerMille
     {
-        get => _baseHit;
-        init => _baseHit = Within(value, 0, 1000);
-    }
+        get;
+        init => field = Within(value, 0, 1000);
+    } = 950;
 
     /// <summary>When true, targets can dodge based on agility.</summary>
     public bool EnableDodge { get; init; }
 
-    private readonly int _dodge = 10;
-
     /// <summary>Dodge chance in per mille per point of agility (capped at 500 = 50%).</summary>
     public int DodgePerAgilityPerMille
     {
-        get => _dodge;
-        init => _dodge = Within(value, 0, 1000);
-    }
+        get;
+        init => field = Within(value, 0, 1000);
+    } = 10;
 
     /// <summary>When true, targets can passively block hits.</summary>
     public bool EnableBlock { get; init; }
 
-    private readonly int _blockChance = 100;
-
     /// <summary>Passive block chance in per mille (0..1000) when <see cref="EnableBlock"/> is true.</summary>
     public int BlockChancePerMille
     {
-        get => _blockChance;
-        init => _blockChance = Within(value, 0, 1000);
-    }
-
-    private readonly int _blockReduction = 500;
+        get;
+        init => field = Within(value, 0, 1000);
+    } = 100;
 
     /// <summary>Damage reduction in per mille (0..1000) when a hit is blocked.</summary>
     public int BlockReductionPerMille
     {
-        get => _blockReduction;
-        init => _blockReduction = Within(value, 0, 1000);
-    }
-
-    private readonly int _spread;
+        get;
+        init => field = Within(value, 0, 1000);
+    } = 500;
 
     /// <summary>Symmetric random damage spread in per mille (0..500; 100 = +/- 10%).</summary>
     public int RandomSpreadPerMille
     {
-        get => _spread;
-        init => _spread = Within(value, 0, 500);
+        get;
+        init => field = Within(value, 0, 500);
     }
-
-    private readonly int _back;
 
     /// <summary>Bonus damage in per mille (0..1000) when attacking from behind the target.</summary>
     public int BackAttackBonusPerMille
     {
-        get => _back;
-        init => _back = Within(value, 0, 1000);
+        get;
+        init => field = Within(value, 0, 1000);
     }
-
-    private readonly int _levelDiff;
 
     /// <summary>Damage scale in per mille per level difference (0..100; capped at +/- 300‰).</summary>
     public int LevelDifferenceScalePerMille
     {
-        get => _levelDiff;
-        init => _levelDiff = Within(value, 0, 100);
+        get;
+        init => field = Within(value, 0, 100);
     }
-
-    private readonly int _minimum = 1;
 
     /// <summary>Minimum damage dealt by a non-immune, non-absorbed hit (default 1).</summary>
     public int MinimumDamage
     {
-        get => _minimum;
-        init => _minimum = Within(value, 0, int.MaxValue);
-    }
-
-    private readonly int _penetration;
+        get;
+        init => field = Within(value, 0, int.MaxValue);
+    } = 1;
 
     /// <summary>Default fraction of defence ignored in per mille (0..1000).</summary>
     public int ArmorPenetrationPerMille
     {
-        get => _penetration;
-        init => _penetration = Within(value, 0, 1000);
+        get;
+        init => field = Within(value, 0, 1000);
     }
-
-    private readonly int _baseDamage;
 
     /// <summary>The flat damage added before defense.</summary>
     public int BaseDamage
     {
-        get => _baseDamage;
-        init => _baseDamage = Within(value, 0, int.MaxValue);
+        get;
+        init => field = Within(value, 0, int.MaxValue);
     }
-
-    private readonly int _defenseScale;
 
     /// <summary>The defense contribution scale.</summary>
     public int DefenseScale
     {
-        get => _defenseScale;
-        init => _defenseScale = Within(value, 0, int.MaxValue);
+        get;
+        init => field = Within(value, 0, int.MaxValue);
     }
-
-    private readonly int _critChance;
 
     /// <summary>The critical chance in parts per thousand.</summary>
     public int CriticalChancePerMille
     {
-        get => _critChance;
-        init => _critChance = Within(value, 0, 1000);
+        get;
+        init => field = Within(value, 0, 1000);
     }
-
-    private readonly int _critMultiplier;
 
     /// <summary>The critical damage multiplier in parts per thousand, where 1000 is neutral.</summary>
     public int CriticalMultiplierPerMille
     {
-        get => _critMultiplier;
-        init => _critMultiplier = Within(value, 1000, int.MaxValue);
+        get;
+        init => field = Within(value, 1000, int.MaxValue);
     }
-
-    private readonly int _windUp;
 
     /// <summary>The ticks from an attack starting until its blow lands.</summary>
     public int AttackWindUpTicks
     {
-        get => _windUp;
-        init => _windUp = Within(value, 0, int.MaxValue);
+        get;
+        init => field = Within(value, 0, int.MaxValue);
     }
-
-    private readonly int _hit;
 
     /// <summary>The ticks the hit phase lasts; the blow lands on its first tick.</summary>
     public int AttackHitTicks
     {
-        get => _hit;
-        init => _hit = Within(value, 1, int.MaxValue);
+        get;
+        init => field = Within(value, 1, int.MaxValue);
     }
-
-    private readonly int _recovery;
 
     /// <summary>The ticks after the hit before another attack may start.</summary>
     public int AttackRecoveryTicks
     {
-        get => _recovery;
-        init => _recovery = Within(value, 0, int.MaxValue);
+        get;
+        init => field = Within(value, 0, int.MaxValue);
     }
 
     /// <summary>The ticks from one attack starting to the next: wind-up, hit and recovery together.</summary>
@@ -212,15 +181,13 @@ public readonly record struct CombatRules
     public int AttackCycleTicks =>
         (int)Math.Min(int.MaxValue, (long)AttackWindUpTicks + AttackHitTicks + AttackRecoveryTicks);
 
-    private readonly WeaponShape _attackShape;
-
     /// <summary>
     /// What a swing without a weapon profile reaches: <see cref="WeaponShape.Target"/>,
     /// <see cref="WeaponShape.Arc"/>, <see cref="WeaponShape.Line"/> or <see cref="WeaponShape.Circle"/>.
     /// </summary>
     public WeaponShape AttackShape
     {
-        get => _attackShape;
+        get;
         init
         {
             if (!Enum.IsDefined(value))
@@ -228,24 +195,23 @@ public readonly record struct CombatRules
                 throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown attack shape.");
             }
 
-            _attackShape = value;
+            field = value;
         }
     }
-
-    private readonly int _range;
 
     /// <summary>The attack reach in tiles.</summary>
     public int AttackRangeTiles
     {
-        get => _range;
-        init => _range = Within(value, 1, int.MaxValue);
+        get;
+        init => field = Within(value, 1, int.MaxValue);
     }
 
     private static int Within(
         int value,
         int lowest,
         int highest,
-        [System.Runtime.CompilerServices.CallerMemberName] string name = "") =>
+        [System.Runtime.CompilerServices.CallerMemberName] string name = ""
+    ) =>
         value >= lowest && value <= highest
             ? value
             : throw new ArgumentOutOfRangeException(
@@ -253,5 +219,6 @@ public readonly record struct CombatRules
                 value,
                 highest == int.MaxValue
                     ? FormattableString.Invariant($"The value must be {lowest} or more.")
-                    : FormattableString.Invariant($"The value must be from {lowest} to {highest}."));
+                    : FormattableString.Invariant($"The value must be from {lowest} to {highest}.")
+            );
 }

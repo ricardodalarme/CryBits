@@ -12,8 +12,7 @@ public static class AnimationMarks
     public static int HitDelayTicks(AssetDescriptor asset, int direction)
     {
         ArgumentNullException.ThrowIfNull(asset);
-        if (asset.SpriteSheet is not { } sheet
-            || !sheet.TryGetAnimation(CharacterAnimationNames.Attack, out var clip))
+        if (asset.SpriteSheet is not { } sheet || !sheet.TryGetAnimation(CharacterAnimationNames.Attack, out var clip))
         {
             return 0;
         }

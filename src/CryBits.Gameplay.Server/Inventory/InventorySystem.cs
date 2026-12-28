@@ -1,26 +1,26 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Characters;
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
+using CryBits.Core.History;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Statuses;
+using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Gameplay.Server.History;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Core.History;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
-using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Formulas;
-using CryBits.Gameplay.Server.Statuses;
-using CryBits.Gameplay.Server.Vitals;
 
 namespace CryBits.Gameplay.Server.Inventory;
 
@@ -43,7 +43,7 @@ namespace CryBits.Gameplay.Server.Inventory;
 /// item was already used; each effect is applied atomically by the effect system. A timed status is an
 /// ordinary effect handled there rather than a special potion duration.
 /// <see cref="ItemDefinition.PotionExperience"/> is awarded by emitting
-/// <see cref="ExperienceAwardedEvent"/>; <see cref="CryBits.Gameplay.Server.Progression.LevelingSystem"/>
+/// <see cref="ExperienceAwardedEvent"/>; <see cref="Progression.LevelingSystem"/>
 /// consumes the fact in the PostSimulation phase of the same tick, which keeps this system from writing
 /// <see cref="Progression"/> directly.
 /// </para>
@@ -78,7 +78,7 @@ namespace CryBits.Gameplay.Server.Inventory;
         typeof(EquipmentState),
         typeof(Position),
         typeof(VitalPools),
-        typeof(CryBits.Gameplay.Shared.Combat.AttackState),
+        typeof(Shared.Combat.AttackState),
         typeof(PlayerProfile),
         typeof(ProgressionState),
         typeof(QuestLog),
@@ -86,7 +86,8 @@ namespace CryBits.Gameplay.Server.Inventory;
     ],
     Writes = [typeof(InventoryState)],
     RunsAfter = ["rpg.vitals_regen"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class InventorySystem : ISystem
 {
     private readonly IGameDay? _day;
@@ -111,7 +112,8 @@ public sealed class InventorySystem : ISystem
         IItemHistoryJournal? history = null,
         VariableStore? variables = null,
         IPartyQuery? parties = null,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         _day = day;
         _reservations = reservations;
@@ -142,7 +144,6 @@ public sealed class InventorySystem : ISystem
 
             // The forwarded equips were appended to a different typed list, so the span above stays valid.
         }
-
     }
 
     /// <summary>Moves, merges, swaps, or splits stacks without ever changing how many units exist.</summary>
@@ -167,8 +168,10 @@ public sealed class InventorySystem : ISystem
         }
 
         var owner = world.Entities.Key(command.Actor);
-        if (InventoryOperations.IsReserved(_reservations, owner, command.Command.FromSlot)
-            || InventoryOperations.IsReserved(_reservations, owner, command.Command.ToSlot))
+        if (
+            InventoryOperations.IsReserved(_reservations, owner, command.Command.FromSlot)
+            || InventoryOperations.IsReserved(_reservations, owner, command.Command.ToSlot)
+        )
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.ReservationConflict);
             return;
@@ -191,10 +194,12 @@ public sealed class InventorySystem : ISystem
         var target = inventory.GetSlot(command.Command.ToSlot);
         var amount = Math.Min(command.Command.Amount, source.Amount);
         var room = 0;
-        if (!target.IsEmpty
+        if (
+            !target.IsEmpty
             && target.Item == source.Item
             && context.Content.Definitions.Items.TryGet(source.Item, out var definition)
-            && definition.Stackable)
+            && definition.Stackable
+        )
         {
             room = Math.Max(0, definition.MaxStack - target.Amount);
         }
@@ -203,10 +208,14 @@ public sealed class InventorySystem : ISystem
         if (target.IsEmpty || room > 0)
         {
             var moved = target.IsEmpty ? amount : Math.Min(amount, room);
-            next = inventory.WithSlot(command.Command.ToSlot, new ItemStack(source.Item, target.IsEmpty ? moved : target.Amount + moved));
-            next = moved == source.Amount
-                ? next.ClearSlot(command.Command.FromSlot)
-                : next.WithAmount(command.Command.FromSlot, source.Amount - moved);
+            next = inventory.WithSlot(
+                command.Command.ToSlot,
+                new ItemStack(source.Item, target.IsEmpty ? moved : target.Amount + moved)
+            );
+            next =
+                moved == source.Amount
+                    ? next.ClearSlot(command.Command.FromSlot)
+                    : next.WithAmount(command.Command.FromSlot, source.Amount - moved);
         }
         else if (amount == source.Amount)
         {
@@ -288,10 +297,15 @@ public sealed class InventorySystem : ISystem
     }
 
     private static bool IsBlockedByCombat(
-        in SystemContext context, World world, EntityHandle actor, ItemDefinition definition)
+        in SystemContext context,
+        World world,
+        EntityHandle actor,
+        ItemDefinition definition
+    )
     {
         var rules = context.Content.Rules.FairPlay;
-        var restricted = !rules.UseItemsInCombat
+        var restricted =
+            !rules.UseItemsInCombat
             || (!rules.TeleportInCombat && definition.Effects.Any(static effect => effect is WarpEffect));
         return restricted && FightRules.InCombat(world, context.Tick, actor);
     }
@@ -303,10 +317,10 @@ public sealed class InventorySystem : ISystem
         in PlayerCommand<UseItem> command,
         in InventoryState inventory,
         in ItemStack stack,
-        ItemDefinition definition)
+        ItemDefinition definition
+    )
     {
-        if (!world.Has<VitalPools>(command.Actor)
-            || definition.Effects.Length > EffectLimits.MaxEffectsPerItem)
+        if (!world.Has<VitalPools>(command.Actor) || definition.Effects.Length > EffectLimits.MaxEffectsPerItem)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -322,7 +336,8 @@ public sealed class InventorySystem : ISystem
                 parties: _parties,
                 random: ConditionRandom.For(context, command.Actor, command.Sequence),
                 tick: context.Tick,
-                day: _day);
+                day: _day
+            );
             var allowed = ConditionEvaluator.EvaluateAll(in condCtx, definition.UseConditions);
             if (!allowed.Passed)
             {
@@ -335,14 +350,22 @@ public sealed class InventorySystem : ISystem
         var owner = world.Entities.Key(command.Actor);
         var reserved = InventoryOperations.IsReserved(_reservations, owner, command.Command.InventorySlot);
 
-        if (InventoryOperations.TryRemoveAt(inventory, command.Command.InventorySlot, 1, reserved, out var updatedInventory)
-            != InventoryFailure.None)
+        if (
+            InventoryOperations.TryRemoveAt(
+                inventory,
+                command.Command.InventorySlot,
+                1,
+                reserved,
+                out var updatedInventory
+            ) != InventoryFailure.None
+        )
         {
             Reject(
                 context,
                 command.Actor,
                 command.Sequence,
-                reserved ? CommandRejectionReason.ReservationConflict : CommandRejectionReason.InvalidState);
+                reserved ? CommandRejectionReason.ReservationConflict : CommandRejectionReason.InvalidState
+            );
             return;
         }
 
@@ -352,7 +375,13 @@ public sealed class InventorySystem : ISystem
         }
 
         ItemHistoryFacts.RecordInventoryDelta(
-            in context, _history, command.Actor, inventory, updatedInventory, ItemHistoryReason.Use);
+            in context,
+            _history,
+            command.Actor,
+            inventory,
+            updatedInventory,
+            ItemHistoryReason.Use
+        );
 
         var commands = context.Commands;
         var effects = definition.Effects;
@@ -367,9 +396,10 @@ public sealed class InventorySystem : ISystem
             }
 
             // An item that also pays experience did something, so it is spent whatever its effects do.
-            var spent = experience > 0
-                ? default
-                : new Requests.ConsumedItem(stack.Item, command.Command.InventorySlot, command.Sequence);
+            var spent =
+                experience > 0
+                    ? default
+                    : new Requests.ConsumedItem(stack.Item, command.Command.InventorySlot, command.Sequence);
             if (!spent.Item.IsEmpty && updatedInventory.GetSlot(command.Command.InventorySlot).IsEmpty)
             {
                 (_reservations as ISlotHolds)?.Hold(owner, command.Command.InventorySlot);
@@ -378,10 +408,13 @@ public sealed class InventorySystem : ISystem
             var action = new Requests.EffectAction(
                 command.Sequence,
                 ConditionGate.Volatile(definition.UseConditions),
-                ConditionRandom.Seed(context, command.Actor, command.Sequence));
+                ConditionRandom.Seed(context, command.Actor, command.Sequence)
+            );
             for (var index = 0; index < effects.Length; index++)
             {
-                commands.Add(new Requests.EffectRequest(command.Actor, command.Actor, effects[index], 0, spent, action));
+                commands.Add(
+                    new Requests.EffectRequest(command.Actor, command.Actor, effects[index], 0, spent, action)
+                );
             }
         }
 
@@ -409,7 +442,9 @@ public sealed class InventorySystem : ISystem
             return;
         }
 
-        commands.Add(new PlayerCommand<EquipItem>(command.Actor, command.Sequence, new EquipItem(command.Command.InventorySlot)));
+        commands.Add(
+            new PlayerCommand<EquipItem>(command.Actor, command.Sequence, new EquipItem(command.Command.InventorySlot))
+        );
     }
 
     /// <summary>Validates that the actor is alive, placed, and able to act.</summary>
@@ -417,7 +452,8 @@ public sealed class InventorySystem : ISystem
         World world,
         EntityHandle actor,
         out World resolved,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason
+    )
     {
         resolved = world;
         reason = CommandRejectionReason.InvalidState;
@@ -441,6 +477,6 @@ public sealed class InventorySystem : ISystem
         in SystemContext context,
         EntityHandle actor,
         uint sequence,
-        CommandRejectionReason reason) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 }

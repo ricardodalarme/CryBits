@@ -103,7 +103,7 @@ public sealed class SkiaMapRenderer
         {
             canvas.ClipRect(bounds);
 
-            foreach (DrawCommand command in drawList.Items)
+            foreach (var command in drawList.Items)
             {
                 switch (command)
                 {
@@ -140,7 +140,8 @@ public sealed class SkiaMapRenderer
                         break;
                     default:
                         throw new NotSupportedException(
-                            FormattableString.Invariant($"Unsupported draw command '{command.GetType().Name}'."));
+                            FormattableString.Invariant($"Unsupported draw command '{command.GetType().Name}'.")
+                        );
                 }
             }
         }
@@ -165,7 +166,8 @@ public sealed class SkiaMapRenderer
         {
             throw new ArgumentException(
                 "Skia bounds must be the local viewport starting at (0, 0); translate the canvas instead of passing a non-zero origin.",
-                nameof(bounds));
+                nameof(bounds)
+            );
         }
 
         ValidateViewport(camera, bounds);
@@ -181,8 +183,10 @@ public sealed class SkiaMapRenderer
         {
             throw new ArgumentException(
                 FormattableString.Invariant(
-                    $"The Skia viewport is {bounds.Width}x{bounds.Height}, but the camera viewport is {camera.ViewportWidth}x{camera.ViewportHeight}; they must match."),
-                nameof(bounds));
+                    $"The Skia viewport is {bounds.Width}x{bounds.Height}, but the camera viewport is {camera.ViewportWidth}x{camera.ViewportHeight}; they must match."
+                ),
+                nameof(bounds)
+            );
         }
     }
 
@@ -193,13 +197,13 @@ public sealed class SkiaMapRenderer
             return;
         }
 
-        ISkiaImageHandle? image = _images.Get(sprite.Asset);
+        var image = _images.Get(sprite.Asset);
         if (image is null)
         {
             return;
         }
 
-        RectF destination = camera.WorldToScreen(sprite.Destination);
+        var destination = camera.WorldToScreen(sprite.Destination);
         if (!Reach(destination, sprite.Rotation).Intersects(bounds.ToRectF()))
         {
             return;
@@ -218,17 +222,21 @@ public sealed class SkiaMapRenderer
 
         var side = MathF.Sqrt((destination.Width * destination.Width) + (destination.Height * destination.Height));
         return new RectF(
-            destination.X + ((destination.Width - side) / 2), destination.Y + ((destination.Height - side) / 2), side, side);
+            destination.X + ((destination.Width - side) / 2),
+            destination.Y + ((destination.Height - side) / 2),
+            side,
+            side
+        );
     }
 
-    private void DrawQuadCommand(DrawQuad quad, CameraView camera, ISkiaCanvas canvas, RectI bounds)
+    private static void DrawQuadCommand(DrawQuad quad, CameraView camera, ISkiaCanvas canvas, RectI bounds)
     {
         if (quad.Destination.IsEmpty)
         {
             return;
         }
 
-        RectF destination = camera.WorldToScreen(quad.Destination);
+        var destination = camera.WorldToScreen(quad.Destination);
         if (!destination.Intersects(bounds.ToRectF()))
         {
             return;
@@ -239,19 +247,22 @@ public sealed class SkiaMapRenderer
 
     private void DrawTextCommand(DrawText text, CameraView camera, ISkiaCanvas canvas, RectI bounds)
     {
-        if (!_fonts.TryGet(text.Font, out FontAtlas? atlas))
+        if (!_fonts.TryGet(text.Font, out var atlas))
         {
             return;
         }
 
-        foreach (DrawSprite glyph in TextLayout.Layout(
-            atlas,
-            text.Text,
-            text.Position,
-            text.Color,
-            text.Layer,
-            text.YSort,
-            text.Align))
+        foreach (
+            var glyph in TextLayout.Layout(
+                atlas,
+                text.Text,
+                text.Position,
+                text.Color,
+                text.Layer,
+                text.YSort,
+                text.Align
+            )
+        )
         {
             DrawSpriteCommand(glyph, camera, canvas, bounds);
         }
@@ -259,21 +270,24 @@ public sealed class SkiaMapRenderer
 
     private void DrawNineSliceCommand(DrawNineSlice slice, CameraView camera, ISkiaCanvas canvas, RectI bounds)
     {
-        ISkiaImageHandle? image = _images.Get(slice.Asset);
+        var image = _images.Get(slice.Asset);
         if (image is null)
         {
             return;
         }
 
-        foreach (DrawSprite part in NineSlice.Expand(
-            slice.Asset,
-            slice.Destination,
-            slice.Border,
-            slice.Tint,
-            slice.Layer,
-            slice.YSort,
-            image.Width,
-            image.Height))
+        foreach (
+            var part in NineSlice.Expand(
+                slice.Asset,
+                slice.Destination,
+                slice.Border,
+                slice.Tint,
+                slice.Layer,
+                slice.YSort,
+                image.Width,
+                image.Height
+            )
+        )
         {
             DrawSpriteCommand(part, camera, canvas, bounds);
         }

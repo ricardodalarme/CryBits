@@ -1,19 +1,18 @@
+using System.Buffers;
 using CryBits.Client.Connection;
-using CryBits.Client.Replication;
 using CryBits.Client.Startup;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using System.Buffers;
 
 namespace CryBits.Client.Session;
 
 /// <summary>
 /// Receives frames on the network task, keeps them for the client loop and applies snapshots to the replica.
 /// </summary>
-public sealed class ClientReplication
+public sealed class ClientReplication : IDisposable
 {
     private readonly ClientLink _link;
     private readonly ClientSession _session;
@@ -23,17 +22,15 @@ public sealed class ClientReplication
     private readonly Queue<ClientInboundFrame> _inbound = new();
     private readonly SemaphoreSlim _receiveGate = new(1, 1);
     private Task? _receiveLoop;
-    private Guid _zone;
     private ClientInboundFrame? _pendingSnapshot;
-    private long _snapshotCount;
-    private long _coalescedSnapshots;
 
     internal ClientReplication(
         ClientLink link,
         ClientSession session,
         ClientRuntime runtime,
         ClientFrameDecoder decoder,
-        MoveInputHistory moves)
+        MoveInputHistory moves
+    )
     {
         _link = link;
         _session = session;
@@ -43,13 +40,13 @@ public sealed class ClientReplication
     }
 
     /// <summary>The zone the server placed the player in, or empty.</summary>
-    public Guid Zone => _zone;
+    public Guid Zone { get; private set; }
 
     /// <summary>The number of snapshots applied.</summary>
-    public long SnapshotCount => _snapshotCount;
+    public long SnapshotCount { get; private set; }
 
     /// <summary>The number of older snapshots replaced by a newer one before a pump.</summary>
-    public long CoalescedSnapshots => _coalescedSnapshots;
+    public long CoalescedSnapshots { get; private set; }
 
     /// <summary>Returns whether a newer snapshot is waiting for the next pump.</summary>
     public bool HasPendingSnapshot => _pendingSnapshot is not null;
@@ -61,7 +58,7 @@ public sealed class ClientReplication
             return;
         }
 
-        CancellationToken token = _link.EnsureLifetime().Token;
+        var token = _link.EnsureLifetime().Token;
         _receiveLoop = Task.Run(() => ReceiveLoopAsync(token));
     }
 
@@ -105,7 +102,7 @@ public sealed class ClientReplication
                             // frame coalesces instead of dropping the newest snapshot.
                             if (_pendingSnapshot is not null)
                             {
-                                _coalescedSnapshots++;
+                                CoalescedSnapshots++;
                             }
 
                             _pendingSnapshot = received.Frame;
@@ -137,7 +134,7 @@ public sealed class ClientReplication
 
     internal async Task StopAsync()
     {
-        CancellationTokenSource? lifetime = _link.TakeLifetime();
+        var lifetime = _link.TakeLifetime();
 
         if (lifetime is not null)
         {
@@ -170,7 +167,7 @@ public sealed class ClientReplication
 
         if (_link.Handshake is { State: ClientHandshakeState.AwaitingZoneReady })
         {
-            HandshakeStep completed = _link.Handshake.AcceptZoneData(_link.Now);
+            var completed = _link.Handshake.AcceptZoneData(_link.Now);
             if (completed.Action == HandshakeAction.Reject)
             {
                 _decoder.Fail();
@@ -178,7 +175,7 @@ public sealed class ClientReplication
             }
         }
 
-        SnapshotReadResult decoded = SnapshotCodec.Read(new ReadOnlySequence<byte>(payload));
+        var decoded = SnapshotCodec.Read(new ReadOnlySequence<byte>(payload));
         if (!decoded.Success)
         {
             _decoder.Fail();
@@ -189,17 +186,17 @@ public sealed class ClientReplication
         // header is a keyframe of another zone: all keyframes travel on the reliable ordered bulk stream,
         // so a stale response for a previous zone is always ordered before the warp keyframe and can
         // never switch the client back. A delta or a same-zone response keeps the strict response path.
-        Guid previousZone = _zone;
-        bool keyframeAnnouncesZone =
-            decoded.Header.Zone != new ZoneId(_zone)
-            && (decoded.Header.Flags & SnapshotFlags.Keyframe) != 0;
-        SnapshotSyncResult result = keyframeResponse && !keyframeAnnouncesZone
-            ? _runtime.ApplyKeyframeResponse(decoded)
-            : _runtime.ApplySnapshot(decoded);
-        _zone = _runtime.Synchronizer.Zone.Value;
-        _snapshotCount++;
+        var previousZone = Zone;
+        var keyframeAnnouncesZone =
+            decoded.Header.Zone != new ZoneId(Zone) && (decoded.Header.Flags & SnapshotFlags.Keyframe) != 0;
+        var result =
+            keyframeResponse && !keyframeAnnouncesZone
+                ? _runtime.ApplyKeyframeResponse(decoded)
+                : _runtime.ApplySnapshot(decoded);
+        Zone = _runtime.Synchronizer.Zone.Value;
+        SnapshotCount++;
 
-        if (_zone != previousZone)
+        if (Zone != previousZone)
         {
             _moves.Clear();
         }
@@ -230,7 +227,9 @@ public sealed class ClientReplication
     {
         try
         {
-            await _link.SendAsync(MessageIds.SnapshotAck, acknowledgement, _link.EnsureLifetime().Token).ConfigureAwait(false);
+            await _link
+                .SendAsync(MessageIds.SnapshotAck, acknowledgement, _link.EnsureLifetime().Token)
+                .ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -255,7 +254,8 @@ public sealed class ClientReplication
     {
         try
         {
-            await _link.Connection!.SendControlAsync(MessageIds.KeyframeRequest, payload, _link.EnsureLifetime().Token)
+            await _link
+                .Connection!.SendControlAsync(MessageIds.KeyframeRequest, payload, _link.EnsureLifetime().Token)
                 .ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -269,7 +269,7 @@ public sealed class ClientReplication
     {
         lock (_inbound)
         {
-            ClientInboundFrame? snapshot = _pendingSnapshot;
+            var snapshot = _pendingSnapshot;
             _pendingSnapshot = null;
             return snapshot;
         }
@@ -285,11 +285,11 @@ public sealed class ClientReplication
 
     internal void EnterZone(Guid zone)
     {
-        _zone = zone;
+        Zone = zone;
         _runtime.Synchronizer.SetZone(new ZoneId(zone));
     }
 
-    internal void ForgetZone() => _zone = Guid.Empty;
+    internal void ForgetZone() => Zone = Guid.Empty;
 
     internal void DiscardQueued()
     {
@@ -300,5 +300,6 @@ public sealed class ClientReplication
         }
     }
 
-    internal void Dispose() => _receiveGate.Dispose();
+    /// <inheritdoc />
+    public void Dispose() => _receiveGate.Dispose();
 }

@@ -17,17 +17,17 @@ public sealed class AreaGeometryTests
     public void Circle_ends_at_its_radius()
     {
         var anchor = new WorldPosition(2000, 2000);
-        const int radius = 5;
-        const int limit = radius * WorldUnits.PerTile;
+        const int Radius = 5;
+        const int Limit = Radius * WorldUnits.PerTile;
 
-        Assert.True(AreaGeometry.InCircle(anchor, anchor.Translate(limit, 0), radius));
-        Assert.False(AreaGeometry.InCircle(anchor, anchor.Translate(limit + 1, 0), radius));
-        Assert.True(AreaGeometry.InCircle(anchor, anchor.Translate(0, -limit), radius));
-        Assert.False(AreaGeometry.InCircle(anchor, anchor.Translate(0, -limit - 1), radius));
+        Assert.True(AreaGeometry.InCircle(anchor, anchor.Translate(Limit, 0), Radius));
+        Assert.False(AreaGeometry.InCircle(anchor, anchor.Translate(Limit + 1, 0), Radius));
+        Assert.True(AreaGeometry.InCircle(anchor, anchor.Translate(0, -Limit), Radius));
+        Assert.False(AreaGeometry.InCircle(anchor, anchor.Translate(0, -Limit - 1), Radius));
 
         // A 3-4-5 diagonal whose centre distance is exactly the radius.
-        Assert.True(AreaGeometry.InCircle(anchor, anchor.Translate((limit * 3) / 5, (limit * 4) / 5), radius));
-        Assert.False(AreaGeometry.InCircle(anchor, anchor.Translate((limit * 3) / 5 + 1, (limit * 4) / 5), radius));
+        Assert.True(AreaGeometry.InCircle(anchor, anchor.Translate(Limit * 3 / 5, Limit * 4 / 5), Radius));
+        Assert.False(AreaGeometry.InCircle(anchor, anchor.Translate(Limit * 3 / 5 + 1, Limit * 4 / 5), Radius));
     }
 
     /// <summary>A line includes its exact length and half-width, and nothing behind or past them.</summary>
@@ -35,25 +35,27 @@ public sealed class AreaGeometryTests
     public void Line_ends_at_its_length_and_half_width()
     {
         var anchor = new WorldPosition(-1000, -2000);
-        const int length = 3;
-        const int width = 2;
-        const int forwardLimit = length * WorldUnits.PerTile;
-        const int sideLimit = width * WorldUnits.PerTile / 2;
+        const int Length = 3;
+        const int Width = 2;
+        const int ForwardLimit = Length * WorldUnits.PerTile;
+        const int SideLimit = Width * WorldUnits.PerTile / 2;
 
-        Assert.True(AreaGeometry.InLine(anchor, Direction.Right, anchor.Translate(forwardLimit, 0), length, width));
-        Assert.False(AreaGeometry.InLine(anchor, Direction.Right, anchor.Translate(forwardLimit + 1, 0), length, width));
-        Assert.True(AreaGeometry.InLine(anchor, Direction.Right, anchor.Translate(1, sideLimit), length, width));
-        Assert.False(AreaGeometry.InLine(anchor, Direction.Right, anchor.Translate(1, sideLimit + 1), length, width));
-        Assert.True(AreaGeometry.InLine(anchor, Direction.Right, anchor.Translate(1, -sideLimit), length, width));
-        Assert.False(AreaGeometry.InLine(anchor, Direction.Right, anchor.Translate(1, -sideLimit - 1), length, width));
-        Assert.True(AreaGeometry.InLine(anchor, Direction.Right, anchor, length, width));
-        Assert.False(AreaGeometry.InLine(anchor, Direction.Right, anchor.Translate(-1, 0), length, width));
+        Assert.True(AreaGeometry.InLine(anchor, Direction.Right, anchor.Translate(ForwardLimit, 0), Length, Width));
+        Assert.False(
+            AreaGeometry.InLine(anchor, Direction.Right, anchor.Translate(ForwardLimit + 1, 0), Length, Width)
+        );
+        Assert.True(AreaGeometry.InLine(anchor, Direction.Right, anchor.Translate(1, SideLimit), Length, Width));
+        Assert.False(AreaGeometry.InLine(anchor, Direction.Right, anchor.Translate(1, SideLimit + 1), Length, Width));
+        Assert.True(AreaGeometry.InLine(anchor, Direction.Right, anchor.Translate(1, -SideLimit), Length, Width));
+        Assert.False(AreaGeometry.InLine(anchor, Direction.Right, anchor.Translate(1, -SideLimit - 1), Length, Width));
+        Assert.True(AreaGeometry.InLine(anchor, Direction.Right, anchor, Length, Width));
+        Assert.False(AreaGeometry.InLine(anchor, Direction.Right, anchor.Translate(-1, 0), Length, Width));
 
         // The same strip turned up, left and down.
-        Assert.True(AreaGeometry.InLine(anchor, Direction.Up, anchor.Translate(0, -forwardLimit), length, width));
-        Assert.False(AreaGeometry.InLine(anchor, Direction.Up, anchor.Translate(0, forwardLimit), length, width));
-        Assert.True(AreaGeometry.InLine(anchor, Direction.Left, anchor.Translate(-forwardLimit, 0), length, width));
-        Assert.True(AreaGeometry.InLine(anchor, Direction.Down, anchor.Translate(0, forwardLimit), length, width));
+        Assert.True(AreaGeometry.InLine(anchor, Direction.Up, anchor.Translate(0, -ForwardLimit), Length, Width));
+        Assert.False(AreaGeometry.InLine(anchor, Direction.Up, anchor.Translate(0, ForwardLimit), Length, Width));
+        Assert.True(AreaGeometry.InLine(anchor, Direction.Left, anchor.Translate(-ForwardLimit, 0), Length, Width));
+        Assert.True(AreaGeometry.InLine(anchor, Direction.Down, anchor.Translate(0, ForwardLimit), Length, Width));
     }
 
     /// <summary>A cone ends at its length and the exact 60-degree boundary.</summary>
@@ -61,16 +63,16 @@ public sealed class AreaGeometryTests
     public void Cone_ends_at_its_length_and_angle()
     {
         var anchor = new WorldPosition(2000, 2000);
-        const int length = 5;
-        const int limit = length * WorldUnits.PerTile;
+        const int Length = 5;
+        const int Limit = Length * WorldUnits.PerTile;
 
-        Assert.True(AreaGeometry.InCone(anchor, Direction.Right, anchor.Translate(limit, 0), length));
-        Assert.False(AreaGeometry.InCone(anchor, Direction.Right, anchor.Translate(limit + 1, 0), length));
-        Assert.True(AreaGeometry.InCone(anchor, Direction.Right, anchor.Translate(1000, 1732), length));
-        Assert.False(AreaGeometry.InCone(anchor, Direction.Right, anchor.Translate(1000, 1733), length));
-        Assert.False(AreaGeometry.InCone(anchor, Direction.Right, anchor.Translate(-1000, 0), length));
-        Assert.False(AreaGeometry.InCone(anchor, Direction.Right, anchor.Translate(0, 1000), length));
-        Assert.True(AreaGeometry.InCone(anchor, Direction.Right, anchor, length));
+        Assert.True(AreaGeometry.InCone(anchor, Direction.Right, anchor.Translate(Limit, 0), Length));
+        Assert.False(AreaGeometry.InCone(anchor, Direction.Right, anchor.Translate(Limit + 1, 0), Length));
+        Assert.True(AreaGeometry.InCone(anchor, Direction.Right, anchor.Translate(1000, 1732), Length));
+        Assert.False(AreaGeometry.InCone(anchor, Direction.Right, anchor.Translate(1000, 1733), Length));
+        Assert.False(AreaGeometry.InCone(anchor, Direction.Right, anchor.Translate(-1000, 0), Length));
+        Assert.False(AreaGeometry.InCone(anchor, Direction.Right, anchor.Translate(0, 1000), Length));
+        Assert.True(AreaGeometry.InCone(anchor, Direction.Right, anchor, Length));
     }
 
     /// <summary>A rectangle includes its exact centred edges and rejects the next unit.</summary>
@@ -78,17 +80,17 @@ public sealed class AreaGeometryTests
     public void Rectangle_ends_at_its_centred_width_and_height()
     {
         var anchor = new WorldPosition(-3000, 4000);
-        const int width = 3;
-        const int height = 2;
-        const int halfWidth = width * WorldUnits.PerTile / 2;
-        const int halfHeight = height * WorldUnits.PerTile / 2;
+        const int Width = 3;
+        const int Height = 2;
+        const int HalfWidth = Width * WorldUnits.PerTile / 2;
+        const int HalfHeight = Height * WorldUnits.PerTile / 2;
 
-        Assert.True(AreaGeometry.InRectangle(anchor, anchor.Translate(halfWidth, halfHeight), width, height));
-        Assert.True(AreaGeometry.InRectangle(anchor, anchor.Translate(-halfWidth, -halfHeight), width, height));
-        Assert.False(AreaGeometry.InRectangle(anchor, anchor.Translate(halfWidth + 1, 0), width, height));
-        Assert.False(AreaGeometry.InRectangle(anchor, anchor.Translate(0, halfHeight + 1), width, height));
-        Assert.False(AreaGeometry.InRectangle(anchor, anchor.Translate(-halfWidth - 1, 0), width, height));
-        Assert.False(AreaGeometry.InRectangle(anchor, anchor.Translate(0, -halfHeight - 1), width, height));
+        Assert.True(AreaGeometry.InRectangle(anchor, anchor.Translate(HalfWidth, HalfHeight), Width, Height));
+        Assert.True(AreaGeometry.InRectangle(anchor, anchor.Translate(-HalfWidth, -HalfHeight), Width, Height));
+        Assert.False(AreaGeometry.InRectangle(anchor, anchor.Translate(HalfWidth + 1, 0), Width, Height));
+        Assert.False(AreaGeometry.InRectangle(anchor, anchor.Translate(0, HalfHeight + 1), Width, Height));
+        Assert.False(AreaGeometry.InRectangle(anchor, anchor.Translate(-HalfWidth - 1, 0), Width, Height));
+        Assert.False(AreaGeometry.InRectangle(anchor, anchor.Translate(0, -HalfHeight - 1), Width, Height));
     }
 
     /// <summary>A line or cone without a cardinal facing has no target, even at its anchor.</summary>

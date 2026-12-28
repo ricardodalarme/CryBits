@@ -1,6 +1,6 @@
-using CryBits.Core.Ids;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Assets;
 
@@ -49,7 +49,8 @@ public sealed class AssetCatalog
             {
                 throw new ArgumentException(
                     FormattableString.Invariant($"Duplicate asset id '{asset.Id.Value:D}'."),
-                    nameof(assets));
+                    nameof(assets)
+                );
             }
 
             byId.Add(asset.Id, asset);
@@ -84,7 +85,8 @@ public sealed class AssetCatalog
         _byId.TryGetValue(id, out var asset)
             ? asset
             : throw new KeyNotFoundException(
-                FormattableString.Invariant($"No asset with id '{id.Value:D}' exists in the catalog."));
+                FormattableString.Invariant($"No asset with id '{id.Value:D}' exists in the catalog.")
+            );
 
     /// <summary>Attempts to get one asset descriptor by identity.</summary>
     /// <param name="id">The asset identity to look up.</param>

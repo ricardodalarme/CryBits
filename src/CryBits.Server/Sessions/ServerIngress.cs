@@ -1,3 +1,4 @@
+using System.Buffers;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
@@ -10,7 +11,6 @@ using CryBits.Networking.Messages;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Game;
 using Microsoft.Extensions.Logging;
-using System.Buffers;
 
 namespace CryBits.Server.Sessions;
 
@@ -29,7 +29,8 @@ public readonly record struct IngressResult(
     int Rejected,
     int DecodeFailures,
     int Backlog,
-    int ClosedSessions)
+    int ClosedSessions
+)
 {
     /// <summary>The keyframe requests routed to the replication host.</summary>
     /// <remarks>
@@ -133,7 +134,8 @@ public sealed class ServerIngress : ICommandIngressStep
         IngressMetrics? metrics = null,
         ILogger<ServerIngress>? logger = null,
         IKeyframeRequestSink? keyframes = null,
-        IProtocolErrorSink? protocolErrors = null)
+        IProtocolErrorSink? protocolErrors = null
+    )
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
@@ -148,7 +150,8 @@ public sealed class ServerIngress : ICommandIngressStep
             throw new ArgumentOutOfRangeException(
                 nameof(rate),
                 rate,
-                "The tick rate is not initialized; construct it with a positive hertz value.");
+                "The tick rate is not initialized; construct it with a positive hertz value."
+            );
         }
 
         _hertz = rate.Hertz;
@@ -176,7 +179,7 @@ public sealed class ServerIngress : ICommandIngressStep
     public IngressResult Drain(Tick tick)
     {
         PurgeVanishedSessions();
-        _actors.BeginTick(tick);
+        _actors.BeginTick();
 
         var count = SnapshotSessions();
         var accepted = 0;
@@ -265,11 +268,7 @@ public sealed class ServerIngress : ICommandIngressStep
     }
 
     /// <summary>Processes one queued command.</summary>
-    private CommandOutcome Process(
-        in SessionCommand command,
-        SessionActor actor,
-        Tick tick,
-        SessionIngressState state)
+    private CommandOutcome Process(in SessionCommand command, SessionActor actor, Tick tick, SessionIngressState state)
     {
         if (command.Payload.Length > _options.MaxPayloadBytes)
         {
@@ -279,7 +278,8 @@ public sealed class ServerIngress : ICommandIngressStep
                 command.Sequence,
                 CommandRejectionReason.OutOfRange,
                 tick,
-                protocolCode: ProtocolErrorCode.BadFrame);
+                protocolCode: ProtocolErrorCode.BadFrame
+            );
         }
 
         if (command.Channel == ChannelKind.Movement)
@@ -294,7 +294,8 @@ public sealed class ServerIngress : ICommandIngressStep
             _logger.LogDebug(
                 "Session {SessionId} sent a frame that failed to decode with {FrameError}; the command is rejected without closing the session.",
                 actor.Id,
-                frame.Error?.Code ?? FrameErrorCode.None);
+                frame.Error?.Code ?? FrameErrorCode.None
+            );
 
             return Reject(
                 actor.Id,
@@ -303,7 +304,8 @@ public sealed class ServerIngress : ICommandIngressStep
                 CommandRejectionReason.InvalidMessage,
                 tick,
                 decoded: false,
-                protocolCode: ProtocolErrorCode.BadFrame);
+                protocolCode: ProtocolErrorCode.BadFrame
+            );
         }
 
         var header = frame.Header;
@@ -329,14 +331,17 @@ public sealed class ServerIngress : ICommandIngressStep
                 header.Sequence,
                 CommandRejectionReason.Unauthorized,
                 tick,
-                protocolCode: ProtocolErrorCode.BadFrame);
+                protocolCode: ProtocolErrorCode.BadFrame
+            );
         }
 
         // The frame channel is only a transport hint. The schema is the authority on which message a
         // peer may send, so a declared control/bulk/snapshot message carried on the command stream is a
         // protocol misuse, not a game command: reject it before the typed decoder ever sees it.
-        if (_options.RequireDeclaredCommandChannel
-            && MessageChannels.Of(header.MessageId) is not MessageChannel.Commands)
+        if (
+            _options.RequireDeclaredCommandChannel
+            && MessageChannels.Of(header.MessageId) is not MessageChannel.Commands
+        )
         {
             return Reject(
                 actor.Id,
@@ -344,7 +349,8 @@ public sealed class ServerIngress : ICommandIngressStep
                 header.Sequence,
                 CommandRejectionReason.InvalidMessage,
                 tick,
-                protocolCode: ProtocolErrorCode.UnknownMessage);
+                protocolCode: ProtocolErrorCode.UnknownMessage
+            );
         }
 
         // Rate limiting is deliberately silent: the client is already over its budget, and answering every
@@ -362,7 +368,8 @@ public sealed class ServerIngress : ICommandIngressStep
                 header.Sequence,
                 CommandRejectionReason.InvalidSequence,
                 tick,
-                protocolCode: ProtocolErrorCode.InvalidState);
+                protocolCode: ProtocolErrorCode.InvalidState
+            );
         }
 
         if (actor.State != SessionState.Active || actor.Character is null)
@@ -377,8 +384,10 @@ public sealed class ServerIngress : ICommandIngressStep
             return CommandOutcome.SessionInvalid;
         }
 
-        if (!_actors.TryResolve(plan.Zone, tick, actor.Character.Key, out var handle)
-            || !plan.Zone.World.Entities.IsAlive(handle))
+        if (
+            !_actors.TryResolve(plan.Zone, tick, actor.Character.Key, out var handle)
+            || !plan.Zone.World.Entities.IsAlive(handle)
+        )
         {
             return Reject(
                 actor.Id,
@@ -386,7 +395,8 @@ public sealed class ServerIngress : ICommandIngressStep
                 header.Sequence,
                 CommandRejectionReason.InvalidState,
                 tick,
-                protocolCode: ProtocolErrorCode.InvalidState);
+                protocolCode: ProtocolErrorCode.InvalidState
+            );
         }
 
         var decoded = new CommandFrame(
@@ -396,14 +406,17 @@ public sealed class ServerIngress : ICommandIngressStep
             header.Sequence,
             header.Channel,
             header.MessageId,
-            frame.Payload.IsEmpty
-                ? ReadOnlyMemory<byte>.Empty
-                : frame.Payload.IsSingleSegment ? frame.Payload.First : frame.Payload.ToArray());
+            frame.Payload.IsEmpty ? ReadOnlyMemory<byte>.Empty
+                : frame.Payload.IsSingleSegment ? frame.Payload.First
+                : frame.Payload.ToArray()
+        );
 
         var policy = _decoder.PolicyOf(in decoded);
-        if (policy.RefusedWhileDead
+        if (
+            policy.RefusedWhileDead
             && plan.Zone.World.Has<VitalPools>(handle)
-            && plan.Zone.World.Read<VitalPools>(handle).IsDead)
+            && plan.Zone.World.Read<VitalPools>(handle).IsDead
+        )
         {
             return Reject(actor.Id, handle, header.Sequence, CommandRejectionReason.InvalidState, tick);
         }
@@ -413,7 +426,7 @@ public sealed class ServerIngress : ICommandIngressStep
             return Reject(actor.Id, handle, header.Sequence, CommandRejectionReason.RateLimited, tick);
         }
 
-                CommandDecodeStatus status;
+        CommandDecodeStatus status;
 
         try
         {
@@ -425,8 +438,10 @@ public sealed class ServerIngress : ICommandIngressStep
             // character just left; the client cannot act on a refusal for a held direction, so drop it.
             // Other commands are dropped without an answer only until the client acknowledges a snapshot
             // of this zone, while they can still name the aliases of the zone it left.
-            if (exception.Reason is CommandRejectionReason.Unauthorized or CommandRejectionReason.UnknownTarget
-                && (header.MessageId == MessageIds.Move || !actor.Observer.HasAckedSnapshot))
+            if (
+                exception.Reason is CommandRejectionReason.Unauthorized or CommandRejectionReason.UnknownTarget
+                && (header.MessageId == MessageIds.Move || !actor.Observer.HasAckedSnapshot)
+            )
             {
                 _metrics?.Rejected(exception.Reason);
                 return CommandOutcome.Rejected;
@@ -449,7 +464,8 @@ public sealed class ServerIngress : ICommandIngressStep
                     header.Sequence,
                     CommandRejectionReason.InvalidMessage,
                     tick,
-                    decoded: false);
+                    decoded: false
+                );
 
             case CommandDecodeStatus.MalformedPayload:
                 _metrics?.DecodeFailed();
@@ -459,7 +475,8 @@ public sealed class ServerIngress : ICommandIngressStep
                     header.Sequence,
                     CommandRejectionReason.InvalidMessage,
                     tick,
-                    decoded: false);
+                    decoded: false
+                );
 
             default:
                 _metrics?.DecodeFailed();
@@ -469,7 +486,8 @@ public sealed class ServerIngress : ICommandIngressStep
                     header.Sequence,
                     CommandRejectionReason.InvalidMessage,
                     tick,
-                    decoded: false);
+                    decoded: false
+                );
         }
     }
 
@@ -486,10 +504,11 @@ public sealed class ServerIngress : ICommandIngressStep
         in SessionCommand command,
         SessionActor actor,
         SessionIngressState state,
-        Tick tick)
+        Tick tick
+    )
     {
         ReadOnlySequence<byte> remaining = new(command.Payload);
-        CommandOutcome aggregate = CommandOutcome.Ignored;
+        var aggregate = CommandOutcome.Ignored;
         var frames = 0;
 
         while (remaining.Length > 0)
@@ -505,10 +524,11 @@ public sealed class ServerIngress : ICommandIngressStep
                     CommandRejectionReason.InvalidMessage,
                     tick,
                     decoded: false,
-                    protocolCode: ProtocolErrorCode.BadFrame);
+                    protocolCode: ProtocolErrorCode.BadFrame
+                );
             }
 
-            FrameReadResult frame = FrameCodec.ReadFirst(remaining, out long consumed);
+            var frame = FrameCodec.ReadFirst(remaining, out var consumed);
             if (!frame.Success)
             {
                 _metrics?.DecodeFailed();
@@ -519,7 +539,8 @@ public sealed class ServerIngress : ICommandIngressStep
                     CommandRejectionReason.InvalidMessage,
                     tick,
                     decoded: false,
-                    protocolCode: ProtocolErrorCode.BadFrame);
+                    protocolCode: ProtocolErrorCode.BadFrame
+                );
             }
 
             remaining = consumed >= remaining.Length ? ReadOnlySequence<byte>.Empty : remaining.Slice(consumed);
@@ -532,11 +553,12 @@ public sealed class ServerIngress : ICommandIngressStep
                     CommandRejectionReason.InvalidMessage,
                     tick,
                     decoded: false,
-                    protocolCode: ProtocolErrorCode.UnknownMessage);
+                    protocolCode: ProtocolErrorCode.UnknownMessage
+                );
             }
 
-            FrameHeader moveHeader = frame.Header;
-            CommandOutcome outcome = ProcessMove(in command, in moveHeader, frame.Payload, actor, state, tick);
+            var moveHeader = frame.Header;
+            var outcome = ProcessMove(in command, in moveHeader, frame.Payload, actor, state, tick);
             if (outcome == CommandOutcome.SessionInvalid)
             {
                 return outcome;
@@ -570,10 +592,13 @@ public sealed class ServerIngress : ICommandIngressStep
         ReadOnlySequence<byte> payload,
         SessionActor actor,
         SessionIngressState state,
-        Tick tick)
+        Tick tick
+    )
     {
-        if (command.Channel is not (ChannelKind.Movement or ChannelKind.Commands)
-            || header.Channel != MessageChannel.Commands)
+        if (
+            command.Channel is not (ChannelKind.Movement or ChannelKind.Commands)
+            || header.Channel != MessageChannel.Commands
+        )
         {
             return Reject(
                 actor.Id,
@@ -581,7 +606,8 @@ public sealed class ServerIngress : ICommandIngressStep
                 header.Sequence,
                 CommandRejectionReason.Unauthorized,
                 tick,
-                protocolCode: ProtocolErrorCode.BadFrame);
+                protocolCode: ProtocolErrorCode.BadFrame
+            );
         }
 
         if (header.Sequence == 0)
@@ -592,7 +618,8 @@ public sealed class ServerIngress : ICommandIngressStep
                 header.Sequence,
                 CommandRejectionReason.InvalidSequence,
                 tick,
-                protocolCode: ProtocolErrorCode.InvalidState);
+                protocolCode: ProtocolErrorCode.InvalidState
+            );
         }
 
         if (actor.State != SessionState.Active || actor.Character is null)
@@ -607,8 +634,10 @@ public sealed class ServerIngress : ICommandIngressStep
             return CommandOutcome.SessionInvalid;
         }
 
-        if (!_actors.TryResolve(plan.Zone, tick, actor.Character.Key, out var handle)
-            || !plan.Zone.World.Entities.IsAlive(handle))
+        if (
+            !_actors.TryResolve(plan.Zone, tick, actor.Character.Key, out var handle)
+            || !plan.Zone.World.Entities.IsAlive(handle)
+        )
         {
             return Reject(
                 actor.Id,
@@ -616,7 +645,8 @@ public sealed class ServerIngress : ICommandIngressStep
                 header.Sequence,
                 CommandRejectionReason.InvalidState,
                 tick,
-                protocolCode: ProtocolErrorCode.InvalidState);
+                protocolCode: ProtocolErrorCode.InvalidState
+            );
         }
 
         if (state.MoveZone != plan.Zone.Id)
@@ -626,8 +656,7 @@ public sealed class ServerIngress : ICommandIngressStep
             state.PendingMoves.Clear();
         }
 
-        if (state.LastMoveSequence != 0
-            && unchecked((int)(header.Sequence - state.LastMoveSequence)) <= 0)
+        if (state.LastMoveSequence != 0 && unchecked((int)(header.Sequence - state.LastMoveSequence)) <= 0)
         {
             return CommandOutcome.Ignored;
         }
@@ -637,9 +666,10 @@ public sealed class ServerIngress : ICommandIngressStep
             return Reject(actor.Id, EntityHandle.None, header.Sequence, CommandRejectionReason.RateLimited, tick);
         }
 
-        ReadOnlyMemory<byte> body = payload.IsEmpty
-            ? ReadOnlyMemory<byte>.Empty
-            : payload.IsSingleSegment ? payload.First : payload.ToArray();
+        var body =
+            payload.IsEmpty ? ReadOnlyMemory<byte>.Empty
+            : payload.IsSingleSegment ? payload.First
+            : payload.ToArray();
         var decoded = new CommandFrame(
             actor.Id,
             plan.Zone.Id,
@@ -647,7 +677,8 @@ public sealed class ServerIngress : ICommandIngressStep
             header.Sequence,
             header.Channel,
             header.MessageId,
-            body);
+            body
+        );
 
         state.MoveScratch.Clear();
         CommandDecodeStatus status;
@@ -672,7 +703,7 @@ public sealed class ServerIngress : ICommandIngressStep
         {
             case CommandDecodeStatus.Decoded:
                 state.LastMoveSequence = header.Sequence;
-                ReadOnlySpan<MoveCommand> moves = state.MoveScratch.Get<MoveCommand>();
+                var moves = state.MoveScratch.Get<MoveCommand>();
                 if (moves.Length == 1)
                 {
                     var pending = new PendingMove(plan.Zone.Id, moves[0]);
@@ -702,7 +733,8 @@ public sealed class ServerIngress : ICommandIngressStep
                     header.Sequence,
                     CommandRejectionReason.InvalidMessage,
                     tick,
-                    decoded: false);
+                    decoded: false
+                );
         }
     }
 
@@ -713,11 +745,13 @@ public sealed class ServerIngress : ICommandIngressStep
     {
         while (state.PendingMoves.Count > 0)
         {
-            PendingMove pending = state.PendingMoves.Dequeue();
-            if (actor.State != SessionState.Active
+            var pending = state.PendingMoves.Dequeue();
+            if (
+                actor.State != SessionState.Active
                 || actor.Observer.Zone != pending.Zone
                 || !_zones.TryGet(pending.Zone, out var plan)
-                || !plan.Zone.World.Entities.IsAlive(pending.Command.Actor))
+                || !plan.Zone.World.Entities.IsAlive(pending.Command.Actor)
+            )
             {
                 continue;
             }
@@ -747,7 +781,8 @@ public sealed class ServerIngress : ICommandIngressStep
         ReadOnlySequence<byte> payload,
         SessionActor actor,
         SessionIngressState state,
-        Tick tick)
+        Tick tick
+    )
     {
         if (command.Channel != ChannelKind.Control || header.Channel != MessageChannel.Control)
         {
@@ -757,7 +792,8 @@ public sealed class ServerIngress : ICommandIngressStep
                 header.Sequence,
                 CommandRejectionReason.Unauthorized,
                 tick,
-                protocolCode: ProtocolErrorCode.BadFrame);
+                protocolCode: ProtocolErrorCode.BadFrame
+            );
         }
 
         if (!state.TryConsumeToken())
@@ -773,7 +809,8 @@ public sealed class ServerIngress : ICommandIngressStep
                 header.Sequence,
                 CommandRejectionReason.InvalidSequence,
                 tick,
-                protocolCode: ProtocolErrorCode.InvalidState);
+                protocolCode: ProtocolErrorCode.InvalidState
+            );
         }
 
         if (actor.State != SessionState.Active || actor.Character is null || actor.Observer.Zone.IsEmpty)
@@ -784,7 +821,8 @@ public sealed class ServerIngress : ICommandIngressStep
                 header.Sequence,
                 CommandRejectionReason.InvalidState,
                 tick,
-                protocolCode: ProtocolErrorCode.InvalidState);
+                protocolCode: ProtocolErrorCode.InvalidState
+            );
         }
 
         // The sink keeps the payload until the zone commits its tick, so the copy must not alias the
@@ -813,7 +851,8 @@ public sealed class ServerIngress : ICommandIngressStep
         CommandRejectionReason reason,
         Tick tick,
         bool decoded = true,
-        ProtocolErrorCode protocolCode = ProtocolErrorCode.None)
+        ProtocolErrorCode protocolCode = ProtocolErrorCode.None
+    )
     {
         _metrics?.Rejected(reason);
 
@@ -831,7 +870,8 @@ public sealed class ServerIngress : ICommandIngressStep
             "Session {SessionId} command {Sequence} was rejected with {Reason}.",
             sessionId,
             sequence,
-            reason);
+            reason
+        );
 
         return decoded ? CommandOutcome.Rejected : CommandOutcome.DecodeFailed;
     }
@@ -839,15 +879,16 @@ public sealed class ServerIngress : ICommandIngressStep
     /// <summary>Returns the deterministic, non-sensitive detail of one protocol rejection.</summary>
     /// <param name="reason">The stable game-level reason.</param>
     /// <returns>A fixed sentence; no peer-supplied text is ever echoed.</returns>
-    private static string DetailFor(CommandRejectionReason reason) => reason switch
-    {
-        CommandRejectionReason.InvalidMessage => "The frame is not an accepted command payload.",
-        CommandRejectionReason.InvalidSequence => "The frame sequence is zero, repeated, or regressed.",
-        CommandRejectionReason.InvalidState => "The session or its character cannot accept a command yet.",
-        CommandRejectionReason.Unauthorized => "The frame named a channel or entity this session may not use.",
-        CommandRejectionReason.OutOfRange => "The frame or a field exceeds the accepted bound.",
-        _ => "The frame was rejected.",
-    };
+    private static string DetailFor(CommandRejectionReason reason) =>
+        reason switch
+        {
+            CommandRejectionReason.InvalidMessage => "The frame is not an accepted command payload.",
+            CommandRejectionReason.InvalidSequence => "The frame sequence is zero, repeated, or regressed.",
+            CommandRejectionReason.InvalidState => "The session or its character cannot accept a command yet.",
+            CommandRejectionReason.Unauthorized => "The frame named a channel or entity this session may not use.",
+            CommandRejectionReason.OutOfRange => "The frame or a field exceeds the accepted bound.",
+            _ => "The frame was rejected.",
+        };
 
     /// <summary>Closes a session through the actor's public abort request.</summary>
     private void CloseSession(SessionActor actor, SessionCloseReason reason, string detail)
@@ -874,7 +915,8 @@ public sealed class ServerIngress : ICommandIngressStep
             _logger.LogDebug(
                 "Dropped {Dropped} command(s) of session {SessionId} because it is no longer live.",
                 dropped,
-                sessionId);
+                sessionId
+            );
         }
 
         _states.Remove(sessionId);

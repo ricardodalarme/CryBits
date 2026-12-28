@@ -3,7 +3,6 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
@@ -12,24 +11,21 @@ using CryBits.Gameplay.Server.Areas;
 using CryBits.Gameplay.Server.Effects;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Spells;
+using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Shared.Areas;
-using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
-using System.Collections.Immutable;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Areas;
 
 /// <summary>Covers persistent ground areas: warning, pulses, shapes, movement, following and combat rules.</summary>
 public sealed class AreaSystemTests
 {
-    private static readonly AreaDefinition WarningCircle = Area(
-        1,
-        area => area with
+    private static readonly AreaDefinition WarningCircle = Area(1, area =>
+        area with
         {
             Shape = AreaShape.Circle,
             RadiusTiles = 1,
@@ -37,7 +33,8 @@ public sealed class AreaSystemTests
             Pulses = 1,
             PulseIntervalTicks = 10,
             StayEffects = [new DamageEffect(10)],
-        });
+        }
+    );
 
     /// <summary>A circular area waits out its warning, hits once, and then leaves nothing behind.</summary>
     [Fact]
@@ -66,17 +63,19 @@ public sealed class AreaSystemTests
     [Fact]
     public void Pulses_run_at_their_interval_and_stop_after_the_last_one()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Circle,
-                RadiusTiles = 1,
-                WarningTicks = 2,
-                Pulses = 3,
-                PulseIntervalTicks = 5,
-                StayEffects = [new DamageEffect(10)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Circle,
+                    RadiusTiles = 1,
+                    WarningTicks = 2,
+                    Pulses = 3,
+                    PulseIntervalTicks = 5,
+                    StayEffects = [new DamageEffect(10)],
+                }
+            )
+        );
         var caster = field.Caster(1, 2, 2);
         var target = field.Npc(2, 3, 2, hp: 100);
 
@@ -104,19 +103,21 @@ public sealed class AreaSystemTests
     [Fact]
     public void Enter_stay_and_leave_effects_fire_once_per_transition()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Circle,
-                RadiusTiles = 1,
-                WarningTicks = 0,
-                Pulses = 5,
-                PulseIntervalTicks = 10,
-                EnterEffects = [new DamageEffect(1)],
-                StayEffects = [new DamageEffect(2)],
-                LeaveEffects = [new DamageEffect(3)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Circle,
+                    RadiusTiles = 1,
+                    WarningTicks = 0,
+                    Pulses = 5,
+                    PulseIntervalTicks = 10,
+                    EnterEffects = [new DamageEffect(1)],
+                    StayEffects = [new DamageEffect(2)],
+                    LeaveEffects = [new DamageEffect(3)],
+                }
+            )
+        );
         var caster = field.Caster(1, 2, 2);
         var target = field.Npc(2, 6, 6, hp: 100);
 
@@ -145,18 +146,20 @@ public sealed class AreaSystemTests
     [Fact]
     public void A_following_area_moves_with_its_caster()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Circle,
-                RadiusTiles = 1,
-                WarningTicks = 5,
-                Pulses = 1,
-                PulseIntervalTicks = 10,
-                FollowCaster = true,
-                StayEffects = [new DamageEffect(10)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Circle,
+                    RadiusTiles = 1,
+                    WarningTicks = 5,
+                    Pulses = 1,
+                    PulseIntervalTicks = 10,
+                    FollowCaster = true,
+                    StayEffects = [new DamageEffect(10)],
+                }
+            )
+        );
         var caster = field.Caster(1, 2, 2);
         var nearNew = field.Npc(2, 3, 3, hp: 100);
         var nearOld = field.Npc(3, 3, 2, hp: 100);
@@ -178,18 +181,20 @@ public sealed class AreaSystemTests
     [Fact]
     public void An_area_grows_after_a_pulse()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Circle,
-                RadiusTiles = 1,
-                WarningTicks = 0,
-                Pulses = 2,
-                PulseIntervalTicks = 5,
-                GrowPerPulseTiles = 1,
-                StayEffects = [new DamageEffect(10)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Circle,
+                    RadiusTiles = 1,
+                    WarningTicks = 0,
+                    Pulses = 2,
+                    PulseIntervalTicks = 5,
+                    GrowPerPulseTiles = 1,
+                    StayEffects = [new DamageEffect(10)],
+                }
+            )
+        );
         var caster = field.Caster(1, 3, 3);
         var far = field.Npc(2, 5, 3, hp: 100);
 
@@ -204,18 +209,20 @@ public sealed class AreaSystemTests
     [Fact]
     public void An_area_moves_after_a_pulse()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Circle,
-                RadiusTiles = 1,
-                WarningTicks = 0,
-                Pulses = 2,
-                PulseIntervalTicks = 5,
-                MovePerPulseTiles = 1,
-                StayEffects = [new DamageEffect(10)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Circle,
+                    RadiusTiles = 1,
+                    WarningTicks = 0,
+                    Pulses = 2,
+                    PulseIntervalTicks = 5,
+                    MovePerPulseTiles = 1,
+                    StayEffects = [new DamageEffect(10)],
+                }
+            )
+        );
         var caster = field.Caster(1, 2, 2);
         using (var write = field.World.Write<Position>(caster))
         {
@@ -234,9 +241,8 @@ public sealed class AreaSystemTests
     [Fact]
     public void A_raised_floor_area_cannot_move_through_walls_or_leave_the_map()
     {
-        var mover = Area(
-            1,
-            area => area with
+        var mover = Area(1, area =>
+            area with
             {
                 Shape = AreaShape.Circle,
                 RadiusTiles = 1,
@@ -245,7 +251,8 @@ public sealed class AreaSystemTests
                 PulseIntervalTicks = 10,
                 MovePerPulseTiles = 1,
                 StayEffects = [new DamageEffect(1)],
-            });
+            }
+        );
         var walled = new Field(mover, blocked: tile => tile == new TilePosition(3, 2));
         var caster = walled.Caster(1, 2, 2);
         using (var write = walled.World.Write<Position>(caster))
@@ -271,18 +278,20 @@ public sealed class AreaSystemTests
     [Fact]
     public void A_line_area_reaches_straight_ahead_only()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Line,
-                LengthTiles = 3,
-                WidthTiles = 1,
-                WarningTicks = 0,
-                Pulses = 1,
-                PulseIntervalTicks = 10,
-                StayEffects = [new DamageEffect(10)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Line,
+                    LengthTiles = 3,
+                    WidthTiles = 1,
+                    WarningTicks = 0,
+                    Pulses = 1,
+                    PulseIntervalTicks = 10,
+                    StayEffects = [new DamageEffect(10)],
+                }
+            )
+        );
         var caster = field.Caster(1, 2, 2);
         using (var write = field.World.Write<Position>(caster))
         {
@@ -302,17 +311,19 @@ public sealed class AreaSystemTests
     [Fact]
     public void A_cone_area_reaches_ahead_and_not_behind()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Cone,
-                LengthTiles = 3,
-                WarningTicks = 0,
-                Pulses = 1,
-                PulseIntervalTicks = 10,
-                StayEffects = [new DamageEffect(10)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Cone,
+                    LengthTiles = 3,
+                    WarningTicks = 0,
+                    Pulses = 1,
+                    PulseIntervalTicks = 10,
+                    StayEffects = [new DamageEffect(10)],
+                }
+            )
+        );
         var caster = field.Caster(1, 2, 2);
         using (var write = field.World.Write<Position>(caster))
         {
@@ -332,18 +343,20 @@ public sealed class AreaSystemTests
     [Fact]
     public void A_rectangle_area_covers_its_box_only()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Rectangle,
-                WidthTiles = 3,
-                HeightTiles = 2,
-                WarningTicks = 0,
-                Pulses = 1,
-                PulseIntervalTicks = 10,
-                StayEffects = [new DamageEffect(10)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Rectangle,
+                    WidthTiles = 3,
+                    HeightTiles = 2,
+                    WarningTicks = 0,
+                    Pulses = 1,
+                    PulseIntervalTicks = 10,
+                    StayEffects = [new DamageEffect(10)],
+                }
+            )
+        );
         var caster = field.Caster(1, 3, 3);
         var inside = field.Npc(2, 4, 3, hp: 100);
         var beside = field.Npc(3, 3, 6, hp: 100);
@@ -358,10 +371,7 @@ public sealed class AreaSystemTests
     [Fact]
     public void A_safe_area_stops_an_enemy_area_from_hurting_a_player()
     {
-        var field = new Field(
-            null,
-            [WarningCircle],
-            MapFightRule.Safe);
+        var field = new Field(null, [WarningCircle], MapFightRule.Safe);
         var caster = field.Caster(1, 2, 2);
         var victim = field.Player(2, 3, 2);
 
@@ -423,19 +433,21 @@ public sealed class AreaSystemTests
     [Fact]
     public void Area_pulses_repeat_for_the_same_seed()
     {
-        int[] Run()
+        static int[] Run()
         {
-            var field = new Field(Area(
-                1,
-                area => area with
-                {
-                    Shape = AreaShape.Circle,
-                    RadiusTiles = 2,
-                    WarningTicks = 3,
-                    Pulses = 3,
-                    PulseIntervalTicks = 4,
-                    StayEffects = [new DamageEffect(10)],
-                }));
+            var field = new Field(
+                Area(1, area =>
+                    area with
+                    {
+                        Shape = AreaShape.Circle,
+                        RadiusTiles = 2,
+                        WarningTicks = 3,
+                        Pulses = 3,
+                        PulseIntervalTicks = 4,
+                        StayEffects = [new DamageEffect(10)],
+                    }
+                )
+            );
             var caster = field.Caster(1, 3, 3);
             var first = field.Npc(2, 4, 3, hp: 100);
             var second = field.Npc(3, 3, 4, hp: 100);
@@ -457,17 +469,19 @@ public sealed class AreaSystemTests
     [Fact]
     public void A_one_pulse_area_clears_its_contact_at_the_phase_boundary()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Circle,
-                RadiusTiles = 1,
-                WarningTicks = 0,
-                Pulses = 1,
-                PulseIntervalTicks = 10,
-                StayEffects = [new DamageEffect(10)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Circle,
+                    RadiusTiles = 1,
+                    WarningTicks = 0,
+                    Pulses = 1,
+                    PulseIntervalTicks = 10,
+                    StayEffects = [new DamageEffect(10)],
+                }
+            )
+        );
         var caster = field.Caster(1, 2, 2);
         var target = field.Npc(2, 3, 2, hp: 100);
 
@@ -486,18 +500,20 @@ public sealed class AreaSystemTests
     [Fact]
     public void An_allies_area_reaches_the_caster_and_party_only()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Circle,
-                RadiusTiles = 2,
-                WarningTicks = 0,
-                Pulses = 1,
-                PulseIntervalTicks = 10,
-                Targets = AreaTargets.Allies,
-                StayEffects = [new HealEffect(10)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Circle,
+                    RadiusTiles = 2,
+                    WarningTicks = 0,
+                    Pulses = 1,
+                    PulseIntervalTicks = 10,
+                    Targets = AreaTargets.Allies,
+                    StayEffects = [new HealEffect(10)],
+                }
+            )
+        );
         var caster = field.Caster(1, 3, 3);
         var ally = field.Player(2, 4, 3);
         var stranger = field.Player(3, 4, 4);
@@ -506,16 +522,22 @@ public sealed class AreaSystemTests
         SetVitals(field, ally, 50, 100);
         SetVitals(field, stranger, 50, 100);
         SetVitals(field, enemy, 50, 100);
-        Assert.True(field.Parties.TryInvite(
-            new CryBits.Core.Time.Tick(1),
-            field.World.Entities.Key(caster),
-            field.World.Entities.Key(ally),
-            out _));
-        Assert.True(field.Parties.TryAccept(
-            new CryBits.Core.Time.Tick(2),
-            field.World.Entities.Key(caster),
-            field.World.Entities.Key(ally),
-            out _));
+        Assert.True(
+            field.Parties.TryInvite(
+                new CryBits.Core.Time.Tick(1),
+                field.World.Entities.Key(caster),
+                field.World.Entities.Key(ally),
+                out _
+            )
+        );
+        Assert.True(
+            field.Parties.TryAccept(
+                new CryBits.Core.Time.Tick(2),
+                field.World.Entities.Key(caster),
+                field.World.Entities.Key(ally),
+                out _
+            )
+        );
 
         field.Cast(caster, 0, EntityHandle.None, 100);
 
@@ -529,18 +551,20 @@ public sealed class AreaSystemTests
     [Fact]
     public void An_everyone_area_reaches_every_living_character_inside()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Circle,
-                RadiusTiles = 2,
-                WarningTicks = 0,
-                Pulses = 1,
-                PulseIntervalTicks = 10,
-                Targets = AreaTargets.Everyone,
-                StayEffects = [new HealEffect(10)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Circle,
+                    RadiusTiles = 2,
+                    WarningTicks = 0,
+                    Pulses = 1,
+                    PulseIntervalTicks = 10,
+                    Targets = AreaTargets.Everyone,
+                    StayEffects = [new HealEffect(10)],
+                }
+            )
+        );
         var caster = field.Caster(1, 3, 3);
         var stranger = field.Player(2, 4, 4);
         var enemy = field.Npc(3, 3, 4, hp: 100);
@@ -559,21 +583,23 @@ public sealed class AreaSystemTests
     [Fact]
     public void Area_mid_run_state_hash_repeats_for_the_same_seed()
     {
-        (ulong Hash, int First, int Second, int Contacts) Run()
+        static (ulong Hash, int First, int Second, int Contacts) Run()
         {
-            var field = new Field(Area(
-                1,
-                area => area with
-                {
-                    Shape = AreaShape.Circle,
-                    RadiusTiles = 1,
-                    WarningTicks = 2,
-                    Pulses = 5,
-                    PulseIntervalTicks = 3,
-                    GrowPerPulseTiles = 1,
-                    MovePerPulseTiles = 1,
-                    StayEffects = [new DamageEffect(10)],
-                }));
+            var field = new Field(
+                Area(1, area =>
+                    area with
+                    {
+                        Shape = AreaShape.Circle,
+                        RadiusTiles = 1,
+                        WarningTicks = 2,
+                        Pulses = 5,
+                        PulseIntervalTicks = 3,
+                        GrowPerPulseTiles = 1,
+                        MovePerPulseTiles = 1,
+                        StayEffects = [new DamageEffect(10)],
+                    }
+                )
+            );
             var caster = field.Caster(1, 3, 3);
             using (var write = field.World.Write<Position>(caster))
             {
@@ -609,17 +635,19 @@ public sealed class AreaSystemTests
     [Fact]
     public void An_area_publishes_its_public_view()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Circle,
-                RadiusTiles = 2,
-                WarningTicks = 5,
-                Pulses = 3,
-                PulseIntervalTicks = 10,
-                StayEffects = [new DamageEffect(1)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Circle,
+                    RadiusTiles = 2,
+                    WarningTicks = 5,
+                    Pulses = 3,
+                    PulseIntervalTicks = 10,
+                    StayEffects = [new DamageEffect(1)],
+                }
+            )
+        );
         var caster = field.Caster(1, 2, 2);
 
         field.Cast(caster, 0, EntityHandle.None, 100);
@@ -639,17 +667,19 @@ public sealed class AreaSystemTests
     [Fact]
     public void Area_emits_public_spawn_and_effect_events()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Circle,
-                RadiusTiles = 1,
-                WarningTicks = 0,
-                Pulses = 2,
-                PulseIntervalTicks = 10,
-                StayEffects = [new DamageEffect(1)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Circle,
+                    RadiusTiles = 1,
+                    WarningTicks = 0,
+                    Pulses = 2,
+                    PulseIntervalTicks = 10,
+                    StayEffects = [new DamageEffect(1)],
+                }
+            )
+        );
         var caster = field.Caster(1, 2, 2);
         var target = field.Npc(2, 3, 2, hp: 100);
 
@@ -660,12 +690,12 @@ public sealed class AreaSystemTests
         Assert.Equal(field.AreaHandle(), spawnedEvent.Area);
         Assert.Equal(caster, spawnedEvent.Source);
         var effects = field.Zone.Events<AreaEffectEvent>().ToArray();
-        Assert.Contains(
-            effects,
-            effect => effect.Phase == AreaEffectPhase.Stayed
-                && effect.Area == spawnedEvent.Area
-                && effect.Target == target
-                && effect.Source == caster);
+        Assert.Contains(effects, effect =>
+            effect.Phase == AreaEffectPhase.Stayed
+            && effect.Area == spawnedEvent.Area
+            && effect.Target == target
+            && effect.Source == caster
+        );
     }
 
     /// <summary>More overlapping areas than the old contact limit still apply their effects.</summary>
@@ -675,9 +705,8 @@ public sealed class AreaSystemTests
         var areas = new AreaDefinition[20];
         for (var index = 0; index < areas.Length; index++)
         {
-            areas[index] = Area(
-                index + 1,
-                area => area with
+            areas[index] = Area(index + 1, area =>
+                area with
                 {
                     Shape = AreaShape.Circle,
                     RadiusTiles = 2,
@@ -685,7 +714,8 @@ public sealed class AreaSystemTests
                     Pulses = 2,
                     PulseIntervalTicks = 10,
                     EnterEffects = [new DamageEffect(1)],
-                });
+                }
+            );
         }
 
         var field = new Field(null, areas);
@@ -703,17 +733,19 @@ public sealed class AreaSystemTests
     [Fact]
     public void Leave_effects_still_fire_when_the_source_dies()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Circle,
-                RadiusTiles = 2,
-                WarningTicks = 0,
-                Pulses = 5,
-                PulseIntervalTicks = 10,
-                LeaveEffects = [new HealEffect(3)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Circle,
+                    RadiusTiles = 2,
+                    WarningTicks = 0,
+                    Pulses = 5,
+                    PulseIntervalTicks = 10,
+                    LeaveEffects = [new HealEffect(3)],
+                }
+            )
+        );
         var caster = field.Caster(1, 2, 2);
         var target = field.Npc(2, 3, 2, hp: 100);
         SetVitals(field, target, 50, 100);
@@ -729,7 +761,7 @@ public sealed class AreaSystemTests
 
         Assert.Equal(0, field.AreaCount);
         Assert.Contains(field.Zone.Events<AreaEffectEvent>().ToArray(), effect => effect.Phase == AreaEffectPhase.Left);
-        Assert.NotEmpty(field.Zone.Events<CryBits.Gameplay.Shared.Effects.EffectAppliedEvent>().ToArray());
+        Assert.NotEmpty(field.Zone.Events<Shared.Effects.EffectAppliedEvent>().ToArray());
         Assert.Equal(53, field.Hp(target));
     }
 
@@ -739,17 +771,19 @@ public sealed class AreaSystemTests
     [InlineData(false)]
     public void Hostile_leave_effects_need_a_live_source(bool leavesMap)
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Circle,
-                RadiusTiles = 2,
-                WarningTicks = 0,
-                Pulses = 5,
-                PulseIntervalTicks = 10,
-                LeaveEffects = [new DamageEffect(3)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Circle,
+                    RadiusTiles = 2,
+                    WarningTicks = 0,
+                    Pulses = 5,
+                    PulseIntervalTicks = 10,
+                    LeaveEffects = [new DamageEffect(3)],
+                }
+            )
+        );
         var caster = field.Caster(1, 2, 2);
         var target = field.Npc(2, 3, 2, hp: 100);
 
@@ -775,17 +809,19 @@ public sealed class AreaSystemTests
     [Fact]
     public void Friendly_areas_follow_owner_party_and_clear_on_removal()
     {
-        var field = new Field(Area(
-            1,
-            area => area with
-            {
-                Shape = AreaShape.Circle,
-                RadiusTiles = 2,
-                WarningTicks = 5,
-                Pulses = 5,
-                PulseIntervalTicks = 10,
-                StayEffects = [new DamageEffect(1)],
-            }));
+        var field = new Field(
+            Area(1, area =>
+                area with
+                {
+                    Shape = AreaShape.Circle,
+                    RadiusTiles = 2,
+                    WarningTicks = 5,
+                    Pulses = 5,
+                    PulseIntervalTicks = 10,
+                    StayEffects = [new DamageEffect(1)],
+                }
+            )
+        );
         var caster = field.Caster(1, 2, 2);
         var ally = field.Player(2, 3, 2);
         var stranger = field.Player(3, 5, 5);
@@ -797,8 +833,22 @@ public sealed class AreaSystemTests
         Assert.False(field.World.Has<AreaFriends>(ally));
         Assert.False(field.World.Has<AreaFriends>(stranger));
 
-        Assert.True(field.Parties.TryInvite(new CryBits.Core.Time.Tick(1), field.World.Entities.Key(caster), field.World.Entities.Key(ally), out _));
-        Assert.True(field.Parties.TryAccept(new CryBits.Core.Time.Tick(2), field.World.Entities.Key(caster), field.World.Entities.Key(ally), out _));
+        Assert.True(
+            field.Parties.TryInvite(
+                new CryBits.Core.Time.Tick(1),
+                field.World.Entities.Key(caster),
+                field.World.Entities.Key(ally),
+                out _
+            )
+        );
+        Assert.True(
+            field.Parties.TryAccept(
+                new CryBits.Core.Time.Tick(2),
+                field.World.Entities.Key(caster),
+                field.World.Entities.Key(ally),
+                out _
+            )
+        );
         field.Run(101);
 
         Assert.True(field.World.Read<AreaFriends>(ally).Contains(areaKey));
@@ -821,25 +871,28 @@ public sealed class AreaSystemTests
     [Fact]
     public void Environment_area_is_not_friendly()
     {
-        var definition = Area(
-            1,
-            area => area with
+        var definition = Area(1, area =>
+            area with
             {
                 Shape = AreaShape.Circle,
                 RadiusTiles = 2,
                 WarningTicks = 5,
                 Pulses = 5,
                 PulseIntervalTicks = 10,
-            });
+            }
+        );
         var field = new Field(definition);
         var player = field.Player(1, 2, 2);
-        field.Zone.AddCommand(new AreaSpawnRequest(
-            definition.Id,
-            EntityHandle.None,
-            CoreSystemTestKit.Map,
-            new TilePosition(2, 2).ToWorldCenter(),
-            Direction.Down,
-            0));
+        field.Zone.AddCommand(
+            new AreaSpawnRequest(
+                definition.Id,
+                EntityHandle.None,
+                CoreSystemTestKit.Map,
+                new TilePosition(2, 2).ToWorldCenter(),
+                Direction.Down,
+                0
+            )
+        );
 
         field.Run(100);
 
@@ -853,9 +906,8 @@ public sealed class AreaSystemTests
     {
         var poison = TestStatus(1, "poison", StatusPolarity.Negative);
         var field = new Field(
-            Area(
-                1,
-                area => area with
+            Area(1, area =>
+                area with
                 {
                     Shape = AreaShape.Circle,
                     RadiusTiles = 2,
@@ -863,8 +915,10 @@ public sealed class AreaSystemTests
                     Pulses = 5,
                     PulseIntervalTicks = 10,
                     LeaveEffects = [new ApplyStatusEffect("poison", 100)],
-                }),
-            statuses: [poison]);
+                }
+            ),
+            statuses: [poison]
+        );
         var caster = field.Caster(1, 2, 2);
         var target = field.Player(2, 3, 2);
 
@@ -878,9 +932,9 @@ public sealed class AreaSystemTests
 
         Assert.Equal(0, field.AreaCount);
         Assert.False(HasStatus(field, target, poison.Id));
-        Assert.DoesNotContain(
-            field.Zone.Events<AreaEffectEvent>().ToArray(),
-            effect => effect.Phase == AreaEffectPhase.Left);
+        Assert.DoesNotContain(field.Zone.Events<AreaEffectEvent>().ToArray(), effect =>
+            effect.Phase == AreaEffectPhase.Left
+        );
     }
 
     /// <summary>A positive status leave effect still fires when its source died.</summary>
@@ -889,9 +943,8 @@ public sealed class AreaSystemTests
     {
         var blessing = TestStatus(2, "blessing", StatusPolarity.Positive);
         var field = new Field(
-            Area(
-                1,
-                area => area with
+            Area(1, area =>
+                area with
                 {
                     Shape = AreaShape.Circle,
                     RadiusTiles = 2,
@@ -899,8 +952,10 @@ public sealed class AreaSystemTests
                     Pulses = 5,
                     PulseIntervalTicks = 10,
                     LeaveEffects = [new ApplyStatusEffect("blessing", 100)],
-                }),
-            statuses: [blessing]);
+                }
+            ),
+            statuses: [blessing]
+        );
         var caster = field.Caster(1, 2, 2);
         var target = field.Player(2, 3, 2);
 
@@ -914,9 +969,7 @@ public sealed class AreaSystemTests
 
         Assert.Equal(0, field.AreaCount);
         Assert.True(HasStatus(field, target, blessing.Id));
-        Assert.Contains(
-            field.Zone.Events<AreaEffectEvent>().ToArray(),
-            effect => effect.Phase == AreaEffectPhase.Left);
+        Assert.Contains(field.Zone.Events<AreaEffectEvent>().ToArray(), effect => effect.Phase == AreaEffectPhase.Left);
     }
 
     /// <summary>Status removal and warps are refused as leave effects without a live source.</summary>
@@ -925,9 +978,8 @@ public sealed class AreaSystemTests
     {
         var haste = TestStatus(3, "haste", StatusPolarity.Positive);
         var field = new Field(
-            Area(
-                1,
-                area => area with
+            Area(1, area =>
+                area with
                 {
                     Shape = AreaShape.Circle,
                     RadiusTiles = 2,
@@ -939,8 +991,10 @@ public sealed class AreaSystemTests
                         new RemoveStatusEffect("haste"),
                         new WarpEffect(CoreSystemTestKit.Map, new TilePosition(6, 6)),
                     ],
-                }),
-            statuses: [haste]);
+                }
+            ),
+            statuses: [haste]
+        );
         var caster = field.Caster(1, 2, 2);
         var target = field.Player(2, 3, 2);
         field.World.Add(target, ActiveStatuses.Empty.WithSlot(0, new StatusInstance(haste.Id, default, 0, 0, 0, 1)));
@@ -993,12 +1047,14 @@ public sealed class AreaSystemTests
     }
 
     private static AreaDefinition Area(int number, Func<AreaDefinition, AreaDefinition> change) =>
-        change(new AreaDefinition
-        {
-            Id = new ContentId<AreaDefinition>(Guid.Parse($"a2200000-0000-4000-8000-{number:D12}")),
-            Name = new LocalizationKey("area.test.name"),
-            Description = new LocalizationKey("area.test.description"),
-        });
+        change(
+            new AreaDefinition
+            {
+                Id = new ContentId<AreaDefinition>(Guid.Parse($"a2200000-0000-4000-8000-{number:D12}")),
+                Name = new LocalizationKey("area.test.name"),
+                Description = new LocalizationKey("area.test.description"),
+            }
+        );
 
     private static void Move(Field field, EntityHandle entity, TilePosition tile)
     {
@@ -1021,34 +1077,47 @@ public sealed class AreaSystemTests
             MapFightRule fightRule = MapFightRule.Game,
             GameRules? rules = null,
             Func<TilePosition, bool>? blocked = null,
-            StatusDefinition[]? statuses = null)
+            StatusDefinition[]? statuses = null
+        )
         {
             var allAreas = areas ?? [area!];
-            _spells = [.. allAreas.Select((definition, index) => new SpellDefinition
-            {
-                Id = new ContentId<SpellDefinition>(Guid.Parse($"a2200001-0000-4000-8000-{index + 1:D12}")),
-                Name = new LocalizationKey("spell.test.name"),
-                Key = $"test_{index}",
-                Target = SpellTarget.Self,
-                RangeTiles = 0,
-                Area = definition.Id,
-            })];
+            _spells =
+            [
+                .. allAreas.Select(
+                    (definition, index) =>
+                        new SpellDefinition
+                        {
+                            Id = new ContentId<SpellDefinition>(Guid.Parse($"a2200001-0000-4000-8000-{index + 1:D12}")),
+                            Name = new LocalizationKey("spell.test.name"),
+                            Key = $"test_{index}",
+                            Target = SpellTarget.Self,
+                            RangeTiles = 0,
+                            Area = definition.Id,
+                        }
+                ),
+            ];
 
             var content = CoreSystemTestKit.NewContent(
-                rules ?? (GameRules.Default with
-                {
-                    FairPlay = new FairPlayRules { PlayersCanFight = true, ProtectionSeconds = 0 },
-                }),
+                rules
+                    ?? (
+                        GameRules.Default with
+                        {
+                            FairPlay = new FairPlayRules { PlayersCanFight = true, ProtectionSeconds = 0 },
+                        }
+                    ),
                 blocked: blocked,
-                fightRule: fightRule);
-            content = content.WithDefinitions(content.Definitions with
-            {
-                Areas = new DefinitionCatalog<AreaDefinition>(allAreas),
-                Spells = new DefinitionCatalog<SpellDefinition>(_spells),
-                Statuses = statuses is null
-                    ? content.Definitions.Statuses
-                    : new DefinitionCatalog<StatusDefinition>(statuses),
-            });
+                fightRule: fightRule
+            );
+            content = content.WithDefinitions(
+                content.Definitions with
+                {
+                    Areas = new DefinitionCatalog<AreaDefinition>(allAreas),
+                    Spells = new DefinitionCatalog<SpellDefinition>(_spells),
+                    Statuses = statuses is null
+                        ? content.Definitions.Statuses
+                        : new DefinitionCatalog<StatusDefinition>(statuses),
+                }
+            );
 
             Content = content;
             Zone = CoreSystemTestKit.NewZone(content, withSystems: false);
@@ -1062,7 +1131,7 @@ public sealed class AreaSystemTests
 
         internal CoreZone Zone { get; }
 
-        internal CryBits.Simulation.Ecs.World World => Zone.World;
+        internal Simulation.Ecs.World World => Zone.World;
 
         internal PartyRegistry Parties { get; }
 
@@ -1077,7 +1146,7 @@ public sealed class AreaSystemTests
             get
             {
                 var count = 0;
-                foreach (var unused in World.Query<AreaState>())
+                foreach (var _ in World.Query<AreaState>())
                 {
                     count++;
                 }
@@ -1149,10 +1218,13 @@ public sealed class AreaSystemTests
         {
             for (var index = 0; index < _spells.Length; index++)
             {
-                Zone.AddCommand(new PlayerCommand<CastSpell>(
-                    caster,
-                    (uint)(index + 1),
-                    new CastSpell(_spells[index].Id, EntityHandle.None)));
+                Zone.AddCommand(
+                    new PlayerCommand<CastSpell>(
+                        caster,
+                        (uint)(index + 1),
+                        new CastSpell(_spells[index].Id, EntityHandle.None)
+                    )
+                );
             }
 
             Run(tick);

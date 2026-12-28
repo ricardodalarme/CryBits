@@ -37,7 +37,7 @@ namespace CryBits.Simulation.Game;
 /// </remarks>
 public static class ZoneStateHash
 {
-    private static readonly ConcurrentDictionary<Type, Func<Simulation.Ecs.World, EntityHandle, ulong>> ValueHashers = new();
+    private static readonly ConcurrentDictionary<Type, Func<World, EntityHandle, ulong>> ValueHashers = new();
 
     /// <summary>Computes the combined hash of every supplied zone.</summary>
     /// <param name="zones">The zones, in deterministic execution order.</param>
@@ -109,7 +109,7 @@ public static class ZoneStateHash
     /// <param name="zone">The zone to fingerprint.</param>
     /// <returns>The zone fingerprint.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="zone"/> is <see langword="null"/>.</exception>
-    public static ulong Compute(Simulation.Zones.ZoneState zone)
+    public static ulong Compute(Zones.ZoneState zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
 
@@ -127,7 +127,7 @@ public static class ZoneStateHash
     /// <summary>The fingerprint of the entities of one world and the values of their components.</summary>
     /// <param name="world">The world.</param>
     /// <returns>The hash.</returns>
-    public static ulong Compute(Simulation.Ecs.World world)
+    public static ulong Compute(World world)
     {
         ArgumentNullException.ThrowIfNull(world);
 
@@ -174,7 +174,7 @@ public static class ZoneStateHash
     }
 
     /// <summary>Copies the registry's columns into an id-sorted array of value hashers.</summary>
-    private static ColumnHasher[] ResolveColumns(Simulation.Ecs.World world)
+    private static ColumnHasher[] ResolveColumns(World world)
     {
         IComponentColumn[] registered = [.. world.Components.All];
         Array.Sort(registered, static (left, right) => left.Id.CompareTo(right.Id));
@@ -190,18 +190,18 @@ public static class ZoneStateHash
     }
 
     /// <summary>Gets the cached raw-byte hasher of one component type.</summary>
-    private static Func<Simulation.Ecs.World, EntityHandle, ulong> ResolveHasher(Type componentType) =>
+    private static Func<World, EntityHandle, ulong> ResolveHasher(Type componentType) =>
         ValueHashers.GetOrAdd(componentType, static type =>
         {
             var method = typeof(ZoneStateHash)
                 .GetMethod(nameof(HashComponentValue), BindingFlags.NonPublic | BindingFlags.Static)!
                 .MakeGenericMethod(type);
 
-            return method.CreateDelegate<Func<Simulation.Ecs.World, EntityHandle, ulong>>();
+            return method.CreateDelegate<Func<World, EntityHandle, ulong>>();
         });
 
     /// <summary>Hashes the raw unmanaged bytes of one component value.</summary>
-    private static ulong HashComponentValue<T>(Simulation.Ecs.World world, EntityHandle handle)
+    private static ulong HashComponentValue<T>(World world, EntityHandle handle)
         where T : unmanaged
     {
         ref readonly var value = ref world.Read<T>(handle);
@@ -222,7 +222,5 @@ public static class ZoneStateHash
     /// <summary>One component column and the value hasher of its component type.</summary>
     /// <param name="Column">The column metadata.</param>
     /// <param name="Hasher">The raw-byte hasher of the column's component type.</param>
-    private readonly record struct ColumnHasher(
-        IComponentColumn Column,
-        Func<Simulation.Ecs.World, EntityHandle, ulong> Hasher);
+    private readonly record struct ColumnHasher(IComponentColumn Column, Func<World, EntityHandle, ulong> Hasher);
 }

@@ -1,7 +1,7 @@
+using System.Text.Json;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Serialization;
-using System.Text.Json;
 
 namespace CryBits.Content.Reading;
 

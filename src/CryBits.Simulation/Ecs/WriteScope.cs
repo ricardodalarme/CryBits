@@ -43,7 +43,8 @@ public ref struct WriteScope<T>
         ComponentColumn<T> column,
         EntityHandle entity,
         int denseIndex,
-        ulong structuralVersion)
+        ulong structuralVersion
+    )
     {
         _value = ref value;
         _world = world;

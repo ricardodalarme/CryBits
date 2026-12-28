@@ -1,11 +1,12 @@
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.Models;
+#pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
+
+using CryBits.Persistence.Tests.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-
-#pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
 
 namespace CryBits.Persistence.Tests.EfCore;
 
@@ -47,7 +48,6 @@ public sealed class SqliteMigrationTests
         Assert.Equal(first, second);
     }
 
-
     [Fact]
     public async Task Migrations_AddBansAndAdminAuditToAFilledDatabaseWithoutLosingRows()
     {
@@ -68,7 +68,8 @@ public sealed class SqliteMigrationTests
                     ({TestData.AccountId}, {"ALICE"}, {"Alice"}, {"hash:alice"}, {"bcrypt"},
                      {(short)0}, {(short)0}, {0L}, {TestData.Created.UtcTicks}, {TestData.Created.UtcTicks});
                 """,
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         await using (var context = database.CreateContext())
@@ -77,8 +78,8 @@ public sealed class SqliteMigrationTests
         }
 
         await using var verify = database.CreateContext();
-        var tables = await verify.Database
-            .SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'table'")
+        var tables = await verify
+            .Database.SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'table'")
             .ToListAsync();
         Assert.Contains("bans", tables);
         Assert.Contains("admin_audit", tables);
@@ -88,25 +89,32 @@ public sealed class SqliteMigrationTests
         Assert.True(account.IsSuccess, account.IsFailure ? account.Error.Message : null);
         Assert.Equal("Alice", account.Value.UsernameDisplay);
 
-        var ban = new CryBits.Persistence.Models.BanRecord(
+        var ban = new BanRecord(
             Guid.NewGuid(),
-            CryBits.Persistence.Models.BanKind.Account,
+            BanKind.Account,
             TestData.AccountId.ToString("D"),
             "migrated",
             "host",
-            TestData.Created);
+            TestData.Created
+        );
         Assert.True((await store.Bans.CreateAsync(ban)).IsSuccess);
-        Assert.True((await store.AdminAudit.RecordAsync(
-            new CryBits.Persistence.Models.AdminAuditRecord(
-                Guid.NewGuid(),
-                TestData.Created,
-                "host",
-                Guid.Empty,
-                3,
-                "ban",
-                "alice",
-                "succeeded",
-                string.Empty))).IsSuccess);
+        Assert.True(
+            (
+                await store.AdminAudit.RecordAsync(
+                    new AdminAuditRecord(
+                        Guid.NewGuid(),
+                        TestData.Created,
+                        "host",
+                        Guid.Empty,
+                        3,
+                        "ban",
+                        "alice",
+                        "succeeded",
+                        string.Empty
+                    )
+                )
+            ).IsSuccess
+        );
     }
 
     [Fact]
@@ -125,7 +133,8 @@ public sealed class SqliteMigrationTests
                     ({TestData.AccountId}, {"ALICE"}, {"Alice"}, {"hash:alice"}, {"bcrypt"},
                      {(short)0}, {(short)0}, {0L}, {TestData.Created.UtcTicks}, {TestData.Created.UtcTicks});
                 """,
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
             await context.Database.ExecuteSqlAsync(
                 $"""
                 INSERT INTO "characters"
@@ -136,14 +145,15 @@ public sealed class SqliteMigrationTests
                      {"the old document"}, {5}, {TestData.Revision.Value}, {0L}, {TestData.Created.UtcTicks},
                      {TestData.Created.UtcTicks});
                 """,
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         await using (var context = database.CreateContext())
         {
             await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
-            var kept = await context.Database
-                .SqlQueryRaw<string>("SELECT \"StateJson\" AS \"Value\" FROM \"characters_before_sections\"")
+            var kept = await context
+                .Database.SqlQueryRaw<string>("SELECT \"StateJson\" AS \"Value\" FROM \"characters_before_sections\"")
                 .SingleAsync(TestContext.Current.CancellationToken);
             Assert.Equal("the old document", kept);
         }
@@ -162,10 +172,11 @@ public sealed class SqliteMigrationTests
                        "ContentRevision", "Version", "CreatedAt", "UpdatedAt", "LastSeenAt"
                 FROM "characters_before_sections";
                 """,
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
             await context.GetService<IMigrator>().MigrateAsync("20261226173046_DropPartyTables");
-            var restored = await context.Database
-                .SqlQueryRaw<string>("SELECT \"StateJson\" AS \"Value\" FROM \"characters\"")
+            var restored = await context
+                .Database.SqlQueryRaw<string>("SELECT \"StateJson\" AS \"Value\" FROM \"characters\"")
                 .SingleAsync(TestContext.Current.CancellationToken);
             Assert.Equal("the old document", restored);
         }
@@ -188,8 +199,7 @@ public sealed class SqliteMigrationTests
         await using var database = await SqliteTestDatabase.CreateAsync();
         await using (var context = database.CreateContext())
         {
-            await context.Database.ExecuteSqlRawAsync(
-                "DELETE FROM \"__EFMigrationsHistory\"");
+            await context.Database.ExecuteSqlRawAsync("DELETE FROM \"__EFMigrationsHistory\"");
         }
 
         await using var verifyContext = database.CreateContext();
@@ -233,7 +243,8 @@ public sealed class SqliteMigrationTests
             """
             DROP TABLE "__EFMigrationsHistory";
             CREATE TABLE "__EFMigrationsHistory" ("Bogus" TEXT NOT NULL);
-            """);
+            """
+        );
 
         await using var context = database.CreateContext();
         var result = await EfPersistenceSchema.VerifyAsync(context);
@@ -248,9 +259,8 @@ public sealed class SqliteMigrationTests
         await using var database = await SqliteTestDatabase.CreateAsync();
         await using var context = database.CreateContext();
 
-        var indexes = await context.Database
-            .SqlQueryRaw<string>(
-                "SELECT name AS Value FROM sqlite_master WHERE type = 'index'")
+        var indexes = await context
+            .Database.SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'index'")
             .ToListAsync();
 
         Assert.Contains("ux_accounts_username_normalized", indexes);
@@ -267,8 +277,8 @@ public sealed class SqliteMigrationTests
         await using var database = await SqliteTestDatabase.CreateAsync();
         await using var context = database.CreateContext();
 
-        var columns = await context.Database
-            .SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('accounts')")
+        var columns = await context
+            .Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('accounts')")
             .ToListAsync();
 
         Assert.Contains("RecoveryCodeHash", columns);
@@ -281,8 +291,8 @@ public sealed class SqliteMigrationTests
         await using var database = await SqliteTestDatabase.CreateAsync();
         await using var context = database.CreateContext();
 
-        var columns = await context.Database
-            .SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('accounts')")
+        var columns = await context
+            .Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('accounts')")
             .ToListAsync();
 
         Assert.DoesNotContain("Email", columns);
@@ -308,7 +318,8 @@ public sealed class SqliteMigrationTests
                      {(short)0}, {(short)0}, {0L}, {TestData.Created.UtcTicks}, {TestData.Created.UtcTicks},
                      {"alice@example.test"});
                 """,
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         await database.MigrateAsync();
@@ -339,7 +350,8 @@ public sealed class SqliteMigrationTests
                     ({TestData.AccountId}, {"ALICE"}, {"Alice"}, {"hash:alice"}, {"bcrypt"},
                      {(short)0}, {(short)0}, {0L}, {TestData.Created.UtcTicks}, {TestData.Created.UtcTicks});
                 """,
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         await using (var context = database.CreateContext())
@@ -371,7 +383,8 @@ public sealed class SqliteMigrationTests
         var result = await EfPersistenceSchema.VerifyLiveRevisionAsync(
             context,
             ProviderTestData.RevisionA,
-            ProviderTestData.SchemaHash);
+            ProviderTestData.SchemaHash
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal(PersistenceErrors.InvalidState, result.Error.Code);
@@ -381,14 +394,14 @@ public sealed class SqliteMigrationTests
     public async Task VerifyLiveRevision_FailsOnARevisionMismatch()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
-        await database.SeedAsync(
-            ProviderTestData.Revision(ProviderTestData.RevisionA, ContentRevisionStatus.Live));
+        await database.SeedAsync(ProviderTestData.Revision(ProviderTestData.RevisionA, ContentRevisionStatus.Live));
 
         await using var context = database.CreateContext();
         var result = await EfPersistenceSchema.VerifyLiveRevisionAsync(
             context,
             ProviderTestData.RevisionB,
-            ProviderTestData.SchemaHash);
+            ProviderTestData.SchemaHash
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal(PersistenceErrors.InvalidState, result.Error.Code);
@@ -398,14 +411,14 @@ public sealed class SqliteMigrationTests
     public async Task VerifyLiveRevision_SucceedsForTheLiveRevision()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
-        await database.SeedAsync(
-            ProviderTestData.Revision(ProviderTestData.RevisionA, ContentRevisionStatus.Live));
+        await database.SeedAsync(ProviderTestData.Revision(ProviderTestData.RevisionA, ContentRevisionStatus.Live));
 
         await using var context = database.CreateContext();
         var result = await EfPersistenceSchema.VerifyLiveRevisionAsync(
             context,
             ProviderTestData.RevisionA,
-            ProviderTestData.SchemaHash);
+            ProviderTestData.SchemaHash
+        );
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
     }
@@ -417,7 +430,7 @@ public sealed class SqliteMigrationTests
     }
 
     private static async Task<List<string>> TableNamesAsync(SqliteCryBitsDbContext context) =>
-        await context.Database
-            .SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'table'")
+        await context
+            .Database.SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'table'")
             .ToListAsync();
 }

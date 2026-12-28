@@ -1,5 +1,3 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Movement;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
@@ -8,6 +6,7 @@ using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Crafting;
 using CryBits.Gameplay.Server.Death;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Movement;
@@ -16,19 +15,19 @@ using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Spells;
 using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Movement;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs.Spatial;
-
-using CryBits.Gameplay.Server.Crafting;
-using CryBits.Gameplay.Shared.Crafting;
 
 namespace CryBits.Gameplay.Server.Effects;
 
@@ -39,16 +38,26 @@ internal sealed class PlayVisualEffectHandler : IEffectHandler<PlayVisualEffect>
     public bool Apply(EffectContext context, PlayVisualEffect effect)
     {
         var world = context.World;
-        if (context.Events is null
+        if (
+            context.Events is null
             || !world.Has<Position>(context.Target)
-            || !context.Content.Definitions.VisualEffects.TryGet(effect.Visual, out _))
+            || !context.Content.Definitions.VisualEffects.TryGet(effect.Visual, out _)
+        )
         {
             return false;
         }
 
         var position = world.Read<Position>(context.Target);
-        context.Events.Emit(new VisualCueEvent(
-            context.Target, effect.Visual, position.Map, position.World, context.Tick.Tick, context.Source));
+        context.Events.Emit(
+            new VisualCueEvent(
+                context.Target,
+                effect.Visual,
+                position.Map,
+                position.World,
+                context.Tick.Tick,
+                context.Source
+            )
+        );
         return true;
     }
 }
@@ -72,7 +81,17 @@ internal sealed class DamageEffectHandler : IEffectHandler<DamageEffect>
         }
 
         // Effects between players obey the same rule as swords.
-        if (!FightRules.MayHurt(context.Content, world, context.Tick, context.Source, context.Target, context.Parties, out _))
+        if (
+            !FightRules.MayHurt(
+                context.Content,
+                world,
+                context.Tick,
+                context.Source,
+                context.Target,
+                context.Parties,
+                out _
+            )
+        )
         {
             return false;
         }
@@ -86,7 +105,8 @@ internal sealed class DamageEffectHandler : IEffectHandler<DamageEffect>
             context.Target,
             effect.Amount,
             effect.DamageType,
-            periodic: true);
+            periodic: true
+        );
         var result = DamageResolver.ResolveFixed(in input, context.Content.Rules.Combat);
         var removed = DamageResolver.ApplyToTarget(world, context.Target, in result);
 
@@ -102,7 +122,8 @@ internal sealed class DamageEffectHandler : IEffectHandler<DamageEffect>
             context.Tick.Tick,
             in applied,
             DamageSource.Effect,
-            credit == context.Source ? null : credit);
+            credit == context.Source ? null : credit
+        );
         return true;
     }
 }
@@ -134,7 +155,8 @@ internal sealed class HealEffectHandler : IEffectHandler<HealEffect>
             context.Target,
             context.Tick.Tick,
             (int)Math.Max(0, raised - vitals.Hp),
-            healCredit == context.Source ? null : healCredit);
+            healCredit == context.Source ? null : healCredit
+        );
         FightRules.RecordAid(world, context.Tick, context.Source, context.Target);
         return true;
     }
@@ -158,11 +180,22 @@ internal sealed class ChangeVitalEffectHandler : IEffectHandler<ChangeVitalEffec
             if (effect.Vital == VitalKind.Hp)
             {
                 return new DamageEffectHandler().Apply(
-                    context, new DamageEffect((int)Math.Min(int.MaxValue, -(long)effect.Amount)));
+                    context,
+                    new DamageEffect((int)Math.Min(int.MaxValue, -(long)effect.Amount))
+                );
             }
 
-            if (!FightRules.MayHurt(
-                    context.Content, world, context.Tick, context.Source, context.Target, context.Parties, out _))
+            if (
+                !FightRules.MayHurt(
+                    context.Content,
+                    world,
+                    context.Tick,
+                    context.Source,
+                    context.Target,
+                    context.Parties,
+                    out _
+                )
+            )
             {
                 return false;
             }
@@ -189,7 +222,13 @@ internal sealed class ChangeVitalEffectHandler : IEffectHandler<ChangeVitalEffec
 
         if (effect.Vital == VitalKind.Hp)
         {
-            DamageResolver.EmitHeal(context.Events, context.Source, context.Target, context.Tick.Tick, next.Hp - vitals.Hp);
+            DamageResolver.EmitHeal(
+                context.Events,
+                context.Source,
+                context.Target,
+                context.Tick.Tick,
+                next.Hp - vitals.Hp
+            );
         }
 
         if (effect.Amount < 0)
@@ -212,9 +251,11 @@ internal sealed class GiveItemEffectHandler : IEffectHandler<GiveItemEffect>
     public bool Apply(EffectContext context, GiveItemEffect effect)
     {
         var world = context.World;
-        if (effect.Amount <= 0
+        if (
+            effect.Amount <= 0
             || !world.Has<InventoryState>(context.Target)
-            || !context.Content.Definitions.Items.TryGet(effect.Item, out _))
+            || !context.Content.Definitions.Items.TryGet(effect.Item, out _)
+        )
         {
             return false;
         }
@@ -227,17 +268,16 @@ internal sealed class GiveItemEffectHandler : IEffectHandler<GiveItemEffect>
             effect.Amount,
             context.Reservations,
             owner,
-            out var updated);
+            out var updated
+        );
 
         if (failure != InventoryFailure.None)
         {
             return false;
         }
 
-        using (var write = world.Write<InventoryState>(context.Target))
-        {
-            write.Value = updated;
-        }
+        using var write = world.Write<InventoryState>(context.Target);
+        write.Value = updated;
 
         return true;
     }
@@ -250,9 +290,11 @@ internal sealed class TakeItemEffectHandler : IEffectHandler<TakeItemEffect>
     public bool Apply(EffectContext context, TakeItemEffect effect)
     {
         var world = context.World;
-        if (effect.Amount <= 0
+        if (
+            effect.Amount <= 0
             || !world.Has<InventoryState>(context.Target)
-            || !context.Content.Definitions.Items.TryGet(effect.Item, out _))
+            || !context.Content.Definitions.Items.TryGet(effect.Item, out _)
+        )
         {
             return false;
         }
@@ -265,17 +307,16 @@ internal sealed class TakeItemEffectHandler : IEffectHandler<TakeItemEffect>
             effect.Amount,
             context.Reservations,
             owner,
-            out var updated);
+            out var updated
+        );
 
         if (failure != InventoryFailure.None)
         {
             return false;
         }
 
-        using (var write = world.Write<InventoryState>(context.Target))
-        {
-            write.Value = updated;
-        }
+        using var write = world.Write<InventoryState>(context.Target);
+        write.Value = updated;
 
         return true;
     }
@@ -287,9 +328,7 @@ internal sealed class GiveExperienceEffectHandler : IEffectHandler<GiveExperienc
     /// <inheritdoc />
     public bool Apply(EffectContext context, GiveExperienceEffect effect)
     {
-        if (effect.Amount <= 0
-            || context.Events is null
-            || !context.World.Has<ProgressionState>(context.Target))
+        if (effect.Amount <= 0 || context.Events is null || !context.World.Has<ProgressionState>(context.Target))
         {
             return false;
         }
@@ -314,9 +353,11 @@ internal sealed class ResetStatsEffectHandler : IEffectHandler<ResetStatsEffect>
     public bool Apply(EffectContext context, ResetStatsEffect effect)
     {
         var world = context.World;
-        if (!world.Has<PlayerProfile>(context.Target)
+        if (
+            !world.Has<PlayerProfile>(context.Target)
             || !world.Has<ProgressionState>(context.Target)
-            || !world.Has<VitalPools>(context.Target))
+            || !world.Has<VitalPools>(context.Target)
+        )
         {
             return false;
         }
@@ -350,9 +391,11 @@ internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
     public bool Apply(EffectContext context, WarpEffect effect)
     {
         var world = context.World;
-        if (!world.Has<Position>(context.Target)
+        if (
+            !world.Has<Position>(context.Target)
             || !context.Content.Maps.TryGet(effect.Map, out var map)
-            || !map.Definition.Contains(effect.Position))
+            || !map.Definition.Contains(effect.Position)
+        )
         {
             return false;
         }
@@ -360,16 +403,21 @@ internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
         var from = world.Read<Position>(context.Target);
 
         // A destination nobody fits in is refused here, so what paid for the warp is kept.
-        if (!FreeMovementKernel.Fits(
+        if (
+            !FreeMovementKernel.Fits(
                 new MapWalls(new MapCatalogCollision(context.Content.Maps), effect.Map),
                 effect.Position.ToWorldCenter(),
-                CharacterBody.Box))
+                CharacterBody.Box
+            )
+        )
         {
             return false;
         }
 
-        if (!context.Content.Maps.TryGet(from.Map, out var sourceMap)
-            || !sourceMap.Definition.SharesZoneWith(map.Definition))
+        if (
+            !context.Content.Maps.TryGet(from.Map, out var sourceMap)
+            || !sourceMap.Definition.SharesZoneWith(map.Definition)
+        )
         {
             // Only players move between zones.
             if (!world.Has<ZoneTransfer>(context.Target) || !world.Has<PlayerProfile>(context.Target))
@@ -382,7 +430,8 @@ internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
                 map.Definition.Zone,
                 effect.Map,
                 effect.Position,
-                TransferState.Committed);
+                TransferState.Committed
+            );
             return true;
         }
 
@@ -399,15 +448,24 @@ internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
 
         SpatialIndexSync.Reconcile(world, context.Spatial, context.Target, from, to);
         context.Events?.Emit(
-            new EntityWarpedEvent(context.Target, from.Map, to.Map, effect.Position, context.Tick.Tick));
+            new EntityWarpedEvent(context.Target, from.Map, to.Map, effect.Position, context.Tick.Tick)
+        );
         if (context.Events is not null)
         {
             foreach (var shown in context.Content.Definitions.VisualEffects.Items)
             {
                 if (shown.Moment == VisualEffectMoment.Appear)
                 {
-                    context.Events.Emit(new VisualCueEvent(
-                        context.Target, shown.Id, to.Map, to.World, context.Tick.Tick, context.Target));
+                    context.Events.Emit(
+                        new VisualCueEvent(
+                            context.Target,
+                            shown.Id,
+                            to.Map,
+                            to.World,
+                            context.Tick.Tick,
+                            context.Target
+                        )
+                    );
                 }
             }
         }
@@ -422,11 +480,13 @@ internal sealed class SetRespawnEffectHandler : IEffectHandler<SetRespawnEffect>
     /// <inheritdoc />
     public bool Apply(EffectContext context, SetRespawnEffect effect)
     {
-        if (context.Variables is null
+        if (
+            context.Variables is null
             || !context.World.Has<PlayerProfile>(context.Target)
             || !context.Content.Maps.TryGet(effect.Map, out var map)
             || !map.Definition.Contains(effect.Position)
-            || !map.Definition.Copy.IsShared)
+            || !map.Definition.Copy.IsShared
+        )
         {
             return false;
         }
@@ -435,7 +495,8 @@ internal sealed class SetRespawnEffectHandler : IEffectHandler<SetRespawnEffect>
             context.Variables,
             context.World.Entities.Key(context.Target),
             effect.Map,
-            effect.Position);
+            effect.Position
+        );
     }
 }
 
@@ -467,7 +528,8 @@ internal sealed class ApplyStatusEffectHandler : IEffectHandler<ApplyStatusEffec
             ref random,
             enqueueEffect: req => (followUps ??= []).Add(req),
             context.Events,
-            out _);
+            out _
+        );
 
         if (!applied)
         {
@@ -502,7 +564,8 @@ internal sealed class RemoveStatusEffectHandler : IEffectHandler<RemoveStatusEff
             effect.Status,
             effect.Category,
             enqueueEffect: req => (followUps ??= []).Add(req),
-            context.Events);
+            context.Events
+        );
 
         if (removed && followUps is not null)
         {
@@ -525,8 +588,9 @@ internal sealed class SetVariableEffectHandler : IEffectHandler<SetVariableEffec
         var owner = effect.Scope switch
         {
             VariableScope.World => Guid.Empty,
-            VariableScope.Character when context.World.Has<PlayerProfile>(context.Target) =>
-                context.World.Entities.Key(context.Target).Value,
+            VariableScope.Character when context.World.Has<PlayerProfile>(context.Target) => context
+                .World.Entities.Key(context.Target)
+                .Value,
             _ => (Guid?)null,
         };
         if (context.Variables is not { } variables || owner is not { } ownerId)
@@ -541,7 +605,8 @@ internal sealed class SetVariableEffectHandler : IEffectHandler<SetVariableEffec
             effect.Operation,
             effect.Value,
             effect.MaxValue,
-            DeterministicRandom.Create(context.RandomSeed));
+            DeterministicRandom.Create(context.RandomSeed)
+        );
     }
 }
 
@@ -659,14 +724,19 @@ internal sealed class LearnSpellEffectHandler : IEffectHandler<LearnSpellEffect>
     /// <inheritdoc />
     public bool Apply(EffectContext context, LearnSpellEffect effect)
     {
-        if (SpellRules.ByKey(context.Content, effect.Spell) is not { } spell
-            || !SpellRules.TryTeach(context.World, context.Target, spell))
+        if (
+            SpellRules.ByKey(context.Content, effect.Spell) is not { } spell
+            || !SpellRules.TryTeach(context.World, context.Target, spell)
+        )
         {
             return false;
         }
 
-        context.Events?.Emit(new ToZone<SpellEvent>(new SpellEvent(
-            context.Target, EntityHandle.None, spell.Id, SpellEventKind.Learned, context.Tick.Tick)));
+        context.Events?.Emit(
+            new ToZone<SpellEvent>(
+                new SpellEvent(context.Target, EntityHandle.None, spell.Id, SpellEventKind.Learned, context.Tick.Tick)
+            )
+        );
         return true;
     }
 }
@@ -701,8 +771,10 @@ internal sealed class DashEffectHandler : IEffectHandler<DashEffect>
 
         // Whoever is held fast, or asked something by an event, goes nowhere.
         var views = world.Has<EventViews>(context.Target) ? world.Read<EventViews>(context.Target) : default;
-        if (views.Prompt.IsOpen
-            || StatusRules.HasRestriction(context.Content, world, context.Target, StatusRestriction.CannotMove))
+        if (
+            views.Prompt.IsOpen
+            || StatusRules.HasRestriction(context.Content, world, context.Target, StatusRestriction.CannotMove)
+        )
         {
             return false;
         }
@@ -743,7 +815,8 @@ internal sealed class DashEffectHandler : IEffectHandler<DashEffect>
 
             SpatialIndexSync.Reconcile(world, context.Spatial, context.Target, at, to);
             moved = true;
-            if (to.Tile != at.Tile
+            if (
+                to.Tile != at.Tile
                 && world.Has<PlayerProfile>(context.Target)
                 && WarpTiles.TryFollow(
                     world,
@@ -756,7 +829,9 @@ internal sealed class DashEffectHandler : IEffectHandler<DashEffect>
                     DeterministicRandom.Create(context.RandomSeed),
                     context.Target,
                     to,
-                    context.Day))
+                    context.Day
+                )
+            )
             {
                 break;
             }
@@ -773,24 +848,29 @@ internal sealed class SummonEffectHandler : IEffectHandler<SummonEffect>
     public bool Apply(EffectContext context, SummonEffect effect)
     {
         var world = context.World;
-        if (context.Commands is null
+        if (
+            context.Commands is null
             || effect.Summon.IsEmpty
             || !context.Content.Definitions.Summons.TryGet(effect.Summon, out _)
             || context.Source.IsNone
             || !world.Entities.IsAlive(context.Source)
-            || !world.Has<Position>(context.Source))
+            || !world.Has<Position>(context.Source)
+        )
         {
             return false;
         }
 
         var position = world.Read<Position>(context.Source);
-        context.Commands.Add(new SummonRequest(
-            effect.Summon,
-            context.Source,
-            position.Map,
-            position.World,
-            position.Facing,
-            position.Floor));
+        context.Commands.Add(
+            new SummonRequest(
+                effect.Summon,
+                context.Source,
+                position.Map,
+                position.World,
+                position.Facing,
+                position.Floor
+            )
+        );
         return true;
     }
 }

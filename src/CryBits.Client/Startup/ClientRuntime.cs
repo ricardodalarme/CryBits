@@ -1,4 +1,3 @@
-using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Client.Events;
 using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
@@ -8,6 +7,7 @@ using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Movement;
 using CryBits.Networking.Snapshots;
@@ -44,13 +44,10 @@ namespace CryBits.Client.Startup;
 public sealed class ClientRuntime : IReplicaChangeSink
 {
     private readonly Func<ContentSnapshot>? _content;
-
-    private PredictionQueue? _prediction;
     private ContentRevision _predictionRevision;
     private readonly EventWalls _eventWalls = new();
     private MapWalls _walls;
     private ulong _tick;
-    private ulong _serverTick;
 
     /// <summary>Creates a runtime façade.</summary>
     /// <param name="synchronizer">The replica pipeline to drive.</param>
@@ -66,12 +63,13 @@ public sealed class ClientRuntime : IReplicaChangeSink
         ReplicaSynchronizer synchronizer,
         PredictionQueue? prediction = null,
         ClientEventStream? events = null,
-        Func<ContentSnapshot>? content = null)
+        Func<ContentSnapshot>? content = null
+    )
     {
         ArgumentNullException.ThrowIfNull(synchronizer);
 
         Synchronizer = synchronizer;
-        _prediction = prediction;
+        Prediction = prediction;
         _content = content;
         Events = events ?? new ClientEventStream();
     }
@@ -80,7 +78,7 @@ public sealed class ClientRuntime : IReplicaChangeSink
     public ReplicaSynchronizer Synchronizer { get; }
 
     /// <summary>The local prediction, or <see langword="null"/>.</summary>
-    public PredictionQueue? Prediction => _prediction;
+    public PredictionQueue? Prediction { get; private set; }
 
     /// <summary>The immutable event stream the UI and audio layers bind to.</summary>
     public ClientEventStream Events { get; }
@@ -89,7 +87,7 @@ public sealed class ClientRuntime : IReplicaChangeSink
     public EntityKey LocalPlayerKey => Synchronizer.LocalPlayerKey;
 
     /// <summary>The server tick of the newest snapshot, sent every tick whether anything moved or not.</summary>
-    public ulong ServerTick => _serverTick;
+    public ulong ServerTick { get; private set; }
 
     /// <summary>Applies one decoded snapshot from the snapshot channel end to end.</summary>
     /// <param name="snapshot">The decoded snapshot.</param>
@@ -118,45 +116,33 @@ public sealed class ClientRuntime : IReplicaChangeSink
     {
         _tick = snapshot.Success ? snapshot.Header.ServerTick : _tick;
 
-        SnapshotSyncResult result = allowZoneAdoption
+        var result = allowZoneAdoption
             ? Synchronizer.Apply(snapshot, this)
             : Synchronizer.ApplyKeyframeResponse(snapshot, this);
 
         if (result.Applied)
         {
-            _serverTick = result.ServerTick;
+            ServerTick = result.ServerTick;
         }
-        else if (result.Superseded)
-        {
-        }
-        else if (result.RequiresKeyframe)
-        {
-        }
+        else if (result.Superseded) { }
+        else if (result.RequiresKeyframe) { }
 
         if (result.Applied && result.LocalPlayer is { } local)
         {
-            MapId map = Synchronizer.World.CurrentMap;
-            Position authoritative = new(
-                map,
-                local.Position.World,
-                local.Position.Facing,
-                local.Position.Floor);
+            var map = Synchronizer.World.CurrentMap;
+            Position authoritative = new(map, local.Position.World, local.Position.Facing, local.Position.Floor);
 
             EnsurePrediction(authoritative);
-            if (Synchronizer.World.TryGet(Synchronizer.LocalPlayerKey, out ReplicaEntity? self))
+            if (Synchronizer.World.TryGet(Synchronizer.LocalPlayerKey, out var self))
             {
                 UpdateEventWalls(map, self.Events, self.TryGet(out CutsceneWatch watch) && watch.IsWatching);
             }
 
-            if (_prediction is not null)
+            if (Prediction is not null)
             {
-                PredictionReconcileResult reconcile = _prediction.Reconcile(
-                    authoritative,
-                    result.AckInputSequence);
+                var reconcile = Prediction.Reconcile(authoritative, result.AckInputSequence);
 
-                if (reconcile.CorrectionStarted)
-                {
-                }
+                if (reconcile.CorrectionStarted) { }
             }
         }
 
@@ -173,7 +159,7 @@ public sealed class ClientRuntime : IReplicaChangeSink
     {
         if (Synchronizer.LocalPlayerKey != key)
         {
-            _prediction = null;
+            Prediction = null;
         }
 
         Synchronizer.SetLocalPlayer(key);
@@ -188,15 +174,17 @@ public sealed class ClientRuntime : IReplicaChangeSink
     /// </remarks>
     public bool ApplyCommandRejection(in CommandRejectedEvent rejected)
     {
-        bool removed = _prediction?.ApplyRejection(rejected) ?? false;
-
+        var removed = Prediction?.ApplyRejection(rejected) ?? false;
 
         // The event carries the shared contract enum directly; there is no mirror to map.
-        Publish(ClientEvent.CommandRejected(
-            TickOf(rejected.Tick),
-            LocalPlayerKey,
-            rejected.Reason,
-            rejected.Reason == CommandRejectionReason.Custom ? rejected.Text.ToString() : null));
+        Publish(
+            ClientEvent.CommandRejected(
+                TickOf(rejected.Tick),
+                LocalPlayerKey,
+                rejected.Reason,
+                rejected.Reason == CommandRejectionReason.Custom ? rejected.Text.ToString() : null
+            )
+        );
 
         return removed;
     }
@@ -217,10 +205,10 @@ public sealed class ClientRuntime : IReplicaChangeSink
     public void Reset(in Position localStart)
     {
         Synchronizer.Reset();
-        _prediction?.Reset(localStart);
+        Prediction?.Reset(localStart);
         Events.Clear();
         _tick = 0;
-        _serverTick = 0;
+        ServerTick = 0;
     }
 
     // The events the player sees as solid are walls to the prediction, as they are to the server.
@@ -237,8 +225,8 @@ public sealed class ClientRuntime : IReplicaChangeSink
             return;
         }
 
-        ContentSnapshot content = _content();
-        foreach (EventSeen one in seen.Seen)
+        var content = _content();
+        foreach (var one in seen.Seen)
         {
             _eventWalls.Add(content, one.Placement, one.Page);
         }
@@ -251,15 +239,15 @@ public sealed class ClientRuntime : IReplicaChangeSink
             return;
         }
 
-        ContentSnapshot content = _content();
-        bool mapChanged = _prediction is not null && _prediction.Position.Map != start.Map;
-        bool revisionChanged = _prediction is not null && _predictionRevision != content.Revision;
-        if (_prediction is not null && !mapChanged && !revisionChanged)
+        var content = _content();
+        var mapChanged = Prediction is not null && Prediction.Position.Map != start.Map;
+        var revisionChanged = Prediction is not null && _predictionRevision != content.Revision;
+        if (Prediction is not null && !mapChanged && !revisionChanged)
         {
             return;
         }
 
-        if (!Synchronizer.World.TryGet(Synchronizer.LocalPlayerKey, out ReplicaEntity? local))
+        if (!Synchronizer.World.TryGet(Synchronizer.LocalPlayerKey, out var local))
         {
             return;
         }
@@ -269,13 +257,18 @@ public sealed class ClientRuntime : IReplicaChangeSink
         var actor = new EntityHandle(local.WireId.Value, 1);
         _walls = new MapWalls(new MapCatalogCollision(content.Maps), start.Map);
         _eventWalls.Reset(_walls, held: false);
-        _prediction = new PredictionQueue(
-            actor, start, _eventWalls, content.Rules.Movement, modifiers: LocalWalkModifiers);
+        Prediction = new PredictionQueue(
+            actor,
+            start,
+            _eventWalls,
+            content.Rules.Movement,
+            modifiers: LocalWalkModifiers
+        );
         _predictionRevision = content.Revision;
     }
 
     private WalkModifiers LocalWalkModifiers() =>
-        _content is not null && Synchronizer.World.TryGet(Synchronizer.LocalPlayerKey, out ReplicaEntity? local)
+        _content is not null && Synchronizer.World.TryGet(Synchronizer.LocalPlayerKey, out var local)
             ? WalkStep.Modifiers(_content(), local.ActiveStatuses.AsSpan())
             : default;
 
@@ -299,7 +292,8 @@ public sealed class ClientRuntime : IReplicaChangeSink
         ReplicaEntity entity,
         in PositionView previousPosition,
         bool positionChanged,
-        bool died)
+        bool died
+    )
     {
         _ = previousPosition;
 
@@ -318,6 +312,5 @@ public sealed class ClientRuntime : IReplicaChangeSink
         Events.Publish(ClientEvent.EntityDespawned(_tick, entity.Key));
     }
 
-    private static ulong TickOf(CryBits.Core.Time.Tick tick) =>
-        tick.Value > 0 ? (ulong)tick.Value : 0;
+    private static ulong TickOf(Core.Time.Tick tick) => tick.Value > 0 ? (ulong)tick.Value : 0;
 }

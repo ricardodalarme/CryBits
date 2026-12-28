@@ -1,9 +1,9 @@
-using CryBits.Content.Catalogs;
-using CryBits.Content.Localization;
-using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Localization;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Definitions;
 
@@ -36,8 +36,6 @@ public sealed record ChatChannelDefinition : Definition<ChatChannelDefinition>
     /// <summary>The most letters a command word has.</summary>
     public const int MaxCommandLength = 16;
 
-    private readonly ImmutableArray<Condition> _conditions = [];
-
     /// <summary>The word typed after <c>/</c>.</summary>
     [Description("The word players type after / to write here, such as g. Lower case letters and digits.")]
     [StringLength(MaxCommandLength)]
@@ -55,9 +53,9 @@ public sealed record ChatChannelDefinition : Definition<ChatChannelDefinition>
     [Form("Can be written only when", "Every condition must hold to write here, such as a level for new characters.")]
     public ImmutableArray<Condition> Conditions
     {
-        get => _conditions;
-        init => _conditions = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The seconds between two lines of one player.</summary>
     [DisplayName("Seconds between lines")]
@@ -102,10 +100,18 @@ public sealed record ChatChannelDefinition : Definition<ChatChannelDefinition>
             ?? channels.FirstOrDefault(static c => !c.ReadOnly);
     }
 
-    private static ChatChannelDefinition Fixed(int number, string command, string name, ChatRange range, LookTint color) =>
+    private static ChatChannelDefinition Fixed(
+        int number,
+        string command,
+        string name,
+        ChatRange range,
+        LookTint color
+    ) =>
         new()
         {
-            Id = new ContentId<ChatChannelDefinition>(new Guid(0x63686174, 0, 0x4000, 0x80, 0, 0, 0, 0, 0, 0, (byte)number)),
+            Id = new ContentId<ChatChannelDefinition>(
+                new Guid(0x63686174, 0, 0x4000, 0x80, 0, 0, 0, 0, 0, 0, (byte)number)
+            ),
             Name = new LocalizationKey(name),
             Command = command,
             Range = range,

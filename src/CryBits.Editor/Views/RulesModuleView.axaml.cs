@@ -11,7 +11,10 @@ namespace CryBits.Editor.Views;
 public sealed partial class RulesModuleView : UserControl
 {
     /// <summary>Creates the view.</summary>
-    public RulesModuleView() => AvaloniaXamlLoader.Load(this);
+    public RulesModuleView()
+    {
+        AvaloniaXamlLoader.Load(this);
+    }
 
     private void OnFormulaKeyDown(object? sender, KeyEventArgs e)
     {
@@ -40,8 +43,7 @@ public sealed partial class RulesModuleView : UserControl
 
     private void OnCompletionClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is RulesEditorViewModel vm
-            && sender is Button { DataContext: FormulaCompletion completion })
+        if (DataContext is RulesEditorViewModel vm && sender is Button { DataContext: FormulaCompletion completion })
         {
             vm.InsertCompletion(completion);
             if (this.FindControl<TextBox>("DamageFormulaBox") is { } box)
@@ -52,6 +54,5 @@ public sealed partial class RulesModuleView : UserControl
         }
     }
 
-    private void OnRollHitClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
-        (DataContext as CryBits.Editor.Panels.Rules.RulesEditorViewModel)?.RollHit();
+    private void OnRollHitClick(object? sender, RoutedEventArgs e) => (DataContext as RulesEditorViewModel)?.RollHit();
 }

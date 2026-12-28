@@ -1,7 +1,6 @@
-using CryBits.Core.Ids;
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Ecs;
 using System.Runtime.InteropServices;
+using CryBits.Core.Ids;
+using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Simulation.Buffers;
@@ -56,9 +55,7 @@ public sealed class StructuralCommandBuffer
     private readonly HashSet<EntityKey> _batchSpawnKeys = [];
 
     /// <summary>Initializes an empty structural command buffer.</summary>
-    public StructuralCommandBuffer()
-    {
-    }
+    public StructuralCommandBuffer() { }
 
     /// <summary>The number of pending structural commands across every kind.</summary>
     public int Count { get; private set; }
@@ -80,8 +77,7 @@ public sealed class StructuralCommandBuffer
     /// rejection.
     /// </para>
     /// </remarks>
-    public ReadOnlySpan<StructuralCommandRejected> Rejections =>
-        CollectionsMarshal.AsSpan(_rejections);
+    public ReadOnlySpan<StructuralCommandRejected> Rejections => CollectionsMarshal.AsSpan(_rejections);
 
     /// <summary>Queues the creation of an entity.</summary>
     /// <param name="command">The spawn request.</param>
@@ -186,8 +182,7 @@ public sealed class StructuralCommandBuffer
                     break;
 
                 default:
-                    throw new InvalidOperationException(
-                        $"The structural command kind {entry.Kind} is not defined.");
+                    throw new InvalidOperationException($"The structural command kind {entry.Kind} is not defined.");
             }
         }
 
@@ -228,7 +223,8 @@ public sealed class StructuralCommandBuffer
                 command.Key,
                 0,
                 StructuralCommandRejectionReason.EmptyKey,
-                sequence);
+                sequence
+            );
             return;
         }
 
@@ -240,7 +236,8 @@ public sealed class StructuralCommandBuffer
                 command.Key,
                 0,
                 StructuralCommandRejectionReason.DuplicateKey,
-                sequence);
+                sequence
+            );
             return;
         }
 
@@ -258,7 +255,8 @@ public sealed class StructuralCommandBuffer
                 EntityKey.Empty,
                 0,
                 StructuralCommandRejectionReason.DeadEntity,
-                sequence);
+                sequence
+            );
             return;
         }
 
@@ -277,7 +275,8 @@ public sealed class StructuralCommandBuffer
                 EntityKey.Empty,
                 0,
                 StructuralCommandRejectionReason.DeadEntity,
-                sequence);
+                sequence
+            );
             return;
         }
 
@@ -290,7 +289,8 @@ public sealed class StructuralCommandBuffer
                 EntityKey.Empty,
                 store.ComponentId(world),
                 reason,
-                sequence);
+                sequence
+            );
         }
     }
 
@@ -305,7 +305,8 @@ public sealed class StructuralCommandBuffer
                 EntityKey.Empty,
                 command.ComponentId,
                 StructuralCommandRejectionReason.DeadEntity,
-                sequence);
+                sequence
+            );
             return;
         }
 
@@ -318,7 +319,8 @@ public sealed class StructuralCommandBuffer
                 EntityKey.Empty,
                 command.ComponentId,
                 reason,
-                sequence);
+                sequence
+            );
         }
     }
 
@@ -344,8 +346,8 @@ public sealed class StructuralCommandBuffer
         EntityKey key,
         ushort componentId,
         StructuralCommandRejectionReason reason,
-        int sequence) =>
-        _rejections.Add(new StructuralCommandRejected(kind, handle, key, componentId, reason, sequence));
+        int sequence
+    ) => _rejections.Add(new StructuralCommandRejected(kind, handle, key, componentId, reason, sequence));
 
     /// <summary>Empties the pending batch while keeping the typed lists allocated.</summary>
     private void Drain()
@@ -405,8 +407,7 @@ public sealed class StructuralCommandBuffer
         internal List<AddComponentCommand<T>> Values { get; } = [];
 
         /// <inheritdoc />
-        public ushort ComponentId(World world) =>
-            world.Components.TryGet<T>(out var column) ? column.Id : (ushort)0;
+        public ushort ComponentId(World world) => world.Components.TryGet<T>(out var column) ? column.Id : (ushort)0;
 
         /// <inheritdoc />
         public EntityHandle HandleAt(int item) => Values[item].Handle;

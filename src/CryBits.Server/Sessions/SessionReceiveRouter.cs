@@ -43,7 +43,8 @@ public sealed class SessionReceiveRouter
             EnqueueOrAbort(
                 actor,
                 new SessionMessage.TransportClosed(SessionCloseReason.TransportClosed),
-                SessionCloseReason.TransportClosed);
+                SessionCloseReason.TransportClosed
+            );
             return;
         }
 
@@ -57,20 +58,24 @@ public sealed class SessionReceiveRouter
         EnqueueOrAbort(
             actor,
             SessionMessage.CommandPayload.CopyOf(received.Channel, received.Payload),
-            SessionCloseReason.InternalError);
+            SessionCloseReason.InternalError
+        );
     }
 
     private static bool TryReadSnapshotAck(
         ReadOnlyMemory<byte> payload,
-        out SessionMessage.SnapshotAcknowledged acknowledged)
+        out SessionMessage.SnapshotAcknowledged acknowledged
+    )
     {
         acknowledged = null!;
 
         var frame = FrameCodec.Read(new ReadOnlySequence<byte>(payload));
-        if (!frame.Success
+        if (
+            !frame.Success
             || frame.Header.MessageId != MessageIds.SnapshotAck
-            || !MessageRegistry.TryRead(MessageIds.SnapshotAck, frame.Payload.ToArray(), out object? decoded)
-            || decoded is not SnapshotAck ack)
+            || !MessageRegistry.TryRead(MessageIds.SnapshotAck, frame.Payload.ToArray(), out var decoded)
+            || decoded is not SnapshotAck ack
+        )
         {
             return false;
         }
@@ -100,7 +105,8 @@ public sealed class SessionReceiveRouter
 
         _logger.LogWarning(
             "Session {SessionId} exceeded its inbox capacity and is being closed as overload.",
-            actor.Id);
+            actor.Id
+        );
         actor.RequestAbort(overloadReason);
     }
 }

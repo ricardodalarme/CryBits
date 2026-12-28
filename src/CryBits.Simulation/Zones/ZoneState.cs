@@ -1,10 +1,10 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using System.Collections.Immutable;
 
 namespace CryBits.Simulation.Zones;
 
@@ -33,8 +33,6 @@ namespace CryBits.Simulation.Zones;
 /// </remarks>
 public sealed class ZoneState
 {
-    private Tick _tick;
-    private bool _tickOpen;
     private bool _tickStarted;
 
     /// <summary>Initializes a zone with its own world and spatial index.</summary>
@@ -47,9 +45,7 @@ public sealed class ZoneState
     /// <exception cref="ArgumentException"><paramref name="id"/> is <see cref="ZoneId.Empty"/>.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
     public ZoneState(ZoneId id, ContentSnapshot content, ulong worldSeed = 0)
-        : this(id, new World(), content, new ZoneSpatialIndex(), worldSeed)
-    {
-    }
+        : this(id, new World(), content, new ZoneSpatialIndex(), worldSeed) { }
 
     /// <summary>Initializes a zone around an existing world and spatial index.</summary>
     /// <param name="id">The stable zone identity.</param>
@@ -66,12 +62,7 @@ public sealed class ZoneState
     /// The caller hands over ownership: the world and index must not be used by another zone
     /// or mutated outside the zone's tick.
     /// </remarks>
-    public ZoneState(
-        ZoneId id,
-        World world,
-        ContentSnapshot content,
-        ZoneSpatialIndex spatial,
-        ulong worldSeed = 0)
+    public ZoneState(ZoneId id, World world, ContentSnapshot content, ZoneSpatialIndex spatial, ulong worldSeed = 0)
     {
         if (id.IsEmpty)
         {
@@ -88,7 +79,7 @@ public sealed class ZoneState
         Spatial = spatial;
         WorldSeed = worldSeed;
         Random = new ZoneRandomStreams(worldSeed, id);
-        _tick = world.Tick;
+        Tick = world.Tick;
     }
 
     /// <summary>The stable identity of the zone.</summary>
@@ -129,13 +120,13 @@ public sealed class ZoneState
     public ChangeTable Changes { get; } = new();
 
     /// <summary>The current simulation tick.</summary>
-    public Tick Tick => _tick;
+    public Tick Tick { get; private set; }
 
     /// <summary>
     /// Returns <see langword="true"/> between <see cref="BeginTick"/> and <see cref="EndTick"/> or
     /// <see cref="AbortTick"/>.
     /// </summary>
-    public bool IsTickOpen => _tickOpen;
+    public bool IsTickOpen { get; private set; }
 
     /// <summary>Begins a tick, advances time, and pins the content snapshot for the tick.</summary>
     /// <param name="tick">The tick that is about to be simulated.</param>
@@ -156,23 +147,24 @@ public sealed class ZoneState
     {
         ArgumentNullException.ThrowIfNull(content);
 
-        if (_tickOpen)
+        if (IsTickOpen)
         {
             throw new InvalidOperationException("A tick is already in progress; call EndTick or AbortTick first.");
         }
 
-        if (_tickStarted && tick.Value <= _tick.Value)
+        if (_tickStarted && tick.Value <= Tick.Value)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(tick),
                 tick.Value,
-                $"The tick must advance past {_tick.Value}; {tick.Value} was already consumed.");
+                $"The tick must advance past {Tick.Value}; {tick.Value} was already consumed."
+            );
         }
 
         World.AdvanceTick(tick);
-        _tick = tick;
+        Tick = tick;
         Content = content;
-        _tickOpen = true;
+        IsTickOpen = true;
         _tickStarted = true;
     }
 
@@ -187,14 +179,14 @@ public sealed class ZoneState
     /// </remarks>
     public void EndTick()
     {
-        if (!_tickOpen)
+        if (!IsTickOpen)
         {
             throw new InvalidOperationException("No tick is in progress; call BeginTick first.");
         }
 
         Changes.Commit(BuildFrame());
         World.Changes.Clear();
-        _tickOpen = false;
+        IsTickOpen = false;
     }
 
     /// <summary>Abandons the open tick without appending a frame and discards its changes.</summary>
@@ -221,14 +213,14 @@ public sealed class ZoneState
     /// </remarks>
     public void AbortTick()
     {
-        if (!_tickOpen)
+        if (!IsTickOpen)
         {
             throw new InvalidOperationException("No tick is in progress; call BeginTick first.");
         }
 
-        Changes.Invalidate(_tick);
+        Changes.Invalidate(Tick);
         World.Changes.Clear();
-        _tickOpen = false;
+        IsTickOpen = false;
     }
 
     /// <summary>Builds the replication frame from the current change set.</summary>
@@ -247,9 +239,6 @@ public sealed class ZoneState
             }
         }
 
-        return new ReplicationFrame(
-            _tick,
-            builder.ToImmutable(),
-            ImmutableArray.Create(changes.StructuralChanges));
+        return new ReplicationFrame(Tick, builder.ToImmutable(), ImmutableArray.Create(changes.StructuralChanges));
     }
 }

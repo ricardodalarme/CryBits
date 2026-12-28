@@ -1,5 +1,5 @@
-using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Shared.Shops;

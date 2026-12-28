@@ -8,8 +8,6 @@ internal sealed class FakePlayProcess : IPlayProcess
 {
     private readonly ConcurrentQueue<PlayOutputLine> _output = new();
     private readonly TaskCompletionSource<int> _exit = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private bool _completed;
-    private int _exitCode;
 
     public FakePlayProcess(PlayProcessSpec spec, int id)
     {
@@ -21,9 +19,17 @@ internal sealed class FakePlayProcess : IPlayProcess
 
     public int Id { get; }
 
-    public bool HasExited => _completed || _exit.Task.IsCompletedSuccessfully;
+    public bool HasExited
+    {
+        get => field || _exit.Task.IsCompletedSuccessfully;
+        private set;
+    }
 
-    public int ExitCode => _exit.Task.IsCompletedSuccessfully ? _exit.Task.Result : _exitCode;
+    public int ExitCode
+    {
+        get => _exit.Task.IsCompletedSuccessfully ? _exit.Task.Result : field;
+        private set;
+    }
 
     public bool Killed { get; private set; }
 
@@ -33,15 +39,15 @@ internal sealed class FakePlayProcess : IPlayProcess
 
     public void Complete(int code)
     {
-        _exitCode = code;
-        _completed = true;
+        ExitCode = code;
+        HasExited = true;
         _exit.TrySetResult(code);
     }
 
     public IReadOnlyList<PlayOutputLine> DrainOutput()
     {
         var lines = new List<PlayOutputLine>();
-        while (_output.TryDequeue(out PlayOutputLine line))
+        while (_output.TryDequeue(out var line))
         {
             lines.Add(line);
         }
@@ -95,11 +101,14 @@ internal sealed class FakePlayProcessRunner : IPlayProcessRunner
     {
         lock (Started)
         {
-            return Started.FirstOrDefault(process => arguments.All(argument => process.Spec.Arguments.Contains(argument)));
+            return Started.FirstOrDefault(process =>
+                arguments.All(argument => process.Spec.Arguments.Contains(argument))
+            );
         }
     }
 
     /// <summary>The behaviour the Play flow expects from the real programs, without starting them.</summary>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public void ActLikeTheRealPrograms(PlayProcessSpec spec, FakePlayProcess process)
     {
         if (spec.Arguments.Contains("--listen"))
@@ -112,6 +121,7 @@ internal sealed class FakePlayProcessRunner : IPlayProcessRunner
             process.Complete(0);
         }
     }
+#pragma warning restore CA1822
 }
 
 /// <summary>A game builder that records its requests and returns a scripted result.</summary>
@@ -128,7 +138,7 @@ internal sealed class FakePlayGameBuilder : IPlayGameBuilder
         ct.ThrowIfCancellationRequested();
         Requests.Add(request);
         Directory.CreateDirectory(request.SessionFolder);
-        string gameFolder = Path.Combine(request.SessionFolder, "game");
+        var gameFolder = Path.Combine(request.SessionFolder, "game");
         Directory.CreateDirectory(gameFolder);
         return Task.FromResult(new PlayBuildResult(Success, gameFolder, Problems));
     }

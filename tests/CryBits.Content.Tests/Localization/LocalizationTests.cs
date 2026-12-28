@@ -1,5 +1,5 @@
-using CryBits.Content.Localization;
 using System.Collections.Immutable;
+using CryBits.Content.Localization;
 
 namespace CryBits.Content.Tests.Localization;
 
@@ -10,10 +10,7 @@ public sealed class LocalizationTests
     [Fact]
     public void Requested_locale_wins()
     {
-        var set = CreateSet(
-            "en",
-            CreateCatalog("en", ("greeting", "Hello")),
-            CreateCatalog("pt", ("greeting", "Ola")));
+        var set = CreateSet("en", CreateCatalog("en", ("greeting", "Hello")), CreateCatalog("pt", ("greeting", "Ola")));
 
         Assert.Equal("Ola", set.Get(new LocalizationKey("greeting"), "pt"));
     }
@@ -25,7 +22,8 @@ public sealed class LocalizationTests
         var set = CreateSet(
             "en",
             CreateCatalog("en", ("greeting", "Hello")),
-            CreateCatalog("pt", ("farewell", "Adeus")));
+            CreateCatalog("pt", ("farewell", "Adeus"))
+        );
 
         Assert.Equal("Hello", set.Get(new LocalizationKey("greeting"), "pt"));
         Assert.Equal("Hello", set.Get(new LocalizationKey("greeting"), "fr"));
@@ -72,7 +70,8 @@ public sealed class LocalizationTests
         var set = CreateSet(
             "en",
             CreateCatalog("en", ("greeting", "Hello")),
-            CreateCatalog("pt", ("farewell", "Adeus")));
+            CreateCatalog("pt", ("farewell", "Adeus"))
+        );
 
         Assert.True(set.HasKey(new LocalizationKey("greeting")));
         Assert.False(set.HasKey(new LocalizationKey("farewell")));
@@ -86,24 +85,23 @@ public sealed class LocalizationTests
         var set = CreateSet(
             "en",
             CreateCatalog("en", ("greeting", "Hello")),
-            CreateCatalog("pt", ("farewell", "Adeus")));
+            CreateCatalog("pt", ("farewell", "Adeus"))
+        );
 
         Assert.True(set.ContainsInLocale(new LocalizationKey("farewell"), "pt"));
         Assert.False(set.ContainsInLocale(new LocalizationKey("farewell"), "en"));
         Assert.False(set.ContainsInLocale(new LocalizationKey("greeting"), "pt"));
         Assert.False(set.ContainsInLocale(new LocalizationKey("greeting"), "fr"));
-        Assert.Throws<ArgumentNullException>(
-            () => set.ContainsInLocale(new LocalizationKey("greeting"), null!));
+        Assert.Throws<ArgumentNullException>(() => set.ContainsInLocale(new LocalizationKey("greeting"), null!));
     }
 
     /// <summary>A non-empty set must define a catalog for its fallback locale.</summary>
     [Fact]
     public void Set_rejects_missing_fallback_locale()
     {
-        Assert.Throws<ArgumentException>(() =>
-            _ = CreateSet("fr", CreateCatalog("en", ("greeting", "Hello"))));
+        Assert.Throws<ArgumentException>(() => _ = CreateSet("fr", CreateCatalog("en", ("greeting", "Hello"))));
 
-        var empty = new LocalizationSet(ImmutableDictionary<string, LocalizationCatalog>.Empty, "fr");
+        var empty = new LocalizationSet([], "fr");
         Assert.Equal("fr", empty.FallbackLocale);
         Assert.Empty(empty.SortedLocales);
     }
@@ -144,33 +142,19 @@ public sealed class LocalizationTests
     [Fact]
     public void Catalog_sorted_iteration_is_deterministic()
     {
-        var catalog = CreateCatalog(
-            "en",
-            ("z.key", "Z"),
-            ("a.key", "A"),
-            ("m.key", "M"));
+        var catalog = CreateCatalog("en", ("z.key", "Z"), ("a.key", "A"), ("m.key", "M"));
 
         Assert.Equal(
-            new[]
-            {
-                new LocalizationKey("a.key"),
-                new LocalizationKey("m.key"),
-                new LocalizationKey("z.key"),
-            },
-            catalog.SortedKeys.ToArray());
+            new[] { new LocalizationKey("a.key"), new LocalizationKey("m.key"), new LocalizationKey("z.key") },
+            catalog.SortedKeys.ToArray()
+        );
 
         Assert.Equal(
-            new[]
-            {
-                new LocalizationKey("a.key"),
-                new LocalizationKey("m.key"),
-                new LocalizationKey("z.key"),
-            },
-            catalog.EntriesSortedByKey.Select(entry => entry.Key).ToArray());
+            new[] { new LocalizationKey("a.key"), new LocalizationKey("m.key"), new LocalizationKey("z.key") },
+            catalog.EntriesSortedByKey.Select(entry => entry.Key).ToArray()
+        );
 
-        Assert.Equal(
-            new[] { "A", "M", "Z" },
-            catalog.EntriesSortedByKey.Select(entry => entry.Value).ToArray());
+        Assert.Equal(new[] { "A", "M", "Z" }, catalog.EntriesSortedByKey.Select(entry => entry.Value).ToArray());
     }
 
     /// <summary>The set exposes locale codes in ordinal order.</summary>
@@ -181,7 +165,8 @@ public sealed class LocalizationTests
             "en",
             CreateCatalog("pt-BR", ("greeting", "Ola")),
             CreateCatalog("en", ("greeting", "Hello")),
-            CreateCatalog("de", ("greeting", "Hallo")));
+            CreateCatalog("de", ("greeting", "Hallo"))
+        );
 
         Assert.Equal(new[] { "de", "en", "pt-BR" }, set.SortedLocales.ToArray());
     }
@@ -219,10 +204,8 @@ public sealed class LocalizationTests
     [Fact]
     public void Catalog_rejects_invalid_arguments()
     {
-        Assert.Throws<ArgumentNullException>(() =>
-            _ = new LocalizationCatalog(null!, ImmutableDictionary<LocalizationKey, string>.Empty));
-        Assert.Throws<ArgumentException>(() =>
-            _ = new LocalizationCatalog(" ", ImmutableDictionary<LocalizationKey, string>.Empty));
+        Assert.Throws<ArgumentNullException>(() => _ = new LocalizationCatalog(null!, []));
+        Assert.Throws<ArgumentException>(() => _ = new LocalizationCatalog(" ", []));
         Assert.Throws<ArgumentNullException>(() => _ = new LocalizationCatalog("en", null!));
     }
 
@@ -230,8 +213,10 @@ public sealed class LocalizationTests
     [Fact]
     public void Set_rejects_locale_key_mismatch()
     {
-        var locales = ImmutableDictionary<string, LocalizationCatalog>.Empty
-            .Add("en", CreateCatalog("pt", ("greeting", "Ola")));
+        var locales = ImmutableDictionary<string, LocalizationCatalog>.Empty.Add(
+            "en",
+            CreateCatalog("pt", ("greeting", "Ola"))
+        );
 
         Assert.Throws<ArgumentException>(() => _ = new LocalizationSet(locales, "en"));
     }
@@ -240,10 +225,8 @@ public sealed class LocalizationTests
     [Fact]
     public void Set_rejects_invalid_fallback_locale()
     {
-        Assert.Throws<ArgumentNullException>(() =>
-            _ = new LocalizationSet(ImmutableDictionary<string, LocalizationCatalog>.Empty, null!));
-        Assert.Throws<ArgumentException>(() =>
-            _ = new LocalizationSet(ImmutableDictionary<string, LocalizationCatalog>.Empty, " "));
+        Assert.Throws<ArgumentNullException>(() => _ = new LocalizationSet([], null!));
+        Assert.Throws<ArgumentException>(() => _ = new LocalizationSet([], " "));
         Assert.Throws<ArgumentNullException>(() => _ = new LocalizationSet(null!, "en"));
     }
 
@@ -257,13 +240,11 @@ public sealed class LocalizationTests
         Assert.Equal("item.potion.name", key.ToString());
         Assert.Equal("item.potion.name", key.Value);
         Assert.True(LocalizationKey.Empty.IsEmpty);
-        Assert.True(new LocalizationKey(null!).IsEmpty);
-        Assert.Equal(string.Empty, new LocalizationKey(null!).ToString());
+        Assert.True(new LocalizationKey(null).IsEmpty);
+        Assert.Equal(string.Empty, new LocalizationKey(null).ToString());
     }
 
-    private static LocalizationCatalog CreateCatalog(
-        string locale,
-        params (string Key, string Value)[] entries)
+    private static LocalizationCatalog CreateCatalog(string locale, params (string Key, string Value)[] entries)
     {
         var builder = ImmutableDictionary.CreateBuilder<LocalizationKey, string>();
         foreach (var (key, value) in entries)

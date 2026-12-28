@@ -1,13 +1,11 @@
-using CryBits.Content.Pipeline.Session;
+using System.Collections.ObjectModel;
 using CryBits.Content.Assets;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Folders;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Editor.Rendering;
-using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
-using System.Collections.ObjectModel;
 
 namespace CryBits.Editor.Panels.Animations;
 
@@ -51,17 +49,7 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
     private SheetEntry? _selected;
     private PatternChoice _pattern;
     private OrderChoice _order;
-    private int _character = 1;
-    private int _pictures = 4;
-    private int _edge;
-    private int _gap;
     private string? _clip;
-    private AssetDescriptor? _shown;
-    private string _summary = string.Empty;
-    private bool _isPlaying = true;
-    private bool _isSlow;
-    private bool _showPrevious;
-    private long _tick;
     private int _beat;
     private bool _reloading;
 
@@ -175,29 +163,29 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
     /// <summary>Which character of an eight character sheet the next cut takes.</summary>
     public int Character
     {
-        get => _character;
-        set => SetProperty(ref _character, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = 1;
 
     /// <summary>How many pictures each direction has, for the patterns that do not fix it.</summary>
     public int Pictures
     {
-        get => _pictures;
-        set => SetProperty(ref _pictures, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = 4;
 
     /// <summary>Empty pixels around the sheet the next cut leaves out.</summary>
     public int Edge
     {
-        get => _edge;
-        set => SetProperty(ref _edge, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
     /// <summary>Empty pixels between pictures the next cut leaves out.</summary>
     public int Gap
     {
-        get => _gap;
-        set => SetProperty(ref _gap, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
     /// <summary>Whether <see cref="Character"/> matters.</summary>
@@ -227,8 +215,8 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
     /// <summary>The sheet as the game plays it, or <see langword="null"/> when it is not cut.</summary>
     public AssetDescriptor? Shown
     {
-        get => _shown;
-        private set => SetProperty(ref _shown, value);
+        get;
+        private set => SetProperty(ref field, value);
     }
 
     /// <summary>The image file of the chosen sheet.</summary>
@@ -237,22 +225,22 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
     /// <summary>What the chosen sheet holds, in words.</summary>
     public string Summary
     {
-        get => _summary;
-        private set => SetProperty(ref _summary, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = string.Empty;
 
     /// <summary>Whether the preview runs.</summary>
     public bool IsPlaying
     {
-        get => _isPlaying;
+        get;
         set
         {
-            if (SetProperty(ref _isPlaying, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(PlayText));
             }
         }
-    }
+    } = true;
 
     /// <summary>The label of the play button.</summary>
     public string PlayText => IsPlaying ? "Pause" : "Play";
@@ -260,22 +248,22 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
     /// <summary>Whether the preview runs at a quarter of the speed.</summary>
     public bool IsSlow
     {
-        get => _isSlow;
-        set => SetProperty(ref _isSlow, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
     /// <summary>Whether the preview also shows the step before, lightly.</summary>
     public bool ShowPrevious
     {
-        get => _showPrevious;
-        set => SetProperty(ref _showPrevious, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
     /// <summary>The preview clock, in game ticks.</summary>
     public long Tick
     {
-        get => _tick;
-        private set => SetProperty(ref _tick, value);
+        get;
+        private set => SetProperty(ref field, value);
     }
 
     /// <summary>Moves the preview by one beat of the game clock, if it is playing.</summary>
@@ -300,11 +288,8 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
     /// <summary>Forgets the game.</summary>
     public void DetachSession()
     {
-        if (_session is not null)
-        {
-            _session.StateChanged -= OnSessionStateChanged;
-            _session = null;
-        }
+        _session?.StateChanged -= OnSessionStateChanged;
+        _session = null;
 
         _assets = AssetCatalog.Empty;
         _definitions = null;
@@ -336,9 +321,12 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
         var previous = _selected?.Id;
         SheetEntry[] sheets =
         [
-            .. _assets.Items
-                .Where(static asset => asset.Kind == AssetKind.SpriteSheet)
-                .Select(asset => new SheetEntry(asset.Id, Path.GetFileName(_images.FileOf(asset.Id)) ?? asset.Id.Value.ToString("D")))
+            .. _assets
+                .Items.Where(static asset => asset.Kind == AssetKind.SpriteSheet)
+                .Select(asset => new SheetEntry(
+                    asset.Id,
+                    Path.GetFileName(_images.FileOf(asset.Id)) ?? asset.Id.Value.ToString("D")
+                ))
                 .OrderBy(static entry => entry.Name, StringComparer.OrdinalIgnoreCase),
         ];
         if (!sheets.SequenceEqual(_sheets))
@@ -368,7 +356,12 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
 
     private void GuessPattern()
     {
-        if (SelectedSheet is not { } entry || !_assets.TryGet(entry.Id, out var asset) || asset.Width <= 0 || asset.Height <= 0)
+        if (
+            SelectedSheet is not { } entry
+            || !_assets.TryGet(entry.Id, out var asset)
+            || asset.Width <= 0
+            || asset.Height <= 0
+        )
         {
             return;
         }
@@ -409,7 +402,8 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
         // A refilled box has dropped its choice. Saying "none" first makes it take the same name again.
         _clip = null;
         OnPropertyChanged(nameof(SelectedClip));
-        _clip = previous is not null && names.Contains(previous) ? previous
+        _clip =
+            previous is not null && names.Contains(previous) ? previous
             : names.Contains("walk") ? "walk"
             : names.FirstOrDefault();
         Shown = asset;
@@ -424,9 +418,14 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
     private static string Describe(AssetDescriptor asset, SpriteSheetDefinition sheet, string note)
     {
         var frame = asset.Frames[0];
-        var clips = string.Join(", ", sheet.Animations.Select(clip =>
-            FormattableString.Invariant($"{clip.Name} ({clip.FramesPerDirection(sheet.Directions)})")));
-        var facing = sheet.Directions == SpriteSheetDirections.One ? "1 direction" : $"{(int)sheet.Directions} directions";
+        var clips = string.Join(
+            ", ",
+            sheet.Animations.Select(clip =>
+                FormattableString.Invariant($"{clip.Name} ({clip.FramesPerDirection(sheet.Directions)})")
+            )
+        );
+        var facing =
+            sheet.Directions == SpriteSheetDirections.One ? "1 direction" : $"{(int)sheet.Directions} directions";
         var text = FormattableString.Invariant($"{frame.Width}×{frame.Height} pixels · {facing} · {clips}");
         return note.Length == 0 ? text : $"{note} {text}";
     }
@@ -444,7 +443,8 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
             clips = SheetPatterns.Cut(
                 asset.Width,
                 asset.Height,
-                new SheetCutOptions(Pattern.Kind, Character, Pictures, Order.Code, Edge, Gap));
+                new SheetCutOptions(Pattern.Kind, Character, Pictures, Order.Code, Edge, Gap)
+            );
         }
         catch (ArgumentException exception)
         {
@@ -457,13 +457,15 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
         // A pivot, and the hands and heads, the maker already has for pictures of this size stay.
         var sameSize = asset.Frames is [var old, ..] && old.Width == first.Width && old.Height == first.Height;
         var cut = SheetPatterns.Build([.. clips, .. kept], sameSize ? asset.SpriteSheet?.Anchors ?? default : default);
-        var (x, y) = sameSize && (asset.PivotX, asset.PivotY) != (0, 0)
-            ? (asset.PivotX, asset.PivotY)
-            : SheetPatterns.Pivot(first.Width, first.Height, _tileSize);
+        var (x, y) =
+            sameSize && (asset.PivotX, asset.PivotY) != (0, 0)
+                ? (asset.PivotX, asset.PivotY)
+                : SheetPatterns.Pivot(first.Width, first.Height, _tileSize);
         _session.Apply(new SetSheetAnimationsEdit(asset.Id, cut.Frames, cut.Sheet, x, y));
-        Status = dropped.Count == 0
-            ? $"Cut {entry.Name}. Save to use it in the game."
-            : $"Cut {entry.Name}. Removed {string.Join(", ", dropped)}: the pictures no longer fit. Undo brings them back.";
+        Status =
+            dropped.Count == 0
+                ? $"Cut {entry.Name}. Save to use it in the game."
+                : $"Cut {entry.Name}. Removed {string.Join(", ", dropped)}: the pictures no longer fit. Undo brings them back.";
         EditStaged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -471,7 +473,8 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
     private static (List<SheetClip> Kept, List<string> Dropped) OtherClips(
         AssetDescriptor asset,
         int directions,
-        AnimationFrame cell)
+        AnimationFrame cell
+    )
     {
         var kept = new List<SheetClip>();
         var dropped = new List<string>();
@@ -482,9 +485,11 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
                 continue;
             }
 
-            if (clip.Directions.Count != directions
+            if (
+                clip.Directions.Count != directions
                 || clip.Directions.SelectMany(static pictures => pictures)
-                    .Any(frame => frame.Width != cell.Width || frame.Height != cell.Height))
+                    .Any(frame => frame.Width != cell.Width || frame.Height != cell.Height)
+            )
             {
                 dropped.Add(clip.Name);
                 continue;
@@ -511,14 +516,27 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
     }
 
     private static AssetDescriptor With(AssetDescriptor asset, SheetCut cut, int pivotX, int pivotY) =>
-        new(asset.Id, asset.Kind, asset.ContentHash, asset.Width, asset.Height, pivotX, pivotY, asset.AtlasPage, cut.Frames, cut.Sheet);
+        new(
+            asset.Id,
+            asset.Kind,
+            asset.ContentHash,
+            asset.Width,
+            asset.Height,
+            pivotX,
+            pivotY,
+            asset.AtlasPage,
+            cut.Frames,
+            cut.Sheet
+        );
 
     private void Step()
     {
         IsPlaying = false;
-        if (Shown is not { SpriteSheet: { } sheet } asset
+        if (
+            Shown is not { SpriteSheet: { } sheet } asset
             || SelectedClip is null
-            || !sheet.TryGetAnimation(SelectedClip, out var clip))
+            || !sheet.TryGetAnimation(SelectedClip, out var clip)
+        )
         {
             return;
         }
@@ -526,10 +544,11 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
         // Jump to the start of the next picture of the first direction.
         var elapsed = 0L;
         var count = clip!.FramesPerDirection(sheet.Directions);
-        var lengths = Enumerable.Range(0, count)
+        var lengths = Enumerable
+            .Range(0, count)
             .Select(picture => (long)(clip.FrameTicks ?? asset.Frames[clip.FrameIndices[picture]].DurationTicks))
             .ToArray();
-        var position = Rendering.SheetPreviewControl.Elapsed(asset, clip, Tick);
+        var position = SheetPreviewControl.Elapsed(asset, clip, Tick);
         if (position >= lengths.Sum())
         {
             Tick += 1;

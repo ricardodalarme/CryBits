@@ -19,7 +19,8 @@ public readonly record struct CraftingJob(
     long StartTick,
     long FinishTick,
     MapId Map,
-    WorldPosition At) : IPlaceBound<CraftingJob>
+    WorldPosition At
+) : IPlaceBound<CraftingJob>
 {
     /// <inheritdoc />
     public static CraftingJob AtNewPlace(CraftingJob value) => default;

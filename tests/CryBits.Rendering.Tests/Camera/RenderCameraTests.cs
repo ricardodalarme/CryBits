@@ -56,7 +56,7 @@ public sealed class RenderCameraTests
         var camera = new RenderCamera(320, 200, worldUnitsPerPixel: 32);
         camera.SetOrigin(new WorldPosition(0, 0));
 
-        bool reached = camera.MoveTowards(new WorldPosition(10240, 3200), maxStepUnits: 1024);
+        var reached = camera.MoveTowards(new WorldPosition(10240, 3200), maxStepUnits: 1024);
 
         Assert.False(reached);
         Assert.Equal(new WorldPosition(1024, 0), camera.Origin);
@@ -80,7 +80,7 @@ public sealed class RenderCameraTests
         var camera = new RenderCamera(320, 200, worldUnitsPerPixel: 32);
         camera.SetOrigin(new WorldPosition(0, 0));
 
-        bool reached = camera.MoveTowards(new WorldPosition(5440, 3200), maxStepUnits: 4096);
+        var reached = camera.MoveTowards(new WorldPosition(5440, 3200), maxStepUnits: 4096);
 
         Assert.True(reached);
         Assert.Equal(new WorldPosition(320, 0), camera.Origin);
@@ -142,7 +142,7 @@ public sealed class RenderCameraTests
         var source = new Camera2D(320, 200, unitsPerPixel: 32);
         source.SetOrigin(new WorldPosition(1024, 2048));
 
-        RenderCamera camera = RenderCamera.FromCamera2D(source);
+        var camera = RenderCamera.FromCamera2D(source);
 
         Assert.Equal(source.Origin, camera.Origin);
         Assert.Equal(1, camera.View.ZoomNumerator);
@@ -154,7 +154,7 @@ public sealed class RenderCameraTests
     {
         var camera = new RenderCamera(320, 200, worldUnitsPerPixel: 32);
 
-        RectI clip = camera.IntersectViewport(new RectI(-10, -10, 40, 40));
+        var clip = camera.IntersectViewport(new RectI(-10, -10, 40, 40));
 
         Assert.Equal(new RectI(0, 0, 30, 30), clip);
     }

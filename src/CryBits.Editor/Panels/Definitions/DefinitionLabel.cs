@@ -16,7 +16,7 @@ public static class DefinitionLabel
 public static class DialogueLabel
 {
     /// <summary>The first node's translated line, else the identity.</summary>
-    public static string For(CryBits.Content.Definitions.DialogueDefinition dialogue, LocalizationSet? text)
+    public static string For(Content.Definitions.DialogueDefinition dialogue, LocalizationSet? text)
     {
         foreach (var node in dialogue.Nodes)
         {

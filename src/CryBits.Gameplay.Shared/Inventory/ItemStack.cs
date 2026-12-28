@@ -21,8 +21,10 @@ namespace CryBits.Gameplay.Shared.Inventory;
 /// </remarks>
 public readonly struct ItemStack : IEquatable<ItemStack>
 {
+#pragma warning disable IDE0032 // The fields keep the serialized struct layout.
     private readonly ContentId<ItemDefinition> _item;
     private readonly int _amount;
+#pragma warning restore IDE0032
 
     /// <summary>Creates an item stack.</summary>
     /// <param name="item">The item definition the stack holds, or <see cref="ContentId{T}.Empty"/>.</param>

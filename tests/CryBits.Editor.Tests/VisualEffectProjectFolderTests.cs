@@ -1,8 +1,7 @@
-using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Services;
 
 namespace CryBits.Editor.Tests;
@@ -39,7 +38,11 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
             Turns = true,
             Tint = new LookTint(10, 20, 30, 40),
         };
-        var authored = Effects()[0] with { Id = id, Particles = [group], Pictures = [picture],
+        var authored = Effects()[0] with
+        {
+            Id = id,
+            Particles = [group],
+            Pictures = [picture],
             SoundDelayMs = 120,
             LightRadius = 4,
             LightColor = new LookTint(1, 2, 3),
@@ -65,10 +68,28 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
         Assert.Equal(120, created.SoundDelayMs);
         Assert.Equal(authored.Sound, created.Sound);
         Assert.Equal(
-            authored with { Id = id, Particles = [], Pictures = [] },
-            created with { Particles = [], Pictures = [] });
+            authored with
+            {
+                Id = id,
+                Particles = [],
+                Pictures = [],
+            },
+            created with
+            {
+                Particles = [],
+                Pictures = [],
+            }
+        );
 
-        await Save(new UpdateDefinitionEdit<VisualEffectDefinition>(id, created with { Particles = [group with { Count = 9 }] }));
+        await Save(
+            new UpdateDefinitionEdit<VisualEffectDefinition>(
+                id,
+                created with
+                {
+                    Particles = [group with { Count = 9 }],
+                }
+            )
+        );
         Assert.Equal(9, Effects().Single(effect => effect.Id == id).Particles[0].Count);
 
         await Save(new RemoveDefinitionEdit<VisualEffectDefinition>(id));
@@ -78,7 +99,7 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
     [Fact]
     public async Task The_effects_of_spells_weapons_and_statuses_come_back_from_the_folder()
     {
-        ContentId<VisualEffectDefinition> effect = Effects()[0].Id;
+        var effect = Effects()[0].Id;
         var before = EditorProjects.Open(_game).Snapshot.Definitions;
         var spell = before.Get<SpellDefinition>().Items[0] with
         {
@@ -102,7 +123,13 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
         var saved = after.Get<SpellDefinition>().Items.Single(value => value.Id == spell.Id);
         Assert.Equal(
             (effect, effect, effect, effect),
-            (saved.CastingVisual!.Value, saved.CastVisual!.Value, saved.ProjectileVisual!.Value, saved.ImpactVisual!.Value));
+            (
+                saved.CastingVisual!.Value,
+                saved.CastVisual!.Value,
+                saved.ProjectileVisual!.Value,
+                saved.ImpactVisual!.Value
+            )
+        );
         Assert.Equal(effect, after.Get<StatusDefinition>().Items.Single(value => value.Id == status.Id).Visual);
         Assert.Equal(sword.Weapon, after.Items.Items.Single(value => value.Id == sword.Id).Weapon);
     }

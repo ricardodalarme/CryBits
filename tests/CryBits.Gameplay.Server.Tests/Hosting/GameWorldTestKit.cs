@@ -1,5 +1,4 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
@@ -91,25 +90,24 @@ internal sealed class TestLayout(ContentSnapshot content, TestLedger ledger, par
     {
         var model = RpgServer.CreateDefaultGame().Server();
         var services = new ZoneServiceProvider(
-            new TradeRegistry(TradeRules.Default, id, ledger), Parties, new RecordingSaveSink());
-        return ZoneDefinition.Create(
-            id,
-            CoreSystemTestKit.WorldSeed,
-            model.CreateDescriptors(services),
-            pinned =>
+            new TradeRegistry(TradeRules.Default, id, ledger),
+            Parties,
+            new RecordingSaveSink()
+        );
+        return ZoneDefinition.Create(id, CoreSystemTestKit.WorldSeed, model.CreateDescriptors(services), pinned =>
+        {
+            if (id == Broken)
             {
-                if (id == Broken)
-                {
-                    throw new InvalidOperationException("broken on purpose");
-                }
+                throw new InvalidOperationException("broken on purpose");
+            }
 
-                var world = new World();
-                model.RegisterComponents(world);
-                return new ZoneState(id, world, pinned, new ZoneSpatialIndex(), CoreSystemTestKit.WorldSeed)
-                {
-                    CopyOf = copyOf,
-                };
-            });
+            var world = new World();
+            model.RegisterComponents(world);
+            return new ZoneState(id, world, pinned, new ZoneSpatialIndex(), CoreSystemTestKit.WorldSeed)
+            {
+                CopyOf = copyOf,
+            };
+        });
     }
 }
 
@@ -122,7 +120,8 @@ internal static class GameWorldTestKit
         int key,
         MapId map,
         TilePosition tile,
-        InventoryState? bag = null)
+        InventoryState? bag = null
+    )
     {
         var world = zone.World;
         var handle = world.Create(DomainTestKit.Key(key));

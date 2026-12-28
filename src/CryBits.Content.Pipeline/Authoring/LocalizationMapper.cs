@@ -1,6 +1,6 @@
-using CryBits.Content.Pipeline.Diagnostics;
-using CryBits.Content.Localization;
 using System.Collections.Immutable;
+using CryBits.Content.Localization;
+using CryBits.Content.Pipeline.Diagnostics;
 
 namespace CryBits.Content.Pipeline.Authoring;
 
@@ -23,9 +23,7 @@ internal static class LocalizationMapper
     /// <summary>The localization set and the text codepoints it uses.</summary>
     /// <param name="Set">The mapped set.</param>
     /// <param name="Codepoints">The distinct codepoints used by authored text.</param>
-    internal readonly record struct MappedLocalization(
-        LocalizationSet Set,
-        ImmutableArray<int> Codepoints);
+    internal readonly record struct MappedLocalization(LocalizationSet Set, ImmutableArray<int> Codepoints);
 
     /// <summary>Maps every localization document.</summary>
     /// <param name="documents">The parsed documents with their root-relative paths.</param>
@@ -35,7 +33,8 @@ internal static class LocalizationMapper
     internal static MappedLocalization Map(
         IEnumerable<(string Path, LocalizationDocumentDto Document)> documents,
         string fallbackLocale,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(diagnostics);
@@ -53,13 +52,14 @@ internal static class LocalizationMapper
                     CompileDiagnosticCodes.InvalidDocument,
                     "A localization document requires a locale code.",
                     source,
-                    "Add a non-empty 'locale' such as 'en'.");
+                    "Add a non-empty 'locale' such as 'en'."
+                );
                 continue;
             }
 
             if (!locales.TryGetValue(locale, out var entries))
             {
-                entries = new Dictionary<LocalizationKey, string>();
+                entries = [];
                 locales.Add(locale, entries);
             }
 
@@ -69,7 +69,8 @@ internal static class LocalizationMapper
                     CompileDiagnosticCodes.InvalidDocument,
                     FormattableString.Invariant($"The locale '{locale}' has no entries object."),
                     source,
-                    "Add an 'entries' object keyed by localization key.");
+                    "Add an 'entries' object keyed by localization key."
+                );
                 continue;
             }
 
@@ -82,7 +83,8 @@ internal static class LocalizationMapper
                         CompileDiagnosticCodes.InvalidDocument,
                         "A localization entry has an empty key.",
                         source,
-                        "Give the entry a non-empty key.");
+                        "Give the entry a non-empty key."
+                    );
                     continue;
                 }
 
@@ -92,7 +94,8 @@ internal static class LocalizationMapper
                         CompileDiagnosticCodes.InvalidDocument,
                         FormattableString.Invariant($"The key '{pair.Key}' has null text in locale '{locale}'."),
                         source,
-                        "Set the entry to a string value.");
+                        "Set the entry to a string value."
+                    );
                     continue;
                 }
 
@@ -100,10 +103,10 @@ internal static class LocalizationMapper
                 {
                     diagnostics.Error(
                         CompileDiagnosticCodes.DuplicateId,
-                        FormattableString.Invariant(
-                            $"The key '{pair.Key}' is defined twice in locale '{locale}'."),
+                        FormattableString.Invariant($"The key '{pair.Key}' is defined twice in locale '{locale}'."),
                         source,
-                        "Keep one definition of the key.");
+                        "Keep one definition of the key."
+                    );
                     continue;
                 }
 
@@ -134,7 +137,8 @@ internal static class LocalizationMapper
                 CompileDiagnosticCodes.InvalidDocument,
                 "The localization set is invalid.",
                 CompileSources.Document("localization"),
-                FormattableString.Invariant($"Add a catalog for the fallback locale '{fallbackLocale}'."));
+                FormattableString.Invariant($"Add a catalog for the fallback locale '{fallbackLocale}'.")
+            );
             set = LocalizationSet.Empty;
         }
 

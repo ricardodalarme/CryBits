@@ -1,6 +1,7 @@
+using System.Collections.Immutable;
+using System.Text;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
-using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
 using CryBits.Server.Operations;
@@ -10,8 +11,6 @@ using CryBits.Server.Ticking;
 using CryBits.Server.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using System.Collections.Immutable;
-using System.Text;
 
 namespace CryBits.Server.Admin;
 
@@ -27,7 +26,8 @@ namespace CryBits.Server.Admin;
 public sealed record AdminCommand(
     string Name,
     IReadOnlyList<string> Arguments,
-    string RequestedBy = HostAdminAuthorization.HostRequester)
+    string RequestedBy = HostAdminAuthorization.HostRequester
+)
 {
     /// <summary>The authenticated account that requested the command, or <see cref="Guid.Empty"/> for a host command.</summary>
     public Guid RequesterAccountId { get; init; }
@@ -80,10 +80,9 @@ public sealed record AdminCommand(
 /// </summary>
 /// <param name="Message">A human-readable summary.</param>
 /// <param name="Values">Structured values for a CLI or an HTTP client.</param>
-public sealed record AdminResult(
-    string Message,
-    IReadOnlyDictionary<string, string> Values)
+public sealed record AdminResult(string Message, IReadOnlyDictionary<string, string> Values)
 {
+#pragma warning disable IDE0051 // The compiler calls PrintMembers from ToString; it redacts values with secret-like keys.
     /// <summary>Writes the result shape, redacting values whose key names a secret.</summary>
     /// <param name="builder">The record text builder.</param>
     /// <returns>Always <see langword="true"/> so the base record prints its suffix.</returns>
@@ -109,6 +108,7 @@ public sealed record AdminResult(
         builder.Append(" }");
         return true;
     }
+#pragma warning restore IDE0051
 
     private static bool IsSensitiveKey(string key) =>
         key.Contains("token", StringComparison.OrdinalIgnoreCase)
@@ -257,9 +257,7 @@ public interface IAdminService
     /// <param name="command">The command.</param>
     /// <param name="cancellationToken">Cancels the command.</param>
     /// <returns>The result, or a stable failure.</returns>
-    Task<Result<AdminResult>> ExecuteAsync(
-        AdminCommand command,
-        CancellationToken cancellationToken = default);
+    Task<Result<AdminResult>> ExecuteAsync(AdminCommand command, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -278,7 +276,7 @@ public sealed class AdminService : IAdminService
     private static readonly TimeSpan ApprovalWindow = TimeSpan.FromMinutes(5);
 
     private readonly Lock _approvalGate = new();
-    private readonly Dictionary<string, PendingApproval> _approvals = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PendingApproval> _approvals = [with(StringComparer.Ordinal)];
     private readonly Lock _auditCoalesceGate = new();
     private readonly Dictionary<(string Requester, string Bucket, string ErrorCode), DateTimeOffset> _recentAudits = [];
     private readonly Dictionary<string, AdminCommandHandler> _commands;
@@ -328,7 +326,8 @@ public sealed class AdminService : IAdminService
         TimeProvider? timeProvider = null,
         ITickControl? tickControl = null,
         bool development = false,
-        StaffProfileRefreshQueue? staffProfiles = null)
+        StaffProfileRefreshQueue? staffProfiles = null
+    )
     {
         ArgumentNullException.ThrowIfNull(sessions);
         ArgumentNullException.ThrowIfNull(world);
@@ -371,7 +370,8 @@ public sealed class AdminService : IAdminService
     /// <inheritdoc />
     public async Task<Result<AdminResult>> ExecuteAsync(
         AdminCommand command,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -387,14 +387,16 @@ public sealed class AdminService : IAdminService
                 "Admin command requested by {Requester} was refused with {ErrorCode}: {Message}",
                 command.RequestedBy,
                 AdminErrors.InvalidArguments,
-                message);
+                message
+            );
             return await AuditFailureAwareAsync(
                     command,
                     role,
                     "invalid",
                     AdminErrors.InvalidArguments,
                     Result<AdminResult>.Fail(AdminErrors.InvalidArgumentsError(message)),
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
         }
 
@@ -406,7 +408,8 @@ public sealed class AdminService : IAdminService
                     "invalid",
                     AdminErrors.InvalidArguments,
                     Result<AdminResult>.Fail(AdminErrors.InvalidArgumentsError(command.ArgumentError)),
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
         }
 
@@ -436,7 +439,8 @@ public sealed class AdminService : IAdminService
                         "denied",
                         resolved.Error.Code,
                         Result<AdminResult>.Fail(resolved.Error),
-                        cancellationToken)
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
             }
 
@@ -471,21 +475,20 @@ public sealed class AdminService : IAdminService
                 name,
                 TargetOf(command),
                 command.RequestedBy,
-                authorized.Error.Code);
+                authorized.Error.Code
+            );
             return await AuditFailureAwareAsync(
                     command,
                     role,
                     "denied",
                     authorized.Error.Code,
                     Result<AdminResult>.Fail(authorized.Error),
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
         }
 
-        if (handler is not null
-            && !IsHost(command.RequestedBy)
-            && resolution.NeedsSecondStaff
-            && IsStrongAction(name))
+        if (handler is not null && !IsHost(command.RequestedBy) && resolution.NeedsSecondStaff && IsStrongAction(name))
         {
             var hold = HoldForSecondStaff(command, name);
             if (hold is not null)
@@ -494,14 +497,16 @@ public sealed class AdminService : IAdminService
                     "Admin command {Command} for {Target} requested by {Requester} is waiting for a second member of staff.",
                     name,
                     TargetOf(command),
-                    command.RequestedBy);
+                    command.RequestedBy
+                );
                 return await AuditFailureAwareAsync(
                         command,
                         role,
                         "pending",
                         AdminErrors.ApprovalPending,
                         Result<AdminResult>.Fail(new Error(AdminErrors.ApprovalPending, hold.Message)),
-                        cancellationToken)
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
             }
         }
@@ -525,9 +530,9 @@ public sealed class AdminService : IAdminService
                 exception,
                 "Admin command {Command} requested by {Requester} threw.",
                 name,
-                command.RequestedBy);
-            result = Result<AdminResult>.Fail(
-                AdminErrors.PersistenceFailedError("The command failed unexpectedly."));
+                command.RequestedBy
+            );
+            result = Result<AdminResult>.Fail(AdminErrors.PersistenceFailedError("The command failed unexpectedly."));
         }
 
         var outcome = result.IsSuccess ? "succeeded" : "failed";
@@ -538,7 +543,8 @@ public sealed class AdminService : IAdminService
                 "Admin command {Command} for {Target} was requested by {Requester} and succeeded.",
                 name,
                 TargetOf(command),
-                command.RequestedBy);
+                command.RequestedBy
+            );
         }
         else
         {
@@ -547,7 +553,8 @@ public sealed class AdminService : IAdminService
                 name,
                 TargetOf(command),
                 command.RequestedBy,
-                errorCode);
+                errorCode
+            );
         }
 
         if (result.IsSuccess)
@@ -561,19 +568,21 @@ public sealed class AdminService : IAdminService
         return result;
     }
 
-    private static bool IsStrongAction(string name) => name.ToLowerInvariant() switch
-    {
-        "ban" or "reset-account" or "reload-content" or "assign-role" or "revoke-role" => true,
-        _ => false,
-    };
+    private static bool IsStrongAction(string name) =>
+        name.ToLowerInvariant() switch
+        {
+            "ban" or "reset-account" or "reload-content" or "assign-role" or "revoke-role" => true,
+            _ => false,
+        };
 
     // Returns the waiting result when the action needs a second different member of staff, or null when
     // the matching pending action exists and this requester's call is the second one.
     private AdminResult? HoldForSecondStaff(AdminCommand command, string name)
     {
-        var requester = command.RequesterAccountId != Guid.Empty
-            ? "a:" + command.RequesterAccountId.ToString("D")
-            : "r:" + command.RequestedBy;
+        var requester =
+            command.RequesterAccountId != Guid.Empty
+                ? "a:" + command.RequesterAccountId.ToString("D")
+                : "r:" + command.RequestedBy;
         var key = name.ToLowerInvariant() + "\u001f" + string.Join('\u001f', command.Arguments);
         var now = _timeProvider.GetUtcNow();
         lock (_approvalGate)
@@ -628,14 +637,16 @@ public sealed class AdminService : IAdminService
             var message = AdminRefusals.Localized(
                 _content?.Snapshot,
                 "admin.approval.needed",
-                "This action needs a second member of staff to run the same command within 5 minutes.");
+                "This action needs a second member of staff to run the same command within 5 minutes."
+            );
             return new AdminResult(
                 message,
                 new Dictionary<string, string>(StringComparer.Ordinal)
                 {
                     ["command"] = current.Name,
                     ["approval"] = "waiting",
-                });
+                }
+            );
         }
     }
 
@@ -647,9 +658,10 @@ public sealed class AdminService : IAdminService
         string outcome,
         string errorCode,
         Result<AdminResult> result,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        Result audited = await AuditAsync(command, role, outcome, errorCode, cancellationToken).ConfigureAwait(false);
+        var audited = await AuditAsync(command, role, outcome, errorCode, cancellationToken).ConfigureAwait(false);
         if (audited.IsFailure && result.IsSuccess)
         {
             return Result<AdminResult>.Fail(audited.Error);
@@ -663,12 +675,15 @@ public sealed class AdminService : IAdminService
         AdminRole role,
         string outcome,
         string errorCode,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // A player report is ordinary player traffic, not an administrative act: auditing every one would
         // let a hostile client turn allowed reports or rate-limit refusals into unbounded database writes.
-        if (!IsHost(command.RequestedBy)
-            && string.Equals(command.Name?.Trim(), "report", StringComparison.OrdinalIgnoreCase))
+        if (
+            !IsHost(command.RequestedBy)
+            && string.Equals(command.Name?.Trim(), "report", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return Result.Ok();
         }
@@ -677,22 +692,30 @@ public sealed class AdminService : IAdminService
         var record = new AdminAuditRecord(
             Guid.CreateVersion7(),
             _timeProvider.GetUtcNow(),
-            Truncate(string.IsNullOrWhiteSpace(command.RequestedBy) ? "unknown" : command.RequestedBy, AdminAuditRecord.MaxTextLength),
+            Truncate(
+                string.IsNullOrWhiteSpace(command.RequestedBy) ? "unknown" : command.RequestedBy,
+                AdminAuditRecord.MaxTextLength
+            ),
             command.RequesterAccountId,
             (byte)role,
-            Truncate(string.IsNullOrWhiteSpace(command.Name) ? "unknown" : command.Name.Trim(), AdminAuditRecord.MaxTextLength),
+            Truncate(
+                string.IsNullOrWhiteSpace(command.Name) ? "unknown" : command.Name.Trim(),
+                AdminAuditRecord.MaxTextLength
+            ),
             TargetOf(command),
             outcome,
             Truncate(errorCode ?? string.Empty, AdminAuditRecord.MaxTextLength),
             roleId,
-            roleName);
+            roleName
+        );
 
         if (_store is null)
         {
             return Result.Ok();
         }
 
-        var coalesced = string.Equals(outcome, "denied", StringComparison.Ordinal)
+        var coalesced =
+            string.Equals(outcome, "denied", StringComparison.Ordinal)
             || string.Equals(errorCode, AdminErrors.UnknownCommand, StringComparison.Ordinal);
         if (coalesced && !TryReserveCoalescedAudit(record, outcome))
         {
@@ -709,10 +732,11 @@ public sealed class AdminService : IAdminService
                     "Recording the admin audit for {Command} requested by {Requester} failed with {ErrorCode}.",
                     record.Command,
                     record.Requester,
-                    written.Error.Code);
+                    written.Error.Code
+                );
                 return Result.Fail(
-                    AdminErrors.PersistenceFailedError(
-                        $"The admin audit could not be recorded: {written.Error.Code}."));
+                    AdminErrors.PersistenceFailedError($"The admin audit could not be recorded: {written.Error.Code}.")
+                );
             }
 
             return Result.Ok();
@@ -727,9 +751,9 @@ public sealed class AdminService : IAdminService
                 exception,
                 "Recording the admin audit for {Command} requested by {Requester} threw.",
                 record.Command,
-                record.Requester);
-            return Result.Fail(
-                AdminErrors.PersistenceFailedError("The admin audit could not be recorded."));
+                record.Requester
+            );
+            return Result.Fail(AdminErrors.PersistenceFailedError("The admin audit could not be recorded."));
         }
     }
 
@@ -741,7 +765,8 @@ public sealed class AdminService : IAdminService
             string.Equals(record.ErrorCode, AdminErrors.UnknownCommand, StringComparison.Ordinal)
                 ? "unknown"
                 : record.Command,
-            record.ErrorCode);
+            record.ErrorCode
+        );
 
         lock (_auditCoalesceGate)
         {
@@ -769,7 +794,8 @@ public sealed class AdminService : IAdminService
                     "Coalesced the {Outcome} admin audit for {Command} requested by {Requester}.",
                     outcome,
                     record.Command,
-                    record.Requester);
+                    record.Requester
+                );
                 return false;
             }
 
@@ -779,7 +805,8 @@ public sealed class AdminService : IAdminService
                     "Suppressed the {Outcome} admin audit for {Command} requested by {Requester}; the audit coalescing table is full.",
                     outcome,
                     record.Command,
-                    record.Requester);
+                    record.Requester
+                );
                 return false;
             }
 
@@ -795,34 +822,40 @@ public sealed class AdminService : IAdminService
             return;
         }
 
-        if (string.Equals(name, "assign-role", StringComparison.OrdinalIgnoreCase)
+        if (
+            string.Equals(name, "assign-role", StringComparison.OrdinalIgnoreCase)
             && result.Values.TryGetValue("account", out var accountText)
             && result.Values.TryGetValue("role", out var roleText)
             && Guid.TryParse(accountText, out var accountId)
             && Guid.TryParse(roleText, out var roleId)
             && accountId != Guid.Empty
-            && roleId != Guid.Empty)
+            && roleId != Guid.Empty
+        )
         {
             if (!_staffProfiles.TryEnqueue(new StaffProfileRefreshRequest(accountId, roleId)))
             {
                 _logger.LogWarning(
                     "The online staff profile refresh for account {AccountId} could not be queued; the role change is stored and applies on the next login.",
-                    accountId);
+                    accountId
+                );
             }
 
             return;
         }
 
-        if (string.Equals(name, "revoke-role", StringComparison.OrdinalIgnoreCase)
+        if (
+            string.Equals(name, "revoke-role", StringComparison.OrdinalIgnoreCase)
             && result.Values.TryGetValue("account", out var revokedText)
             && Guid.TryParse(revokedText, out var revokedAccountId)
-            && revokedAccountId != Guid.Empty)
+            && revokedAccountId != Guid.Empty
+        )
         {
             if (!_staffProfiles.TryEnqueue(new StaffProfileRefreshRequest(revokedAccountId, Guid.Empty)))
             {
                 _logger.LogWarning(
                     "The online staff profile refresh for account {AccountId} could not be queued; the revoke applies on the next login.",
-                    revokedAccountId);
+                    revokedAccountId
+                );
             }
         }
     }
@@ -844,8 +877,8 @@ public sealed class AdminService : IAdminService
         {
             if (role.Id.Value == roleId)
             {
-                var name = content.Localization.TryGet(role.Name, out var localized)
-                    && !string.IsNullOrWhiteSpace(localized)
+                var name =
+                    content.Localization.TryGet(role.Name, out var localized) && !string.IsNullOrWhiteSpace(localized)
                         ? localized
                         : role.Name.Value;
                 return (roleId, Truncate(name, AdminAuditRecord.MaxTextLength));
@@ -864,9 +897,10 @@ public sealed class AdminService : IAdminService
 
         var joined = string.Join(
             ' ',
-            command.Arguments
-                .Where(static argument => !string.IsNullOrWhiteSpace(argument))
-                .Select(static argument => argument.Trim()));
+            command
+                .Arguments.Where(static argument => !string.IsNullOrWhiteSpace(argument))
+                .Select(static argument => argument.Trim())
+        );
         return Truncate(joined, AdminAuditRecord.MaxTextLength);
     }
 

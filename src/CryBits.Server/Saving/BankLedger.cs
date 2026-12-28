@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Text.Json;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
@@ -7,9 +10,6 @@ using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
 using CryBits.Persistence.Repositories;
 using Microsoft.Extensions.Logging;
-using System.Collections.Immutable;
-using System.Globalization;
-using System.Text.Json;
 
 namespace CryBits.Server.Saving;
 
@@ -37,11 +37,11 @@ public sealed class BankLedger : IBankVaults
     private readonly ItemHistoryWriter? _history;
 
     private readonly Dictionary<(string Owner, Guid Bank), BankVault> _vaults = [];
-    private readonly HashSet<string> _loaded = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _loaded = [with(StringComparer.Ordinal)];
     private readonly HashSet<(string Owner, Guid Bank)> _unreadable = [];
     private readonly List<Staged> _staged = [];
     private readonly Dictionary<EntityKey, Guid> _unstored = [];
-    private readonly Dictionary<string, (EntityKey Holder, long Tick)> _holders = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (EntityKey Holder, long Tick)> _holders = [with(StringComparer.Ordinal)];
     private ZoneId _stagingZone = ZoneId.Empty;
     private long _sequence;
 
@@ -51,7 +51,8 @@ public sealed class BankLedger : IBankVaults
         CharacterRoster roster,
         TimeProvider timeProvider,
         ILogger logger,
-        ItemHistoryWriter? history)
+        ItemHistoryWriter? history
+    )
     {
         _worker = worker;
         _scheduler = scheduler;
@@ -62,7 +63,11 @@ public sealed class BankLedger : IBankVaults
     }
 
     /// <summary>Reads the banks a character can reach, unless memory already holds them.</summary>
-    public async Task LoadAsync(IBankRepository banks, CharacterRecord character, CancellationToken cancellationToken = default)
+    public async Task LoadAsync(
+        IBankRepository banks,
+        CharacterRecord character,
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(banks);
         ArgumentNullException.ThrowIfNull(character);
@@ -92,7 +97,11 @@ public sealed class BankLedger : IBankVaults
                 {
                     // Left as it is stored: a bank nobody can read must not be written over.
                     _unreadable.Add(key);
-                    _logger.LogError("The bank {BankId} of {Owner} cannot be read; it stays closed.", record.BankId, record.Owner);
+                    _logger.LogError(
+                        "The bank {BankId} of {Owner} cannot be read; it stays closed.",
+                        record.BankId,
+                        record.Owner
+                    );
                 }
             }
 
@@ -114,10 +123,12 @@ public sealed class BankLedger : IBankVaults
             }
 
             var account = BankRecord.AccountOwner(entry.Raw.AccountId);
-            if (_holders.TryGetValue(account, out var held)
+            if (
+                _holders.TryGetValue(account, out var held)
                 && held.Holder != character
                 && tick.Value - held.Tick <= 1
-                && _roster.ByKey.ContainsKey(held.Holder))
+                && _roster.ByKey.ContainsKey(held.Holder)
+            )
             {
                 return false;
             }
@@ -132,10 +143,12 @@ public sealed class BankLedger : IBankVaults
     {
         lock (_roster.Gate)
         {
-            if (_roster.ByKey.TryGetValue(character, out var entry)
+            if (
+                _roster.ByKey.TryGetValue(character, out var entry)
                 && BankRecord.AccountOwner(entry.Raw.AccountId) is var account
                 && _holders.TryGetValue(account, out var held)
-                && held.Holder == character)
+                && held.Holder == character
+            )
             {
                 _holders.Remove(account);
             }
@@ -195,29 +208,32 @@ public sealed class BankLedger : IBankVaults
     public bool TryRecord(in BankChange change)
     {
         lock (_scheduler.HandoverGate)
-        lock (_roster.Gate)
-        {
-            if (_scheduler.IsSealed || !TryOwnerLocked(change.Character, change.Place, out var owner))
+            lock (_roster.Gate)
             {
-                return false;
-            }
+                if (_scheduler.IsSealed || !TryOwnerLocked(change.Character, change.Place, out var owner))
+                {
+                    return false;
+                }
 
-            var staged = new Staged(change, (owner, change.Bank.Value));
-            if (!_stagingZone.IsEmpty)
-            {
-                _staged.Add(staged);
-                return true;
-            }
+                var staged = new Staged(change, (owner, change.Bank.Value));
+                if (!_stagingZone.IsEmpty)
+                {
+                    _staged.Add(staged);
+                    return true;
+                }
 
-            return CommitLocked(in staged);
-        }
+                return CommitLocked(in staged);
+            }
     }
 
     // Who owns a part, when this character may use it: the shared one only while holding it.
     private bool TryOwnerLocked(EntityKey character, BankPlace place, out string owner)
     {
         owner = string.Empty;
-        if (place is not (BankPlace.Personal or BankPlace.Shared) || !_roster.ByKey.TryGetValue(character, out var entry))
+        if (
+            place is not (BankPlace.Personal or BankPlace.Shared)
+            || !_roster.ByKey.TryGetValue(character, out var entry)
+        )
         {
             return false;
         }
@@ -273,18 +289,20 @@ public sealed class BankLedger : IBankVaults
             var staged = _staged[index];
             bool committed;
             lock (_scheduler.HandoverGate)
-            lock (_roster.Gate)
-            {
-                committed = CommitLocked(in staged);
-            }
+                lock (_roster.Gate)
+                {
+                    committed = CommitLocked(in staged);
+                }
 
             if (!committed)
             {
                 _logger.LogError(
                     "A staged bank move in zone {ZoneId} was refused when its zone committed; the tick is aborted.",
-                    zone);
+                    zone
+                );
                 throw ItemLedger.CommitRefusal(
-                    $"A staged bank move of zone {zone} was refused when its zone committed; the zone tick must not commit.");
+                    $"A staged bank move of zone {zone} was refused when its zone committed; the zone tick must not commit."
+                );
             }
         }
     }
@@ -311,14 +329,21 @@ public sealed class BankLedger : IBankVaults
             return false;
         }
 
-        var record = _roster.BuildInventoryRecordLocked(entry, entry.Raw, change.Inventory, change.Equipment, change.Tick.Value);
+        var record = _roster.BuildInventoryRecordLocked(
+            entry,
+            entry.Raw,
+            change.Inventory,
+            change.Equipment,
+            change.Tick.Value
+        );
         var now = _timeProvider.GetUtcNow();
         // The clock keeps the identity new after a restart, when ticks and this count start over: a change that
         // repeats an identity counts as already stored, and its history would be dropped.
         var changeId = JointSaves.ChangeId(BankChangeDomain, record.Id, unchecked(now.UtcTicks + _sequence++));
         var json = string.Create(
             CultureInfo.InvariantCulture,
-            $$"""{"tick":{{change.Tick.Value}},"character":"{{record.Id}}","bank":"{{change.Bank.Value}}"}""");
+            $$"""{"tick":{{change.Tick.Value}},"character":"{{record.Id}}","bank":"{{change.Bank.Value}}"}"""
+        );
         var message = new OutboxMessage(changeId, "bank.moved", json, now, ProcessedAt: null, Attempts: 0)
         {
             History = _history?.BuildBankRows(change) ?? [],
@@ -331,18 +356,27 @@ public sealed class BankLedger : IBankVaults
         }
 
         _scheduler.Queue.Discard(record.Id);
-        _roster.UpdateEntryRawLocked(entry, record, change.Tick.Value);
-        _roster.MarkPlayedLocked(entry, record.State.PlayedTicks, change.Tick.Value);
+        CharacterRoster.UpdateEntryRawLocked(entry, record, change.Tick.Value);
+        CharacterRoster.MarkPlayedLocked(entry, record.State.PlayedTicks, change.Tick.Value);
         _vaults[staged.Key] = change.Vault;
         _unstored[change.Character] = changeId;
         return true;
     }
 
     internal static string Write(BankVault vault) =>
-        JsonSerializer.Serialize(new Stored(
-            vault.Money,
-            [.. vault.Items.Select(static pair => new StoredStack(pair.Key, pair.Value.Item.Value, pair.Value.Amount))],
-            vault.BoughtTabs));
+        JsonSerializer.Serialize(
+            new Stored(
+                vault.Money,
+                [
+                    .. vault.Items.Select(static pair => new StoredStack(
+                        pair.Key,
+                        pair.Value.Item.Value,
+                        pair.Value.Amount
+                    )),
+                ],
+                vault.BoughtTabs
+            )
+        );
 
     internal static bool TryParse(string json, out BankVault vault)
     {

@@ -62,17 +62,16 @@ public sealed class SystemDescriptor
         string? name,
         string? stage,
         bool enforceWrites,
-        IReadOnlyList<string>? alsoRunsAfter = null)
+        IReadOnlyList<string>? alsoRunsAfter = null
+    )
     {
         ArgumentNullException.ThrowIfNull(instance);
 
         var type = instance.GetType();
-        var attribute = type.GetCustomAttribute<SystemAttribute>(inherit: false);
-        if (attribute is null)
-        {
-            throw new InvalidOperationException(
-                $"The system type {Describe(type)} must declare a [System] attribute with its phase and component contract.");
-        }
+        var attribute = type.GetCustomAttribute<SystemAttribute>(inherit: false)
+            ?? throw new InvalidOperationException(
+                $"The system type {Describe(type)} must declare a [System] attribute with its phase and component contract."
+            );
 
         return new SystemDescriptor(
             instance,
@@ -86,7 +85,8 @@ public sealed class SystemDescriptor
             stage ?? attribute.Stage,
             [.. attribute.RunsAfter, .. alsoRunsAfter ?? []],
             attribute.RunsBefore,
-            enforceWrites);
+            enforceWrites
+        );
     }
 
     /// <summary>
@@ -101,7 +101,8 @@ public sealed class SystemDescriptor
     /// </remarks>
     public SystemDescriptor WithAdditionalAccess(
         IReadOnlyList<Type>? alsoReads = null,
-        IReadOnlyList<Type>? alsoWrites = null)
+        IReadOnlyList<Type>? alsoWrites = null
+    )
     {
         var reads = new Type[_reads.Count + (alsoReads?.Count ?? 0)];
         _reads.CopyTo(reads, 0);
@@ -135,7 +136,8 @@ public sealed class SystemDescriptor
             Stage,
             [.. RunsAfter],
             [.. RunsBefore],
-            EnforceWrites);
+            EnforceWrites
+        );
     }
 
     /// <summary>Creates a descriptor from an explicit contract.</summary>
@@ -168,7 +170,8 @@ public sealed class SystemDescriptor
         string? stage = null,
         string[]? runsAfter = null,
         string[]? runsBefore = null,
-        bool enforceWrites = false)
+        bool enforceWrites = false
+    )
     {
         ArgumentNullException.ThrowIfNull(instance);
 
@@ -182,7 +185,8 @@ public sealed class SystemDescriptor
             throw new ArgumentOutOfRangeException(
                 nameof(cadence),
                 cadence,
-                "The cadence interval must be positive; one means every tick.");
+                "The cadence interval must be positive; one means every tick."
+            );
         }
 
         Instance = instance;
@@ -266,13 +270,8 @@ public sealed class SystemDescriptor
         var unique = new List<Type>(declared.Length);
         for (var i = 0; i < declared.Length; i++)
         {
-            var type = declared[i];
-            if (type is null)
-            {
-                throw new ArgumentException(
-                    $"The {parameterName} declaration at index {i} is null.",
-                    parameterName);
-            }
+            var type = declared[i]
+                ?? throw new ArgumentException($"The {parameterName} declaration at index {i} is null.", parameterName);
 
             if (!unique.Contains(type))
             {
@@ -284,9 +283,7 @@ public sealed class SystemDescriptor
     }
 
     /// <summary>Builds the read-write overlap in write order.</summary>
-    private static ReadOnlyCollection<Type> Intersect(
-        ReadOnlyCollection<Type> reads,
-        ReadOnlyCollection<Type> writes)
+    private static ReadOnlyCollection<Type> Intersect(ReadOnlyCollection<Type> reads, ReadOnlyCollection<Type> writes)
     {
         var shared = new List<Type>(writes.Count);
         for (var i = 0; i < writes.Count; i++)

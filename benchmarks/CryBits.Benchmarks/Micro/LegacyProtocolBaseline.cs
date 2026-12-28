@@ -28,7 +28,7 @@ internal static class LegacyProtocol
 
     internal static void WriteU16(IBufferWriter<byte> writer, ushort value)
     {
-        Span<byte> destination = writer.GetSpan(2);
+        var destination = writer.GetSpan(2);
         BinaryPrimitives.WriteUInt16LittleEndian(destination, value);
         writer.Advance(2);
     }
@@ -37,13 +37,13 @@ internal static class LegacyProtocol
     {
         Ensure(cursor, 2);
         var value = BinaryPrimitives.ReadUInt16LittleEndian(cursor);
-        cursor = cursor.Slice(2);
+        cursor = cursor[2..];
         return value;
     }
 
     internal static void WriteU32(IBufferWriter<byte> writer, uint value)
     {
-        Span<byte> destination = writer.GetSpan(4);
+        var destination = writer.GetSpan(4);
         BinaryPrimitives.WriteUInt32LittleEndian(destination, value);
         writer.Advance(4);
     }
@@ -52,13 +52,13 @@ internal static class LegacyProtocol
     {
         Ensure(cursor, 4);
         var value = BinaryPrimitives.ReadUInt32LittleEndian(cursor);
-        cursor = cursor.Slice(4);
+        cursor = cursor[4..];
         return value;
     }
 
     internal static void WriteU64(IBufferWriter<byte> writer, ulong value)
     {
-        Span<byte> destination = writer.GetSpan(8);
+        var destination = writer.GetSpan(8);
         BinaryPrimitives.WriteUInt64LittleEndian(destination, value);
         writer.Advance(8);
     }
@@ -67,13 +67,13 @@ internal static class LegacyProtocol
     {
         Ensure(cursor, 8);
         var value = BinaryPrimitives.ReadUInt64LittleEndian(cursor);
-        cursor = cursor.Slice(8);
+        cursor = cursor[8..];
         return value;
     }
 
     internal static void WriteU8(IBufferWriter<byte> writer, byte value)
     {
-        Span<byte> destination = writer.GetSpan(1);
+        var destination = writer.GetSpan(1);
         destination[0] = value;
         writer.Advance(1);
     }
@@ -82,13 +82,13 @@ internal static class LegacyProtocol
     {
         Ensure(cursor, 1);
         var value = cursor[0];
-        cursor = cursor.Slice(1);
+        cursor = cursor[1..];
         return value;
     }
 
     internal static void WriteGuid(IBufferWriter<byte> writer, Guid value)
     {
-        Span<byte> destination = writer.GetSpan(GuidSize);
+        var destination = writer.GetSpan(GuidSize);
         if (!value.TryWriteBytes(destination))
         {
             throw new LegacyProtocolEncodeException("Failed to encode a 16-byte identifier");
@@ -100,8 +100,8 @@ internal static class LegacyProtocol
     internal static Guid ReadGuid(ref ReadOnlySpan<byte> cursor)
     {
         Ensure(cursor, GuidSize);
-        var value = new Guid(cursor.Slice(0, GuidSize));
-        cursor = cursor.Slice(GuidSize);
+        var value = new Guid(cursor[..GuidSize]);
+        cursor = cursor[GuidSize..];
         return value;
     }
 
@@ -119,7 +119,10 @@ internal static class LegacyProtocol
         }
         catch (EncoderFallbackException exception)
         {
-            throw new LegacyProtocolEncodeException("String field contains text that cannot be encoded as UTF-8", exception);
+            throw new LegacyProtocolEncodeException(
+                "String field contains text that cannot be encoded as UTF-8",
+                exception
+            );
         }
 
         WriteU32(writer, (uint)byteCount);
@@ -128,20 +131,23 @@ internal static class LegacyProtocol
             return;
         }
 
-        Span<byte> destination = writer.GetSpan(byteCount);
+        var destination = writer.GetSpan(byteCount);
         Utf8.GetBytes(value, destination);
         writer.Advance(byteCount);
     }
 
     internal static string ReadString(ref ReadOnlySpan<byte> cursor)
     {
-        uint byteCount = ReadU32(ref cursor);
+        var byteCount = ReadU32(ref cursor);
         if (byteCount > (uint)cursor.Length)
         {
             throw new LegacyProtocolDecodeException(
-                "String length " + byteCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " exceeds the " + cursor.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " remaining byte(s)");
+                "String length "
+                    + byteCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " exceeds the "
+                    + cursor.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " remaining byte(s)"
+            );
         }
 
         return ReadUtf8(ref cursor, (int)byteCount);
@@ -161,14 +167,20 @@ internal static class LegacyProtocol
         }
         catch (EncoderFallbackException exception)
         {
-            throw new LegacyProtocolEncodeException("Fixed string field contains text that cannot be encoded as UTF-8", exception);
+            throw new LegacyProtocolEncodeException(
+                "Fixed string field contains text that cannot be encoded as UTF-8",
+                exception
+            );
         }
 
         if (byteCount > maximumBytes)
         {
             throw new LegacyProtocolEncodeException(
-                "Fixed string uses " + byteCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " byte(s); the schema maximum is " + maximumBytes.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                "Fixed string uses "
+                    + byteCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " byte(s); the schema maximum is "
+                    + maximumBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            );
         }
 
         WriteU16(writer, (ushort)byteCount);
@@ -177,27 +189,33 @@ internal static class LegacyProtocol
             return;
         }
 
-        Span<byte> destination = writer.GetSpan(byteCount);
+        var destination = writer.GetSpan(byteCount);
         Utf8.GetBytes(value, destination);
         writer.Advance(byteCount);
     }
 
     internal static string ReadFixedString(ref ReadOnlySpan<byte> cursor, int maximumBytes)
     {
-        ushort byteCount = ReadU16(ref cursor);
+        var byteCount = ReadU16(ref cursor);
         if (byteCount > maximumBytes)
         {
             throw new LegacyProtocolDecodeException(
-                "Fixed string length " + byteCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " exceeds the schema maximum of " + maximumBytes.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                "Fixed string length "
+                    + byteCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " exceeds the schema maximum of "
+                    + maximumBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            );
         }
 
         if (byteCount > cursor.Length)
         {
             throw new LegacyProtocolDecodeException(
-                "Fixed string length " + byteCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " exceeds the " + cursor.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " remaining byte(s)");
+                "Fixed string length "
+                    + byteCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " exceeds the "
+                    + cursor.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " remaining byte(s)"
+            );
         }
 
         return ReadUtf8(ref cursor, byteCount);
@@ -209,14 +227,14 @@ internal static class LegacyProtocol
         string value;
         try
         {
-            value = Utf8.GetString(cursor.Slice(0, byteCount));
+            value = Utf8.GetString(cursor[..byteCount]);
         }
         catch (DecoderFallbackException exception)
         {
             throw new LegacyProtocolDecodeException("Text field contains invalid UTF-8", exception);
         }
 
-        cursor = cursor.Slice(byteCount);
+        cursor = cursor[byteCount..];
         return value;
     }
 
@@ -225,9 +243,12 @@ internal static class LegacyProtocol
         if (required < 0 || cursor.Length < required)
         {
             throw new LegacyProtocolDecodeException(
-                "Payload is truncated: " + required.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " byte(s) required but only " + cursor.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " remain");
+                "Payload is truncated: "
+                    + required.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " byte(s) required but only "
+                    + cursor.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " remain"
+            );
         }
     }
 }
@@ -236,28 +257,20 @@ internal static class LegacyProtocol
 internal sealed class LegacyProtocolDecodeException : FormatException
 {
     internal LegacyProtocolDecodeException(string message)
-        : base(message)
-    {
-    }
+        : base(message) { }
 
     internal LegacyProtocolDecodeException(string message, Exception innerException)
-        : base(message, innerException)
-    {
-    }
+        : base(message, innerException) { }
 }
 
 /// <summary>The failure the old generated codec threw for an unencodable value.</summary>
 internal sealed class LegacyProtocolEncodeException : InvalidOperationException
 {
     internal LegacyProtocolEncodeException(string message)
-        : base(message)
-    {
-    }
+        : base(message) { }
 
     internal LegacyProtocolEncodeException(string message, Exception innerException)
-        : base(message, innerException)
-    {
-    }
+        : base(message, innerException) { }
 }
 
 /// <summary>The <c>WireMovementMode</c> enum the old schema generated.</summary>
@@ -299,10 +312,7 @@ internal readonly struct LegacyMove
 
     internal void WriteTo(IBufferWriter<byte> writer)
     {
-        if (writer is null)
-        {
-            throw new ArgumentNullException(nameof(writer));
-        }
+        ArgumentNullException.ThrowIfNull(writer);
 
         LegacyProtocol.WriteU32(writer, Actor);
         LegacyProtocol.WriteU32(writer, Sequence);
@@ -310,8 +320,10 @@ internal readonly struct LegacyMove
         if (!Enum.IsDefined(Mode))
         {
             throw new LegacyProtocolEncodeException(
-                "WireMovementMode value " + ((byte)Mode).ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " is not declared by the schema");
+                "WireMovementMode value "
+                    + ((byte)Mode).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " is not declared by the schema"
+            );
         }
 
         LegacyProtocol.WriteU8(writer, (byte)Mode);
@@ -319,24 +331,28 @@ internal readonly struct LegacyMove
 
     internal static LegacyMove ReadFrom(ReadOnlySpan<byte> payload)
     {
-        ReadOnlySpan<byte> cursor = payload;
-        uint actor = LegacyProtocol.ReadU32(ref cursor);
-        uint sequence = LegacyProtocol.ReadU32(ref cursor);
-        byte heading = LegacyProtocol.ReadU8(ref cursor);
-        byte rawMode = LegacyProtocol.ReadU8(ref cursor);
+        var cursor = payload;
+        var actor = LegacyProtocol.ReadU32(ref cursor);
+        var sequence = LegacyProtocol.ReadU32(ref cursor);
+        var heading = LegacyProtocol.ReadU8(ref cursor);
+        var rawMode = LegacyProtocol.ReadU8(ref cursor);
         if (!Enum.IsDefined((LegacyMovementMode)rawMode))
         {
             throw new LegacyProtocolDecodeException(
-                "WireMovementMode value " + rawMode.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " is not declared by the schema");
+                "WireMovementMode value "
+                    + rawMode.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " is not declared by the schema"
+            );
         }
 
         var mode = (LegacyMovementMode)rawMode;
         if (cursor.Length != 0)
         {
             throw new LegacyProtocolDecodeException(
-                "Move payload has " + cursor.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " unconsumed byte(s)");
+                "Move payload has "
+                    + cursor.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " unconsumed byte(s)"
+            );
         }
 
         return new LegacyMove(actor, sequence, heading, mode);
@@ -367,18 +383,17 @@ internal readonly struct LegacyChat
 
     internal void WriteTo(IBufferWriter<byte> writer)
     {
-        if (writer is null)
-        {
-            throw new ArgumentNullException(nameof(writer));
-        }
+        ArgumentNullException.ThrowIfNull(writer);
 
         LegacyProtocol.WriteU32(writer, Actor);
         LegacyProtocol.WriteU32(writer, Sequence);
         if (!Enum.IsDefined(Channel))
         {
             throw new LegacyProtocolEncodeException(
-                "WireChatChannel value " + ((byte)Channel).ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " is not declared by the schema");
+                "WireChatChannel value "
+                    + ((byte)Channel).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " is not declared by the schema"
+            );
         }
 
         LegacyProtocol.WriteU8(writer, (byte)Channel);
@@ -388,25 +403,29 @@ internal readonly struct LegacyChat
 
     internal static LegacyChat ReadFrom(ReadOnlySpan<byte> payload)
     {
-        ReadOnlySpan<byte> cursor = payload;
-        uint actor = LegacyProtocol.ReadU32(ref cursor);
-        uint sequence = LegacyProtocol.ReadU32(ref cursor);
-        byte rawChannel = LegacyProtocol.ReadU8(ref cursor);
+        var cursor = payload;
+        var actor = LegacyProtocol.ReadU32(ref cursor);
+        var sequence = LegacyProtocol.ReadU32(ref cursor);
+        var rawChannel = LegacyProtocol.ReadU8(ref cursor);
         if (!Enum.IsDefined((LegacyChatChannel)rawChannel))
         {
             throw new LegacyProtocolDecodeException(
-                "WireChatChannel value " + rawChannel.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " is not declared by the schema");
+                "WireChatChannel value "
+                    + rawChannel.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " is not declared by the schema"
+            );
         }
 
         var channel = (LegacyChatChannel)rawChannel;
-        string message = LegacyProtocol.ReadFixedString(ref cursor, 256);
-        string targetName = LegacyProtocol.ReadFixedString(ref cursor, 64);
+        var message = LegacyProtocol.ReadFixedString(ref cursor, 256);
+        var targetName = LegacyProtocol.ReadFixedString(ref cursor, 64);
         if (cursor.Length != 0)
         {
             throw new LegacyProtocolDecodeException(
-                "Chat payload has " + cursor.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " unconsumed byte(s)");
+                "Chat payload has "
+                    + cursor.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " unconsumed byte(s)"
+            );
         }
 
         return new LegacyChat(actor, sequence, channel, message, targetName);
@@ -434,10 +453,7 @@ internal readonly struct LegacyCharacterSummary
 
     internal void WriteTo(IBufferWriter<byte> writer)
     {
-        if (writer is null)
-        {
-            throw new ArgumentNullException(nameof(writer));
-        }
+        ArgumentNullException.ThrowIfNull(writer);
 
         LegacyProtocol.WriteGuid(writer, CharacterId);
         LegacyProtocol.WriteString(writer, Name);
@@ -447,13 +463,15 @@ internal readonly struct LegacyCharacterSummary
 
     internal static LegacyCharacterSummary ReadFrom(ReadOnlySpan<byte> payload)
     {
-        ReadOnlySpan<byte> cursor = payload;
-        LegacyCharacterSummary value = ReadFromCore(ref cursor);
+        var cursor = payload;
+        var value = ReadFromCore(ref cursor);
         if (cursor.Length != 0)
         {
             throw new LegacyProtocolDecodeException(
-                "CharacterSummary payload has " + cursor.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " unconsumed byte(s)");
+                "CharacterSummary payload has "
+                    + cursor.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " unconsumed byte(s)"
+            );
         }
 
         return value;
@@ -461,10 +479,10 @@ internal readonly struct LegacyCharacterSummary
 
     internal static LegacyCharacterSummary ReadFromCore(ref ReadOnlySpan<byte> cursor)
     {
-        Guid characterId = LegacyProtocol.ReadGuid(ref cursor);
-        string name = LegacyProtocol.ReadString(ref cursor);
-        Guid classId = LegacyProtocol.ReadGuid(ref cursor);
-        ushort level = LegacyProtocol.ReadU16(ref cursor);
+        var characterId = LegacyProtocol.ReadGuid(ref cursor);
+        var name = LegacyProtocol.ReadString(ref cursor);
+        var classId = LegacyProtocol.ReadGuid(ref cursor);
+        var level = LegacyProtocol.ReadU16(ref cursor);
         return new LegacyCharacterSummary(characterId, name, classId, level);
     }
 }
@@ -487,10 +505,7 @@ internal readonly struct LegacyAuthResult
 
     internal void WriteTo(IBufferWriter<byte> writer)
     {
-        if (writer is null)
-        {
-            throw new ArgumentNullException(nameof(writer));
-        }
+        ArgumentNullException.ThrowIfNull(writer);
 
         LegacyProtocol.WriteGuid(writer, AccountId);
         if (Characters is null)
@@ -513,20 +528,22 @@ internal readonly struct LegacyAuthResult
 
     internal static LegacyAuthResult ReadFrom(ReadOnlySpan<byte> payload)
     {
-        ReadOnlySpan<byte> cursor = payload;
-        Guid accountId = LegacyProtocol.ReadGuid(ref cursor);
+        var cursor = payload;
+        var accountId = LegacyProtocol.ReadGuid(ref cursor);
         var characters = new LegacyCharacterSummary[8];
         for (var index = 0; index < 8; index++)
         {
             characters[index] = LegacyCharacterSummary.ReadFromCore(ref cursor);
         }
 
-        ushort errorCode = LegacyProtocol.ReadU16(ref cursor);
+        var errorCode = LegacyProtocol.ReadU16(ref cursor);
         if (cursor.Length != 0)
         {
             throw new LegacyProtocolDecodeException(
-                "AuthResult payload has " + cursor.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " unconsumed byte(s)");
+                "AuthResult payload has "
+                    + cursor.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " unconsumed byte(s)"
+            );
         }
 
         return new LegacyAuthResult(accountId, characters, errorCode);

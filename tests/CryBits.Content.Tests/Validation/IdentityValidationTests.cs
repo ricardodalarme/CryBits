@@ -19,23 +19,19 @@ public sealed class IdentityValidationTests
 
         var diagnostic = ValidationAssertions.AssertContains(report, ValidationCodes.MissingName);
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
-        Assert.Equal(
-            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"),
-            diagnostic.Source);
+        Assert.Equal(FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"), diagnostic.Source);
     }
 
     /// <summary>A map without a zone identity is rejected.</summary>
     [Fact]
     public void Empty_zone_identity_is_reported()
     {
-        var definition = ValidationTestData.CreateFirstDefinition() with { Zone = CryBits.Core.Ids.ZoneId.Empty };
+        var definition = ValidationTestData.CreateFirstDefinition() with { Zone = Core.Ids.ZoneId.Empty };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition));
 
         var diagnostic = ValidationAssertions.AssertContains(report, ValidationCodes.MissingId);
-        Assert.Equal(
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}"),
-            diagnostic.Source);
+        Assert.Equal(FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}"), diagnostic.Source);
     }
 
     /// <summary>Duplicate definition identities never reach validation: the catalog rejects them.</summary>
@@ -43,10 +39,11 @@ public sealed class IdentityValidationTests
     public void Duplicate_definition_identities_are_rejected_by_the_catalog()
     {
         var item = ValidationTestData.CreateItem();
-        var duplicate = item with { Name = new CryBits.Content.Localization.LocalizationKey("item.potion.copy") };
+        var duplicate = item with { Name = new Content.Localization.LocalizationKey("item.potion.copy") };
 
-        Assert.Throws<ArgumentException>(
-            () => new CryBits.Content.Catalogs.DefinitionCatalog<ItemDefinition>([item, duplicate]));
+        Assert.Throws<ArgumentException>(() =>
+            new Content.Catalogs.DefinitionCatalog<ItemDefinition>([item, duplicate])
+        );
     }
 
     /// <summary>An enum field holding an undefined value is rejected.</summary>
@@ -61,7 +58,8 @@ public sealed class IdentityValidationTests
             report,
             ValidationCodes.UndefinedEnum,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}")
+        );
     }
 
     /// <summary>A class starting with no facing is rejected with a clear reason.</summary>
@@ -75,7 +73,8 @@ public sealed class IdentityValidationTests
             report,
             ValidationCodes.UndefinedEnum,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"class/{ValidationTestData.ClassId.Value:D}"));
+            FormattableString.Invariant($"class/{ValidationTestData.ClassId.Value:D}")
+        );
 
         Assert.Contains("None", diagnostic.Message, StringComparison.Ordinal);
         Assert.Contains("directional area", diagnostic.Message, StringComparison.OrdinalIgnoreCase);
@@ -93,7 +92,8 @@ public sealed class IdentityValidationTests
             report,
             ValidationCodes.InvalidLimit,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"npc/{ValidationTestData.NpcId.Value:D}"));
+            FormattableString.Invariant($"npc/{ValidationTestData.NpcId.Value:D}")
+        );
     }
 
     /// <summary>A tileset with two tiles sharing one index is rejected.</summary>
@@ -115,7 +115,8 @@ public sealed class IdentityValidationTests
             report,
             ValidationCodes.DuplicateTilesetIndex,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"tileset/{ValidationTestData.TilesetId.Value:D}"));
+            FormattableString.Invariant($"tileset/{ValidationTestData.TilesetId.Value:D}")
+        );
     }
 
     /// <summary>An enum flag outside the defined mask is rejected.</summary>
@@ -136,10 +137,7 @@ public sealed class IdentityValidationTests
     [Fact]
     public void Undefined_attribute_kind_is_reported()
     {
-        var item = ValidationTestData.CreateItem() with
-        {
-            Modifiers = [new AttributeModifier((AttributeKind)99, 1)],
-        };
+        var item = ValidationTestData.CreateItem() with { Modifiers = [new AttributeModifier((AttributeKind)99, 1)] };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
 
@@ -147,17 +145,15 @@ public sealed class IdentityValidationTests
             report,
             ValidationCodes.UndefinedEnum,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}")
+        );
     }
 
     /// <summary>An undefined potion vital kind is rejected.</summary>
     [Fact]
     public void Undefined_vital_kind_is_reported()
     {
-        var item = ValidationTestData.CreateItem() with
-        {
-            Effects = [new ChangeVitalEffect((VitalKind)99, 10)],
-        };
+        var item = ValidationTestData.CreateItem() with { Effects = [new ChangeVitalEffect((VitalKind)99, 10)] };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
 
@@ -165,7 +161,8 @@ public sealed class IdentityValidationTests
             report,
             ValidationCodes.UndefinedEnum,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}")
+        );
     }
 
     /// <summary>An undefined warp target facing is rejected.</summary>
@@ -178,7 +175,8 @@ public sealed class IdentityValidationTests
             [
                 new WarpEdge(
                     new TilePosition(12, 12),
-                    new WarpTarget(ValidationTestData.SecondMapId, new TilePosition(1, 1), (CryBits.Core.Math.Direction)99)),
+                    new WarpTarget(ValidationTestData.SecondMapId, new TilePosition(1, 1), (Direction)99)
+                ),
             ],
         };
 
@@ -188,6 +186,7 @@ public sealed class IdentityValidationTests
             report,
             ValidationCodes.UndefinedEnum,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/warp/12,12"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/warp/12,12")
+        );
     }
 }

@@ -22,8 +22,10 @@ public sealed class App : Application
     /// <inheritdoc />
     public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
-            && !Environment.GetCommandLineArgs().Contains("--agent", StringComparer.Ordinal))
+        if (
+            ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
+            && !Environment.GetCommandLineArgs().Contains("--agent", StringComparer.Ordinal)
+        )
         {
             var services = EditorComposition.Build();
             desktop.MainWindow = services.GetRequiredService<ShellWindow>();

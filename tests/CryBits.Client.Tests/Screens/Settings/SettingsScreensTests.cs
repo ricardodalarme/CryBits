@@ -1,4 +1,3 @@
-using CryBits.Client.Party;
 using CryBits.Client.Game;
 using CryBits.Client.Input;
 using CryBits.Client.Replication;
@@ -23,13 +22,14 @@ public sealed class SettingsScreensTests
     [Fact]
     public void Saved_keys_gain_the_bindings_added_since_without_taking_any_in_use()
     {
-        ClientOptions old = ClientOptionsStore.Parse(
+        var old = ClientOptionsStore.Parse(
             """
             [bindings]
             TargetNext = Tab
             Interact = X
             Hotbar1 = F1
-            """);
+            """
+        );
 
         Assert.Equal("R, GamepadB", Text(old, InputAction.TargetAlly));
         Assert.Equal("GamepadStickRight", Text(old, InputAction.TargetClear));
@@ -44,7 +44,7 @@ public sealed class SettingsScreensTests
     public void Settings_actions_change_values_persist_and_notify()
     {
         using var fixture = new OfflineScreens();
-        ScreenList screens = fixture.Screens;
+        var screens = fixture.Screens;
         var notified = new List<ClientOptions>();
         screens.Preferences.Changed += notified.Add;
 
@@ -73,7 +73,7 @@ public sealed class SettingsScreensTests
         Assert.Contains("2x", screens.Bindings.Values["settings.scale"](), StringComparison.Ordinal);
         Assert.Equal(5, notified.Count);
 
-        ClientOptions saved = fixture.Store.Load();
+        var saved = fixture.Store.Load();
         Assert.Equal(0.6f, saved.MasterVolume, 3);
         Assert.Equal(0.6f, saved.MusicVolume, 3);
         Assert.Equal(0.7f, saved.SoundVolume, 3);
@@ -96,7 +96,7 @@ public sealed class SettingsScreensTests
     public void Atmosphere_settings_actions_toggle_persist_and_notify()
     {
         using var fixture = new OfflineScreens();
-        ScreenList screens = fixture.Screens;
+        var screens = fixture.Screens;
         var notified = new List<ClientOptions>();
         screens.Preferences.Changed += notified.Add;
 
@@ -113,7 +113,7 @@ public sealed class SettingsScreensTests
         Assert.Equal("Weather: less", screens.Bindings.Values["settings.weather"]());
         Assert.Equal(3, notified.Count);
 
-        ClientOptions saved = fixture.Store.Load();
+        var saved = fixture.Store.Load();
         Assert.Equal(0.6f, saved.AmbientVolume, 3);
         Assert.True(saved.ReduceFlashing);
         Assert.True(saved.LessWeather);
@@ -131,11 +131,11 @@ public sealed class SettingsScreensTests
     public void Hud_clock_updates_live_when_time_changes()
     {
         using var fixture = new OfflineScreens();
-        ScreenList screens = fixture.Screens;
+        var screens = fixture.Screens;
 
-        long before = screens.Bindings.Version;
+        var before = screens.Bindings.Version;
         screens.Get<HudWindow>().TellTime(8 * 60 + 5);
-        long afterFirst = screens.Bindings.Version;
+        var afterFirst = screens.Bindings.Version;
         Assert.True(afterFirst > before);
 
         // Repeating the same minute does not churn bindings.
@@ -151,8 +151,8 @@ public sealed class SettingsScreensTests
     public void Key_bindings_capture_rebind_reset_and_save_in_binding_file_format()
     {
         using var fixture = new OfflineScreens();
-        ScreenList screens = fixture.Screens;
-        int changes = 0;
+        var screens = fixture.Screens;
+        var changes = 0;
         screens.Preferences.Changed += _ => changes++;
 
         Assert.False(screens.Get<KeyBindingsWindow>().IsOpen);
@@ -181,7 +181,7 @@ public sealed class SettingsScreensTests
         Assert.True(screens.Get<KeyBindingsWindow>().CaptureBinding(InputControl.GamepadY));
         Assert.Equal("GamepadY", screens.Get<KeyBindingsWindow>().BindingText(InputAction.Trade));
 
-        ClientOptions saved = fixture.Store.Load();
+        var saved = fixture.Store.Load();
         Assert.Equal(InputControl.G, saved.Bindings[InputAction.Party][0].Control);
         Assert.Equal(InputControl.GamepadY, saved.Bindings[InputAction.Trade][0].Control);
         Assert.Equal(saved.Bindings.ToText(), InputActionMap.Parse(saved.Bindings.ToText()).ToText());
@@ -215,7 +215,7 @@ public sealed class SettingsScreensTests
     public void Window_positions_are_remembered_per_player_and_window_size()
     {
         using var fixture = new OfflineScreens();
-        ScreenList screens = fixture.Screens;
+        var screens = fixture.Screens;
 
         Assert.Null(screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
         screens.Preferences.RememberWindowPosition("PartyWindow", 1280, 720, 120, 80);
@@ -232,58 +232,67 @@ public sealed class SettingsScreensTests
         screens.Preferences.RememberWindowPosition("PartyWindow", 1280, 720, 10, 20);
         Assert.Equal(new WindowPosition(10, 20), screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
 
-        ClientOptions saved = fixture.Store.Load();
+        var saved = fixture.Store.Load();
         Assert.Equal(4, saved.Windows.Count);
-        Assert.True(saved.Windows.TryGet("PartyWindow", Local.Value.ToString("D"), 1280, 720, out WindowPosition first));
+        Assert.True(saved.Windows.TryGet("PartyWindow", Local.Value.ToString("D"), 1280, 720, out var first));
         Assert.Equal(new WindowPosition(120, 80), first);
-        Assert.True(saved.Windows.TryGet("PartyWindow", Other.Value.ToString("D"), 1280, 720, out WindowPosition second));
+        Assert.True(saved.Windows.TryGet("PartyWindow", Other.Value.ToString("D"), 1280, 720, out var second));
         Assert.Equal(new WindowPosition(10, 20), second);
 
-        string[] lines = saved.Windows.Entries().Select(static entry => WindowLayoutText.Format(entry)).ToArray();
+        string[] lines = [.. saved.Windows.Entries().Select(static entry => WindowLayoutText.Format(entry))];
         Assert.Equal(4, lines.Length);
-        Assert.True(WindowLayoutText.TryParse(lines[0], out WindowLayoutEntry parsed));
+        Assert.True(WindowLayoutText.TryParse(lines[0], out var parsed));
         Assert.Equal(new WindowPosition(first.X, first.Y), parsed.Position);
 
         using var reloadedLocal = new OfflineScreens(saved, Local);
-        Assert.Equal(new WindowPosition(120, 80), reloadedLocal.Screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
-        Assert.Equal(new WindowPosition(40, 50), reloadedLocal.Screens.Preferences.WindowPositionFor("TradeWindow", 1280, 720));
+        Assert.Equal(
+            new WindowPosition(120, 80),
+            reloadedLocal.Screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720)
+        );
+        Assert.Equal(
+            new WindowPosition(40, 50),
+            reloadedLocal.Screens.Preferences.WindowPositionFor("TradeWindow", 1280, 720)
+        );
         using var reloadedOther = new OfflineScreens(saved, Other);
-        Assert.Equal(new WindowPosition(10, 20), reloadedOther.Screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
+        Assert.Equal(
+            new WindowPosition(10, 20),
+            reloadedOther.Screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720)
+        );
         Assert.Null(reloadedOther.Screens.Preferences.WindowPositionFor("TradeWindow", 1280, 720));
     }
 
     [Fact]
     public void Options_store_round_trips_every_section_and_recovers_from_malformed_lines()
     {
-        DirectoryInfo dir = Directory.CreateTempSubdirectory("crybits-options-");
+        var dir = Directory.CreateTempSubdirectory("crybits-options-");
         try
         {
-            string path = Path.Combine(dir.FullName, "nested", "client-options.txt");
+            var path = Path.Combine(dir.FullName, "nested", "client-options.txt");
             var store = new ClientOptionsStore(path);
-            ClientOptions options = new ClientOptions
+            var options = new ClientOptions
             {
                 MasterVolume = 0.25f,
                 MusicVolume = 0.5f,
                 SoundVolume = 0.75f,
                 Mute = true,
                 InterfaceScale = 2,
-                Bindings = InputActionMap.Default
-                    .ReplaceBinding(InputAction.Party, InputControl.Z)
+                Bindings = InputActionMap
+                    .Default.ReplaceBinding(InputAction.Party, InputControl.Z)
                     .ReplaceBinding(InputAction.Trade, InputControl.GamepadY),
-                Windows = WindowLayout.Empty
-                    .With("PartyWindow", "player-a", 1280, 720, new WindowPosition(15.5f, -8.25f))
+                Windows = WindowLayout
+                    .Empty.With("PartyWindow", "player-a", 1280, 720, new WindowPosition(15.5f, -8.25f))
                     .With("KeyBindingsWindow", "player-b", 1920, 1080, new WindowPosition(300f, 40f)),
             };
             store.Save(options);
             Assert.True(File.Exists(path));
 
-            string text = File.ReadAllText(path);
+            var text = File.ReadAllText(path);
             Assert.Contains("[bindings]", text, StringComparison.Ordinal);
             Assert.Contains("[windows]", text, StringComparison.Ordinal);
             Assert.Contains("Party = Z", text, StringComparison.Ordinal);
             Assert.Contains("Trade = GamepadY", text, StringComparison.Ordinal);
 
-            ClientOptions loaded = store.Load();
+            var loaded = store.Load();
             Assert.Equal(0.25f, loaded.MasterVolume, 3);
             Assert.Equal(0.5f, loaded.MusicVolume, 3);
             Assert.Equal(0.75f, loaded.SoundVolume, 3);
@@ -291,10 +300,10 @@ public sealed class SettingsScreensTests
             Assert.Equal(2, loaded.InterfaceScale);
             Assert.Equal(loaded.Bindings.ToText(), options.Bindings.ToText());
             Assert.Equal(2, loaded.Windows.Count);
-            Assert.True(loaded.Windows.TryGet("PartyWindow", "player-a", 1280, 720, out WindowPosition partyPosition));
+            Assert.True(loaded.Windows.TryGet("PartyWindow", "player-a", 1280, 720, out var partyPosition));
             Assert.Equal(new WindowPosition(15.5f, -8.25f), partyPosition);
 
-            ClientOptions malformed = ClientOptionsStore.Parse(
+            var malformed = ClientOptionsStore.Parse(
                 """
                 volume = not-a-number
                 music = 2.5
@@ -303,16 +312,15 @@ public sealed class SettingsScreensTests
                 not an action = Q
                 [windows]
                 broken line
-                """);
+                """
+            );
             Assert.Equal(ClientOptions.DefaultMasterVolume, malformed.MasterVolume);
             Assert.Equal(1f, malformed.MusicVolume);
             Assert.Equal(Display.MaximumInterfaceScale, malformed.InterfaceScale);
             Assert.Equal(InputActionMap.Default.ToText(), malformed.Bindings.ToText());
             Assert.Equal(0, malformed.Windows.Count);
 
-            Assert.Equal(
-                ClientOptions.Default.MasterVolume,
-                ClientOptions.Default.Normalized().MasterVolume);
+            Assert.Equal(ClientOptions.Default.MasterVolume, ClientOptions.Default.Normalized().MasterVolume);
             Assert.Equal(1f, (ClientOptions.Default with { MasterVolume = 5f }).Normalized().MasterVolume);
 
             var missing = new ClientOptionsStore(Path.Combine(dir.FullName, "missing.txt"));
@@ -345,8 +353,9 @@ public sealed class SettingsScreensTests
                 runtime,
                 world,
                 Player,
-                () => CryBits.Client.Tests.ClientContentFixture.ItemSnapshot(),
-                Store);
+                ClientContentFixture.ItemSnapshot,
+                Store
+            );
         }
 
         public ClientOptionsStore Store { get; }
@@ -361,9 +370,7 @@ public sealed class SettingsScreensTests
             {
                 _directory.Delete(recursive: true);
             }
-            catch (IOException)
-            {
-            }
+            catch (IOException) { }
         }
     }
 }

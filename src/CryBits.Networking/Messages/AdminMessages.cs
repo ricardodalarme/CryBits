@@ -1,5 +1,5 @@
-using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Networking.Messages;
 
@@ -63,10 +63,10 @@ public readonly partial record struct AdminCommandRequest(
     string Text,
     Guid Map,
     int X,
-    int Y) : IBoundedMessage
+    int Y
+) : IBoundedMessage
 {
-    string? IBoundedMessage.Violation() =>
-        MessageLimits.Text(Target, 128) ?? MessageLimits.Text(Text, 256);
+    string? IBoundedMessage.Violation() => MessageLimits.Text(Target, 128) ?? MessageLimits.Text(Text, 256);
 }
 
 /// <summary>The outcome of one administrative command request.</summary>
@@ -89,7 +89,8 @@ public readonly record struct ReportEntry(
     string Target,
     string Reason,
     string ReportedBy,
-    long ReportedAtUnixMilliseconds);
+    long ReportedAtUnixMilliseconds
+);
 
 /// <summary>One page of the staff report list, sent in answer to the reports action.</summary>
 /// <param name="ErrorCode">Zero on success, otherwise a stable administrative failure code number.</param>
@@ -103,7 +104,8 @@ public readonly partial record struct AdminReportsPage(
     int Page,
     int PageSize,
     int Total,
-    ImmutableArray<ReportEntry> Reports) : IBoundedMessage
+    ImmutableArray<ReportEntry> Reports
+) : IBoundedMessage
 {
     /// <summary>The most reports one page may carry.</summary>
     public const int MaxPageSize = 50;

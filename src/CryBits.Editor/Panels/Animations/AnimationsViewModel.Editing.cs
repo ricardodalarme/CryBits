@@ -1,12 +1,12 @@
-using CryBits.Core.Time;
+using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Core.Time;
 using CryBits.Editor.ViewModels;
-using System.Collections.ObjectModel;
 
 namespace CryBits.Editor.Panels.Animations;
 
@@ -44,10 +44,8 @@ public sealed partial class AnimationsViewModel
 
     private readonly ObservableCollection<StepRow> _steps = [];
     private readonly ObservableCollection<FacingChoice> _facings = [];
-    private string _newName = string.Empty;
     private int _facing;
     private int _step;
-    private bool _allDirections = true;
     private Bitmap? _sheetBitmap;
     private string? _sheetBitmapPath;
 
@@ -88,22 +86,23 @@ public sealed partial class AnimationsViewModel
     public RelayCommand MirrorCommand { get; private set; } = null!;
 
     /// <summary>What <see cref="MirrorCommand"/> does for the chosen direction.</summary>
-    public string MirrorText => OtherSide() is { } other && SelectedFacing is { } facing
-        ? $"Make {facing.Name.ToLowerInvariant()} a mirror of {_facings[other].Name.ToLowerInvariant()}"
-        : "Mirror from the other side";
+    public string MirrorText =>
+        OtherSide() is { } other && SelectedFacing is { } facing
+            ? $"Make {facing.Name.ToLowerInvariant()} a mirror of {_facings[other].Name.ToLowerInvariant()}"
+            : "Mirror from the other side";
 
     /// <summary>The name for a new or renamed animation.</summary>
     public string NewName
     {
-        get => _newName;
+        get;
         set
         {
-            if (SetProperty(ref _newName, value ?? string.Empty))
+            if (SetProperty(ref field, value ?? string.Empty))
             {
                 RaiseEditingStates();
             }
         }
-    }
+    } = string.Empty;
 
     /// <summary>The direction whose pictures are listed.</summary>
     public FacingChoice? SelectedFacing
@@ -141,13 +140,24 @@ public sealed partial class AnimationsViewModel
         get => Shown?.SpriteSheet is { } sheet ? (int)sheet.Directions : 4;
         set
         {
-            if (!_reloading && value is 1 or 4 or 8 && Shown?.SpriteSheet is { } sheet && value != (int)sheet.Directions)
+            if (
+                !_reloading
+                && value is 1 or 4 or 8
+                && Shown?.SpriteSheet is { } sheet
+                && value != (int)sheet.Directions
+            )
             {
                 _facing = 0;
                 Write(
-                    [.. SheetPatterns.Read(Shown).Select(clip => clip with { Directions = Turn(clip.Directions, value) })],
-                    value == 8 ? "Eight directions. The diagonals start as copies of left and right."
-                        : FormattableString.Invariant($"{value} direction(s)."));
+                    [
+                        .. SheetPatterns
+                            .Read(Shown)
+                            .Select(clip => clip with { Directions = Turn(clip.Directions, value) }),
+                    ],
+                    value == 8
+                        ? "Eight directions. The diagonals start as copies of left and right."
+                        : FormattableString.Invariant($"{value} direction(s).")
+                );
             }
         }
     }
@@ -182,19 +192,20 @@ public sealed partial class AnimationsViewModel
     /// <summary>Whether picking a picture moves every direction the same way.</summary>
     public bool AllDirections
     {
-        get => _allDirections;
-        set => SetProperty(ref _allDirections, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = true;
 
     /// <summary>What the game does with the chosen animation.</summary>
-    public string ClipHint => SelectedClip switch
-    {
-        "idle" => "Plays while standing. Every sheet has it.",
-        "walk" or "run" => "Steps with the distance covered, so in the game its times are not used.",
-        "attack" or "cast" or "hurt" or "death" => "The game plays it by this name.",
-        null => string.Empty,
-        _ => $"A player starts it by typing /{SelectedClip} in the chat. It ends when they walk.",
-    };
+    public string ClipHint =>
+        SelectedClip switch
+        {
+            "idle" => "Plays while standing. Every sheet has it.",
+            "walk" or "run" => "Steps with the distance covered, so in the game its times are not used.",
+            "attack" or "cast" or "hurt" or "death" => "The game plays it by this name.",
+            null => string.Empty,
+            _ => $"A player starts it by typing /{SelectedClip} in the chat. It ends when they walk.",
+        };
 
     /// <summary>Puts the picture at a place on the sheet into the chosen step.</summary>
     /// <param name="x">Pixels from the left of the image.</param>
@@ -210,9 +221,16 @@ public sealed partial class AnimationsViewModel
         var (column, row) = ((x - grid.Left) / grid.Across, (y - grid.Top) / grid.Down);
         var (left, top) = (grid.Left + (column * grid.Across), grid.Top + (row * grid.Down));
         // A click in a gap picks nothing.
-        if (x < left || y < top || x >= left + cell.Width || y >= top + cell.Height
-            || left + cell.Width > asset.Width || top + cell.Height > asset.Height
-            || _facing >= current.Directions.Count || _step >= current.Directions[_facing].Count)
+        if (
+            x < left
+            || y < top
+            || x >= left + cell.Width
+            || y >= top + cell.Height
+            || left + cell.Width > asset.Width
+            || top + cell.Height > asset.Height
+            || _facing >= current.Directions.Count
+            || _step >= current.Directions[_facing].Count
+        )
         {
             return;
         }
@@ -228,45 +246,78 @@ public sealed partial class AnimationsViewModel
 
             var moved = frame with { X = frame.X + across, Y = frame.Y + down };
             // A direction with no picture there keeps its own.
-            return moved.X >= 0 && moved.Y >= 0 && moved.X + moved.Width <= asset.Width && moved.Y + moved.Height <= asset.Height
+            return
+                moved.X >= 0
+                && moved.Y >= 0
+                && moved.X + moved.Width <= asset.Width
+                && moved.Y + moved.Height <= asset.Height
                 ? moved
                 : frame;
         }
 
         ChangeClip(
-            clip => clip with
-            {
-                Directions = [.. clip.Directions.Select((pictures, direction) =>
-                    (IReadOnlyList<AnimationFrame>)[.. pictures.Select((frame, step) => step == _step ? Moved(frame, direction) : frame)])],
-            },
-            FormattableString.Invariant($"Picture of step {_step + 1} changed."));
+            clip =>
+                clip with
+                {
+                    Directions =
+                    [
+                        .. clip.Directions.Select(
+                            (pictures, direction) =>
+                                (IReadOnlyList<AnimationFrame>)
+                                    [
+                                        .. pictures.Select(
+                                            (frame, step) => step == _step ? Moved(frame, direction) : frame
+                                        ),
+                                    ]
+                        ),
+                    ],
+                },
+            FormattableString.Invariant($"Picture of step {_step + 1} changed.")
+        );
     }
 
     private void InitializeEditing()
     {
         AddClipCommand = new RelayCommand(AddClip, () => Shown is not null && NewName.Trim().Length > 0);
-        RenameClipCommand = new RelayCommand(RenameClip, () => SelectedClip is not (null or "idle") && NewName.Trim().Length > 0);
+        RenameClipCommand = new RelayCommand(RenameClip, () =>
+            SelectedClip is not (null or "idle") && NewName.Trim().Length > 0
+        );
         DeleteClipCommand = new RelayCommand(DeleteClip, () => SelectedClip is not (null or "idle"));
         MirrorCommand = new RelayCommand(Mirror, () => OtherSide() is not null);
         AddStepCommand = new RelayCommand(
             () => ChangeSteps(static (steps, at) => steps.Insert(at + 1, steps[at]), _step + 1, "Step added."),
-            () => _steps.Count > 0);
+            () => _steps.Count > 0
+        );
         RemoveStepCommand = new RelayCommand(
             () => ChangeSteps(static (steps, at) => steps.RemoveAt(at), Math.Max(0, _step - 1), "Step removed."),
-            () => _steps.Count > 1);
+            () => _steps.Count > 1
+        );
         EarlierCommand = new RelayCommand(
-            () => ChangeSteps(static (steps, at) => (steps[at - 1], steps[at]) = (steps[at], steps[at - 1]), _step - 1, "Step moved."),
-            () => _step > 0 && _steps.Count > 1);
+            () =>
+                ChangeSteps(
+                    static (steps, at) => (steps[at - 1], steps[at]) = (steps[at], steps[at - 1]),
+                    _step - 1,
+                    "Step moved."
+                ),
+            () => _step > 0 && _steps.Count > 1
+        );
         LaterCommand = new RelayCommand(
-            () => ChangeSteps(static (steps, at) => (steps[at + 1], steps[at]) = (steps[at], steps[at + 1]), _step + 1, "Step moved."),
-            () => _step < _steps.Count - 1);
+            () =>
+                ChangeSteps(
+                    static (steps, at) => (steps[at + 1], steps[at]) = (steps[at], steps[at + 1]),
+                    _step + 1,
+                    "Step moved."
+                ),
+            () => _step < _steps.Count - 1
+        );
         SameTimeCommand = new RelayCommand(
             () =>
             {
                 var ticks = TicksOf(_step);
                 ChangeClip(clip => Timed(clip, (_, _) => ticks), "Every step takes the same time.");
             },
-            () => _steps.Count > 1);
+            () => _steps.Count > 1
+        );
     }
 
     private SheetClip? Clip() =>
@@ -280,12 +331,26 @@ public sealed partial class AnimationsViewModel
             : 0;
 
     // Times live on the pictures, so one shared time is first copied onto each of them.
-    private static SheetClip Timed(SheetClip clip, Func<int, int, int> ticks) => clip with
-    {
-        FrameTicks = null,
-        Directions = [.. clip.Directions.Select(pictures => (IReadOnlyList<AnimationFrame>)[.. pictures.Select(
-            (frame, step) => frame with { DurationTicks = ticks(step, clip.FrameTicks ?? frame.DurationTicks) })])],
-    };
+    private static SheetClip Timed(SheetClip clip, Func<int, int, int> ticks) =>
+        clip with
+        {
+            FrameTicks = null,
+            Directions =
+            [
+                .. clip.Directions.Select(pictures =>
+                    (IReadOnlyList<AnimationFrame>)
+                        [
+                            .. pictures.Select(
+                                (frame, step) =>
+                                    frame with
+                                    {
+                                        DurationTicks = ticks(step, clip.FrameTicks ?? frame.DurationTicks),
+                                    }
+                            ),
+                        ]
+                ),
+            ],
+        };
 
     // The change is made to the step numbers, so every direction and the marks move alike.
     private void ChangeSteps(Action<List<int>, int> change, int select, string said)
@@ -299,16 +364,28 @@ public sealed partial class AnimationsViewModel
                 change(order, at);
                 return clip with
                 {
-                    Directions = [.. clip.Directions.Select(pictures =>
-                        (IReadOnlyList<AnimationFrame>)[.. order.Select(from => pictures[from])])],
+                    Directions =
+                    [
+                        .. clip.Directions.Select(pictures =>
+                            (IReadOnlyList<AnimationFrame>)[.. order.Select(from => pictures[from])]
+                        ),
+                    ],
                     // A repeated step starts without marks; a removed one takes its marks with it.
-                    Marks = [.. order.Select((from, to) => (From: from, To: to)).DistinctBy(static step => step.From)
-                        .SelectMany(step => (clip.Marks.IsDefault ? [] : clip.Marks)
-                            .Where(mark => mark.Step == step.From)
-                            .Select(mark => mark with { Step = step.To }))],
+                    Marks =
+                    [
+                        .. order
+                            .Select((from, to) => (From: from, To: to))
+                            .DistinctBy(static step => step.From)
+                            .SelectMany(step =>
+                                (clip.Marks.IsDefault ? [] : clip.Marks)
+                                    .Where(mark => mark.Step == step.From)
+                                    .Select(mark => mark with { Step = step.To })
+                            ),
+                    ],
                 };
             },
-            said);
+            said
+        );
     }
 
     private void ChangeClip(Func<SheetClip, SheetClip> change, string said)
@@ -353,15 +430,17 @@ public sealed partial class AnimationsViewModel
             return;
         }
 
-        var clips = SheetPatterns.Read(Shown);
+        var clips = SheetPatterns.Read(Shown).ToList();
         var idle = clips.First(static clip => clip.Name == "idle");
-        clips.Add(idle with
-        {
-            Name = name,
-            Loop = name is not ("attack" or "cast" or "hurt" or "death"),
-            Next = null,
-            Marks = default,
-        });
+        clips.Add(
+            idle with
+            {
+                Name = name,
+                Loop = name is not ("attack" or "cast" or "hurt" or "death"),
+                Next = null,
+                Marks = default,
+            }
+        );
         _clip = name;
         _step = 0;
         NewName = string.Empty;
@@ -377,7 +456,8 @@ public sealed partial class AnimationsViewModel
 
         List<SheetClip> clips =
         [
-            .. SheetPatterns.Read(Shown)
+            .. SheetPatterns
+                .Read(Shown)
                 .Select(clip => clip.Next == old ? clip with { Next = name } : clip)
                 .Select(clip => clip.Name == old ? clip with { Name = name } : clip),
         ];
@@ -397,12 +477,13 @@ public sealed partial class AnimationsViewModel
     }
 
     // Left and right are each other's mirror; so are the diagonals of one height.
-    private int? OtherSide() => (_facings.Count, _facing) switch
-    {
-        (4, 1 or 3) => 4 - _facing,
-        (8, 1 or 2 or 3 or 5 or 6 or 7) => 8 - _facing,
-        _ => null,
-    };
+    private int? OtherSide() =>
+        (_facings.Count, _facing) switch
+        {
+            (4, 1 or 3) => 4 - _facing,
+            (8, 1 or 2 or 3 or 5 or 6 or 7) => 8 - _facing,
+            _ => null,
+        };
 
     private void Mirror()
     {
@@ -413,19 +494,37 @@ public sealed partial class AnimationsViewModel
 
         var target = _facing;
         Write(
-            [.. SheetPatterns.Read(Shown).Select(clip => clip with
-            {
-                Directions = [.. clip.Directions.Select((pictures, direction) => direction == target
-                    ? (IReadOnlyList<AnimationFrame>)[.. clip.Directions[other].Select(static frame => frame with { Mirrored = !frame.Mirrored })]
-                    : pictures)],
-            })],
-            $"{_facings[target].Name} is now {_facings[other].Name.ToLowerInvariant()} mirrored, in every animation.");
+            [
+                .. SheetPatterns
+                    .Read(Shown)
+                    .Select(clip =>
+                        clip with
+                        {
+                            Directions =
+                            [
+                                .. clip.Directions.Select(
+                                    (pictures, direction) =>
+                                        direction == target
+                                            ?
+                                            [
+                                                .. clip.Directions[other]
+                                                    .Select(static frame => frame with { Mirrored = !frame.Mirrored }),
+                                            ]
+                                            : pictures
+                                ),
+                            ],
+                        }
+                    ),
+            ],
+            $"{_facings[target].Name} is now {_facings[other].Name.ToLowerInvariant()} mirrored, in every animation."
+        );
     }
 
     // Rows are up, right, down, left, or clockwise from up when there are eight.
     private static IReadOnlyList<IReadOnlyList<AnimationFrame>> Turn(
         IReadOnlyList<IReadOnlyList<AnimationFrame>> from,
-        int count)
+        int count
+    )
     {
         var four = from.Count switch
         {
@@ -463,7 +562,10 @@ public sealed partial class AnimationsViewModel
 
             _reloading = was;
             // Down is the direction a maker looks at first.
-            _facing = count == 4 ? 2 : count == 8 ? 4 : 0;
+            _facing =
+                count == 4 ? 2
+                : count == 8 ? 4
+                : 0;
         }
 
         OnPropertyChanged(nameof(SelectedFacing));
@@ -483,12 +585,15 @@ public sealed partial class AnimationsViewModel
                     ? null
                     : new CroppedBitmap(bitmap, new PixelRect(frame.X, frame.Y, frame.Width, frame.Height));
                 var ticks = clip.FrameTicks ?? frame.DurationTicks;
-                _steps.Add(new StepRow(
-                    step + 1,
-                    picture,
-                    (int)Math.Round(ticks * 1000d / TicksPerSecond),
-                    frame.Mirrored,
-                    MarkText(clip, step)));
+                _steps.Add(
+                    new StepRow(
+                        step + 1,
+                        picture,
+                        (int)Math.Round(ticks * 1000d / TicksPerSecond),
+                        frame.Mirrored,
+                        MarkText(clip, step)
+                    )
+                );
             }
         }
 

@@ -1,15 +1,12 @@
+using System.Collections.Immutable;
 using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editor.Rendering;
-using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
 using CryBits.Rendering.Assets;
-using System.Collections.Immutable;
 
 namespace CryBits.Editor.Panels.Maps;
 
@@ -44,17 +41,12 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
     ];
     private readonly ImmutableArray<string> _layerNames = ["Ground", "Fringe"];
     private ImmutableArray<Diagnostic> _diagnostics = [];
-    private MapToolKind _activeTool = MapToolKind.Paint;
-    private MapTileLayer _activeLayer = MapTileLayer.Ground;
-    private bool _snapToGrid = true;
     private bool _strokeHasEdit;
     private bool _disposed;
 
     /// <summary>Creates the Maps module.</summary>
     public MapEditorViewModel()
-        : this(EditorAssetImageSource.Empty)
-    {
-    }
+        : this(EditorAssetImageSource.Empty) { }
 
     /// <summary>Creates the Maps module with an asset image source.</summary>
     /// <param name="assetImages">
@@ -63,23 +55,20 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="assetImages"/> is <see langword="null"/>.</exception>
     public MapEditorViewModel(IAssetImageSource assetImages)
-        : base(
-            "maps",
-            "Maps",
-            "Paint tiles, mask collision, author attributes, spawns, NPCs, and warps.")
+        : base("maps", "Maps", "Paint tiles, mask collision, author attributes, spawns, NPCs, and warps.")
     {
         ArgumentNullException.ThrowIfNull(assetImages);
 
         Draft = new MapDraft(message => Status = message);
         Canvas = new MapCanvasView(Draft, this, assetImages);
         Brush = new MapBrush(Draft, assetImages);
-        Tiles = new MapTileEditor(Draft, Brush, () => _activeLayer);
+        Tiles = new MapTileEditor(Draft, Brush, () => ActiveLayer);
         Attribute = new MapAttributeTool(Draft, () => Inspector!.Selection?.Position);
         Spawn = new MapSpawnTool();
         Warp = new MapWarpTool(Draft);
         Placements = new MapPlacements(Draft);
         Npcs = new MapNpcPicker(Draft);
-        Inspector = new MapInspector(Draft, Brush, Attribute, Spawn, Warp, () => _activeLayer);
+        Inspector = new MapInspector(Draft, Brush, Attribute, Spawn, Warp, () => ActiveLayer);
         Spot = new MapSpotPanel(Draft, Inspector, Npcs, Placements);
         Objects = new MapObjectTool(Draft, Inspector);
         Targets = new MapTargetPicker(Draft, Warp, Objects, tool => ActiveTool = tool);
@@ -164,10 +153,10 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>The active tool.</summary>
     public MapToolKind ActiveTool
     {
-        get => _activeTool;
+        get;
         set
         {
-            if (SetProperty(ref _activeTool, value))
+            if (SetProperty(ref field, value))
             {
                 Targets.Cancel();
                 // The collision tool shows the blocked tiles.
@@ -175,42 +164,42 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
                 Canvas.Invalidate();
             }
         }
-    }
+    } = MapToolKind.Paint;
 
     /// <summary>The active tool index for the tool picker.</summary>
     public int ActiveToolIndex
     {
-        get => (int)_activeTool;
+        get => (int)ActiveTool;
         set => ActiveTool = (MapToolKind)Math.Clamp(value, 0, _toolNames.Length - 1);
     }
 
     /// <summary>The active tile layer.</summary>
     public MapTileLayer ActiveLayer
     {
-        get => _activeLayer;
+        get;
         set
         {
-            if (SetProperty(ref _activeLayer, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(ActiveLayerIndex));
                 Inspector.Refresh();
             }
         }
-    }
+    } = MapTileLayer.Ground;
 
     /// <summary>The active layer index for the layer picker.</summary>
     public int ActiveLayerIndex
     {
-        get => (int)_activeLayer;
+        get => (int)ActiveLayer;
         set => ActiveLayer = (MapTileLayer)Math.Clamp(value, 0, 1);
     }
 
     /// <summary>Whether a placed object snaps to the tile grid; on by default.</summary>
     public bool SnapToGrid
     {
-        get => _snapToGrid;
-        set => SetProperty(ref _snapToGrid, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = true;
 
     /// <summary>Uses the active tool on a tile.</summary>
     /// <param name="tile">The tile under the pointer.</param>
@@ -219,7 +208,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
     /// <returns><see langword="true"/> when the tool produced a staged edit.</returns>
     public bool ApplyTool(TilePosition tile, WorldPosition world, bool beginStroke)
     {
-        Inspector.SelectTile(tile, loadAttributeEditor: _activeTool != MapToolKind.Attribute);
+        Inspector.SelectTile(tile, loadAttributeEditor: ActiveTool != MapToolKind.Attribute);
 
         if (Draft.Map is not { } map)
         {
@@ -243,8 +232,8 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
             return false;
         }
 
-        bool coalesce = _strokeHasEdit;
-        bool applied = _activeTool switch
+        var coalesce = _strokeHasEdit;
+        var applied = ActiveTool switch
         {
             MapToolKind.Select => false,
             MapToolKind.Paint => Tiles.Paint(tile, coalesce),
@@ -252,8 +241,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
             MapToolKind.Collision => Tiles.ToggleCollision(tile),
             MapToolKind.Attribute => Attribute.Write(tile),
             MapToolKind.Spawn => Placements.PlaceSpawn(tile, Spawn.Kind, Spawn.Facing),
-            MapToolKind.Npc => Npcs.Selected is { } npc
-                && Placements.PlaceNpc(tile, npc, SnapToGrid ? null : world),
+            MapToolKind.Npc => Npcs.Selected is { } npc && Placements.PlaceNpc(tile, npc, SnapToGrid ? null : world),
             MapToolKind.Warp => Placements.AddWarp(tile, Warp.Resolve(tile)),
             // A drag must not leave a chest on every tile it crosses.
             MapToolKind.Object => beginStroke && Objects.Place(tile),
@@ -323,14 +311,14 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
     // The order matters: a picker is given its items before the panels read which one is chosen.
     private void Reload()
     {
-        if (Draft.Session is null || !Draft.Session.TryGetDraftSnapshot(out ContentSnapshot? snapshot))
+        if (Draft.Session is null || !Draft.Session.TryGetDraftSnapshot(out var snapshot))
         {
             ClearDraft();
             return;
         }
 
-        MapId previousMapId = Draft.Map?.Definition.Id ?? MapId.Empty;
-        MapDefinition? previousDefinition = Draft.Map?.Definition;
+        var previousMapId = Draft.Map?.Definition.Id ?? MapId.Empty;
+        var previousDefinition = Draft.Map?.Definition;
         Draft.Load(snapshot);
         Canvas.Load(snapshot, previousMapId, previousDefinition);
 

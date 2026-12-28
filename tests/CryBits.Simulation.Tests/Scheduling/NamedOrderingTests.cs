@@ -1,7 +1,5 @@
-using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using Xunit;
 
 namespace CryBits.Simulation.Tests.Scheduling;
 
@@ -11,16 +9,12 @@ public sealed class NamedOrderingTests
 
     private sealed class Damage : ISystem
     {
-        public void Execute(in SystemContext context)
-        {
-        }
+        public void Execute(in SystemContext context) { }
     }
 
     private sealed class Healing : ISystem
     {
-        public void Execute(in SystemContext context)
-        {
-        }
+        public void Execute(in SystemContext context) { }
     }
 
     [Fact]
@@ -29,16 +23,25 @@ public sealed class NamedOrderingTests
         var world = new World();
         world.Components.Register<Health>(1);
 
-        var byName = SystemGraph.Build(world.Components,
-        [
-            new SystemDescriptor(new Damage(), writes: [typeof(Health)], name: "test.damage", runsAfter: ["test.healing"]),
-            new SystemDescriptor(new Healing(), writes: [typeof(Health)], name: "test.healing"),
-        ]);
-        var byStage = SystemGraph.Build(world.Components,
-        [
-            new SystemDescriptor(new Damage(), writes: [typeof(Health)], stage: "test.harm"),
-            new SystemDescriptor(new Healing(), writes: [typeof(Health)], runsBefore: ["test.harm"]),
-        ]);
+        var byName = SystemGraph.Build(
+            world.Components,
+            [
+                new SystemDescriptor(
+                    new Damage(),
+                    writes: [typeof(Health)],
+                    name: "test.damage",
+                    runsAfter: ["test.healing"]
+                ),
+                new SystemDescriptor(new Healing(), writes: [typeof(Health)], name: "test.healing"),
+            ]
+        );
+        var byStage = SystemGraph.Build(
+            world.Components,
+            [
+                new SystemDescriptor(new Damage(), writes: [typeof(Health)], stage: "test.harm"),
+                new SystemDescriptor(new Healing(), writes: [typeof(Health)], runsBefore: ["test.harm"]),
+            ]
+        );
 
         Assert.Equal([typeof(Healing), typeof(Damage)], byName.Systems.Select(s => s.SystemType));
         Assert.Equal([typeof(Healing), typeof(Damage)], byStage.Systems.Select(s => s.SystemType));
@@ -49,11 +52,15 @@ public sealed class NamedOrderingTests
     {
         var world = new World();
 
-        var error = Assert.Throws<SystemGraphException>(() => SystemGraph.Build(world.Components,
-        [
-            new SystemDescriptor(new Damage(), runsAfter: ["test.heeling"]),
-            new SystemDescriptor(new Healing(), name: "test.healing"),
-        ]));
+        var error = Assert.Throws<SystemGraphException>(() =>
+            SystemGraph.Build(
+                world.Components,
+                [
+                    new SystemDescriptor(new Damage(), runsAfter: ["test.heeling"]),
+                    new SystemDescriptor(new Healing(), name: "test.healing"),
+                ]
+            )
+        );
 
         Assert.Equal(SystemGraphErrorCode.UnknownOrderingTarget, error.Code);
         Assert.Contains("Known names: test.healing", error.Message, StringComparison.Ordinal);
@@ -64,11 +71,15 @@ public sealed class NamedOrderingTests
     {
         var world = new World();
 
-        var error = Assert.Throws<SystemGraphException>(() => SystemGraph.Build(world.Components,
-        [
-            new SystemDescriptor(new Damage(), runsAfter: ["test.healing"]),
-            new SystemDescriptor(new Healing(), SystemPhase.PostSimulation, name: "test.healing"),
-        ]));
+        var error = Assert.Throws<SystemGraphException>(() =>
+            SystemGraph.Build(
+                world.Components,
+                [
+                    new SystemDescriptor(new Damage(), runsAfter: ["test.healing"]),
+                    new SystemDescriptor(new Healing(), SystemPhase.PostSimulation, name: "test.healing"),
+                ]
+            )
+        );
 
         Assert.Equal(SystemGraphErrorCode.CrossPhaseOrdering, error.Code);
     }

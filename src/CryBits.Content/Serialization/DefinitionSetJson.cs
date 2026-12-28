@@ -1,7 +1,7 @@
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using System.Buffers;
 using System.Text.Json;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Content.Serialization;
 
@@ -14,10 +14,10 @@ public static class DefinitionSetJson
     /// <param name="effects">The effects the definitions may name; the built-in ones when omitted.</param>
     public static void Write(IBufferWriter<byte> output, DefinitionSet set, ContentVocabulary? effects)
     {
-        JsonSerializerOptions options = ContentJson.Options(effects);
+        var options = ContentJson.Options(effects);
         using var writer = new Utf8JsonWriter(output, new JsonWriterOptions { Encoder = options.Encoder });
         writer.WriteStartObject();
-        foreach (ContentType type in ContentType.BuiltIn)
+        foreach (var type in ContentType.BuiltIn)
         {
             writer.WritePropertyName(type.ListName);
             type.Write(writer, set, options);
@@ -32,11 +32,11 @@ public static class DefinitionSetJson
     /// <exception cref="JsonException">The text is not the definitions.</exception>
     public static DefinitionSet Read(ReadOnlySpan<byte> json, ContentVocabulary? effects)
     {
-        JsonSerializerOptions options = ContentJson.Options(effects);
+        var options = ContentJson.Options(effects);
         var reader = new Utf8JsonReader(json);
-        DefinitionSet set = DefinitionSet.Empty;
+        var set = DefinitionSet.Empty;
         Expect(ref reader, JsonTokenType.StartObject);
-        foreach (ContentType type in ContentType.BuiltIn)
+        foreach (var type in ContentType.BuiltIn)
         {
             Expect(ref reader, JsonTokenType.PropertyName);
             if (!reader.ValueTextEquals(type.ListName))

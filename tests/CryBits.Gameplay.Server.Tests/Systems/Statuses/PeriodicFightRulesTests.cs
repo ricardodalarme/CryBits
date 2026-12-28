@@ -1,17 +1,17 @@
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Gameplay.Server.Ai;
-using CryBits.Gameplay.Server.Statuses;
-using CryBits.Content.Definitions;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Ai;
+using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Statuses;
 
@@ -38,22 +38,33 @@ public sealed class PeriodicFightRulesTests
     };
 
     private static (CoreZone Zone, EntityHandle Target) Pulse(
-        StatusDefinition status, bool safe = false, long protectedUntil = 0, int hp = 100)
+        StatusDefinition status,
+        bool safe = false,
+        long protectedUntil = 0,
+        int hp = 100
+    )
     {
         var rules = GameRules.Default with
         {
             FairPlay = new FairPlayRules { PlayersCanFight = true, ProtectionSeconds = 0 },
         };
         var content = CoreSystemTestKit.NewContent(rules, fightRule: safe ? MapFightRule.Safe : MapFightRule.Game);
-        content = content.WithDefinitions(content.Definitions with
-        {
-            Statuses = new DefinitionCatalog<StatusDefinition>([status]),
-        });
-        var zone = CoreSystemTestKit.NewZone(content, additional: [new StatusSystem(), new AggroSystem(), new NpcBrainSystem()]);
+        content = content.WithDefinitions(
+            content.Definitions with
+            {
+                Statuses = new DefinitionCatalog<StatusDefinition>([status]),
+            }
+        );
+        var zone = CoreSystemTestKit.NewZone(
+            content,
+            additional: [new StatusSystem(), new AggroSystem(), new NpcBrainSystem()]
+        );
         var alice = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
         var bruna = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(2, 3));
         var statuses = ActiveStatuses.Empty.WithSlot(
-            0, new StatusInstance(status.Id, zone.World.Entities.Key(alice), 0, 1000, 0, 1));
+            0,
+            new StatusInstance(status.Id, zone.World.Entities.Key(alice), 0, 1000, 0, 1)
+        );
         if (zone.World.Has<ActiveStatuses>(bruna))
         {
             using var write = zone.World.Write<ActiveStatuses>(bruna);

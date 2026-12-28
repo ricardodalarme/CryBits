@@ -1,10 +1,10 @@
+using System.Globalization;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Persistence.Models;
 using Microsoft.Extensions.Logging;
-using System.Globalization;
 
 namespace CryBits.Server.Saving;
 
@@ -38,7 +38,8 @@ public sealed class TradeLedger : ITradeJournal
         JointSaves jointSaves,
         PersistenceMetrics? metrics,
         ILogger logger,
-        ItemHistoryWriter? history)
+        ItemHistoryWriter? history
+    )
     {
         _worker = worker;
         _scheduler = scheduler;
@@ -63,36 +64,41 @@ public sealed class TradeLedger : ITradeJournal
         }
 
         lock (_scheduler.HandoverGate)
-        lock (_roster.Gate)
-        {
-            if (_scheduler.IsSealed
-                || !TryApplyTrade(entry, entry.ParticipantA, entry.InventoryA, entry.EquipmentA, out var first)
-                || !TryApplyTrade(entry, entry.ParticipantB, entry.InventoryB, entry.EquipmentB, out var second))
+            lock (_roster.Gate)
             {
-                return false;
+                if (
+                    _scheduler.IsSealed
+                    || !TryApplyTrade(entry, entry.ParticipantA, entry.InventoryA, entry.EquipmentA, out var first)
+                    || !TryApplyTrade(entry, entry.ParticipantB, entry.InventoryB, entry.EquipmentB, out var second)
+                )
+                {
+                    return false;
+                }
+
+                var json = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $$"""{"trade":"{{entry.Trade}}","tick":{{entry.Tick.Value}},"characters":["{{first.Id}}","{{second.Id}}"]}"""
+                );
+                var changeId = JointSaves.ChangeId(TradeChangeDomain, entry.Trade.Value, entry.Tick.Value);
+
+                _jointSaves.Stage(
+                    changeId,
+                    entry.Trade,
+                    entry.ParticipantA,
+                    entry.ParticipantB,
+                    first.Id,
+                    second.Id,
+                    _scheduler.CurrentTick().Value
+                );
+
+                if (!_stagingZone.IsEmpty)
+                {
+                    _stagedTrades.Add(new StagedTrade(entry, first, second, json));
+                    return true;
+                }
+
+                return CommitTradeLocked(in entry, first, second, json);
             }
-
-            var json = string.Create(
-                CultureInfo.InvariantCulture,
-                $$"""{"trade":"{{entry.Trade}}","tick":{{entry.Tick.Value}},"characters":["{{first.Id}}","{{second.Id}}"]}""");
-            var changeId = JointSaves.ChangeId(TradeChangeDomain, entry.Trade.Value, entry.Tick.Value);
-
-            _jointSaves.Stage(changeId,
-                entry.Trade,
-                entry.ParticipantA,
-                entry.ParticipantB,
-                first.Id,
-                second.Id,
-                _scheduler.CurrentTick().Value);
-
-            if (!_stagingZone.IsEmpty)
-            {
-                _stagedTrades.Add(new StagedTrade(entry, first, second, json));
-                return true;
-            }
-
-            return CommitTradeLocked(in entry, first, second, json);
-        }
     }
 
     /// <summary>Hands one validated trade to the worker and updates the entries only on acceptance.</summary>
@@ -100,12 +106,15 @@ public sealed class TradeLedger : ITradeJournal
         in TradeJournalEntry entry,
         CharacterRecord first,
         CharacterRecord second,
-        string json)
+        string json
+    )
     {
         var changeId = JointSaves.ChangeId(TradeChangeDomain, entry.Trade.Value, entry.Tick.Value);
 
-        if (!_roster.ByKey.TryGetValue(entry.ParticipantA, out var firstEntry)
-            || !_roster.ByKey.TryGetValue(entry.ParticipantB, out var secondEntry))
+        if (
+            !_roster.ByKey.TryGetValue(entry.ParticipantA, out var firstEntry)
+            || !_roster.ByKey.TryGetValue(entry.ParticipantB, out var secondEntry)
+        )
         {
             _jointSaves.RemoveStagedLocked(changeId);
             _metrics?.Rejected();
@@ -114,16 +123,32 @@ public sealed class TradeLedger : ITradeJournal
 
         // Custody effects and same-tick custom-equipment updates advance entry.Raw between staging and commit.
         first = PendingReturns.With(
-            first with { State = first.State with { CustomEquipment = firstEntry.Raw.State.CustomEquipment } },
-            PendingReturns.Read(firstEntry.Raw));
+            first with
+            {
+                State = first.State with { CustomEquipment = firstEntry.Raw.State.CustomEquipment },
+            },
+            PendingReturns.Read(firstEntry.Raw)
+        );
         second = PendingReturns.With(
-            second with { State = second.State with { CustomEquipment = secondEntry.Raw.State.CustomEquipment } },
-            PendingReturns.Read(secondEntry.Raw));
+            second with
+            {
+                State = second.State with { CustomEquipment = secondEntry.Raw.State.CustomEquipment },
+            },
+            PendingReturns.Read(secondEntry.Raw)
+        );
 
         // Stored with the two characters, so a crash never keeps a trade without its history.
-        if (_scheduler.IsSealed
+        if (
+            _scheduler.IsSealed
             || !_worker.TryEnqueueJointSave(
-                first, second, "trade.committed", json, changeId, _history?.BuildTradeRows(entry.History) ?? []))
+                first,
+                second,
+                "trade.committed",
+                json,
+                changeId,
+                _history?.BuildTradeRows(entry.History) ?? []
+            )
+        )
         {
             _metrics?.Rejected();
             _jointSaves.RemoveStagedLocked(changeId);
@@ -139,16 +164,18 @@ public sealed class TradeLedger : ITradeJournal
         secondEntry.Raw = second;
         secondEntry.RawTick = entry.Tick.Value;
         secondEntry.ProjectionConsumed = false;
-        _roster.MarkPlayedLocked(firstEntry, first.State.PlayedTicks, entry.Tick.Value);
-        _roster.MarkPlayedLocked(secondEntry, second.State.PlayedTicks, entry.Tick.Value);
+        CharacterRoster.MarkPlayedLocked(firstEntry, first.State.PlayedTicks, entry.Tick.Value);
+        CharacterRoster.MarkPlayedLocked(secondEntry, second.State.PlayedTicks, entry.Tick.Value);
 
-        _jointSaves.Enqueued(changeId,
-                entry.Trade,
-                entry.ParticipantA,
-                entry.ParticipantB,
-                first.Id,
-                second.Id,
-                _scheduler.CurrentTick().Value);
+        _jointSaves.Enqueued(
+            changeId,
+            entry.Trade,
+            entry.ParticipantA,
+            entry.ParticipantB,
+            first.Id,
+            second.Id,
+            _scheduler.CurrentTick().Value
+        );
 
         return true;
     }
@@ -165,7 +192,8 @@ public sealed class TradeLedger : ITradeJournal
         EntityKey key,
         InventoryState inventory,
         EquipmentState? equipment,
-        out CharacterRecord record)
+        out CharacterRecord record
+    )
     {
         if (!_roster.ByKey.TryGetValue(key, out var entryState))
         {
@@ -173,12 +201,7 @@ public sealed class TradeLedger : ITradeJournal
             return false;
         }
 
-        record = _roster.BuildInventoryRecordLocked(
-            entryState,
-            entryState.Raw,
-            inventory,
-            equipment,
-            entry.Tick.Value);
+        record = _roster.BuildInventoryRecordLocked(entryState, entryState.Raw, inventory, equipment, entry.Tick.Value);
         return true;
     }
 
@@ -217,14 +240,18 @@ public sealed class TradeLedger : ITradeJournal
                 if (trade.First.Id == trade.Second.Id)
                 {
                     throw ItemLedger.CommitRefusal(
-                        $"The staged trade {trade.Entry.Trade} of zone {zone} names character {trade.First.Id} on both sides and cannot be committed.");
+                        $"The staged trade {trade.Entry.Trade} of zone {zone} names character {trade.First.Id} on both sides and cannot be committed."
+                    );
                 }
 
-                if (!_roster.ByKey.ContainsKey(trade.Entry.ParticipantA)
-                    || !_roster.ByKey.ContainsKey(trade.Entry.ParticipantB))
+                if (
+                    !_roster.ByKey.ContainsKey(trade.Entry.ParticipantA)
+                    || !_roster.ByKey.ContainsKey(trade.Entry.ParticipantB)
+                )
                 {
                     throw ItemLedger.CommitRefusal(
-                        $"The staged trade {trade.Entry.Trade} of zone {zone} names a participant without a durable binding and cannot be committed.");
+                        $"The staged trade {trade.Entry.Trade} of zone {zone} names a participant without a durable binding and cannot be committed."
+                    );
                 }
             }
         }
@@ -240,19 +267,21 @@ public sealed class TradeLedger : ITradeJournal
             var entry = trade.Entry;
             bool committed;
             lock (_scheduler.HandoverGate)
-            lock (_roster.Gate)
-            {
-                committed = CommitTradeLocked(in entry, trade.First, trade.Second, trade.Json);
-            }
+                lock (_roster.Gate)
+                {
+                    committed = CommitTradeLocked(in entry, trade.First, trade.Second, trade.Json);
+                }
 
             if (!committed)
             {
                 _logger.LogError(
                     "The staged trade of {TradeId} in zone {ZoneId} was refused when its zone committed; the tick is aborted so the applied trade is discarded.",
                     entry.Trade,
-                    zone);
+                    zone
+                );
                 throw ItemLedger.CommitRefusal(
-                    $"The staged trade {entry.Trade} of zone {zone} was refused when its zone committed; the zone tick must not commit.");
+                    $"The staged trade {entry.Trade} of zone {zone} was refused when its zone committed; the zone tick must not commit."
+                );
             }
         }
     }
@@ -262,5 +291,6 @@ public sealed class TradeLedger : ITradeJournal
         TradeJournalEntry Entry,
         CharacterRecord First,
         CharacterRecord Second,
-        string Json);
+        string Json
+    );
 }

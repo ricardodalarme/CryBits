@@ -1,10 +1,9 @@
-using CryBits.Content.Definitions;
+using System.Collections.Immutable;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Tools;
 
@@ -22,17 +21,8 @@ internal static class MapToolEdits
     /// <param name="layer">The layer slot to edit.</param>
     /// <param name="value">The tile value to store.</param>
     /// <returns>The typed tile edit.</returns>
-    internal static WorkspaceEdit Paint(
-        MapId mapId,
-        TilePosition position,
-        MapTileLayer layer,
-        MapTile value) =>
-        new SetTileEdit(
-            mapId,
-            TileGeometry.ChunkOf(position),
-            layer,
-            TileGeometry.LocalIndex(position),
-            value);
+    internal static WorkspaceEdit Paint(MapId mapId, TilePosition position, MapTileLayer layer, MapTile value) =>
+        new SetTileEdit(mapId, TileGeometry.ChunkOf(position), layer, TileGeometry.LocalIndex(position), value);
 
     /// <summary>Builds a sparse attribute edit on one tile.</summary>
     /// <param name="mapId">The owning map identity.</param>
@@ -40,11 +30,7 @@ internal static class MapToolEdits
     /// <param name="attribute">The attribute to store, or <see langword="null"/> to remove it.</param>
     /// <returns>The typed attribute edit.</returns>
     internal static WorkspaceEdit SetAttribute(MapId mapId, TilePosition position, TileAttribute? attribute) =>
-        new SetTileAttributeEdit(
-            mapId,
-            TileGeometry.ChunkOf(position),
-            TileGeometry.LocalIndex(position),
-            attribute);
+        new SetTileAttributeEdit(mapId, TileGeometry.ChunkOf(position), TileGeometry.LocalIndex(position), attribute);
 
     /// <summary>Reads the authored attribute of a tile from the current draft map.</summary>
     /// <param name="map">The draft map.</param>
@@ -58,9 +44,7 @@ internal static class MapToolEdits
             return null;
         }
 
-        return chunk.TryGetAttribute(TileGeometry.LocalIndex(position), out var attribute)
-            ? attribute
-            : null;
+        return chunk.TryGetAttribute(TileGeometry.LocalIndex(position), out var attribute) ? attribute : null;
     }
 
     /// <summary>Reads a tile value from the current draft map.</summary>

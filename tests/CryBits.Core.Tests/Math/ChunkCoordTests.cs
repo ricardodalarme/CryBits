@@ -1,5 +1,5 @@
-using CryBits.Core.Math;
 using System.Globalization;
+using CryBits.Core.Math;
 
 namespace CryBits.Core.Tests.Math;
 
@@ -69,7 +69,10 @@ public sealed class ChunkCoordTests
     [Fact]
     public void ToTileRect_KeepsAValidRectangleAtTheLargestFittingChunk()
     {
-        var chunk = new ChunkCoord((int.MaxValue / ChunkCoord.SizeInTiles) - 1, (int.MaxValue / ChunkCoord.SizeInTiles) - 1);
+        var chunk = new ChunkCoord(
+            (int.MaxValue / ChunkCoord.SizeInTiles) - 1,
+            (int.MaxValue / ChunkCoord.SizeInTiles) - 1
+        );
         var rect = chunk.ToTileRect();
 
         Assert.Equal(chunk.X * ChunkCoord.SizeInTiles, rect.X);

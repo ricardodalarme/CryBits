@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -36,6 +37,11 @@ public sealed record RecordedJoin(long Tick, Guid Session, Guid Account, Guid Ch
 /// <param name="Channel">The transport channel.</param>
 /// <param name="Sequence">The transport sequence.</param>
 /// <param name="Payload">The frame.</param>
+[SuppressMessage(
+    "Performance",
+    "CA1819:Properties should not return arrays",
+    Justification = "The recording JSON stores the raw frame as one base64 value."
+)]
 public sealed record RecordedCommand(long Tick, Guid Session, int Channel, uint Sequence, byte[] Payload)
     : RecordingEvent(Tick);
 

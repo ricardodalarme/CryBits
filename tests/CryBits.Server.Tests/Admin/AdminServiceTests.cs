@@ -25,9 +25,7 @@ public sealed class AdminServiceTests
         var recovery = new AccountRecoveryService(store, hasher, new RecordingSessionTerminator());
         var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), recovery);
 
-        var result = await admin.ExecuteAsync(
-            new AdminCommand("reset-account", ["ALICE"]),
-            ct);
+        var result = await admin.ExecuteAsync(new AdminCommand("reset-account", ["ALICE"]), ct);
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         Assert.True(result.Value.Values.TryGetValue("resetToken", out var token));
@@ -52,9 +50,7 @@ public sealed class AdminServiceTests
     {
         var ct = TestContext.Current.CancellationToken;
         var accounts = new FakeAccountRepository();
-        var store = new FakePersistenceStoreFactory(
-            accounts,
-            new FakeCharacterRepository());
+        var store = new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository());
         var hasher = new Argon2IdPasswordHasher(Fast);
         var recovery = new AccountRecoveryService(store, hasher, new RecordingSessionTerminator());
         var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), recovery);
@@ -78,9 +74,7 @@ public sealed class AdminServiceTests
     {
         var ct = TestContext.Current.CancellationToken;
         var accounts = new FakeAccountRepository();
-        var store = new FakePersistenceStoreFactory(
-            accounts,
-            new FakeCharacterRepository());
+        var store = new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository());
         var hasher = new Argon2IdPasswordHasher(Fast);
         var account = TestData.Account("alice", await hasher.HashAsync("password-1", ct), hasher.Scheme) with
         {
@@ -94,23 +88,21 @@ public sealed class AdminServiceTests
             new RecordingWorldRuntime(),
             recovery,
             new HostAdminAuthorization(),
-            logger);
+            logger
+        );
 
-        var denied = await admin.ExecuteAsync(
-            new AdminCommand("reset-account", ["ALICE"], "remote-operator"),
-            ct);
+        var denied = await admin.ExecuteAsync(new AdminCommand("reset-account", ["ALICE"], "remote-operator"), ct);
         Assert.True(denied.IsFailure);
         Assert.Equal(AdminErrors.Unauthorized, denied.Error.Code);
-        Assert.Contains(
-            logger.Messages,
-            message => message.Contains("remote-operator", StringComparison.Ordinal));
+        Assert.Contains(logger.Messages, message => message.Contains("remote-operator", StringComparison.Ordinal));
         Assert.True((await accounts.GetAsync(account.Id, ct)).Value.PasswordResetTokenHash is null);
 
         var denyAll = new AdminService(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             recovery,
-            new DenyAllAuthorization());
+            new DenyAllAuthorization()
+        );
         var refused = await denyAll.ExecuteAsync(new AdminCommand("reset-account", ["ALICE"]), ct);
         Assert.True(refused.IsFailure);
         Assert.Equal(AdminErrors.Unauthorized, refused.Error.Code);
@@ -132,8 +124,8 @@ public sealed class AdminServiceTests
 
     private sealed class DenyAllAuthorization : IAdminAuthorization
     {
-        public CryBits.Core.Results.Result Authorize(AdminCommand command, AdminPermission required) =>
-            CryBits.Core.Results.Result.Fail(AdminErrors.UnauthorizedError(command.Name));
+        public Core.Results.Result Authorize(AdminCommand command, AdminPermission required) =>
+            Core.Results.Result.Fail(AdminErrors.UnauthorizedError(command.Name));
     }
 
     private sealed class RecordingLogger : ILogger<AdminService>
@@ -150,7 +142,7 @@ public sealed class AdminServiceTests
             EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter) =>
-            Messages.Add(formatter(state, exception));
+            Func<TState, Exception?, string> formatter
+        ) => Messages.Add(formatter(state, exception));
     }
 }

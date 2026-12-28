@@ -1,4 +1,3 @@
-using CryBits.Gameplay.Shared.Bank;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Server.Ai;
 using CryBits.Gameplay.Server.Areas;
@@ -24,11 +23,12 @@ using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Shops;
 using CryBits.Gameplay.Server.Spawning;
 using CryBits.Gameplay.Server.Spells;
-using CryBits.Gameplay.Server.Summons;
 using CryBits.Gameplay.Server.Statuses;
+using CryBits.Gameplay.Server.Summons;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Zones;
@@ -90,7 +90,8 @@ public sealed class ZoneServiceProvider : IServiceProvider
         IServiceProvider? fallback = null,
         VariableStore? variables = null,
         ZoneCopy? copy = null,
-        IBankVaults? bankVaults = null)
+        IBankVaults? bankVaults = null
+    )
     {
         ArgumentNullException.ThrowIfNull(trades);
         ArgumentNullException.ThrowIfNull(parties);
@@ -211,9 +212,7 @@ public sealed class RpgServer : IServerModule
     private readonly Func<IReadOnlyList<Action<ServerBuilder>>, IEnumerable<Action<ServerBuilder>>>? _order;
 
     /// <summary>Initializes the built-in server module.</summary>
-    public RpgServer()
-    {
-    }
+    public RpgServer() { }
 
     /// <summary>
     /// Initializes the built-in server module with a custom registration order transform, used by tests to
@@ -227,11 +226,7 @@ public sealed class RpgServer : IServerModule
     }
 
     /// <summary>Builds the default engine-only <see cref="GameModel"/> with <see cref="RpgShared"/> and <see cref="RpgServer"/>.</summary>
-    public static GameModel CreateDefaultGame() =>
-        new GameBuilder()
-            .Add<RpgShared>()
-            .AddServer<RpgServer>()
-            .Build();
+    public static GameModel CreateDefaultGame() => new GameBuilder().Add<RpgShared>().AddServer<RpgServer>().Build();
 
     /// <inheritdoc />
     public void Configure(ServerBuilder server)
@@ -240,17 +235,22 @@ public sealed class RpgServer : IServerModule
 
         Action<ServerBuilder>[] registrations =
         [
-            static s => s.AddSystem<StatusSystem>(
-                services => new StatusSystem(Require<PartyRegistry>(services))),
-            static s => s.AddSystem(
-                services => new MovementSystem(
-                    Optional<VariableStore>(services), Require<PartyRegistry>(services), Optional<EventStage>(services),
-                    Optional<IGameDay>(services))),
-            static s => s.AddSystem(
-                services => new MapAreaSystem(
-                    Optional<VariableStore>(services), Require<PartyRegistry>(services), Optional<IGameDay>(services))),
-            static s => s.AddSystem(
-                services => new EventSystem(
+            static s => s.AddSystem(services => new StatusSystem(Require<PartyRegistry>(services))),
+            static s =>
+                s.AddSystem(services => new MovementSystem(
+                    Optional<VariableStore>(services),
+                    Require<PartyRegistry>(services),
+                    Optional<EventStage>(services),
+                    Optional<IGameDay>(services)
+                )),
+            static s =>
+                s.AddSystem(services => new MapAreaSystem(
+                    Optional<VariableStore>(services),
+                    Require<PartyRegistry>(services),
+                    Optional<IGameDay>(services)
+                )),
+            static s =>
+                s.AddSystem(services => new EventSystem(
                     Optional<VariableStore>(services),
                     Require<PartyRegistry>(services),
                     Optional<EventStage>(services),
@@ -258,12 +258,15 @@ public sealed class RpgServer : IServerModule
                     Optional<IItemHistoryJournal>(services),
                     Optional<IGameDay>(services),
                     Optional<ZoneCopy>(services),
-                    s.Registry<EventCommandRegistrations>().Handlers)),
+                    s.Registry<EventCommandRegistrations>().Handlers
+                )),
             static s => s.AddSystem(services => new Cutscenes.CutsceneSystem(Optional<VariableStore>(services))),
-            static s => s.AddSystem(
-                services => new EventTriggerSystem(Optional<VariableStore>(services))),
-            static s => s.AddSystem(
-                services => new CombatSystem(Require<PartyRegistry>(services), Optional<VariableStore>(services))),
+            static s => s.AddSystem(services => new EventTriggerSystem(Optional<VariableStore>(services))),
+            static s =>
+                s.AddSystem(services => new CombatSystem(
+                    Require<PartyRegistry>(services),
+                    Optional<VariableStore>(services)
+                )),
             static s => s.Game.AddServer<SpellsServer>(),
             static s => s.AddSystem(services => new AreaSystem(Require<PartyRegistry>(services))),
             static s => s.AddSystem<AggroSystem>(),
@@ -273,100 +276,118 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem<VitalsRegenSystem>(),
             static s => s.AddSystem<CustomVitalsSystem>(),
             static s => s.AddSystem<HotbarSystem>(),
-            static s => s.AddSystem(
-                services => new MapNoteSystem(Optional<VariableStore>(services))),
-            static s => s.AddSystem(
-                services => new ExploreSystem(Optional<VariableStore>(services))),
-            static s => s.AddSystem(
-                services => new InventorySystem(
+            static s => s.AddSystem(services => new MapNoteSystem(Optional<VariableStore>(services))),
+            static s => s.AddSystem(services => new ExploreSystem(Optional<VariableStore>(services))),
+            static s =>
+                s.AddSystem(services => new InventorySystem(
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services),
                     Optional<VariableStore>(services),
                     Require<PartyRegistry>(services),
-                    Optional<IGameDay>(services))),
-            static s => s.AddSystem(
-                services => new LevelRewardSystem(Require<TradeRegistry>(services))),
-            static s => s.AddSystem(
-                services => new EffectSystem(
+                    Optional<IGameDay>(services)
+                )),
+            static s => s.AddSystem(services => new LevelRewardSystem(Require<TradeRegistry>(services))),
+            static s =>
+                s.AddSystem(services => new EffectSystem(
                     Require<TradeRegistry>(services),
                     Optional<EffectHandlerRegistry>(services),
                     variables: Optional<VariableStore>(services),
                     parties: Require<PartyRegistry>(services),
-                    day: Optional<IGameDay>(services))),
-            static s => s.AddSystem(
-                services => new EquipmentSystem(Require<TradeRegistry>(services))),
-            static s => s.AddSystem(
-                services => new ShopSystem(
+                    day: Optional<IGameDay>(services)
+                )),
+            static s => s.AddSystem(services => new EquipmentSystem(Require<TradeRegistry>(services))),
+            static s =>
+                s.AddSystem(services => new ShopSystem(
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services),
                     Optional<VariableStore>(services),
                     Require<PartyRegistry>(services),
                     Optional<EventStage>(services),
-                    Optional<IGameDay>(services))),
-            static s => s.AddSystem(
-                services => new BankSystem(Require<IBankVaults>(services), Require<TradeRegistry>(services))),
-            static s => s.AddSystem(
-                services => new Gathering.GatheringSystem(
+                    Optional<IGameDay>(services)
+                )),
+            static s =>
+                s.AddSystem(services => new BankSystem(
+                    Require<IBankVaults>(services),
+                    Require<TradeRegistry>(services)
+                )),
+            static s =>
+                s.AddSystem(services => new Gathering.GatheringSystem(
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services),
                     Optional<VariableStore>(services),
                     Require<PartyRegistry>(services),
-                    Optional<IGameDay>(services))),
-            static s => s.AddSystem(
-                services => new Crafting.CraftingSystem(
+                    Optional<IGameDay>(services)
+                )),
+            static s =>
+                s.AddSystem(services => new Crafting.CraftingSystem(
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services),
                     Optional<VariableStore>(services),
                     Require<PartyRegistry>(services),
-                    Optional<IGameDay>(services))),
-            static s => s.AddSystem(
-                services => new DialogueSystem(
+                    Optional<IGameDay>(services)
+                )),
+            static s =>
+                s.AddSystem(services => new DialogueSystem(
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services),
                     Optional<VariableStore>(services),
                     Require<PartyRegistry>(services),
-                    Optional<IGameDay>(services))),
-            static s => s.AddSystem(
-                services => new QuestSystem(
+                    Optional<IGameDay>(services)
+                )),
+            static s =>
+                s.AddSystem(services => new QuestSystem(
                     Require<PartyRegistry>(services),
                     Optional<VariableStore>(services),
-                    Optional<IGameDay>(services))),
-            static s => s.AddSystem(
-                services => new ChatSystem(
+                    Optional<IGameDay>(services)
+                )),
+            static s =>
+                s.AddSystem(services => new ChatSystem(
                     Optional<IChatModerationQuery>(services),
                     Optional<IChatRoutingQuery>(services),
                     Optional<VariableStore>(services),
                     Optional<PartyRegistry>(services),
-                    Optional<IGameDay>(services))),
-            static s => s.AddSystem(
-                services => new CryBits.Gameplay.Server.Chat.EmoteSystem(
-                    Optional<VariableStore>(services), Require<PartyRegistry>(services), Optional<IGameDay>(services))),
-            static s => s.AddSystem(
-                services => new GroundItemSystem(
+                    Optional<IGameDay>(services)
+                )),
+            static s =>
+                s.AddSystem(services => new EmoteSystem(
+                    Optional<VariableStore>(services),
+                    Require<PartyRegistry>(services),
+                    Optional<IGameDay>(services)
+                )),
+            static s =>
+                s.AddSystem(services => new GroundItemSystem(
                     Require<TradeRegistry>(services),
                     Optional<GroundItemOptions>(services)?.DespawnTicks ?? GroundItemSystem.DefaultDespawnTicks,
                     Optional<IItemCustodyJournal>(services),
                     Optional<IItemHistoryJournal>(services),
                     Require<PartyRegistry>(services),
                     Optional<VariableStore>(services),
-                    Optional<IGameDay>(services))),
-            static s => s.AddSystem(
-                services => new NpcSpawnSystem(Optional<ZoneCopy>(services), Optional<EventStage>(services))),
+                    Optional<IGameDay>(services)
+                )),
+            static s =>
+                s.AddSystem(services => new NpcSpawnSystem(
+                    Optional<ZoneCopy>(services),
+                    Optional<EventStage>(services)
+                )),
             static s => s.AddSystem<LevelingSystem>(),
             static s => s.AddSystem<NpcRespawnSystem>(),
-            static s => s.AddSystem(
-                services => new DeathSystem(Require<PartyRegistry>(services), Optional<VariableStore>(services))),
-            static s => s.AddSystem(
-                services => new PartySystem(Require<PartyRegistry>(services))),
-            static s => s.AddSystem(
-                services => new TradeSystem(
+            static s =>
+                s.AddSystem(services => new DeathSystem(
+                    Require<PartyRegistry>(services),
+                    Optional<VariableStore>(services)
+                )),
+            static s => s.AddSystem(services => new PartySystem(Require<PartyRegistry>(services))),
+            static s =>
+                s.AddSystem(services => new TradeSystem(
                     Require<TradeRegistry>(services),
-                    Optional<IItemHistoryJournal>(services))),
-            static s => s.AddSystem(
-                services => new CharacterSaveSystem(
+                    Optional<IItemHistoryJournal>(services)
+                )),
+            static s =>
+                s.AddSystem(services => new CharacterSaveSystem(
                     Require<ICharacterSaveSink>(services),
                     OptionalValue<CharacterSaveOptions>(services),
-                    variables: Optional<VariableStore>(services))),
+                    variables: Optional<VariableStore>(services)
+                )),
         ];
 
         // What each feature receives and tells.
@@ -393,8 +414,8 @@ public sealed class RpgServer : IServerModule
         server.Game.AddServer<SpawningServer>();
         server.Game.AddServer<TradeServer>();
 
-        IEnumerable<Action<ServerBuilder>> ordered = _order is null ? registrations : _order(registrations);
-        foreach (Action<ServerBuilder> register in ordered)
+        var ordered = _order is null ? registrations : _order(registrations);
+        foreach (var register in ordered)
         {
             register(server);
         }
@@ -406,10 +427,8 @@ public sealed class RpgServer : IServerModule
         ?? throw new ModuleException($"RpgServer: zone services do not provide {typeof(T).Name}.");
 
     private static T? Optional<T>(IServiceProvider services)
-        where T : class =>
-        services.GetService(typeof(T)) as T;
+        where T : class => services.GetService(typeof(T)) as T;
 
     private static T? OptionalValue<T>(IServiceProvider services)
-        where T : struct =>
-        services.GetService(typeof(T)) is T value ? value : null;
+        where T : struct => services.GetService(typeof(T)) is T value ? value : null;
 }

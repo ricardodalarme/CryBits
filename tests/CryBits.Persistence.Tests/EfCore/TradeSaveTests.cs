@@ -2,8 +2,9 @@ using System.Collections.Immutable;
 using CryBits.Persistence.EntityFrameworkCore.Workers;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
-
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
+
+using CryBits.Persistence.Tests.Models;
 
 namespace CryBits.Persistence.Tests.EfCore;
 
@@ -26,14 +27,17 @@ public sealed class TradeSaveTests
         var (giver, taker) = Pair();
         var worker = new CharacterPersistenceWorker(
             gateway,
-            new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(1) });
+            new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(1) }
+        );
         var change = new OutboxMessage(
             Guid.CreateVersion7(),
             "item.custody.pickup",
+            /*lang=json,strict*/
             "{\"schema\":1}",
             TestData.Updated,
             ProcessedAt: null,
-            Attempts: 0);
+            Attempts: 0
+        );
 
         Assert.False(worker.IsJointSavePending(change.Id));
         Assert.True(worker.TryEnqueueTogether(giver, taker, change));
@@ -54,7 +58,8 @@ public sealed class TradeSaveTests
         var (giver, taker) = Pair();
         var worker = new CharacterPersistenceWorker(
             gateway,
-            new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(1) });
+            new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(1) }
+        );
 
         Assert.True(worker.TryEnqueue(giver, CharacterSnapshotPriority.Dirty));
         Assert.True(worker.TryEnqueueTogether(Holding(giver, 0), Holding(taker, Items), Trade()));
@@ -87,7 +92,8 @@ public sealed class TradeSaveTests
 
         var worker = new CharacterPersistenceWorker(
             gateway,
-            new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(1) });
+            new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(1) }
+        );
         Assert.True(worker.TryEnqueueTogether(Holding(giver, 0), Holding(taker, Items), Trade()));
 
         var flush = await worker.FlushAsync(TimeSpan.FromSeconds(10));
@@ -108,7 +114,8 @@ public sealed class TradeSaveTests
         var worker = new CharacterPersistenceWorker(
             gateway,
             new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(1) },
-            observer: outcomes.Add);
+            observer: outcomes.Add
+        );
         Assert.True(worker.TryEnqueueTogether(Holding(giver, 0), Holding(taker, Items), Trade()));
 
         // Run until the pair was tried more often than it may reload. Attempts are counted, not timed.
@@ -143,7 +150,8 @@ public sealed class TradeSaveTests
         var (giver, taker) = Pair();
         var worker = new CharacterPersistenceWorker(
             gateway,
-            new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(1) });
+            new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(1) }
+        );
         Assert.True(worker.TryEnqueueTogether(giver, taker, Trade()));
 
         var flush = await worker.FlushAsync(TimeSpan.FromSeconds(10));
@@ -157,9 +165,7 @@ public sealed class TradeSaveTests
     {
         var gateway = new FakeCharacterPersistenceGateway();
         var (giver, taker) = Pair();
-        var worker = new CharacterPersistenceWorker(
-            gateway,
-            new CharacterPersistenceWorkerOptions { Capacity = 1 });
+        var worker = new CharacterPersistenceWorker(gateway, new CharacterPersistenceWorkerOptions { Capacity = 1 });
 
         Assert.Throws<ArgumentOutOfRangeException>(() => worker.CanEnqueueTogether(-1));
         Assert.True(worker.CanEnqueueTogether(0));
@@ -186,7 +192,10 @@ public sealed class TradeSaveTests
 
         // Stops after the first character: the second cannot be written.
         var secondFails = await gateway.SaveTogetherAsync(
-            [after[0], after[1] with { Version = 40 }], [Trade()], CancellationToken.None);
+            [after[0], after[1] with { Version = 40 }],
+            [Trade()],
+            CancellationToken.None
+        );
         Assert.True(secondFails.IsFailure);
         await AssertStoredAsync(gateway, giver.Id, taker.Id, giverItems: Items, takerItems: 0);
 
@@ -221,7 +230,8 @@ public sealed class TradeSaveTests
         Guid giver,
         Guid taker,
         int giverItems,
-        int takerItems)
+        int takerItems
+    )
     {
         var first = await gateway.LoadAsync(giver, CancellationToken.None);
         var second = await gateway.LoadAsync(taker, CancellationToken.None);
@@ -232,9 +242,7 @@ public sealed class TradeSaveTests
     private static (CharacterRecord Giver, CharacterRecord Taker) Pair() =>
         (
             Holding(TestData.Character(), Items),
-            Holding(
-                TestData.Character(id: TestData.OtherCharacterId, nameNormalized: "zoe", nameDisplay: "Zoe"),
-                0)
+            Holding(TestData.Character(id: TestData.OtherCharacterId, nameNormalized: "zoe", nameDisplay: "Zoe"), 0)
         );
 
     private static CharacterRecord Holding(CharacterRecord character, int amount) =>
@@ -245,7 +253,8 @@ public sealed class TradeSaveTests
             },
             character.ContentRevision,
             TestData.Updated,
-            null);
+            null
+        );
 
     private static int Count(CharacterRecord record) => record.State.Inventory.Sum(slot => slot.Amount);
 

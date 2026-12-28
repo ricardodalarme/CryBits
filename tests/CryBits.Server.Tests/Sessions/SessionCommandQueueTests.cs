@@ -26,7 +26,7 @@ public sealed class SessionCommandQueueTests
         Assert.True(queue.TryDequeue(out var third));
         Assert.False(queue.TryDequeue(out _));
 
-        Assert.Equal([0u, 1u, 2u], new[] { first.Sequence, second.Sequence, third.Sequence });
+        Assert.Equal([0u, 1u, 2u], [first.Sequence, second.Sequence, third.Sequence]);
         Assert.Equal(new byte[] { 1 }, first.Payload.ToArray());
     }
 
@@ -45,12 +45,12 @@ public sealed class SessionCommandQueueTests
         Assert.True(queue.TryDequeue(first, out var firstA));
         Assert.True(queue.TryDequeue(first, out var firstB));
         Assert.False(queue.TryDequeue(first, out _));
-        Assert.Equal([0u, 1u], new[] { firstA.Sequence, firstB.Sequence });
+        Assert.Equal([0u, 1u], [firstA.Sequence, firstB.Sequence]);
         Assert.Equal(2, queue.Count);
 
         Assert.True(queue.TryDequeue(second, out var secondA));
         Assert.True(queue.TryDequeue(second, out var secondB));
-        Assert.Equal([0u, 1u], new[] { secondA.Sequence, secondB.Sequence });
+        Assert.Equal([0u, 1u], [secondA.Sequence, secondB.Sequence]);
         Assert.Equal(0, queue.Count);
     }
 
@@ -82,8 +82,9 @@ public sealed class SessionCommandQueueTests
         var queue = new SessionCommandQueue(2);
         var first = queue.ReadAsync(TestContext.Current.CancellationToken).AsTask();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await queue.ReadAsync(TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await queue.ReadAsync(TestContext.Current.CancellationToken)
+        );
 
         queue.Complete();
         Assert.Null(await first);

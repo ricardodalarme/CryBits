@@ -24,7 +24,8 @@ public readonly record struct CharacterSummary(
     Guid ClassId,
     ushort Level,
     Guid LookId = default,
-    ImmutableArray<Guid> Equipment = default);
+    ImmutableArray<Guid> Equipment = default
+);
 
 /// <summary>Optional features a peer advertises.</summary>
 [Flags]
@@ -62,17 +63,33 @@ public enum AccountError : byte
     InvalidCurrentPassword = 21,
     AccountNotFound = 23,
     UnknownLook = 24,
+
     /// <summary>The username or password is incorrect, or the account cannot sign in.</summary>
     InvalidCredentials = 26,
 }
 
 /// <summary>First client message. <c>Contract</c> is filled by development builds so a mismatch can be named.</summary>
 [Message("net.client_hello")]
-public readonly partial record struct ClientHello(ProtocolVersion Version, ContentHash ContractHash, string ClientVersion, Guid ContentRevision, ulong Capabilities, ImmutableArray<string> Contract = default);
+public readonly partial record struct ClientHello(
+    ProtocolVersion Version,
+    ContentHash ContractHash,
+    string ClientVersion,
+    Guid ContentRevision,
+    ulong Capabilities,
+    ImmutableArray<string> Contract = default
+);
 
 /// <summary>Session identity, rates and live content.</summary>
 [Message("net.server_hello")]
-public readonly partial record struct ServerHello(Guid SessionToken, ushort TickRate, ushort SnapshotRate, ContentHash ContentManifestHash, ulong ServerTick, ulong Capabilities, ulong ClockOffset = 0);
+public readonly partial record struct ServerHello(
+    Guid SessionToken,
+    ushort TickRate,
+    ushort SnapshotRate,
+    ContentHash ContentManifestHash,
+    ulong ServerTick,
+    ulong Capabilities,
+    ulong ClockOffset = 0
+);
 
 /// <summary>Credentials. Never log them.</summary>
 [Message("net.authenticate")]
@@ -88,7 +105,11 @@ public readonly partial record struct Authenticate(string Username, string Passw
 
 /// <summary>Authentication outcome and the eight character slots.</summary>
 [Message("net.auth_result")]
-public readonly partial record struct AuthResult(Guid AccountId, ImmutableArray<CharacterSummary> Characters, ushort ErrorCode) : IBoundedMessage
+public readonly partial record struct AuthResult(
+    Guid AccountId,
+    ImmutableArray<CharacterSummary> Characters,
+    ushort ErrorCode
+) : IBoundedMessage
 {
     string? IBoundedMessage.Violation() => MessageLimits.Characters(Characters);
 }
@@ -99,7 +120,12 @@ public readonly partial record struct SelectCharacter(Guid CharacterId);
 
 /// <summary>The live content the client must load.</summary>
 [Message("net.content_manifest")]
-public readonly partial record struct ContentManifest(Guid ContentRevision, uint AssetCount, ContentHash ManifestHash, Guid ZoneId);
+public readonly partial record struct ContentManifest(
+    Guid ContentRevision,
+    uint AssetCount,
+    ContentHash ManifestHash,
+    Guid ZoneId
+);
 
 /// <summary>The client loaded the zone.</summary>
 [Message("net.zone_ready")]
@@ -115,7 +141,11 @@ public readonly partial record struct KeyframeRequest(Guid ZoneId, uint LastSnap
 
 /// <summary>A full snapshot.</summary>
 [Message("net.keyframe_response")]
-public readonly partial record struct KeyframeResponse(Guid ZoneId, uint SnapshotSequence, ReadOnlyMemory<byte> Payload);
+public readonly partial record struct KeyframeResponse(
+    Guid ZoneId,
+    uint SnapshotSequence,
+    ReadOnlyMemory<byte> Payload
+);
 
 /// <summary>Creates an account.</summary>
 [Message("net.register")]
@@ -149,7 +179,8 @@ public readonly partial record struct DeleteCharacter(Guid CharacterId);
 
 /// <summary>The account's characters after a change.</summary>
 [Message("net.character_list")]
-public readonly partial record struct CharacterList(ushort ErrorCode, ImmutableArray<CharacterSummary> Characters) : IBoundedMessage
+public readonly partial record struct CharacterList(ushort ErrorCode, ImmutableArray<CharacterSummary> Characters)
+    : IBoundedMessage
 {
     string? IBoundedMessage.Violation() => MessageLimits.Characters(Characters);
 }
@@ -178,20 +209,21 @@ public readonly partial record struct RequestPasswordReset(string Username, stri
 public readonly partial record struct PasswordResetRequested(
     ushort ErrorCode,
     string ResetToken = "",
-    string NewRecoveryCode = "") : IBoundedMessage
+    string NewRecoveryCode = ""
+) : IBoundedMessage
 {
     string? IBoundedMessage.Violation() =>
         MessageLimits.Text(ResetToken, MessageLimits.ResetTokenBytes)
         ?? MessageLimits.Text(NewRecoveryCode, MessageLimits.RecoveryCodeBytes);
 
     /// <summary>Names the error only, so no token or code reaches a log.</summary>
-    public override string ToString() =>
-        $"{nameof(PasswordResetRequested)}({nameof(ErrorCode)}={ErrorCode})";
+    public override string ToString() => $"{nameof(PasswordResetRequested)}({nameof(ErrorCode)}={ErrorCode})";
 }
 
 /// <summary>Sets a new password using a single-use reset token.</summary>
 [Message("net.reset_password")]
-public readonly partial record struct ResetPassword(string Username, string ResetToken, string NewPassword) : IBoundedMessage
+public readonly partial record struct ResetPassword(string Username, string ResetToken, string NewPassword)
+    : IBoundedMessage
 {
     string? IBoundedMessage.Violation() =>
         MessageLimits.Text(Username, MessageLimits.LoginUsernameBytes)
@@ -265,4 +297,3 @@ public readonly partial record struct StaffLoginChallenge(string RoleName) : IBo
 /// <param name="CharacterId">The selected character identity.</param>
 [Message("net.staff_login_confirm")]
 public readonly partial record struct StaffLoginConfirm(Guid CharacterId);
-

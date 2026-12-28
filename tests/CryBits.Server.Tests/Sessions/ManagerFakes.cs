@@ -1,16 +1,18 @@
+using System.Threading.Channels;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Sessions;
-using System.Threading.Channels;
 
 namespace CryBits.Server.Tests.Sessions;
 
 internal sealed class FakeSessionChannel : ISessionChannel
 {
-    private readonly Channel<TransportReceiveResult> _received =
-        Channel.CreateUnbounded<TransportReceiveResult>();
+    private readonly Channel<TransportReceiveResult> _received = Channel.CreateUnbounded<TransportReceiveResult>();
 
-    public FakeSessionChannel(SessionId? id = null) => Id = id ?? new SessionId(Guid.CreateVersion7());
+    public FakeSessionChannel(SessionId? id = null)
+    {
+        Id = id ?? new SessionId(Guid.CreateVersion7());
+    }
 
     public SessionId Id { get; }
 
@@ -44,8 +46,7 @@ internal sealed class FakeSessionChannel : ISessionChannel
         }
         catch (ChannelClosedException)
         {
-            return TransportReceiveResult.Fail(
-                new TransportError(TransportErrorCode.Closed, "closed"));
+            return TransportReceiveResult.Fail(new TransportError(TransportErrorCode.Closed, "closed"));
         }
     }
 
@@ -123,9 +124,10 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
         RecordingCommandSink? commands = null,
         int inboxCapacity = 8,
         int authenticatingTimeout = 10_000,
-        CryBits.Server.Zones.IWorldEntryGate? gate = null,
+        Zones.IWorldEntryGate? gate = null,
         Func<int, ISessionDrainSteps>? drainFactory = null,
-        AccountSessionGate? accountGate = null)
+        AccountSessionGate? accountGate = null
+    )
     {
         Clock = clock ?? new FakeServerClock();
         Drain = drain ?? new RecordingDrainSteps();
@@ -147,7 +149,7 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
 
     public int AuthenticatingTimeout { get; }
 
-    public CryBits.Server.Zones.IWorldEntryGate Gate { get; }
+    public Zones.IWorldEntryGate Gate { get; }
 
     public Func<int, ISessionDrainSteps>? DrainFactory { get; }
 
@@ -164,12 +166,10 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
             DrainFactory?.Invoke(Created.Count) ?? Drain,
             Commands,
             Gate,
-            new CryBits.Server.Setup.SessionTimeoutOptions
-            {
-                AuthenticatingMilliseconds = AuthenticatingTimeout,
-            },
+            new Server.Setup.SessionTimeoutOptions { AuthenticatingMilliseconds = AuthenticatingTimeout },
             InboxCapacity,
-            accountGate: AccountGate);
+            accountGate: AccountGate
+        );
 
         Created.Add(actor);
         return actor;
@@ -194,7 +194,8 @@ internal sealed class CoordinatedDrainSteps : ISessionDrainSteps
 
     public async ValueTask EnqueueCharacterSnapshotAsync(
         SessionDrainContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (!_waitsForPeer)
         {
@@ -210,12 +211,11 @@ internal sealed class CoordinatedDrainSteps : ISessionDrainSteps
         ValueTask.CompletedTask;
 }
 
-internal sealed class ThrowingEntryGate : CryBits.Server.Zones.IWorldEntryGate
+internal sealed class ThrowingEntryGate : Zones.IWorldEntryGate
 {
     public bool IsContentReady => true;
 
-    public bool CanEnter(CryBits.Core.Ids.ZoneId zone) =>
-        throw new InvalidOperationException("The entry gate faulted.");
+    public bool CanEnter(ZoneId zone) => throw new InvalidOperationException("The entry gate faulted.");
 }
 
 internal static class Wait

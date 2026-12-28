@@ -1,4 +1,3 @@
-using CryBits.Content;
 using CryBits.Cli.Services;
 using CryBits.Core.Ids;
 using Spectre.Console;
@@ -24,8 +23,11 @@ public sealed class ValidateCommand : AsyncCommand<ValidateSettings>
     }
 
     /// <inheritdoc />
-    public override Task<int> ExecuteAsync(CommandContext context, ValidateSettings settings, CancellationToken cancellationToken) =>
-        Task.FromResult(Run(settings));
+    public override Task<int> ExecuteAsync(
+        CommandContext context,
+        ValidateSettings settings,
+        CancellationToken cancellationToken
+    ) => Task.FromResult(Run(settings));
 
     private int Run(ValidateSettings settings)
     {
@@ -54,7 +56,11 @@ public sealed class BuildCommand : AsyncCommand<BuildSettings>
     }
 
     /// <inheritdoc />
-    public override Task<int> ExecuteAsync(CommandContext context, BuildSettings settings, CancellationToken cancellationToken)
+    public override Task<int> ExecuteAsync(
+        CommandContext context,
+        BuildSettings settings,
+        CancellationToken cancellationToken
+    )
     {
         var assetRoot = settings.Assets ?? ContentBuildService.DefaultAssetRoot(settings.Path);
         var outcome = _builds.Build(
@@ -62,7 +68,8 @@ public sealed class BuildCommand : AsyncCommand<BuildSettings>
             assetRoot,
             settings.Output,
             CommandRevisions.Parse(settings.Revision),
-            settings.Modules);
+            settings.Modules
+        );
         _console.WriteLine(CliOutput.Format(outcome, settings.Json));
         return Task.FromResult(outcome.ExitCode);
     }

@@ -1,18 +1,15 @@
-using CryBits.Content.Pipeline.Session;
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Content.Rules;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Content.Rules;
 using CryBits.Core.Diagnostics;
 using CryBits.Editor.Panels.Localization;
-using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
-using System.Collections.Immutable;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -28,10 +25,10 @@ public sealed class LocalizationEditorTests
     [Fact]
     public void Placeholders_ExtractAndCompareArguments()
     {
-        Assert.Equal(
-            ["{0}", "{name}"],
-            LocalizationPlaceholders.Extract("Hello {name}, score {0} and {{literal}}."));
-        Assert.True(LocalizationPlaceholders.Mismatch("Hello {name} {0}", "Ola {name}", out var missing, out var extra));
+        Assert.Equal(["{0}", "{name}"], LocalizationPlaceholders.Extract("Hello {name}, score {0} and {{literal}}."));
+        Assert.True(
+            LocalizationPlaceholders.Mismatch("Hello {name} {0}", "Ola {name}", out var missing, out var extra)
+        );
         Assert.Equal(["{0}"], missing);
         Assert.Empty(extra);
         Assert.False(LocalizationPlaceholders.Mismatch("Hello {name} {0}", "Ola {name} {0}", out _, out _));
@@ -45,23 +42,23 @@ public sealed class LocalizationEditorTests
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
 
-        var missingTranslation = Assert.Single(
-            module.EditorDiagnostics,
-            diagnostic => diagnostic.Code == LocalizationDiagnosticCodes.MissingTranslation);
+        var missingTranslation = Assert.Single(module.EditorDiagnostics, diagnostic =>
+            diagnostic.Code == LocalizationDiagnosticCodes.MissingTranslation
+        );
         Assert.Equal(DiagnosticSeverity.Warning, missingTranslation.Severity);
         Assert.Equal("localization/pt-BR/score", missingTranslation.Source);
-        Assert.DoesNotContain(
-            module.EditorDiagnostics,
-            diagnostic => diagnostic.Code == LocalizationDiagnosticCodes.PlaceholderMismatch);
+        Assert.DoesNotContain(module.EditorDiagnostics, diagnostic =>
+            diagnostic.Code == LocalizationDiagnosticCodes.PlaceholderMismatch
+        );
 
         module.SelectedLocale = "pt-BR";
         module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Greeting));
         module.EntryValue = "Ola";
         module.SaveEntry();
 
-        var mismatch = Assert.Single(
-            module.EditorDiagnostics,
-            diagnostic => diagnostic.Code == LocalizationDiagnosticCodes.PlaceholderMismatch);
+        var mismatch = Assert.Single(module.EditorDiagnostics, diagnostic =>
+            diagnostic.Code == LocalizationDiagnosticCodes.PlaceholderMismatch
+        );
         Assert.Equal(DiagnosticSeverity.Error, mismatch.Severity);
         Assert.Contains("missing {name}", mismatch.Message, StringComparison.Ordinal);
         Assert.Equal("localization/pt-BR/greeting", mismatch.Source);
@@ -70,15 +67,15 @@ public sealed class LocalizationEditorTests
 
         session.Undo();
         Assert.Equal("Ola {name}", module.EntryValue);
-        Assert.DoesNotContain(
-            module.EditorDiagnostics,
-            diagnostic => diagnostic.Code == LocalizationDiagnosticCodes.PlaceholderMismatch);
+        Assert.DoesNotContain(module.EditorDiagnostics, diagnostic =>
+            diagnostic.Code == LocalizationDiagnosticCodes.PlaceholderMismatch
+        );
 
         session.Redo();
         Assert.Equal("Ola", module.EntryValue);
-        Assert.Contains(
-            module.EditorDiagnostics,
-            diagnostic => diagnostic.Code == LocalizationDiagnosticCodes.PlaceholderMismatch);
+        Assert.Contains(module.EditorDiagnostics, diagnostic =>
+            diagnostic.Code == LocalizationDiagnosticCodes.PlaceholderMismatch
+        );
     }
 
     [Fact]
@@ -110,9 +107,9 @@ public sealed class LocalizationEditorTests
         module.NewValue = "Somente";
         module.AddEntry();
 
-        var missingFallback = Assert.Single(
-            module.EditorDiagnostics,
-            diagnostic => diagnostic.Code == LocalizationDiagnosticCodes.MissingFallbackKey);
+        var missingFallback = Assert.Single(module.EditorDiagnostics, diagnostic =>
+            diagnostic.Code == LocalizationDiagnosticCodes.MissingFallbackKey
+        );
         Assert.Equal(DiagnosticSeverity.Error, missingFallback.Severity);
         Assert.Equal("localization/en/only.pt", missingFallback.Source);
 
@@ -126,14 +123,16 @@ public sealed class LocalizationEditorTests
     public async Task LocalizationDiagnostics_NavigateToTheLocaleAndKey()
     {
         var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
-        using var shell = new ShellViewModel(
-            new FakeEditorDialogs(),
-            EditorTestData.Options());
-        await shell.ShowAsync(new ProjectSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
+        using var shell = new ShellViewModel(new FakeEditorDialogs(), EditorTestData.Options());
+        await shell.ShowAsync(
+            new ProjectSession(gateway.BaseSnapshot, gateway),
+            "test",
+            TestContext.Current.CancellationToken
+        );
 
-        var item = Assert.Single(
-            shell.Diagnostics,
-            diagnostic => diagnostic.Code == LocalizationDiagnosticCodes.MissingTranslation);
+        var item = Assert.Single(shell.Diagnostics, diagnostic =>
+            diagnostic.Code == LocalizationDiagnosticCodes.MissingTranslation
+        );
         Assert.Equal(DocumentPath.Localization("pt-BR", Score), item.Target);
 
         shell.SelectedDiagnostic = item;
@@ -141,7 +140,8 @@ public sealed class LocalizationEditorTests
 
         Assert.Equal("localization", shell.SelectedModule?.Id);
         var module = Assert.IsType<LocalizationEditorViewModel>(
-            shell.Modules.Single(static candidate => candidate.Id == "localization"));
+            shell.Modules.Single(static candidate => candidate.Id == "localization")
+        );
         Assert.Equal("pt-BR", module.SelectedLocale);
         Assert.Equal("score", module.SelectedEntry?.KeyText);
         Assert.Contains("localization/pt-BR/score", shell.NavigationTarget, StringComparison.Ordinal);
@@ -151,14 +151,13 @@ public sealed class LocalizationEditorTests
     public async Task Save_IncludesEveryLocaleTheAuthorEdited()
     {
         var gateway = new FakeContentStore { BaseSnapshot = EditorTestData.EmptyBase() };
-        using var shell = new ShellViewModel(
-            new FakeEditorDialogs(),
-            EditorTestData.Options());
+        using var shell = new ShellViewModel(new FakeEditorDialogs(), EditorTestData.Options());
         var session = new ProjectSession(gateway.BaseSnapshot, gateway);
         await shell.ShowAsync(session, "test", TestContext.Current.CancellationToken);
 
         var localization = Assert.IsType<LocalizationEditorViewModel>(
-            shell.Modules.Single(static module => module.Id == "localization"));
+            shell.Modules.Single(static module => module.Id == "localization")
+        );
         localization.NewKey = "menu.play";
         localization.NewValue = "Play";
         localization.AddEntry();
@@ -169,12 +168,13 @@ public sealed class LocalizationEditorTests
         localization.AddEntry();
 
         Assert.True(shell.IsDirty);
-        Assert.Contains(
-            shell.DiffChanges,
-            change => string.Equals(
+        Assert.Contains(shell.DiffChanges, change =>
+            string.Equals(
                 change.Path,
                 DocumentPath.Localization("pt-BR", new LocalizationKey("menu.play")).ToString(),
-                StringComparison.Ordinal));
+                StringComparison.Ordinal
+            )
+        );
 
         var edits = session.Edits;
         await session.SaveAsync(TestContext.Current.CancellationToken);
@@ -182,12 +182,12 @@ public sealed class LocalizationEditorTests
         Assert.Single(gateway.Saved);
 
         SetLocalizationEdit[] localizationEdits = [.. edits.OfType<SetLocalizationEdit>()];
-        Assert.Contains(
-            localizationEdits,
-            edit => edit.Locale == "en" && edit.Key.Value == "menu.play" && edit.Value == "Play");
-        Assert.Contains(
-            localizationEdits,
-            edit => edit.Locale == "pt-BR" && edit.Key.Value == "menu.play" && edit.Value == "Jogar");
+        Assert.Contains(localizationEdits, edit =>
+            edit.Locale == "en" && edit.Key.Value == "menu.play" && edit.Value == "Play"
+        );
+        Assert.Contains(localizationEdits, edit =>
+            edit.Locale == "pt-BR" && edit.Key.Value == "menu.play" && edit.Value == "Jogar"
+        );
     }
 
     [Theory]
@@ -324,21 +324,25 @@ public sealed class LocalizationEditorTests
     private static ContentSnapshot MultiLocaleBase()
     {
         var localization = new LocalizationSet(
-            ImmutableDictionary<string, LocalizationCatalog>.Empty
-                .Add(
+            ImmutableDictionary<string, LocalizationCatalog>
+                .Empty.Add(
                     "en",
                     new LocalizationCatalog(
                         "en",
-                        ImmutableDictionary<LocalizationKey, string>.Empty
-                            .Add(Greeting, "Hello {name}")
-                            .Add(Score, "Score: {0}")))
+                        ImmutableDictionary<LocalizationKey, string>
+                            .Empty.Add(Greeting, "Hello {name}")
+                            .Add(Score, "Score: {0}")
+                    )
+                )
                 .Add(
                     "pt-BR",
                     new LocalizationCatalog(
                         "pt-BR",
-                        ImmutableDictionary<LocalizationKey, string>.Empty
-                            .Add(Greeting, "Ola {name}"))),
-            "en");
+                        ImmutableDictionary<LocalizationKey, string>.Empty.Add(Greeting, "Ola {name}")
+                    )
+                ),
+            "en"
+        );
 
         return new ContentSnapshot(
             EditorTestData.BaseRevision,
@@ -347,6 +351,7 @@ public sealed class LocalizationEditorTests
             MapCatalog.Empty,
             AssetCatalog.Empty,
             GameRules.Default,
-            localization);
+            localization
+        );
     }
 }

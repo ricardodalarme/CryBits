@@ -14,16 +14,12 @@ public sealed class PostgresCryBitsDbContext : CryBitsDbContext
     /// <summary>Creates the context over provider options.</summary>
     /// <param name="options">The PostgreSQL provider options.</param>
     public PostgresCryBitsDbContext(DbContextOptions<PostgresCryBitsDbContext> options)
-        : base(options)
-    {
-    }
+        : base(options) { }
 
     /// <summary>Creates the context over a connection string.</summary>
     /// <param name="connectionString">The PostgreSQL connection string.</param>
     public PostgresCryBitsDbContext(string connectionString)
-        : base(BuildOptions(connectionString))
-    {
-    }
+        : base(BuildOptions(connectionString)) { }
 
     /// <inheritdoc />
     public override PersistenceProvider Provider => PersistenceProvider.Postgres;
@@ -35,8 +31,6 @@ public sealed class PostgresCryBitsDbContext : CryBitsDbContext
     public static DbContextOptions<PostgresCryBitsDbContext> BuildOptions(string connectionString)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
-        return new DbContextOptionsBuilder<PostgresCryBitsDbContext>()
-            .UseNpgsql(connectionString)
-            .Options;
+        return new DbContextOptionsBuilder<PostgresCryBitsDbContext>().UseNpgsql(connectionString).Options;
     }
 }

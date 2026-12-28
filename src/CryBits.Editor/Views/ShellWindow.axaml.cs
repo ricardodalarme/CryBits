@@ -42,8 +42,10 @@ public sealed partial class ShellWindow : Window
 
     private void OnUndoKeys(object? sender, KeyEventArgs e)
     {
-        if (DataContext is not ShellViewModel shell
-            || (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) == 0)
+        if (
+            DataContext is not ShellViewModel shell
+            || (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) == 0
+        )
         {
             return;
         }

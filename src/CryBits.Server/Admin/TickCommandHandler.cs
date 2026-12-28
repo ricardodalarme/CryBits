@@ -21,19 +21,26 @@ internal abstract class TickCommandHandler : AdminCommandHandler
     {
         if (!_development)
         {
-            return Task.FromResult(Result<AdminResult>.Fail(
-                AdminErrors.DevelopmentOnlyError("Pausing and stepping are only available on a development server.")));
+            return Task.FromResult(
+                Result<AdminResult>.Fail(
+                    AdminErrors.DevelopmentOnlyError("Pausing and stepping are only available on a development server.")
+                )
+            );
         }
 
         if (_tickControl is null)
         {
-            return Task.FromResult(Result<AdminResult>.Fail(
-                AdminErrors.UnavailableError("The development tick control is not available.")));
+            return Task.FromResult(
+                Result<AdminResult>.Fail(AdminErrors.UnavailableError("The development tick control is not available."))
+            );
         }
 
         return RunAsync(_tickControl, command, cancellationToken);
     }
 
     protected abstract Task<Result<AdminResult>> RunAsync(
-        ITickControl tick, AdminCommand command, CancellationToken cancellationToken);
+        ITickControl tick,
+        AdminCommand command,
+        CancellationToken cancellationToken
+    );
 }

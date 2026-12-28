@@ -8,7 +8,11 @@ namespace CryBits.Client.Inventory;
 public sealed class GatheringClient : IClientModule
 {
     /// <inheritdoc />
-    public void Configure(ClientBuilder client) => client
-        .HandleEvent<GatheredEvent>(static (got, events) => events.Publish(
-            ClientEvent.Gathered((ulong)got.Tick.Value, events.KeyOf(got.Entity), got.Item, got.Amount)));
+    public void Configure(ClientBuilder client) =>
+        client.HandleEvent<GatheredEvent>(
+            static (got, events) =>
+                events.Publish(
+                    ClientEvent.Gathered((ulong)got.Tick.Value, events.KeyOf(got.Entity), got.Item, got.Amount)
+                )
+        );
 }

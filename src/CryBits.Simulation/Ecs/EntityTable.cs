@@ -34,8 +34,6 @@ public sealed class EntityTable
     private EntityFlags[] _flags;
     private int[] _freeList;
     private int _freeCount;
-    private int _capacity;
-    private int _aliveCount;
 
     /// <summary>Initializes an empty table.</summary>
     public EntityTable()
@@ -48,10 +46,10 @@ public sealed class EntityTable
     }
 
     /// <summary>The number of allocated slots, alive or free. Retired slots are included.</summary>
-    public int Capacity => _capacity;
+    public int Capacity { get; private set; }
 
     /// <summary>The number of live entities.</summary>
-    public int AliveCount => _aliveCount;
+    public int AliveCount { get; private set; }
 
     /// <summary>Creates an entity in a free slot, or in a new slot when the free list is empty.</summary>
     /// <param name="key">The stable identity to assign to the entity.</param>
@@ -72,16 +70,16 @@ public sealed class EntityTable
         }
         else
         {
-            index = _capacity;
+            index = Capacity;
             EnsureSlotCapacity(index + 1);
-            _capacity = index + 1;
+            Capacity = index + 1;
             _generations[index] = FirstGeneration;
         }
 
         _keys[index] = key;
         _signatures[index] = default;
         _flags[index] = EntityFlags.Alive;
-        _aliveCount++;
+        AliveCount++;
 
         return new EntityHandle((uint)index, _generations[index]);
     }
@@ -104,7 +102,7 @@ public sealed class EntityTable
         _flags[index] = EntityFlags.None;
         _signatures[index] = default;
         _keys[index] = EntityKey.Empty;
-        _aliveCount--;
+        AliveCount--;
 
         if (_generations[index] == uint.MaxValue)
         {
@@ -176,7 +174,7 @@ public sealed class EntityTable
     public bool TryGetHandle(int entityIndex, out EntityHandle handle)
     {
         handle = EntityHandle.None;
-        if ((uint)entityIndex >= (uint)_capacity)
+        if ((uint)entityIndex >= (uint)Capacity)
         {
             return false;
         }
@@ -213,7 +211,7 @@ public sealed class EntityTable
     private bool TryResolve(EntityHandle handle, out int index)
     {
         index = -1;
-        if (handle.IsNone || handle.Index >= (uint)_capacity)
+        if (handle.IsNone || handle.Index >= (uint)Capacity)
         {
             return false;
         }
@@ -258,9 +256,8 @@ public sealed class EntityTable
     {
         if (_freeCount == _freeList.Length)
         {
-            var capacity = _freeList.Length == 0
-                ? MinimumCapacity
-                : (int)Math.Min((long)_freeList.Length * 2, Array.MaxLength);
+            var capacity =
+                _freeList.Length == 0 ? MinimumCapacity : (int)Math.Min((long)_freeList.Length * 2, Array.MaxLength);
             Array.Resize(ref _freeList, capacity);
         }
 
@@ -270,12 +267,13 @@ public sealed class EntityTable
     /// <summary>Rejects the reserved component id zero and ids beyond the signature bitset.</summary>
     private static void ValidateComponentId(ushort componentId)
     {
-        if (componentId == 0 || componentId >= BitSet256.Capacity)
+        if (componentId is 0 or >= BitSet256.Capacity)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(componentId),
                 componentId,
-                $"The component id must be between 1 and {BitSet256.Capacity - 1}.");
+                $"The component id must be between 1 and {BitSet256.Capacity - 1}."
+            );
         }
     }
 
@@ -303,13 +301,13 @@ public sealed class EntityTable
 
         /// <summary>Returns this enumerator so that <c>foreach</c> can drive it directly.</summary>
         /// <returns>A copy of this enumerator positioned before the first slot.</returns>
-        public EntityEnumerator GetEnumerator() => this;
+        public readonly EntityEnumerator GetEnumerator() => this;
 
         /// <summary>Advances to the next live slot.</summary>
         /// <returns><see langword="true"/> when another live entity was found.</returns>
         public bool MoveNext()
         {
-            var capacity = _table._capacity;
+            var capacity = _table.Capacity;
             var flags = _table._flags;
             var generations = _table._generations;
 

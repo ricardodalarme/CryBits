@@ -40,7 +40,11 @@ public sealed class SkiaCanvas : ISkiaCanvas
 
     /// <inheritdoc />
     public void ClipRect(RectI rect) =>
-        _canvas.ClipRect(new SKRect(rect.X, rect.Y, rect.Right, rect.Bottom), SKClipOperation.Intersect, antialias: false);
+        _canvas.ClipRect(
+            new SKRect(rect.X, rect.Y, rect.Right, rect.Bottom),
+            SKClipOperation.Intersect,
+            antialias: false
+        );
 
     /// <inheritdoc />
     public void DrawRect(RectF destination, Rgba color, bool additive = false)
@@ -52,13 +56,19 @@ public sealed class SkiaCanvas : ISkiaCanvas
             BlendMode = additive ? SKBlendMode.Plus : SKBlendMode.SrcOver,
         };
 
-        _canvas.DrawRect(
-            new SKRect(destination.X, destination.Y, destination.Right, destination.Bottom),
-            paint);
+        _canvas.DrawRect(new SKRect(destination.X, destination.Y, destination.Right, destination.Bottom), paint);
     }
 
     /// <inheritdoc />
-    public void DrawImage(ISkiaImageHandle image, RectF destination, RectF? source, Rgba tint, SpriteFlip flip, bool additive = false, int rotation = 0)
+    public void DrawImage(
+        ISkiaImageHandle image,
+        RectF destination,
+        RectF? source,
+        Rgba tint,
+        SpriteFlip flip,
+        bool additive = false,
+        int rotation = 0
+    )
     {
         ArgumentNullException.ThrowIfNull(image);
 
@@ -67,37 +77,48 @@ public sealed class SkiaCanvas : ISkiaCanvas
             throw new ArgumentException("The image was not created by this backend.", nameof(image));
         }
 
-        using var paint = new SKPaint { IsAntialias = false, BlendMode = additive ? SKBlendMode.Plus : SKBlendMode.SrcOver };
+        using var paint = new SKPaint
+        {
+            IsAntialias = false,
+            BlendMode = additive ? SKBlendMode.Plus : SKBlendMode.SrcOver,
+        };
         if (tint != Rgba.White)
         {
             paint.ColorFilter = SKColorFilter.CreateBlendMode(
                 new SKColor(tint.R, tint.G, tint.B, tint.A),
-                SKBlendMode.Modulate);
+                SKBlendMode.Modulate
+            );
         }
 
-        SKRect sourceRect = source is { } rect
+        var sourceRect = source is { } rect
             ? new SKRect(rect.X, rect.Y, rect.Right, rect.Bottom)
             : new SKRect(0, 0, handle.Width, handle.Height);
 
-        bool flipHorizontal = (flip & SpriteFlip.Horizontal) != 0;
-        bool flipVertical = (flip & SpriteFlip.Vertical) != 0;
+        var flipHorizontal = (flip & SpriteFlip.Horizontal) != 0;
+        var flipVertical = (flip & SpriteFlip.Vertical) != 0;
 
         _canvas.Save();
         if (rotation != 0)
         {
-            _canvas.RotateDegrees(rotation, destination.X + (destination.Width / 2), destination.Y + (destination.Height / 2));
+            _canvas.RotateDegrees(
+                rotation,
+                destination.X + (destination.Width / 2),
+                destination.Y + (destination.Height / 2)
+            );
         }
 
         _canvas.Translate(
             destination.X + (flipHorizontal ? destination.Width : 0f),
-            destination.Y + (flipVertical ? destination.Height : 0f));
+            destination.Y + (flipVertical ? destination.Height : 0f)
+        );
         _canvas.Scale(flipHorizontal ? -1f : 1f, flipVertical ? -1f : 1f);
         _canvas.DrawImage(
             handle.Image,
             sourceRect,
             new SKRect(0, 0, destination.Width, destination.Height),
             new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None),
-            paint);
+            paint
+        );
         _canvas.Restore();
     }
 }

@@ -1,5 +1,3 @@
-using CryBits.Client.Combat;
-using CryBits.Contracts.Common;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
@@ -7,6 +5,7 @@ using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
 using CryBits.Client.Startup;
+using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
@@ -33,8 +32,9 @@ public sealed class FightScreensTests
                 runtime,
                 world,
                 player,
-                () => ClientContentFixture.ItemSnapshot(),
-                store);
+                ClientContentFixture.ItemSnapshot,
+                store
+            );
 
             Assert.False(screens.Game.Combat.InCombat);
             Assert.Equal(0, screens.Game.Combat.SecondsLeft);
@@ -68,9 +68,7 @@ public sealed class FightScreensTests
             {
                 dir.Delete(recursive: true);
             }
-            catch (IOException)
-            {
-            }
+            catch (IOException) { }
         }
     }
 

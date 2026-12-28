@@ -1,21 +1,21 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Summons;
-using CryBits.Gameplay.Shared.Spells;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Spells;
+using CryBits.Gameplay.Shared.Summons;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Contracts.Movement.Collision;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Movement;
 
 namespace CryBits.Gameplay.Server.Spawning;
 
@@ -76,7 +76,8 @@ namespace CryBits.Gameplay.Server.Spawning;
         typeof(Spellbook),
     ],
     RunsAfter = ["rpg.death"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class NpcRespawnSystem : ISystem
 {
     private MapCatalogCollision? _collision;
@@ -90,8 +91,10 @@ public sealed class NpcRespawnSystem : ISystem
 
         foreach (var handle in world.Query<NpcState, VitalPools>())
         {
-            if (world.Has<PlayerProfile>(handle)
-                || (world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(handle)))
+            if (
+                world.Has<PlayerProfile>(handle)
+                || (world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(handle))
+            )
             {
                 continue;
             }
@@ -103,19 +106,16 @@ public sealed class NpcRespawnSystem : ISystem
             }
 
             var position = world.Read<Position>(handle);
-            var spawn = world.Has<Spawn>(handle)
-                ? world.Read<Spawn>(handle)
-                : default;
+            var spawn = world.Has<Spawn>(handle) ? world.Read<Spawn>(handle) : default;
 
             var preferred = world.Has<Spawn>(handle) ? spawn.SpawnTile : position.Tile;
-            var spawnMap = world.Has<Spawn>(handle) && !spawn.SpawnMap.IsEmpty
-                ? spawn.SpawnMap
-                : position.Map;
+            var spawnMap = world.Has<Spawn>(handle) && !spawn.SpawnMap.IsEmpty ? spawn.SpawnMap : position.Map;
             if (world.Has<Spawn>(handle) && Placement(context, spawnMap, npc) is { Radius: > 0 } area)
             {
-                if (NpcKit.AreaTile(
-                        context, GetCollision(context), spawnMap, area, handle, (ulong)(uint)handle.Index)
-                    is not { } chosen)
+                if (
+                    NpcKit.AreaTile(context, GetCollision(context), spawnMap, area, handle, handle.Index)
+                    is not { } chosen
+                )
                 {
                     Defer(world, handle, npc, context.Tick.Tick.Value);
                     continue;
@@ -124,7 +124,7 @@ public sealed class NpcRespawnSystem : ISystem
                 preferred = chosen;
             }
 
-            if (!TryFindRespawnTile(context, world, handle, spawnMap, preferred, out var tile))
+            if (!TryFindRespawnTile(context, handle, spawnMap, preferred, out var tile))
             {
                 Defer(world, handle, npc, context.Tick.Tick.Value);
                 continue;
@@ -143,18 +143,19 @@ public sealed class NpcRespawnSystem : ISystem
         in Spawn spawn,
         in Position position,
         MapId spawnMap,
-        TilePosition tile)
+        TilePosition tile
+    )
     {
         // The placement decides again which kind appears, and the kind which version.
         var night = context.Content.Rules.Clock.IsNight(WorldTime.Minute(context));
-        var kind = !world.Has<Spawn>(handle)
-            ? npc.Definition
+        var kind =
+            !world.Has<Spawn>(handle) ? npc.Definition
             : Placement(context, spawnMap, npc) is { } placement
-              && NpcKit.Choose(context, placement, night, (ulong)(uint)handle.Index) is { } chosen
+            && NpcKit.Choose(context, placement, night, handle.Index) is { } chosen
                 ? chosen.Id
-                : spawn.Definition;
+            : spawn.Definition;
         var appearing = context.Content.Definitions.Npcs.TryGet(kind, out var placed)
-            ? NpcKit.Pick(context, placed, (ulong)(uint)handle.Index)
+            ? NpcKit.Pick(context, placed, handle.Index)
             : null;
         var next = appearing is null ? npc : npc with { Definition = appearing.Id };
 
@@ -250,10 +251,7 @@ public sealed class NpcRespawnSystem : ISystem
     }
 
     /// <summary>Resolves the full vital pool of the definition, keeping the current pool when it is unknown.</summary>
-    private static VitalPools RestoreVitals(
-        in SystemContext context,
-        in NpcState npc,
-        in VitalPools current)
+    private static VitalPools RestoreVitals(in SystemContext context, in NpcState npc, in VitalPools current)
     {
         if (!context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
         {
@@ -264,19 +262,18 @@ public sealed class NpcRespawnSystem : ISystem
             definition.Vitals.Hp,
             definition.Vitals.Mp,
             definition.Vitals.MaxHp,
-            definition.Vitals.MaxMp);
+            definition.Vitals.MaxMp
+        );
     }
 
     /// <summary>Re-resolves the placement respawn override against the pinned map content.</summary>
-    private static int ResolveRespawnSeconds(
-        in SystemContext context,
-        in NpcState npc,
-        in Spawn spawn,
-        MapId map)
+    private static int ResolveRespawnSeconds(in SystemContext context, in NpcState npc, in Spawn spawn, MapId map)
     {
-        if (Placement(context, map, npc) is { } placement
+        if (
+            Placement(context, map, npc) is { } placement
             && context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition)
-            && placement.Includes(npc.Definition))
+            && placement.Includes(npc.Definition)
+        )
         {
             return placement.RespawnSeconds >= 0 ? placement.RespawnSeconds : definition.RespawnSeconds;
         }
@@ -299,11 +296,11 @@ public sealed class NpcRespawnSystem : ISystem
     /// <summary>Finds a free respawn tile: the preferred one, then the fixed cardinal neighbours.</summary>
     private bool TryFindRespawnTile(
         in SystemContext context,
-        World world,
         EntityHandle handle,
         MapId map,
         TilePosition preferred,
-        out TilePosition tile)
+        out TilePosition tile
+    )
     {
         var collision = GetCollision(context);
 
@@ -350,25 +347,27 @@ public sealed class NpcRespawnSystem : ISystem
     }
 
     /// <summary>Gets the cardinal direction at a fixed index: up, right, down, left.</summary>
-    private static Direction CardinalAt(int index) => index switch
-    {
-        0 => Direction.Up,
-        1 => Direction.Right,
-        2 => Direction.Down,
-        _ => Direction.Left,
-    };
+    private static Direction CardinalAt(int index) =>
+        index switch
+        {
+            0 => Direction.Up,
+            1 => Direction.Right,
+            2 => Direction.Down,
+            _ => Direction.Left,
+        };
 
     /// <summary>Gets the collision view for the pinned content snapshot, rebuilding it only when inputs change.</summary>
     private MapCatalogCollision GetCollision(in SystemContext context)
     {
-        if (_collision is null
+        if (
+            _collision is null
             || !ReferenceEquals(_collisionContent, context.Content)
-            || !ReferenceEquals(_collisionSpatial, context.Spatial))
+            || !ReferenceEquals(_collisionSpatial, context.Spatial)
+        )
         {
             _collisionContent = context.Content;
             _collisionSpatial = context.Spatial;
-            _collision = new MapCatalogCollision(
-                context.Content.Maps);
+            _collision = new MapCatalogCollision(context.Content.Maps);
         }
 
         return _collision;

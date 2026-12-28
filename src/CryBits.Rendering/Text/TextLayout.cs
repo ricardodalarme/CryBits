@@ -1,7 +1,5 @@
-using CryBits.Core.Ids;
-using CryBits.Rendering.DrawLists;
 using System.Collections.Immutable;
-using System.Text;
+using CryBits.Rendering.DrawLists;
 
 namespace CryBits.Rendering.Text;
 
@@ -46,7 +44,8 @@ public static class TextLayout
         Rgba color,
         int layer,
         int ySort,
-        TextAlign align)
+        TextAlign align
+    )
     {
         ArgumentNullException.ThrowIfNull(atlas);
         ArgumentNullException.ThrowIfNull(text);
@@ -57,19 +56,29 @@ public static class TextLayout
         }
 
         var builder = ImmutableArray.CreateBuilder<DrawSprite>();
-        int anchorX = (int)MathF.Round(position.X);
-        int penY = (int)MathF.Round(position.Y);
+        var anchorX = (int)MathF.Round(position.X);
+        var penY = (int)MathF.Round(position.Y);
 
-        int lineStart = 0;
+        var lineStart = 0;
         while (lineStart <= text.Length)
         {
-            int lineEnd = text.IndexOf('\n', lineStart);
+            var lineEnd = text.IndexOf('\n', lineStart, StringComparison.Ordinal);
             if (lineEnd < 0)
             {
                 lineEnd = text.Length;
             }
 
-            LayoutLine(atlas, text.AsSpan(lineStart, lineEnd - lineStart), anchorX, penY, color, layer, ySort, align, builder);
+            LayoutLine(
+                atlas,
+                text.AsSpan(lineStart, lineEnd - lineStart),
+                anchorX,
+                penY,
+                color,
+                layer,
+                ySort,
+                align,
+                builder
+            );
             penY += atlas.LineHeight;
 
             if (lineEnd == text.Length)
@@ -102,10 +111,11 @@ public static class TextLayout
         int layer,
         int ySort,
         TextAlign align,
-        ImmutableArray<DrawSprite>.Builder builder)
+        ImmutableArray<DrawSprite>.Builder builder
+    )
     {
-        int width = MeasureSpan(atlas, line);
-        int penX = align switch
+        var width = MeasureSpan(atlas, line);
+        var penX = align switch
         {
             TextAlign.Center => anchorX - (width / 2),
             TextAlign.Right => anchorX - width,
@@ -113,9 +123,9 @@ public static class TextLayout
         };
 
         var previous = -1;
-        foreach (Rune rune in line.EnumerateRunes())
+        foreach (var rune in line.EnumerateRunes())
         {
-            if (!atlas.TryGetGlyph(rune.Value, out FontGlyph glyph))
+            if (!atlas.TryGetGlyph(rune.Value, out var glyph))
             {
                 continue;
             }
@@ -127,15 +137,18 @@ public static class TextLayout
 
             if (!glyph.Source.IsEmpty)
             {
-                AssetId page = glyph.Page.IsEmpty ? atlas.Font : glyph.Page;
-                builder.Add(new DrawSprite(
-                    page,
-                    new RectF(penX + glyph.OffsetX, penY + glyph.OffsetY, glyph.Source.Width, glyph.Source.Height),
-                    glyph.Source,
-                    layer,
-                    ySort,
-                    color,
-                    SpriteFlip.None));
+                var page = glyph.Page.IsEmpty ? atlas.Font : glyph.Page;
+                builder.Add(
+                    new DrawSprite(
+                        page,
+                        new RectF(penX + glyph.OffsetX, penY + glyph.OffsetY, glyph.Source.Width, glyph.Source.Height),
+                        glyph.Source,
+                        layer,
+                        ySort,
+                        color,
+                        SpriteFlip.None
+                    )
+                );
             }
 
             penX += glyph.Advance;
@@ -151,9 +164,9 @@ public static class TextLayout
     {
         var width = 0;
         var previous = -1;
-        foreach (Rune rune in line.EnumerateRunes())
+        foreach (var rune in line.EnumerateRunes())
         {
-            if (!atlas.TryGetGlyph(rune.Value, out FontGlyph glyph))
+            if (!atlas.TryGetGlyph(rune.Value, out var glyph))
             {
                 continue;
             }

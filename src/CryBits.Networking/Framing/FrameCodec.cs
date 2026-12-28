@@ -80,15 +80,10 @@ public static class FrameCodec
         FrameFlags flags,
         MessageChannel channel,
         uint sequence,
-        ReadOnlySpan<byte> payload)
+        ReadOnlySpan<byte> payload
+    )
     {
-        return new FrameHeader(
-            (uint)payload.Length,
-            messageId,
-            flags,
-            channel,
-            sequence,
-            Crc32C.Compute(payload));
+        return new FrameHeader((uint)payload.Length, messageId, flags, channel, sequence, Crc32C.Compute(payload));
     }
 
     /// <summary>Writes one length-prefixed stream frame.</summary>
@@ -105,16 +100,16 @@ public static class FrameCodec
         ArgumentNullException.ThrowIfNull(writer);
         ValidateForWrite(header, payload);
 
-        int total = StreamHeaderLength + payload.Length;
-        Span<byte> destination = writer.GetSpan(total);
-        Span<byte> headerBytes = destination.Slice(0, StreamHeaderLength);
-        BinaryPrimitives.WriteUInt32LittleEndian(headerBytes.Slice(StreamLengthOffset), header.PayloadLength);
-        BinaryPrimitives.WriteUInt16LittleEndian(headerBytes.Slice(StreamMessageIdOffset), header.MessageId);
+        var total = StreamHeaderLength + payload.Length;
+        var destination = writer.GetSpan(total);
+        var headerBytes = destination[..StreamHeaderLength];
+        BinaryPrimitives.WriteUInt32LittleEndian(headerBytes[..], header.PayloadLength);
+        BinaryPrimitives.WriteUInt16LittleEndian(headerBytes[StreamMessageIdOffset..], header.MessageId);
         headerBytes[StreamFlagsOffset] = (byte)header.Flags;
         headerBytes[StreamChannelOffset] = (byte)header.Channel;
-        BinaryPrimitives.WriteUInt32LittleEndian(headerBytes.Slice(StreamSequenceOffset), header.Sequence);
-        BinaryPrimitives.WriteUInt32LittleEndian(headerBytes.Slice(StreamCrcOffset), header.Crc32C);
-        payload.CopyTo(destination.Slice(StreamHeaderLength));
+        BinaryPrimitives.WriteUInt32LittleEndian(headerBytes[StreamSequenceOffset..], header.Sequence);
+        BinaryPrimitives.WriteUInt32LittleEndian(headerBytes[StreamCrcOffset..], header.Crc32C);
+        payload.CopyTo(destination[StreamHeaderLength..]);
         writer.Advance(total);
     }
 
@@ -132,15 +127,15 @@ public static class FrameCodec
         ArgumentNullException.ThrowIfNull(writer);
         ValidateForWrite(header, payload);
 
-        int total = DatagramHeaderLength + payload.Length;
-        Span<byte> destination = writer.GetSpan(total);
-        Span<byte> headerBytes = destination.Slice(0, DatagramHeaderLength);
-        BinaryPrimitives.WriteUInt16LittleEndian(headerBytes.Slice(DatagramMessageIdOffset), header.MessageId);
+        var total = DatagramHeaderLength + payload.Length;
+        var destination = writer.GetSpan(total);
+        var headerBytes = destination[..DatagramHeaderLength];
+        BinaryPrimitives.WriteUInt16LittleEndian(headerBytes[..], header.MessageId);
         headerBytes[DatagramFlagsOffset] = (byte)header.Flags;
         headerBytes[DatagramChannelOffset] = (byte)header.Channel;
-        BinaryPrimitives.WriteUInt32LittleEndian(headerBytes.Slice(DatagramSequenceOffset), header.Sequence);
-        BinaryPrimitives.WriteUInt32LittleEndian(headerBytes.Slice(DatagramCrcOffset), header.Crc32C);
-        payload.CopyTo(destination.Slice(DatagramHeaderLength));
+        BinaryPrimitives.WriteUInt32LittleEndian(headerBytes[DatagramSequenceOffset..], header.Sequence);
+        BinaryPrimitives.WriteUInt32LittleEndian(headerBytes[DatagramCrcOffset..], header.Crc32C);
+        payload.CopyTo(destination[DatagramHeaderLength..]);
         writer.Advance(total);
     }
 
@@ -163,7 +158,7 @@ public static class FrameCodec
     /// <returns>The decoded frame or a structured failure. Never throws for malformed input.</returns>
     public static FrameReadResult ReadFirst(ReadOnlySequence<byte> input, out long bytesConsumed)
     {
-        FrameReadResult result = ReadCore(input, allowTrailing: true);
+        var result = ReadCore(input, allowTrailing: true);
         bytesConsumed = result.BytesConsumed;
         return result;
     }
@@ -177,33 +172,36 @@ public static class FrameCodec
         {
             return Failure(
                 FrameErrorCode.TruncatedHeader,
-                "A datagram frame needs " + DatagramHeaderLength.ToString(CultureInfo.InvariantCulture)
-                    + " header byte(s) but the datagram carries " + input.Length.ToString(CultureInfo.InvariantCulture));
+                "A datagram frame needs "
+                    + DatagramHeaderLength.ToString(CultureInfo.InvariantCulture)
+                    + " header byte(s) but the datagram carries "
+                    + input.Length.ToString(CultureInfo.InvariantCulture)
+            );
         }
 
         Span<byte> headerBytes = stackalloc byte[DatagramHeaderLength];
         input.Slice(0, DatagramHeaderLength).CopyTo(headerBytes);
 
-        ushort messageId = BinaryPrimitives.ReadUInt16LittleEndian(headerBytes.Slice(DatagramMessageIdOffset));
-        FrameFlags flags = (FrameFlags)headerBytes[DatagramFlagsOffset];
-        byte channelByte = headerBytes[DatagramChannelOffset];
-        uint sequence = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes.Slice(DatagramSequenceOffset));
-        uint crc = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes.Slice(DatagramCrcOffset));
+        var messageId = BinaryPrimitives.ReadUInt16LittleEndian(headerBytes[..]);
+        var flags = (FrameFlags)headerBytes[DatagramFlagsOffset];
+        var channelByte = headerBytes[DatagramChannelOffset];
+        var sequence = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes[DatagramSequenceOffset..]);
+        var crc = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes[DatagramCrcOffset..]);
 
-        FrameReadResult? invalid = ValidateHeader(messageId, flags, channelByte, out MessageChannel channel);
+        var invalid = ValidateHeader(messageId, flags, channelByte, out var channel);
         if (invalid.HasValue)
         {
             return invalid.Value;
         }
 
-        long payloadLength = input.Length - DatagramHeaderLength;
+        var payloadLength = input.Length - DatagramHeaderLength;
         if (payloadLength > GetMaxPayloadLength(channel))
         {
             return Oversize(channel, payloadLength);
         }
 
-        ReadOnlySequence<byte> payload = input.Slice(DatagramHeaderLength, payloadLength);
-        uint actual = Crc32C.Compute(payload);
+        var payload = input.Slice(DatagramHeaderLength, payloadLength);
+        var actual = Crc32C.Compute(payload);
         if (actual != crc)
         {
             return CrcFailure(crc, actual);
@@ -219,21 +217,24 @@ public static class FrameCodec
         {
             return Failure(
                 FrameErrorCode.TruncatedHeader,
-                "A stream frame needs " + StreamHeaderLength.ToString(CultureInfo.InvariantCulture)
-                    + " header byte(s) but the input carries " + input.Length.ToString(CultureInfo.InvariantCulture));
+                "A stream frame needs "
+                    + StreamHeaderLength.ToString(CultureInfo.InvariantCulture)
+                    + " header byte(s) but the input carries "
+                    + input.Length.ToString(CultureInfo.InvariantCulture)
+            );
         }
 
         Span<byte> headerBytes = stackalloc byte[StreamHeaderLength];
         input.Slice(0, StreamHeaderLength).CopyTo(headerBytes);
 
-        uint payloadLength = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes.Slice(StreamLengthOffset));
-        ushort messageId = BinaryPrimitives.ReadUInt16LittleEndian(headerBytes.Slice(StreamMessageIdOffset));
-        FrameFlags flags = (FrameFlags)headerBytes[StreamFlagsOffset];
-        byte channelByte = headerBytes[StreamChannelOffset];
-        uint sequence = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes.Slice(StreamSequenceOffset));
-        uint crc = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes.Slice(StreamCrcOffset));
+        var payloadLength = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes[..]);
+        var messageId = BinaryPrimitives.ReadUInt16LittleEndian(headerBytes[StreamMessageIdOffset..]);
+        var flags = (FrameFlags)headerBytes[StreamFlagsOffset];
+        var channelByte = headerBytes[StreamChannelOffset];
+        var sequence = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes[StreamSequenceOffset..]);
+        var crc = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes[StreamCrcOffset..]);
 
-        FrameReadResult? invalid = ValidateHeader(messageId, flags, channelByte, out MessageChannel channel);
+        var invalid = ValidateHeader(messageId, flags, channelByte, out var channel);
         if (invalid.HasValue)
         {
             return invalid.Value;
@@ -244,26 +245,32 @@ public static class FrameCodec
             return Oversize(channel, payloadLength);
         }
 
-        long total = StreamHeaderLength + (long)payloadLength;
+        var total = StreamHeaderLength + (long)payloadLength;
         if (input.Length < total)
         {
             return Failure(
                 FrameErrorCode.TruncatedPayload,
-                "The header declares " + payloadLength.ToString(CultureInfo.InvariantCulture)
-                    + " payload byte(s) but only " + (input.Length - StreamHeaderLength).ToString(CultureInfo.InvariantCulture)
-                    + " remain");
+                "The header declares "
+                    + payloadLength.ToString(CultureInfo.InvariantCulture)
+                    + " payload byte(s) but only "
+                    + (input.Length - StreamHeaderLength).ToString(CultureInfo.InvariantCulture)
+                    + " remain"
+            );
         }
 
         if (!allowTrailing && input.Length > total)
         {
             return Failure(
                 FrameErrorCode.TrailingBytes,
-                "The frame ends after " + total.ToString(CultureInfo.InvariantCulture)
-                    + " byte(s) but the input carries " + input.Length.ToString(CultureInfo.InvariantCulture));
+                "The frame ends after "
+                    + total.ToString(CultureInfo.InvariantCulture)
+                    + " byte(s) but the input carries "
+                    + input.Length.ToString(CultureInfo.InvariantCulture)
+            );
         }
 
-        ReadOnlySequence<byte> payload = input.Slice(StreamHeaderLength, payloadLength);
-        uint actual = Crc32C.Compute(payload);
+        var payload = input.Slice(StreamHeaderLength, payloadLength);
+        var actual = Crc32C.Compute(payload);
         if (actual != crc)
         {
             return CrcFailure(crc, actual);
@@ -277,14 +284,18 @@ public static class FrameCodec
         ushort messageId,
         FrameFlags flags,
         byte channelByte,
-        out MessageChannel channel)
+        out MessageChannel channel
+    )
     {
         channel = default;
         if (channelByte > (byte)MessageChannel.Snapshots)
         {
             return Failure(
                 FrameErrorCode.UnknownChannel,
-                "Channel " + channelByte.ToString(CultureInfo.InvariantCulture) + " is not declared by the protocol schema");
+                "Channel "
+                    + channelByte.ToString(CultureInfo.InvariantCulture)
+                    + " is not declared by the protocol schema"
+            );
         }
 
         channel = (MessageChannel)channelByte;
@@ -292,15 +303,20 @@ public static class FrameCodec
         {
             return Failure(
                 FrameErrorCode.UnknownMessage,
-                "Message id " + messageId.ToString(CultureInfo.InvariantCulture) + " is not declared by the protocol schema");
+                "Message id "
+                    + messageId.ToString(CultureInfo.InvariantCulture)
+                    + " is not declared by the protocol schema"
+            );
         }
 
         if ((flags & ~KnownFlags) != 0)
         {
             return Failure(
                 FrameErrorCode.UnknownFlags,
-                "Flags 0x" + ((byte)flags).ToString("x2", CultureInfo.InvariantCulture)
-                    + " set a bit this protocol version does not define");
+                "Flags 0x"
+                    + ((byte)flags).ToString("x2", CultureInfo.InvariantCulture)
+                    + " set a bit this protocol version does not define"
+            );
         }
 
         return null;
@@ -311,12 +327,24 @@ public static class FrameCodec
         if (header.PayloadLength != (uint)payload.Length)
         {
             throw new ArgumentException(
-                "The header payload length " + header.PayloadLength.ToString(CultureInfo.InvariantCulture)
-                    + " does not match the " + payload.Length.ToString(CultureInfo.InvariantCulture) + " supplied byte(s).",
-                nameof(header));
+                "The header payload length "
+                    + header.PayloadLength.ToString(CultureInfo.InvariantCulture)
+                    + " does not match the "
+                    + payload.Length.ToString(CultureInfo.InvariantCulture)
+                    + " supplied byte(s).",
+                nameof(header)
+            );
         }
 
-        if (header.Channel is not (MessageChannel.Control or MessageChannel.Commands or MessageChannel.Bulk or MessageChannel.Snapshots))
+        if (
+            header.Channel
+            is not (
+                MessageChannel.Control
+                or MessageChannel.Commands
+                or MessageChannel.Bulk
+                or MessageChannel.Snapshots
+            )
+        )
         {
             throw new ArgumentException("Unknown message channel " + header.Channel + ".", nameof(header));
         }
@@ -324,16 +352,23 @@ public static class FrameCodec
         if (!MessageChannels.TryGet(header.MessageId, out _))
         {
             throw new ArgumentException(
-                "Message id " + header.MessageId.ToString(CultureInfo.InvariantCulture) + " is not declared by the protocol schema.",
-                nameof(header));
+                "Message id "
+                    + header.MessageId.ToString(CultureInfo.InvariantCulture)
+                    + " is not declared by the protocol schema.",
+                nameof(header)
+            );
         }
 
         if (header.PayloadLength > GetMaxPayloadLength(header.Channel))
         {
             throw new ArgumentException(
-                "The payload exceeds the " + GetMaxPayloadLength(header.Channel).ToString(CultureInfo.InvariantCulture)
-                    + "-byte limit of channel " + header.Channel + ".",
-                nameof(header));
+                "The payload exceeds the "
+                    + GetMaxPayloadLength(header.Channel).ToString(CultureInfo.InvariantCulture)
+                    + "-byte limit of channel "
+                    + header.Channel
+                    + ".",
+                nameof(header)
+            );
         }
 
         if ((header.Flags & ~KnownFlags) != 0)
@@ -341,13 +376,17 @@ public static class FrameCodec
             throw new ArgumentException("Unknown frame flag " + header.Flags + ".", nameof(header));
         }
 
-        uint actual = Crc32C.Compute(payload);
+        var actual = Crc32C.Compute(payload);
         if (actual != header.Crc32C)
         {
             throw new ArgumentException(
-                "The header CRC32C 0x" + header.Crc32C.ToString("x8", CultureInfo.InvariantCulture)
-                    + " does not match the payload CRC32C 0x" + actual.ToString("x8", CultureInfo.InvariantCulture) + ".",
-                nameof(header));
+                "The header CRC32C 0x"
+                    + header.Crc32C.ToString("x8", CultureInfo.InvariantCulture)
+                    + " does not match the payload CRC32C 0x"
+                    + actual.ToString("x8", CultureInfo.InvariantCulture)
+                    + ".",
+                nameof(header)
+            );
         }
     }
 
@@ -355,17 +394,24 @@ public static class FrameCodec
     {
         return Failure(
             FrameErrorCode.OversizePayload,
-            "The payload length " + payloadLength.ToString(CultureInfo.InvariantCulture)
-                + " exceeds the " + GetMaxPayloadLength(channel).ToString(CultureInfo.InvariantCulture)
-                + "-byte limit of channel " + channel);
+            "The payload length "
+                + payloadLength.ToString(CultureInfo.InvariantCulture)
+                + " exceeds the "
+                + GetMaxPayloadLength(channel).ToString(CultureInfo.InvariantCulture)
+                + "-byte limit of channel "
+                + channel
+        );
     }
 
     private static FrameReadResult CrcFailure(uint expected, uint actual)
     {
         return Failure(
             FrameErrorCode.CrcMismatch,
-            "CRC32C mismatch: header 0x" + expected.ToString("x8", CultureInfo.InvariantCulture)
-                + " payload 0x" + actual.ToString("x8", CultureInfo.InvariantCulture));
+            "CRC32C mismatch: header 0x"
+                + expected.ToString("x8", CultureInfo.InvariantCulture)
+                + " payload 0x"
+                + actual.ToString("x8", CultureInfo.InvariantCulture)
+        );
     }
 
     private static FrameReadResult Failure(FrameErrorCode code, string detail)

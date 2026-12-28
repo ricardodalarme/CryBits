@@ -34,7 +34,9 @@ public static class ServerMetricsText
             "crybits_server_content_ready " + (status.ContentReady ? "1" : "0"),
             "# HELP crybits_server_content_revision_info The live content revision.",
             "# TYPE crybits_server_content_revision_info gauge",
-            "crybits_server_content_revision_info{revision=\"" + status.ContentRevision.Value.ToString("D", invariant) + "\"} 1",
+            "crybits_server_content_revision_info{revision=\""
+                + status.ContentRevision.Value.ToString("D", invariant)
+                + "\"} 1",
             "# HELP crybits_server_character_snapshots_saved Character snapshots written.",
             "# TYPE crybits_server_character_snapshots_saved counter",
             "crybits_server_character_snapshots_saved " + status.SavedCharacters.ToString(invariant),
@@ -101,6 +103,7 @@ public static class ServerMetricsText
             "# HELP crybits_server_events_fanout_faults Observer emissions that threw.",
             "# TYPE crybits_server_events_fanout_faults counter",
             "crybits_server_events_fanout_faults " + status.EventFanOutFaults.ToString(invariant),
-            string.Empty);
+            string.Empty
+        );
     }
 }

@@ -34,10 +34,12 @@ public static class ContentPaths
             }
         }
 
-        if (Path.IsPathRooted(relativePath) ||
-            relativePath.StartsWith('/') ||
-            relativePath.StartsWith('\\') ||
-            (relativePath.Length >= 2 && relativePath[1] == ':'))
+        if (
+            Path.IsPathRooted(relativePath)
+            || relativePath.StartsWith('/', StringComparison.Ordinal)
+            || relativePath.StartsWith('\\', StringComparison.Ordinal)
+            || (relativePath.Length >= 2 && relativePath[1] == ':')
+        )
         {
             throw Outside(relativePath, "an absolute path is not allowed");
         }
@@ -62,7 +64,8 @@ public static class ContentPaths
         {
             full = Path.GetFullPath(Path.Combine(root, relativePath));
         }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        catch (Exception exception)
+            when (exception is ArgumentException or NotSupportedException or PathTooLongException)
         {
             throw Outside(relativePath, "the path is not valid on this computer");
         }
@@ -83,8 +86,11 @@ public static class ContentPaths
         {
             throw new ContentToolException(
                 "content.path.resolve-failed",
-                FormattableString.Invariant($"The path '{relativePath}' cannot be resolved safely: {exception.Message}"),
-                exception);
+                FormattableString.Invariant(
+                    $"The path '{relativePath}' cannot be resolved safely: {exception.Message}"
+                ),
+                exception
+            );
         }
 
         if (!IsWithin(realRoot, realFull))
@@ -127,16 +133,18 @@ public static class ContentPaths
     private static ContentToolException Outside(string relativePath, string reason) =>
         new(
             "content.path.outside-project",
-            FormattableString.Invariant($"The path '{relativePath}' is refused: {reason}."));
+            FormattableString.Invariant($"The path '{relativePath}' is refused: {reason}.")
+        );
 
     // Always case-sensitive: folding case would accept a sibling folder on a case-sensitive volume.
     private static bool IsWithin(string root, string path)
     {
         var fullRoot = Path.TrimEndingDirectorySeparator(root);
-        return string.Equals(path, fullRoot, StringComparison.Ordinal) ||
-            path.StartsWith(
+        return string.Equals(path, fullRoot, StringComparison.Ordinal)
+            || path.StartsWith(
                 Path.EndsInDirectorySeparator(fullRoot) ? fullRoot : fullRoot + Path.DirectorySeparatorChar,
-                StringComparison.Ordinal);
+                StringComparison.Ordinal
+            );
     }
 
     /// <summary>Resolves every symbolic link along a path the way the file system follows them.</summary>
@@ -168,9 +176,7 @@ public static class ContentPaths
             }
 
             var next = Path.Combine(current, segment);
-            FileSystemInfo info = Directory.Exists(next)
-                ? new DirectoryInfo(next)
-                : new FileInfo(next);
+            FileSystemInfo info = Directory.Exists(next) ? new DirectoryInfo(next) : new FileInfo(next);
             if (info.LinkTarget is not { } target)
             {
                 current = next;
@@ -199,7 +205,8 @@ public static class ContentPaths
     {
         var segments = path.Split(
             [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-            StringSplitOptions.RemoveEmptyEntries);
+            StringSplitOptions.RemoveEmptyEntries
+        );
         for (var index = segments.Length - 1; index >= 0; index--)
         {
             pending.Push(segments[index]);

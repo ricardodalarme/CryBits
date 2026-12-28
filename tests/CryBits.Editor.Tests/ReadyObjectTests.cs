@@ -1,11 +1,10 @@
-using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Validation;
 using CryBits.Core.Math;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Services;
 
@@ -117,11 +116,14 @@ public sealed class ReadyObjectTests : IDisposable
     public async Task A_renamed_object_can_be_placed_again_and_outlives_its_copies()
     {
         var tile = new TilePosition(2, 2);
-        await Save(content => ReadyObjects.Place(
-            content, content.Maps.Items[0].Definition, tile, new ReadyObject(ReadyObjectKind.Sign)).Edits);
-        var placement = Assert.Single(
-            EditorProjects.Open(_game).Snapshot.Maps.Items[0].Definition.Events,
-            placed => ReadyObjects.Covers(placed, tile));
+        await Save(content =>
+            ReadyObjects
+                .Place(content, content.Maps.Items[0].Definition, tile, new ReadyObject(ReadyObjectKind.Sign))
+                .Edits
+        );
+        var placement = Assert.Single(EditorProjects.Open(_game).Snapshot.Maps.Items[0].Definition.Events, placed =>
+            ReadyObjects.Covers(placed, tile)
+        );
         await Save(content =>
         {
             var name = content.Definitions.Events.Get(placement.Event).Name;
@@ -129,11 +131,16 @@ public sealed class ReadyObjectTests : IDisposable
         });
 
         var second = new TilePosition(3, 2);
-        await Save(content => ReadyObjects.Place(
-            content,
-            content.Maps.Items[0].Definition,
-            second,
-            new ReadyObject(ReadyObjectKind.MyObject) { Event = placement.Event }).Edits);
+        await Save(content =>
+            ReadyObjects
+                .Place(
+                    content,
+                    content.Maps.Items[0].Definition,
+                    second,
+                    new ReadyObject(ReadyObjectKind.MyObject) { Event = placement.Event }
+                )
+                .Edits
+        );
         var events = Events();
 
         await Save(content => ReadyObjects.Remove(content, content.Maps.Items[0].Definition, tile));
@@ -167,20 +174,25 @@ public sealed class ReadyObjectTests : IDisposable
         Assert.Equal(SaveOutcome.Saved, saved.Outcome);
 
         var reopened = EditorProjects.Open(_game).Snapshot;
-        Assert.DoesNotContain(
-            ContentValidator.Validate(reopened).Diagnostics,
-            static d => d.Severity == CryBits.Core.Diagnostics.DiagnosticSeverity.Error);
+        Assert.DoesNotContain(ContentValidator.Validate(reopened).Diagnostics, static d =>
+            d.Severity == Core.Diagnostics.DiagnosticSeverity.Error
+        );
 
         var map = reopened.Maps.Items[0].Definition;
-        var keyEvent = reopened.Definitions.Events.Get(map.Events.Single(e => e.Position == new TilePosition(2, 2)).Event);
-        var chestEvent = reopened.Definitions.Events.Get(map.Events.Single(e => e.Position == new TilePosition(3, 2)).Event);
+        var keyEvent = reopened.Definitions.Events.Get(
+            map.Events.Single(e => e.Position == new TilePosition(2, 2)).Event
+        );
+        var chestEvent = reopened.Definitions.Events.Get(
+            map.Events.Single(e => e.Position == new TilePosition(3, 2)).Event
+        );
 
         Assert.Equal(2, keyEvent.Pages.Length);
         Assert.Equal(EventTrigger.Enter, keyEvent.Pages[0].Trigger);
         Assert.Equal(3, chestEvent.Pages.Length);
         var keyCondition = Assert.Single(chestEvent.Pages[1].Conditions.OfType<HasItemCondition>());
         var pickedItem = Assert.Single(
-            keyEvent.Pages[0].Commands.OfType<EffectsCommand>().Single().Effects.OfType<GiveItemEffect>());
+            keyEvent.Pages[0].Commands.OfType<EffectsCommand>().Single().Effects.OfType<GiveItemEffect>()
+        );
         Assert.Equal(pickedItem.Item, keyCondition.Item);
     }
 
@@ -240,7 +252,11 @@ public sealed class ReadyObjectTests : IDisposable
         var map = content.Maps.Items[0].Definition;
 
         var (chestEdits, chestProblem) = ReadyObjects.Place(
-            content, map, new TilePosition(2, 2), new ReadyObject(ReadyObjectKind.Chest));
+            content,
+            map,
+            new TilePosition(2, 2),
+            new ReadyObject(ReadyObjectKind.Chest)
+        );
         Assert.Empty(chestEdits);
         Assert.NotNull(chestProblem);
 
@@ -248,11 +264,8 @@ public sealed class ReadyObjectTests : IDisposable
             content,
             map,
             new TilePosition(2, 2),
-            new ReadyObject(ReadyObjectKind.Teleporter)
-            {
-                TargetMap = map.Id,
-                TargetPosition = new TilePosition(2, 2),
-            });
+            new ReadyObject(ReadyObjectKind.Teleporter) { TargetMap = map.Id, TargetPosition = new TilePosition(2, 2) }
+        );
         Assert.Empty(warpEdits);
         Assert.NotNull(warpProblem);
     }
@@ -262,16 +275,20 @@ public sealed class ReadyObjectTests : IDisposable
     {
         var content = EditorProjects.Open(_game).Snapshot;
         var map = content.Maps.Items[0].Definition;
-        var places = Enumerable.Range(0, 100)
-            .Select(index => ReadyObjects.Place(
-                content,
-                map,
-                new TilePosition(2, 2),
-                new ReadyObject(ReadyObjectKind.Teleporter)
-                {
-                    TargetMap = map.Id,
-                    TargetPosition = new TilePosition(index % 10, index / 10),
-                }))
+        var places = Enumerable
+            .Range(0, 100)
+            .Select(index =>
+                ReadyObjects.Place(
+                    content,
+                    map,
+                    new TilePosition(2, 2),
+                    new ReadyObject(ReadyObjectKind.Teleporter)
+                    {
+                        TargetMap = map.Id,
+                        TargetPosition = new TilePosition(index % 10, index / 10),
+                    }
+                )
+            )
             .ToList();
 
         Assert.Contains(places, placed => placed.Problem == "Choose a destination tile nothing blocks.");
@@ -290,7 +307,7 @@ public sealed class ReadyObjectTests : IDisposable
 
         Assert.True(editor.Canvas.ApplyToolAt(70, 70, beginStroke: true), editor.Status);
         Assert.False(editor.Canvas.ApplyToolAt(200, 200, beginStroke: false));
-        Assert.True(editor.Objects.HasSelection is false);
+        Assert.True(!editor.Objects.HasSelection);
 
         editor.ActiveTool = MapToolKind.Select;
         editor.Canvas.ApplyToolAt(70, 70, beginStroke: true);
@@ -303,37 +320,41 @@ public sealed class ReadyObjectTests : IDisposable
     public async Task A_shrine_on_a_copied_map_is_refused_and_a_called_event_is_kept_when_removed()
     {
         var content = EditorProjects.Open(_game).Snapshot;
-        var copiedMap = content.Maps.Items[0].Definition with
-        {
-            Copy = new CryBits.Content.Maps.MapCopyRule { Kind = CryBits.Content.Maps.MapCopies.Party },
-        };
+        var copiedMap = content.Maps.Items[0].Definition with { Copy = new MapCopyRule { Kind = MapCopies.Party } };
 
         var (shrineEdits, shrineProblem) = ReadyObjects.Place(
             content,
             copiedMap,
             new TilePosition(2, 2),
-            new ReadyObject(ReadyObjectKind.RespawnShrine));
+            new ReadyObject(ReadyObjectKind.RespawnShrine)
+        );
         Assert.Empty(shrineEdits);
         Assert.NotNull(shrineProblem);
 
         // Place a sign, have another event call it, then remove the sign from the map: its definition must remain.
         var signTile = new TilePosition(2, 2);
-        await Save(snapshot => ReadyObjects.Place(
-            snapshot, snapshot.Maps.Items[0].Definition, signTile, new ReadyObject(ReadyObjectKind.Sign)).Edits);
+        await Save(snapshot =>
+            ReadyObjects
+                .Place(snapshot, snapshot.Maps.Items[0].Definition, signTile, new ReadyObject(ReadyObjectKind.Sign))
+                .Edits
+        );
 
-        var placedSign = Assert.Single(
-            EditorProjects.Open(_game).Snapshot.Maps.Items[0].Definition.Events,
-            placed => ReadyObjects.Covers(placed, signTile));
+        var placedSign = Assert.Single(EditorProjects.Open(_game).Snapshot.Maps.Items[0].Definition.Events, placed =>
+            ReadyObjects.Covers(placed, signTile)
+        );
         await Save(_ =>
-        [
-            new AddDefinitionEdit<EventDefinition>(new EventDefinition
-            {
-                Id = new CryBits.Core.Ids.ContentId<EventDefinition>(Guid.NewGuid()),
-                Name = new("event.caller.name"),
-                Pages = [new EventPage { Commands = [new CallCommand(placedSign.Event)] }],
-            }),
-            new SetLocalizationEdit("en", new("event.caller.name"), "Caller"),
-        ]);
+            [
+                new AddDefinitionEdit<EventDefinition>(
+                    new EventDefinition
+                    {
+                        Id = new Core.Ids.ContentId<EventDefinition>(Guid.NewGuid()),
+                        Name = new("event.caller.name"),
+                        Pages = [new EventPage { Commands = [new CallCommand(placedSign.Event)] }],
+                    }
+                ),
+                new SetLocalizationEdit("en", new("event.caller.name"), "Caller"),
+            ]
+        );
 
         var eventsBeforeRemove = Events();
         await Save(snapshot => ReadyObjects.Remove(snapshot, snapshot.Maps.Items[0].Definition, signTile));
@@ -368,7 +389,8 @@ public sealed class ReadyObjectTests : IDisposable
     {
         var content = EditorProjects.Open(_game).Snapshot;
         var mapContent = content.Maps.Items[0];
-        var blockedTile = Enumerable.Range(0, 100)
+        var blockedTile = Enumerable
+            .Range(0, 100)
             .Select(index => new TilePosition(index % 10, index / 10))
             .First(tile =>
             {
@@ -381,7 +403,8 @@ public sealed class ReadyObjectTests : IDisposable
             content,
             mapContent.Definition,
             blockedTile,
-            new ReadyObject(ReadyObjectKind.HiddenPassage));
+            new ReadyObject(ReadyObjectKind.HiddenPassage)
+        );
 
         Assert.Empty(edits);
         Assert.NotNull(problem);
@@ -396,8 +419,7 @@ public sealed class ReadyObjectTests : IDisposable
     private int LocalizationEntryCount() =>
         EditorProjects.Open(_game).Snapshot.Localization.Locales.Values.Sum(static locale => locale.Entries.Count);
 
-    private async Task Save(
-        Func<ContentSnapshot, IReadOnlyList<WorkspaceEdit>> edits)
+    private async Task Save(Func<ContentSnapshot, IReadOnlyList<WorkspaceEdit>> edits)
     {
         var folder = EditorProjects.Open(_game);
         using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
@@ -407,7 +429,10 @@ public sealed class ReadyObjectTests : IDisposable
             saved.Outcome == SaveOutcome.Saved,
             string.Join(
                 "; ",
-                ContentValidator.Validate(session.TryGetDraftSnapshot(out var draft) ? draft : folder.Snapshot)
-                    .Diagnostics.Select(static d => d.Message)));
+                ContentValidator
+                    .Validate(session.TryGetDraftSnapshot(out var draft) ? draft : folder.Snapshot)
+                    .Diagnostics.Select(static d => d.Message)
+            )
+        );
     }
 }

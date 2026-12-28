@@ -11,7 +11,8 @@ public readonly record struct SecureSessionClaims(
     Guid AccountId,
     long CredentialVersion,
     Guid TokenId,
-    CanonicalClientAddress BoundClientAddress)
+    CanonicalClientAddress BoundClientAddress
+)
 {
     /// <summary>Never prints the token identifier or account in full.</summary>
     /// <returns>The type name.</returns>
@@ -25,7 +26,8 @@ public readonly record struct SecureSessionClaims(
 public readonly record struct ConnectTokenCredential(
     ReadOnlyMemory<byte> Token,
     ReadOnlyMemory<byte> ClientToServerRootKey,
-    ReadOnlyMemory<byte> ServerToClientRootKey)
+    ReadOnlyMemory<byte> ServerToClientRootKey
+)
 {
     /// <summary>Never prints the token or keys.</summary>
     /// <returns>The type name.</returns>

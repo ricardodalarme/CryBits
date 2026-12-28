@@ -15,9 +15,13 @@ public sealed class HarnessSchemaHashesTests
         Assert.NotEqual(ContentHash.Empty, componentSchema);
 
         var current = HarnessSchemaHashes.Capture(HarnessFixtures.Content());
-        var next = HarnessSchemaHashes.Capture(HarnessFixtures.Content(
-            schemaVersion: new CryBits.Content.Catalogs.ContentSchemaVersion(
-                CryBits.Content.Catalogs.ContentSchemaVersion.Current.Value + 1)));
+        var next = HarnessSchemaHashes.Capture(
+            HarnessFixtures.Content(
+                schemaVersion: new Content.Catalogs.ContentSchemaVersion(
+                    Content.Catalogs.ContentSchemaVersion.Current.Value + 1
+                )
+            )
+        );
 
         Assert.Equal(current.ComponentSchema, next.ComponentSchema);
         Assert.NotEqual(current.ContentSchema, next.ContentSchema);

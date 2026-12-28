@@ -1,8 +1,8 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Editor.Panels.Tilesets;
 
@@ -42,14 +42,17 @@ public static class TileGridBuilder
         {
             for (var column = 0; column < columns; column++)
             {
-                tiles.Add(new TilesetTile(
-                    index++,
-                    column * tileWidth,
-                    row * tileHeight,
-                    tileWidth,
-                    tileHeight,
-                    Blocked: false,
-                    TileFlags.None));
+                tiles.Add(
+                    new TilesetTile(
+                        index++,
+                        column * tileWidth,
+                        row * tileHeight,
+                        tileWidth,
+                        tileHeight,
+                        Blocked: false,
+                        TileFlags.None
+                    )
+                );
             }
         }
 
@@ -62,7 +65,7 @@ public static class TileGridBuilder
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="CryBits.Content.Validation.ContentValidator"/> owns reference integrity and asset
+/// <see cref="Content.Validation.ContentValidator"/> owns reference integrity and asset
 /// metadata. This validator answers the questions an import surface must answer before it lets the
 /// author stage tiles: duplicate tile indices, tiles that fall outside the imported page, and frames
 /// that overlap.
@@ -103,12 +106,16 @@ public static class TilesetAtlasValidator
 
         if (tileset.TileWidth <= 0 || tileset.TileHeight <= 0)
         {
-            diagnostics.Add(new Diagnostic(
-                InvalidTileDimensions,
-                DiagnosticSeverity.Error,
-                FormattableString.Invariant(
-                    $"The tile size {tileset.TileWidth}x{tileset.TileHeight} must be positive."),
-                source));
+            diagnostics.Add(
+                new Diagnostic(
+                    InvalidTileDimensions,
+                    DiagnosticSeverity.Error,
+                    FormattableString.Invariant(
+                        $"The tile size {tileset.TileWidth}x{tileset.TileHeight} must be positive."
+                    ),
+                    source
+                )
+            );
             return diagnostics.ToImmutable();
         }
 
@@ -118,11 +125,14 @@ public static class TilesetAtlasValidator
         {
             if (!seen.Add(tile.Index))
             {
-                diagnostics.Add(new Diagnostic(
-                    DuplicateTileIndex,
-                    DiagnosticSeverity.Error,
-                    FormattableString.Invariant($"The tile index {tile.Index} is declared more than once."),
-                    source));
+                diagnostics.Add(
+                    new Diagnostic(
+                        DuplicateTileIndex,
+                        DiagnosticSeverity.Error,
+                        FormattableString.Invariant($"The tile index {tile.Index} is declared more than once."),
+                        source
+                    )
+                );
             }
         }
 
@@ -131,46 +141,67 @@ public static class TilesetAtlasValidator
         {
             if (tile.Width <= 0 || tile.Height <= 0)
             {
-                diagnostics.Add(new Diagnostic(
-                    InvalidTileSize,
-                    DiagnosticSeverity.Error,
-                    FormattableString.Invariant(
-                        $"The tile {tile.Index} has size {tile.Width}x{tile.Height}; both must be positive."),
-                    source));
+                diagnostics.Add(
+                    new Diagnostic(
+                        InvalidTileSize,
+                        DiagnosticSeverity.Error,
+                        FormattableString.Invariant(
+                            $"The tile {tile.Index} has size {tile.Width}x{tile.Height}; both must be positive."
+                        ),
+                        source
+                    )
+                );
                 continue;
             }
 
-            if (imageSize.Width > 0 &&
-                imageSize.Height > 0 &&
-                ((long)tile.SourceX + tile.Width > imageSize.Width ||
-                 (long)tile.SourceY + tile.Height > imageSize.Height))
+            if (
+                imageSize.Width > 0
+                && imageSize.Height > 0
+                && (
+                    (long)tile.SourceX + tile.Width > imageSize.Width
+                    || (long)tile.SourceY + tile.Height > imageSize.Height
+                )
+            )
             {
-                diagnostics.Add(new Diagnostic(
-                    TileOutOfBounds,
-                    DiagnosticSeverity.Error,
-                    FormattableString.Invariant(
-                        $"The tile {tile.Index} at {tile.SourceX},{tile.SourceY} does not fit inside the {imageSize.Width}x{imageSize.Height} page."),
-                    source));
+                diagnostics.Add(
+                    new Diagnostic(
+                        TileOutOfBounds,
+                        DiagnosticSeverity.Error,
+                        FormattableString.Invariant(
+                            $"The tile {tile.Index} at {tile.SourceX},{tile.SourceY} does not fit inside the {imageSize.Width}x{imageSize.Height} page."
+                        ),
+                        source
+                    )
+                );
             }
         }
 
-        foreach (var overlap in FindOverlaps(tiles.Sort(static (left, right) =>
-                 {
-                     var result = left.SourceY.CompareTo(right.SourceY);
-                     return result != 0 ? result : left.SourceX.CompareTo(right.SourceX);
-                 })))
+        foreach (
+            var overlap in FindOverlaps(
+                tiles.Sort(
+                    static (left, right) =>
+                    {
+                        var result = left.SourceY.CompareTo(right.SourceY);
+                        return result != 0 ? result : left.SourceX.CompareTo(right.SourceX);
+                    }
+                )
+            )
+        )
         {
-            diagnostics.Add(new Diagnostic(
-                OverlappingTile,
-                DiagnosticSeverity.Error,
-                FormattableString.Invariant(
-                    $"The tiles {overlap.Left} and {overlap.Right} overlap; one page cell cannot carry two tiles."),
-                source));
+            diagnostics.Add(
+                new Diagnostic(
+                    OverlappingTile,
+                    DiagnosticSeverity.Error,
+                    FormattableString.Invariant(
+                        $"The tiles {overlap.Left} and {overlap.Right} overlap; one page cell cannot carry two tiles."
+                    ),
+                    source
+                )
+            );
         }
 
         return diagnostics.ToImmutable();
     }
-
 
     private static string Source(ContentId<TilesetDefinition> id) =>
         FormattableString.Invariant($"tileset/{id.Value:D}");
@@ -198,8 +229,7 @@ public static class TilesetAtlasValidator
                     continue;
                 }
 
-                if (right.SourceX < left.SourceX + left.Width &&
-                    left.SourceX < right.SourceX + right.Width)
+                if (right.SourceX < left.SourceX + left.Width && left.SourceX < right.SourceX + right.Width)
                 {
                     yield return (left.Index, right.Index);
                 }

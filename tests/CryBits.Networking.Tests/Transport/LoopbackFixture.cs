@@ -1,8 +1,8 @@
+using System.Buffers.Binary;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Loopback;
-using System.Buffers.Binary;
 
-namespace CryBits.Networking.Tests;
+namespace CryBits.Networking.Tests.Transport;
 
 /// <summary>
 /// A connected loopback client and server, plus the network that drives them.
@@ -19,7 +19,8 @@ internal sealed class LoopbackFixture : IAsyncDisposable
         LoopbackTransportListener listener,
         LoopbackTransportClient client,
         LoopbackSession clientSession,
-        LoopbackSession serverSession)
+        LoopbackSession serverSession
+    )
     {
         Network = network;
         _listener = listener;
@@ -40,9 +41,7 @@ internal sealed class LoopbackFixture : IAsyncDisposable
     /// <summary>The server session as the concrete loopback type, for loopback-specific assertions.</summary>
     public LoopbackSession ServerSession => (LoopbackSession)Server;
 
-    public static async Task<LoopbackFixture> CreateAsync(
-        LoopbackNetworkOptions? options = null,
-        ulong faultSeed = 0)
+    public static async Task<LoopbackFixture> CreateAsync(LoopbackNetworkOptions? options = null, ulong faultSeed = 0)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var network = new LoopbackNetwork(options);
@@ -57,7 +56,8 @@ internal sealed class LoopbackFixture : IAsyncDisposable
             listener,
             client,
             (LoopbackSession)clientSession,
-            (LoopbackSession)serverSession);
+            (LoopbackSession)serverSession
+        );
     }
 
     public async ValueTask DisposeAsync()
@@ -77,8 +77,10 @@ internal static class TestSessions
 
     public static async Task<TransportReceiveResult> ReceiveAsync(
         ISessionChannel session,
-        int payloadTimeoutMilliseconds = 5000) =>
-        await session.ReceiveAsync(TestContext.Current.CancellationToken)
+        int payloadTimeoutMilliseconds = 5000
+    ) =>
+        await session
+            .ReceiveAsync(TestContext.Current.CancellationToken)
             .AsTask()
             .WaitAsync(TimeSpan.FromMilliseconds(payloadTimeoutMilliseconds));
 
@@ -106,7 +108,8 @@ internal static class TestSessions
     /// <returns>The payloads that were ready.</returns>
     public static async Task<List<TransportReceiveResult>> DrainAvailableAsync(
         ISessionChannel session,
-        int idleMilliseconds = 10)
+        int idleMilliseconds = 10
+    )
     {
         var results = new List<TransportReceiveResult>();
 
@@ -145,8 +148,7 @@ internal static class TestSessions
         return payload;
     }
 
-    public static int ReadValue(ReadOnlyMemory<byte> payload) =>
-        BinaryPrimitives.ReadInt32LittleEndian(payload.Span);
+    public static int ReadValue(ReadOnlyMemory<byte> payload) => BinaryPrimitives.ReadInt32LittleEndian(payload.Span);
 
     public static SendOptions Send(ChannelKind channel, DeliveryMode delivery = DeliveryMode.ReliableOrdered) =>
         new(channel, delivery);

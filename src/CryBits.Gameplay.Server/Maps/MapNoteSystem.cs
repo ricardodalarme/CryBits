@@ -1,21 +1,17 @@
 using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
 using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Variables;
 
 namespace CryBits.Gameplay.Server.Maps;
 
 /// <summary>Writes and takes away the notes players keep on the map they stand on.</summary>
-[System(
-    Name = "rpg.map_notes",
-    Phase = SystemPhase.Persistence,
-    Reads = [typeof(Position)],
-    Writes = [])]
+[System(Name = "rpg.map_notes", Phase = SystemPhase.Persistence, Reads = [typeof(Position)], Writes = [])]
 [Handles(typeof(SetMapNote))]
 public sealed class MapNoteSystem(VariableStore? variables = null) : ISystem
 {
@@ -31,11 +27,13 @@ public sealed class MapNoteSystem(VariableStore? variables = null) : ISystem
         foreach (ref readonly var sent in commands.Get<PlayerCommand<SetMapNote>>())
         {
             var map = new MapId(sent.Command.Map);
-            if (variables is null
+            if (
+                variables is null
                 || !world.Entities.IsAlive(sent.Actor)
                 || !context.Content.Maps.TryGet(map, out _)
                 || !world.Has<Position>(sent.Actor)
-                || world.Read<Position>(sent.Actor).Map != map)
+                || world.Read<Position>(sent.Actor).Map != map
+            )
             {
                 ModuleCommands.Reject(context, sent, CommandRejectionReason.InvalidState);
                 continue;

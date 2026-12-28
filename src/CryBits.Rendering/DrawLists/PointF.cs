@@ -6,7 +6,7 @@ namespace CryBits.Rendering.DrawLists;
 /// <remarks>
 /// Draw lists carry sub-tile world units for moving entities, so the coordinate is a float even though
 /// the authoritative simulation is integer-only. The value is derived by the scene builder from an
-/// integer <see cref="CryBits.Core.Math.WorldPosition"/>; no simulation state is ever stored here.
+/// integer <see cref="Core.Math.WorldPosition"/>; no simulation state is ever stored here.
 /// </remarks>
 /// <param name="X">The horizontal coordinate.</param>
 /// <param name="Y">The vertical coordinate.</param>

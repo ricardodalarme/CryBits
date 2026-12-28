@@ -1,9 +1,9 @@
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Server.History;
 using System.Collections.Immutable;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
 
 namespace CryBits.Gameplay.Server.Trade;
 
@@ -33,7 +33,8 @@ public readonly record struct TradeJournalEntry(
     EntityKey ParticipantA,
     EntityKey ParticipantB,
     InventoryState InventoryA,
-    InventoryState InventoryB)
+    InventoryState InventoryB
+)
 {
     /// <summary>The first participant's equipment at the commit, or <see langword="null"/> when it has none.</summary>
     /// <remarks>Saved with the inventory, so an item equipped earlier in the tick is neither lost nor doubled.</remarks>

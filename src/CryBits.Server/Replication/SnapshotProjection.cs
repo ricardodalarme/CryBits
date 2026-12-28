@@ -2,7 +2,6 @@ using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Characters;
@@ -42,7 +41,8 @@ public readonly record struct ProjectionResult(
     EntityKind Kind,
     BitSet256 Written,
     ReadOnlyMemory<byte> Components,
-    SnapshotError Error)
+    SnapshotError Error
+)
 {
     /// <summary>The values the owner's client holds in parts once it applies the set.</summary>
     internal SentValue[] Sent { get; init; } = [];
@@ -99,11 +99,13 @@ public sealed class SnapshotProjection
     /// <param name="handle">The entity handle.</param>
     /// <param name="kind">The wire kind when the entity is classified.</param>
     /// <returns><see langword="true"/> when the entity has a replication kind.</returns>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public bool TryClassify(ZoneState zone, EntityHandle handle, out EntityKind kind)
     {
         ArgumentNullException.ThrowIfNull(zone);
         return TryClassify(zone.World, handle, out kind);
     }
+#pragma warning restore CA1822
 
     /// <summary>Classifies an entity by the marker component it owns.</summary>
     /// <param name="world">The world that owns the entity.</param>
@@ -157,7 +159,7 @@ public sealed class SnapshotProjection
     {
         ArgumentNullException.ThrowIfNull(zone);
 
-        if (!TryClassify(zone, handle, out EntityKind kind))
+        if (!TryClassify(zone, handle, out var kind))
         {
             return new ProjectionResult(
                 ProjectionStatus.Invariant,
@@ -166,23 +168,25 @@ public sealed class SnapshotProjection
                 ReadOnlyMemory<byte>.Empty,
                 new SnapshotError(
                     SnapshotErrorCode.UnknownKind,
-                    "Entity " + handle + " has no replication marker component."));
+                    "Entity " + handle + " has no replication marker component."
+                )
+            );
         }
 
         _writer.Reset();
         _sent.Clear();
         ViewContext context = new(zone, handle, isOwner);
-        foreach (SentComponent component in _components)
+        foreach (var component in _components)
         {
             Write(component, in context, kind, baselines: null);
         }
 
-        BitSet256 missing = SpawnPolicy.Required(kind);
+        var missing = SpawnPolicy.Required(kind);
         missing.ExceptWith(_writer.Written);
         if (!missing.IsEmpty)
         {
             var numbers = new List<int>(missing.Count);
-            foreach (int id in missing)
+            foreach (var id in missing)
             {
                 numbers.Add(id);
             }
@@ -194,15 +198,12 @@ public sealed class SnapshotProjection
                 ReadOnlyMemory<byte>.Empty,
                 new SnapshotError(
                     SnapshotErrorCode.SpawnMissingRequiredComponent,
-                    "A " + kind + " spawn is missing required component(s) " + string.Join(", ", numbers) + "."));
+                    "A " + kind + " spawn is missing required component(s) " + string.Join(", ", numbers) + "."
+                )
+            );
         }
 
-        return new ProjectionResult(
-            ProjectionStatus.Encoded,
-            kind,
-            _writer.Written,
-            _writer.ToMemory(),
-            default)
+        return new ProjectionResult(ProjectionStatus.Encoded, kind, _writer.Written, _writer.ToMemory(), default)
         {
             Sent = [.. _sent],
         };
@@ -223,7 +224,8 @@ public sealed class SnapshotProjection
         EntityHandle handle,
         EntityKind kind,
         BitSet256 changed,
-        bool isOwner) => ProjectUpdate(zone, handle, kind, changed, isOwner, baselines: null);
+        bool isOwner
+    ) => ProjectUpdate(zone, handle, kind, changed, isOwner, baselines: null);
 
     internal ProjectionResult ProjectUpdate(
         ZoneState zone,
@@ -231,14 +233,15 @@ public sealed class SnapshotProjection
         EntityKind kind,
         BitSet256 changed,
         bool isOwner,
-        ISentBaselines? baselines)
+        ISentBaselines? baselines
+    )
     {
         ArgumentNullException.ThrowIfNull(zone);
 
         _writer.Reset();
         _sent.Clear();
 
-        foreach ((ushort source, ushort resent) in _views.Resends(zone.World.Components))
+        foreach ((var source, var resent) in _views.Resends(zone.World.Components))
         {
             if (changed.Has(source))
             {
@@ -247,7 +250,7 @@ public sealed class SnapshotProjection
         }
 
         ViewContext context = new(zone, handle, isOwner);
-        foreach (SentComponent component in _components)
+        foreach (var component in _components)
         {
             if (changed.Has(component.Id))
             {
@@ -277,6 +280,5 @@ public sealed class SnapshotProjection
     /// <param name="handle">The entity handle.</param>
     /// <returns><see langword="true"/> when the component is registered and present.</returns>
     private static bool Has<T>(World world, EntityHandle handle)
-        where T : unmanaged =>
-        world.Components.TryGet<T>(out var column) && column.Has(handle);
+        where T : unmanaged => world.Components.TryGet<T>(out var column) && column.Has(handle);
 }

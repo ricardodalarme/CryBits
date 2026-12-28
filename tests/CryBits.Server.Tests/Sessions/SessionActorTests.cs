@@ -1,10 +1,10 @@
+using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Server.Sessions;
-using System.Buffers;
 
 namespace CryBits.Server.Tests.Sessions;
 
@@ -155,19 +155,22 @@ public sealed class SessionActorTests
     }
 
     [Fact]
-    public async Task Callbacks_do_not_mutate_world_state_before_the_actor_processes_them()
+    public Task Callbacks_do_not_mutate_world_state_before_the_actor_processes_them()
     {
         var drain = new RecordingDrainSteps();
         var transport = new RecordingTransport();
         var actor = TestActorFactory.Create(transport: transport, drain: drain);
 
         Assert.True(actor.TryEnqueue(new SessionMessage.TransportAccepted()));
-        Assert.True(actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Commands, new byte[] { 1, 2, 3 })));
+        Assert.True(
+            actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Commands, new byte[] { 1, 2, 3 }))
+        );
 
         Assert.Equal(SessionState.Connecting, actor.State);
         Assert.Empty(drain.Steps);
         Assert.Empty(transport.Sent);
         Assert.Empty(transport.Closes);
+        return Task.CompletedTask;
     }
 
     [Fact]
@@ -200,7 +203,9 @@ public sealed class SessionActorTests
         actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
         actor.TryEnqueue(new SessionMessage.CharacterSelected(Guid.CreateVersion7()));
         actor.TryEnqueue(new SessionMessage.ContentLoaded());
-        actor.TryEnqueue(new SessionMessage.ZoneReadyReceived(new ZoneReady(TestActorFactory.ZoneA, Guid.CreateVersion7())));
+        actor.TryEnqueue(
+            new SessionMessage.ZoneReadyReceived(new ZoneReady(TestActorFactory.ZoneA, Guid.CreateVersion7()))
+        );
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(SessionState.Closed, actor.State);
@@ -288,11 +293,8 @@ public sealed class SessionActorTests
             clock,
             transport,
             admin: admin,
-            ingressOptions: new CryBits.Server.Sessions.ServerIngressOptions
-            {
-                CommandsPerSecond = 1,
-                BurstCapacity = 1,
-            });
+            ingressOptions: new ServerIngressOptions { CommandsPerSecond = 1, BurstCapacity = 1 }
+        );
         await ActivateAsync(actor);
 
         actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Control, AdminFrame(5)));
@@ -318,7 +320,8 @@ public sealed class SessionActorTests
         var payload = sequenceError.Payload.ToArray();
         Assert.Equal(
             (ushort)ProtocolErrorCode.InvalidState,
-            Assert.IsType<ProtocolError>(Read(MessageIds.ProtocolError, payload)).Code);
+            Assert.IsType<ProtocolError>(Read(MessageIds.ProtocolError, payload)).Code
+        );
 
         // The invalid frame spent its token too, like ingress; refill then accept the next sequence.
         clock.Advance(1_000);
@@ -334,10 +337,7 @@ public sealed class SessionActorTests
         var ct = TestContext.Current.CancellationToken;
         var clock = new FakeServerClock();
         var admin = new FakeAdminService();
-        var actor = TestActorFactory.Create(
-            clock,
-            activeIdleTimeout: 1_000,
-            admin: admin);
+        var actor = TestActorFactory.Create(clock, activeIdleTimeout: 1_000, admin: admin);
         await ActivateAsync(actor);
 
         clock.Advance(900);
@@ -487,8 +487,7 @@ public sealed class SessionActorTests
     {
         var drain = new RecordingDrainSteps();
         var actor = TestActorFactory.Create(drain: drain);
-        var router = new SessionReceiveRouter(
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        var router = new SessionReceiveRouter(Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
 
         router.OnReceived(actor, TransportReceiveResult.Ok(ChannelKind.Commands, new byte[] { 1, 2 }));
         Assert.Equal(1, actor.InboxCount);
@@ -505,8 +504,7 @@ public sealed class SessionActorTests
         var actor = TestActorFactory.Create(drain: drain, capacity: 1);
 
         Assert.True(actor.TryEnqueue(new SessionMessage.TransportAccepted()));
-        var router = new SessionReceiveRouter(
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        var router = new SessionReceiveRouter(Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
 
         router.OnReceived(actor, TransportReceiveResult.Ok(ChannelKind.Commands, new byte[] { 1 }));
 
@@ -531,7 +529,11 @@ public sealed class SessionActorTests
         var spawn = TestSpawns.Spawn(TestData.Character(), EntityKey.New());
         Assert.True(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
 
-        var projected = spawn.State with { Level = 9, World = CryBits.Core.Math.WorldPosition.FromTile(new CryBits.Core.Math.TilePosition(9, 10)) };
+        var projected = spawn.State with
+        {
+            Level = 9,
+            World = Core.Math.WorldPosition.FromTile(new Core.Math.TilePosition(9, 10)),
+        };
         Assert.True(await actor.ProjectCharacterStateAsync(projected, TestContext.Current.CancellationToken));
 
         actor.TryEnqueue(new SessionMessage.Disconnect(SessionCloseReason.ClientRequest));
@@ -539,7 +541,7 @@ public sealed class SessionActorTests
 
         Assert.NotNull(drain.Enqueued);
         Assert.Equal(9, drain.Enqueued!.State.Level);
-        Assert.Equal(new CryBits.Core.Math.TilePosition(9, 10), drain.Enqueued.State.Tile);
+        Assert.Equal(new Core.Math.TilePosition(9, 10), drain.Enqueued.State.Tile);
     }
 
     [Fact]
@@ -561,7 +563,9 @@ public sealed class SessionActorTests
         Assert.True(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
 
         actor.TryEnqueue(new SessionMessage.ContentLoaded());
-        actor.TryEnqueue(new SessionMessage.ZoneReadyReceived(new ZoneReady(TestActorFactory.ZoneA, Guid.CreateVersion7())));
+        actor.TryEnqueue(
+            new SessionMessage.ZoneReadyReceived(new ZoneReady(TestActorFactory.ZoneA, Guid.CreateVersion7()))
+        );
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
         Assert.Equal(SessionState.Active, actor.State);
 
@@ -586,7 +590,9 @@ public sealed class SessionActorTests
         actor.Disconnected += (_, _) => disconnects++;
 
         var first = actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken).AsTask();
-        var second = actor.DrainAsync(SessionCloseReason.ServerShutdown, TestContext.Current.CancellationToken).AsTask();
+        var second = actor
+            .DrainAsync(SessionCloseReason.ServerShutdown, TestContext.Current.CancellationToken)
+            .AsTask();
         await Task.WhenAll(first, second).WaitAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["stop", "enqueue", "release"], drain.Steps);
@@ -621,9 +627,8 @@ public sealed class SessionActorTests
         var processAll = actor.ProcessAllAsync(TestContext.Current.CancellationToken).AsTask();
         var drain = actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken).AsTask();
 
-        await Task.WhenAll(blocked, processAll, drain).WaitAsync(
-            TimeSpan.FromSeconds(5),
-            TestContext.Current.CancellationToken);
+        await Task.WhenAll(blocked, processAll, drain)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(SessionState.Closed, actor.State);
     }
@@ -655,9 +660,7 @@ public sealed class SessionActorTests
 
         var spawn = TestSpawns.Spawn(TestData.Character(), EntityKey.New());
         Assert.False(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
-        Assert.False(await actor.ProjectCharacterStateAsync(
-            attached.State,
-            TestContext.Current.CancellationToken));
+        Assert.False(await actor.ProjectCharacterStateAsync(attached.State, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -689,12 +692,12 @@ public sealed class SessionActorTests
 
         var drainingActor = TestActorFactory.Create();
         var drainingSpawn = TestSpawns.Spawn(TestData.Character(), EntityKey.New());
-        var drain = drainingActor.DrainAsync(
-            SessionCloseReason.ClientRequest,
-            TestContext.Current.CancellationToken).AsTask();
-        var lateAttach = drainingActor.AttachCharacterAsync(
-            drainingSpawn,
-            TestContext.Current.CancellationToken).AsTask();
+        var drain = drainingActor
+            .DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken)
+            .AsTask();
+        var lateAttach = drainingActor
+            .AttachCharacterAsync(drainingSpawn, TestContext.Current.CancellationToken)
+            .AsTask();
         await drain.WaitAsync(TestContext.Current.CancellationToken);
         Assert.False(await lateAttach);
     }
@@ -707,26 +710,30 @@ public sealed class SessionActorTests
         actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
         actor.TryEnqueue(new SessionMessage.CharacterSelected(Guid.CreateVersion7()));
         actor.TryEnqueue(new SessionMessage.ContentLoaded());
-        actor.TryEnqueue(new SessionMessage.ZoneReadyReceived(new ZoneReady(TestActorFactory.ZoneA, Guid.CreateVersion7())));
+        actor.TryEnqueue(
+            new SessionMessage.ZoneReadyReceived(new ZoneReady(TestActorFactory.ZoneA, Guid.CreateVersion7()))
+        );
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
     }
 
     private static object Read(ushort messageId, ReadOnlySpan<byte> payload)
     {
-        Assert.True(MessageRegistry.TryRead(messageId, payload, out object? message));
+        Assert.True(MessageRegistry.TryRead(messageId, payload, out var message));
         return message!;
     }
 
-    private static FrameReadResult Decode(byte[] payload) =>
-        FrameCodec.Read(new ReadOnlySequence<byte>(payload));
+    private static FrameReadResult Decode(byte[] payload) => FrameCodec.Read(new ReadOnlySequence<byte>(payload));
 
     private static byte[] AdminFrame(uint sequence, AdminActionKind action = AdminActionKind.Kick)
     {
         var body = new ArrayBufferWriter<byte>(64);
-        Assert.True(MessageRegistry.TryWrite(
-            MessageIds.AdminCommandRequest,
-            new AdminCommandRequest(action, "Alice", string.Empty, Guid.Empty, 0, 0),
-            body));
+        Assert.True(
+            MessageRegistry.TryWrite(
+                MessageIds.AdminCommandRequest,
+                new AdminCommandRequest(action, "Alice", string.Empty, Guid.Empty, 0, 0),
+                body
+            )
+        );
         var framed = new ArrayBufferWriter<byte>(128);
         FrameCodec.Write(
             framed,
@@ -735,8 +742,10 @@ public sealed class SessionActorTests
                 FrameFlags.None,
                 MessageChannel.Control,
                 sequence,
-                body.WrittenSpan),
-            body.WrittenSpan);
+                body.WrittenSpan
+            ),
+            body.WrittenSpan
+        );
         return framed.WrittenMemory.ToArray();
     }
 }

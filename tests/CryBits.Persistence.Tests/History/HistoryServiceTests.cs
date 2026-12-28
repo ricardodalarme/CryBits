@@ -1,15 +1,15 @@
-using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Persistence.EntityFrameworkCore;
+using CryBits.Persistence.EntityFrameworkCore.History;
 using CryBits.Persistence.EntityFrameworkCore.Schema;
-using CryBits.Persistence.History;
 using CryBits.Persistence.Models;
+#pragma warning disable xUnit1051 // These tests use explicit repository scopes and bounded waits, not the test token.
+
+using CryBits.Persistence.Tests.Models;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
-
-#pragma warning disable xUnit1051 // These tests use explicit repository scopes and bounded waits, not the test token.
 
 namespace CryBits.Persistence.Tests.History;
 
@@ -35,12 +35,51 @@ public sealed class HistoryServiceTests
             id: TestData.OtherCharacterId,
             accountId: TestData.OtherAccountId,
             nameNormalized: "BRUNA",
-            nameDisplay: "Bruna");
+            nameDisplay: "Bruna"
+        );
         await SeedAsync(connection, aria, bruna);
 
-        var created = Row(Trace, 10, ItemHistoryKind.Created, ItemHistoryReason.Shop, false, aria.Id, null, Sword, 1, 0, 1);
-        var outRow = Row(Trace, 11, ItemHistoryKind.Moved, ItemHistoryReason.Trade, false, aria.Id, bruna.Id, Sword, 1, 1, 0, reference: 42);
-        var inRow = Row(Trace, 11, ItemHistoryKind.Moved, ItemHistoryReason.Trade, false, bruna.Id, aria.Id, Sword, 1, 0, 1, reference: 42);
+        var created = Row(
+            Trace,
+            10,
+            ItemHistoryKind.Created,
+            ItemHistoryReason.Shop,
+            false,
+            aria.Id,
+            null,
+            Sword,
+            1,
+            0,
+            1
+        );
+        var outRow = Row(
+            Trace,
+            11,
+            ItemHistoryKind.Moved,
+            ItemHistoryReason.Trade,
+            false,
+            aria.Id,
+            bruna.Id,
+            Sword,
+            1,
+            1,
+            0,
+            reference: 42
+        );
+        var inRow = Row(
+            Trace,
+            11,
+            ItemHistoryKind.Moved,
+            ItemHistoryReason.Trade,
+            false,
+            bruna.Id,
+            aria.Id,
+            Sword,
+            1,
+            0,
+            1,
+            reference: 42
+        );
         await AppendAsync(connection, created, outRow, inRow);
 
         var service = new HistoryService();
@@ -77,21 +116,88 @@ public sealed class HistoryServiceTests
             id: TestData.OtherCharacterId,
             accountId: TestData.AccountId,
             nameNormalized: "BRUNA",
-            nameDisplay: "Bruna");
+            nameDisplay: "Bruna"
+        );
         await SeedAsync(connection, aria, bruna);
 
         var rows = new List<ItemHistoryRecord>
         {
-            Row(Guid.CreateVersion7(), 1, ItemHistoryKind.Created, ItemHistoryReason.Shop, true, aria.Id, null, Gold, 2000, 0, 2000),
-            Row(Guid.CreateVersion7(), 2, ItemHistoryKind.Destroyed, ItemHistoryReason.Shop, true, aria.Id, null, Gold, 1500, 2000, 500),
-            Row(Guid.CreateVersion7(), 3, ItemHistoryKind.Moved, ItemHistoryReason.Trade, true, aria.Id, bruna.Id, Gold, 300, 500, 200, reference: 7),
-            Row(Guid.CreateVersion7(), 3, ItemHistoryKind.Moved, ItemHistoryReason.Trade, true, bruna.Id, aria.Id, Gold, 300, 0, 300, reference: 7),
-            Row(Guid.CreateVersion7(), 4, ItemHistoryKind.Created, ItemHistoryReason.Quest, false, aria.Id, null, Sword, 2, 0, 2),
+            Row(
+                Guid.CreateVersion7(),
+                1,
+                ItemHistoryKind.Created,
+                ItemHistoryReason.Shop,
+                true,
+                aria.Id,
+                null,
+                Gold,
+                2000,
+                0,
+                2000
+            ),
+            Row(
+                Guid.CreateVersion7(),
+                2,
+                ItemHistoryKind.Destroyed,
+                ItemHistoryReason.Shop,
+                true,
+                aria.Id,
+                null,
+                Gold,
+                1500,
+                2000,
+                500
+            ),
+            Row(
+                Guid.CreateVersion7(),
+                3,
+                ItemHistoryKind.Moved,
+                ItemHistoryReason.Trade,
+                true,
+                aria.Id,
+                bruna.Id,
+                Gold,
+                300,
+                500,
+                200,
+                reference: 7
+            ),
+            Row(
+                Guid.CreateVersion7(),
+                3,
+                ItemHistoryKind.Moved,
+                ItemHistoryReason.Trade,
+                true,
+                bruna.Id,
+                aria.Id,
+                Gold,
+                300,
+                0,
+                300,
+                reference: 7
+            ),
+            Row(
+                Guid.CreateVersion7(),
+                4,
+                ItemHistoryKind.Created,
+                ItemHistoryReason.Quest,
+                false,
+                aria.Id,
+                null,
+                Sword,
+                2,
+                0,
+                2
+            ),
         };
         // Two rows claiming the same unique trace at creation look like a duplicated item.
         var duplicate = Guid.CreateVersion7();
-        rows.Add(Row(duplicate, 5, ItemHistoryKind.Created, ItemHistoryReason.Kill, false, aria.Id, null, Sword, 1, 2, 3));
-        rows.Add(Row(duplicate, 6, ItemHistoryKind.Created, ItemHistoryReason.Kill, false, bruna.Id, null, Sword, 1, 0, 1));
+        rows.Add(
+            Row(duplicate, 5, ItemHistoryKind.Created, ItemHistoryReason.Kill, false, aria.Id, null, Sword, 1, 2, 3)
+        );
+        rows.Add(
+            Row(duplicate, 6, ItemHistoryKind.Created, ItemHistoryReason.Kill, false, bruna.Id, null, Sword, 1, 0, 1)
+        );
         await AppendAsync(connection, [.. rows]);
 
         var service = new HistoryService(new FakeTimeProvider(Day));
@@ -105,7 +211,8 @@ public sealed class HistoryServiceTests
                 SuddenJumpAmount = 1000,
                 DailyMoneyVolume = 1000,
                 OneWayTransferMinimum = 100,
-            });
+            }
+        );
         Assert.True(report.IsSuccess, report.IsFailure ? report.Error.Message : null);
         var money = report.Value.MoneyByReason.Single(entry => entry.Reason == ItemHistoryReason.Shop);
         Assert.Equal(2000, money.Made);
@@ -138,7 +245,9 @@ public sealed class HistoryServiceTests
             nameDisplay: "Aria",
             state: TestData.State(
                 displayName: "Aria",
-                inventory: [new InventorySlotState(0, new ContentId<ItemDefinition>(Gold), 10)]));
+                inventory: [new InventorySlotState(0, new ContentId<ItemDefinition>(Gold), 10)]
+            )
+        );
         var bruna = TestData.Character(
             id: TestData.OtherCharacterId,
             accountId: TestData.OtherAccountId,
@@ -150,21 +259,81 @@ public sealed class HistoryServiceTests
                 [
                     new InventorySlotState(0, new ContentId<ItemDefinition>(Sword), 1),
                     new InventorySlotState(1, new ContentId<ItemDefinition>(Gold), 10),
-                ]));
+                ]
+            )
+        );
         await SeedAsync(connection, aria, bruna);
 
         // Trade 55: Aria gave the sword to Bruna and Bruna paid 10 gold to Aria; these are the post-trade state.
         var tradeRows = new[]
         {
-            Row(Trace, 20, ItemHistoryKind.Moved, ItemHistoryReason.Trade, false, aria.Id, bruna.Id, Sword, 1, 1, 0, reference: 55),
-            Row(Trace, 20, ItemHistoryKind.Moved, ItemHistoryReason.Trade, false, bruna.Id, aria.Id, Sword, 1, 0, 1, reference: 55),
-            Row(Guid.CreateVersion7(), 20, ItemHistoryKind.Moved, ItemHistoryReason.Trade, true, bruna.Id, aria.Id, Gold, 10, 20, 10, reference: 55),
-            Row(Guid.CreateVersion7(), 20, ItemHistoryKind.Moved, ItemHistoryReason.Trade, true, aria.Id, bruna.Id, Gold, 10, 0, 10, reference: 55),
+            Row(
+                Trace,
+                20,
+                ItemHistoryKind.Moved,
+                ItemHistoryReason.Trade,
+                false,
+                aria.Id,
+                bruna.Id,
+                Sword,
+                1,
+                1,
+                0,
+                reference: 55
+            ),
+            Row(
+                Trace,
+                20,
+                ItemHistoryKind.Moved,
+                ItemHistoryReason.Trade,
+                false,
+                bruna.Id,
+                aria.Id,
+                Sword,
+                1,
+                0,
+                1,
+                reference: 55
+            ),
+            Row(
+                Guid.CreateVersion7(),
+                20,
+                ItemHistoryKind.Moved,
+                ItemHistoryReason.Trade,
+                true,
+                bruna.Id,
+                aria.Id,
+                Gold,
+                10,
+                20,
+                10,
+                reference: 55
+            ),
+            Row(
+                Guid.CreateVersion7(),
+                20,
+                ItemHistoryKind.Moved,
+                ItemHistoryReason.Trade,
+                true,
+                aria.Id,
+                bruna.Id,
+                Gold,
+                10,
+                0,
+                10,
+                reference: 55
+            ),
         };
         await AppendAsync(connection, tradeRows);
 
         var service = new HistoryService(new FakeTimeProvider(Day));
-        var preview = await service.UndoTradeAsync(connection, PersistenceProvider.Sqlite, 55, apply: false, requester: "reviewer");
+        var preview = await service.UndoTradeAsync(
+            connection,
+            PersistenceProvider.Sqlite,
+            55,
+            apply: false,
+            requester: "reviewer"
+        );
         Assert.True(preview.IsSuccess, preview.IsFailure ? preview.Error.Message : null);
         Assert.False(preview.Value.Applied);
         Assert.Equal(2, preview.Value.Moves.Length);
@@ -177,7 +346,13 @@ public sealed class HistoryServiceTests
             Assert.Equal(0, Total(stillAria.State, Sword));
         }
 
-        var applied = await service.UndoTradeAsync(connection, PersistenceProvider.Sqlite, 55, apply: true, requester: "reviewer");
+        var applied = await service.UndoTradeAsync(
+            connection,
+            PersistenceProvider.Sqlite,
+            55,
+            apply: true,
+            requester: "reviewer"
+        );
         Assert.True(applied.IsSuccess, applied.IsFailure ? applied.Error.Message : null);
         Assert.True(applied.Value.Applied);
         Assert.NotEmpty(applied.Value.Written);
@@ -193,43 +368,106 @@ public sealed class HistoryServiceTests
             Assert.Equal(20, Total(afterBruna.State, Gold));
             var audits = await store.AdminAudit.ListRecentAsync(10);
             Assert.True(audits.IsSuccess);
-            Assert.Contains(audits.Value, audit => audit.Command == "history undo-trade" && audit.Requester == "reviewer");
+            Assert.Contains(audits.Value, audit =>
+                audit.Command == "history undo-trade" && audit.Requester == "reviewer"
+            );
         }
 
-        var again = await service.UndoTradeAsync(connection, PersistenceProvider.Sqlite, 55, apply: true, requester: "reviewer");
+        var again = await service.UndoTradeAsync(
+            connection,
+            PersistenceProvider.Sqlite,
+            55,
+            apply: true,
+            requester: "reviewer"
+        );
         Assert.True(again.IsFailure);
         Assert.Equal(HistoryErrors.Conflict, again.Error.Code);
 
-        var give = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 2, isMoney: false, "reviewer", maxStack: 10);
+        var give = await service.GiveAsync(
+            connection,
+            PersistenceProvider.Sqlite,
+            "Aria",
+            Sword,
+            2,
+            isMoney: false,
+            "reviewer",
+            maxStack: 10
+        );
         Assert.True(give.IsSuccess, give.IsFailure ? give.Error.Message : null);
         Assert.Equal(1, give.Value.Before);
         Assert.Equal(3, give.Value.After);
         Assert.Equal(ItemHistoryKind.Created, give.Value.Written.Kind);
         Assert.Equal(ItemHistoryReason.Admin, give.Value.Written.Reason);
 
-        var take = await service.TakeAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 1, isMoney: false, "reviewer");
+        var take = await service.TakeAsync(
+            connection,
+            PersistenceProvider.Sqlite,
+            "Aria",
+            Sword,
+            1,
+            isMoney: false,
+            "reviewer"
+        );
         Assert.True(take.IsSuccess, take.IsFailure ? take.Error.Message : null);
         Assert.Equal(3, take.Value.Before);
         Assert.Equal(2, take.Value.After);
 
         // A gift fills the stacks it may, spills into free slots and is refused whole when it cannot fit.
-        var spilled = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 5, isMoney: false, "reviewer", maxStack: 3);
+        var spilled = await service.GiveAsync(
+            connection,
+            PersistenceProvider.Sqlite,
+            "Aria",
+            Sword,
+            5,
+            isMoney: false,
+            "reviewer",
+            maxStack: 3
+        );
         Assert.True(spilled.IsSuccess, spilled.IsFailure ? spilled.Error.Message : null);
         await using (var stacks = EfPersistenceStore.CreateSqlite(connection))
         {
-            var held = (await stacks.Characters.GetAsync(aria.Id)).Value.State.Inventory
-                .Where(slot => slot.Item.Value == Sword)
+            var held = (await stacks.Characters.GetAsync(aria.Id))
+                .Value.State.Inventory.Where(slot => slot.Item.Value == Sword)
                 .Select(slot => slot.Amount)
                 .ToArray();
             Assert.Equal(7, held.Sum());
             Assert.All(held, amount => Assert.InRange(amount, 1, 3));
         }
 
-        var tooBig = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, int.MaxValue, isMoney: false, "reviewer", maxStack: 3);
+        var tooBig = await service.GiveAsync(
+            connection,
+            PersistenceProvider.Sqlite,
+            "Aria",
+            Sword,
+            int.MaxValue,
+            isMoney: false,
+            "reviewer",
+            maxStack: 3
+        );
         Assert.Equal(HistoryErrors.InventoryFull, tooBig.Error.Code);
-        Assert.True((await service.TakeAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 5, isMoney: false, "reviewer")).IsSuccess);
+        Assert.True(
+            (
+                await service.TakeAsync(
+                    connection,
+                    PersistenceProvider.Sqlite,
+                    "Aria",
+                    Sword,
+                    5,
+                    isMoney: false,
+                    "reviewer"
+                )
+            ).IsSuccess
+        );
 
-        var tooMuch = await service.TakeAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 99, isMoney: false, "reviewer");
+        var tooMuch = await service.TakeAsync(
+            connection,
+            PersistenceProvider.Sqlite,
+            "Aria",
+            Sword,
+            99,
+            isMoney: false,
+            "reviewer"
+        );
         Assert.True(tooMuch.IsFailure);
         Assert.Equal(HistoryErrors.InsufficientItems, tooMuch.Error.Code);
 
@@ -256,11 +494,29 @@ public sealed class HistoryServiceTests
         using (var server = ServerDatabaseLock.TryAcquire(connection, PersistenceProvider.Sqlite))
         {
             Assert.NotNull(server);
-            var refused = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 1, isMoney: false, "reviewer", maxStack: 10);
+            var refused = await service.GiveAsync(
+                connection,
+                PersistenceProvider.Sqlite,
+                "Aria",
+                Sword,
+                1,
+                isMoney: false,
+                "reviewer",
+                maxStack: 10
+            );
             Assert.Equal(HistoryErrors.Conflict, refused.Error.Code);
         }
 
-        var given = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 1, isMoney: false, "reviewer", maxStack: 10);
+        var given = await service.GiveAsync(
+            connection,
+            PersistenceProvider.Sqlite,
+            "Aria",
+            Sword,
+            1,
+            isMoney: false,
+            "reviewer",
+            maxStack: 10
+        );
         Assert.True(given.IsSuccess, given.IsFailure ? given.Error.Message : null);
     }
 
@@ -272,8 +528,34 @@ public sealed class HistoryServiceTests
         await MigrateAsync(connection);
         var aria = TestData.Character(id: TestData.CharacterId, nameNormalized: "ARIA", nameDisplay: "Aria");
         await SeedAsync(connection, aria);
-        var before = Row(Guid.CreateVersion7(), 900, ItemHistoryKind.Created, ItemHistoryReason.Shop, false, aria.Id, null, Sword, 1, 0, 1, occurredAt: Day);
-        var after = Row(Guid.CreateVersion7(), 5, ItemHistoryKind.Destroyed, ItemHistoryReason.Shop, false, aria.Id, null, Sword, 1, 1, 0, occurredAt: Day.AddMinutes(1));
+        var before = Row(
+            Guid.CreateVersion7(),
+            900,
+            ItemHistoryKind.Created,
+            ItemHistoryReason.Shop,
+            false,
+            aria.Id,
+            null,
+            Sword,
+            1,
+            0,
+            1,
+            occurredAt: Day
+        );
+        var after = Row(
+            Guid.CreateVersion7(),
+            5,
+            ItemHistoryKind.Destroyed,
+            ItemHistoryReason.Shop,
+            false,
+            aria.Id,
+            null,
+            Sword,
+            1,
+            1,
+            0,
+            occurredAt: Day.AddMinutes(1)
+        );
         await AppendAsync(connection, after, before);
 
         await using var store = EfPersistenceStore.CreateSqlite(connection);
@@ -291,13 +573,57 @@ public sealed class HistoryServiceTests
         var aria = TestData.Character(id: TestData.CharacterId, nameNormalized: "ARIA", nameDisplay: "Aria");
         await SeedAsync(connection, aria);
 
-        var oldCreated = Row(Guid.CreateVersion7(), 1, ItemHistoryKind.Created, ItemHistoryReason.Shop, false, aria.Id, null, Sword, 1, 0, 1, occurredAt: Day.AddDays(-10));
-        var oldMoved = Row(Guid.CreateVersion7(), 2, ItemHistoryKind.Moved, ItemHistoryReason.Trade, false, aria.Id, null, Sword, 1, 1, 0, occurredAt: Day.AddDays(-10));
-        var newCreated = Row(Guid.CreateVersion7(), 3, ItemHistoryKind.Created, ItemHistoryReason.Shop, false, aria.Id, null, Sword, 1, 0, 1, occurredAt: Day);
+        var oldCreated = Row(
+            Guid.CreateVersion7(),
+            1,
+            ItemHistoryKind.Created,
+            ItemHistoryReason.Shop,
+            false,
+            aria.Id,
+            null,
+            Sword,
+            1,
+            0,
+            1,
+            occurredAt: Day.AddDays(-10)
+        );
+        var oldMoved = Row(
+            Guid.CreateVersion7(),
+            2,
+            ItemHistoryKind.Moved,
+            ItemHistoryReason.Trade,
+            false,
+            aria.Id,
+            null,
+            Sword,
+            1,
+            1,
+            0,
+            occurredAt: Day.AddDays(-10)
+        );
+        var newCreated = Row(
+            Guid.CreateVersion7(),
+            3,
+            ItemHistoryKind.Created,
+            ItemHistoryReason.Shop,
+            false,
+            aria.Id,
+            null,
+            Sword,
+            1,
+            0,
+            1,
+            occurredAt: Day
+        );
         await AppendAsync(connection, oldCreated, oldMoved, newCreated);
 
         var service = new HistoryService();
-        var pruned = await service.PruneAsync(connection, PersistenceProvider.Sqlite, Day.AddDays(-1), ItemHistoryKind.Created);
+        var pruned = await service.PruneAsync(
+            connection,
+            PersistenceProvider.Sqlite,
+            Day.AddDays(-1),
+            ItemHistoryKind.Created
+        );
         Assert.True(pruned.IsSuccess);
         Assert.Equal(1, pruned.Value);
 
@@ -323,7 +649,8 @@ public sealed class HistoryServiceTests
         int before,
         int after,
         long reference = 0,
-        DateTimeOffset? occurredAt = null) =>
+        DateTimeOffset? occurredAt = null
+    ) =>
         new(
             Guid.CreateVersion7(),
             traceId == Guid.Empty ? Guid.CreateVersion7() : traceId,
@@ -339,7 +666,8 @@ public sealed class HistoryServiceTests
             before,
             after,
             reference,
-            null);
+            null
+        );
 
     private static int Total(CharacterState state, Guid itemId)
     {
@@ -370,11 +698,9 @@ public sealed class HistoryServiceTests
             if (existing.IsFailure)
             {
                 var created = await store.Accounts.CreateAsync(
-                    TestData.Account(
-                        usernameNormalized: $"user-{accountId:N}",
-                        usernameDisplay: "User",
-                        id: accountId),
-                    TestContext.Current.CancellationToken);
+                    TestData.Account(usernameNormalized: $"user-{accountId:N}", usernameDisplay: "User", id: accountId),
+                    TestContext.Current.CancellationToken
+                );
                 Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
             }
         }

@@ -24,11 +24,8 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
     private readonly List<EntityKey> _partyMembers = [];
     private readonly Dictionary<EntityKey, ClientPartyMember> _partyRoster = [];
     private EntityKey _partyInviteLeader;
-    private EntityKey _partyLeader;
-    private EntityKey _partyTarget;
     private EntityKey _partyPendingTarget;
     private EntityKey _partyPendingInvite;
-    private bool _partyWaiting;
     private bool _partyInvited;
     private bool _partyOptimisticAccept;
     private long _partySince;
@@ -37,19 +34,19 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
     private EntityKey _partyLeaderBeforeOptimistic;
 
     /// <summary>Whether a party request is waiting for the server or the other player.</summary>
-    public bool Waiting => _partyWaiting;
+    public bool Waiting { get; private set; }
 
     /// <summary>The party leader's durable identity, or <see cref="EntityKey.Empty"/> when not in a party.</summary>
-    public EntityKey Leader => _partyLeader;
+    public EntityKey Leader { get; private set; }
 
     /// <summary>The nearby player selected for invite or accept, or <see cref="EntityKey.Empty"/>.</summary>
-    public EntityKey Selected => _partyTarget;
+    public EntityKey Selected { get; private set; }
 
     /// <summary>The local player's party roster in join order.</summary>
     public IReadOnlyList<EntityKey> Members => [.. _partyMembers];
 
     /// <summary>Returns whether the local player's party has at least two members.</summary>
-    public bool InParty => !_partyLeader.IsEmpty || _partyMembers.Count > 0;
+    public bool InParty => !Leader.IsEmpty || _partyMembers.Count > 0;
 
     /// <summary>Selects one nearby player as the invite or accept target.</summary>
     /// <param name="player">The nearby player's durable identity.</param>
@@ -61,7 +58,7 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
             return false;
         }
 
-        _partyTarget = player;
+        Selected = player;
         _names.Remember(player);
         _partyMessage = string.Empty;
         return true;
@@ -72,7 +69,7 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
     /// <returns><see langword="true"/> when the invite request was started.</returns>
     public bool Invite(EntityKey target)
     {
-        if (_partyWaiting)
+        if (Waiting)
         {
             return false;
         }
@@ -83,17 +80,18 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
             return false;
         }
 
-        _partyTarget = target;
+        Selected = target;
         _names.Remember(target);
         _partyPendingTarget = target;
         _partyPendingInvite = target;
-        _partyWaiting = true;
+        Waiting = true;
         _partySince = Environment.TickCount64;
         _partyMessage = Context.Texts.Format("ui.party.inviting", "Inviting {0}...", _names.Name(target));
-        _ = Context.Requests.Run(() => CompletePartyCommandAsync(
-            PartyPending.Invite,
-            target,
-            () => Context.Session.Commands.PartyInviteAsync(target)));
+        _ = Context.Requests.Run(() =>
+            CompletePartyCommandAsync(PartyPending.Invite, target, () =>
+                Context.Session.Commands.PartyInviteAsync(target)
+            )
+        );
         return true;
     }
 
@@ -102,7 +100,7 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
     /// <returns><see langword="true"/> when the accept request was started.</returns>
     public bool Accept(EntityKey leader)
     {
-        if (_partyWaiting)
+        if (Waiting)
         {
             return false;
         }
@@ -113,16 +111,17 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
             return false;
         }
 
-        _partyTarget = leader;
+        Selected = leader;
         _names.Remember(leader);
         _partyPendingTarget = leader;
-        _partyWaiting = true;
+        Waiting = true;
         _partySince = Environment.TickCount64;
         _partyMessage = Context.Texts.Format("ui.party.accepting", "Accepting {0}'s invite...", _names.Name(leader));
-        _ = Context.Requests.Run(() => CompletePartyCommandAsync(
-            PartyPending.Accept,
-            leader,
-            () => Context.Session.Commands.PartyAcceptAsync(leader)));
+        _ = Context.Requests.Run(() =>
+            CompletePartyCommandAsync(PartyPending.Accept, leader, () =>
+                Context.Session.Commands.PartyAcceptAsync(leader)
+            )
+        );
         return true;
     }
 
@@ -130,7 +129,7 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
     /// <returns><see langword="true"/> when the leave or decline request was started.</returns>
     public bool Leave()
     {
-        if (_partyWaiting)
+        if (Waiting)
         {
             return false;
         }
@@ -146,13 +145,14 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
             return false;
         }
 
-        _partyWaiting = true;
+        Waiting = true;
         _partySince = Environment.TickCount64;
         _partyMessage = Context.Texts.Local("ui.party.leaving", "Leaving the party...");
-        _ = Context.Requests.Run(() => CompletePartyCommandAsync(
-            PartyPending.Leave,
-            EntityKey.Empty,
-            () => Context.Session.Commands.PartyLeaveAsync()));
+        _ = Context.Requests.Run(() =>
+            CompletePartyCommandAsync(PartyPending.Leave, EntityKey.Empty, () =>
+                Context.Session.Commands.PartyLeaveAsync()
+            )
+        );
         return true;
     }
 
@@ -161,28 +161,32 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
     /// <returns><see langword="true"/> when the decline request was started.</returns>
     public bool Decline(EntityKey leader)
     {
-        if (_partyWaiting || _partyInviteLeader.IsEmpty || leader.IsEmpty || leader != _partyInviteLeader)
+        if (Waiting || _partyInviteLeader.IsEmpty || leader.IsEmpty || leader != _partyInviteLeader)
         {
             return false;
         }
 
         _partyPendingTarget = leader;
-        _partyTarget = leader;
+        Selected = leader;
         _names.Remember(leader);
-        _partyWaiting = true;
+        Waiting = true;
         _partySince = Environment.TickCount64;
-        _partyMessage = Context.Texts.Format("ui.party.declining", "Declining {0}'s invitation...", _names.Name(leader));
-        _ = Context.Requests.Run(() => CompletePartyCommandAsync(
-            PartyPending.Decline,
-            leader,
-            () => Context.Session.Commands.PartyLeaveAsync()));
+        _partyMessage = Context.Texts.Format(
+            "ui.party.declining",
+            "Declining {0}'s invitation...",
+            _names.Name(leader)
+        );
+        _ = Context.Requests.Run(() =>
+            CompletePartyCommandAsync(PartyPending.Decline, leader, () => Context.Session.Commands.PartyLeaveAsync())
+        );
         return true;
     }
 
     private async Task CompletePartyCommandAsync(
         PartyPending pending,
         EntityKey target,
-        Func<Task<ClientCommandResult>> request)
+        Func<Task<ClientCommandResult>> request
+    )
     {
         ClientCommandResult result;
         try
@@ -196,7 +200,7 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
 
         if (!result.Succeeded)
         {
-            _partyWaiting = false;
+            Waiting = false;
             _partyPendingTarget = EntityKey.Empty;
             _partyPendingInvite = EntityKey.Empty;
             SetPartyMessage(Context.Texts.Friendly(result.Error!));
@@ -204,23 +208,24 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
             return;
         }
 
-        _partyWaiting = false;
+        Waiting = false;
         switch (pending)
         {
             case PartyPending.Invite:
                 _partyMessage = Context.Texts.Format(
                     "ui.party.invite_sent",
                     "Invite sent to {0}. Waiting for an answer.",
-                    _names.Name(target));
+                    _names.Name(target)
+                );
                 break;
 
             case PartyPending.Accept:
                 _partyOptimisticAccept = true;
                 _partyBeforeOptimistic = [.. _partyMembers];
-                _partyLeaderBeforeOptimistic = _partyLeader;
+                _partyLeaderBeforeOptimistic = Leader;
                 _partyInvited = false;
                 AddPartyMember(target);
-                _partyLeader = target;
+                Leader = target;
                 AddPartyMember(Context.Player.Key);
                 _partyMessage = Context.Texts.Format("ui.party.joined", "You joined {0}'s party.", _names.Name(target));
                 break;
@@ -256,9 +261,9 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
     {
         _partyMembers.Clear();
         _partyRoster.Clear();
-        _partyLeader = raised.Subject;
+        Leader = raised.Subject;
 
-        foreach (ClientPartyMember member in raised.PartyMembers)
+        foreach (var member in raised.PartyMembers)
         {
             if (member.Key.IsEmpty)
             {
@@ -276,14 +281,14 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
         _partyPendingInvite = EntityKey.Empty;
         _partyInvited = false;
         _partyInviteLeader = EntityKey.Empty;
-        _partyWaiting = false;
+        Waiting = false;
     }
 
     private void RecordParty(in ClientEvent raised)
     {
-        EntityKey changed = raised.Subject;
+        var changed = raised.Subject;
         var kind = (PartyChangeKind)raised.Detail;
-        bool self = !Context.Player.Key.IsEmpty && changed == Context.Player.Key;
+        var self = !Context.Player.Key.IsEmpty && changed == Context.Player.Key;
         if (self)
         {
             _partyOptimisticAccept = false;
@@ -294,65 +299,73 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
         {
             case PartyChangeKind.Invited when self:
                 _partyInvited = true;
-                _partyWaiting = false;
+                Waiting = false;
                 _partyInviteLeader = raised.Target;
                 if (!_partyInviteLeader.IsEmpty)
                 {
-                    _partyTarget = _partyInviteLeader;
+                    Selected = _partyInviteLeader;
                     _names.Remember(_partyInviteLeader);
                 }
 
-                SetPartyMessage(_partyInviteLeader.IsEmpty
-                    ? Context.Texts.Local(
-                        "ui.party.invited",
-                        "A party invite arrived. Choose the leader in Nearby and press Accept.")
-                    : Context.Texts.Format(
-                        "ui.party.invited_by",
-                        "{0} invited you to a party. Press Accept or Leave to decline.",
-                        _names.Name(_partyInviteLeader)));
+                SetPartyMessage(
+                    _partyInviteLeader.IsEmpty
+                        ? Context.Texts.Local(
+                            "ui.party.invited",
+                            "A party invite arrived. Choose the leader in Nearby and press Accept."
+                        )
+                        : Context.Texts.Format(
+                            "ui.party.invited_by",
+                            "{0} invited you to a party. Press Accept or Leave to decline.",
+                            _names.Name(_partyInviteLeader)
+                        )
+                );
 
                 // The window may be closed, and an invitation runs out.
                 Context.Log.Add(_partyMessage);
-                Context.Log.Announce(_partyInviteLeader.IsEmpty
-                    ? Context.Texts.Local("ui.party.notice_unknown", "Party invitation. Open Party to answer.")
-                    : Context.Texts.Format(
-                        "ui.party.notice",
-                        "{0} invited you to a party. Open Party to answer.",
-                        _names.Name(_partyInviteLeader)), seconds: 6);
+                Context.Log.Announce(
+                    _partyInviteLeader.IsEmpty
+                        ? Context.Texts.Local("ui.party.notice_unknown", "Party invitation. Open Party to answer.")
+                        : Context.Texts.Format(
+                            "ui.party.notice",
+                            "{0} invited you to a party. Open Party to answer.",
+                            _names.Name(_partyInviteLeader)
+                        ),
+                    seconds: 6
+                );
                 break;
 
             case PartyChangeKind.Joined when self:
+            {
+                Waiting = false;
+                _partyInvited = false;
+                var outgoingInvite = !_partyPendingInvite.IsEmpty;
+                var partner = _partyPendingTarget;
+                var leader = !raised.Target.IsEmpty ? raised.Target : _partyInviteLeader;
+                _partyInviteLeader = EntityKey.Empty;
+                AddPartyMember(Context.Player.Key);
+                if (!leader.IsEmpty && leader != Context.Player.Key)
                 {
-                    _partyWaiting = false;
-                    _partyInvited = false;
-                    bool outgoingInvite = !_partyPendingInvite.IsEmpty;
-                    EntityKey partner = _partyPendingTarget;
-                    EntityKey leader = !raised.Target.IsEmpty ? raised.Target : _partyInviteLeader;
-                    _partyInviteLeader = EntityKey.Empty;
-                    AddPartyMember(Context.Player.Key);
-                    if (!leader.IsEmpty && leader != Context.Player.Key)
-                    {
-                        AddPartyMember(leader);
-                    }
-                    else if (!partner.IsEmpty && partner != Context.Player.Key)
-                    {
-                        AddPartyMember(partner);
-                    }
-
-                    if (!leader.IsEmpty)
-                    {
-                        _partyLeader = leader;
-                    }
-                    else if (_partyLeader.IsEmpty)
-                    {
-                        _partyLeader = outgoingInvite || partner.IsEmpty ? Context.Player.Key : partner;
-                    }
-
-                    _partyPendingTarget = EntityKey.Empty;
-                    _partyPendingInvite = EntityKey.Empty;
-                    _partyMessage = Context.Texts.Local("ui.party.joined_self", "Party joined.");
-                    break;
+                    AddPartyMember(leader);
                 }
+                else if (!partner.IsEmpty && partner != Context.Player.Key)
+                {
+                    AddPartyMember(partner);
+                }
+
+                if (!leader.IsEmpty)
+                {
+                    Leader = leader;
+                }
+                else if (Leader.IsEmpty)
+                {
+                    Leader = outgoingInvite || partner.IsEmpty ? Context.Player.Key : partner;
+                }
+
+                _partyPendingTarget = EntityKey.Empty;
+                _partyPendingInvite = EntityKey.Empty;
+                _partyMessage = Context.Texts.Local("ui.party.joined_self", "Party joined.");
+                break;
+            }
 
             case PartyChangeKind.Joined:
                 if (InParty || changed == _partyPendingInvite)
@@ -360,13 +373,13 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
                     AddPartyMember(changed);
                     if (!raised.Target.IsEmpty)
                     {
-                        _partyLeader = raised.Target;
+                        Leader = raised.Target;
                         AddPartyMember(raised.Target);
                     }
 
-                    if (_partyLeader.IsEmpty)
+                    if (Leader.IsEmpty)
                     {
-                        _partyLeader = changed;
+                        Leader = changed;
                     }
                 }
 
@@ -376,20 +389,21 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
             case PartyChangeKind.Kicked when self:
             case PartyChangeKind.Disbanded when self:
                 ClearPartyRoster();
-                _partyWaiting = false;
+                Waiting = false;
                 _partyPendingTarget = EntityKey.Empty;
                 _partyPendingInvite = EntityKey.Empty;
-                _partyMessage = kind == PartyChangeKind.Disbanded
-                    ? Context.Texts.Local("ui.party.disbanded", "The party disbanded.")
-                    : Context.Texts.Local("ui.party.left", "You left the party.");
+                _partyMessage =
+                    kind == PartyChangeKind.Disbanded
+                        ? Context.Texts.Local("ui.party.disbanded", "The party disbanded.")
+                        : Context.Texts.Local("ui.party.left", "You left the party.");
                 break;
 
             case PartyChangeKind.Left:
             case PartyChangeKind.Kicked:
                 _partyMembers.Remove(changed);
-                if (_partyLeader == changed)
+                if (Leader == changed)
                 {
-                    _partyLeader = EntityKey.Empty;
+                    Leader = EntityKey.Empty;
                 }
 
                 break;
@@ -397,10 +411,14 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
             case PartyChangeKind.LeaderChanged:
                 if (self || _partyMembers.Contains(changed))
                 {
-                    _partyLeader = !raised.Target.IsEmpty ? raised.Target : changed;
+                    Leader = !raised.Target.IsEmpty ? raised.Target : changed;
                     _partyMessage = self
                         ? Context.Texts.Local("ui.party.you_lead", "You are now the party leader.")
-                        : Context.Texts.Format("ui.party.leader_changed", "{0} is now the party leader.", _names.Name(_partyLeader));
+                        : Context.Texts.Format(
+                            "ui.party.leader_changed",
+                            "{0} is now the party leader.",
+                            _names.Name(Leader)
+                        );
                 }
 
                 break;
@@ -413,7 +431,7 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
             case PartyChangeKind.Declined when self:
                 _partyInvited = false;
                 _partyInviteLeader = EntityKey.Empty;
-                _partyWaiting = false;
+                Waiting = false;
                 _partyMessage = Context.Texts.Local("ui.party.declined", "Invitation declined.");
                 break;
 
@@ -421,7 +439,8 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
                 _partyMessage = Context.Texts.Format(
                     "ui.party.invite_declined_by",
                     "{0} declined your party invitation.",
-                    _names.Name(changed));
+                    _names.Name(changed)
+                );
                 break;
         }
     }
@@ -436,40 +455,40 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
                 _partyMembers.AddRange(_partyBeforeOptimistic);
             }
 
-            _partyLeader = _partyLeaderBeforeOptimistic;
+            Leader = _partyLeaderBeforeOptimistic;
             _partyOptimisticAccept = false;
             _partyBeforeOptimistic = null;
         }
 
-        _partyWaiting = false;
+        Waiting = false;
         _partyPendingTarget = EntityKey.Empty;
         _partyPendingInvite = EntityKey.Empty;
         _partyMessage = message;
     }
 
     /// <inheritdoc />
-    public override bool OnRefused(string message)
+    public override bool OnRefused(string reason)
     {
-        if (!_partyWaiting && !_partyOptimisticAccept && _partyPendingInvite.IsEmpty)
+        if (!Waiting && !_partyOptimisticAccept && _partyPendingInvite.IsEmpty)
         {
             return false;
         }
 
-        CompletePartyRefusal(message);
+        CompletePartyRefusal(reason);
         return true;
     }
 
     /// <inheritdoc />
     public override void Update()
     {
-        if (!_partyWaiting)
+        if (!Waiting)
         {
             return;
         }
 
         if (Environment.TickCount64 - _partySince > 5000)
         {
-            _partyWaiting = false;
+            Waiting = false;
             _partyPendingTarget = EntityKey.Empty;
             _partyPendingInvite = EntityKey.Empty;
             _partyMessage = Context.Texts.Local("ui.party.timeout", "The server did not answer.");
@@ -491,7 +510,7 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
     {
         _partyMembers.Clear();
         _partyRoster.Clear();
-        _partyLeader = EntityKey.Empty;
+        Leader = EntityKey.Empty;
         _partyPendingInvite = EntityKey.Empty;
         _partyInviteLeader = EntityKey.Empty;
         _partyInvited = false;
@@ -505,36 +524,36 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
     /// <returns><see langword="true"/> when the invite request was started.</returns>
     public bool InviteSelected()
     {
-        if (_partyWaiting)
+        if (Waiting)
         {
             return false;
         }
 
-        if (_partyTarget.IsEmpty)
+        if (Selected.IsEmpty)
         {
             SetPartyMessage(Context.Texts.Local("ui.party.no_target", "Choose a nearby player first."));
             return false;
         }
 
-        return Invite(_partyTarget);
+        return Invite(Selected);
     }
 
     /// <summary>Accepts the invitation of the selected player, or says that one has to be chosen.</summary>
     /// <returns><see langword="true"/> when the accept request was started.</returns>
     public bool AcceptSelected()
     {
-        if (_partyWaiting)
+        if (Waiting)
         {
             return false;
         }
 
-        if (_partyTarget.IsEmpty)
+        if (Selected.IsEmpty)
         {
             SetPartyMessage(Context.Texts.Local("ui.party.no_leader", "Choose the inviting player in Nearby first."));
             return false;
         }
 
-        return Accept(_partyTarget);
+        return Accept(Selected);
     }
 
     /// <summary>Declines the invitation that is waiting, if there is one.</summary>
@@ -552,7 +571,7 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
 
     private string PartyStatus()
     {
-        if (_partyWaiting)
+        if (Waiting)
         {
             return Context.Texts.Local("ui.party.waiting", "Waiting for the server...");
         }
@@ -566,7 +585,8 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
         {
             return Context.Texts.Local(
                 "ui.party.invited",
-                "A party invite arrived. Choose the leader in Nearby and press Accept.");
+                "A party invite arrived. Choose the leader in Nearby and press Accept."
+            );
         }
 
         return InParty

@@ -1,3 +1,8 @@
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
@@ -5,14 +10,9 @@ using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Content.Definitions;
-using CryBits.Core.Collections;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Gameplay.Shared.Tests.Components;
@@ -94,9 +94,9 @@ public sealed class ComponentDefaultsTests
         Assert.True(Enum.IsDefined(default(MovementMode)));
         Assert.True(Enum.IsDefined(default(TransferState)));
         Assert.True(Enum.IsDefined(default(SlotType)));
-        Assert.Equal(MovementMode.Walk, default(MovementMode));
-        Assert.Equal(TransferState.Requested, default(TransferState));
-        Assert.Equal(SlotType.Inventory, default(SlotType));
+        Assert.Equal(MovementMode.Walk, default);
+        Assert.Equal(TransferState.Requested, default);
+        Assert.Equal(SlotType.Inventory, default);
     }
 
     /// <summary>An open session requires a non-empty shop and the open flag together.</summary>

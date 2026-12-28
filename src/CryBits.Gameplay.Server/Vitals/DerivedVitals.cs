@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -5,11 +6,9 @@ using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Gameplay.Shared.Summons;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
-using System.Collections.Immutable;
 
 namespace CryBits.Gameplay.Server.Vitals;
 
@@ -68,7 +67,8 @@ public static class DerivedVitals
         in ProgressionState progression,
         in EquipmentState equipment,
         out StatBlock attributes,
-        IReadOnlyList<StatChange>? extraChanges = null)
+        IReadOnlyList<StatChange>? extraChanges = null
+    )
     {
         if (!content.Definitions.Classes.TryGet(profile.Class, out var definition))
         {
@@ -105,7 +105,8 @@ public static class DerivedVitals
         in ProgressionState progression,
         in EquipmentState equipment,
         in VitalPools current,
-        out VitalPools updated)
+        out VitalPools updated
+    )
     {
         if (!content.Definitions.Classes.TryGet(profile.Class, out var definition))
         {
@@ -116,20 +117,14 @@ public static class DerivedVitals
         var attributes = ResolveAttributes(content, definition, progression, equipment, extraChanges: null);
         var maxHp = Math.Max(
             0,
-            SaturatingAdd(
-                definition.BaseVitals.MaxHp,
-                SaturatingMultiply(attributes.Endurance, HpPerEndurance)));
+            SaturatingAdd(definition.BaseVitals.MaxHp, SaturatingMultiply(attributes.Endurance, HpPerEndurance))
+        );
         var maxMp = Math.Max(
             0,
-            SaturatingAdd(
-                definition.BaseVitals.MaxMp,
-                SaturatingMultiply(attributes.Intelligence, MpPerIntelligence)));
+            SaturatingAdd(definition.BaseVitals.MaxMp, SaturatingMultiply(attributes.Intelligence, MpPerIntelligence))
+        );
 
-        updated = new VitalPools(
-            Clamp(current.Hp, maxHp),
-            Clamp(current.Mp, maxMp),
-            maxHp,
-            maxMp);
+        updated = new VitalPools(Clamp(current.Hp, maxHp), Clamp(current.Mp, maxMp), maxHp, maxMp);
         return true;
     }
 
@@ -148,7 +143,8 @@ public static class DerivedVitals
         in ProgressionState progression,
         in EquipmentState equipment,
         PlayerProfile? profile = null,
-        IReadOnlyList<StatChange>? extraChanges = null)
+        IReadOnlyList<StatChange>? extraChanges = null
+    )
     {
         var stats = content.Definitions.Stats;
         if (stats.Count == 0)
@@ -200,7 +196,8 @@ public static class DerivedVitals
                 baseValue,
                 changes,
                 definition.Minimum,
-                definition.Maximum);
+                definition.Maximum
+            );
             result = result.With(index, resolved.Value);
             values[definition.Key] = resolved.Value;
         }
@@ -253,7 +250,8 @@ public static class DerivedVitals
         ClassDefinition definition,
         in ProgressionState progression,
         in EquipmentState equipment,
-        IReadOnlyList<StatChange>? extraChanges)
+        IReadOnlyList<StatChange>? extraChanges
+    )
     {
         var changes = new List<StatChange>();
         StatPipeline.AddClassChanges(changes, definition, progression.Level);
@@ -266,9 +264,15 @@ public static class DerivedVitals
         return new StatBlock(
             AttributeValue(definition.BaseStats.Strength, progression.Strength, changes, AttributeKind.Strength),
             AttributeValue(definition.BaseStats.Endurance, progression.Endurance, changes, AttributeKind.Endurance),
-            AttributeValue(definition.BaseStats.Intelligence, progression.Intelligence, changes, AttributeKind.Intelligence),
+            AttributeValue(
+                definition.BaseStats.Intelligence,
+                progression.Intelligence,
+                changes,
+                AttributeKind.Intelligence
+            ),
             AttributeValue(definition.BaseStats.Agility, progression.Agility, changes, AttributeKind.Agility),
-            AttributeValue(definition.BaseStats.Will, progression.Will, changes, AttributeKind.Will));
+            AttributeValue(definition.BaseStats.Will, progression.Will, changes, AttributeKind.Will)
+        );
     }
 
     /// <summary>
@@ -285,7 +289,8 @@ public static class DerivedVitals
         ContentSnapshot content,
         World world,
         EntityHandle entity,
-        out StatBlock attributes)
+        out StatBlock attributes
+    )
     {
         attributes = default;
         entity = FightRules.Credit(world, entity);
@@ -294,7 +299,9 @@ public static class DerivedVitals
         {
             var profile = world.Read<PlayerProfile>(entity);
             var progression = world.Read<ProgressionState>(entity);
-            var equipment = world.Has<EquipmentState>(entity) ? world.Read<EquipmentState>(entity) : EquipmentState.Empty;
+            var equipment = world.Has<EquipmentState>(entity)
+                ? world.Read<EquipmentState>(entity)
+                : EquipmentState.Empty;
             List<StatChange>? changes = null;
             if (world.Has<ActiveStatuses>(entity))
             {
@@ -309,8 +316,10 @@ public static class DerivedVitals
             return TryResolveAttributes(content, profile, progression, equipment, out attributes, changes);
         }
 
-        if (world.Has<NpcState>(entity)
-            && content.Definitions.Npcs.TryGet(world.Read<NpcState>(entity).Definition, out var npc))
+        if (
+            world.Has<NpcState>(entity)
+            && content.Definitions.Npcs.TryGet(world.Read<NpcState>(entity).Definition, out var npc)
+        )
         {
             attributes = npc.Stats;
             return true;
@@ -342,11 +351,14 @@ public static class DerivedVitals
                 entity,
                 world.Read<PlayerProfile>(entity),
                 world.Read<ProgressionState>(entity),
-                key);
+                key
+            );
         }
 
-        if (world.Has<NpcState>(entity)
-            && content.Definitions.Npcs.TryGet(world.Read<NpcState>(entity).Definition, out var npc))
+        if (
+            world.Has<NpcState>(entity)
+            && content.Definitions.Npcs.TryGet(world.Read<NpcState>(entity).Definition, out var npc)
+        )
         {
             return BuiltInStat(npc.Stats, key);
         }
@@ -360,14 +372,11 @@ public static class DerivedVitals
         EntityHandle entity,
         in PlayerProfile profile,
         in ProgressionState progression,
-        string key)
+        string key
+    )
     {
-        var equipment = world.Has<EquipmentState>(entity)
-            ? world.Read<EquipmentState>(entity)
-            : EquipmentState.Empty;
-        ClassDefinition? classDefinition = content.Definitions.Classes.TryGet(profile.Class, out var foundClass)
-            ? foundClass
-            : null;
+        var equipment = world.Has<EquipmentState>(entity) ? world.Read<EquipmentState>(entity) : EquipmentState.Empty;
+        var classDefinition = content.Definitions.Classes.TryGet(profile.Class, out var foundClass) ? foundClass : null;
         var levels = Math.Max(0, progression.Level - 1);
         var kind = AttributeKindOf(key);
         var flat = 0;
@@ -382,7 +391,8 @@ public static class DerivedVitals
 
             var baseValue = SaturatingAdd(
                 BuiltInStat(modifiersFromClass.BaseStats, key),
-                AllocatedStat(progression, key));
+                AllocatedStat(progression, key)
+            );
             AddAttributeModifiers(
                 modifiersFromClass.Modifiers,
                 attributeKind,
@@ -390,7 +400,8 @@ public static class DerivedVitals
                 stacks: 1,
                 useLevels: true,
                 ref flat,
-                ref percent);
+                ref percent
+            );
             AddStatModifiers(
                 modifiersFromClass.StatModifiers,
                 key,
@@ -398,7 +409,8 @@ public static class DerivedVitals
                 stacks: 1,
                 useLevels: true,
                 ref flat,
-                ref percent);
+                ref percent
+            );
             AddEquipmentModifiers(content, equipment, key, attributeKind, levels, ref flat, ref percent);
             AddStatusModifiers(content, world, entity, key, attributeKind, ref flat, ref percent);
             return StatPipeline.Resolve(baseValue, flat, percent, int.MinValue, int.MaxValue).Value;
@@ -441,7 +453,8 @@ public static class DerivedVitals
                     stacks: 1,
                     useLevels: true,
                     ref flat,
-                    ref percent);
+                    ref percent
+                );
             }
 
             AddEquipmentStatModifiers(content, equipment, key, levels, ref flat, ref percent);
@@ -459,7 +472,8 @@ public static class DerivedVitals
         AttributeKind kind,
         int levels,
         ref int flat,
-        ref int percent)
+        ref int percent
+    )
     {
         var slots = equipment.Slots;
         for (var slot = 0; slot < slots.Length; slot++)
@@ -481,7 +495,8 @@ public static class DerivedVitals
         string key,
         int levels,
         ref int flat,
-        ref int percent)
+        ref int percent
+    )
     {
         var slots = equipment.Slots;
         for (var slot = 0; slot < slots.Length; slot++)
@@ -503,7 +518,8 @@ public static class DerivedVitals
         string key,
         AttributeKind kind,
         ref int flat,
-        ref int percent)
+        ref int percent
+    )
     {
         if (!world.Has<ActiveStatuses>(entity))
         {
@@ -526,7 +542,8 @@ public static class DerivedVitals
                 stacks: slot.Stacks,
                 useLevels: false,
                 ref flat,
-                ref percent);
+                ref percent
+            );
             AddStatModifiers(
                 status.StatModifiers,
                 key,
@@ -534,7 +551,8 @@ public static class DerivedVitals
                 stacks: slot.Stacks,
                 useLevels: false,
                 ref flat,
-                ref percent);
+                ref percent
+            );
         }
     }
 
@@ -544,7 +562,8 @@ public static class DerivedVitals
         EntityHandle entity,
         string key,
         ref int flat,
-        ref int percent)
+        ref int percent
+    )
     {
         if (!world.Has<ActiveStatuses>(entity))
         {
@@ -567,14 +586,12 @@ public static class DerivedVitals
                 stacks: slot.Stacks,
                 useLevels: false,
                 ref flat,
-                ref percent);
+                ref percent
+            );
         }
     }
 
-    private static void AddStatusChanges(
-        List<StatChange> target,
-        ContentSnapshot content,
-        in ActiveStatuses statuses)
+    private static void AddStatusChanges(List<StatChange> target, ContentSnapshot content, in ActiveStatuses statuses)
     {
         var slots = statuses.Slots;
         for (var index = 0; index < slots.Length; index++)
@@ -589,7 +606,14 @@ public static class DerivedVitals
             foreach (var modifier in status.Modifiers)
             {
                 var amount = SaturatingMultiply(modifier.Amount, stacks);
-                target.Add(new StatChange(StatChangeSource.Status, StatPipeline.AttributeKey(modifier.Kind), amount, modifier.Percent));
+                target.Add(
+                    new StatChange(
+                        StatChangeSource.Status,
+                        StatPipeline.AttributeKey(modifier.Kind),
+                        amount,
+                        modifier.Percent
+                    )
+                );
             }
 
             foreach (var modifier in status.StatModifiers)
@@ -607,7 +631,8 @@ public static class DerivedVitals
         int stacks,
         bool useLevels,
         ref int flat,
-        ref int percent)
+        ref int percent
+    )
     {
         foreach (var modifier in modifiers)
         {
@@ -616,9 +641,7 @@ public static class DerivedVitals
                 continue;
             }
 
-            var amount = useLevels && modifier.PerLevel
-                ? SaturatingMultiply(modifier.Amount, levels)
-                : modifier.Amount;
+            var amount = useLevels && modifier.PerLevel ? SaturatingMultiply(modifier.Amount, levels) : modifier.Amount;
             amount = SaturatingMultiply(amount, stacks);
             if (modifier.Percent)
             {
@@ -638,7 +661,8 @@ public static class DerivedVitals
         int stacks,
         bool useLevels,
         ref int flat,
-        ref int percent)
+        ref int percent
+    )
     {
         foreach (var modifier in modifiers)
         {
@@ -647,9 +671,7 @@ public static class DerivedVitals
                 continue;
             }
 
-            var amount = useLevels && modifier.PerLevel
-                ? SaturatingMultiply(modifier.Amount, levels)
-                : modifier.Amount;
+            var amount = useLevels && modifier.PerLevel ? SaturatingMultiply(modifier.Amount, levels) : modifier.Amount;
             amount = SaturatingMultiply(amount, stacks);
             if (modifier.Percent)
             {
@@ -662,47 +684,49 @@ public static class DerivedVitals
         }
     }
 
-    private static AttributeKind? AttributeKindOf(string key) => key switch
-    {
-        "strength" => AttributeKind.Strength,
-        "endurance" => AttributeKind.Endurance,
-        "intelligence" => AttributeKind.Intelligence,
-        "agility" => AttributeKind.Agility,
-        "will" => AttributeKind.Will,
-        _ => null,
-    };
+    private static AttributeKind? AttributeKindOf(string key) =>
+        key switch
+        {
+            "strength" => AttributeKind.Strength,
+            "endurance" => AttributeKind.Endurance,
+            "intelligence" => AttributeKind.Intelligence,
+            "agility" => AttributeKind.Agility,
+            "will" => AttributeKind.Will,
+            _ => null,
+        };
 
-    private static int BuiltInStat(in StatBlock stats, string key) => key switch
-    {
-        "strength" => stats.Strength,
-        "endurance" => stats.Endurance,
-        "intelligence" => stats.Intelligence,
-        "agility" => stats.Agility,
-        "will" => stats.Will,
-        _ => 0,
-    };
+    private static int BuiltInStat(in StatBlock stats, string key) =>
+        key switch
+        {
+            "strength" => stats.Strength,
+            "endurance" => stats.Endurance,
+            "intelligence" => stats.Intelligence,
+            "agility" => stats.Agility,
+            "will" => stats.Will,
+            _ => 0,
+        };
 
-    private static int AllocatedStat(in ProgressionState progression, string key) => key switch
-    {
-        "strength" => progression.Strength,
-        "endurance" => progression.Endurance,
-        "intelligence" => progression.Intelligence,
-        "agility" => progression.Agility,
-        "will" => progression.Will,
-        _ => 0,
-    };
+    private static int AllocatedStat(in ProgressionState progression, string key) =>
+        key switch
+        {
+            "strength" => progression.Strength,
+            "endurance" => progression.Endurance,
+            "intelligence" => progression.Intelligence,
+            "agility" => progression.Agility,
+            "will" => progression.Will,
+            _ => 0,
+        };
 
-    private static int AttributeValue(
-        int baseValue,
-        int allocated,
-        List<StatChange> changes,
-        AttributeKind kind) =>
-        StatPipeline.Resolve(
-            StatPipeline.AttributeKey(kind),
-            SaturatingAdd(baseValue, allocated),
-            changes,
-            int.MinValue,
-            int.MaxValue).Value;
+    private static int AttributeValue(int baseValue, int allocated, List<StatChange> changes, AttributeKind kind) =>
+        StatPipeline
+            .Resolve(
+                StatPipeline.AttributeKey(kind),
+                SaturatingAdd(baseValue, allocated),
+                changes,
+                int.MinValue,
+                int.MaxValue
+            )
+            .Value;
 
     /// <summary>Adds two integers, saturating at the <see cref="int"/> bounds.</summary>
     /// <param name="left">The first value.</param>
@@ -741,5 +765,7 @@ public static class DerivedVitals
     /// <param name="maximum">The non-negative maximum.</param>
     /// <returns>The clamped value.</returns>
     private static int Clamp(int value, int maximum) =>
-        value < 0 ? 0 : value > maximum ? maximum : value;
+        value < 0 ? 0
+        : value > maximum ? maximum
+        : value;
 }

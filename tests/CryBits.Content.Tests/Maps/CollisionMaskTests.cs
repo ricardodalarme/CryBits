@@ -43,8 +43,8 @@ public sealed class CollisionMaskTests
     [Fact]
     public void Corners_do_not_alias_each_other()
     {
-        var mask = CollisionMask.Empty
-            .WithBlocked(0, 0, true)
+        var mask = CollisionMask
+            .Empty.WithBlocked(0, 0, true)
             .WithBlocked(31, 0, true)
             .WithBlocked(0, 31, true)
             .WithBlocked(31, 31, true);
@@ -160,9 +160,7 @@ public sealed class CollisionMaskTests
     public void Word_boundary_bits_are_distinct()
     {
         // Local index 63 is (31, 1); local index 64 is (0, 2).
-        var mask = CollisionMask.Empty
-            .WithBlocked(31, 1, true)
-            .WithBlocked(0, 2, true);
+        var mask = CollisionMask.Empty.WithBlocked(31, 1, true).WithBlocked(0, 2, true);
 
         Assert.Equal(2, mask.Count);
         Assert.True(mask.IsBlocked(31, 1));
@@ -179,8 +177,8 @@ public sealed class CollisionMaskTests
     public void Clearing_a_bit_preserves_its_neighbours()
     {
         // Indices 62, 63, 64, and 65 are (30, 1), (31, 1), (0, 2), and (1, 2).
-        var mask = CollisionMask.Empty
-            .WithBlocked(30, 1, true)
+        var mask = CollisionMask
+            .Empty.WithBlocked(30, 1, true)
             .WithBlocked(31, 1, true)
             .WithBlocked(0, 2, true)
             .WithBlocked(1, 2, true);

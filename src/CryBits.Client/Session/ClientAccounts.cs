@@ -37,7 +37,8 @@ public sealed class ClientAccounts
         ContentHash contractHash,
         ClientModuleHost modules,
         ClientCharacters characters,
-        Func<CancellationToken, Task<ClientCommandResult>> disconnect)
+        Func<CancellationToken, Task<ClientCommandResult>> disconnect
+    )
     {
         _link = link;
         _session = session;
@@ -54,7 +55,8 @@ public sealed class ClientAccounts
     public async Task<ClientCommandResult> LoginAsync(
         string username,
         string password,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
         {
@@ -63,16 +65,13 @@ public sealed class ClientAccounts
 
         if (_session.State != ClientSessionState.Disconnected)
         {
-            return ClientCommandResult.Fail(
-                "The session is already open; log out before signing in again.");
+            return ClientCommandResult.Fail("The session is already open; log out before signing in again.");
         }
 
         try
         {
             var nonce = ClientLink.NewNonce();
-            LoginResult result = await _login
-                .SignInAsync(username, password, nonce, cancellationToken)
-                .ConfigureAwait(false);
+            var result = await _login.SignInAsync(username, password, nonce, cancellationToken).ConfigureAwait(false);
             if (result.ErrorCode != 0)
             {
                 return ClientCommandResult.Fail(AccountErrorText.Describe((AccountError)result.ErrorCode));
@@ -81,9 +80,10 @@ public sealed class ClientAccounts
             var credential = new ConnectTokenCredential(
                 result.ConnectToken,
                 result.ClientToServerRootKey,
-                result.ServerToClientRootKey);
+                result.ServerToClientRootKey
+            );
 
-            CancellationToken lifetime = _link.EnsureLifetime().Token;
+            var lifetime = _link.EnsureLifetime().Token;
             _session.Fire(ClientSessionEvent.Connect, _link.Now);
             try
             {
@@ -104,24 +104,26 @@ public sealed class ClientAccounts
                     Guid.Empty,
                     Capabilities: (ulong)ProtocolCapabilities.Snapshots,
                     RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
-                    Contract: NetworkContract.DevelopmentSummaryFor(_modules?.Model ?? RpgShared.Model)));
+                    Contract: NetworkContract.DevelopmentSummaryFor(_modules?.Model ?? RpgShared.Model)
+                )
+            );
 
-            HandshakeStep begin = _link.Handshake.Begin();
+            var begin = _link.Handshake.Begin();
             ClientLink.EnsureAccepted(begin, "the handshake could not start");
 
             using var deadline = _link.CreateDeadline(cancellationToken);
-            await _link.SendAsync(MessageIds.ClientHello, _link.Handshake.CreateHello(), deadline.Token).ConfigureAwait(false);
-            ServerHello hello = await _link.ReadAsync<ServerHello>(MessageIds.ServerHello, deadline.Token)
+            await _link
+                .SendAsync(MessageIds.ClientHello, _link.Handshake.CreateHello(), deadline.Token)
                 .ConfigureAwait(false);
-            HandshakeStep accepted = _link.Handshake.AcceptServerHello(
-                hello,
-                _link.Now,
-                _link.HandshakeDeadline);
+            var hello = await _link
+                .ReadAsync<ServerHello>(MessageIds.ServerHello, deadline.Token)
+                .ConfigureAwait(false);
+            var accepted = _link.Handshake.AcceptServerHello(hello, _link.Now, _link.HandshakeDeadline);
             ClientLink.EnsureAccepted(accepted, "the server hello was refused");
             _link.KeepClock(hello);
 
-            AuthResult auth = await _link.ReadAsync<AuthResult>(MessageIds.AuthResult, deadline.Token).ConfigureAwait(false);
-            HandshakeStep credentials = _link.Handshake.AcceptAuthResult(auth, _link.Now, long.MaxValue);
+            var auth = await _link.ReadAsync<AuthResult>(MessageIds.AuthResult, deadline.Token).ConfigureAwait(false);
+            var credentials = _link.Handshake.AcceptAuthResult(auth, _link.Now, long.MaxValue);
             ClientLink.EnsureAccepted(credentials, "the credentials were refused");
 
             _session.Fire(ClientSessionEvent.HandshakeSucceeded, _link.Now);
@@ -156,7 +158,8 @@ public sealed class ClientAccounts
     public async Task<ClientCommandResult> RegisterAsync(
         string username,
         string password,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
         {
@@ -170,12 +173,9 @@ public sealed class ClientAccounts
 
         try
         {
-            RegisterResult registered = await _login
-                .RegisterAsync(username, password, cancellationToken)
-                .ConfigureAwait(false);
+            var registered = await _login.RegisterAsync(username, password, cancellationToken).ConfigureAwait(false);
             return registered.ErrorCode == 0
-                ? ClientCommandResult.Ok(
-                    string.IsNullOrEmpty(registered.RecoveryCode) ? null : registered.RecoveryCode)
+                ? ClientCommandResult.Ok(string.IsNullOrEmpty(registered.RecoveryCode) ? null : registered.RecoveryCode)
                 : ClientCommandResult.Fail(AccountErrorText.Describe((AccountError)registered.ErrorCode));
         }
         catch (LoginEndpointException exception)
@@ -192,7 +192,8 @@ public sealed class ClientAccounts
     public async Task<ClientPasswordResetRequest> RequestPasswordResetAsync(
         string username,
         string recoveryCode,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(recoveryCode))
         {
@@ -206,7 +207,7 @@ public sealed class ClientAccounts
 
         try
         {
-            PasswordResetRequested requested = await _login
+            var requested = await _login
                 .RequestPasswordResetAsync(username, recoveryCode, cancellationToken)
                 .ConfigureAwait(false);
             return requested.ErrorCode == 0
@@ -229,7 +230,8 @@ public sealed class ClientAccounts
         string username,
         string resetToken,
         string newPassword,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(resetToken))
         {
@@ -243,7 +245,7 @@ public sealed class ClientAccounts
 
         try
         {
-            AccountActionResult reset = await _login
+            var reset = await _login
                 .ResetPasswordAsync(username, resetToken, newPassword, cancellationToken)
                 .ConfigureAwait(false);
             return reset.ErrorCode == 0
@@ -264,11 +266,13 @@ public sealed class ClientAccounts
     public Task<ClientCommandResult> ChangePasswordAsync(
         string currentPassword,
         string newPassword,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default
+    ) =>
         AccountActionAsync(
-            (username, nonce, token) => _login.ChangePasswordAsync(
-                username, currentPassword, newPassword, nonce, token),
-            cancellationToken);
+            (username, nonce, token) =>
+                _login.ChangePasswordAsync(username, currentPassword, newPassword, nonce, token),
+            cancellationToken
+        );
 
     /// <summary>Deletes the signed-in account and its data and signs out.</summary>
     /// <param name="password">The current password.</param>
@@ -276,10 +280,12 @@ public sealed class ClientAccounts
     /// <returns>Success, or why the deletion was refused.</returns>
     public Task<ClientCommandResult> DeleteAccountAsync(
         string password,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default
+    ) =>
         AccountActionAsync(
             (username, nonce, token) => _login.DeleteAccountAsync(username, password, nonce, token),
-            cancellationToken);
+            cancellationToken
+        );
 
     /// <summary>Deletes an account and its data using a single-use reset token.</summary>
     /// <param name="username">The account name.</param>
@@ -289,7 +295,8 @@ public sealed class ClientAccounts
     public async Task<ClientCommandResult> DeleteAccountWithTokenAsync(
         string username,
         string resetToken,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(resetToken))
         {
@@ -303,7 +310,7 @@ public sealed class ClientAccounts
 
         try
         {
-            AccountActionResult deletion = await _login
+            var deletion = await _login
                 .DeleteAccountWithTokenAsync(username, resetToken, cancellationToken)
                 .ConfigureAwait(false);
             return deletion.ErrorCode == 0
@@ -318,7 +325,8 @@ public sealed class ClientAccounts
 
     private async Task<ClientCommandResult> AccountActionAsync(
         Func<string, Guid, CancellationToken, Task<AccountActionResult>> action,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (_rememberedUsername is null)
         {
@@ -327,7 +335,7 @@ public sealed class ClientAccounts
 
         try
         {
-            AccountActionResult result = await action(_rememberedUsername, ClientLink.NewNonce(), cancellationToken)
+            var result = await action(_rememberedUsername, ClientLink.NewNonce(), cancellationToken)
                 .ConfigureAwait(false);
             if (result.ErrorCode != 0)
             {

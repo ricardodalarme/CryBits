@@ -5,7 +5,10 @@ namespace CryBits.Contracts.Modules;
 /// <summary>One namespace of names, filled by modules and checked as it fills.</summary>
 internal sealed partial class Registry(string kind)
 {
-    private readonly Dictionary<string, (Type Type, string Module, ushort? Fixed)> _byName = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (Type Type, string Module, ushort? Fixed)> _byName =
+    [
+        with(StringComparer.Ordinal),
+    ];
     private readonly Dictionary<Type, string> _byType = [];
 
     public void Add(string name, Type type, Type? module, ushort? number = null)
@@ -21,7 +24,8 @@ internal sealed partial class Registry(string kind)
         if (_byType.TryGetValue(type, out var existing))
         {
             throw new ModuleException(
-                $"{owner}: {type.Name} is already registered as {kind} '{existing}' by {_byName[existing].Module}.");
+                $"{owner}: {type.Name} is already registered as {kind} '{existing}' by {_byName[existing].Module}."
+            );
         }
 
         if (number is not null && _byName.Values.FirstOrDefault(e => e.Fixed == number) is { Type: not null } taken)
@@ -44,7 +48,8 @@ internal sealed partial class Registry(string kind)
         if (!IsEngine(module) && ModuleNames.IsReserved(name))
         {
             throw new ModuleException(
-                $"{owner}: {kind} name '{name}' uses a prefix reserved for the engine. Use your game's name instead.");
+                $"{owner}: {kind} name '{name}' uses a prefix reserved for the engine. Use your game's name instead."
+            );
         }
     }
 
@@ -60,7 +65,8 @@ internal sealed partial class Registry(string kind)
         var next = Math.Max(reserved, _byName.Values.Max(e => e.Fixed) ?? 0);
         return
         [
-            .. _byName.OrderBy(e => e.Key.StartsWith("rpg.", StringComparison.Ordinal) ? 0 : 1)
+            .. _byName
+                .OrderBy(e => e.Key.StartsWith("rpg.", StringComparison.Ordinal) ? 0 : 1)
                 .ThenBy(e => e.Key, StringComparer.Ordinal)
                 .Select(e => (e.Key, e.Value.Type, e.Value.Fixed ?? checked(++next)))
                 .OrderBy(e => e.Item3),

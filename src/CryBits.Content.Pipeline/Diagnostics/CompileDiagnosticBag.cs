@@ -1,5 +1,5 @@
-using CryBits.Core.Diagnostics;
 using System.Collections.Immutable;
+using CryBits.Core.Diagnostics;
 
 namespace CryBits.Content.Pipeline.Diagnostics;
 
@@ -155,7 +155,8 @@ internal sealed class CompileDiagnosticBag
         string Code,
         DiagnosticSeverity Severity,
         string Message,
-        string? Source)
+        string? Source
+    )
     {
         /// <summary>Builds the key of a diagnostic.</summary>
         internal static DiagnosticKey From(Diagnostic diagnostic) =>

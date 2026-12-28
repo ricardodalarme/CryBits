@@ -11,7 +11,8 @@ public readonly record struct FrameReadResult(
     bool Success,
     FrameHeader Header,
     ReadOnlySequence<byte> Payload,
-    FrameError? Error)
+    FrameError? Error
+)
 {
     /// <summary>
     /// Header and payload bytes consumed by the decode. Zero on failure.

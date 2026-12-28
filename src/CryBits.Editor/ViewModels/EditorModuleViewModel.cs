@@ -5,8 +5,6 @@ namespace CryBits.Editor.ViewModels;
 /// </summary>
 public abstract class EditorModuleViewModel : ViewModelBase
 {
-    private string _status = string.Empty;
-
     /// <summary>Creates a module entry.</summary>
     /// <param name="id">The stable navigation identity.</param>
     /// <param name="title">The display title.</param>
@@ -34,7 +32,7 @@ public abstract class EditorModuleViewModel : ViewModelBase
     /// <summary>The module-local status line.</summary>
     public string Status
     {
-        get => _status;
-        protected set => SetProperty(ref _status, value);
-    }
+        get;
+        protected set => SetProperty(ref field, value);
+    } = string.Empty;
 }

@@ -1,6 +1,6 @@
+using System.Globalization;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using System.Globalization;
 
 namespace CryBits.Testing.Invariants;
 
@@ -17,15 +17,10 @@ namespace CryBits.Testing.Invariants;
 /// <param name="Tick">The tick the violation was observed at.</param>
 /// <param name="Entity">The entity involved, or <see cref="EntityHandle.None"/>.</param>
 /// <param name="Message">The human-readable explanation.</param>
-public readonly record struct InvariantViolation(
-    InvariantCode Code,
-    Tick Tick,
-    EntityHandle Entity,
-    string Message)
+public readonly record struct InvariantViolation(InvariantCode Code, Tick Tick, EntityHandle Entity, string Message)
 {
     /// <summary>Returns the violation as a single diagnostic line.</summary>
     /// <returns>A stable, culture-invariant description of the violation.</returns>
-    public override string ToString() => string.Create(
-        CultureInfo.InvariantCulture,
-        $"[{Code}] tick {Tick.Value} entity {Entity}: {Message}");
+    public override string ToString() =>
+        string.Create(CultureInfo.InvariantCulture, $"[{Code}] tick {Tick.Value} entity {Entity}: {Message}");
 }

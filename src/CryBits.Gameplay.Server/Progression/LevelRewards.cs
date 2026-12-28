@@ -20,7 +20,8 @@ internal static class LevelRewards
         EntityHandle handle,
         ClassDefinition definition,
         int previousLevel,
-        int level)
+        int level
+    )
     {
         if (context.World.Has<PendingLevelReward>(handle) && context.World.Read<PendingLevelReward>(handle).Level > 0)
         {
@@ -41,7 +42,11 @@ internal static class LevelRewards
     /// <summary>
     /// Pays every owed reward up to the character's level, stopping at the first one whose items do not fit.
     /// </summary>
-    internal static void Deliver(in SystemContext context, EntityHandle handle, IInventoryReservationQuery? reservations)
+    internal static void Deliver(
+        in SystemContext context,
+        EntityHandle handle,
+        IInventoryReservationQuery? reservations
+    )
     {
         var world = context.World;
         var pending = world.Read<PendingLevelReward>(handle);
@@ -59,8 +64,9 @@ internal static class LevelRewards
             {
                 if (!pending.Told)
                 {
-                    context.Events?.Emit(new CommandRejectedEvent(
-                        handle, 0, CommandRejectionReason.RewardWaiting, context.Tick.Tick));
+                    context.Events?.Emit(
+                        new CommandRejectedEvent(handle, 0, CommandRejectionReason.RewardWaiting, context.Tick.Tick)
+                    );
                 }
 
                 Set(context, handle, new PendingLevelReward(reward.Level, Told: true));
@@ -91,7 +97,8 @@ internal static class LevelRewards
         in SystemContext context,
         EntityHandle handle,
         LevelRewardDefinition reward,
-        IInventoryReservationQuery? reservations)
+        IInventoryReservationQuery? reservations
+    )
     {
         var world = context.World;
         var hasBag = world.Has<InventoryState>(handle);
@@ -99,17 +106,27 @@ internal static class LevelRewards
         var changed = false;
         foreach (var effect in reward.Effects)
         {
-            if (effect is not GiveItemEffect give
+            if (
+                effect is not GiveItemEffect give
                 || give.Amount <= 0
-                || !context.Content.Definitions.Items.TryGet(give.Item, out _))
+                || !context.Content.Definitions.Items.TryGet(give.Item, out _)
+            )
             {
                 continue;
             }
 
-            if (!hasBag
+            if (
+                !hasBag
                 || InventoryOperations.TryAdd(
-                    context.Content, bag, give.Item, give.Amount, reservations, world.Entities.Key(handle), out var next)
-                != InventoryFailure.None)
+                    context.Content,
+                    bag,
+                    give.Item,
+                    give.Amount,
+                    reservations,
+                    world.Entities.Key(handle),
+                    out var next
+                ) != InventoryFailure.None
+            )
             {
                 return false;
             }

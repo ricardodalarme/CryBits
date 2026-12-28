@@ -1,6 +1,6 @@
+using System.Runtime.InteropServices;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Simulation.Modules;
-using System.Runtime.InteropServices;
 
 namespace CryBits.Gameplay.Server.Events;
 
@@ -11,8 +11,7 @@ public sealed class EventsServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server
-            .SendEvent<EventCueEvent, EventShown>(ShowCue);
+        server.SendEvent<EventCueEvent, EventShown>(ShowCue);
     }
 
     // A cue concerns only the player the event runs for.
@@ -31,7 +30,13 @@ public sealed class EventsServer : IServerModule
         }
 
         shown = new EventShown(
-            fact.Entity, fact.Event, fact.Page, fact.Step, fact.Tick, ImmutableCollectionsMarshal.AsImmutableArray(values));
+            fact.Entity,
+            fact.Event,
+            fact.Page,
+            fact.Step,
+            fact.Tick,
+            ImmutableCollectionsMarshal.AsImmutableArray(values)
+        );
         return true;
     }
 }

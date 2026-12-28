@@ -60,15 +60,13 @@ public sealed record CutsceneDefinition : Definition<CutsceneDefinition>
     /// <summary>The most steps of one scene.</summary>
     public const int MaxSteps = 256;
 
-    private readonly ImmutableArray<CutsceneStep> _steps = [];
-
     /// <summary>What happens and when.</summary>
     [Form(Hidden = true)] // The editor adds its own rows, one kind of step each.
     public ImmutableArray<CutsceneStep> Steps
     {
-        get => _steps;
-        init => _steps = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>Who watches.</summary>
     public CutsceneAudience Audience { get; init; }
@@ -155,7 +153,8 @@ public sealed record TitleStep : CutsceneStep
 public sealed record ZoomStep : CutsceneStep
 {
     /// <summary>The smallest and largest <see cref="Percent"/>.</summary>
-    public const int MinPercent = 50, MaxPercent = 300;
+    public const int MinPercent = 50,
+        MaxPercent = 300;
 
     /// <summary>The size of the picture, where 100 is as the game is played.</summary>
     public int Percent { get; init; } = 100;

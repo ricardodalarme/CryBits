@@ -1,5 +1,5 @@
-using CryBits.Core.Hashing;
 using System.Globalization;
+using CryBits.Core.Hashing;
 
 namespace CryBits.Content.Catalogs;
 
@@ -27,8 +27,5 @@ public static class ContentSchemaIdentity
     /// <param name="schemaVersion">The schema version.</param>
     /// <returns>The stable schema hash.</returns>
     public static ContentHash Compute(ContentSchemaVersion schemaVersion) =>
-        ContentHash.FromUtf8(
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $"{Prefix}{schemaVersion.Value}"));
+        ContentHash.FromUtf8(string.Create(CultureInfo.InvariantCulture, $"{Prefix}{schemaVersion.Value}"));
 }

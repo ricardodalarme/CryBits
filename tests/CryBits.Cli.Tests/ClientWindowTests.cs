@@ -15,10 +15,24 @@ public sealed class ClientWindowTests
         using var sent = new StringWriter();
         using var window = new ClientWindow(sent, "picture.png");
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => window.UseAsync(["key I", step], picture: false, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            window.UseAsync(["key I", step], picture: false, TestContext.Current.CancellationToken)
+        );
 
         Assert.Empty(sent.ToString());
+    }
+
+    [Fact]
+    public async Task A_window_that_never_answers_reports_the_timeout_instead_of_a_disposal_error()
+    {
+        using var sent = new StringWriter();
+        using var window = new ClientWindow(sent, "picture.png", TimeSpan.FromMilliseconds(50));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            window.UseAsync(["look"], picture: false, TestContext.Current.CancellationToken)
+        );
+
+        Assert.Contains("The client window did not answer 'look'", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -37,7 +51,10 @@ public sealed class ClientWindowTests
 
         Assert.Equal("two", firstSeen.Text);
         Assert.Equal("three", secondSeen.Text);
-        Assert.Equal(["key I", "key G", "key C"], sent.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Equal(
+            ["key I", "key G", "key C"],
+            sent.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+        );
     }
 
     private static string Reply(string text) => $$"""@agent {"error":null,"text":"{{text}}"}""";

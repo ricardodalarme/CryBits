@@ -1,11 +1,11 @@
-using CryBits.Gameplay.Shared.Party;
 using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Simulation.State;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Party;
+using CryBits.Simulation.State;
 
 namespace CryBits.Gameplay.Server.Party;
 
@@ -66,14 +66,9 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
 
     /// <summary>The default seed of the party identity counter.</summary>
     public const ulong DefaultIdSeed = 1;
-
-    private readonly PartyRules _rules;
     private readonly PartyRecord[] _parties = new PartyRecord[PartyCapacity];
     private readonly InviteRecord[] _invites = new InviteRecord[InviteCapacity];
     private readonly PartyChangeFact[] _changes = new PartyChangeFact[ChangeCapacity];
-    private int _changeCount;
-    private int _droppedChangeCount;
-    private int _revision;
     private ulong _nextPartyId;
     private Marked? _marked;
     private bool _marking;
@@ -87,12 +82,12 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
     /// </param>
     public PartyRegistry(PartyRules rules, ulong idSeed = DefaultIdSeed)
     {
-        _rules = rules;
+        Rules = rules;
         _nextPartyId = idSeed == 0 ? DefaultIdSeed : idSeed;
     }
 
     /// <summary>Gets the tunables the registry applies.</summary>
-    public PartyRules Rules => _rules;
+    public PartyRules Rules { get; }
 
     /// <summary>Gets the number of active parties.</summary>
     public int ActivePartyCount
@@ -136,10 +131,10 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
     /// <remarks>
     /// The span is a view over the registry's storage: it is valid until the next mutation, drain, or clear.
     /// </remarks>
-    public ReadOnlySpan<PartyChangeFact> PendingChanges => _changes.AsSpan(0, _changeCount);
+    public ReadOnlySpan<PartyChangeFact> PendingChanges => _changes.AsSpan(0, PendingChangeCount);
 
     /// <summary>Gets the number of undrained change facts.</summary>
-    public int PendingChangeCount => _changeCount;
+    public int PendingChangeCount { get; private set; }
 
     /// <summary>
     /// Gets the number of change facts dropped because the fact ring was full before a drain.
@@ -149,14 +144,14 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
     /// authoritative; only the notification stream lost an entry, so the host must drain every tick and can
     /// alarm on this counter.
     /// </remarks>
-    public int DroppedChangeCount => _droppedChangeCount;
+    public int DroppedChangeCount { get; private set; }
 
     /// <summary>Gets a counter that changes whenever the registry records a membership change.</summary>
     /// <remarks>
     /// The host compares this value against the last one it applied to an observer's interest state, so a
     /// tick whose party membership did not change does not rebuild the observer's party key set.
     /// </remarks>
-    public int Revision => _revision;
+    public int Revision { get; private set; }
 
     /// <inheritdoc />
     public bool TryGetParty(EntityKey member, out PartyView party)
@@ -262,7 +257,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
                 return false;
             }
 
-            if (party.MemberCount >= _rules.SizeLimit)
+            if (party.MemberCount >= Rules.SizeLimit)
             {
                 failure = PartyFailure.PartyFull;
                 return false;
@@ -294,7 +289,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
         {
             Actor = actor,
             Target = target,
-            ExpiryTick = ExpiryTick(tick, _rules.InviteExpiryTicks),
+            ExpiryTick = ExpiryTick(tick, Rules.InviteExpiryTicks),
             Active = true,
         };
 
@@ -342,7 +337,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
         }
 
         PartyId partyId;
-        var partyIndex = -1;
+        int partyIndex;
 
         if (TryFindPartyOf(leader, out var existing))
         {
@@ -354,7 +349,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
                 return false;
             }
 
-            if (party.MemberCount >= _rules.SizeLimit)
+            if (party.MemberCount >= Rules.SizeLimit)
             {
                 failure = PartyFailure.PartyFull;
                 return false;
@@ -560,17 +555,19 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
     /// <param name="name">The character name.</param>
     public void Remember(EntityKey member, FixedString64 name)
     {
-        if (name.IsEmpty
+        if (
+            name.IsEmpty
             || !TryFindPartyOf(member, out var index)
             || !TryFindMember(index, member, out var slot)
-            || _parties[index].Members[slot].Name.Equals(name))
+            || _parties[index].Members[slot].Name.Equals(name)
+        )
         {
             return;
         }
 
         Preserve();
         _parties[index].Members[slot].Name = name;
-        _revision++;
+        Revision++;
     }
 
     /// <summary>Gets the name last kept for a member, or an empty one.</summary>
@@ -643,7 +640,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
 
     string ISavedState.Key => SavedKey;
 
-    long ISavedState.Revision => _revision;
+    long ISavedState.Revision => Revision;
 
     void ITickUndo.Mark()
     {
@@ -663,12 +660,12 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
         marked.Parties.CopyTo(_parties, 0);
         marked.Invites.CopyTo(_invites, 0);
         marked.Changes.AsSpan(0, marked.ChangeCount).CopyTo(_changes);
-        _changeCount = marked.ChangeCount;
-        _droppedChangeCount = marked.DroppedChangeCount;
+        PendingChangeCount = marked.ChangeCount;
+        DroppedChangeCount = marked.DroppedChangeCount;
         _nextPartyId = marked.NextPartyId;
 
         // Forward, never back: a reader that saw the number of the undone state must look again.
-        _revision++;
+        Revision++;
     }
 
     // Copies the state before the first write after a mark, so a tick that changes no party costs nothing.
@@ -682,9 +679,9 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
         var marked = _marked ??= new Marked();
         _parties.CopyTo(marked.Parties, 0);
         _invites.CopyTo(marked.Invites, 0);
-        _changes.AsSpan(0, _changeCount).CopyTo(marked.Changes);
-        marked.ChangeCount = _changeCount;
-        marked.DroppedChangeCount = _droppedChangeCount;
+        _changes.AsSpan(0, PendingChangeCount).CopyTo(marked.Changes);
+        marked.ChangeCount = PendingChangeCount;
+        marked.DroppedChangeCount = DroppedChangeCount;
         marked.NextPartyId = _nextPartyId;
         _preserved = true;
     }
@@ -750,16 +747,25 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
             next = document.RootElement.GetProperty("next").GetUInt64();
             foreach (var party in document.RootElement.GetProperty("parties").EnumerateArray())
             {
-                read.Add((
-                    party.GetProperty("id").GetUInt64(),
-                    new EntityKey(party.GetProperty("leader").GetGuid()),
-                    [.. party.GetProperty("members").EnumerateArray().Select(member => new EntityKey(member.GetGuid()))],
-                    party.TryGetProperty("names", out var names)
-                        ? [.. names.EnumerateArray().Select(static name => name.GetString() ?? string.Empty)]
-                        : []));
+                read.Add(
+                    (
+                        party.GetProperty("id").GetUInt64(),
+                        new EntityKey(party.GetProperty("leader").GetGuid()),
+                        [
+                            .. party
+                                .GetProperty("members")
+                                .EnumerateArray()
+                                .Select(member => new EntityKey(member.GetGuid())),
+                        ],
+                        party.TryGetProperty("names", out var names)
+                            ? [.. names.EnumerateArray().Select(static name => name.GetString() ?? string.Empty)]
+                            : []
+                    )
+                );
             }
         }
-        catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        catch (Exception exception)
+            when (exception is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
             return false;
         }
@@ -803,9 +809,9 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
     {
         Array.Clear(_parties);
         Array.Clear(_invites);
-        _changeCount = 0;
-        _droppedChangeCount = 0;
-        _revision++;
+        PendingChangeCount = 0;
+        DroppedChangeCount = 0;
+        Revision++;
     }
 
     /// <summary>Puts one saved party back, recording no change fact.</summary>
@@ -860,7 +866,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
             roster[count++] = member;
         }
 
-        if (count > _rules.SizeLimit)
+        if (count > Rules.SizeLimit)
         {
             return false;
         }
@@ -900,7 +906,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
             _nextPartyId = party.Value == ulong.MaxValue ? ulong.MaxValue : party.Value + 1;
         }
 
-        _revision++;
+        Revision++;
         return true;
     }
 
@@ -919,7 +925,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
     }
 
     /// <summary>Clears the drained change facts.</summary>
-    public void ClearPendingChanges() => _changeCount = 0;
+    public void ClearPendingChanges() => PendingChangeCount = 0;
 
     /// <summary>Gets the change facts to a caller-owned buffer, keeping the ones that did not fit.</summary>
     /// <param name="destination">The buffer to fill.</param>
@@ -933,16 +939,16 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
     /// </remarks>
     public int DrainPendingChanges(Span<PartyChangeFact> destination)
     {
-        var count = Math.Min(_changeCount, destination.Length);
+        var count = Math.Min(PendingChangeCount, destination.Length);
 
         for (var index = 0; index < count; index++)
         {
             destination[index] = _changes[index];
         }
 
-        _changeCount -= count;
+        PendingChangeCount -= count;
 
-        for (var index = 0; index < _changeCount; index++)
+        for (var index = 0; index < PendingChangeCount; index++)
         {
             _changes[index] = _changes[index + count];
         }
@@ -1177,7 +1183,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
                 continue;
             }
 
-            if (tick.Value - leader.OfflineSinceTick < _rules.LeaderOfflineGraceTicks)
+            if (tick.Value - leader.OfflineSinceTick < Rules.LeaderOfflineGraceTicks)
             {
                 continue;
             }
@@ -1192,20 +1198,20 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
     /// <summary>Records one change fact, dropping the oldest and counting it when the ring is full.</summary>
     private void Record(in PartyChangeFact change)
     {
-        if (_changeCount == ChangeCapacity)
+        if (PendingChangeCount == ChangeCapacity)
         {
             for (var index = 1; index < ChangeCapacity; index++)
             {
                 _changes[index - 1] = _changes[index];
             }
 
-            _changeCount--;
-            _droppedChangeCount++;
+            PendingChangeCount--;
+            DroppedChangeCount++;
         }
 
-        _changes[_changeCount] = change;
-        _changeCount++;
-        _revision++;
+        _changes[PendingChangeCount] = change;
+        PendingChangeCount++;
+        Revision++;
     }
 
     /// <summary>Computes an invite deadline from a tick and a positive tick lifetime.</summary>

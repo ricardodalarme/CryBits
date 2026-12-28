@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.PropertyGrid.Controls;
 using Avalonia.Threading;
@@ -52,23 +51,21 @@ public sealed partial class DefinitionModuleView : UserControl
 
     private void OnModuleDataContextChanged(object? sender, EventArgs e)
     {
-        if (_observedModule is not null)
-        {
-            _observedModule.PropertyChanged -= OnModulePropertyChanged;
-        }
+        _observedModule?.PropertyChanged -= OnModulePropertyChanged;
 
         _observedModule = Module;
-        if (_observedModule is not null)
-        {
-            _observedModule.PropertyChanged += OnModulePropertyChanged;
-        }
+        _observedModule?.PropertyChanged += OnModulePropertyChanged;
 
         RebuildKinds();
     }
 
     private void OnModulePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(DefinitionEditorViewModel.Kinds) or nameof(DefinitionEditorViewModel.SelectedKindIndex))
+        if (
+            e.PropertyName
+            is nameof(DefinitionEditorViewModel.Kinds)
+                or nameof(DefinitionEditorViewModel.SelectedKindIndex)
+        )
         {
             RebuildKinds();
         }
@@ -84,7 +81,9 @@ public sealed partial class DefinitionModuleView : UserControl
         var module = Module;
         var builtInCount = DefinitionEditorViewModel.BuiltInKinds.Count;
         var extraKinds = module is null ? [] : module.Kinds.Skip(builtInCount).ToArray();
-        var existing = tabs.Items.OfType<TabItem>().Skip(builtInCount)
+        var existing = tabs
+            .Items.OfType<TabItem>()
+            .Skip(builtInCount)
             .Select(static tab => tab.Header?.ToString() ?? string.Empty)
             .ToArray();
         var wanted = extraKinds.Select(static kind => kind.Title).ToArray();
@@ -101,17 +100,16 @@ public sealed partial class DefinitionModuleView : UserControl
 
                 foreach (var kind in extraKinds)
                 {
-                    tabs.Items.Add(new TabItem
-                    {
-                        Header = kind.Title,
-                        Tag = kind,
-                    });
+                    tabs.Items.Add(new TabItem { Header = kind.Title, Tag = kind });
                 }
             }
 
-            if (module is not null && module.SelectedKindIndex >= 0 &&
-                module.SelectedKindIndex < tabs.ItemCount &&
-                tabs.SelectedIndex != module.SelectedKindIndex)
+            if (
+                module is not null
+                && module.SelectedKindIndex >= 0
+                && module.SelectedKindIndex < tabs.ItemCount
+                && tabs.SelectedIndex != module.SelectedKindIndex
+            )
             {
                 tabs.SelectedIndex = module.SelectedKindIndex;
             }
@@ -162,7 +160,7 @@ public sealed partial class DefinitionModuleView : UserControl
         }
     }
 
-    private void OnDialogueClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    private void OnDialogueClick(object? sender, RoutedEventArgs e)
     {
         if (Module is { IsDialogueKind: true })
         {
@@ -188,6 +186,7 @@ public sealed partial class DefinitionModuleView : UserControl
                     module.CommitActive();
                 }
             },
-            DispatcherPriority.Background);
+            DispatcherPriority.Background
+        );
     }
 }

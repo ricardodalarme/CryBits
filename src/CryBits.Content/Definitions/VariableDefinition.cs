@@ -88,10 +88,12 @@ public enum VariableOperation
 /// Variables are hidden from clients by default (<see cref="ClientVisible"/> is <see langword="false"/>)
 /// so internal quest flags and server counters never leak to the player's program unless explicitly marked.
 /// </remarks>
-[FormType(TextKey = "variable",
+[FormType(
+    TextKey = "variable",
     NameHelp = "Human-readable display name for this variable or switch.",
     DescriptionHelp = "Optional note explaining what this variable tracks.",
-    Groups = ["General", "Storage", "Defaults", "Visibility"])]
+    Groups = ["General", "Storage", "Defaults", "Visibility"]
+)]
 [Definition("variable", List = "variables", Title = "Variables")]
 public sealed partial record VariableDefinition : Definition<VariableDefinition>
 {
@@ -101,27 +103,30 @@ public sealed partial record VariableDefinition : Definition<VariableDefinition>
     /// <summary>The maximum length of a text variable value in characters.</summary>
     public const int MaxTextLength = 256;
 
-    private readonly string _key = string.Empty;
-
     /// <summary>
     /// The stable lowercase key used in conditions, formulas (<c>var.key</c>, <c>world.key</c>) and effects.
     /// </summary>
-    [Form("Key", "Stable lowercase key used in conditions, effects, and formulas (e.g. var.chest_opened or world.town_logs).", Group = "General")]
+    [Form(
+        "Key",
+        "Stable lowercase key used in conditions, effects, and formulas (e.g. var.chest_opened or world.town_logs).",
+        Group = "General"
+    )]
     public required string Key
     {
-        get => _key;
+        get;
         init
         {
             if (string.IsNullOrWhiteSpace(value) || value.Length > MaxKeyLength || !KeyPattern().IsMatch(value))
             {
                 throw new ArgumentException(
                     $"Variable key '{value}' must be 1..{MaxKeyLength} lowercase letters, digits, underscores, or dots.",
-                    nameof(Key));
+                    nameof(Key)
+                );
             }
 
-            _key = value;
+            field = value;
         }
-    }
+    } = string.Empty;
 
     /// <summary>Optional editor folder path for organizing variables.</summary>
     [Form("Folder", "Optional folder path to group related variables in the editor.", Group = "General")]
@@ -132,7 +137,11 @@ public sealed partial record VariableDefinition : Definition<VariableDefinition>
     public required VariableType Kind { get; init; }
 
     /// <summary>Who owns the variable's value.</summary>
-    [Form("Owner scope", "Who owns the variable's value (character, world, account, party, guild, map copy, or event).", Group = "Storage")]
+    [Form(
+        "Owner scope",
+        "Who owns the variable's value (character, world, account, party, guild, map copy, or event).",
+        Group = "Storage"
+    )]
     public VariableScope Scope { get; init; } = VariableScope.Character;
 
     /// <summary>How long the variable persists before resetting.</summary>
@@ -162,11 +171,19 @@ public sealed partial record VariableDefinition : Definition<VariableDefinition>
     /// <summary>
     /// Whether the client is allowed to read or display this variable. Defaults to <see langword="false"/>.
     /// </summary>
-    [Form("Visible to player client", "Off by default so internal flags never leak. Enable only when the UI should display this variable.", Group = "Visibility")]
+    [Form(
+        "Visible to player client",
+        "Off by default so internal flags never leak. Enable only when the UI should display this variable.",
+        Group = "Visibility"
+    )]
     public bool ClientVisible { get; init; }
 
     /// <summary>Whether to track top values of this character numeric variable on a leaderboard.</summary>
-    [Form("Track leaderboard", "Keep the highest values of this character number variable on a leaderboard.", Group = "Visibility")]
+    [Form(
+        "Track leaderboard",
+        "Keep the highest values of this character number variable on a leaderboard.",
+        Group = "Visibility"
+    )]
     public bool TrackLeaderboard { get; init; }
 
     /// <summary>Validates that <paramref name="key"/> is a legal variable key.</summary>

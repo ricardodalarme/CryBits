@@ -4,9 +4,11 @@ namespace CryBits.Content.Pipeline.Folders;
 internal static class ProjectTemplate
 {
     // A 32x32 red potion bottle.
-    private const string PotionPng = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAk0lEQVR42mNgGAVDDUxLsfmPD486gOYOOHHn9X98ePg7AJ8j6JYTRrYDBiwNIFtSMW0VVkwzhxCyGJdDBsRyqjoC3fL/W7bAMV0cAY9TDSMUy2EYJI4XU+IAZMvJdgAljhh0DkB3BFGWU9sBZOFRBwxZB1DFEdQsiAbEARQ5ghYV0oBYjrUhQsBiujVMBrRdOGwAAC749TV5s91EAAAAAElFTkSuQmCC";
+    private const string PotionPng =
+        "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAk0lEQVR42mNgGAVDDUxLsfmPD486gOYOOHHn9X98ePg7AJ8j6JYTRrYDBiwNIFtSMW0VVkwzhxCyGJdDBsRyqjoC3fL/W7bAMV0cAY9TDSMUy2EYJI4XU+IAZMvJdgAljhh0DkB3BFGWU9sBZOFRBwxZB1DFEdQsiAbEARQ5ghYV0oBYjrUhQsBiujVMBrRdOGwAAC749TV5s91EAAAAAElFTkSuQmCC";
 
-    private const string Rules = """
+    private const string Rules = /*lang=json,strict*/
+        """
         {
           "fallbackLocale": "en",
           "tileSize": 32,
@@ -53,23 +55,37 @@ internal static class ProjectTemplate
     internal static void WriteEmpty(string root)
     {
         Text(root, "rules.json", Rules);
-        Text(root, "assets.json", """
+        Text(
+            root,
+            "assets.json",
+            /*lang=json,strict*/
+            """
             {
               "assets": []
             }
-            """);
-        Text(root, "localization/en.json", """
+            """
+        );
+        Text(
+            root,
+            "localization/en.json",
+            /*lang=json,strict*/
+            """
             {
               "locale": "en",
               "entries": {}
             }
-            """);
+            """
+        );
     }
 
     internal static void Write(string root)
     {
         Text(root, "rules.json", Rules);
-        Text(root, "assets.json", """
+        Text(
+            root,
+            "assets.json",
+            /*lang=json,strict*/
+            """
             {
               "assets": [
                 {
@@ -79,8 +95,13 @@ internal static class ProjectTemplate
                 }
               ]
             }
-            """);
-        Text(root, "definitions/health-potion.json", """
+            """
+        );
+        Text(
+            root,
+            "definitions/health-potion.json",
+            /*lang=json,strict*/
+            """
             {
               "items": [
                 {
@@ -100,8 +121,13 @@ internal static class ProjectTemplate
                 }
               ]
             }
-            """);
-        Text(root, "localization/en.json", """
+            """
+        );
+        Text(
+            root,
+            "localization/en.json",
+            /*lang=json,strict*/
+            """
             {
               "locale": "en",
               "entries": {
@@ -109,12 +135,17 @@ internal static class ProjectTemplate
                 "item.health-potion.name": "Health Potion"
               }
             }
-            """);
-        ProjectFolder.Write(Path.Combine(root, "assets", "textures", "health-potion.png"), Convert.FromBase64String(PotionPng));
+            """
+        );
+        ProjectFolder.Write(
+            Path.Combine(root, "assets", "textures", "health-potion.png"),
+            Convert.FromBase64String(PotionPng)
+        );
     }
 
     private static void Text(string root, string file, string content) =>
         ProjectFolder.Write(
             Path.Combine(root, file),
-            System.Text.Encoding.UTF8.GetBytes(content.ReplaceLineEndings("\n") + "\n"));
+            System.Text.Encoding.UTF8.GetBytes(content.ReplaceLineEndings("\n") + "\n")
+        );
 }

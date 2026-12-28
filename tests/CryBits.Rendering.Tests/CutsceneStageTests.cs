@@ -13,7 +13,13 @@ public sealed class CutsceneStageTests
         Name = new("cutscene.name"),
         Steps =
         [
-            new CameraStep { At = 10, Duration = 20, Focus = CameraFocus.Tile, Tile = new TilePosition(10, 0) },
+            new CameraStep
+            {
+                At = 10,
+                Duration = 20,
+                Focus = CameraFocus.Tile,
+                Tile = new TilePosition(10, 0),
+            },
             new CameraStep { At = 50, Duration = 10 },
             new BarsStep { Duration = 10 },
         ],
@@ -41,8 +47,19 @@ public sealed class CutsceneStageTests
             Steps =
             [
                 new AppearStep { Actor = "boss", Tile = new TilePosition(0, 0) },
-                new ActorWalkStep { At = 10, Duration = 20, Actor = "boss", Tile = new TilePosition(4, 0) },
-                new ZoomStep { At = 10, Duration = 20, Percent = 200 },
+                new ActorWalkStep
+                {
+                    At = 10,
+                    Duration = 20,
+                    Actor = "boss",
+                    Tile = new TilePosition(4, 0),
+                },
+                new ZoomStep
+                {
+                    At = 10,
+                    Duration = 20,
+                    Percent = 200,
+                },
                 new LeaveStep { At = 50, Actor = "boss" },
             ],
         };

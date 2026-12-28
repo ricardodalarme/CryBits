@@ -15,10 +15,7 @@ internal sealed class OutboundSends
     private readonly ILogger _logger;
     private readonly Func<Tick> _lastTick;
 
-    internal OutboundSends(
-        ServerMetrics metrics,
-        ILogger logger,
-        Func<Tick> lastTick)
+    internal OutboundSends(ServerMetrics metrics, ILogger logger, Func<Tick> lastTick)
     {
         _metrics = metrics;
         _logger = logger;
@@ -88,7 +85,8 @@ internal sealed class OutboundSends
             "Emitting the facts of zone {ZoneId} at tick {Tick} to session {SessionId} failed; the other observers still receive theirs and the tick keeps running.",
             zone,
             tick.Value,
-            session);
+            session
+        );
     }
 
     /// <summary>Observes a send that did not complete synchronously.</summary>
@@ -107,14 +105,16 @@ internal sealed class OutboundSends
             _logger.LogWarning(
                 exception,
                 "A message for session {SessionId} cannot be sent on its connection; the client may be missing state.",
-                session);
+                session
+            );
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             _logger.LogDebug(
                 exception,
                 "Queueing outbound traffic for session {SessionId} failed; the next snapshot supersedes it.",
-                session);
+                session
+            );
         }
     }
 
@@ -169,7 +169,9 @@ internal sealed class OutboundSends
     /// </remarks>
     private static bool IsCancellation(Exception exception) =>
         exception is OperationCanceledException
-        || (exception is AggregateException aggregate
+        || (
+            exception is AggregateException aggregate
             && aggregate.InnerExceptions.Count > 0
-            && aggregate.InnerExceptions.All(static inner => inner is OperationCanceledException));
+            && aggregate.InnerExceptions.All(static inner => inner is OperationCanceledException)
+        );
 }

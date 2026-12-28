@@ -1,5 +1,5 @@
-using CryBits.Core.Ids;
 using System.Runtime.CompilerServices;
+using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Server.Trade;
 
@@ -54,7 +54,8 @@ public readonly struct TradeSessionView
         bool confirmedB,
         long createdTick,
         long inviteExpiryTick,
-        bool exists)
+        bool exists
+    )
     {
         Id = id;
         ParticipantA = participantA;
@@ -194,7 +195,5 @@ internal struct TradeOfferBuffer
     /// <param name="count">The number of offers to expose.</param>
     /// <returns>A span over the buffer's own storage.</returns>
     internal readonly ReadOnlySpan<TradeOffer> AsReadOnlySpan(int count) =>
-        System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(
-            ref Unsafe.AsRef(in _element0),
-            count);
+        System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in _element0), count);
 }

@@ -16,7 +16,8 @@ namespace CryBits.Client.Progression;
 public sealed class ClassSummary(
     ContentSnapshot content,
     Func<string, string, string> local,
-    Func<LocalizationKey, string> name)
+    Func<LocalizationKey, string> name
+)
 {
     /// <summary>The classes a new character can be, in authored order. Locked ones are left out.</summary>
     /// <param name="content">The game's content.</param>
@@ -43,15 +44,20 @@ public sealed class ClassSummary(
             lines.Add(name(about));
         }
 
-        lines.Add(Format(
-            "ui.characters.class_stats",
-            "Health {0}   Mana {1}",
-            characterClass.BaseVitals.MaxHp,
-            characterClass.BaseVitals.MaxMp));
+        lines.Add(
+            Format(
+                "ui.characters.class_stats",
+                "Health {0}   Mana {1}",
+                characterClass.BaseVitals.MaxHp,
+                characterClass.BaseVitals.MaxMp
+            )
+        );
         lines.Add(Growth(characterClass));
         foreach (var next in Promotions(characterClass))
         {
-            lines.Add(Format("ui.class.promotion", "At level {0}: {1}", Math.Max(1, next.RequiredLevel), name(next.Name)));
+            lines.Add(
+                Format("ui.class.promotion", "At level {0}: {1}", Math.Max(1, next.RequiredLevel), name(next.Name))
+            );
         }
 
         return string.Join('\n', lines);
@@ -74,8 +80,8 @@ public sealed class ClassSummary(
     public string NextReward(ClassDefinition characterClass, int level)
     {
         ArgumentNullException.ThrowIfNull(characterClass);
-        var reward = characterClass.LevelRewards
-            .Where(candidate => candidate.Level > level)
+        var reward = characterClass
+            .LevelRewards.Where(candidate => candidate.Level > level)
             .OrderBy(static candidate => candidate.Level)
             .FirstOrDefault();
         if (reward is null)
@@ -120,7 +126,11 @@ public sealed class ClassSummary(
 
         foreach (var modifier in characterClass.StatModifiers)
         {
-            if (modifier.PerLevel && !modifier.Percent && content.Definitions.Stats.Items.FirstOrDefault(s => s.Key == modifier.StatKey) is { } stat)
+            if (
+                modifier.PerLevel
+                && !modifier.Percent
+                && content.Definitions.Stats.Items.FirstOrDefault(s => s.Key == modifier.StatKey) is { } stat
+            )
             {
                 parts.Add(Points(modifier.Amount, name(stat.Name)));
             }

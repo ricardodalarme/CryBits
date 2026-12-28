@@ -1,34 +1,34 @@
-using CryBits.Gameplay.Shared.Areas;
-using CryBits.Gameplay.Shared.Social;
-using CryBits.Gameplay.Shared.Bank;
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Gameplay.Shared.Effects;
 using System.Reflection;
-using CryBits.Gameplay.Shared.Chat;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Death;
-using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.GroundItems;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Party;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Gameplay.Shared.Summons;
-using CryBits.Gameplay.Shared.Trade;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Areas;
+using CryBits.Gameplay.Shared.Bank;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Crafting;
-using CryBits.Gameplay.Shared.Gathering;
-using CryBits.Gameplay.Shared.Professions;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Effects;
+using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Gathering;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Party;
+using CryBits.Gameplay.Shared.Professions;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Social;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Summons;
+using CryBits.Gameplay.Shared.Trade;
 
 namespace CryBits.Gameplay.Shared.Tests.Events;
 
@@ -56,7 +56,8 @@ public sealed class EventContractTests
             new TilePosition(2, 2),
             new WorldPosition(64, 32),
             Direction.Right,
-            Tick);
+            Tick
+        );
 
         Assert.Equal(Entity, fact.Entity);
         Assert.Equal(new TilePosition(1, 2), fact.From);
@@ -247,15 +248,20 @@ public sealed class EventContractTests
     [Fact]
     public void Every_event_type_is_covered_by_the_tick_sample()
     {
-        var reflected = new[] { typeof(EntityMovedEvent).Assembly, typeof(RpgShared).Assembly }.SelectMany(assembly => assembly.GetTypes())
-            .Where(type => type.IsPublic && type.Name.EndsWith("Event", StringComparison.Ordinal) && type.Namespace != "CryBits.Gameplay.Shared.Spells" && type.IsValueType && !type.IsEnum
-                && type.GetCustomAttribute<CryBits.Contracts.Modules.CommandAttribute>() is null)
+        var reflected = new[] { typeof(EntityMovedEvent).Assembly, typeof(RpgShared).Assembly }
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type =>
+                type.IsPublic
+                && type.Name.EndsWith("Event", StringComparison.Ordinal)
+                && type.Namespace != "CryBits.Gameplay.Shared.Spells"
+                && type.IsValueType
+                && !type.IsEnum
+                && type.GetCustomAttribute<Contracts.Modules.CommandAttribute>() is null
+            )
             .Select(type => type.Name)
             .OrderBy(name => name, StringComparer.Ordinal);
 
-        var covered = EveryEvent()
-            .Select(fact => fact.GetType().Name)
-            .OrderBy(name => name, StringComparer.Ordinal);
+        var covered = EveryEvent().Select(fact => fact.GetType().Name).OrderBy(name => name, StringComparer.Ordinal);
 
         Assert.Equal(reflected, covered);
     }
@@ -298,54 +304,79 @@ public sealed class EventContractTests
             default,
             1,
             0,
-            Tick);
+            Tick
+        );
     }
 
     private static object[] EveryEvent() =>
-    [
-        new EntityMovedEvent(Entity, TilePosition.Zero, new TilePosition(0, 1), WorldPosition.Zero, Direction.Down, Tick),
-        new EntityWarpedEvent(Entity, Map, Map, new TilePosition(1, 1), Tick),
-        new DamageDealtEvent(Entity, Other, 1, Critical: false, Tick),
-        new SwungEvent(Entity, Tick),
-        new SummonSpawnedEvent(Entity, Other, default, 600, Map, WorldPosition.Zero, Tick),
-        new SummonEndedEvent(Entity, Other, default, SummonEndReason.Expired, Tick),
-        new EntityDiedEvent(Entity, Other, Tick),
-        new EntityRespawnedEvent(Entity, TilePosition.Zero, Tick),
-        new ExperienceAwardedEvent(Entity, 1, Tick),
-        new LevelUpEvent(Entity, 2, Tick),
-        new CommandRejectedEvent(Entity, 3, CommandRejectionReason.InvalidState, Tick),
-        new ChatMessageEvent(Entity, ChatChannel.Local, FixedString256.From("hi"), Tick),
-        new ItemUsedEvent(Entity, 0, Tick),
-        new ItemEquippedEvent(Entity, EquipmentSlot.Weapon, Tick),
-        new ItemUnequippedEvent(Entity, EquipmentSlot.Weapon, Tick),
-        new ItemPickedUpEvent(Entity, Other, Tick),
-        new ItemDroppedEvent(Entity, Other, Tick),
-        new ShopOpenedEvent(Entity, default, Tick),
-        new ShopClosedEvent(Entity, Tick),
-        new BankShownEvent(Entity, default, BankPlace.Personal, true, 1, 0, 0, 1, default, 0, Tick),
-        new BankClosedEvent(Entity, Tick),
-        new CraftFailedEvent(Entity, default, Tick),
-        new RecipeCheckedEvent(Entity, default, true, Tick),
-        new RecipeLearnedEvent(Entity, default, Tick),
-        new GatheredEvent(Entity, default, default, 1, Tick),
-        new ProfessionLevelEvent(Entity, default, 2, Tick),
-        new CraftingOpenedEvent(Entity, default, Tick),
-        new CraftingClosedEvent(Entity, Tick),
-        new ItemCraftedEvent(Entity, default, Tick),
-        new PlayerInspectedEvent(Entity, FixedString64.From("Hero"), default, default, 1, true, default, default, Tick),
-        new DialogueShownEvent(Entity, default, default, 0, 0, Tick),
-        new DialogueClosedEvent(Entity, Tick),
-        new EventCueEvent(Entity, default, 0, 0, Tick),
-        new VisualCueEvent(Entity, default, default, default, Tick),
-        new ShopPurchaseEvent(Entity, Item, 1, 10, Tick),
-        new ShopSaleEvent(Entity, Item, 1, 5, Tick),
-        new PartyChangedEvent(Key, PartyChangeKind.Joined, Key, Tick),
-        CreatePartyRoster(),
-        new TradeCommittedEvent(Entity, Other, Key, OtherKey, Tick),
-        CreateTradeUpdate(),
-        new EffectAppliedEvent(Entity, Other, FixedString64.From("heal"), 5, 0, Tick),
-        new StatusChangedEvent(Entity, Other, new ContentId<StatusDefinition>(Guid.Parse("018f0000-0000-7000-8000-000000000003")), StatusChangeKind.Applied, 1, Tick),
-        new AreaSpawnedEvent(Entity, Other, default, Map, default, Direction.Down, 0, Tick),
-        new AreaEffectEvent(Entity, Other, Other, default, AreaEffectPhase.Entered, Tick),
-    ];
+        [
+            new EntityMovedEvent(
+                Entity,
+                TilePosition.Zero,
+                new TilePosition(0, 1),
+                WorldPosition.Zero,
+                Direction.Down,
+                Tick
+            ),
+            new EntityWarpedEvent(Entity, Map, Map, new TilePosition(1, 1), Tick),
+            new DamageDealtEvent(Entity, Other, 1, Critical: false, Tick),
+            new SwungEvent(Entity, Tick),
+            new SummonSpawnedEvent(Entity, Other, default, 600, Map, WorldPosition.Zero, Tick),
+            new SummonEndedEvent(Entity, Other, default, SummonEndReason.Expired, Tick),
+            new EntityDiedEvent(Entity, Other, Tick),
+            new EntityRespawnedEvent(Entity, TilePosition.Zero, Tick),
+            new ExperienceAwardedEvent(Entity, 1, Tick),
+            new LevelUpEvent(Entity, 2, Tick),
+            new CommandRejectedEvent(Entity, 3, CommandRejectionReason.InvalidState, Tick),
+            new ChatMessageEvent(Entity, ChatChannel.Local, FixedString256.From("hi"), Tick),
+            new ItemUsedEvent(Entity, 0, Tick),
+            new ItemEquippedEvent(Entity, EquipmentSlot.Weapon, Tick),
+            new ItemUnequippedEvent(Entity, EquipmentSlot.Weapon, Tick),
+            new ItemPickedUpEvent(Entity, Other, Tick),
+            new ItemDroppedEvent(Entity, Other, Tick),
+            new ShopOpenedEvent(Entity, default, Tick),
+            new ShopClosedEvent(Entity, Tick),
+            new BankShownEvent(Entity, default, BankPlace.Personal, true, 1, 0, 0, 1, default, 0, Tick),
+            new BankClosedEvent(Entity, Tick),
+            new CraftFailedEvent(Entity, default, Tick),
+            new RecipeCheckedEvent(Entity, default, true, Tick),
+            new RecipeLearnedEvent(Entity, default, Tick),
+            new GatheredEvent(Entity, default, default, 1, Tick),
+            new ProfessionLevelEvent(Entity, default, 2, Tick),
+            new CraftingOpenedEvent(Entity, default, Tick),
+            new CraftingClosedEvent(Entity, Tick),
+            new ItemCraftedEvent(Entity, default, Tick),
+            new PlayerInspectedEvent(
+                Entity,
+                FixedString64.From("Hero"),
+                default,
+                default,
+                1,
+                true,
+                default,
+                default,
+                Tick
+            ),
+            new DialogueShownEvent(Entity, default, default, 0, 0, Tick),
+            new DialogueClosedEvent(Entity, Tick),
+            new EventCueEvent(Entity, default, 0, 0, Tick),
+            new VisualCueEvent(Entity, default, default, default, Tick),
+            new ShopPurchaseEvent(Entity, Item, 1, 10, Tick),
+            new ShopSaleEvent(Entity, Item, 1, 5, Tick),
+            new PartyChangedEvent(Key, PartyChangeKind.Joined, Key, Tick),
+            CreatePartyRoster(),
+            new TradeCommittedEvent(Entity, Other, Key, OtherKey, Tick),
+            CreateTradeUpdate(),
+            new EffectAppliedEvent(Entity, Other, FixedString64.From("heal"), 5, 0, Tick),
+            new StatusChangedEvent(
+                Entity,
+                Other,
+                new ContentId<StatusDefinition>(Guid.Parse("018f0000-0000-7000-8000-000000000003")),
+                StatusChangeKind.Applied,
+                1,
+                Tick
+            ),
+            new AreaSpawnedEvent(Entity, Other, default, Map, default, Direction.Down, 0, Tick),
+            new AreaEffectEvent(Entity, Other, Other, default, AreaEffectPhase.Entered, Tick),
+        ];
 }

@@ -1,8 +1,8 @@
+using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Trade;
-using CryBits.Simulation.Modules;
 using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Server.Formulas;
+using CryBits.Simulation.Modules;
 
 namespace CryBits.Gameplay.Server.Spells;
 
@@ -13,12 +13,12 @@ public sealed class SpellsServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server.AddSystem(
-            services => new SpellSystem(
-                Find<PartyRegistry>(services),
-                Find<VariableStore>(services),
-                Find<TradeRegistry>(services),
-                Find<IGameDay>(services)));
+        server.AddSystem(services => new SpellSystem(
+            Find<PartyRegistry>(services),
+            Find<VariableStore>(services),
+            Find<TradeRegistry>(services),
+            Find<IGameDay>(services)
+        ));
     }
 
     private static T? Find<T>(IServiceProvider services)

@@ -1,17 +1,17 @@
+using System.Buffers.Binary;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Hashing;
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Core.Hashing;
-using CryBits.Simulation.Ecs;
-using System.Buffers.Binary;
-using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Core;
 
@@ -223,7 +223,7 @@ internal static class TestStateHasher
     }
 
     /// <summary>Appends the 16 bytes of a GUID.</summary>
-    private static void Guid(List<byte> bytes, System.Guid value)
+    private static void Guid(List<byte> bytes, Guid value)
     {
         Span<byte> buffer = stackalloc byte[16];
         value.TryWriteBytes(buffer);

@@ -1,10 +1,9 @@
-using CryBits.Core.Ids;
-using CryBits.Rendering.Assets;
-using CryBits.Rendering.Map;
-using CryBits.Editor.Skia;
-using SkiaSharp;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using CryBits.Core.Ids;
+using CryBits.Editor.Skia;
+using CryBits.Rendering.Assets;
+using SkiaSharp;
 
 namespace CryBits.Editor.Rendering;
 
@@ -79,7 +78,8 @@ public sealed class EditorAssetImageSource : IAssetImageSource
         {
             using var document = JsonDocument.Parse(
                 File.ReadAllText(manifest),
-                new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip });
+                new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip }
+            );
             foreach (var asset in document.RootElement.GetProperty("assets").EnumerateArray())
             {
                 var file = asset.GetProperty("path").GetString()!;

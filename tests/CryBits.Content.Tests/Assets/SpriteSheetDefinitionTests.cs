@@ -1,8 +1,6 @@
-using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Tests.Definitions;
 using CryBits.Core.Hashing;
-using CryBits.Core.Ids;
 
 namespace CryBits.Content.Tests.Assets;
 
@@ -15,13 +13,11 @@ public sealed class SpriteSheetDefinitionTests
     {
         var idle = new SpriteSheetAnimation("idle", [0, 1, 2, 3], loop: true, frameTicks: 8);
         var walk = new SpriteSheetAnimation("walk", [0, 1, 2, 3, 4, 5, 6, 7], loop: true);
-        var sheet = new SpriteSheetDefinition(
-            SpriteSheetDirections.Four,
-            [idle, walk]);
+        var sheet = new SpriteSheetDefinition(SpriteSheetDirections.Four, [idle, walk]);
 
         Assert.Equal(SpriteSheetDirections.Four, sheet.Directions);
         Assert.Equal(2, sheet.Animations.Length);
-        Assert.True(sheet.TryGetAnimation("walk", out SpriteSheetAnimation? found));
+        Assert.True(sheet.TryGetAnimation("walk", out var found));
         Assert.Same(walk, found);
         Assert.Equal(2, found!.FramesPerDirection(sheet.Directions));
         Assert.False(sheet.TryGetAnimation("cast", out _));
@@ -43,8 +39,7 @@ public sealed class SpriteSheetDefinitionTests
     {
         var animation = new SpriteSheetAnimation("walk", [0, 1], loop: true);
 
-        Assert.Throws<ArgumentException>(() =>
-            new SpriteSheetDefinition(SpriteSheetDirections.Four, [animation]));
+        Assert.Throws<ArgumentException>(() => new SpriteSheetDefinition(SpriteSheetDirections.Four, [animation]));
     }
 
     /// <summary>Animation names must be unique on a sheet.</summary>
@@ -54,8 +49,7 @@ public sealed class SpriteSheetDefinitionTests
         var first = new SpriteSheetAnimation("idle", [0], loop: true);
         var second = new SpriteSheetAnimation("idle", [1], loop: false);
 
-        Assert.Throws<ArgumentException>(() =>
-            new SpriteSheetDefinition(SpriteSheetDirections.One, [first, second]));
+        Assert.Throws<ArgumentException>(() => new SpriteSheetDefinition(SpriteSheetDirections.One, [first, second]));
     }
 
     /// <summary>An animation cannot reference a frame outside the sheet.</summary>
@@ -76,7 +70,8 @@ public sealed class SpriteSheetDefinitionTests
         var walk = new SpriteSheetAnimation("walk", [0, 1], loop: true);
 
         var exception = Assert.Throws<ArgumentException>(() =>
-            new SpriteSheetDefinition(SpriteSheetDirections.One, [walk]));
+            new SpriteSheetDefinition(SpriteSheetDirections.One, [walk])
+        );
 
         Assert.Contains("idle", exception.Message, StringComparison.Ordinal);
     }
@@ -87,19 +82,23 @@ public sealed class SpriteSheetDefinitionTests
     {
         var sheet = new SpriteSheetDefinition(
             SpriteSheetDirections.One,
-            [new SpriteSheetAnimation("idle", [0], loop: true)]);
+            [new SpriteSheetAnimation("idle", [0], loop: true)]
+        );
 
-        Assert.Throws<ArgumentException>(() => new AssetDescriptor(
-            DefinitionTestData.AssetId,
-            AssetKind.Texture,
-            ContentHash.FromUtf8("texture-with-sheet"),
-            16,
-            16,
-            0,
-            0,
-            0,
-            [new AnimationFrame(0, 0, 16, 16, 4)],
-            sheet));
+        Assert.Throws<ArgumentException>(() =>
+            new AssetDescriptor(
+                DefinitionTestData.AssetId,
+                AssetKind.Texture,
+                ContentHash.FromUtf8("texture-with-sheet"),
+                16,
+                16,
+                0,
+                0,
+                0,
+                [new AnimationFrame(0, 0, 16, 16, 4)],
+                sheet
+            )
+        );
     }
 
     /// <summary>An asset descriptor carries the sheet definition and validates frame references.</summary>
@@ -108,7 +107,8 @@ public sealed class SpriteSheetDefinitionTests
     {
         var sheet = new SpriteSheetDefinition(
             SpriteSheetDirections.Four,
-            [new SpriteSheetAnimation("idle", [0, 1, 2, 3], loop: true)]);
+            [new SpriteSheetAnimation("idle", [0, 1, 2, 3], loop: true)]
+        );
         var descriptor = new AssetDescriptor(
             DefinitionTestData.AssetId,
             AssetKind.SpriteSheet,
@@ -119,21 +119,25 @@ public sealed class SpriteSheetDefinitionTests
             0,
             0,
             [.. Enumerable.Repeat(new AnimationFrame(0, 0, 16, 16, 6), 4)],
-            sheet);
+            sheet
+        );
 
         Assert.Same(sheet, descriptor.SpriteSheet);
 
-        Assert.Throws<ArgumentException>(() => new AssetDescriptor(
-            DefinitionTestData.AssetId,
-            AssetKind.SpriteSheet,
-            ContentHash.FromUtf8("sheet"),
-            64,
-            64,
-            0,
-            0,
-            0,
-            [new AnimationFrame(0, 0, 16, 16, 6)],
-            sheet));
+        Assert.Throws<ArgumentException>(() =>
+            new AssetDescriptor(
+                DefinitionTestData.AssetId,
+                AssetKind.SpriteSheet,
+                ContentHash.FromUtf8("sheet"),
+                64,
+                64,
+                0,
+                0,
+                0,
+                [new AnimationFrame(0, 0, 16, 16, 6)],
+                sheet
+            )
+        );
     }
 
     /// <summary>The asset section codec preserves the named sheet metadata.</summary>
@@ -150,7 +154,8 @@ public sealed class SpriteSheetDefinitionTests
         };
         var sheet = new SpriteSheetDefinition(
             SpriteSheetDirections.Four,
-            [new SpriteSheetAnimation("idle", [0, 1, 2, 3], loop: true, frameTicks: 7)]);
+            [new SpriteSheetAnimation("idle", [0, 1, 2, 3], loop: true, frameTicks: 7)]
+        );
         var descriptor = new AssetDescriptor(
             id,
             AssetKind.SpriteSheet,
@@ -161,11 +166,13 @@ public sealed class SpriteSheetDefinitionTests
             10,
             0,
             [.. animationFrames],
-            sheet);
+            sheet
+        );
         var section = new AssetSection(
             [new CompiledAsset(id, descriptor, new TextureRect(0, 0, 32, 32), null, [])],
             [],
-            []);
+            []
+        );
 
         var bytes = AssetSectionCodec.Write(section);
         var read = AssetSectionCodec.Read(bytes);
@@ -173,10 +180,10 @@ public sealed class SpriteSheetDefinitionTests
         var asset = Assert.Single(read.Assets);
         var restored = asset.Descriptor.SpriteSheet;
         Assert.NotNull(restored);
-        Assert.Equal(SpriteSheetDirections.Four, restored!.Directions);
+        Assert.Equal(SpriteSheetDirections.Four, restored.Directions);
         var clip = Assert.Single(restored.Animations);
         Assert.Equal("idle", clip.Name);
-        Assert.Equal([0, 1, 2, 3], clip.FrameIndices.ToArray());
+        Assert.Equal([0, 1, 2, 3], [.. clip.FrameIndices]);
         Assert.True(clip.Loop);
         Assert.Equal(7, clip.FrameTicks);
         Assert.Equal(descriptor.Frames.ToArray(), asset.Descriptor.Frames.ToArray());

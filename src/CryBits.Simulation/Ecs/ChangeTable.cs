@@ -1,10 +1,8 @@
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Ecs;
-using System.Collections.Immutable;
-using System.Runtime.InteropServices;
-
 
 namespace CryBits.Simulation.Ecs;
 
@@ -20,7 +18,8 @@ public readonly record struct EntityChange(EntityHandle Handle, BitSet256 Change
 public readonly record struct ReplicationFrame(
     Tick Tick,
     ImmutableArray<EntityChange> Changes,
-    ImmutableArray<StructuralChange> Structural);
+    ImmutableArray<StructuralChange> Structural
+);
 
 /// <summary>
 /// For every entity, the last committed tick that wrote each of its components: what replication needs to
@@ -33,8 +32,9 @@ public readonly record struct ReplicationFrame(
 /// </remarks>
 public sealed class ChangeTable
 {
-    private static readonly Comparer<EntityChange> HandleOrder =
-        Comparer<EntityChange>.Create(static (left, right) => left.Handle.CompareTo(right.Handle));
+    private static readonly Comparer<EntityChange> HandleOrder = Comparer<EntityChange>.Create(
+        static (left, right) => left.Handle.CompareTo(right.Handle)
+    );
 
     private readonly List<EntityChange> _sorted = [];
     private readonly Dictionary<EntityHandle, int> _indices = [];
@@ -56,15 +56,17 @@ public sealed class ChangeTable
         {
             throw new ArgumentException(
                 $"The change table already consumed tick {_watermark}; {frame.Tick.Value} is not newer.",
-                nameof(frame));
+                nameof(frame)
+            );
         }
 
         var normalized = new ReplicationFrame(
             frame.Tick,
             Coalesce(frame.Changes),
-            frame.Structural.IsDefault ? [] : frame.Structural);
+            frame.Structural.IsDefault ? [] : frame.Structural
+        );
 
-        foreach (EntityChange change in normalized.Changes)
+        foreach (var change in normalized.Changes)
         {
             Record(change, frame.Tick.Value);
         }
@@ -93,13 +95,13 @@ public sealed class ChangeTable
             return changed;
         }
 
-        ref Row row = ref _rows[handle.Index];
+        ref var row = ref _rows[handle.Index];
         if (row.Handle != handle || row.Last <= tick)
         {
             return changed;
         }
 
-        foreach (int id in row.Written)
+        foreach (var id in row.Written)
         {
             if (row.Ticks[id] > tick)
             {
@@ -112,13 +114,13 @@ public sealed class ChangeTable
 
     private void Record(in EntityChange change, long tick)
     {
-        int slot = checked((int)change.Handle.Index);
+        var slot = checked((int)change.Handle.Index);
         if (slot >= _rows.Length)
         {
             Array.Resize(ref _rows, Math.Max(slot + 1, Math.Max(64, _rows.Length * 2)));
         }
 
-        ref Row row = ref _rows[slot];
+        ref var row = ref _rows[slot];
         if (row.Handle != change.Handle)
         {
             // The slot was reused: nothing recorded about the previous entity applies to this one.
@@ -127,7 +129,7 @@ public sealed class ChangeTable
         }
 
         row.Last = tick;
-        foreach (int id in change.ChangedComponents)
+        foreach (var id in change.ChangedComponents)
         {
             if (row.Ticks is null || id >= row.Ticks.Length)
             {
@@ -148,9 +150,9 @@ public sealed class ChangeTable
 
         _sorted.Clear();
         _indices.Clear();
-        foreach (EntityChange change in changes)
+        foreach (var change in changes)
         {
-            if (_indices.TryGetValue(change.Handle, out int index))
+            if (_indices.TryGetValue(change.Handle, out var index))
             {
                 _sorted[index] = change;
                 continue;

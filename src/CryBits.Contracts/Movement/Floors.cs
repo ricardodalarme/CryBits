@@ -24,11 +24,13 @@ public static class Floors
     public static FloorTiles At(MapCatalog maps, MapId map, TilePosition tile)
     {
         ArgumentNullException.ThrowIfNull(maps);
-        if (!maps.TryGet(map, out var content)
+        if (
+            !maps.TryGet(map, out var content)
             || !content.Definition.Contains(tile)
             || !content.TryGetChunk(ChunkCoord.FromTile(tile), out var chunk)
             || chunk.Attributes.Count == 0
-            || !chunk.TryGetAttribute(TileGeometry.LocalIndex(tile), out var attribute))
+            || !chunk.TryGetAttribute(TileGeometry.LocalIndex(tile), out var attribute)
+        )
         {
             return FloorTiles.None;
         }
@@ -66,8 +68,10 @@ public static class Floors
             return aimed.Floor;
         }
 
-        var along = new WorldPosition(shooter.World.X + (Math.Sign(x) * WorldUnits.PerTile),
-            shooter.World.Y + (Math.Sign(y) * WorldUnits.PerTile));
+        var along = new WorldPosition(
+            shooter.World.X + (Math.Sign(x) * WorldUnits.PerTile),
+            shooter.World.Y + (Math.Sign(y) * WorldUnits.PerTile)
+        );
         return At(maps, shooter.Map, along.ToTile()) == FloorTiles.Bridge ? Raised : Ground;
     }
 

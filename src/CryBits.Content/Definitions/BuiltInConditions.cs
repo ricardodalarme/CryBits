@@ -5,7 +5,8 @@ using CryBits.Core.Ids;
 namespace CryBits.Content.Definitions;
 
 /// <summary>Checks the character's level against <see cref="Value"/>.</summary>
-public sealed record LevelCondition(int Value = 1, ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual) : Condition
+public sealed record LevelCondition(int Value = 1, ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual)
+    : Condition
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.Level;
@@ -29,7 +30,8 @@ public sealed record ClassCondition(ContentId<ClassDefinition> ClassId) : Condit
 public sealed record StatCondition(
     string StatKey,
     int Value,
-    ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual) : Condition
+    ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual
+) : Condition
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.Stat;
@@ -43,7 +45,8 @@ public sealed record StatCondition(
 public sealed record VitalPercentCondition(
     VitalKind Vital,
     int Percent = 50,
-    ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual) : Condition
+    ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual
+) : Condition
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.VitalPercent;
@@ -60,8 +63,7 @@ public sealed record HasItemCondition(ContentId<ItemDefinition> Item, int Amount
     public override string Type => ConditionTypes.HasItem;
 
     /// <inheritdoc />
-    public override string Describe() =>
-        $"Has {Amount.ToString(CultureInfo.InvariantCulture)}x item {Item.Value}";
+    public override string Describe() => $"Has {Amount.ToString(CultureInfo.InvariantCulture)}x item {Item.Value}";
 }
 
 /// <summary>Checks whether the character currently has <see cref="Item"/> equipped.</summary>
@@ -86,7 +88,8 @@ public sealed record FreeBagSlotsCondition(int Slots = 1) : Condition
 }
 
 /// <summary>Checks whether a quest is in <see cref="State"/>.</summary>
-public sealed record QuestStateCondition(ContentId<QuestDefinition> Quest, QuestState State = QuestState.Done) : Condition
+public sealed record QuestStateCondition(ContentId<QuestDefinition> Quest, QuestState State = QuestState.Done)
+    : Condition
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.QuestState;
@@ -105,7 +108,8 @@ public sealed record VariableCondition(
     ComparisonOperator Operator = ComparisonOperator.Equal,
     long Value = 1,
     string? OtherKey = null,
-    VariableScope? OtherScope = null) : Condition
+    VariableScope? OtherScope = null
+) : Condition
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.Variable;
@@ -132,7 +136,8 @@ public sealed record MapCondition(MapId Map) : Condition
 }
 
 /// <summary>Checks the number of members in the character's party (1 when solo).</summary>
-public sealed record PartySizeCondition(int Size = 2, ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual) : Condition
+public sealed record PartySizeCondition(int Size = 2, ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual)
+    : Condition
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.PartySize;
@@ -169,7 +174,8 @@ public sealed record FormulaCondition(string Expression) : Condition
 public sealed record HasStatusCondition(
     string Status = "",
     int MinStacks = 1,
-    StatusCategory Category = StatusCategory.None) : Condition
+    StatusCategory Category = StatusCategory.None
+) : Condition
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.HasStatus;
@@ -178,9 +184,7 @@ public sealed record HasStatusCondition(
     public override string Describe()
     {
         var label = !string.IsNullOrWhiteSpace(Status) ? $"status '{Status}'" : $"any {Category} status";
-        return MinStacks > 1
-            ? $"Has {label} (x{MinStacks.ToString(CultureInfo.InvariantCulture)}+)"
-            : $"Has {label}";
+        return MinStacks > 1 ? $"Has {label} (x{MinStacks.ToString(CultureInfo.InvariantCulture)}+)" : $"Has {label}";
     }
 }
 
@@ -188,39 +192,47 @@ public sealed record HasStatusCondition(
 public sealed record AllCondition(ImmutableArray<Condition> Conditions) : Condition
 {
     /// <summary>The conditions, never a default array.</summary>
-    public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Conditions);
+    public ImmutableArray<Condition> Conditions
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = ContentArrays.Normalize(Conditions);
 
     /// <inheritdoc />
     public override string Type => ConditionTypes.All;
 
     /// <inheritdoc />
     public override string Describe() =>
-        Conditions.IsDefaultOrEmpty
-            ? "Always"
-            : string.Join(" and ", Conditions.Select(static c => c.Describe()));
+        Conditions.IsDefaultOrEmpty ? "Always" : string.Join(" and ", Conditions.Select(static c => c.Describe()));
 }
 
 /// <summary>Passes when at least one child condition passes.</summary>
 public sealed record AnyCondition(ImmutableArray<Condition> Conditions) : Condition
 {
     /// <summary>The conditions, never a default array.</summary>
-    public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Conditions);
+    public ImmutableArray<Condition> Conditions
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = ContentArrays.Normalize(Conditions);
 
     /// <inheritdoc />
     public override string Type => ConditionTypes.Any;
 
     /// <inheritdoc />
     public override string Describe() =>
-        Conditions.IsDefaultOrEmpty
-            ? "Never"
-            : string.Join(" or ", Conditions.Select(static c => c.Describe()));
+        Conditions.IsDefaultOrEmpty ? "Never" : string.Join(" or ", Conditions.Select(static c => c.Describe()));
 }
 
 /// <summary>Passes only when no child condition passes.</summary>
 public sealed record NoneCondition(ImmutableArray<Condition> Conditions) : Condition
 {
     /// <summary>The conditions, never a default array.</summary>
-    public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Conditions);
+    public ImmutableArray<Condition> Conditions
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = ContentArrays.Normalize(Conditions);
 
     /// <inheritdoc />
     public override string Type => ConditionTypes.None;

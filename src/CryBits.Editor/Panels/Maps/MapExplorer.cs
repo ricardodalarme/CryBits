@@ -1,10 +1,10 @@
+using System.Collections.ObjectModel;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Text;
 using CryBits.Editor.ViewModels;
-using System.Collections.ObjectModel;
 
 namespace CryBits.Editor.Panels.Maps;
 
@@ -92,7 +92,7 @@ public sealed class MapExplorer : ViewModelBase
     {
         var filter = _mapFilter.Trim();
         _filteredMaps.Clear();
-        foreach (MapExplorerEntry entry in _allMapEntries)
+        foreach (var entry in _allMapEntries)
         {
             if (filter.Length == 0 || entry.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
             {
@@ -100,17 +100,13 @@ public sealed class MapExplorer : ViewModelBase
             }
         }
 
-        MapExplorerEntry? selected = _filteredMaps.FirstOrDefault(entry => entry.Id == _draft.SelectedMapId);
+        var selected = _filteredMaps.FirstOrDefault(entry => entry.Id == _draft.SelectedMapId);
         if (!ReferenceEquals(_selectedMapEntry, selected))
         {
             _selectedMapEntry = selected;
             OnPropertyChanged(nameof(SelectedEntry));
         }
     }
-
-    private string _newMapName = string.Empty;
-    private int _newMapWidth = 40;
-    private int _newMapHeight = 30;
 
     /// <summary>
     /// Makes sure the game has the transparent tile that unpainted cells show, and returns it. The host
@@ -127,23 +123,23 @@ public sealed class MapExplorer : ViewModelBase
     /// <summary>The name of the map to create.</summary>
     public string NewMapName
     {
-        get => _newMapName;
-        set => SetProperty(ref _newMapName, value ?? string.Empty);
-    }
+        get;
+        set => SetProperty(ref field, value ?? string.Empty);
+    } = string.Empty;
 
     /// <summary>The width of the map to create, in tiles.</summary>
     public int NewMapWidth
     {
-        get => _newMapWidth;
-        set => SetProperty(ref _newMapWidth, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = 40;
 
     /// <summary>The height of the map to create, in tiles.</summary>
     public int NewMapHeight
     {
-        get => _newMapHeight;
-        set => SetProperty(ref _newMapHeight, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = 30;
 
     /// <summary>Creates a map and opens it.</summary>
     /// <returns><see langword="true"/> when the map was created.</returns>

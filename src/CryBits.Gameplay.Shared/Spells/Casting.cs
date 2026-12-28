@@ -1,9 +1,9 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Components;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace CryBits.Gameplay.Shared.Spells;
 
@@ -33,7 +33,8 @@ public readonly record struct Projectile(
     short Hits,
     short Floor,
     EntityHandle LastHit,
-    MapId Map)
+    MapId Map
+)
 {
     /// <summary>Whether the slot holds no projectile.</summary>
     public bool IsEmpty => Source == Guid.Empty;
@@ -55,7 +56,8 @@ public readonly struct Casting : IEquatable<Casting>, IClientForm<Casting>, IPla
         long finishTick,
         int startX,
         int startY,
-        ProjectileBuffer projectiles)
+        ProjectileBuffer projectiles
+    )
     {
         Spell = spell;
         Target = target;
@@ -104,7 +106,14 @@ public readonly struct Casting : IEquatable<Casting>, IClientForm<Casting>, IPla
         }
 
         return new Casting(
-            value.Spell, default, value.StartTick, value.FinishTick, value.StartX, value.StartY, projectiles);
+            value.Spell,
+            default,
+            value.StartTick,
+            value.FinishTick,
+            value.StartX,
+            value.StartY,
+            projectiles
+        );
     }
 
     /// <summary>A spell being prepared and projectiles in flight stay behind.</summary>
@@ -112,8 +121,13 @@ public readonly struct Casting : IEquatable<Casting>, IClientForm<Casting>, IPla
 
     /// <summary>Returns a copy preparing a spell.</summary>
     public Casting Begin(
-        ContentId<SpellDefinition> spell, EntityHandle target, long startTick, long finishTick, int startX, int startY) =>
-        new(spell, target, startTick, finishTick, startX, startY, _projectiles);
+        ContentId<SpellDefinition> spell,
+        EntityHandle target,
+        long startTick,
+        long finishTick,
+        int startX,
+        int startY
+    ) => new(spell, target, startTick, finishTick, startX, startY, _projectiles);
 
     /// <summary>Returns a copy that prepares nothing.</summary>
     public Casting Stop() => new(default, default, 0, 0, 0, 0, _projectiles);
@@ -145,8 +159,13 @@ public readonly struct Casting : IEquatable<Casting>, IClientForm<Casting>, IPla
 
     /// <inheritdoc />
     public bool Equals(Casting other) =>
-        Spell == other.Spell && Target == other.Target && StartTick == other.StartTick && FinishTick == other.FinishTick
-        && StartX == other.StartX && StartY == other.StartY && Projectiles.SequenceEqual(other.Projectiles);
+        Spell == other.Spell
+        && Target == other.Target
+        && StartTick == other.StartTick
+        && FinishTick == other.FinishTick
+        && StartX == other.StartX
+        && StartY == other.StartY
+        && Projectiles.SequenceEqual(other.Projectiles);
 
     /// <inheritdoc />
     public override bool Equals(object? obj) => obj is Casting other && Equals(other);

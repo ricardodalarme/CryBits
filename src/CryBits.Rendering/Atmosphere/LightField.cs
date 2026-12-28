@@ -50,7 +50,8 @@ public sealed class LightField
         int cell,
         Rgba darkness,
         IReadOnlyList<LightSource> lights,
-        ulong tick)
+        ulong tick
+    )
     {
         ArgumentNullException.ThrowIfNull(into);
         ArgumentNullException.ThrowIfNull(lights);
@@ -92,11 +93,14 @@ public sealed class LightField
 
                 if (color.A != 0)
                 {
-                    into.Add(new DrawQuad(
-                        new RectF((firstX + start) * cell, (firstY + row) * cell, (column - start) * cell, cell),
-                        color,
-                        SceneLayers.Lighting,
-                        0));
+                    into.Add(
+                        new DrawQuad(
+                            new RectF((firstX + start) * cell, (firstY + row) * cell, (column - start) * cell, cell),
+                            color,
+                            SceneLayers.Lighting,
+                            0
+                        )
+                    );
                 }
 
                 start = column;
@@ -149,7 +153,16 @@ public sealed class LightField
         }
     }
 
-    private void Shine(LightSource light, int index, ulong tick, int cell, int firstX, int firstY, int columns, int rows)
+    private void Shine(
+        LightSource light,
+        int index,
+        ulong tick,
+        int cell,
+        int firstX,
+        int firstY,
+        int columns,
+        int rows
+    )
     {
         float radius = light.Radius;
         if (light.Flickers)
@@ -224,7 +237,7 @@ public sealed class LightField
         // Rounded so that neighbouring cells of nearly one colour join.
         byte Mix(float tint, byte shade)
         {
-            var value = (((tint / sum) * glow * (1f - dark)) + (shade * dark)) / alpha;
+            var value = ((tint / sum * glow * (1f - dark)) + (shade * dark)) / alpha;
             return (byte)Math.Clamp((int)(MathF.Round(value / 8f) * 8f), 0, 255);
         }
 
@@ -232,9 +245,9 @@ public sealed class LightField
             Mix(_red[at], darkness.R),
             Mix(_green[at], darkness.G),
             Mix(_blue[at], darkness.B),
-            (byte)Math.Clamp((int)MathF.Round(alpha * 255f), 0, 255));
+            (byte)Math.Clamp((int)MathF.Round(alpha * 255f), 0, 255)
+        );
     }
 
-    private static int FloorDivide(int value, int divisor) =>
-        value >= 0 ? value / divisor : ~(~value / divisor);
+    private static int FloorDivide(int value, int divisor) => value >= 0 ? value / divisor : ~(~value / divisor);
 }

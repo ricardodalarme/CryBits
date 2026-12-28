@@ -1,6 +1,6 @@
 using CryBits.Content.Localization;
-using CryBits.Content.Rules;
 using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Rules;
 
 namespace CryBits.Content.Pipeline.Workspace.Editing;
 
@@ -41,10 +41,7 @@ public sealed record SetRuleEdit(GameRules Rules) : WorkspaceEdit
 /// <param name="Locale">The locale code, such as <c>en</c> or <c>pt-BR</c>.</param>
 /// <param name="Key">The localization key.</param>
 /// <param name="Value">The localized text, or <see langword="null"/> to remove the entry.</param>
-public sealed record SetLocalizationEdit(
-    string Locale,
-    LocalizationKey Key,
-    string? Value) : WorkspaceEdit
+public sealed record SetLocalizationEdit(string Locale, LocalizationKey Key, string? Value) : WorkspaceEdit
 {
     /// <inheritdoc />
     public override DocumentPath Path => DocumentPath.Localization(Locale, Key);
@@ -91,7 +88,9 @@ public sealed record SetUiDocumentEdit(UiDocumentId Id, UiDocument Document) : W
         {
             throw EditValidation.Reject(
                 FormattableString.Invariant(
-                    $"The UI document identity '{Document.Id.Value:D}' does not match the edited identity '{Id.Value:D}'."));
+                    $"The UI document identity '{Document.Id.Value:D}' does not match the edited identity '{Id.Value:D}'."
+                )
+            );
         }
 
         return Document;

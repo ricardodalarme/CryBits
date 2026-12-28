@@ -79,7 +79,8 @@ public sealed class DeterministicSeedTests
 
         Assert.NotEqual(
             DeterministicSeed.Derive(0, first, Tick.Zero, RandomStream.Party),
-            DeterministicSeed.Derive(0, second, Tick.Zero, RandomStream.Party));
+            DeterministicSeed.Derive(0, second, Tick.Zero, RandomStream.Party)
+        );
     }
 
     [Fact]

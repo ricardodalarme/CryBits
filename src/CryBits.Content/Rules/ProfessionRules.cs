@@ -27,8 +27,10 @@ public static class ProfessionRules
     {
         ArgumentNullException.ThrowIfNull(profession);
         var level = 1;
-        while (level < Math.Min(profession.MaxLevel, ProfessionDefinition.HighestLevel)
-            && experience >= ExperienceFor(profession, level + 1))
+        while (
+            level < Math.Min(profession.MaxLevel, ProfessionDefinition.HighestLevel)
+            && experience >= ExperienceFor(profession, level + 1)
+        )
         {
             level++;
         }
@@ -42,6 +44,9 @@ public static class ProfessionRules
     /// <param name="needed">The level it needs.</param>
     /// <returns>The experience gained.</returns>
     public static int Gain(int experience, int level, int needed) =>
-        (int)((long)experience * Math.Clamp(TooEasyLevels - (level - Math.Max(1, needed)), 0, TooEasyLevels)
-            / TooEasyLevels);
+        (int)(
+            (long)experience
+            * Math.Clamp(TooEasyLevels - (level - Math.Max(1, needed)), 0, TooEasyLevels)
+            / TooEasyLevels
+        );
 }

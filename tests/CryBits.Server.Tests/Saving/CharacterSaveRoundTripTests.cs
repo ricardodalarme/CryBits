@@ -14,11 +14,9 @@ using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Persistence.Models;
 using CryBits.Server.Tests.Integration;
 using CryBits.Simulation.Zones;
 using CsCheck;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Saving;
 
@@ -32,8 +30,9 @@ public sealed class CharacterSaveRoundTripTests
         Guid.Parse("10000000-0000-4000-8000-000000000003"),
     ];
 
-    private static readonly ContentId<StatusDefinition> Blessing =
-        new(Guid.Parse("30000000-0000-4000-8000-000000000001"));
+    private static readonly ContentId<StatusDefinition> Blessing = new(
+        Guid.Parse("30000000-0000-4000-8000-000000000001")
+    );
 
     private sealed record Sample(
         (int Slot, int Item, int Amount)[] Bag,
@@ -47,7 +46,8 @@ public sealed class CharacterSaveRoundTripTests
         (int Rage, int Focus) Pools,
         (int Stacks, int Shield) Status,
         (int Slot, int Spell)[] Spells,
-        int Reward);
+        int Reward
+    );
 
     private static readonly Gen<Sample> Samples =
         from bag in Gen.Select(Gen.Int[0, InventoryState.Capacity - 1], Gen.Int[0, 2], Gen.Int[1, 99]).Array[0, 8]
@@ -77,11 +77,18 @@ public sealed class CharacterSaveRoundTripTests
             async sample =>
             {
                 var record = await harness.CreateAsync(
-                    TestData.Character($"Hero{Interlocked.Increment(ref number)}", account.Id, Guid.CreateVersion7())
-                        with { Version = 0 },
-                    ct);
+                    TestData.Character(
+                        $"Hero{Interlocked.Increment(ref number)}",
+                        account.Id,
+                        Guid.CreateVersion7()
+                    ) with
+                    {
+                        Version = 0,
+                    },
+                    ct
+                );
                 var (zone, handle) = SaveHarness.Spawn(content, record);
-                Apply(sample, content, zone, handle);
+                Apply(sample, zone, handle);
                 var expected = Read(zone, handle);
 
                 var saved = await harness.SaveAsync(content, zone, record, ct);
@@ -90,7 +97,8 @@ public sealed class CharacterSaveRoundTripTests
                 Assert.Equal(expected, Read(again, returned));
             },
             iter: 40,
-            threads: 1);
+            threads: 1
+        );
     }
 
     [Fact]
@@ -121,7 +129,7 @@ public sealed class CharacterSaveRoundTripTests
         Assert.Equal((22, 11), (values.Get(0), values.Get(1)));
     }
 
-    private static void Apply(Sample sample, ContentSnapshot content, ZoneState zone, EntityHandle handle)
+    private static void Apply(Sample sample, ZoneState zone, EntityHandle handle)
     {
         var bag = InventoryState.Empty;
         foreach (var (slot, item, amount) in sample.Bag)
@@ -139,7 +147,8 @@ public sealed class CharacterSaveRoundTripTests
         {
             worn = worn.With(
                 EquipmentSlotCatalog.BuiltInCapacity + copy,
-                new ItemStack(new(Items[sample.Rings[copy]]), 1));
+                new ItemStack(new(Items[sample.Rings[copy]]), 1)
+            );
         }
 
         var hotbar = HotbarState.Empty;
@@ -160,20 +169,44 @@ public sealed class CharacterSaveRoundTripTests
             book = book.WithSlot(slot, new SpellSlot(new(Items[spell]), Tick.Zero));
         }
 
-        var statuses = sample.Status.Stacks == 0
-            ? ActiveStatuses.Empty
-            : ActiveStatuses.Empty.WithSlot(0, new StatusInstance(
-                Blessing, new EntityKey(Items[0]), 0, 0, sample.Status.Shield, (byte)sample.Status.Stacks));
+        var statuses =
+            sample.Status.Stacks == 0
+                ? ActiveStatuses.Empty
+                : ActiveStatuses.Empty.WithSlot(
+                    0,
+                    new StatusInstance(
+                        Blessing,
+                        new EntityKey(Items[0]),
+                        0,
+                        0,
+                        sample.Status.Shield,
+                        (byte)sample.Status.Stacks
+                    )
+                );
 
         var (level, experience, points, spent) = sample.Progress;
-        Set(zone, handle, new ProgressionState(
-            experience, level, points, spent, spent + 1, spent + 2, spent + 3, spent + 4,
-            StatValues.Zero.With(0, sample.Stats.Luck).With(1, sample.Stats.Wit)));
+        Set(
+            zone,
+            handle,
+            new ProgressionState(
+                experience,
+                level,
+                points,
+                spent,
+                spent + 1,
+                spent + 2,
+                spent + 3,
+                spent + 4,
+                StatValues.Zero.With(0, sample.Stats.Luck).With(1, sample.Stats.Wit)
+            )
+        );
         Set(zone, handle, new VitalPools(sample.Vitals.Hp, sample.Vitals.Mp, 100, 30));
         var pools = zone.World.Read<CustomVitals>(handle);
-        Set(zone, handle, pools
-            .With(0, sample.Pools.Rage, pools.Maximum(0))
-            .With(1, sample.Pools.Focus, pools.Maximum(1)));
+        Set(
+            zone,
+            handle,
+            pools.With(0, sample.Pools.Rage, pools.Maximum(0)).With(1, sample.Pools.Focus, pools.Maximum(1))
+        );
         Set(zone, handle, bag);
         Set(zone, handle, worn);
         Set(zone, handle, hotbar);
@@ -190,7 +223,15 @@ public sealed class CharacterSaveRoundTripTests
         }
 
         var position = zone.World.Read<Position>(handle);
-        Set(zone, handle, position with { World = new WorldPosition(3000 + level, 4000 + points), Facing = Direction.Left });
+        Set(
+            zone,
+            handle,
+            position with
+            {
+                World = new WorldPosition(3000 + level, 4000 + points),
+                Facing = Direction.Left,
+            }
+        );
         var appearance = zone.World.Read<Appearance>(handle);
         Set(zone, handle, appearance with { Look = new(OnlineServerHarness.SecondLookId) });
     }
@@ -226,8 +267,14 @@ public sealed class CharacterSaveRoundTripTests
             "worn " + string.Join(';', worn.Slots.ToArray()),
             "hotbar " + string.Join(';', hotbar.Slots.ToArray()),
             "quests " + string.Join(';', Enumerable.Range(0, QuestLog.Capacity).Select(slot => quests[slot])),
-            "statuses " + string.Join(';', world.Read<ActiveStatuses>(handle).Slots.ToArray()
-                .Select(status => (status.StatusId, status.Caster, status.ShieldRemaining, status.Stacks))),
+            "statuses "
+                + string.Join(
+                    ';',
+                    world
+                        .Read<ActiveStatuses>(handle)
+                        .Slots.ToArray()
+                        .Select(status => (status.StatusId, status.Caster, status.ShieldRemaining, status.Stacks))
+                ),
             "spells " + string.Join(';', world.Read<Spellbook>(handle).Slots.ToArray()),
             reward.ToString(),
         };
@@ -237,49 +284,52 @@ public sealed class CharacterSaveRoundTripTests
     internal static ContentSnapshot Content(params string[] stats)
     {
         var content = OnlineServerHarness.BuildContent();
-        var definitions = content.Definitions
-            .With(new DefinitionCatalog<StatDefinition>(
-            [
-                .. stats.Select((key, order) => new StatDefinition
-                {
-                    Id = new(Guid.Parse($"20000000-0000-4000-8000-00000000000{order + 1}")),
-                    Name = new LocalizationKey($"stat.{key}.name"),
-                    Key = key,
-                    SortOrder = order,
-                }),
-            ]))
-            .With(new DefinitionCatalog<VitalDefinition>(
-            [
-                Vital("rage", 1),
-                Vital("focus", 2),
-            ]))
-            .With(new DefinitionCatalog<EquipmentSlotDefinition>(
-            [
-                new EquipmentSlotDefinition
-                {
-                    Id = new(Guid.Parse("40000000-0000-4000-8000-000000000001")),
-                    Name = new LocalizationKey("slot.ring.name"),
-                    Key = "ring",
-                    Copies = 2,
-                },
-            ]))
-            .With(new DefinitionCatalog<StatusDefinition>(
-            [
-                new StatusDefinition
-                {
-                    Id = Blessing,
-                    Name = new LocalizationKey("status.blessing.name"),
-                    Key = "blessing",
-                },
-            ]));
+        var definitions = content
+            .Definitions.With(
+                new DefinitionCatalog<StatDefinition>([
+                    .. stats.Select(
+                        (key, order) =>
+                            new StatDefinition
+                            {
+                                Id = new(Guid.Parse($"20000000-0000-4000-8000-00000000000{order + 1}")),
+                                Name = new LocalizationKey($"stat.{key}.name"),
+                                Key = key,
+                                SortOrder = order,
+                            }
+                    ),
+                ])
+            )
+            .With(new DefinitionCatalog<VitalDefinition>([Vital("rage", 1), Vital("focus", 2)]))
+            .With(
+                new DefinitionCatalog<EquipmentSlotDefinition>([
+                    new EquipmentSlotDefinition
+                    {
+                        Id = new(Guid.Parse("40000000-0000-4000-8000-000000000001")),
+                        Name = new LocalizationKey("slot.ring.name"),
+                        Key = "ring",
+                        Copies = 2,
+                    },
+                ])
+            )
+            .With(
+                new DefinitionCatalog<StatusDefinition>([
+                    new StatusDefinition
+                    {
+                        Id = Blessing,
+                        Name = new LocalizationKey("status.blessing.name"),
+                        Key = "blessing",
+                    },
+                ])
+            );
         return content.WithDefinitions(definitions);
     }
 
-    private static VitalDefinition Vital(string key, int order) => new()
-    {
-        Id = new(Guid.Parse($"50000000-0000-4000-8000-00000000000{order}")),
-        Name = new LocalizationKey($"vital.{key}.name"),
-        Key = key,
-        SortOrder = order,
-    };
+    private static VitalDefinition Vital(string key, int order) =>
+        new()
+        {
+            Id = new(Guid.Parse($"50000000-0000-4000-8000-00000000000{order}")),
+            Name = new LocalizationKey($"vital.{key}.name"),
+            Key = key,
+            SortOrder = order,
+        };
 }

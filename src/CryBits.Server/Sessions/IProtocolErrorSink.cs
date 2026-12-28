@@ -55,7 +55,5 @@ public sealed class DiscardingProtocolErrorSink : IProtocolErrorSink
     public static DiscardingProtocolErrorSink Instance { get; } = new();
 
     /// <inheritdoc />
-    public void Reject(SessionId session, ProtocolErrorCode code, string detail)
-    {
-    }
+    public void Reject(SessionId session, ProtocolErrorCode code, string detail) { }
 }

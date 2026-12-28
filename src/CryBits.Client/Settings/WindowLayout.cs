@@ -38,8 +38,7 @@ public sealed class WindowLayout
     }
 
     /// <summary>A layout that remembers no positions.</summary>
-    public static WindowLayout Empty { get; } =
-        new(ImmutableDictionary<WindowLayoutKey, WindowPosition>.Empty);
+    public static WindowLayout Empty { get; } = new([]);
 
     /// <summary>The number of remembered placements.</summary>
     public int Count => _positions.Count;
@@ -103,23 +102,25 @@ public sealed class WindowLayout
             entries.Add(new WindowLayoutEntry(pair.Key, pair.Value));
         }
 
-        entries.Sort(static (left, right) =>
-        {
-            int order = string.CompareOrdinal(left.Key.Window, right.Key.Window);
-            if (order != 0)
+        entries.Sort(
+            static (left, right) =>
             {
-                return order;
-            }
+                var order = string.CompareOrdinal(left.Key.Window, right.Key.Window);
+                if (order != 0)
+                {
+                    return order;
+                }
 
-            order = string.CompareOrdinal(left.Key.Player, right.Key.Player);
-            if (order != 0)
-            {
-                return order;
-            }
+                order = string.CompareOrdinal(left.Key.Player, right.Key.Player);
+                if (order != 0)
+                {
+                    return order;
+                }
 
-            order = left.Key.Width.CompareTo(right.Key.Width);
-            return order != 0 ? order : left.Key.Height.CompareTo(right.Key.Height);
-        });
+                order = left.Key.Width.CompareTo(right.Key.Width);
+                return order != 0 ? order : left.Key.Height.CompareTo(right.Key.Height);
+            }
+        );
 
         return entries;
     }
@@ -150,7 +151,8 @@ public static class WindowLayoutText
     public static string Format(in WindowLayoutEntry entry) =>
         string.Create(
             CultureInfo.InvariantCulture,
-            $"{entry.Key.Window}|{entry.Key.Player}|{entry.Key.Width}x{entry.Key.Height}|{entry.Position.X:R},{entry.Position.Y:R}");
+            $"{entry.Key.Window}|{entry.Key.Player}|{entry.Key.Width}x{entry.Key.Height}|{entry.Position.X:R},{entry.Position.Y:R}"
+        );
 
     /// <summary>Attempts to parse one placement line.</summary>
     /// <param name="line">The text to parse.</param>
@@ -164,28 +166,32 @@ public static class WindowLayoutText
             return false;
         }
 
-        string[] parts = line.Split('|');
+        var parts = line.Split('|');
         if (parts.Length != 4 || parts[0].Length == 0)
         {
             return false;
         }
 
-        string[] size = parts[2].Split('x');
-        if (size.Length != 2
-            || !int.TryParse(size[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int width)
-            || !int.TryParse(size[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int height)
+        var size = parts[2].Split('x');
+        if (
+            size.Length != 2
+            || !int.TryParse(size[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var width)
+            || !int.TryParse(size[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var height)
             || width <= 0
-            || height <= 0)
+            || height <= 0
+        )
         {
             return false;
         }
 
-        string[] position = parts[3].Split(',');
-        if (position.Length != 2
-            || !float.TryParse(position[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float x)
-            || !float.TryParse(position[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float y)
+        var position = parts[3].Split(',');
+        if (
+            position.Length != 2
+            || !float.TryParse(position[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x)
+            || !float.TryParse(position[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y)
             || !float.IsFinite(x)
-            || !float.IsFinite(y))
+            || !float.IsFinite(y)
+        )
         {
             return false;
         }

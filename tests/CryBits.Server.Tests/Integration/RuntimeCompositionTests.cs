@@ -1,4 +1,3 @@
-using CryBits.Core.Ids;
 using CryBits.Server.Operations;
 using CryBits.Server.Replication;
 using CryBits.Server.Saving;
@@ -33,9 +32,9 @@ public sealed class RuntimeCompositionTests
         Assert.NotNull(provider.GetRequiredService<TickCharacterSessionPersistence>());
 
         // A bound decoder means a command frame is never silently rejected as an unknown message.
-        Assert.DoesNotContain(
-            provider.GetServices<ICommandMessageDecoder>(),
-            decoder => decoder is UnboundCommandMessageDecoder);
+        Assert.DoesNotContain(provider.GetServices<ICommandMessageDecoder>(), decoder =>
+            decoder is UnboundCommandMessageDecoder
+        );
         Assert.True(provider.GetRequiredService<ServerRuntime>().Status.CommandDecoderBound);
 
         // Resolving the graph must not start a loop, create a zone, or bind a listener.
@@ -59,15 +58,17 @@ public sealed class RuntimeCompositionTests
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
             new ServerMetrics(),
-            Microsoft.Extensions.Options.Options.Create(
+            Options.Create(
                 new ServerOptions
                 {
                     ConnectionString = "Data Source=:memory:",
                     Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
-                }),
+                }
+            ),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerRuntime>.Instance,
             tickHealth: [new FakeTickHealth { FaultedTickCount = 3 }],
-            tick: tick);
+            tick: tick
+        );
 
         await runtime.StartAsync(TestContext.Current.CancellationToken);
 
@@ -88,6 +89,6 @@ public sealed class RuntimeCompositionTests
 
         public long FaultedTickCount { get; init; }
 
-        public CryBits.Core.Time.Tick LastTick => CryBits.Core.Time.Tick.Zero;
+        public Core.Time.Tick LastTick => Core.Time.Tick.Zero;
     }
 }

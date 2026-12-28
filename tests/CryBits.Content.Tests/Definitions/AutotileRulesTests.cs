@@ -1,5 +1,5 @@
-using CryBits.Content.Definitions;
 using System.Collections.Immutable;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Content.Tests.Definitions;
 
@@ -15,7 +15,10 @@ public sealed class AutotileRulesTests
     [InlineData((byte)AutotileNeighbors.West, 8)]
     [InlineData((byte)(AutotileNeighbors.North | AutotileNeighbors.East), 3)]
     [InlineData((byte)(AutotileNeighbors.East | AutotileNeighbors.South), 6)]
-    [InlineData((byte)(AutotileNeighbors.North | AutotileNeighbors.East | AutotileNeighbors.South | AutotileNeighbors.West), 15)]
+    [InlineData(
+        (byte)(AutotileNeighbors.North | AutotileNeighbors.East | AutotileNeighbors.South | AutotileNeighbors.West),
+        15
+    )]
     public void Sixteen_layout_maps_cardinal_neighbours_to_slots(byte rawMask, int expected)
     {
         Assert.Equal(expected, AutotileRules.PatternIndex(AutotileLayout.Sixteen, rawMask));
@@ -68,9 +71,7 @@ public sealed class AutotileRulesTests
         {
             var slot = AutotileRules.PatternIndex(AutotileLayout.Blob47, (byte)raw);
             Assert.InRange(slot, 0, 46);
-            Assert.Equal(
-                AutotileRules.Canonicalize((byte)raw),
-                AutotileRules.Blob47Masks[slot]);
+            Assert.Equal(AutotileRules.Canonicalize((byte)raw), AutotileRules.Blob47Masks[slot]);
         }
     }
 
@@ -81,7 +82,10 @@ public sealed class AutotileRulesTests
     [InlineData((byte)AutotileNeighbors.East, 2)]
     [InlineData((byte)(AutotileNeighbors.North | AutotileNeighbors.East), 3)]
     [InlineData((byte)(AutotileNeighbors.North | AutotileNeighbors.East | AutotileNeighbors.NorthEast), 4)]
-    [InlineData((byte)(AutotileNeighbors.North | AutotileNeighbors.East | AutotileNeighbors.South | AutotileNeighbors.West), 21)]
+    [InlineData(
+        (byte)(AutotileNeighbors.North | AutotileNeighbors.East | AutotileNeighbors.South | AutotileNeighbors.West),
+        21
+    )]
     [InlineData(255, 46)]
     public void Blob47_maps_common_shapes_to_slots(byte rawMask, int expected)
     {

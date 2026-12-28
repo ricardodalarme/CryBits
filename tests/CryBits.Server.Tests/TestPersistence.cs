@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
@@ -5,12 +6,10 @@ using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
 using CryBits.Persistence.Transactions;
 using CryBits.Server.Saving;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests;
 
@@ -27,17 +26,20 @@ internal sealed class FakeAccountRepository : IAccountRepository
 
     public Task<Result<AccountRecord>> FindByNormalizedUsernameAsync(
         string usernameNormalized,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         lock (_gate)
         {
             ObserveThread();
-            var account = Accounts.Values.FirstOrDefault(
-                candidate => string.Equals(candidate.UsernameNormalized, usernameNormalized, StringComparison.Ordinal));
+            var account = Accounts.Values.FirstOrDefault(candidate =>
+                string.Equals(candidate.UsernameNormalized, usernameNormalized, StringComparison.Ordinal)
+            );
             return Task.FromResult(
                 account is null
                     ? Result<AccountRecord>.Fail(PersistenceErrors.NotFoundError("missing"))
-                    : Result<AccountRecord>.Ok(account));
+                    : Result<AccountRecord>.Ok(account)
+            );
         }
     }
 
@@ -49,7 +51,8 @@ internal sealed class FakeAccountRepository : IAccountRepository
             return Task.FromResult(
                 Accounts.TryGetValue(accountId, out var account)
                     ? Result<AccountRecord>.Ok(account)
-                    : Result<AccountRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
+                    : Result<AccountRecord>.Fail(PersistenceErrors.NotFoundError("missing"))
+            );
         }
     }
 
@@ -58,14 +61,13 @@ internal sealed class FakeAccountRepository : IAccountRepository
         lock (_gate)
         {
             ObserveThread();
-            if (Accounts.Values.Any(
-                    existing => string.Equals(
-                        existing.UsernameNormalized,
-                        account.UsernameNormalized,
-                        StringComparison.Ordinal)))
+            if (
+                Accounts.Values.Any(existing =>
+                    string.Equals(existing.UsernameNormalized, account.UsernameNormalized, StringComparison.Ordinal)
+                )
+            )
             {
-                return Task.FromResult(
-                    Result<AccountRecord>.Fail(PersistenceErrors.DuplicateError("duplicate")));
+                return Task.FromResult(Result<AccountRecord>.Fail(PersistenceErrors.DuplicateError("duplicate")));
             }
 
             Accounts[account.Id] = account;
@@ -76,7 +78,8 @@ internal sealed class FakeAccountRepository : IAccountRepository
     public Task<Result<AccountRecord>> UpdateAsync(
         AccountRecord account,
         long expectedVersion,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         lock (_gate)
         {
@@ -86,19 +89,19 @@ internal sealed class FakeAccountRepository : IAccountRepository
             {
                 return Task.FromResult(
                     Result<AccountRecord>.Fail(
-                        PersistenceErrors.InvalidStateError("The account version must equal the expected version.")));
+                        PersistenceErrors.InvalidStateError("The account version must equal the expected version.")
+                    )
+                );
             }
 
             if (!Accounts.TryGetValue(account.Id, out var stored))
             {
-                return Task.FromResult(
-                    Result<AccountRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
+                return Task.FromResult(Result<AccountRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
             }
 
             if (stored.Version != expectedVersion)
             {
-                return Task.FromResult(
-                    Result<AccountRecord>.Fail(PersistenceErrors.ConflictError("stale")));
+                return Task.FromResult(Result<AccountRecord>.Fail(PersistenceErrors.ConflictError("stale")));
             }
 
             var updated = account with { Version = expectedVersion + 1 };
@@ -107,10 +110,7 @@ internal sealed class FakeAccountRepository : IAccountRepository
         }
     }
 
-    public Task<Result> DeleteAsync(
-        Guid accountId,
-        long expectedVersion,
-        CancellationToken cancellationToken = default)
+    public Task<Result> DeleteAsync(Guid accountId, long expectedVersion, CancellationToken cancellationToken = default)
     {
         lock (_gate)
         {
@@ -128,10 +128,12 @@ internal sealed class FakeAccountRepository : IAccountRepository
             Accounts.Remove(accountId);
             if (Characters is not null)
             {
-                foreach (var character in Characters.Characters.Values
-                             .Where(candidate => candidate.AccountId == accountId)
-                             .Select(static candidate => candidate.Id)
-                             .ToArray())
+                foreach (
+                    var character in Characters
+                        .Characters.Values.Where(candidate => candidate.AccountId == accountId)
+                        .Select(static candidate => candidate.Id)
+                        .ToArray()
+                )
                 {
                     Characters.Characters.Remove(character);
                 }
@@ -143,8 +145,7 @@ internal sealed class FakeAccountRepository : IAccountRepository
 
     public FakeCharacterRepository? Characters { get; set; }
 
-    private void ObserveThread() =>
-        ObservedTickThread |= Thread.CurrentThread.Name == "simulation-tick";
+    private void ObserveThread() => ObservedTickThread |= Thread.CurrentThread.Name == "simulation-tick";
 }
 
 internal sealed class FakeCharacterRepository : ICharacterRepository
@@ -161,16 +162,18 @@ internal sealed class FakeCharacterRepository : ICharacterRepository
         return Task.FromResult(
             Characters.TryGetValue(characterId, out var record)
                 ? Result<CharacterRecord>.Ok(record)
-                : Result<CharacterRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
+                : Result<CharacterRecord>.Fail(PersistenceErrors.NotFoundError("missing"))
+        );
     }
 
     public Task<Result<ImmutableArray<CharacterRecord>>> ListByAccountAsync(
         Guid accountId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ObserveThread();
-        var records = Characters.Values
-            .Where(record => record.AccountId == accountId)
+        var records = Characters
+            .Values.Where(record => record.AccountId == accountId)
             .OrderBy(record => record.NameNormalized, StringComparer.Ordinal)
             .ToImmutableArray();
         return Task.FromResult(Result<ImmutableArray<CharacterRecord>>.Ok(records));
@@ -178,14 +181,17 @@ internal sealed class FakeCharacterRepository : ICharacterRepository
 
     public Task<Result<CharacterRecord>> CreateAsync(
         CharacterRecord character,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ObserveThread();
-        if (Characters.Values.Any(
-                record => string.Equals(record.NameNormalized, character.NameNormalized, StringComparison.Ordinal)))
+        if (
+            Characters.Values.Any(record =>
+                string.Equals(record.NameNormalized, character.NameNormalized, StringComparison.Ordinal)
+            )
+        )
         {
-            return Task.FromResult(
-                Result<CharacterRecord>.Fail(PersistenceErrors.DuplicateError("duplicate")));
+            return Task.FromResult(Result<CharacterRecord>.Fail(PersistenceErrors.DuplicateError("duplicate")));
         }
 
         Characters[character.Id] = character;
@@ -195,20 +201,19 @@ internal sealed class FakeCharacterRepository : ICharacterRepository
     public Task<Result<CharacterRecord>> UpdateAsync(
         CharacterRecord record,
         long expectedVersion,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ObserveThread();
         UpdateCount++;
         if (!Characters.TryGetValue(record.Id, out var stored))
         {
-            return Task.FromResult(
-                Result<CharacterRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
+            return Task.FromResult(Result<CharacterRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
         }
 
         if (stored.Version != expectedVersion)
         {
-            return Task.FromResult(
-                Result<CharacterRecord>.Fail(PersistenceErrors.ConflictError("stale")));
+            return Task.FromResult(Result<CharacterRecord>.Fail(PersistenceErrors.ConflictError("stale")));
         }
 
         var updated = record with { Version = expectedVersion + 1 };
@@ -220,13 +225,11 @@ internal sealed class FakeCharacterRepository : ICharacterRepository
     {
         ObserveThread();
         return Task.FromResult(
-            Characters.Remove(characterId)
-                ? Result.Ok()
-                : Result.Fail(PersistenceErrors.NotFoundError("missing")));
+            Characters.Remove(characterId) ? Result.Ok() : Result.Fail(PersistenceErrors.NotFoundError("missing"))
+        );
     }
 
-    private void ObserveThread() =>
-        ObservedTickThread |= Thread.CurrentThread.Name == "simulation-tick";
+    private void ObserveThread() => ObservedTickThread |= Thread.CurrentThread.Name == "simulation-tick";
 }
 
 internal sealed class NoopUnitOfWork : IUnitOfWork
@@ -234,8 +237,7 @@ internal sealed class NoopUnitOfWork : IUnitOfWork
     public Task<Result<ITransaction>> BeginTransactionAsync(CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 
-    public Task<Result> SaveChangesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result.Ok());
+    public Task<Result> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(Result.Ok());
 }
 
 internal sealed class FakePersistenceScope : IPersistenceScope
@@ -245,7 +247,8 @@ internal sealed class FakePersistenceScope : IPersistenceScope
         ICharacterRepository characters,
         IBanRepository bans,
         IAdminAuditRepository adminAudit,
-        IStaffRoleRepository? staffRoles = null)
+        IStaffRoleRepository? staffRoles = null
+    )
     {
         Accounts = accounts;
         Characters = characters;
@@ -279,8 +282,10 @@ internal sealed class FakeBankRepository : IBankRepository
 {
     private readonly Dictionary<(string, Guid), BankRecord> _rows = [];
 
-    public Task<IReadOnlyList<BankRecord>> ListAsync(IReadOnlyCollection<string> owners, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<BankRecord>>([.. _rows.Values.Where(row => owners.Contains(row.Owner))]);
+    public Task<IReadOnlyList<BankRecord>> ListAsync(
+        IReadOnlyCollection<string> owners,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult<IReadOnlyList<BankRecord>>([.. _rows.Values.Where(row => owners.Contains(row.Owner))]);
 
     public Task SaveAsync(BankRecord record, CancellationToken cancellationToken = default)
     {
@@ -291,12 +296,17 @@ internal sealed class FakeBankRepository : IBankRepository
 
 internal sealed class FakeWorldVariableRepository : IWorldVariableRepository
 {
-    private readonly Dictionary<string, WorldVariableStateRecord> _rows = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, WorldVariableStateRecord> _rows = [with(StringComparer.Ordinal)];
 
     public Task<WorldVariableStateRecord?> GetAsync(string scopeKey, CancellationToken cancellationToken = default) =>
         Task.FromResult(_rows.TryGetValue(scopeKey, out var record) ? record : null);
 
-    public Task SaveAsync(string scopeKey, string stateJson, DateTimeOffset updatedAt, CancellationToken cancellationToken = default)
+    public Task SaveAsync(
+        string scopeKey,
+        string stateJson,
+        DateTimeOffset updatedAt,
+        CancellationToken cancellationToken = default
+    )
     {
         var version = _rows.TryGetValue(scopeKey, out var existing) ? existing.Version + 1 : 1;
         _rows[scopeKey] = new WorldVariableStateRecord(scopeKey, stateJson, version, updatedAt);
@@ -311,7 +321,8 @@ internal sealed class FakePersistenceStoreFactory : IPersistenceStoreFactory
         ICharacterRepository characters,
         IBanRepository? bans = null,
         IAdminAuditRepository? adminAudit = null,
-        IStaffRoleRepository? staffRoles = null)
+        IStaffRoleRepository? staffRoles = null
+    )
     {
         Accounts = accounts;
         Characters = characters;
@@ -336,7 +347,8 @@ internal sealed class FakePersistenceStoreFactory : IPersistenceStoreFactory
 
     public Task<IPersistenceScope> OpenScopeAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IPersistenceScope>(
-            new FakePersistenceScope(Accounts, Characters, Bans, AdminAudit, StaffRoles));
+            new FakePersistenceScope(Accounts, Characters, Bans, AdminAudit, StaffRoles)
+        );
 }
 
 internal sealed class FakeStaffRoleRepository : IStaffRoleRepository
@@ -350,7 +362,8 @@ internal sealed class FakeStaffRoleRepository : IStaffRoleRepository
 
     public Task<Result<StaffRoleAssignmentRecord>> GetAsync(
         Guid accountId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         GetCount++;
         if (GetFailure is { } failure)
@@ -361,29 +374,32 @@ internal sealed class FakeStaffRoleRepository : IStaffRoleRepository
         return Task.FromResult(
             Assignments.TryGetValue(accountId, out var assignment)
                 ? Result<StaffRoleAssignmentRecord>.Ok(assignment)
-                : Result<StaffRoleAssignmentRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
+                : Result<StaffRoleAssignmentRecord>.Fail(PersistenceErrors.NotFoundError("missing"))
+        );
     }
 
     public Task<Result<ImmutableArray<StaffRoleAssignmentRecord>>> ListAsync(
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<ImmutableArray<StaffRoleAssignmentRecord>>.Ok(
-            [.. Assignments.Values.OrderBy(assignment => assignment.AccountId)]));
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            Result<ImmutableArray<StaffRoleAssignmentRecord>>.Ok([
+                .. Assignments.Values.OrderBy(assignment => assignment.AccountId),
+            ])
+        );
 
     public Task<Result<StaffRoleAssignmentRecord>> AssignAsync(
         StaffRoleAssignmentRecord assignment,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         Assignments[assignment.AccountId] = assignment;
         return Task.FromResult(Result<StaffRoleAssignmentRecord>.Ok(assignment));
     }
 
-    public Task<Result> RevokeAsync(
-        Guid accountId,
-        CancellationToken cancellationToken = default) =>
+    public Task<Result> RevokeAsync(Guid accountId, CancellationToken cancellationToken = default) =>
         Task.FromResult(
-            Assignments.Remove(accountId)
-                ? Result.Ok()
-                : Result.Fail(PersistenceErrors.NotFoundError("missing")));
+            Assignments.Remove(accountId) ? Result.Ok() : Result.Fail(PersistenceErrors.NotFoundError("missing"))
+        );
 }
 
 internal sealed class FakeBanRepository : IBanRepository
@@ -393,55 +409,49 @@ internal sealed class FakeBanRepository : IBanRepository
     /// <summary>Runs after each lookup, so a test can store a ban right after a check answered.</summary>
     public Action<BanKind>? AfterGet { get; set; }
 
-    public Task<CryBits.Core.Results.Result<BanRecord>> GetAsync(
-        BanKind kind,
-        string target,
-        CancellationToken cancellationToken = default)
+    public Task<Result<BanRecord>> GetAsync(BanKind kind, string target, CancellationToken cancellationToken = default)
     {
-        var found = Bans.FirstOrDefault(
-            ban => ban.Kind == kind && string.Equals(ban.Target, Normalize(kind, target), StringComparison.Ordinal));
+        var found = Bans.FirstOrDefault(ban =>
+            ban.Kind == kind && string.Equals(ban.Target, Normalize(kind, target), StringComparison.Ordinal)
+        );
         AfterGet?.Invoke(kind);
         return Task.FromResult(
             found is null
-                ? CryBits.Core.Results.Result<BanRecord>.Fail(PersistenceErrors.NotFoundError("missing"))
-                : CryBits.Core.Results.Result<BanRecord>.Ok(found));
+                ? Result<BanRecord>.Fail(PersistenceErrors.NotFoundError("missing"))
+                : Result<BanRecord>.Ok(found)
+        );
     }
 
-    public Task<CryBits.Core.Results.Result<BanRecord>> CreateAsync(
-        BanRecord ban,
-        CancellationToken cancellationToken = default)
+    public Task<Result<BanRecord>> CreateAsync(BanRecord ban, CancellationToken cancellationToken = default)
     {
-        if (Bans.Any(
-                existing => existing.Kind == ban.Kind
-                    && string.Equals(existing.Target, Normalize(ban.Kind, ban.Target), StringComparison.Ordinal)))
+        if (
+            Bans.Any(existing =>
+                existing.Kind == ban.Kind
+                && string.Equals(existing.Target, Normalize(ban.Kind, ban.Target), StringComparison.Ordinal)
+            )
+        )
         {
-            return Task.FromResult(
-                CryBits.Core.Results.Result<BanRecord>.Fail(PersistenceErrors.DuplicateError("duplicate")));
+            return Task.FromResult(Result<BanRecord>.Fail(PersistenceErrors.DuplicateError("duplicate")));
         }
 
         Bans.Add(ban);
-        return Task.FromResult(CryBits.Core.Results.Result<BanRecord>.Ok(ban));
+        return Task.FromResult(Result<BanRecord>.Ok(ban));
     }
 
-    public Task<CryBits.Core.Results.Result> DeleteAsync(
-        BanKind kind,
-        string target,
-        CancellationToken cancellationToken = default)
+    public Task<Result> DeleteAsync(BanKind kind, string target, CancellationToken cancellationToken = default)
     {
-        var removed = Bans.RemoveAll(
-            ban => ban.Kind == kind
-                && string.Equals(ban.Target, Normalize(kind, target), StringComparison.Ordinal));
-        return Task.FromResult(
-            removed > 0
-                ? CryBits.Core.Results.Result.Ok()
-                : CryBits.Core.Results.Result.Fail(PersistenceErrors.NotFoundError("missing")));
+        var removed = Bans.RemoveAll(ban =>
+            ban.Kind == kind && string.Equals(ban.Target, Normalize(kind, target), StringComparison.Ordinal)
+        );
+        return Task.FromResult(removed > 0 ? Result.Ok() : Result.Fail(PersistenceErrors.NotFoundError("missing")));
     }
 
-    public Task<CryBits.Core.Results.Result<System.Collections.Immutable.ImmutableArray<BanRecord>>> ListAsync(
-        CancellationToken cancellationToken = default) =>
+    public Task<Result<ImmutableArray<BanRecord>>> ListAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(
-            CryBits.Core.Results.Result<System.Collections.Immutable.ImmutableArray<BanRecord>>.Ok(
-                [.. Bans.OrderBy(ban => ban.Kind).ThenBy(ban => ban.Target, StringComparer.Ordinal)]));
+            Result<ImmutableArray<BanRecord>>.Ok([
+                .. Bans.OrderBy(ban => ban.Kind).ThenBy(ban => ban.Target, StringComparer.Ordinal),
+            ])
+        );
 
     private static string Normalize(BanKind kind, string target) =>
         kind == BanKind.Address ? target.Trim().ToLowerInvariant() : target.Trim();
@@ -451,20 +461,24 @@ internal sealed class FakeAdminAuditRepository : IAdminAuditRepository
 {
     public List<AdminAuditRecord> Records { get; } = [];
 
-    public Task<CryBits.Core.Results.Result> RecordAsync(
-        AdminAuditRecord record,
-        CancellationToken cancellationToken = default)
+    public Task<Result> RecordAsync(AdminAuditRecord record, CancellationToken cancellationToken = default)
     {
         Records.Add(record);
-        return Task.FromResult(CryBits.Core.Results.Result.Ok());
+        return Task.FromResult(Result.Ok());
     }
 
-    public Task<CryBits.Core.Results.Result<System.Collections.Immutable.ImmutableArray<AdminAuditRecord>>> ListRecentAsync(
+    public Task<Result<ImmutableArray<AdminAuditRecord>>> ListRecentAsync(
         int limit,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default
+    ) =>
         Task.FromResult(
-            CryBits.Core.Results.Result<System.Collections.Immutable.ImmutableArray<AdminAuditRecord>>.Ok(
-                [.. Records.OrderByDescending(record => record.OccurredAt).ThenByDescending(record => record.Id).Take(Math.Max(limit, 0))]));
+            Result<ImmutableArray<AdminAuditRecord>>.Ok([
+                .. Records
+                    .OrderByDescending(record => record.OccurredAt)
+                    .ThenByDescending(record => record.Id)
+                    .Take(Math.Max(limit, 0)),
+            ])
+        );
 }
 
 internal static class TestData
@@ -487,8 +501,8 @@ internal static class TestData
             ClassId,
             name,
             7,
-            ImmutableArray.Create(new InventorySlotState(0, new ContentId<ItemDefinition>(Guid.CreateVersion7()), 3)),
-            ImmutableArray.Create(new EquipmentSlotState(EquipmentSlot.Weapon, new ContentId<ItemDefinition>(Guid.CreateVersion7()))),
+            [new InventorySlotState(0, new ContentId<ItemDefinition>(Guid.CreateVersion7()), 3)],
+            [new EquipmentSlotState(EquipmentSlot.Weapon, new ContentId<ItemDefinition>(Guid.CreateVersion7()))],
             42,
             now,
             [
@@ -497,8 +511,10 @@ internal static class TestData
                 new ModuleSaveSection(
                     "rpg.hotbar",
                     1,
-                    $$"""{"slots":[{"item":{"value":"{{Guid.CreateVersion7()}}"},"type":"Inventory"}]}"""),
-            ]);
+                    $$"""{"slots":[{"item":{"value":"{{Guid.CreateVersion7()}}"},"type":"Inventory"}]}"""
+                ),
+            ]
+        );
 
         return new CharacterRecord(
             characterId ?? CharacterId,
@@ -511,7 +527,8 @@ internal static class TestData
             3,
             now,
             now,
-            now);
+            now
+        );
     }
 
     public static AccountRecord Account(
@@ -524,7 +541,8 @@ internal static class TestData
         string? recoveryCodeScheme = null,
         string? passwordResetTokenHash = null,
         string? passwordResetTokenScheme = null,
-        DateTimeOffset? passwordResetTokenExpiresAt = null)
+        DateTimeOffset? passwordResetTokenExpiresAt = null
+    )
     {
         var now = DateTimeOffset.UnixEpoch.AddDays(1);
         return new AccountRecord(
@@ -542,20 +560,22 @@ internal static class TestData
             recoveryCodeScheme,
             passwordResetTokenHash,
             passwordResetTokenScheme,
-            passwordResetTokenExpiresAt);
+            passwordResetTokenExpiresAt
+        );
     }
 }
-
 
 internal sealed class FakeItemHistoryRepository : IItemHistoryRepository
 {
     public List<ItemHistoryRecord> Records { get; } = [];
 
-    public ImmutableArray<ItemHistoryRecord> Snapshot() => [.. Records.OrderBy(row => row.Tick).ThenBy(row => row.OccurredAt).ThenBy(row => row.Id)];
+    public ImmutableArray<ItemHistoryRecord> Snapshot() =>
+        [.. Records.OrderBy(row => row.Tick).ThenBy(row => row.OccurredAt).ThenBy(row => row.Id)];
 
     public Task<Result> AppendBatchAsync(
         ImmutableArray<ItemHistoryRecord> records,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         Records.AddRange(records);
         return Task.FromResult(Result.Ok());
@@ -565,43 +585,63 @@ internal sealed class FakeItemHistoryRepository : IItemHistoryRepository
         Guid characterId,
         DateTimeOffset? from = null,
         DateTimeOffset? to = null,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<ImmutableArray<ItemHistoryRecord>>.Ok(
-            [.. Snapshot().Where(row => row.CharacterId == characterId
-                && (from is null || row.OccurredAt >= from)
-                && (to is null || row.OccurredAt <= to))]));
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            Result<ImmutableArray<ItemHistoryRecord>>.Ok([
+                .. Snapshot()
+                    .Where(row =>
+                        row.CharacterId == characterId
+                        && (from is null || row.OccurredAt >= from)
+                        && (to is null || row.OccurredAt <= to)
+                    ),
+            ])
+        );
 
     public Task<Result<ImmutableArray<ItemHistoryRecord>>> ListByTraceAsync(
         Guid traceId,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<ImmutableArray<ItemHistoryRecord>>.Ok(
-            [.. Snapshot().Where(row => row.TraceId == traceId)]));
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            Result<ImmutableArray<ItemHistoryRecord>>.Ok([.. Snapshot().Where(row => row.TraceId == traceId)])
+        );
 
     public Task<Result<ImmutableArray<ItemHistoryRecord>>> ListByItemAsync(
         Guid itemId,
         int limit = 200,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<ImmutableArray<ItemHistoryRecord>>.Ok(
-            [.. Snapshot().Where(row => row.ItemId == itemId).TakeLast(Math.Max(limit, 0))]));
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            Result<ImmutableArray<ItemHistoryRecord>>.Ok([
+                .. Snapshot().Where(row => row.ItemId == itemId).TakeLast(Math.Max(limit, 0)),
+            ])
+        );
 
     public Task<Result<ImmutableArray<ItemHistoryRecord>>> ListByReferenceAsync(
         long reference,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<ImmutableArray<ItemHistoryRecord>>.Ok(
-            [.. Snapshot().Where(row => row.Reference == reference)]));
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            Result<ImmutableArray<ItemHistoryRecord>>.Ok([.. Snapshot().Where(row => row.Reference == reference)])
+        );
 
     public Task<Result<ImmutableArray<ItemHistoryRecord>>> ListAllAsync(
         DateTimeOffset? from = null,
         DateTimeOffset? to = null,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<ImmutableArray<ItemHistoryRecord>>.Ok(
-            [.. Snapshot().Where(row => (from is null || row.OccurredAt >= from)
-                && (to is null || row.OccurredAt <= to))]));
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            Result<ImmutableArray<ItemHistoryRecord>>.Ok([
+                .. Snapshot()
+                    .Where(row => (from is null || row.OccurredAt >= from) && (to is null || row.OccurredAt <= to)),
+            ])
+        );
 
     public Task<Result<int>> PruneBeforeAsync(
         DateTimeOffset cutoff,
         ItemHistoryKind? kind = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var removed = Records.RemoveAll(row => row.OccurredAt < cutoff && (kind is null || row.Kind == kind));
         return Task.FromResult(Result<int>.Ok(removed));

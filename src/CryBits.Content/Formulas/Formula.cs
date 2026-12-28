@@ -56,10 +56,7 @@ public sealed class Formula
     /// <param name="formula">The compiled formula when parsing succeeds.</param>
     /// <param name="error">The error describing what went wrong and where when parsing fails.</param>
     /// <returns><see langword="true"/> when the formula is valid.</returns>
-    public static bool TryParse(
-        string? source,
-        [MaybeNullWhen(false)] out Formula formula,
-        out FormulaError? error)
+    public static bool TryParse(string? source, [MaybeNullWhen(false)] out Formula formula, out FormulaError? error)
     {
         formula = null;
         error = null;
@@ -76,7 +73,8 @@ public sealed class Formula
                 "formula.too_long",
                 $"The formula is longer than {MaxLength} characters.",
                 MaxLength,
-                source.Length - MaxLength);
+                source.Length - MaxLength
+            );
             return false;
         }
 
@@ -124,7 +122,8 @@ public sealed class Formula
     public ImmutableArray<FormulaSamplePoint> SampleCurve(
         int minLevel,
         int maxLevel,
-        Func<int, FormulaValueResolver> resolverForLevel)
+        Func<int, FormulaValueResolver> resolverForLevel
+    )
     {
         ArgumentNullException.ThrowIfNull(resolverForLevel);
         if (minLevel < 1)
@@ -134,7 +133,11 @@ public sealed class Formula
 
         if (maxLevel < minLevel)
         {
-            throw new ArgumentOutOfRangeException(nameof(maxLevel), maxLevel, "Maximum level must be >= minimum level.");
+            throw new ArgumentOutOfRangeException(
+                nameof(maxLevel),
+                maxLevel,
+                "Maximum level must be >= minimum level."
+            );
         }
 
         var count = maxLevel - minLevel + 1;
@@ -277,7 +280,9 @@ public sealed class Formula
                     (lo, hi) = (hi, lo);
                 }
 
-                return value < lo ? lo : value > hi ? hi : value;
+                return value < lo ? lo
+                    : value > hi ? hi
+                    : value;
             }
 
             case FormulaFunction.Random:
@@ -292,8 +297,7 @@ public sealed class Formula
         }
     }
 
-    private static long SaturatingNegate(long value) =>
-        value == long.MinValue ? long.MaxValue : -value;
+    private static long SaturatingNegate(long value) => value == long.MinValue ? long.MaxValue : -value;
 
     private static long SaturatingAdd(long left, long right)
     {
@@ -375,16 +379,38 @@ public sealed class Formula
         return left % right;
     }
 
-    private enum UnaryOp { Negate, Not }
+    private enum UnaryOp
+    {
+        Negate,
+        Not,
+    }
 
     private enum BinaryOp
     {
-        Add, Subtract, Multiply, Divide, Modulo,
-        Equal, NotEqual, Less, LessOrEqual, Greater, GreaterOrEqual,
-        And, Or,
+        Add,
+        Subtract,
+        Multiply,
+        Divide,
+        Modulo,
+        Equal,
+        NotEqual,
+        Less,
+        LessOrEqual,
+        Greater,
+        GreaterOrEqual,
+        And,
+        Or,
     }
 
-    private enum FormulaFunction { Min, Max, Clamp, Abs, If, Random }
+    private enum FormulaFunction
+    {
+        Min,
+        Max,
+        Clamp,
+        Abs,
+        If,
+        Random,
+    }
 
     private abstract class ExprNode;
 
@@ -425,10 +451,7 @@ public sealed class Formula
         private int _depth;
         private FormulaError? _error;
 
-        public bool TryParse(
-            out ExprNode? root,
-            out ImmutableArray<string> identifiers,
-            out FormulaError? error)
+        public bool TryParse(out ExprNode? root, out ImmutableArray<string> identifiers, out FormulaError? error)
         {
             root = ParseOr();
             if (root is null)
@@ -450,7 +473,12 @@ public sealed class Formula
 
             if (_identifiers.Count > MaxIdentifiers)
             {
-                Fail("formula.too_many_identifiers", $"The formula names more than {MaxIdentifiers} values.", 0, text.Length);
+                Fail(
+                    "formula.too_many_identifiers",
+                    $"The formula names more than {MaxIdentifiers} values.",
+                    0,
+                    text.Length
+                );
                 root = null;
                 identifiers = [];
                 error = _error;
@@ -751,8 +779,10 @@ public sealed class Formula
                 return operand;
             }
 
-            if ((_index < text.Length && text[_index] == '!' && (_index + 1 >= text.Length || text[_index + 1] != '='))
-                || MatchKeyword("not"))
+            if (
+                (_index < text.Length && text[_index] == '!' && (_index + 1 >= text.Length || text[_index + 1] != '='))
+                || MatchKeyword("not")
+            )
             {
                 if (_index == pos)
                 {
@@ -836,19 +866,17 @@ public sealed class Formula
                 return ParseIdentifierOrCall();
             }
 
-            Fail(
-                "formula.unexpected_char",
-                $"Unexpected character '{text[_index]}' at position {_index}.",
-                _index,
-                1);
+            Fail("formula.unexpected_char", $"Unexpected character '{text[_index]}' at position {_index}.", _index, 1);
             return null;
         }
 
         private ExprNode? ParseIdentifierOrCall()
         {
             var start = _index;
-            while (_index < text.Length
-                && (char.IsAsciiLetterLower(text[_index]) || char.IsAsciiDigit(text[_index]) || text[_index] == '_'))
+            while (
+                _index < text.Length
+                && (char.IsAsciiLetterLower(text[_index]) || char.IsAsciiDigit(text[_index]) || text[_index] == '_')
+            )
             {
                 _index++;
             }
@@ -858,15 +886,21 @@ public sealed class Formula
             {
                 var dotPos = _index;
                 _index++;
-                if (_index >= text.Length
-                    || !(char.IsAsciiLetterLower(text[_index]) || char.IsAsciiDigit(text[_index]) || text[_index] == '_'))
+                if (
+                    _index >= text.Length
+                    || !(
+                        char.IsAsciiLetterLower(text[_index]) || char.IsAsciiDigit(text[_index]) || text[_index] == '_'
+                    )
+                )
                 {
                     Fail("formula.invalid_identifier", "Expected an identifier segment after '.'.", dotPos, 1);
                     return null;
                 }
 
-                while (_index < text.Length
-                    && (char.IsAsciiLetterLower(text[_index]) || char.IsAsciiDigit(text[_index]) || text[_index] == '_'))
+                while (
+                    _index < text.Length
+                    && (char.IsAsciiLetterLower(text[_index]) || char.IsAsciiDigit(text[_index]) || text[_index] == '_')
+                )
                 {
                     _index++;
                 }
@@ -898,7 +932,7 @@ public sealed class Formula
             return CountNode(start) ? new IdentifierNode(name) : null;
         }
 
-        private ExprNode? ParseCall(string name, int nameStart)
+        private CallNode? ParseCall(string name, int nameStart)
         {
             FormulaFunction? function = name switch
             {
@@ -985,7 +1019,8 @@ public sealed class Formula
                     "formula.wrong_arity",
                     $"Function '{name}' expects {expected}, got {args.Count}.",
                     nameStart,
-                    name.Length);
+                    name.Length
+                );
                 return null;
             }
 

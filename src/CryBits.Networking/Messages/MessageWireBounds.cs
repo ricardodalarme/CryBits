@@ -56,9 +56,11 @@ internal static class MessageWireBounds
         }
 
         var offset = 0;
-        if (!Skip(payload, ref offset, 2 + 2 + 32)
+        if (
+            !Skip(payload, ref offset, 2 + 2 + 32)
             || !ReadString(payload, ref offset, MessageLimits.LoginClientVersionBytes)
-            || !Skip(payload, ref offset, 1))
+            || !Skip(payload, ref offset, 1)
+        )
         {
             return false;
         }
@@ -74,12 +76,14 @@ internal static class MessageWireBounds
         }
 
         var offset = 0;
-        if (!Skip(payload, ref offset, 2 + 16 + 16)
+        if (
+            !Skip(payload, ref offset, 2 + 16 + 16)
             || !ReadBytes(payload, ref offset, MessageLimits.ConnectTokenMaximumBytes)
             || !ReadBytes(payload, ref offset, 32)
             || !ReadBytes(payload, ref offset, 32)
             || !ReadString(payload, ref offset, MessageLimits.GameHostBytes)
-            || !Skip(payload, ref offset, 2))
+            || !Skip(payload, ref offset, 2)
+        )
         {
             return false;
         }
@@ -95,9 +99,11 @@ internal static class MessageWireBounds
         }
 
         var offset = 0;
-        if (!ReadString(payload, ref offset, MessageLimits.LoginUsernameBytes)
+        if (
+            !ReadString(payload, ref offset, MessageLimits.LoginUsernameBytes)
             || !ReadString(payload, ref offset, MessageLimits.LoginPasswordBytes)
-            || !Skip(payload, ref offset, 16))
+            || !Skip(payload, ref offset, 16)
+        )
         {
             return false;
         }
@@ -113,8 +119,10 @@ internal static class MessageWireBounds
         }
 
         var offset = 0;
-        if (!ReadString(payload, ref offset, MessageLimits.LoginUsernameBytes)
-            || !ReadString(payload, ref offset, MessageLimits.LoginPasswordBytes))
+        if (
+            !ReadString(payload, ref offset, MessageLimits.LoginUsernameBytes)
+            || !ReadString(payload, ref offset, MessageLimits.LoginPasswordBytes)
+        )
         {
             return false;
         }
@@ -167,8 +175,7 @@ internal static class MessageWireBounds
     private static bool ValidateDeleteAccount(ReadOnlySpan<byte> payload)
     {
         var offset = 0;
-        return ReadString(payload, ref offset, MessageLimits.LoginPasswordBytes)
-            && offset == payload.Length;
+        return ReadString(payload, ref offset, MessageLimits.LoginPasswordBytes) && offset == payload.Length;
     }
 
     private static bool ValidateDeleteAccountWithToken(ReadOnlySpan<byte> payload)
@@ -197,7 +204,7 @@ internal static class MessageWireBounds
             return false;
         }
 
-        ushort length = BinaryPrimitives.ReadUInt16LittleEndian(payload[offset..]);
+        var length = BinaryPrimitives.ReadUInt16LittleEndian(payload[offset..]);
         offset += 2;
         return length <= maxBytes && Skip(payload, ref offset, length);
     }
@@ -209,7 +216,7 @@ internal static class MessageWireBounds
             return false;
         }
 
-        uint length = BinaryPrimitives.ReadUInt32LittleEndian(payload[offset..]);
+        var length = BinaryPrimitives.ReadUInt32LittleEndian(payload[offset..]);
         offset += 4;
         return length <= maxBytes && Skip(payload, ref offset, (int)length);
     }

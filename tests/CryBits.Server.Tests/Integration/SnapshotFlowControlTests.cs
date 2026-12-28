@@ -1,9 +1,8 @@
-using CryBits.Core.Ids;
+using System.Buffers;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Server.Tests.Replication;
 using Microsoft.Extensions.Logging;
-using System.Buffers;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -21,20 +20,17 @@ public sealed class SnapshotFlowControlTests
     {
         using var harness = new RuntimeHarness(
             radiusChunks: 2,
-            flowPolicy: new SnapshotClientFlowPolicy
-            {
-                SlowClientBacklogSnapshots = 1,
-                SlowClientIntervalTicks = 2,
-            });
+            flowPolicy: new SnapshotClientFlowPolicy { SlowClientBacklogSnapshots = 1, SlowClientIntervalTicks = 2 }
+        );
 
         _ = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync();
+        var session = await harness.JoinAsync();
 
         // The first snapshot is unacknowledged, so the next build sees one snapshot of backlog.
         harness.Tick();
         harness.Tick();
 
-        Assert.True(harness.Interest.TryGetObserver(session.Id, out ObserverInterest observer));
+        Assert.True(harness.Interest.TryGetObserver(session.Id, out var observer));
         Assert.True(observer.IsSlowClient);
         Assert.Equal(1, observer.Policy.RadiusChunks);
     }
@@ -44,25 +40,23 @@ public sealed class SnapshotFlowControlTests
     {
         using var harness = new RuntimeHarness(radiusChunks: 2, budget: TinyBudget);
         _ = harness.SpawnPlayer();
-        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
-        EntityKey npcKey = harness.Zone.World.Entities.Key(npc);
-        JoinedSession session = await harness.JoinAsync();
+        var npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        var npcKey = harness.Zone.World.Entities.Key(npc);
+        var session = await harness.JoinAsync();
 
         harness.Tick();
 
-        SnapshotReadResult first = DecodeLast(session);
+        var first = DecodeLast(session);
         Assert.DoesNotContain(first.Spawns, spawn => spawn.Key == npcKey);
-        Assert.True(harness.Interest.TryGetObserver(session.Id, out ObserverInterest observer));
+        Assert.True(harness.Interest.TryGetObserver(session.Id, out var observer));
         Assert.Contains(observer.PendingSpawns.ToArray(), handle => handle == npc);
 
         // A budget that fits both entities: the spawn that was deferred is retried, not lost.
-        harness.Interest.SetPolicy(
-            session.Id,
-            new InterestPolicy(2, budget: DefaultBudget));
+        harness.Interest.SetPolicy(session.Id, new InterestPolicy(2, budget: DefaultBudget));
 
         harness.Tick();
 
-        SnapshotReadResult second = DecodeLast(session);
+        var second = DecodeLast(session);
         Assert.Contains(second.Spawns, spawn => spawn.Key == npcKey);
     }
 
@@ -72,12 +66,12 @@ public sealed class SnapshotFlowControlTests
         using var harness = new RuntimeHarness(radiusChunks: 2, budget: TinyBudget);
         _ = harness.SpawnPlayer();
         _ = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
-        JoinedSession session = await harness.JoinAsync();
+        var session = await harness.JoinAsync();
 
         harness.Tick();
 
-        Assert.True(harness.Interest.TryGetObserver(session.Id, out ObserverInterest observer));
-        SnapshotReadResult decoded = DecodeLast(session);
+        Assert.True(harness.Interest.TryGetObserver(session.Id, out var observer));
+        var decoded = DecodeLast(session);
 
         Assert.Contains(decoded.Spawns, spawn => spawn.Id == observer.LocalPlayer);
         Assert.Equal(1, harness.Metrics.SnapshotsDeferredCount);
@@ -94,15 +88,16 @@ public sealed class SnapshotFlowControlTests
                 SlowClientIntervalTicks = 1,
                 MinimumRadiusChunks = 1,
                 SlowClientRecoveryBuilds = 3,
-            });
+            }
+        );
 
         _ = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync();
+        var session = await harness.JoinAsync();
 
         harness.Tick();
         harness.Tick();
 
-        Assert.True(harness.Interest.TryGetObserver(session.Id, out ObserverInterest observer));
+        Assert.True(harness.Interest.TryGetObserver(session.Id, out var observer));
         Assert.True(observer.IsSlowClient);
         Assert.Equal(1, observer.Policy.RadiusChunks);
 
@@ -131,16 +126,17 @@ public sealed class SnapshotFlowControlTests
                 SlowClientIntervalTicks = 2,
                 MinimumRadiusChunks = 1,
                 SlowClientRecoveryBuilds = 2,
-            });
+            }
+        );
 
         _ = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync();
+        var session = await harness.JoinAsync();
 
         // Two unacknowledged snapshots put the backlog over the threshold and reduce the radius.
         harness.Tick();
         harness.Tick();
 
-        Assert.True(harness.Interest.TryGetObserver(session.Id, out ObserverInterest observer));
+        Assert.True(harness.Interest.TryGetObserver(session.Id, out var observer));
         Assert.True(observer.IsSlowClient);
         Assert.Equal(1, observer.Policy.RadiusChunks);
 
@@ -159,7 +155,8 @@ public sealed class SnapshotFlowControlTests
 
         Assert.True(
             harness.Metrics.SnapshotsCoalescedCount > coalescedBefore,
-            "the window did not exercise a coalesced attempt, so this test proves nothing about skips.");
+            "the window did not exercise a coalesced attempt, so this test proves nothing about skips."
+        );
         Assert.False(observer.IsSlowClient);
         Assert.Equal(2, observer.Policy.RadiusChunks);
     }
@@ -182,8 +179,7 @@ public sealed class SnapshotFlowControlTests
 
         string[] advisories =
         [
-            .. loggerFactory.Messages.Where(
-                message => message.Contains("fresh session", StringComparison.Ordinal)),
+            .. loggerFactory.Messages.Where(message => message.Contains("fresh session", StringComparison.Ordinal)),
         ];
 
         // The condition is permanent, so an unmetered log would emit at the tick rate for the whole session.
@@ -196,19 +192,18 @@ public sealed class SnapshotFlowControlTests
 
         public ILogger CreateLogger(string categoryName) => new RecordingLogger(this);
 
-        public void AddProvider(ILoggerProvider provider)
-        {
-        }
+        public void AddProvider(ILoggerProvider provider) { }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
 
         private sealed class RecordingLogger : ILogger
         {
             private readonly RecordingLoggerFactory _owner;
 
-            public RecordingLogger(RecordingLoggerFactory owner) => _owner = owner;
+            public RecordingLogger(RecordingLoggerFactory owner)
+            {
+                _owner = owner;
+            }
 
             public IDisposable? BeginScope<TState>(TState state)
                 where TState : notnull => null;
@@ -220,7 +215,8 @@ public sealed class SnapshotFlowControlTests
                 EventId eventId,
                 TState state,
                 Exception? exception,
-                Func<TState, Exception?, string> formatter)
+                Func<TState, Exception?, string> formatter
+            )
             {
                 if (logLevel < LogLevel.Warning)
                 {
@@ -237,14 +233,14 @@ public sealed class SnapshotFlowControlTests
 
     private static void AcknowledgeLast(JoinedSession session)
     {
-        SnapshotReadResult last = SnapshotCodec.Read(new ReadOnlySequence<byte>(session.Snapshots[^1]));
+        var last = SnapshotCodec.Read(new ReadOnlySequence<byte>(session.Snapshots[^1]));
 
         Assert.True(session.Actor.Observer.AcknowledgeSnapshot(last.Header.SnapshotSequence));
     }
 
     private static void TryAcknowledgeNewest(JoinedSession session)
     {
-        SnapshotReadResult last = SnapshotCodec.Read(new ReadOnlySequence<byte>(session.Snapshots[^1]));
+        var last = SnapshotCodec.Read(new ReadOnlySequence<byte>(session.Snapshots[^1]));
 
         // A coalesced build produces no snapshot, so the newest payload may already be acknowledged; that is
         // not a failure, it is the point of the coalescing.

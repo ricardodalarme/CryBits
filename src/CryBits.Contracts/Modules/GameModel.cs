@@ -9,7 +9,11 @@ namespace CryBits.Contracts.Modules;
 /// <summary>Everything a game is made of. Immutable once built.</summary>
 public sealed class GameModel
 {
-    private readonly ImmutableArray<(string Name, ushort Number, Action<IComponentVisitor, string, ushort> Visit)> _visitors;
+    private readonly ImmutableArray<(
+        string Name,
+        ushort Number,
+        Action<IComponentVisitor, string, ushort> Visit
+    )> _visitors;
     private readonly Dictionary<Type, object> _parts = [];
     private readonly Dictionary<Type, Action<DefinitionLoad, string>> _loaders;
     private readonly List<string> _warnings = [];
@@ -25,7 +29,8 @@ public sealed class GameModel
         ContentVocabulary effects,
         ImmutableArray<ushort> saved,
         ImmutableArray<ushort> owned,
-        ImmutableArray<ushort> shown)
+        ImmutableArray<ushort> shown
+    )
     {
         _commandVisitors = Visitors(commands, contracts);
         _eventVisitors = Visitors(events, contracts);
@@ -43,8 +48,14 @@ public sealed class GameModel
         Contract =
         [
             .. Describe(
-                SavedComponents, OwnerComponents, PublicComponents,
-                ("component", components), ("command", commands), ("event", events), ("definition", definitions)),
+                SavedComponents,
+                OwnerComponents,
+                PublicComponents,
+                ("component", components),
+                ("command", commands),
+                ("event", events),
+                ("definition", definitions)
+            ),
             .. effects.Added(),
         ];
         ContractHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', Contract))));
@@ -71,12 +82,13 @@ public sealed class GameModel
 
     private static ImmutableArray<(string, ushort, Action<IContractVisitor, string, ushort>)> Visitors(
         (string Name, Type Type, ushort Number)[] entries,
-        Dictionary<Type, Action<IContractVisitor, string, ushort>> contracts) =>
-        [.. entries.OrderBy(e => e.Number).Select(e => (e.Name, e.Number, contracts[e.Type]))];
+        Dictionary<Type, Action<IContractVisitor, string, ushort>> contracts
+    ) => [.. entries.OrderBy(e => e.Number).Select(e => (e.Name, e.Number, contracts[e.Type]))];
 
     private static void Visit(
         ImmutableArray<(string Name, ushort Number, Action<IContractVisitor, string, ushort> Visit)> visitors,
-        IContractVisitor visitor)
+        IContractVisitor visitor
+    )
     {
         ArgumentNullException.ThrowIfNull(visitor);
         foreach (var (name, number, visit) in visitors)
@@ -146,9 +158,10 @@ public sealed class GameModel
 
     /// <summary>A frozen server or client part.</summary>
     public TPart Part<TPart>()
-        where TPart : class => _parts.TryGetValue(typeof(TPart), out var part)
-        ? (TPart)part
-        : throw new ModuleException($"This game has no {typeof(TPart).Name}: no module of that side was added.");
+        where TPart : class =>
+        _parts.TryGetValue(typeof(TPart), out var part)
+            ? (TPart)part
+            : throw new ModuleException($"This game has no {typeof(TPart).Name}: no module of that side was added.");
 
     /// <summary>The part of one side, or <see langword="null"/> when no module of that side was added.</summary>
     public TPart? FindPart<TPart>()
@@ -160,7 +173,8 @@ public sealed class GameModel
         ImmutableArray<ushort> saved,
         ImmutableArray<ushort> owned,
         ImmutableArray<ushort> shown,
-        params (string Kind, (string Name, Type Type, ushort Number)[] Entries)[] tables)
+        params (string Kind, (string Name, Type Type, ushort Number)[] Entries)[] tables
+    )
     {
         var lines = ImmutableArray.CreateBuilder<string>();
         var text = new StringBuilder();
@@ -175,7 +189,8 @@ public sealed class GameModel
                 {
                     throw new ModuleException(
                         $"{kind} '{name}': field {field} is not an exact number. The server and the client must "
-                        + "compute the same result on every machine, so use int or long (fixed point) instead.");
+                            + "compute the same result on every machine, so use int or long (fixed point) instead."
+                    );
                 }
 
                 if (kind == "component")

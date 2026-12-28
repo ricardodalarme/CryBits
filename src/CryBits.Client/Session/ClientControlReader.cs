@@ -1,3 +1,4 @@
+using System.Buffers;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
@@ -12,8 +13,6 @@ using CryBits.Gameplay.Shared.Chat;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using CryBits.Rendering.Views;
-using System.Buffers;
 
 namespace CryBits.Client.Session;
 
@@ -21,23 +20,20 @@ namespace CryBits.Client.Session;
 public sealed class ClientControlReader
 {
     private readonly ClientRuntime _runtime;
-    private readonly ClientUiLocalPlayer _localPlayer;
     private readonly ActiveContent _activeContent;
     private readonly ClientModuleHost _modules;
     private readonly ClientFrameDecoder _decoder;
     private readonly ClientReplication _replication;
-    private long _eventCount;
 
     internal ClientControlReader(
         ClientRuntime runtime,
-        ClientUiLocalPlayer localPlayer,
         ActiveContent activeContent,
         ClientModuleHost modules,
         ClientFrameDecoder decoder,
-        ClientReplication replication)
+        ClientReplication replication
+    )
     {
         _runtime = runtime;
-        _localPlayer = localPlayer;
         _activeContent = activeContent;
         _modules = modules;
         _decoder = decoder;
@@ -45,7 +41,7 @@ public sealed class ClientControlReader
     }
 
     /// <summary>The number of control events published.</summary>
-    public long EventCount => _eventCount;
+    public long EventCount { get; private set; }
 
     /// <summary>
     /// The last error the server reported in the live session, such as why it is about to close it. It is
@@ -58,33 +54,32 @@ public sealed class ClientControlReader
         switch (frame.MessageId)
         {
             case MessageIds.KeyframeResponse:
+            {
+                var keyframe = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(frame.Payload));
+
+                if (keyframe.Success && keyframe.Response.Payload.Length > 0)
                 {
-                    KeyframeResponseReadResult keyframe =
-                        KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(frame.Payload));
-
-                    if (keyframe.Success && keyframe.Response.Payload.Length > 0)
-                    {
-                        _replication.ApplySnapshot(keyframe.Response.Payload, keyframeResponse: true);
-                    }
-                    else
-                    {
-                        _decoder.Fail();
-                    }
-
-                    break;
+                    _replication.ApplySnapshot(keyframe.Response.Payload, keyframeResponse: true);
+                }
+                else
+                {
+                    _decoder.Fail();
                 }
 
+                break;
+            }
+
             case MessageIds.ServerNotice:
-                if (_decoder.TryRead<ServerNotice>(frame, out ServerNotice notice))
+                if (_decoder.TryRead(frame, out ServerNotice notice))
                 {
                     _runtime.Publish(ClientEvent.Chat(0, EntityKey.Empty, ChatChannel.System, notice.Message));
-                    _eventCount++;
+                    EventCount++;
                 }
 
                 break;
 
             case MessageIds.MapExplored:
-                if (_decoder.TryRead<MapExplored>(frame, out MapExplored explored))
+                if (_decoder.TryRead(frame, out MapExplored explored))
                 {
                     _runtime.Publish(ClientEvent.Explored(new MapId(explored.Map), explored.Chunks));
                 }
@@ -92,38 +87,38 @@ public sealed class ClientControlReader
                 break;
 
             case MessageIds.MapMarks:
-                if (_decoder.TryRead<MapMarks>(frame, out MapMarks marks))
+                if (_decoder.TryRead(frame, out MapMarks marks))
                 {
-                    _runtime.Publish(ClientEvent.MapMarked(
-                        marks.Tick,
-                        new MapId(marks.Map),
-                        marks.Marks.IsDefault ? [] : marks.Marks));
-                    _eventCount++;
+                    _runtime.Publish(
+                        ClientEvent.MapMarked(
+                            marks.Tick,
+                            new MapId(marks.Map),
+                            marks.Marks.IsDefault ? [] : marks.Marks
+                        )
+                    );
+                    EventCount++;
                 }
 
                 break;
 
             case MessageIds.AdminCommandResult:
-                if (_decoder.TryRead<AdminCommandResult>(frame, out AdminCommandResult adminResult))
+                if (_decoder.TryRead(frame, out AdminCommandResult adminResult))
                 {
                     var adminText = string.IsNullOrEmpty(adminResult.Message)
-                        ? (adminResult.ErrorCode == 0
-                            ? "Administrative command accepted."
-                            : "Administrative command failed with code " + adminResult.ErrorCode + ".")
+                        ? (
+                            adminResult.ErrorCode == 0
+                                ? "Administrative command accepted."
+                                : "Administrative command failed with code " + adminResult.ErrorCode + "."
+                        )
                         : adminResult.Message;
-                    _runtime.Publish(
-                        ClientEvent.Chat(
-                            0,
-                            EntityKey.Empty,
-                            ChatChannel.System,
-                            adminText));
-                    _eventCount++;
+                    _runtime.Publish(ClientEvent.Chat(0, EntityKey.Empty, ChatChannel.System, adminText));
+                    EventCount++;
                 }
 
                 break;
 
             case MessageIds.AdminReportsPage:
-                if (_decoder.TryRead<AdminReportsPage>(frame, out AdminReportsPage reportsPage))
+                if (_decoder.TryRead(frame, out AdminReportsPage reportsPage))
                 {
                     if (reportsPage.Reports.Length == 0)
                     {
@@ -132,28 +127,32 @@ public sealed class ClientControlReader
                                 0,
                                 EntityKey.Empty,
                                 ChatChannel.System,
-                                $"Reports page {reportsPage.Page} has no reports ({reportsPage.Total} total)."));
+                                $"Reports page {reportsPage.Page} has no reports ({reportsPage.Total} total)."
+                            )
+                        );
                     }
                     else
                     {
-                        foreach (ReportEntry report in reportsPage.Reports)
+                        foreach (var report in reportsPage.Reports)
                         {
                             _runtime.Publish(
                                 ClientEvent.Chat(
                                     0,
                                     EntityKey.Empty,
                                     ChatChannel.System,
-                                    $"#{report.Number} {report.Target}: {report.Reason}"));
+                                    $"#{report.Number} {report.Target}: {report.Reason}"
+                                )
+                            );
                         }
                     }
 
-                    _eventCount++;
+                    EventCount++;
                 }
 
                 break;
 
             case MessageIds.ProtocolError:
-                if (_decoder.TryRead<ProtocolError>(frame, out ProtocolError error))
+                if (_decoder.TryRead(frame, out ProtocolError error))
                 {
                     ServerError = (ProtocolErrorCode)error.Code;
                     _runtime.Publish(
@@ -161,14 +160,16 @@ public sealed class ClientControlReader
                             0,
                             EntityKey.Empty,
                             ChatChannel.System,
-                            "The server reported protocol error " + error.Code + "."));
-                    _eventCount++;
+                            "The server reported protocol error " + error.Code + "."
+                        )
+                    );
+                    EventCount++;
                 }
 
                 break;
 
             case MessageIds.ModuleEvent:
-                if (_decoder.TryRead<ModuleEvent>(frame, out ModuleEvent module))
+                if (_decoder.TryRead(frame, out ModuleEvent module))
                 {
                     if (module.Audience is not (ModuleEventAudience.Zone or ModuleEventAudience.Player))
                     {
@@ -176,13 +177,16 @@ public sealed class ClientControlReader
                         break;
                     }
 
-                    if (_modules.Events.TryDecode(module.Contract, module.Payload.Span, null, out object? decoded)
-                        && decoded is not null)
+                    if (
+                        _modules.Events.TryDecode(module.Contract, module.Payload.Span, null, out var decoded)
+                        && decoded is not null
+                    )
                     {
                         var sink = new ModuleEventSink(
                             this,
                             module.Tick,
-                            module.Audience == ModuleEventAudience.Player ? KeyFor(module.Target) : EntityKey.Empty);
+                            module.Audience == ModuleEventAudience.Player ? KeyFor(module.Target) : EntityKey.Empty
+                        );
                         // Prediction has to drop what was refused, before any screen hears of it.
                         if (decoded is CommandRejectedEvent rejected)
                         {
@@ -207,7 +211,7 @@ public sealed class ClientControlReader
                             _runtime.Publish(new SoundRaised { ServerTick = module.Tick, Sound = sound });
                         }
 
-                        _eventCount++;
+                        EventCount++;
                     }
                     else
                     {
@@ -229,8 +233,7 @@ public sealed class ClientControlReader
         public void Publish(ClientEvent raised) => reader._runtime.Publish(raised);
 
         public void Log(string message) =>
-            reader._runtime.Publish(
-                ClientEvent.Chat(tick, subject, ChatChannel.System, message));
+            reader._runtime.Publish(ClientEvent.Chat(tick, subject, ChatChannel.System, message));
 
         public string Text(LocalizationKey key) =>
             reader._activeContent.Snapshot?.Localization.Get(key) is { Length: > 0 } text ? text : key.Value;
@@ -243,9 +246,7 @@ public sealed class ClientControlReader
     }
 
     private EntityKey KeyFor(uint wireAlias) =>
-        _runtime.Synchronizer.World.TryGet(new WireEntityId(wireAlias), out ReplicaEntity? entity)
-            ? entity.Key
-            : EntityKey.Empty;
+        _runtime.Synchronizer.World.TryGet(new WireEntityId(wireAlias), out var entity) ? entity.Key : EntityKey.Empty;
 
     internal void ForgetError() => ServerError = null;
 }

@@ -1,6 +1,6 @@
-using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.ComponentModel;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Definitions;
 
@@ -8,9 +8,11 @@ namespace CryBits.Content.Definitions;
 /// One gesture a player can make, such as waving or sitting down: typed as <c>/wave</c> or picked from the
 /// list. It is only for show and never changes the game. A game without any has no gesture list.
 /// </summary>
-[FormType(TextKey = "emote",
+[FormType(
+    TextKey = "emote",
     NameHelp = "The name players read in the gesture list.",
-    DescriptionHelp = "A short note for the makers.")]
+    DescriptionHelp = "A short note for the makers."
+)]
 [Definition("emote", List = "emotes", Title = "Gestures")]
 public sealed record EmoteDefinition : Definition<EmoteDefinition>, IValidatedDefinition
 {
@@ -22,7 +24,9 @@ public sealed record EmoteDefinition : Definition<EmoteDefinition>, IValidatedDe
     public string Command { get; init; } = string.Empty;
 
     /// <summary>The animation of the character's picture, or empty for none.</summary>
-    [Description("The animation of the character's picture to play, such as sit. Empty for none. A character whose picture has no sit animation is drawn lower instead.")]
+    [Description(
+        "The animation of the character's picture to play, such as sit. Empty for none. A character whose picture has no sit animation is drawn lower instead."
+    )]
     public string Animation { get; init; } = string.Empty;
 
     /// <summary>What appears and sounds over the character.</summary>

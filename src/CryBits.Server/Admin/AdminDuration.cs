@@ -24,10 +24,12 @@ internal static class AdminDuration
         }
 
         var unit = token[^1];
-        if (unit is not ('m' or 'h' or 'd')
+        if (
+            unit is not ('m' or 'h' or 'd')
             || !long.TryParse(token[..^1], NumberStyles.None, CultureInfo.InvariantCulture, out var amount)
             || amount <= 0
-            || amount > 1_000_000)
+            || amount > 1_000_000
+        )
         {
             return false;
         }

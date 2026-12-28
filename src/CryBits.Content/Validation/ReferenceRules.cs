@@ -96,10 +96,14 @@ internal static class ReferenceRules
 
     private static bool CheckReference(ValidationContext context, ContentSite site, string source)
     {
-        void Missing(string code, string what, Guid id) => context.Error(
-            code,
-            FormattableString.Invariant($"The field '{site.Field}' refers to the {what} '{id:D}', which does not exist."),
-            source);
+        void Missing(string code, string what, Guid id) =>
+            context.Error(
+                code,
+                FormattableString.Invariant(
+                    $"The field '{site.Field}' refers to the {what} '{id:D}', which does not exist."
+                ),
+                source
+            );
 
         switch (site.Value)
         {
@@ -135,19 +139,22 @@ internal static class ReferenceRules
         return false;
     }
 
-    private static string CodeFor(Type target, string field) => target switch
-    {
-        _ when target == typeof(ItemDefinition) && field.StartsWith("startingItems", StringComparison.Ordinal)
-            => ValidationCodes.MissingStartItem,
-        _ when target == typeof(ItemDefinition) || target == typeof(LootTableDefinition) => ValidationCodes.MissingItem,
-        _ when target == typeof(ClassDefinition) => ValidationCodes.MissingClass,
-        _ when target == typeof(NpcDefinition) => ValidationCodes.MissingNpc,
-        _ when target == typeof(ShopDefinition) => ValidationCodes.MissingShop,
-        _ when target == typeof(DialogueDefinition) => ValidationCodes.MissingDialogue,
-        _ when target == typeof(QuestDefinition) => ValidationCodes.MissingQuest,
-        _ when target == typeof(SpellDefinition) || target == typeof(SummonDefinition) => ValidationCodes.InvalidEffect,
-        _ => ValidationCodes.InvalidDefinition,
-    };
+    private static string CodeFor(Type target, string field) =>
+        target switch
+        {
+            _ when target == typeof(ItemDefinition) && field.StartsWith("startingItems", StringComparison.Ordinal) =>
+                ValidationCodes.MissingStartItem,
+            _ when target == typeof(ItemDefinition) || target == typeof(LootTableDefinition) =>
+                ValidationCodes.MissingItem,
+            _ when target == typeof(ClassDefinition) => ValidationCodes.MissingClass,
+            _ when target == typeof(NpcDefinition) => ValidationCodes.MissingNpc,
+            _ when target == typeof(ShopDefinition) => ValidationCodes.MissingShop,
+            _ when target == typeof(DialogueDefinition) => ValidationCodes.MissingDialogue,
+            _ when target == typeof(QuestDefinition) => ValidationCodes.MissingQuest,
+            _ when target == typeof(SpellDefinition) || target == typeof(SummonDefinition) =>
+                ValidationCodes.InvalidEffect,
+            _ => ValidationCodes.InvalidDefinition,
+        };
 
     private static void ValidateCutscene(ValidationContext context, CutsceneDefinition definition)
     {
@@ -175,7 +182,10 @@ internal static class ReferenceRules
                 Fail(at + FormattableString.Invariant($"starts and ends within {CutsceneDefinition.MaxTicks} ticks."));
             }
 
-            if (step is CameraStep { Focus: CameraFocus.Npc } camera && !context.Definitions.Npcs.TryGet(camera.Npc, out _))
+            if (
+                step is CameraStep { Focus: CameraFocus.Npc } camera
+                && !context.Definitions.Npcs.TryGet(camera.Npc, out _)
+            )
             {
                 Fail(at + "looks at an NPC that does not exist.");
             }
@@ -187,8 +197,12 @@ internal static class ReferenceRules
 
             if (step is ZoomStep { Percent: < ZoomStep.MinPercent or > ZoomStep.MaxPercent })
             {
-                Fail(at + FormattableString.Invariant(
-                    $"zooms between {ZoomStep.MinPercent} and {ZoomStep.MaxPercent} percent."));
+                Fail(
+                    at
+                        + FormattableString.Invariant(
+                            $"zooms between {ZoomStep.MinPercent} and {ZoomStep.MaxPercent} percent."
+                        )
+                );
             }
 
             if (step is ShakeStep { Pixels: < 1 or > ShakeStep.MaxPixels })
@@ -208,9 +222,13 @@ internal static class ReferenceRules
                 CameraStep { Focus: CameraFocus.Actor } looking => looking.Actor,
                 _ => null,
             };
-            if (step is AppearStep { Actor: null or "" }
-                || (actor is not null && !definition.Steps.OfType<AppearStep>()
-                    .Any(one => one.Actor == actor && one.At <= step.At)))
+            if (
+                step is AppearStep { Actor: null or "" }
+                || (
+                    actor is not null
+                    && !definition.Steps.OfType<AppearStep>().Any(one => one.Actor == actor && one.At <= step.At)
+                )
+            )
             {
                 Fail(at + "names an actor that has not appeared by then. Give an 'appear' step first.");
             }
@@ -220,8 +238,12 @@ internal static class ReferenceRules
                 Fail(at + "needs the name of an animation.");
             }
 
-            if (step is PictureStep { Picture.IsEmpty: true } or MusicStep { Music.IsEmpty: true }
-                or SoundStep { Sound.IsEmpty: true })
+            if (
+                step
+                is PictureStep { Picture.IsEmpty: true }
+                    or MusicStep { Music.IsEmpty: true }
+                    or SoundStep { Sound.IsEmpty: true }
+            )
             {
                 Fail(at + "needs a file from the game's assets.");
             }
@@ -231,7 +253,7 @@ internal static class ReferenceRules
                 PictureStep picture => (picture.Picture, AssetKind.Texture),
                 MusicStep music => (music.Music, AssetKind.Music),
                 SoundStep sound => (sound.Sound, AssetKind.Sound),
-                _ => (default(AssetId), default(AssetKind)),
+                _ => (default, default),
             };
             if (!file.IsEmpty && context.Assets.TryGet(file, out var asset) && asset.Kind != kind)
             {
@@ -254,7 +276,8 @@ internal static class ReferenceRules
     {
         var source = Source("weather", definition.Id);
 
-        if (definition.Particles is < 0 or > WeatherDefinition.MaxParticles
+        if (
+            definition.Particles is < 0 or > WeatherDefinition.MaxParticles
             || definition.Width is < 1 or > 16
             || definition.Length is < 1 or > 32
             || definition.FallSpeed is < -1000 or > 1000
@@ -262,12 +285,14 @@ internal static class ReferenceRules
             || definition.Sway is < 0 or > 64
             || definition.Darkness is < 0 or > 100
             || definition.FogOpacity is < 0 or > 100
-            || definition.LightningPerMinute is < 0 or > 30)
+            || definition.LightningPerMinute is < 0 or > 30
+        )
         {
             context.Error(
                 ValidationCodes.InvalidDefinition,
                 "A weather value is out of range; the editor shows the allowed range of each field.",
-                source);
+                source
+            );
         }
     }
 
@@ -278,20 +303,24 @@ internal static class ReferenceRules
         {
             var source = Source("chat channel", definition.Id);
             var command = definition.Command;
-            if (command.Length is 0 or > ChatChannelDefinition.MaxCommandLength
-                || !command.All(static c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c)))
+            if (
+                command.Length is 0 or > ChatChannelDefinition.MaxCommandLength
+                || !command.All(static c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c))
+            )
             {
                 context.Error(
                     ValidationCodes.InvalidDefinition,
                     "Give the channel a command of 1 to 16 lower case letters or digits, such as g.",
-                    source);
+                    source
+                );
             }
             else if (!taken.Add(command))
             {
                 context.Error(
                     ValidationCodes.InvalidDefinition,
                     $"The command /{command} is already used; give every channel its own. w, r and help are the engine's.",
-                    source);
+                    source
+                );
             }
         }
     }
@@ -301,19 +330,29 @@ internal static class ReferenceRules
         var source = Source("visual effect", definition.Id);
         void Fail(string message) => context.Error(ValidationCodes.InvalidDefinition, message, source);
 
-        if (definition.Particles.IsDefaultOrEmpty && definition.Pictures.IsDefaultOrEmpty && definition.Sound is null
-            && definition.LightRadius == 0 && definition.ShakePixels == 0 && definition.FlashOpacity == 0)
+        if (
+            definition.Particles.IsDefaultOrEmpty
+            && definition.Pictures.IsDefaultOrEmpty
+            && definition.Sound is null
+            && definition.LightRadius == 0
+            && definition.ShakePixels == 0
+            && definition.FlashOpacity == 0
+        )
         {
             context.Warning(
                 ValidationCodes.InvalidDefinition,
                 "This effect shows and plays nothing. Add a picture, particles, a light or a sound.",
-                source);
+                source
+            );
         }
 
         if (definition.Particles.Length > VisualEffectDefinition.MaxParticleGroups)
         {
-            Fail(FormattableString.Invariant(
-                $"An effect holds at most {VisualEffectDefinition.MaxParticleGroups} groups of particles. Remove some."));
+            Fail(
+                FormattableString.Invariant(
+                    $"An effect holds at most {VisualEffectDefinition.MaxParticleGroups} groups of particles. Remove some."
+                )
+            );
         }
 
         if (definition.SoundDelayMs is < 0 or > VisualEffectParticles.MaxStartMs)
@@ -340,7 +379,12 @@ internal static class ReferenceRules
         Value(definition.FlashMs, 80, 1_000, "flash time");
         if (definition.FlashOpacity != 0)
         {
-            Value(definition.FlashOpacity, VisualEffectDefinition.MinFlashOpacity, VisualEffectDefinition.MaxFlashOpacity, "flash strength");
+            Value(
+                definition.FlashOpacity,
+                VisualEffectDefinition.MinFlashOpacity,
+                VisualEffectDefinition.MaxFlashOpacity,
+                "flash strength"
+            );
         }
 
         ValidatePictures(context, definition, source);
@@ -354,7 +398,9 @@ internal static class ReferenceRules
             {
                 if (value < minimum || value > maximum)
                 {
-                    Fail(FormattableString.Invariant($"{row}: '{field}' must be {minimum} to {maximum}, but is {value}."));
+                    Fail(
+                        FormattableString.Invariant($"{row}: '{field}' must be {minimum} to {maximum}, but is {value}.")
+                    );
                 }
             }
 
@@ -373,15 +419,19 @@ internal static class ReferenceRules
             Range(group.SizeEnd, 1, VisualEffectParticles.MaxSize, "Size at end");
 
             // The most that live at once: all of a burst, or those born within one lifetime of a stream.
-            alive += group.EmitMs <= 0 || group.EmitMs <= group.LifeMs
-                ? Math.Max(0, group.Count)
-                : ((long)Math.Max(0, group.Count) * Math.Max(0, group.LifeMs) / group.EmitMs) + 1;
+            alive +=
+                group.EmitMs <= 0 || group.EmitMs <= group.LifeMs
+                    ? Math.Max(0, group.Count)
+                    : ((long)Math.Max(0, group.Count) * Math.Max(0, group.LifeMs) / group.EmitMs) + 1;
         }
 
         if (alive > VisualEffectDefinition.MaxAliveParticles)
         {
-            Fail(FormattableString.Invariant(
-                $"The effect has {alive} particles alive at once; the most is {VisualEffectDefinition.MaxAliveParticles}. Lower 'How many' or 'Life'."));
+            Fail(
+                FormattableString.Invariant(
+                    $"The effect has {alive} particles alive at once; the most is {VisualEffectDefinition.MaxAliveParticles}. Lower 'How many' or 'Life'."
+                )
+            );
         }
     }
 
@@ -391,8 +441,11 @@ internal static class ReferenceRules
         {
             context.Error(
                 ValidationCodes.InvalidDefinition,
-                FormattableString.Invariant($"An effect holds at most {VisualEffectDefinition.MaxPictures} pictures. Remove some."),
-                source);
+                FormattableString.Invariant(
+                    $"An effect holds at most {VisualEffectDefinition.MaxPictures} pictures. Remove some."
+                ),
+                source
+            );
         }
 
         for (var index = 0; index < definition.Pictures.Length; index++)
@@ -406,19 +459,25 @@ internal static class ReferenceRules
                     context.Error(
                         ValidationCodes.InvalidDefinition,
                         FormattableString.Invariant($"{row}: '{field}' must be {minimum} to {maximum}."),
-                        source);
+                        source
+                    );
                 }
             }
 
-            const int far = VisualEffectParticles.MaxDistance;
+            const int Far = VisualEffectParticles.MaxDistance;
             Range(picture.Columns, 1, VisualEffectPicture.MaxGrid, "columns");
             Range(picture.Rows, 1, VisualEffectPicture.MaxGrid, "rows");
             Range(picture.FrameMs, VisualEffectPicture.MinFrameMs, VisualEffectPicture.MaxFrameMs, "frame time");
             Range(picture.StartMs, 0, VisualEffectParticles.MaxStartMs, "start");
             Range(picture.DurationMs, 0, VisualEffectPicture.MaxDurationMs, "duration");
-            Range(picture.OffsetX, -far, far, "right");
-            Range(picture.OffsetY, -far, far, "down");
-            Range(picture.ScalePercent, VisualEffectPicture.MinScalePercent, VisualEffectPicture.MaxScalePercent, "size");
+            Range(picture.OffsetX, -Far, Far, "right");
+            Range(picture.OffsetY, -Far, Far, "down");
+            Range(
+                picture.ScalePercent,
+                VisualEffectPicture.MinScalePercent,
+                VisualEffectPicture.MaxScalePercent,
+                "size"
+            );
         }
     }
 
@@ -430,7 +489,7 @@ internal static class ReferenceRules
             foreach (var definition in catalog.Definitions)
             {
                 var id = idProperty.GetValue(definition)!;
-                var value = (Guid)id.GetType().GetProperty(nameof(ContentId<ItemDefinition>.Value))!.GetValue(id)!;
+                var value = (Guid)id.GetType().GetProperty(nameof(ContentId<>.Value))!.GetValue(id)!;
                 var source = ValidationSources.Definition(ContentType.Of(catalog.DefinitionType).Name, value);
                 foreach (var problem in ModuleReferences.Problems(definition))
                 {
@@ -442,8 +501,10 @@ internal static class ReferenceRules
                     context.Error(
                         ValidationCodes.MissingModuleReference,
                         FormattableString.Invariant(
-                            $"The field '{missing.Field}' refers to {missing.Target.Name} {missing.Id:D}, which does not exist."),
-                        source);
+                            $"The field '{missing.Field}' refers to {missing.Target.Name} {missing.Id:D}, which does not exist."
+                        ),
+                        source
+                    );
                 }
             }
         }
@@ -465,7 +526,8 @@ internal static class ReferenceRules
                 context.Error(
                     ValidationCodes.InvalidEmote,
                     $"Two gestures use the command '/{definition.Command}'. Give each its own.",
-                    source);
+                    source
+                );
             }
         }
     }
@@ -493,8 +555,12 @@ internal static class ReferenceRules
         {
             if (node.Choices.Length > DialogueDefinition.MaxChoices)
             {
-                Fail(ValidationCodes.InvalidDialogue,
-                    FormattableString.Invariant($"Node '{node.Key}' has more than {DialogueDefinition.MaxChoices} choices."));
+                Fail(
+                    ValidationCodes.InvalidDialogue,
+                    FormattableString.Invariant(
+                        $"Node '{node.Key}' has more than {DialogueDefinition.MaxChoices} choices."
+                    )
+                );
             }
 
             if (node.When.MinLevel < 0)
@@ -502,8 +568,10 @@ internal static class ReferenceRules
                 context.Error(
                     ValidationCodes.InvalidLimit,
                     FormattableString.Invariant(
-                        $"The dialogue node '{node.Key}' minLevel must not be negative, but it is {node.When.MinLevel}."),
-                    source);
+                        $"The dialogue node '{node.Key}' minLevel must not be negative, but it is {node.When.MinLevel}."
+                    ),
+                    source
+                );
             }
 
             foreach (var choice in node.Choices)
@@ -513,25 +581,29 @@ internal static class ReferenceRules
                     context.Error(
                         ValidationCodes.InvalidLimit,
                         FormattableString.Invariant(
-                            $"A choice of node '{node.Key}' has a negative minLevel of {choice.When.MinLevel}."),
-                        source);
+                            $"A choice of node '{node.Key}' has a negative minLevel of {choice.When.MinLevel}."
+                        ),
+                        source
+                    );
                 }
 
                 if (choice.StartsQuest is not null && choice.FinishesQuest is not null)
                 {
                     Fail(
                         ValidationCodes.InvalidDialogue,
-                        $"A choice of node '{node.Key}' cannot both start and finish a quest.");
+                        $"A choice of node '{node.Key}' cannot both start and finish a quest."
+                    );
                 }
 
                 if (choice.Next is { } next && !keys.Contains(next))
                 {
-                    Fail(ValidationCodes.InvalidDialogue,
-                        $"A choice of node '{node.Key}' goes to '{next}', but no node has that key.");
+                    Fail(
+                        ValidationCodes.InvalidDialogue,
+                        $"A choice of node '{node.Key}' goes to '{next}', but no node has that key."
+                    );
                 }
             }
         }
-
     }
 
     private static void ValidateQuest(ValidationContext context, QuestDefinition definition)
@@ -546,27 +618,36 @@ internal static class ReferenceRules
 
         if (definition.Objectives.Length > QuestDefinition.MaxObjectives)
         {
-            Fail(ValidationCodes.InvalidQuest,
-                FormattableString.Invariant($"A quest can have at most {QuestDefinition.MaxObjectives} objectives."));
+            Fail(
+                ValidationCodes.InvalidQuest,
+                FormattableString.Invariant($"A quest can have at most {QuestDefinition.MaxObjectives} objectives.")
+            );
         }
 
         foreach (var objective in definition.Objectives)
         {
-            var kinds = (objective.Kill.HasValue ? 1 : 0)
+            var kinds =
+                (objective.Kill.HasValue ? 1 : 0)
                 + (objective.Item.HasValue ? 1 : 0)
                 + (objective.Talk.HasValue ? 1 : 0)
                 + (objective.Reach.HasValue ? 1 : 0)
                 + (string.IsNullOrEmpty(objective.Variable) ? 0 : 1);
             if (kinds != 1 || objective.Count <= 0)
             {
-                Fail(ValidationCodes.InvalidQuest,
-                    "An objective needs exactly one of 'kill', 'item', 'talk', 'reach' or 'variable', and a 'count' above zero.");
+                Fail(
+                    ValidationCodes.InvalidQuest,
+                    "An objective needs exactly one of 'kill', 'item', 'talk', 'reach' or 'variable', and a 'count' above zero."
+                );
             }
 
             if (objective.Talk is { } speaker)
             {
-                if (context.TryGetNpc(speaker, out var spoken)
-                    && spoken.Conversation is null && spoken.Dialogue is null && spoken.Shop is null)
+                if (
+                    context.TryGetNpc(speaker, out var spoken)
+                    && spoken.Conversation is null
+                    && spoken.Dialogue is null
+                    && spoken.Shop is null
+                )
                 {
                     Fail(ValidationCodes.InvalidQuest, "An NPC to talk to needs a dialogue, a line or a shop.");
                 }
@@ -581,30 +662,41 @@ internal static class ReferenceRules
 
                 // Only a number or switch of the player is read; anything else would never complete.
                 var declared = context.Definitions.Variables.Items.Where(one => one.Key == objective.Variable).ToList();
-                if (declared.Count > 0
+                if (
+                    declared.Count > 0
                     && !declared.Any(static one =>
-                        one.Scope == VariableScope.Character && one.Kind != VariableType.Text))
+                        one.Scope == VariableScope.Character && one.Kind != VariableType.Text
+                    )
+                )
                 {
-                    Fail(ValidationCodes.InvalidQuest,
+                    Fail(
+                        ValidationCodes.InvalidQuest,
                         FormattableString.Invariant(
-                            $"The goal variable '{objective.Variable}' must be a switch or number of the character."));
+                            $"The goal variable '{objective.Variable}' must be a switch or number of the character."
+                        )
+                    );
                 }
 
                 if (objective.Label.IsEmpty)
                 {
-                    Fail(ValidationCodes.InvalidQuest, "A variable goal needs goal text, or players cannot know what to do.");
+                    Fail(
+                        ValidationCodes.InvalidQuest,
+                        "A variable goal needs goal text, or players cannot know what to do."
+                    );
                 }
             }
-
         }
 
         foreach (var reward in definition.Rewards)
         {
             if (reward.Amount <= 0)
             {
-                Fail(ValidationCodes.InvalidQuest,
+                Fail(
+                    ValidationCodes.InvalidQuest,
                     FormattableString.Invariant(
-                        $"The reward '{reward.Item.Value:D}' needs an amount above zero, but it is {reward.Amount}."));
+                        $"The reward '{reward.Item.Value:D}' needs an amount above zero, but it is {reward.Amount}."
+                    )
+                );
             }
         }
 
@@ -633,8 +725,10 @@ internal static class ReferenceRules
                     context.Error(
                         ValidationCodes.InvalidQuest,
                         FormattableString.Invariant(
-                            $"The quest prerequisite chain of '{definition.Id.Value:D}' forms a cycle."),
-                        Source("quest", definition.Id));
+                            $"The quest prerequisite chain of '{definition.Id.Value:D}' forms a cycle."
+                        ),
+                        Source("quest", definition.Id)
+                    );
                     break;
                 }
 
@@ -662,7 +756,8 @@ internal static class ReferenceRules
             context.Error(
                 ValidationCodes.InvalidRules,
                 "The rare version of an NPC must be another NPC that exists.",
-                Source("npc", definition.Id));
+                Source("npc", definition.Id)
+            );
         }
     }
 
@@ -687,7 +782,8 @@ internal static class ReferenceRules
         ValidationContext context,
         LookLayer layer,
         string source,
-        string reference)
+        string reference
+    )
     {
         if (!context.Assets.TryGet(layer.Sheet, out var descriptor))
         {
@@ -695,15 +791,16 @@ internal static class ReferenceRules
         }
 
         // A held layer can be one picture, such as a sword or a hat.
-        if (descriptor?.Kind != CryBits.Content.Assets.AssetKind.SpriteSheet
-            && !(layer.HeldAt != CryBits.Content.Assets.AnchorPoint.None
-                && descriptor?.Kind == CryBits.Content.Assets.AssetKind.Texture))
+        if (
+            descriptor?.Kind != AssetKind.SpriteSheet
+            && !(layer.HeldAt != AnchorPoint.None && descriptor?.Kind == AssetKind.Texture)
+        )
         {
             context.Error(
                 ValidationCodes.InvalidLook,
-                FormattableString.Invariant(
-                    $"The {reference} asset '{layer.Sheet.Value:D}' must be a sprite sheet."),
-                source);
+                FormattableString.Invariant($"The {reference} asset '{layer.Sheet.Value:D}' must be a sprite sheet."),
+                source
+            );
         }
     }
 
@@ -746,23 +843,21 @@ internal static class ReferenceRules
         if (definition.Minimap.Picture is { } minimapPicture)
         {
             ValidateAsset(context, minimapPicture, source, "minimap picture");
-            if (context.Assets.TryGet(minimapPicture, out var minimapAsset)
-                && minimapAsset.Kind != CryBits.Content.Assets.AssetKind.Texture)
+            if (context.Assets.TryGet(minimapPicture, out var minimapAsset) && minimapAsset.Kind != AssetKind.Texture)
             {
                 context.Error(
                     ValidationCodes.InvalidDescriptor,
                     FormattableString.Invariant(
-                        $"The minimap picture asset '{minimapPicture.Value:D}' must be a texture."),
-                    source);
+                        $"The minimap picture asset '{minimapPicture.Value:D}' must be a texture."
+                    ),
+                    source
+                );
             }
         }
 
         if (definition.Environment.Weather is { } weather && !context.Definitions.Weathers.TryGet(weather, out _))
         {
-            context.Error(
-                ValidationCodes.InvalidDefinition,
-                "The map names a weather that does not exist.",
-                source);
+            context.Error(ValidationCodes.InvalidDefinition, "The map names a weather that does not exist.", source);
         }
 
         foreach (var placement in definition.Npcs)
@@ -774,8 +869,10 @@ internal static class ReferenceRules
                     context.Error(
                         ValidationCodes.MissingNpc,
                         FormattableString.Invariant(
-                            $"The NPC placement references the NPC '{other.Npc.Value:D}', which does not exist in the NPC catalog."),
-                        ValidationSources.NpcPlacement(definition.Id, placement.Position));
+                            $"The NPC placement references the NPC '{other.Npc.Value:D}', which does not exist in the NPC catalog."
+                        ),
+                        ValidationSources.NpcPlacement(definition.Id, placement.Position)
+                    );
                 }
             }
 
@@ -784,8 +881,10 @@ internal static class ReferenceRules
                 context.Error(
                     ValidationCodes.MissingNpc,
                     FormattableString.Invariant(
-                        $"The NPC placement references the NPC '{placement.Npc.Value:D}', which does not exist in the NPC catalog."),
-                    ValidationSources.NpcPlacement(definition.Id, placement.Position));
+                        $"The NPC placement references the NPC '{placement.Npc.Value:D}', which does not exist in the NPC catalog."
+                    ),
+                    ValidationSources.NpcPlacement(definition.Id, placement.Position)
+                );
             }
         }
 
@@ -794,8 +893,10 @@ internal static class ReferenceRules
             context.Error(
                 ValidationCodes.MissingMap,
                 FormattableString.Invariant(
-                    $"The respawn map '{respawn.Map.Value:D}' does not exist in the map catalog."),
-                ValidationSources.Map(definition.Id));
+                    $"The respawn map '{respawn.Map.Value:D}' does not exist in the map catalog."
+                ),
+                ValidationSources.Map(definition.Id)
+            );
         }
 
         foreach (var warp in definition.Warps)
@@ -805,8 +906,10 @@ internal static class ReferenceRules
                 context.Error(
                     ValidationCodes.MissingMap,
                     FormattableString.Invariant(
-                        $"The warp destination map '{warp.Target.Map.Value:D}' does not exist in the map catalog."),
-                    ValidationSources.Warp(definition.Id, warp.From));
+                        $"The warp destination map '{warp.Target.Map.Value:D}' does not exist in the map catalog."
+                    ),
+                    ValidationSources.Warp(definition.Id, warp.From)
+                );
             }
         }
     }
@@ -835,7 +938,8 @@ internal static class ReferenceRules
         ChunkCoord coord,
         TileLayer layer,
         string layerName,
-        int paletteLength)
+        int paletteLength
+    )
     {
         if (layer.IsEmpty)
         {
@@ -855,8 +959,10 @@ internal static class ReferenceRules
             context.Error(
                 ValidationCodes.InvalidPaletteIndex,
                 FormattableString.Invariant(
-                    $"The {layerName} layer asset index {index} is outside the {paletteLength}-entry map asset palette."),
-                source);
+                    $"The {layerName} layer asset index {index} is outside the {paletteLength}-entry map asset palette."
+                ),
+                source
+            );
         }
     }
 
@@ -867,11 +973,12 @@ internal static class ReferenceRules
             context.Error(
                 ValidationCodes.MissingAsset,
                 FormattableString.Invariant(
-                    $"The {reference} asset '{id.Value:D}' does not exist in the asset catalog."),
-                source);
+                    $"The {reference} asset '{id.Value:D}' does not exist in the asset catalog."
+                ),
+                source
+            );
         }
     }
 
-    private static string Source<T>(string kind, ContentId<T> id) =>
-        ValidationSources.Definition(kind, id.Value);
+    private static string Source<T>(string kind, ContentId<T> id) => ValidationSources.Definition(kind, id.Value);
 }

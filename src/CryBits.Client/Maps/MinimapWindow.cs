@@ -1,8 +1,6 @@
-using CryBits.Client.Screens;
 using CryBits.Client.Interface;
+using CryBits.Client.Screens;
 using CryBits.Client.Settings;
-using CryBits.Content.Maps;
-using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Map;
 using Gum.DataTypes;
@@ -44,7 +42,7 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
                 return false;
             }
 
-            MapId currentId = Context.World.CurrentMap;
+            var currentId = Context.World.CurrentMap;
             if (currentId.IsEmpty)
             {
                 return false;
@@ -53,7 +51,7 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
             var maps = Context.Content.Maps.Items;
             for (var i = 0; i < maps.Count; i++)
             {
-                MapDefinition definition = maps[i].Definition;
+                var definition = maps[i].Definition;
                 if (definition.Id == currentId)
                 {
                     return definition.Minimap.Enabled;
@@ -74,7 +72,7 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
     /// <param name="zoom">The requested zoom level.</param>
     public void SetZoom(int zoom)
     {
-        int clamped = Math.Clamp(zoom, ClientOptions.MinimumMinimapZoom, ClientOptions.MaximumMinimapZoom);
+        var clamped = Math.Clamp(zoom, ClientOptions.MinimumMinimapZoom, ClientOptions.MaximumMinimapZoom);
         if (clamped == Zoom)
         {
             return;
@@ -87,9 +85,7 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
     /// <summary>Switches the minimap between round and square and saves the preference.</summary>
     public void ToggleShape()
     {
-        Context.Options.Apply(
-            Context.Options.Current with { MinimapRound = !IsRound },
-            messageKey: null);
+        Context.Options.Apply(Context.Options.Current with { MinimapRound = !IsRound }, messageKey: null);
         Context.Changed();
     }
 
@@ -106,13 +102,11 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
             return;
         }
 
-        int span = MinimapSceneBuilder.VisibleSpanTiles(Zoom) * WorldUnits.PerTile;
-        WorldPosition focus = Context.Content.Maps.TryGet(Context.World.CurrentMap, out MapContent? map)
+        var span = MinimapSceneBuilder.VisibleSpanTiles(Zoom) * WorldUnits.PerTile;
+        var focus = Context.Content.Maps.TryGet(Context.World.CurrentMap, out var map)
             ? MinimapSceneBuilder.Focus(map.Definition.Bounds, self.Position.World, Zoom, IsRound)
             : self.Position.World;
-        var at = new WorldPosition(
-            focus.X + (int)((across - 0.5f) * span),
-            focus.Y + (int)((down - 0.5f) * span));
+        var at = new WorldPosition(focus.X + (int)((across - 0.5f) * span), focus.Y + (int)((down - 0.5f) * span));
 
         // Within a twenty-fourth of the view either way, about the size of the flag on screen.
         Marks.ToggleNote(at, span / 24, string.Empty);
@@ -175,14 +169,17 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
             ZoomOut();
         }
 
-        if (_canvas is not { Visible: true } canvas || Gum.GumService.Default.Cursor is not { } cursor
-            || (cursor.ScrollWheelChange == 0 && !cursor.SecondaryClick))
+        if (
+            _canvas is not { Visible: true } canvas
+            || Gum.GumService.Default.Cursor is not { } cursor
+            || (cursor.ScrollWheelChange == 0 && !cursor.SecondaryClick)
+        )
         {
             return;
         }
 
-        float across = (cursor.XRespectingGumZoomAndBounds() - canvas.AbsoluteLeft) / canvas.AbsoluteWidth;
-        float down = (cursor.YRespectingGumZoomAndBounds() - canvas.AbsoluteTop) / canvas.AbsoluteHeight;
+        var across = (cursor.XRespectingGumZoomAndBounds() - canvas.AbsoluteLeft) / canvas.AbsoluteWidth;
+        var down = (cursor.YRespectingGumZoomAndBounds() - canvas.AbsoluteTop) / canvas.AbsoluteHeight;
         if (across is < 0 or > 1 || down is < 0 or > 1)
         {
             return;
@@ -203,16 +200,15 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
     }
 
     /// <inheritdoc />
-    public override void Bind(InterfaceBindings b)
+    public override void Bind(InterfaceBindings bindings)
     {
-        ArgumentNullException.ThrowIfNull(b);
+        ArgumentNullException.ThrowIfNull(bindings);
         var texts = Context.Texts;
-        b.Flags["minimap.visible"] = () => IsVisibleOnHud;
-        b.Values["minimap.shape"] = () => IsRound
-            ? texts.Local("ui.minimap.round", "Round")
-            : texts.Local("ui.minimap.square", "Square");
-        b.Actions["rpg.minimap_zoom_in"] = ZoomIn;
-        b.Actions["rpg.minimap_zoom_out"] = ZoomOut;
-        b.Actions["rpg.minimap_shape"] = ToggleShape;
+        bindings.Flags["minimap.visible"] = () => IsVisibleOnHud;
+        bindings.Values["minimap.shape"] = () =>
+            IsRound ? texts.Local("ui.minimap.round", "Round") : texts.Local("ui.minimap.square", "Square");
+        bindings.Actions["rpg.minimap_zoom_in"] = ZoomIn;
+        bindings.Actions["rpg.minimap_zoom_out"] = ZoomOut;
+        bindings.Actions["rpg.minimap_shape"] = ToggleShape;
     }
 }

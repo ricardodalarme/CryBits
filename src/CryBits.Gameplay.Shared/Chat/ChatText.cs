@@ -28,14 +28,19 @@ public static class ChatText
     {
         ArgumentNullException.ThrowIfNull(message);
         var from = 0;
-        for (var at = message.IndexOf(ItemPrefix, StringComparison.Ordinal);
+        for (
+            var at = message.IndexOf(ItemPrefix, StringComparison.Ordinal);
             at >= 0;
-            at = message.IndexOf(ItemPrefix, at + 1, StringComparison.Ordinal))
+            at = message.IndexOf(ItemPrefix, at + 1, StringComparison.Ordinal)
+        )
         {
             var start = at + ItemPrefix.Length;
             var end = start + 32;
-            if (end >= message.Length || message[end] != '}'
-                || !Guid.TryParseExact(message.AsSpan(start, 32), "N", out var item))
+            if (
+                end >= message.Length
+                || message[end] != '}'
+                || !Guid.TryParseExact(message.AsSpan(start, 32), "N", out var item)
+            )
             {
                 continue;
             }

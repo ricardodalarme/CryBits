@@ -9,6 +9,8 @@ public sealed class CommonServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server.SendEvent<CommandRejectedEvent>(static (in CommandRejectedEvent f, IEventViewer viewer) => f.Actor == viewer.Player && viewer.Sees(f.Actor));
+        server.SendEvent(
+            static (in CommandRejectedEvent f, IEventViewer viewer) => f.Actor == viewer.Player && viewer.Sees(f.Actor)
+        );
     }
 }

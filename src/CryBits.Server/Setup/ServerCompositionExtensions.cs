@@ -47,49 +47,51 @@ public static class ServerCompositionExtensions
     /// <param name="configuration">The configuration root.</param>
     /// <returns>The same collection for chaining.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public static IServiceCollection AddCryBitsServer(
-        this IServiceCollection services,
-        IConfiguration configuration)
+    public static IServiceCollection AddCryBitsServer(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        services.AddOptions<ServerOptions>()
+        services
+            .AddOptions<ServerOptions>()
             .Bind(configuration.GetSection(ServerOptions.SectionName))
             .ValidateOnStart();
         services.TryAddEnumerable(
-            ServiceDescriptor.Singleton<IValidateOptions<ServerOptions>, ServerOptionsValidator>());
+            ServiceDescriptor.Singleton<IValidateOptions<ServerOptions>, ServerOptionsValidator>()
+        );
 
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IServerClock, MonotonicServerClock>();
         services.TryAddSingleton<IMonotonicClock, StopwatchMonotonicClock>();
         services.TryAddSingleton<ServerMetrics>();
-        services.TryAddSingleton(provider =>
-            new ServerTelemetry(provider.GetRequiredService<IOptions<ServerOptions>>().Value.Telemetry));
+        services.TryAddSingleton(provider => new ServerTelemetry(
+            provider.GetRequiredService<IOptions<ServerOptions>>().Value.Telemetry
+        ));
         services.TryAddSingleton<AccountSessionGate>();
         services.TryAddSingleton(provider => new ModerationCache(
             provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<IOptions<ServerOptions>>().Value.CreateTickRate()));
+            provider.GetRequiredService<IOptions<ServerOptions>>().Value.CreateTickRate()
+        ));
         services.TryAddSingleton<OnlinePlayers>();
         services.TryAddSingleton<AdminTeleportQueue>();
         services.TryAddSingleton<StaffProfileRefreshQueue>();
-        services.TryAddSingleton<IBanService>(provider =>
-            new BanService(
-                provider.GetRequiredService<IPersistenceStoreFactory>(),
-                provider.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton<IBanService>(provider => new BanService(
+            provider.GetRequiredService<IPersistenceStoreFactory>(),
+            provider.GetRequiredService<TimeProvider>()
+        ));
 
         // The tick recorder joins the server meter. It is a singleton because the host records lag,
         // catch-up, and faulted ticks on the same instruments the runtime disposes with the graph.
         services.TryAddSingleton(static _ => new TickMetrics());
 
         services.TryAddSingleton<IPersistenceStoreFactory>(provider =>
-            EfPersistenceStoreFactory.FromOptions(
-                provider.GetRequiredService<IOptions<ServerOptions>>().Value));
-        services.TryAddSingleton<ICharacterPersistenceWorker>(provider =>
-            new EfCharacterPersistenceWorker(
-                provider.GetRequiredService<IOptions<ServerOptions>>().Value,
-                provider.GetRequiredService<TimeProvider>(),
-                provider.GetService<Microsoft.Extensions.Logging.ILogger<EfCharacterPersistenceWorker>>()));
+            EfPersistenceStoreFactory.FromOptions(provider.GetRequiredService<IOptions<ServerOptions>>().Value)
+        );
+        services.TryAddSingleton<ICharacterPersistenceWorker>(provider => new EfCharacterPersistenceWorker(
+            provider.GetRequiredService<IOptions<ServerOptions>>().Value,
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetService<Microsoft.Extensions.Logging.ILogger<EfCharacterPersistenceWorker>>()
+        ));
 
         // The tick boundary debounces in authoritative ticks and never touches a database. The drain path
         // goes through the same boundary so played time and priority are decided in one place.
@@ -105,16 +107,21 @@ public static class ServerCompositionExtensions
                     DebounceSeconds = options.Persistence.SnapshotDebounceSeconds,
                 },
                 provider.GetRequiredService<TimeProvider>(),
-                history: provider.GetService<ItemHistoryWriter>());
+                history: provider.GetService<ItemHistoryWriter>()
+            );
         });
         services.TryAddSingleton<ICharacterSaveSink>(provider =>
-            provider.GetRequiredService<TickCharacterPersistence>());
+            provider.GetRequiredService<TickCharacterPersistence>()
+        );
         services.TryAddSingleton<IPersistenceTickStep>(provider =>
-            provider.GetRequiredService<TickCharacterPersistence>());
-        services.TryAddSingleton(provider =>
-            new TickCharacterSessionPersistence(provider.GetRequiredService<TickCharacterPersistence>()));
+            provider.GetRequiredService<TickCharacterPersistence>()
+        );
+        services.TryAddSingleton(provider => new TickCharacterSessionPersistence(
+            provider.GetRequiredService<TickCharacterPersistence>()
+        ));
         services.TryAddSingleton<ICharacterSessionPersistence>(provider =>
-            provider.GetRequiredService<TickCharacterSessionPersistence>());
+            provider.GetRequiredService<TickCharacterSessionPersistence>()
+        );
 
         services.TryAddSingleton<IPasswordHasher>(provider =>
         {
@@ -125,23 +132,25 @@ public static class ServerCompositionExtensions
                     hashing.Iterations,
                     hashing.Parallelism,
                     hashing.HashLength,
-                    hashing.MaxConcurrentHashes));
+                    hashing.MaxConcurrentHashes
+                )
+            );
         });
-        services.TryAddSingleton<IAuthenticationService>(provider =>
-            new AuthenticationService(
-                provider.GetRequiredService<IPersistenceStoreFactory>(),
-                provider.GetRequiredService<IPasswordHasher>(),
-                provider.GetRequiredService<TimeProvider>(),
-                provider.GetRequiredService<IBanService>()));
+        services.TryAddSingleton<IAuthenticationService>(provider => new AuthenticationService(
+            provider.GetRequiredService<IPersistenceStoreFactory>(),
+            provider.GetRequiredService<IPasswordHasher>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IBanService>()
+        ));
         services.TryAddSingleton<DeletedCharacters>();
-        services.TryAddSingleton<IAccountRecoveryService>(provider =>
-            new AccountRecoveryService(
-                provider.GetRequiredService<IPersistenceStoreFactory>(),
-                provider.GetRequiredService<IPasswordHasher>(),
-                provider.GetRequiredService<IAccountSessionTerminator>(),
-                provider.GetRequiredService<TimeProvider>(),
-                logger: provider.GetService<Microsoft.Extensions.Logging.ILogger<AccountRecoveryService>>(),
-                deletedCharacters: provider.GetRequiredService<DeletedCharacters>()));
+        services.TryAddSingleton<IAccountRecoveryService>(provider => new AccountRecoveryService(
+            provider.GetRequiredService<IPersistenceStoreFactory>(),
+            provider.GetRequiredService<IPasswordHasher>(),
+            provider.GetRequiredService<IAccountSessionTerminator>(),
+            provider.GetRequiredService<TimeProvider>(),
+            logger: provider.GetService<Microsoft.Extensions.Logging.ILogger<AccountRecoveryService>>(),
+            deletedCharacters: provider.GetRequiredService<DeletedCharacters>()
+        ));
         services.TryAddSingleton<IRegistrationService>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
@@ -151,21 +160,23 @@ public static class ServerCompositionExtensions
                 options.OpenRegistration,
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetService<Microsoft.Extensions.Logging.ILogger<RegistrationService>>(),
-                provider.GetRequiredService<IBanService>());
+                provider.GetRequiredService<IBanService>()
+            );
         });
         services.TryAddSingleton<BackupStatusTracker>();
         services.TryAddSingleton<IBackupStatusSource>(provider => provider.GetRequiredService<BackupStatusTracker>());
-        services.TryAddSingleton(provider =>
-            new ServerBackupService(
-                provider.GetRequiredService<IOptions<ServerOptions>>().Value,
-                provider.GetRequiredService<BackupStatusTracker>(),
-                provider.GetService<Microsoft.Extensions.Logging.ILogger<ServerBackupService>>(),
-                provider.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton(provider => new ServerBackupService(
+            provider.GetRequiredService<IOptions<ServerOptions>>().Value,
+            provider.GetRequiredService<BackupStatusTracker>(),
+            provider.GetService<Microsoft.Extensions.Logging.ILogger<ServerBackupService>>(),
+            provider.GetRequiredService<TimeProvider>()
+        ));
         services.AddHostedService(provider => new BackupScheduler(
             provider.GetRequiredService<ServerBackupService>(),
             provider.GetRequiredService<IOptions<ServerOptions>>().Value,
             provider.GetService<Microsoft.Extensions.Logging.ILogger<BackupScheduler>>(),
-            provider.GetRequiredService<TimeProvider>()));
+            provider.GetRequiredService<TimeProvider>()
+        ));
         services.TryAddSingleton(provider =>
         {
             var persistence = provider.GetRequiredService<TickCharacterPersistence>();
@@ -195,13 +206,14 @@ public static class ServerCompositionExtensions
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
             var clock = provider.GetRequiredService<IServerClock>();
             var timeProvider = provider.GetRequiredService<TimeProvider>();
-            long startUtcMs = timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+            var startUtcMs = timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
             return new ConnectTokenAuthority(
                 startUtcMs,
                 options.Network.ConnectTokenLifetimeSeconds * 1000L,
                 options.Network.MaxTokenHistory,
                 options.Network.MaxPendingTokensPerAccount,
-                monotonicMilliseconds: () => clock.NowMilliseconds);
+                monotonicMilliseconds: () => clock.NowMilliseconds
+            );
         });
         services.TryAddSingleton<IServerTransportFactory>(provider =>
         {
@@ -212,7 +224,8 @@ public static class ServerCompositionExtensions
                 options.MaxSessions,
                 provider.GetRequiredService<ConnectTokenAuthority>(),
                 provider.GetRequiredService<TimeProvider>(),
-                () => clock.NowMilliseconds);
+                () => clock.NowMilliseconds
+            );
         });
         services.TryAddSingleton(provider => new LoginEndpoint(
             provider.GetRequiredService<IOptions<ServerOptions>>().Value,
@@ -224,48 +237,47 @@ public static class ServerCompositionExtensions
             provider.GetRequiredService<GameModel>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IServerClock>(),
-            provider.GetService<Microsoft.Extensions.Logging.ILogger<LoginEndpoint>>()));
-        services.TryAddSingleton<IServerLoginEndpoint>(provider =>
-            provider.GetRequiredService<LoginEndpoint>());
-        services.TryAddSingleton<ISessionActorFactory>(provider =>
-            new ServerSessionActorFactory(
-                provider.GetRequiredService<IServerClock>(),
-                provider.GetRequiredService<ISessionDrainSteps>(),
-                provider.GetRequiredService<ISessionCommandSink>(),
-                provider.GetRequiredService<IWorldEntryGate>(),
-                provider.GetRequiredService<ICharacterService>(),
-                provider.GetRequiredService<IWorldRuntime>(),
-                provider.GetRequiredService<IContentReadiness>(),
-                provider.GetRequiredService<ICharacterSpawnRequestSink>(),
-                provider.GetRequiredService<IOptions<ServerOptions>>(),
-                provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>(),
-                provider.GetRequiredService<ServerMetrics>(),
-                provider.GetRequiredService<CharacterClaims>(),
-                provider.GetRequiredService<GameModel>(),
-                provider.GetRequiredService<AccountSessionGate>(),
-                () => provider.GetRequiredService<IAdminService>(),
-                provider.GetRequiredService<IBanService>(),
-                provider.GetRequiredService<IPersistenceStoreFactory>()));
+            provider.GetService<Microsoft.Extensions.Logging.ILogger<LoginEndpoint>>()
+        ));
+        services.TryAddSingleton<IServerLoginEndpoint>(provider => provider.GetRequiredService<LoginEndpoint>());
+        services.TryAddSingleton<ISessionActorFactory>(provider => new ServerSessionActorFactory(
+            provider.GetRequiredService<IServerClock>(),
+            provider.GetRequiredService<ISessionDrainSteps>(),
+            provider.GetRequiredService<ISessionCommandSink>(),
+            provider.GetRequiredService<IWorldEntryGate>(),
+            provider.GetRequiredService<ICharacterService>(),
+            provider.GetRequiredService<IWorldRuntime>(),
+            provider.GetRequiredService<IContentReadiness>(),
+            provider.GetRequiredService<ICharacterSpawnRequestSink>(),
+            provider.GetRequiredService<IOptions<ServerOptions>>(),
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>(),
+            provider.GetRequiredService<ServerMetrics>(),
+            provider.GetRequiredService<CharacterClaims>(),
+            provider.GetRequiredService<GameModel>(),
+            provider.GetRequiredService<AccountSessionGate>(),
+            () => provider.GetRequiredService<IAdminService>(),
+            provider.GetRequiredService<IBanService>(),
+            provider.GetRequiredService<IPersistenceStoreFactory>()
+        ));
         services.TryAddSingleton(provider =>
         {
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
             var capacity = Math.Clamp(options.SessionInboxCapacity * 4, 256, 65_536);
             return new SessionCommandQueue(capacity);
         });
-        services.TryAddSingleton<ISessionCommandSink>(provider =>
-            provider.GetRequiredService<SessionCommandQueue>());
-        services.TryAddSingleton<ISessionCommandSource>(provider =>
-            provider.GetRequiredService<SessionCommandQueue>());
+        services.TryAddSingleton<ISessionCommandSink>(provider => provider.GetRequiredService<SessionCommandQueue>());
+        services.TryAddSingleton<ISessionCommandSource>(provider => provider.GetRequiredService<SessionCommandQueue>());
         services.TryAddSingleton<ISessionCommandIngress>(provider =>
-            provider.GetRequiredService<SessionCommandQueue>());
-        services.TryAddSingleton(provider =>
-            new SessionManager(
-                provider.GetRequiredService<ISessionActorFactory>(),
-                provider.GetRequiredService<IOptions<ServerOptions>>().Value.MaxSessions,
-                provider.GetRequiredService<IServerClock>(),
-                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SessionManager>>(),
-                metrics: provider.GetRequiredService<ServerMetrics>(),
-                accountGate: provider.GetRequiredService<AccountSessionGate>()));
+            provider.GetRequiredService<SessionCommandQueue>()
+        );
+        services.TryAddSingleton(provider => new SessionManager(
+            provider.GetRequiredService<ISessionActorFactory>(),
+            provider.GetRequiredService<IOptions<ServerOptions>>().Value.MaxSessions,
+            provider.GetRequiredService<IServerClock>(),
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SessionManager>>(),
+            metrics: provider.GetRequiredService<ServerMetrics>(),
+            accountGate: provider.GetRequiredService<AccountSessionGate>()
+        ));
         services.TryAddSingleton<ISessionManager>(provider => provider.GetRequiredService<SessionManager>());
         services.TryAddSingleton<IAccountSessionTerminator>(provider => provider.GetRequiredService<SessionManager>());
         services.TryAddSingleton<IAdminAuthorization, RoleAdminAuthorization>();
@@ -275,7 +287,8 @@ public static class ServerCompositionExtensions
             return new GameContentReloadSource(
                 options.Game,
                 provider.GetRequiredService<GameModel>(),
-                provider.GetService<Microsoft.Extensions.Logging.ILogger<GameContentReloadSource>>());
+                provider.GetService<Microsoft.Extensions.Logging.ILogger<GameContentReloadSource>>()
+            );
         });
         services.TryAddSingleton<IAdminService>(provider =>
         {
@@ -297,33 +310,42 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<TimeProvider>(),
                 tickControl: provider.GetRequiredService<TickLoop>(),
                 development: provider.GetRequiredService<IOptions<ServerOptions>>().Value.Development,
-                staffProfiles: provider.GetRequiredService<StaffProfileRefreshQueue>());
+                staffProfiles: provider.GetRequiredService<StaffProfileRefreshQueue>()
+            );
         });
 
         // The tick graph. The gameplay decoder is the real generated adapter (ADR-056): it resolves the
         // actor from the observer's reverse alias map and enforces the sequenced decode overload. The
         // unbound placeholder is deliberately not registered, so a host cannot silently keep rejecting
         // every command while reporting that the channel is bound.
-        services.TryAddSingleton<InterestManager>(static _ => new InterestManager());
+        services.TryAddSingleton(static _ => new InterestManager());
         services.TryAddSingleton(provider => new ModuleCommandDecoder(provider.GetRequiredService<GameModel>()));
         services.TryAddSingleton(provider => new ModuleEventDispatcher(provider.GetRequiredService<GameModel>()));
         services.TryAddSingleton<ICommandMessageDecoder>(provider => new GameplayCommandMessageDecoder(
             provider.GetRequiredService<InterestManager>(),
-            modules: provider.GetRequiredService<ModuleCommandDecoder>()));
+            modules: provider.GetRequiredService<ModuleCommandDecoder>()
+        ));
 
         // The durability ports the gameplay layout needs. Nothing drains them yet: the outbox
         // wiring is the persistence worker's job, and the tick must never block on storage. They
         // are registered as singletons so a drain step can be attached without re-composing the layout.
-        services.TryAddSingleton<ITradeJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>().Trades);
-        services.TryAddSingleton<IItemCustodyJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>().Ledger);
+        services.TryAddSingleton<ITradeJournal>(provider =>
+            provider.GetRequiredService<TickCharacterPersistence>().Trades
+        );
+        services.TryAddSingleton<IItemCustodyJournal>(provider =>
+            provider.GetRequiredService<TickCharacterPersistence>().Ledger
+        );
         services.TryAddSingleton(provider => provider.GetRequiredService<TickCharacterPersistence>().Banks);
         services.TryAddSingleton<ServerItemHistoryJournal>();
-        services.TryAddSingleton<IItemHistoryJournal>(provider => provider.GetRequiredService<ServerItemHistoryJournal>());
+        services.TryAddSingleton<IItemHistoryJournal>(provider =>
+            provider.GetRequiredService<ServerItemHistoryJournal>()
+        );
         services.TryAddSingleton(provider => new ItemHistoryWriter(
             provider.GetRequiredService<ServerItemHistoryJournal>(),
             provider.GetRequiredService<IPersistenceStoreFactory>(),
             provider.GetRequiredService<TimeProvider>(),
-            provider.GetService<Microsoft.Extensions.Logging.ILogger<ItemHistoryWriter>>()));
+            provider.GetService<Microsoft.Extensions.Logging.ILogger<ItemHistoryWriter>>()
+        ));
         services.AddHostedService(provider => provider.GetRequiredService<ItemHistoryWriter>());
         // One explicit world-scoped party registry is shared by the zones, the presence sink, and the spawn
         // producer. It is a service seam rather than a cast on the zone layout, so an alternate layout never
@@ -340,10 +362,16 @@ public static class ServerCompositionExtensions
 
         // The state that belongs to no entity: saved, hashed and replayed through one contract.
         // Each is added once by its own type, so composing twice does not save it twice.
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISavedState, PartyRegistry>(
-            static provider => provider.GetRequiredService<PartyRegistry>()));
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISavedState, VariableStore>(
-            static provider => provider.GetRequiredService<VariableStore>()));
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<ISavedState, PartyRegistry>(static provider =>
+                provider.GetRequiredService<PartyRegistry>()
+            )
+        );
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<ISavedState, VariableStore>(static provider =>
+                provider.GetRequiredService<VariableStore>()
+            )
+        );
         services.TryAddSingleton(static provider => new SavedStates(provider.GetServices<ISavedState>()));
 
         services.TryAddSingleton(provider =>
@@ -360,14 +388,16 @@ public static class ServerCompositionExtensions
                 itemCustody: provider.GetRequiredService<IItemCustodyJournal>(),
                 bankVaults: provider.GetRequiredService<BankLedger>(),
                 itemHistory: provider.GetRequiredService<IItemHistoryJournal>(),
-                variables: provider.GetRequiredService<VariableStore>()));
-        services.TryAddSingleton<IZoneLayout>(provider =>
-            provider.GetRequiredService<ProductionServerZoneLayout>());
+                variables: provider.GetRequiredService<VariableStore>()
+            )
+        );
+        services.TryAddSingleton<IZoneLayout>(provider => provider.GetRequiredService<ProductionServerZoneLayout>());
 
         // A released character is reported to the world-scoped party registry, or a disconnected member would
         // stay online in a registry no tick repairs.
-        services.TryAddSingleton<ISessionPresenceSink>(provider =>
-            new PartySessionPresence(provider.GetRequiredService<PartyRegistry>()));
+        services.TryAddSingleton<ISessionPresenceSink>(provider => new PartySessionPresence(
+            provider.GetRequiredService<PartyRegistry>()
+        ));
 
         // The tick-boundary spawn queue is shared by the session actors (producer) and the tick host (drain).
         services.TryAddSingleton(provider =>
@@ -377,17 +407,17 @@ public static class ServerCompositionExtensions
             return new CharacterSpawnQueue(capacity);
         });
         services.TryAddSingleton<ICharacterSpawnRequestSink>(provider =>
-            provider.GetRequiredService<CharacterSpawnQueue>());
+            provider.GetRequiredService<CharacterSpawnQueue>()
+        );
 
         // The spawn producer materializes the selected character into the zone world and restores its party
         // into the same explicit world-scoped registry the presence sink and production zone systems use.
-        services.TryAddSingleton<ICharacterSpawner>(provider =>
-            new CharacterSpawner(
-                provider.GetRequiredService<PartyRegistry>(),
-                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CharacterSpawner>>(),
-                provider.GetRequiredService<VariableStore>(),
-                provider.GetRequiredService<IOptions<ServerOptions>>().Value.CreateTickRate()));
-
+        services.TryAddSingleton<ICharacterSpawner>(provider => new CharacterSpawner(
+            provider.GetRequiredService<PartyRegistry>(),
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CharacterSpawner>>(),
+            provider.GetRequiredService<VariableStore>(),
+            provider.GetRequiredService<IOptions<ServerOptions>>().Value.CreateTickRate()
+        ));
 
         // The layout is the seam a host (or a test) replaces to supply its gameplay system set; an empty
         // layout is explicit, so a server that simulates no zone reports zero zones instead of inventing one.
@@ -425,7 +455,8 @@ public static class ServerCompositionExtensions
                 deletedCharacters: provider.GetRequiredService<DeletedCharacters>(),
                 online: provider.GetRequiredService<OnlinePlayers>(),
                 staffProfiles: provider.GetRequiredService<StaffProfileRefreshQueue>(),
-                moderation: provider.GetRequiredService<ModerationCache>());
+                moderation: provider.GetRequiredService<ModerationCache>()
+            );
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<TickLoop>());
         services.TryAddSingleton<ITickControl>(provider => provider.GetRequiredService<TickLoop>());
@@ -438,7 +469,8 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton(static provider => new SavedStateService(
             provider.GetRequiredService<SavedStates>(),
             provider.GetRequiredService<IPersistenceStoreFactory>(),
-            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SavedStateService>>()));
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SavedStateService>>()
+        ));
         services.AddHostedService(static provider => provider.GetRequiredService<SavedStateService>());
 
         services.TryAddSingleton<ServerRuntime>();

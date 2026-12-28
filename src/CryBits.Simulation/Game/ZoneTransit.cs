@@ -4,7 +4,6 @@ using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Simulation.Game;
@@ -38,7 +37,8 @@ public interface IZoneTravel
         ContentSnapshot content,
         Tick tick,
         out Position destination,
-        out string? refusal);
+        out string? refusal
+    );
 
     /// <summary>Drops the pending request.</summary>
     /// <param name="source">The zone the entity is in.</param>
@@ -89,7 +89,8 @@ public readonly record struct TravelResult(
     Position Destination = default,
     string? Reason = null,
     Exception? Exception = null,
-    bool OpenedCopy = false);
+    bool OpenedCopy = false
+);
 
 /// <summary>Carries entities between zones: all of the entity arrives, or it stays where it was.</summary>
 /// <param name="rules">The game's travel rules.</param>
@@ -105,12 +106,7 @@ public sealed class ZoneTransit(IZoneTravel rules, MapCopyDirectory copies, Func
     /// <param name="tick">The current tick.</param>
     /// <returns>What happened.</returns>
     /// <exception cref="InvalidOperationException">The entity has no pending request.</exception>
-    public TravelResult Travel(
-        ZoneState source,
-        EntityHandle handle,
-        EntityKey key,
-        ContentSnapshot content,
-        Tick tick)
+    public TravelResult Travel(ZoneState source, EntityHandle handle, EntityKey key, ContentSnapshot content, Tick tick)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(content);
@@ -129,10 +125,13 @@ public sealed class ZoneTransit(IZoneTravel rules, MapCopyDirectory copies, Func
             return Refuse(refusal);
         }
 
-        if (!FreeMovementKernel.Fits(
+        if (
+            !FreeMovementKernel.Fits(
                 new MapWalls(new MapCatalogCollision(content.Maps), request.Map),
                 destination.World,
-                CharacterBody.Box))
+                CharacterBody.Box
+            )
+        )
         {
             return Refuse("the destination is blocked");
         }

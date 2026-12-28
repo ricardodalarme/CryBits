@@ -1,11 +1,11 @@
+using CryBits.Content.Maps;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Spawning;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Content.Maps;
-using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using CryBits.Core.Ids;
-using CryBits.Gameplay.Server.Spawning;
 
 namespace CryBits.Gameplay.Server.Ai;
 
@@ -15,15 +15,20 @@ internal static class NpcHome
     /// <summary>The placement an NPC came from, when its map still has it.</summary>
     internal static NpcPlacement? Placement(in SystemContext context, World world, EntityHandle npc)
     {
-        if (!world.Has<Spawn>(npc) || !world.Has<NpcState>(npc)
-            || !context.Content.Maps.TryGet(world.Read<Spawn>(npc).SpawnMap, out var map))
+        if (
+            !world.Has<Spawn>(npc)
+            || !world.Has<NpcState>(npc)
+            || !context.Content.Maps.TryGet(world.Read<Spawn>(npc).SpawnMap, out var map)
+        )
         {
             return null;
         }
 
         var index = world.Read<NpcState>(npc).SpawnIndex;
         var placements = map.Definition.Npcs;
-        return index >= 0 && NpcKit.PlacementOf(index) < placements.Length ? placements[NpcKit.PlacementOf(index)] : null;
+        return index >= 0 && NpcKit.PlacementOf(index) < placements.Length
+            ? placements[NpcKit.PlacementOf(index)]
+            : null;
     }
 
     /// <summary>The night tile of its placement by night, else the tile it appeared on.</summary>

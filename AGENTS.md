@@ -146,8 +146,11 @@ and `CryBits.Architecture.Tests`. A new folder is preferred over a new project (
 5. Build and test what you changed, and play it with `$work/eng/play.py`. Landing
    (`$work/eng/lane-finish.sh`) runs everything. Restructuring without new behaviour only has to
    build before landing; its plan says when it is played.
-6. Commit with Angular conventional commits, one logical change per commit.
-7. Report: commit SHAs, files, tests, commands and deviations. Update the ticket.
+6. Run `dotnet csharpier format .` before committing. CSharpier owns layout and
+   `.editorconfig` owns style; never use `dotnet format` for layout. The gates run
+   `dotnet csharpier check .`.
+7. Commit with Angular conventional commits, one logical change per commit.
+8. Report: commit SHAs, files, tests, commands and deviations. Update the ticket.
 
 ## Definition of done
 

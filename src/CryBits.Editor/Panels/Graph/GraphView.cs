@@ -39,17 +39,14 @@ public sealed class GraphView : Panel
 
     private readonly Canvas _world = new() { RenderTransformOrigin = RelativePoint.TopLeft };
     private readonly LinkLayer _links = new() { IsHitTestVisible = false };
-    private readonly Dictionary<string, (GraphNode Node, Control Box)> _boxes = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, Point> _places = new(StringComparer.Ordinal);
-    private double _zoom = 1;
+    private readonly Dictionary<string, (GraphNode Node, Control Box)> _boxes = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, Point> _places = [with(StringComparer.Ordinal)];
     private Vector _offset = new(24, 24);
     private Point _pressedAt;
     private Point _from;
     private Hit? _pressed;
     private bool _panning;
     private bool _dragged;
-    private GraphPortRef? _armed;
-    private string? _selected;
 
     /// <summary>Creates an empty graph.</summary>
     public GraphView()
@@ -63,7 +60,7 @@ public sealed class GraphView : Panel
         AddHandler(PointerMovedEvent, OnMoved, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerWheelChangedEvent, OnWheel);
-        AddHandler(InputElement.PointerTouchPadGestureMagnifyEvent, OnMagnify);
+        AddHandler(PointerTouchPadGestureMagnifyEvent, OnMagnify);
         AddHandler(KeyDownEvent, OnKey);
         AddHandler(GotFocusEvent, OnChildFocused);
         Apply();
@@ -91,24 +88,24 @@ public sealed class GraphView : Panel
     public bool CanLink { get; init; } = true;
 
     /// <summary>The current zoom; 1 is full size.</summary>
-    public double Zoom => _zoom;
+    public double Zoom { get; private set; } = 1;
 
     /// <summary>The port waiting for a click on its target.</summary>
-    public GraphPortRef? Armed => _armed;
+    public GraphPortRef? Armed { get; private set; }
 
     /// <summary>The selected node.</summary>
     public string? Selected
     {
-        get => _selected;
+        get;
         set
         {
-            if (_selected == value)
+            if (field == value)
             {
                 return;
             }
 
-            var before = _selected;
-            _selected = value;
+            var before = field;
+            field = value;
             Outline(before);
             Outline(value);
             _links.Selected = value;
@@ -148,14 +145,17 @@ public sealed class GraphView : Panel
             Outline(node.Id);
         }
 
-        if (_armed is { } armed && !(_boxes.TryGetValue(armed.Node, out var source) && armed.Port < source.Node.Ports.Length))
+        if (
+            Armed is { } armed
+            && !(_boxes.TryGetValue(armed.Node, out var source) && armed.Port < source.Node.Ports.Length)
+        )
         {
             Disarm();
         }
 
         _links.Nodes = nodes;
         _links.Places = _places;
-        _links.Selected = _selected;
+        _links.Selected = Selected;
         _links.InvalidateVisual();
     }
 
@@ -168,8 +168,8 @@ public sealed class GraphView : Panel
         }
 
         var all = Extent();
-        _zoom = Math.Clamp(Math.Min((Bounds.Width - 48) / all.Width, (Bounds.Height - 48) / all.Height), MinZoom, 1);
-        _offset = new Vector(24 - (all.X * _zoom), 24 - (all.Y * _zoom));
+        Zoom = Math.Clamp(Math.Min((Bounds.Width - 48) / all.Width, (Bounds.Height - 48) / all.Height), MinZoom, 1);
+        _offset = new Vector(24 - (all.X * Zoom), 24 - (all.Y * Zoom));
         Apply();
     }
 
@@ -183,8 +183,8 @@ public sealed class GraphView : Panel
 
         var all = Extent();
         var fit = Math.Min((Bounds.Width - 48) / all.Width, (Bounds.Height - 48) / all.Height);
-        _zoom = Math.Clamp(fit, 0.75, 1);
-        _offset = new Vector(24 - (all.X * _zoom), 24 - (all.Y * _zoom));
+        Zoom = Math.Clamp(fit, 0.75, 1);
+        _offset = new Vector(24 - (all.X * Zoom), 24 - (all.Y * Zoom));
         Apply();
     }
 
@@ -200,7 +200,12 @@ public sealed class GraphView : Panel
         }
 
         var at = _places[id];
-        var box = new Rect((at.X * _zoom) + _offset.X, (at.Y * _zoom) + _offset.Y, GraphNode.Width * _zoom, drawn.Node.Height * _zoom);
+        var box = new Rect(
+            (at.X * Zoom) + _offset.X,
+            (at.Y * Zoom) + _offset.Y,
+            GraphNode.Width * Zoom,
+            drawn.Node.Height * Zoom
+        );
         var x = box.Right > Bounds.Width ? Bounds.Width - box.Right - 16 : 0;
         x = box.Left + x < 0 ? 16 - box.Left : x;
         var y = box.Bottom > Bounds.Height ? Bounds.Height - box.Bottom - 16 : 0;
@@ -212,12 +217,12 @@ public sealed class GraphView : Panel
     /// <summary>Stops waiting for the target of a link.</summary>
     public void Disarm()
     {
-        if (_armed is null)
+        if (Armed is null)
         {
             return;
         }
 
-        _armed = null;
+        Armed = null;
         _links.Loose = null;
         _links.InvalidateVisual();
         ArmedChanged?.Invoke();
@@ -235,19 +240,21 @@ public sealed class GraphView : Panel
 
     private void ZoomAt(Point at, double factor)
     {
-        var zoom = Math.Clamp(_zoom * factor, MinZoom, MaxZoom);
-        _offset = new Vector(at.X, at.Y) - ((new Vector(at.X, at.Y) - _offset) * (zoom / _zoom));
-        _zoom = zoom;
+        var zoom = Math.Clamp(Zoom * factor, MinZoom, MaxZoom);
+        _offset = new Vector(at.X, at.Y) - ((new Vector(at.X, at.Y) - _offset) * (zoom / Zoom));
+        Zoom = zoom;
         Apply();
     }
 
     private void Apply()
     {
-        _world.RenderTransform = new MatrixTransform(Matrix.CreateScale(_zoom, _zoom) * Matrix.CreateTranslation(_offset));
+        _world.RenderTransform = new MatrixTransform(
+            Matrix.CreateScale(Zoom, Zoom) * Matrix.CreateTranslation(_offset)
+        );
         ZoomChanged?.Invoke();
     }
 
-    private Point ToWorld(Point at) => new((at.X - _offset.X) / _zoom, (at.Y - _offset.Y) / _zoom);
+    private Point ToWorld(Point at) => new((at.X - _offset.X) / Zoom, (at.Y - _offset.Y) / Zoom);
 
     private string? NodeAt(Point world)
     {
@@ -306,7 +313,7 @@ public sealed class GraphView : Panel
         {
             _pressed = null;
             _panning = false;
-            if (_armed is not null)
+            if (Armed is not null)
             {
                 Loose(ToWorld(at));
             }
@@ -339,7 +346,7 @@ public sealed class GraphView : Panel
         else if (_pressed is { } box && _boxes.TryGetValue(box.Node, out var drawn))
         {
             _dragged = true;
-            var place = _from + (new Point(moved.X, moved.Y) / _zoom);
+            var place = _from + (new Point(moved.X, moved.Y) / Zoom);
             _places[box.Node] = place;
             Canvas.SetLeft(drawn.Box, place.X);
             Canvas.SetTop(drawn.Box, place.Y);
@@ -357,7 +364,7 @@ public sealed class GraphView : Panel
             _panning = false;
             if (!_dragged && e.InitialPressMouseButton == MouseButton.Left)
             {
-                if (_armed is not null)
+                if (Armed is not null)
                 {
                     Disarm();
                 }
@@ -377,7 +384,7 @@ public sealed class GraphView : Panel
 
         if (hit.Port is not null)
         {
-            if (_armed is { } from)
+            if (Armed is { } from)
             {
                 Disarm();
                 LinkRequested?.Invoke(new GraphLinkRequest(from, NodeAt(at), at));
@@ -391,20 +398,21 @@ public sealed class GraphView : Panel
 
     private void Arm(GraphPortRef port)
     {
-        if (_armed == port)
+        if (Armed == port)
         {
             return;
         }
 
-        _armed = port;
+        Armed = port;
         ArmedChanged?.Invoke();
     }
 
     private void Loose(Point to)
     {
-        _links.Loose = _armed is { } port && _places.TryGetValue(port.Node, out var from)
-            ? (from + new Point(GraphNode.Width, GraphNode.PortOffset(port.Port)), to)
-            : null;
+        _links.Loose =
+            Armed is { } port && _places.TryGetValue(port.Node, out var from)
+                ? (from + new Point(GraphNode.Width, GraphNode.PortOffset(port.Port)), to)
+                : null;
         _links.InvalidateVisual();
     }
 
@@ -441,8 +449,12 @@ public sealed class GraphView : Panel
             _ => default,
         };
 
-        if (step != default && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0
-            && _selected is { } id && _boxes.TryGetValue(id, out var drawn))
+        if (
+            step != default
+            && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0
+            && Selected is { } id
+            && _boxes.TryGetValue(id, out var drawn)
+        )
         {
             var place = _places[id] - (new Point(step.X, step.Y) * 20);
             _places[id] = place;
@@ -464,7 +476,7 @@ public sealed class GraphView : Panel
         {
             ZoomBy(1 / 1.2);
         }
-        else if (e.Key == Key.Escape && _armed is not null)
+        else if (e.Key == Key.Escape && Armed is not null)
         {
             Disarm();
         }
@@ -487,16 +499,22 @@ public sealed class GraphView : Panel
 
     private void Outline(string? id)
     {
-        if (id is null || !_boxes.TryGetValue(id, out var drawn) || drawn.Box is not Panel panel
-            || panel.Children[0] is not Border border)
+        if (
+            id is null
+            || !_boxes.TryGetValue(id, out var drawn)
+            || drawn.Box is not Panel panel
+            || panel.Children[0] is not Border border
+        )
         {
             return;
         }
 
-        var selected = id == _selected;
+        var selected = id == Selected;
         border.BorderThickness = new Thickness(selected ? 2 : 1);
-        border.BorderBrush = selected
-            && this.TryFindResource("HighlightBrush", ActualThemeVariant, out var found) && found is IBrush highlight
+        border.BorderBrush =
+            selected
+            && this.TryFindResource("HighlightBrush", ActualThemeVariant, out var found)
+            && found is IBrush highlight
                 ? highlight
                 : Edge;
     }
@@ -504,7 +522,12 @@ public sealed class GraphView : Panel
     private Panel Box(GraphNode node)
     {
         var rows = new StackPanel();
-        var title = Row(node.Title, GraphNode.TitleHeight, FormattableString.Invariant($"Line {node.Id}"), new Hit(node.Id, null));
+        var title = Row(
+            node.Title,
+            GraphNode.TitleHeight,
+            FormattableString.Invariant($"Line {node.Id}"),
+            new Hit(node.Id, null)
+        );
         title.FontWeight = FontWeight.SemiBold;
         title.Click += (_, _) => Pick(node.Id);
         rows.Children.Add(title);
@@ -538,7 +561,8 @@ public sealed class GraphView : Panel
                 node.Ports[index].Text,
                 GraphNode.PortHeight,
                 FormattableString.Invariant($"Choice {index + 1} of {node.Id}"),
-                new Hit(node.Id, index));
+                new Hit(node.Id, index)
+            );
             row.Click += (_, _) =>
             {
                 if (_dragged)
@@ -550,7 +574,7 @@ public sealed class GraphView : Panel
                 {
                     Pick(node.Id);
                 }
-                else if (_armed == port)
+                else if (Armed == port)
                 {
                     Disarm();
                 }
@@ -565,7 +589,12 @@ public sealed class GraphView : Panel
 
         if (node.CanAddPort)
         {
-            var add = Row("+ Add choice", GraphNode.PortHeight, FormattableString.Invariant($"Add choice to {node.Id}"), new Hit(node.Id, null));
+            var add = Row(
+                "+ Add choice",
+                GraphNode.PortHeight,
+                FormattableString.Invariant($"Add choice to {node.Id}"),
+                new Hit(node.Id, null)
+            );
             add.Opacity = 0.75;
             add.Click += (_, _) =>
             {
@@ -587,7 +616,12 @@ public sealed class GraphView : Panel
         border.Bind(Border.BackgroundProperty, border.GetResourceObservable("PanelBackground2"));
         border.BorderBrush = Edge;
 
-        var box = new Panel { Width = GraphNode.Width, Height = node.Height, Children = { border } };
+        var box = new Panel
+        {
+            Width = GraphNode.Width,
+            Height = node.Height,
+            Children = { border },
+        };
         if (node.Marked)
         {
             var dashes = new Rectangle
@@ -614,7 +648,7 @@ public sealed class GraphView : Panel
             return;
         }
 
-        if (_armed is { } from)
+        if (Armed is { } from)
         {
             Disarm();
             LinkRequested?.Invoke(new GraphLinkRequest(from, id, _places.GetValueOrDefault(id)));
@@ -637,12 +671,15 @@ public sealed class GraphView : Panel
             VerticalContentAlignment = VerticalAlignment.Center,
             Background = Brushes.Transparent,
             BorderThickness = default,
-            ContentTemplate = new FuncDataTemplate<string>((value, _) => new TextBlock
-            {
-                Text = value,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                TextWrapping = TextWrapping.NoWrap,
-            }),
+            ContentTemplate = new FuncDataTemplate<string>(
+                (value, _) =>
+                    new TextBlock
+                    {
+                        Text = value,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        TextWrapping = TextWrapping.NoWrap,
+                    }
+            ),
             Tag = hit,
         };
         AutomationProperties.SetName(button, name);
@@ -656,7 +693,7 @@ public sealed class GraphView : Panel
     {
         public IReadOnlyList<GraphNode> Nodes { get; set; } = [];
 
-        public IReadOnlyDictionary<string, Point> Places { get; set; } = new Dictionary<string, Point>();
+        public Dictionary<string, Point> Places { get; set; } = [];
 
         public string? Selected { get; set; }
 
@@ -664,7 +701,10 @@ public sealed class GraphView : Panel
 
         public override void Render(DrawingContext context)
         {
-            var accent = this.TryFindResource("HighlightBrush", ActualThemeVariant, out var other) && other is IBrush a ? a : Brushes.DodgerBlue;
+            var accent =
+                this.TryFindResource("HighlightBrush", ActualThemeVariant, out var other) && other is IBrush a
+                    ? a
+                    : Brushes.DodgerBlue;
             var quiet = new Pen(Brushes.Gray, 2);
             var loud = new Pen(accent, 3.5);
             foreach (var node in Nodes)
@@ -683,7 +723,8 @@ public sealed class GraphView : Panel
                     {
                         // A link that goes back comes in from above, clear of the links going forward.
                         var back = to.X < from.X;
-                        var end = to + (back ? new Point(GraphNode.Width / 2, 0) : new Point(0, GraphNode.TitleHeight / 2));
+                        var end =
+                            to + (back ? new Point(GraphNode.Width / 2, 0) : new Point(0, GraphNode.TitleHeight / 2));
                         Curve(context, from, end, back, picked ? loud : quiet, picked ? accent : Brushes.Gray);
                     }
                 }
@@ -704,7 +745,11 @@ public sealed class GraphView : Panel
             using (var path = curve.Open())
             {
                 path.BeginFigure(from, false);
-                path.CubicBezierTo(from + new Point(fromAbove ? 80 : pull, 0), to - (into * (fromAbove ? 110 : pull)), to);
+                path.CubicBezierTo(
+                    from + new Point(fromAbove ? 80 : pull, 0),
+                    to - (into * (fromAbove ? 110 : pull)),
+                    to
+                );
                 path.EndFigure(false);
             }
 

@@ -1,6 +1,7 @@
 namespace CryBits.Persistence.Models;
 
 /// <summary>The durable record of one administrative command attempt.</summary>
+#pragma warning disable IDE1006 // Constructor parameter names are the persisted JSON and EF field names.
 public sealed record AdminAuditRecord
 {
     /// <summary>The largest accepted text field length.</summary>
@@ -38,11 +39,10 @@ public sealed record AdminAuditRecord
         string Outcome,
         string ErrorCode,
         Guid RoleId = default,
-        string RoleName = "")
+        string RoleName = ""
+    )
     {
-        _id = Id == Guid.Empty
-            ? throw new ArgumentException("An audit identity must not be empty.", nameof(Id))
-            : Id;
+        _id = Id == Guid.Empty ? throw new ArgumentException("An audit identity must not be empty.", nameof(Id)) : Id;
         this.OccurredAt = OccurredAt;
         _requester = ValidateRequired(Requester, nameof(Requester));
         this.RequesterAccountId = RequesterAccountId;
@@ -59,9 +59,11 @@ public sealed record AdminAuditRecord
     public Guid Id
     {
         get => _id;
-        init => _id = value == Guid.Empty
-            ? throw new ArgumentException("An audit identity must not be empty.", nameof(Id))
-            : value;
+        init =>
+            _id =
+                value == Guid.Empty
+                    ? throw new ArgumentException("An audit identity must not be empty.", nameof(Id))
+                    : value;
     }
 
     /// <summary>When the attempt happened.</summary>
@@ -127,9 +129,7 @@ public sealed record AdminAuditRecord
 
         if (value.Length > MaxTextLength)
         {
-            throw new ArgumentException(
-                $"The value must not exceed {MaxTextLength} characters.",
-                name);
+            throw new ArgumentException($"The value must not exceed {MaxTextLength} characters.", name);
         }
 
         return value;
@@ -144,11 +144,10 @@ public sealed record AdminAuditRecord
 
         if (value.Length > MaxTextLength)
         {
-            throw new ArgumentException(
-                $"The value must not exceed {MaxTextLength} characters.",
-                name);
+            throw new ArgumentException($"The value must not exceed {MaxTextLength} characters.", name);
         }
 
         return value;
     }
 }
+#pragma warning restore IDE1006

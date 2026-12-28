@@ -29,11 +29,12 @@ public static class SpatialAudio
         int listenerX,
         int listenerY,
         out float volume,
-        out float pan)
+        out float pan
+    )
     {
-        float dx = (sourceX - listenerX) / (float)WorldUnits.PerTile;
-        float dy = (sourceY - listenerY) / (float)WorldUnits.PerTile;
-        float distance = MathF.Sqrt((dx * dx) + (dy * dy));
+        var dx = (sourceX - listenerX) / (float)WorldUnits.PerTile;
+        var dy = (sourceY - listenerY) / (float)WorldUnits.PerTile;
+        var distance = MathF.Sqrt((dx * dx) + (dy * dy));
 
         if (distance <= FullVolumeTiles)
         {
@@ -45,7 +46,7 @@ public static class SpatialAudio
         }
         else
         {
-            float t = (distance - FullVolumeTiles) / (MaxHearingTiles - FullVolumeTiles);
+            var t = (distance - FullVolumeTiles) / (MaxHearingTiles - FullVolumeTiles);
             volume = 1f - t;
         }
 
@@ -60,17 +61,17 @@ public static class SpatialAudio
     /// <param name="spread">Maximum pitch offset in 0..0.5.</param>
     public static float PitchVariation(uint sequence, float spread = 0.08f)
     {
-        float clamped = Math.Clamp(spread, 0f, 0.5f);
+        var clamped = Math.Clamp(spread, 0f, 0.5f);
         if (clamped <= 0f)
         {
             return 0f;
         }
 
-        uint hash = sequence * 2654435761u;
+        var hash = sequence * 2654435761u;
         hash ^= hash >> 16;
         hash *= 2246822519u;
         hash ^= hash >> 13;
-        float unit = (hash & 0xFFFFu) / 32767.5f - 1f;
+        var unit = (hash & 0xFFFFu) / 32767.5f - 1f;
         return unit * clamped;
     }
 }

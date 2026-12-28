@@ -1,7 +1,7 @@
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
-using CryBits.Contracts.Movement.Paths;
 using System.Diagnostics;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Movement.Paths;
+using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Server.Ai;
 
@@ -20,10 +20,7 @@ internal static class NpcDiagnostics
     /// <param name="handle">The NPC whose plan failed.</param>
     /// <param name="definition">The definition the NPC belongs to.</param>
     /// <param name="reason">The pathfinder failure reason.</param>
-    internal static void PlanFailed(
-        EntityHandle handle,
-        ContentId<NpcDefinition> definition,
-        PathFailureReason reason)
+    internal static void PlanFailed(EntityHandle handle, ContentId<NpcDefinition> definition, PathFailureReason reason)
     {
         if (Trace.Listeners.Count == 0)
         {
@@ -31,7 +28,7 @@ internal static class NpcDiagnostics
         }
 
         Trace.TraceWarning(
-            FormattableString.Invariant(
-                $"NPC {handle} ({definition.Value}) could not plan a path: {reason}."));
+            FormattableString.Invariant($"NPC {handle} ({definition.Value}) could not plan a path: {reason}.")
+        );
     }
 }

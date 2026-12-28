@@ -1,9 +1,9 @@
-using CryBits.Content.Pipeline;
-using CryBits.Gameplay.Shared.Registration;
+using System.Collections.Concurrent;
 using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Tools;
 using CryBits.Contracts.Modules;
-using System.Collections.Concurrent;
+using CryBits.Gameplay.Shared.Registration;
 
 namespace CryBits.Cli.Mcp;
 
@@ -34,7 +34,8 @@ public sealed class ContentSession
     public async Task<T> WithProjectAsync<T>(
         string path,
         Func<ContentProject, T> action,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(action);
         var (key, entry) = Entry(path);
@@ -42,7 +43,7 @@ public sealed class ContentSession
         try
         {
             entry.Project ??= ContentProject.Open(key, LoadEffects(key));
-            return RunLocked(entry, key, action);
+            return RunLocked(entry, action);
         }
         finally
         {
@@ -60,7 +61,8 @@ public sealed class ContentSession
     public async Task<T> WithOpenProjectAsync<T>(
         string path,
         Func<ContentProject, T> action,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(action);
         var (key, entry) = Entry(path);
@@ -72,7 +74,7 @@ public sealed class ContentSession
                 throw NotOpen(key);
             }
 
-            return RunLocked(entry, key, action);
+            return RunLocked(entry, action);
         }
         finally
         {
@@ -91,7 +93,8 @@ public sealed class ContentSession
         string path,
         ContentProjectTemplate template,
         Func<ContentProject, T> action,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(action);
         var (key, entry) = Entry(path);
@@ -102,12 +105,13 @@ public sealed class ContentSession
             {
                 throw new ContentToolException(
                     "content.project.open",
-                    FormattableString.Invariant($"The project at '{key}' is already open in this server."));
+                    FormattableString.Invariant($"The project at '{key}' is already open in this server.")
+                );
             }
 
             var project = ContentProject.Create(key, template);
             entry.Project = project;
-            return RunLocked(entry, key, action);
+            return RunLocked(entry, action);
         }
         finally
         {
@@ -130,7 +134,9 @@ public sealed class ContentSession
         foreach (var file in Directory.EnumerateFiles(folder, "*.dll"))
         {
             ContentPaths.ResolveInsideProject(
-                root, FormattableString.Invariant($"{ModuleFolder.Name}/{Path.GetFileName(file)}"));
+                root,
+                FormattableString.Invariant($"{ModuleFolder.Name}/{Path.GetFileName(file)}")
+            );
         }
 
         try
@@ -143,14 +149,14 @@ public sealed class ContentSession
         }
     }
 
-    private static T RunLocked<T>(ProjectEntry entry, string key, Func<ContentProject, T> action)
+    private static T RunLocked<T>(ProjectEntry entry, Func<ContentProject, T> action)
     {
         try
         {
             return action(entry.Project!);
         }
-        catch (ContentToolException exception) when (
-            string.Equals(exception.Code, "project.changed", StringComparison.Ordinal))
+        catch (ContentToolException exception)
+            when (string.Equals(exception.Code, "project.changed", StringComparison.Ordinal))
         {
             // The folder changed under the session, so the next call reopens it from disk.
             entry.Project = null;
@@ -161,8 +167,8 @@ public sealed class ContentSession
     private static ContentToolException NotOpen(string key) =>
         new(
             "content.project.not-open",
-            FormattableString.Invariant(
-                $"The project at '{key}' is not open in this server. Call open_project first."));
+            FormattableString.Invariant($"The project at '{key}' is not open in this server. Call open_project first.")
+        );
 
     private (string Key, ProjectEntry Entry) Entry(string path)
     {
@@ -173,14 +179,20 @@ public sealed class ContentSession
             var full = Path.GetFullPath(path);
             key = Path.TrimEndingDirectorySeparator(ContentPaths.ResolveRealPath(full));
         }
-        catch (Exception exception) when (
-            exception is ArgumentException or NotSupportedException or PathTooLongException or
-            IOException or UnauthorizedAccessException)
+        catch (Exception exception)
+            when (exception
+                    is ArgumentException
+                        or NotSupportedException
+                        or PathTooLongException
+                        or IOException
+                        or UnauthorizedAccessException
+            )
         {
             throw new ContentToolException(
                 "content.project.path-invalid",
                 FormattableString.Invariant($"'{path}' is not a valid project folder path."),
-                exception);
+                exception
+            );
         }
 
         return (key, _projects.GetOrAdd(key, static _ => new ProjectEntry()));

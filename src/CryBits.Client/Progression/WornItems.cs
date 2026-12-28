@@ -1,9 +1,8 @@
+using System.Globalization;
+using CryBits.Client.Interface;
 using CryBits.Client.Inventory;
 using CryBits.Client.Screens;
-using CryBits.Client.Interface;
 using CryBits.Content.Definitions;
-using CryBits.Rendering.Views;
-using System.Globalization;
 
 namespace CryBits.Client.Progression;
 
@@ -28,15 +27,16 @@ public sealed class WornItems : ScreenPart
     }
 
     /// <inheritdoc />
-    public override void Bind(InterfaceBindings b)
+    public override void Bind(InterfaceBindings bindings)
     {
-        b.Values["hud.equipment_title"] = () => Context.Texts.Local("ui.hud.equipment_title", "Equipment");
-        b.Lists[EquipmentGrid] = EquipmentRows;
-        _grids.Declare(b, EquipmentGrid, ItemGridKind.Equipment, "equipment",
-            () => Context.Texts.Local("ui.equipment.hint", "Click to take off. Drop here to equip."));
+        bindings.Values["hud.equipment_title"] = () => Context.Texts.Local("ui.hud.equipment_title", "Equipment");
+        bindings.Lists[EquipmentGrid] = EquipmentRows;
+        _grids.Declare(bindings, EquipmentGrid, ItemGridKind.Equipment, "equipment", () =>
+            Context.Texts.Local("ui.equipment.hint", "Click to take off. Drop here to equip.")
+        );
     }
 
-    private IReadOnlyList<ListEntry> EquipmentRows()
+    private List<ListEntry> EquipmentRows()
     {
         var rows = new List<ListEntry>();
         if (Context.Self?.Equipment is not { } equipment)
@@ -46,30 +46,45 @@ public sealed class WornItems : ScreenPart
 
         var slotCount = Math.Min(
             equipment.Slots.Length,
-            EquipmentSlotCatalog.BuiltInCapacity + EquipmentSlotCatalog.CustomSlotCount(Context.Content.Definitions));
+            EquipmentSlotCatalog.BuiltInCapacity + EquipmentSlotCatalog.CustomSlotCount(Context.Content.Definitions)
+        );
         for (var index = 0; index < slotCount; index++)
         {
-            InventorySlotView slot = equipment[index];
-            string placeText = ItemText.SlotName(Context, index);
+            var slot = equipment[index];
+            var placeText = ItemText.SlotName(Context, index);
             var worn = !slot.IsEmpty && Context.Content.Definitions.Items.TryGet(slot.Item, out var item) ? item : null;
             var placeIndex = index;
-            Action unequip = () => UnequipSlotAt(placeIndex);
-            rows.Add(new ListEntry(
-                Context.Texts.Format("ui.equipment.row", "{0}: {1}", placeText, worn is null ? "-" : Context.Texts.Text(worn.Name)),
-                unequip,
-                worn is null
-                    ? new ItemSlot(
-                        null,
-                        EmptyPlace(index),
-                        Context.Texts.Format("ui.equipment.empty", "{0} (empty)", placeText),
-                        IsEmpty: true)
-                    : new ItemSlot(
-                        worn.Icon,
-                        string.Empty,
-                        ItemText.Describe(Context, worn, Context.Texts.Local("ui.equipment.hint_take_off", "Click to take off")),
-                        ItemLooks.Rarity(Context.Content, worn),
-                        Accent: ItemLooks.Tint(Context.Content, worn)),
-                worn is null ? null : unequip));
+            void Unequip() => UnequipSlotAt(placeIndex);
+            rows.Add(
+                new ListEntry(
+                    Context.Texts.Format(
+                        "ui.equipment.row",
+                        "{0}: {1}",
+                        placeText,
+                        worn is null ? "-" : Context.Texts.Text(worn.Name)
+                    ),
+                    Unequip,
+                    worn is null
+                        ? new ItemSlot(
+                            null,
+                            EmptyPlace(index),
+                            Context.Texts.Format("ui.equipment.empty", "{0} (empty)", placeText),
+                            IsEmpty: true
+                        )
+                        : new ItemSlot(
+                            worn.Icon,
+                            string.Empty,
+                            ItemText.Describe(
+                                Context,
+                                worn,
+                                Context.Texts.Local("ui.equipment.hint_take_off", "Click to take off")
+                            ),
+                            ItemLooks.Rarity(Context.Content, worn),
+                            Accent: ItemLooks.Tint(Context.Content, worn)
+                        ),
+                    worn is null ? null : Unequip
+                )
+            );
         }
 
         return rows;
@@ -77,10 +92,12 @@ public sealed class WornItems : ScreenPart
 
     private bool EquipFromInventory(ItemGridDrop drop)
     {
-        if (Context.Self?.Inventory is not { } inventory
-            || !ItemGrids.TrySlot(inventory, drop.FromIndex, out InventorySlotView slot)
+        if (
+            Context.Self?.Inventory is not { } inventory
+            || !ItemGrids.TrySlot(inventory, drop.FromIndex, out var slot)
             || slot.IsEmpty
-            || !Context.Content.Definitions.Items.TryGet(slot.Item, out var item))
+            || !Context.Content.Definitions.Items.TryGet(slot.Item, out var item)
+        )
         {
             return false;
         }
@@ -89,7 +106,12 @@ public sealed class WornItems : ScreenPart
         {
             return _grids.Refuse(
                 ItemGridKind.Equipment,
-                Context.Texts.Format("ui.equipment.does_not_fit", "{0} does not fit that slot.", Context.Texts.Text(item.Name)));
+                Context.Texts.Format(
+                    "ui.equipment.does_not_fit",
+                    "{0} does not fit that slot.",
+                    Context.Texts.Text(item.Name)
+                )
+            );
         }
 
         return _grids.Equip(drop.FromIndex);
@@ -97,13 +119,15 @@ public sealed class WornItems : ScreenPart
 
     private bool UnequipToInventory(ItemGridDrop drop)
     {
-        if (Context.Self?.Equipment is not { } equipment
+        if (
+            Context.Self?.Equipment is not { } equipment
             || drop.FromIndex < 0
             || drop.FromIndex >= equipment.Slots.Length
             || equipment[drop.FromIndex].IsEmpty
             || Context.Self?.Inventory is not { } inventory
             || drop.ToIndex < 0
-            || drop.ToIndex >= inventory.Slots.Length)
+            || drop.ToIndex >= inventory.Slots.Length
+        )
         {
             return false;
         }
@@ -113,10 +137,12 @@ public sealed class WornItems : ScreenPart
 
     private bool UnequipSlotAt(int index)
     {
-        if (Context.Self?.Equipment is not { } equipment
+        if (
+            Context.Self?.Equipment is not { } equipment
             || index < 0
             || index >= equipment.Slots.Length
-            || equipment[index].IsEmpty)
+            || equipment[index].IsEmpty
+        )
         {
             return false;
         }
@@ -126,22 +152,21 @@ public sealed class WornItems : ScreenPart
             return UnequipSlot((EquipmentSlot)index);
         }
 
-        return _grids.Send(
-            [ItemGridKind.Equipment, ItemGridKind.Inventory],
-            () => Context.Session.Commands.UnequipSlotAsync(index));
+        return _grids.Send([ItemGridKind.Equipment, ItemGridKind.Inventory], () =>
+            Context.Session.Commands.UnequipSlotAsync(index)
+        );
     }
 
     private bool UnequipSlot(EquipmentSlot place)
     {
-        if (Context.Self?.Equipment is not { } equipment
-            || equipment[(int)place].IsEmpty)
+        if (Context.Self?.Equipment is not { } equipment || equipment[(int)place].IsEmpty)
         {
             return false;
         }
 
-        return _grids.Send(
-            [ItemGridKind.Equipment, ItemGridKind.Inventory],
-            () => Context.Session.Commands.UnequipAsync(place));
+        return _grids.Send([ItemGridKind.Equipment, ItemGridKind.Inventory], () =>
+            Context.Session.Commands.UnequipAsync(place)
+        );
     }
 
     private string EmptyPlace(int index)
@@ -153,8 +178,14 @@ public sealed class WornItems : ScreenPart
                 : string.Empty;
         }
 
-        if (EquipmentSlotCatalog.TryGet(Context.Content.Definitions, index - EquipmentSlotCatalog.BuiltInCapacity, out var definition, out var copy)
-            && definition is not null)
+        if (
+            EquipmentSlotCatalog.TryGet(
+                Context.Content.Definitions,
+                index - EquipmentSlotCatalog.BuiltInCapacity,
+                out var definition,
+                out var copy
+            ) && definition is not null
+        )
         {
             var text = Context.Texts.Text(definition.ShortName ?? definition.Name);
             return definition.Copies > 1 ? text + (copy + 1).ToString(CultureInfo.InvariantCulture) : text;

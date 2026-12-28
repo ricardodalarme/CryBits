@@ -1,8 +1,7 @@
-using CryBits.Content.Assets;
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Editor.Panels.Tilesets;
 
@@ -74,19 +73,23 @@ public sealed class AssetUsageIndex
             Scan(usages, map.Definition, "map", DocumentPath.Map(map.Definition.Id));
         }
 
-        return new AssetUsageIndex(usages
-            .ToImmutable()
-            .Sort(static (left, right) =>
-            {
-                var result = left.Asset.CompareTo(right.Asset);
-                if (result != 0)
-                {
-                    return result;
-                }
+        return new AssetUsageIndex(
+            usages
+                .ToImmutable()
+                .Sort(
+                    static (left, right) =>
+                    {
+                        var result = left.Asset.CompareTo(right.Asset);
+                        if (result != 0)
+                        {
+                            return result;
+                        }
 
-                result = left.Path.CompareTo(right.Path);
-                return result != 0 ? result : string.CompareOrdinal(left.Field, right.Field);
-            }));
+                        result = left.Path.CompareTo(right.Path);
+                        return result != 0 ? result : string.CompareOrdinal(left.Field, right.Field);
+                    }
+                )
+        );
     }
 
     /// <summary>Returns the references to one asset, in stable order.</summary>
@@ -143,10 +146,7 @@ public static class AssetRemovalPolicy
 
         if (asset.IsEmpty)
         {
-            return new AssetRemovalDecision(
-                false,
-                false,
-                "An empty asset identity is not a removable manifest entry.");
+            return new AssetRemovalDecision(false, false, "An empty asset identity is not a removable manifest entry.");
         }
 
         var usages = index.UsageFor(asset);
@@ -160,14 +160,17 @@ public static class AssetRemovalPolicy
             .Take(MaximumNamedReferences)
             .ToArray();
         var remainder = usages.Length - names.Length;
-        var detail = remainder > 0
-            ? FormattableString.Invariant($"{string.Join(", ", names)}, and {remainder} more")
-            : string.Join(", ", names);
+        var detail =
+            remainder > 0
+                ? FormattableString.Invariant($"{string.Join(", ", names)}, and {remainder} more")
+                : string.Join(", ", names);
 
         return new AssetRemovalDecision(
             false,
             true,
             FormattableString.Invariant(
-                $"The asset is referenced by {usages.Length} document(s): {detail}. Removing a referenced asset is blocked; update those references first."));
+                $"The asset is referenced by {usages.Length} document(s): {detail}. Removing a referenced asset is blocked; update those references first."
+            )
+        );
     }
 }

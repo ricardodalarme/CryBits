@@ -8,7 +8,6 @@ using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Gameplay.Shared.Movement;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Shared.Vitals;
@@ -60,7 +59,8 @@ namespace CryBits.Gameplay.Server.Summons;
         typeof(Casting),
     ],
     RunsAfter = ["rpg.death", "rpg.npc_respawn", "rpg.threat"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class SummonSystem : ISystem
 {
     private const int PlacementTries = 3;
@@ -115,8 +115,11 @@ public sealed class SummonSystem : ISystem
             {
                 reason = SummonEndReason.Removed;
             }
-            else if (!world.Has<VitalPools>(handle) || world.Read<VitalPools>(handle).IsDead
-                || (world.Has<NpcState>(handle) && world.Read<NpcState>(handle).RespawnTick != 0))
+            else if (
+                !world.Has<VitalPools>(handle)
+                || world.Read<VitalPools>(handle).IsDead
+                || (world.Has<NpcState>(handle) && world.Read<NpcState>(handle).RespawnTick != 0)
+            )
             {
                 reason = SummonEndReason.Defeated;
             }
@@ -138,14 +141,10 @@ public sealed class SummonSystem : ISystem
         }
     }
 
-    private bool Create(
-        in SystemContext context,
-        World world,
-        long tick,
-        in SummonRequest request,
-        ref int created)
+    private bool Create(in SystemContext context, World world, long tick, in SummonRequest request, ref int created)
     {
-        if (!context.Content.Definitions.Summons.TryGet(request.Definition, out var definition)
+        if (
+            !context.Content.Definitions.Summons.TryGet(request.Definition, out var definition)
             || !context.Content.Definitions.Npcs.TryGet(definition.Npc, out var template)
             || request.Owner.IsNone
             || !world.Entities.IsAlive(request.Owner)
@@ -153,7 +152,9 @@ public sealed class SummonSystem : ISystem
             || world.Read<Position>(request.Owner).Map != request.Map
             || (world.Has<VitalPools>(request.Owner) && world.Read<VitalPools>(request.Owner).IsDead)
             || (world.Has<ZoneTransfer>(request.Owner) && world.Read<ZoneTransfer>(request.Owner).HasTarget)
-            || SummonRules.ActiveCount(world, request.Definition, request.Owner, tick, _removing) >= definition.MaxPerOwner)
+            || SummonRules.ActiveCount(world, request.Definition, request.Owner, tick, _removing)
+                >= definition.MaxPerOwner
+        )
         {
             return false;
         }
@@ -165,28 +166,29 @@ public sealed class SummonSystem : ISystem
         }
 
         var key = DeterministicEntityKeys.ForSummon(
-            context.Tick.WorldSeed, context.Random.Zone, context.Tick.Tick, created);
+            context.Tick.WorldSeed,
+            context.Random.Zone,
+            context.Tick.Tick,
+            created
+        );
         var worldPosition = tile.ToWorldCenter();
         var position = new Position(request.Map, worldPosition, request.Facing, request.Floor);
-        var expiresAt = tick > long.MaxValue - definition.DurationTicks
-            ? long.MaxValue
-            : tick + definition.DurationTicks;
+        var expiresAt =
+            tick > long.MaxValue - definition.DurationTicks ? long.MaxValue : tick + definition.DurationTicks;
         var state = new SummonState(
             request.Definition,
             request.Owner,
             world.Entities.Key(request.Owner),
             expiresAt,
-            definition.Order);
+            definition.Order
+        );
         var handle = world.Create(key);
         world.Add(handle, position);
         world.Add(handle, new MovementState(0, MovementMode.Walk, Math.Max(template.MovementSpeed, 0), Moving: false));
         world.Add(
             handle,
-            new VitalPools(
-                template.Vitals.Hp,
-                template.Vitals.Mp,
-                template.Vitals.MaxHp,
-                template.Vitals.MaxMp));
+            new VitalPools(template.Vitals.Hp, template.Vitals.Mp, template.Vitals.MaxHp, template.Vitals.MaxMp)
+        );
         world.Add(handle, new NpcState(template.Id, EntityHandle.None, SummonState.SpawnIndex, 0));
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         world.Add(handle, new AttackState(EntityHandle.None, 0, context.Content.Rules.Combat.AttackCycleTicks));
@@ -199,14 +201,17 @@ public sealed class SummonSystem : ISystem
 
         world.Add(handle, state);
         context.Spatial.Add(handle, position, collidable: false);
-        context.Events?.Emit(new SummonSpawnedEvent(
-            handle,
-            request.Owner,
-            request.Definition,
-            expiresAt,
-            request.Map,
-            worldPosition,
-            context.Tick.Tick));
+        context.Events?.Emit(
+            new SummonSpawnedEvent(
+                handle,
+                request.Owner,
+                request.Definition,
+                expiresAt,
+                request.Map,
+                worldPosition,
+                context.Tick.Tick
+            )
+        );
         return true;
     }
 
@@ -231,8 +236,7 @@ public sealed class SummonSystem : ISystem
                     }
 
                     var candidate = new TilePosition(anchor.X + x, anchor.Y + y);
-                    if (collision.IsInBounds(map, candidate)
-                        && !collision.IsBlocked(map, candidate, EntityHandle.None))
+                    if (collision.IsInBounds(map, candidate) && !collision.IsBlocked(map, candidate, EntityHandle.None))
                     {
                         tile = candidate;
                         return true;
@@ -250,7 +254,8 @@ public sealed class SummonSystem : ISystem
         World world,
         EntityHandle handle,
         in SummonState state,
-        SummonEndReason reason)
+        SummonEndReason reason
+    )
     {
         _removing.Add(handle);
         if (world.Has<Position>(handle))
@@ -262,12 +267,15 @@ public sealed class SummonSystem : ISystem
             }
         }
 
-        context.Events?.Emit(new SummonEndedEvent(
-            handle,
-            state.HasOwner && world.Entities.IsAlive(state.Owner) ? state.Owner : EntityHandle.None,
-            state.Definition,
-            reason,
-            context.Tick.Tick));
+        context.Events?.Emit(
+            new SummonEndedEvent(
+                handle,
+                state.HasOwner && world.Entities.IsAlive(state.Owner) ? state.Owner : EntityHandle.None,
+                state.Definition,
+                reason,
+                context.Tick.Tick
+            )
+        );
         if (context.Structural is { } structural)
         {
             structural.Destroy(new DestroyEntityCommand(handle));

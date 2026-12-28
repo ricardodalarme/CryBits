@@ -1,7 +1,7 @@
-using CryBits.Core.Hashing;
-using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.Globalization;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
 
 namespace CryBits.Client.Content;
 
@@ -45,9 +45,7 @@ public static class ContentCachePaths
             throw new ArgumentException("A cache path needs a real content hash.", nameof(hash));
         }
 
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{Root}/{revision.Value:N}/{hash.ToHex()}");
+        return string.Create(CultureInfo.InvariantCulture, $"{Root}/{revision.Value:N}/{hash.ToHex()}");
     }
 }
 
@@ -94,7 +92,8 @@ public readonly record struct ContentCacheResult(
     ContentRevision Revision,
     ContentHash Hash,
     long EvictedBytes,
-    int EvictedEntries)
+    int EvictedEntries
+)
 {
     /// <summary>Returns whether the operation succeeded.</summary>
     public bool Success =>
@@ -114,7 +113,8 @@ public readonly record struct ContentCacheEntry(
     ContentHash Hash,
     int Length,
     string RelativePath,
-    long LastUsed);
+    long LastUsed
+);
 
 /// <summary>
 /// Configuration of the client content cache.
@@ -234,7 +234,7 @@ public sealed class ContentCache
         }
 
         var key = (revision, hash);
-        if (_blobs.TryGetValue(key, out Blob? existing))
+        if (_blobs.TryGetValue(key, out var existing))
         {
             existing.Touch(++_accessCounter);
             return new ContentCacheResult(ContentCacheStatus.Stored, revision, hash, 0, 0);
@@ -249,7 +249,7 @@ public sealed class ContentCache
         // everything else. Check that before evicting anything, so a store that cannot succeed leaves
         // the cache untouched and a staged download cannot evict its own earlier blobs.
         long evictable = 0;
-        foreach (Blob resident in _blobs.Values)
+        foreach (var resident in _blobs.Values)
         {
             if (!IsPinned(resident.Revision))
             {
@@ -266,14 +266,15 @@ public sealed class ContentCache
         var evictedEntries = 0;
         while (TotalBytes + payload.Length > _budgetBytes)
         {
-            if (!TryEvictOne(out Blob? evicted))
+            if (!TryEvictOne(out var evicted))
             {
                 return new ContentCacheResult(
                     ContentCacheStatus.BudgetExceeded,
                     revision,
                     hash,
                     evictedBytes,
-                    evictedEntries);
+                    evictedEntries
+                );
             }
 
             TotalBytes -= evicted.Data.Length;
@@ -281,16 +282,11 @@ public sealed class ContentCache
             evictedEntries++;
         }
 
-        long stamp = ++_accessCounter;
+        var stamp = ++_accessCounter;
         _blobs[key] = new Blob(revision, hash, payload.ToArray(), stamp, insertionOrder: stamp);
         TotalBytes += payload.Length;
 
-        return new ContentCacheResult(
-            ContentCacheStatus.Stored,
-            revision,
-            hash,
-            evictedBytes,
-            evictedEntries);
+        return new ContentCacheResult(ContentCacheStatus.Stored, revision, hash, evictedBytes, evictedEntries);
     }
 
     /// <summary>Reads a blob and promotes it to the most recently used position.</summary>
@@ -305,7 +301,7 @@ public sealed class ContentCache
     /// </remarks>
     public bool TryRead(ContentRevision revision, ContentHash hash, out ReadOnlyMemory<byte> payload)
     {
-        if (_blobs.TryGetValue((revision, hash), out Blob? blob))
+        if (_blobs.TryGetValue((revision, hash), out var blob))
         {
             blob.Touch(++_accessCounter);
             payload = blob.Data;
@@ -354,7 +350,7 @@ public sealed class ContentCache
             return new ContentCacheResult(ContentCacheStatus.NothingStaged, ActiveRevision, ContentHash.Empty, 0, 0);
         }
 
-        ContentRevision activated = StagedRevision;
+        var activated = StagedRevision;
         ActiveRevision = activated;
         StagedRevision = ContentRevision.Empty;
 
@@ -367,7 +363,7 @@ public sealed class ContentCache
     public ImmutableArray<ContentCacheEntry> Entries(ContentRevision revision)
     {
         var entries = ImmutableArray.CreateBuilder<ContentCacheEntry>();
-        foreach (Blob blob in _blobs.Values)
+        foreach (var blob in _blobs.Values)
         {
             if (blob.Revision == revision)
             {
@@ -399,7 +395,7 @@ public sealed class ContentCache
     private bool TryEvictOne(out Blob evicted)
     {
         Blob? candidate = null;
-        foreach (Blob blob in _blobs.Values)
+        foreach (var blob in _blobs.Values)
         {
             if (IsPinned(blob.Revision))
             {
@@ -424,15 +420,15 @@ public sealed class ContentCache
     }
 
     private bool IsPinned(ContentRevision revision) =>
-        revision == ActiveRevision
-        || (!StagedRevision.IsEmpty && revision == StagedRevision);
+        revision == ActiveRevision || (!StagedRevision.IsEmpty && revision == StagedRevision);
 
     private sealed class Blob(
         ContentRevision revision,
         ContentHash hash,
         byte[] data,
         long lastUsed,
-        long insertionOrder)
+        long insertionOrder
+    )
     {
         public ContentRevision Revision { get; } = revision;
 
@@ -447,9 +443,7 @@ public sealed class ContentCache
         public void Touch(long stamp) => LastUsed = stamp;
 
         public bool IsOlderThan(Blob other) =>
-            LastUsed != other.LastUsed
-                ? LastUsed < other.LastUsed
-                : InsertionOrder < other.InsertionOrder;
+            LastUsed != other.LastUsed ? LastUsed < other.LastUsed : InsertionOrder < other.InsertionOrder;
 
         public ContentCacheEntry ToEntry() =>
             new(Revision, Hash, Data.Length, ContentCachePaths.For(Revision, Hash), LastUsed);

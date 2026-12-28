@@ -1,4 +1,5 @@
 using CryBits.Persistence.Models;
+using CryBits.Persistence.Tests.Models;
 using CryBits.Persistence.Tests.Repositories.Fakes;
 
 namespace CryBits.Persistence.Tests.Repositories;
@@ -16,7 +17,9 @@ public sealed class ContentRevisionRepositoryTests
 
         var found = await repository.GetAsync(TestData.Revision, TestContext.Current.CancellationToken);
         var missing = await repository.GetAsync(
-            new CryBits.Core.Ids.ContentRevision(Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd")), TestContext.Current.CancellationToken);
+            new Core.Ids.ContentRevision(Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd")),
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(found.IsSuccess);
         Assert.Equal(revision, found.Value);
@@ -32,7 +35,8 @@ public sealed class ContentRevisionRepositoryTests
         var live = TestData.RevisionRecord(
             id: Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"),
             status: ContentRevisionStatus.Live,
-            promotedAt: TestData.Updated);
+            promotedAt: TestData.Updated
+        );
         repository.Seed(draft);
         repository.Seed(live);
 
@@ -56,13 +60,18 @@ public sealed class ContentRevisionRepositoryTests
         var promoted = await repository.PromoteAsync(
             TestData.Revision,
             ContentRevisionStatus.Live,
-            TestData.Updated, TestContext.Current.CancellationToken);
+            TestData.Updated,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(promoted.IsSuccess);
         Assert.Equal(ContentRevisionStatus.Live, promoted.Value.Status);
         Assert.Equal(TestData.Updated, promoted.Value.PromotedAt);
         Assert.True(promoted.Value.IsLive);
-        Assert.Equal(ContentRevisionStatus.Live, (await repository.GetAsync(TestData.Revision, TestContext.Current.CancellationToken)).Value.Status);
+        Assert.Equal(
+            ContentRevisionStatus.Live,
+            (await repository.GetAsync(TestData.Revision, TestContext.Current.CancellationToken)).Value.Status
+        );
     }
 
     /// <summary>Promoting a missing revision or an unknown status is a result failure.</summary>
@@ -71,22 +80,27 @@ public sealed class ContentRevisionRepositoryTests
     {
         var repository = new InMemoryContentRevisionRepository();
         repository.Seed(TestData.RevisionRecord());
-        var missing = new CryBits.Core.Ids.ContentRevision(Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"));
+        var missing = new Core.Ids.ContentRevision(Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"));
 
         var missingRevision = await repository.PromoteAsync(
             missing,
             ContentRevisionStatus.Live,
-            TestData.Updated, TestContext.Current.CancellationToken);
+            TestData.Updated,
+            TestContext.Current.CancellationToken
+        );
         var unknownStatus = await repository.PromoteAsync(
             TestData.Revision,
             "unknown",
-            TestData.Updated, TestContext.Current.CancellationToken);
+            TestData.Updated,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.Equal(PersistenceErrors.NotFound, missingRevision.Error.Code);
         Assert.Equal(PersistenceErrors.InvalidState, unknownStatus.Error.Code);
         Assert.Equal(
             ContentRevisionStatus.Draft,
-            (await repository.GetAsync(TestData.Revision, TestContext.Current.CancellationToken)).Value.Status);
+            (await repository.GetAsync(TestData.Revision, TestContext.Current.CancellationToken)).Value.Status
+        );
     }
 
     /// <summary>Activation archives the previous live revision and promotes the new one atomically.</summary>
@@ -94,11 +108,13 @@ public sealed class ContentRevisionRepositoryTests
     public async Task Activate_archives_the_old_live_revision()
     {
         var repository = new InMemoryContentRevisionRepository();
-        var oldLive = TestData.RevisionRecord(
-            status: ContentRevisionStatus.Live,
-            promotedAt: TestData.Created);
+        var oldLive = TestData.RevisionRecord(status: ContentRevisionStatus.Live, promotedAt: TestData.Created);
         var nextId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
-        var next = TestData.RevisionRecord(id: nextId, status: ContentRevisionStatus.Published, promotedAt: TestData.Created);
+        var next = TestData.RevisionRecord(
+            id: nextId,
+            status: ContentRevisionStatus.Published,
+            promotedAt: TestData.Created
+        );
         repository.Seed(oldLive);
         repository.Seed(next);
 
@@ -123,7 +139,11 @@ public sealed class ContentRevisionRepositoryTests
         var live = TestData.RevisionRecord(status: ContentRevisionStatus.Live, promotedAt: TestData.Created);
         repository.Seed(live);
 
-        var activated = await repository.ActivateAsync(live.Id, TestData.Updated, TestContext.Current.CancellationToken);
+        var activated = await repository.ActivateAsync(
+            live.Id,
+            TestData.Updated,
+            TestContext.Current.CancellationToken
+        );
         var allLive = await repository.ListAsync(ContentRevisionStatus.Live, TestContext.Current.CancellationToken);
 
         Assert.Same(live, activated.Value);
@@ -142,16 +162,18 @@ public sealed class ContentRevisionRepositoryTests
         repository.Seed(TestData.RevisionRecord(id: nextId, status: ContentRevisionStatus.Published));
 
         var promoted = await repository.PromoteAsync(
-            new CryBits.Core.Ids.ContentRevision(nextId),
+            new Core.Ids.ContentRevision(nextId),
             ContentRevisionStatus.Live,
             TestData.Updated,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         var live = await repository.ListAsync(ContentRevisionStatus.Live, TestContext.Current.CancellationToken);
         var draftPromotion = await repository.PromoteAsync(
             TestData.Revision,
             ContentRevisionStatus.Draft,
             TestData.Updated,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(promoted.IsSuccess);
         Assert.Single(live.Value);
@@ -168,7 +190,13 @@ public sealed class ContentRevisionRepositoryTests
         var highId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
         repository.Seed(TestData.RevisionRecord(id: highId));
         repository.Seed(TestData.RevisionRecord(id: lowId));
-        repository.Seed(TestData.RevisionRecord(id: TestData.Revision.Value, status: ContentRevisionStatus.Published, promotedAt: TestData.Updated));
+        repository.Seed(
+            TestData.RevisionRecord(
+                id: TestData.Revision.Value,
+                status: ContentRevisionStatus.Published,
+                promotedAt: TestData.Updated
+            )
+        );
 
         var listed = await repository.ListAsync(null, TestContext.Current.CancellationToken);
 
@@ -186,19 +214,23 @@ public sealed class ContentRevisionRepositoryTests
         var missingId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
         var token = new CancellationToken(canceled: true);
 
-        var missing = await repository.ActivateAsync(missingId, TestData.Updated, TestContext.Current.CancellationToken);
-        var cancelledGet = await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => repository.GetAsync(TestData.Revision, token));
-        var cancelledActivate = await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => repository.ActivateAsync(TestData.Revision.Value, TestData.Updated, token));
-        var cancelledList = await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => repository.ListAsync(null, token));
-        var cancelledPromote = await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => repository.PromoteAsync(
-                TestData.Revision,
-                ContentRevisionStatus.Published,
-                TestData.Updated,
-                token));
+        var missing = await repository.ActivateAsync(
+            missingId,
+            TestData.Updated,
+            TestContext.Current.CancellationToken
+        );
+        var cancelledGet = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            repository.GetAsync(TestData.Revision, token)
+        );
+        var cancelledActivate = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            repository.ActivateAsync(TestData.Revision.Value, TestData.Updated, token)
+        );
+        var cancelledList = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            repository.ListAsync(null, token)
+        );
+        var cancelledPromote = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            repository.PromoteAsync(TestData.Revision, ContentRevisionStatus.Published, TestData.Updated, token)
+        );
 
         Assert.Equal(PersistenceErrors.NotFound, missing.Error.Code);
         Assert.IsType<OperationCanceledException>(cancelledGet);

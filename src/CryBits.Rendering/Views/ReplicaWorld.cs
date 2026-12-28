@@ -1,6 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
-using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Rendering.Views;
 
@@ -38,11 +38,7 @@ public interface IReplicaChangeSink
     /// <param name="previousPosition">The placement before the update.</param>
     /// <param name="positionChanged">Whether the tile or the world position changed.</param>
     /// <param name="died">Whether the update took the entity from a live health pool to a dead one.</param>
-    void OnEntityUpdated(
-        ReplicaEntity entity,
-        in PositionView previousPosition,
-        bool positionChanged,
-        bool died);
+    void OnEntityUpdated(ReplicaEntity entity, in PositionView previousPosition, bool positionChanged, bool died);
 
     /// <summary>Called after an entity left the replica.</summary>
     /// <param name="entity">The entity as it was when it left.</param>
@@ -106,9 +102,9 @@ public interface IReplicaChangeSink
 /// </remarks>
 public sealed class ReplicaWorld
 {
-    private readonly Dictionary<uint, ReplicaEntity> _byWireId = new();
-    private readonly Dictionary<EntityKey, ReplicaEntity> _byKey = new();
-    private readonly Dictionary<EntityKey, ReplicaEntity> _reusable = new();
+    private readonly Dictionary<uint, ReplicaEntity> _byWireId = [];
+    private readonly Dictionary<EntityKey, ReplicaEntity> _byKey = [];
+    private readonly Dictionary<EntityKey, ReplicaEntity> _reusable = [];
     private readonly HashSet<uint> _knownAliases = [];
 
     /// <summary>The sequence of the last applied snapshot; zero means none.</summary>
@@ -196,8 +192,7 @@ public sealed class ReplicaWorld
 
     private ReplicaApplyResult ApplyDelta(ReplicaSnapshot snapshot, IReplicaChangeSink? changes)
     {
-        if (snapshot.SnapshotSequence == 0
-            || !IsNewer(snapshot.SnapshotSequence, LastSnapshotSequence))
+        if (snapshot.SnapshotSequence == 0 || !IsNewer(snapshot.SnapshotSequence, LastSnapshotSequence))
         {
             return ReplicaApplyResult.SupersededResult(snapshot.SnapshotSequence);
         }
@@ -220,7 +215,7 @@ public sealed class ReplicaWorld
         var dropped = 0;
         for (var index = 0; index < snapshot.Spawns.Count; index++)
         {
-            ReplicaSpawn spawn = snapshot.Spawns[index];
+            var spawn = snapshot.Spawns[index];
             _knownAliases.Add(spawn.Id.Value);
 
             if (!spawn.Components.Has<Position>())
@@ -230,7 +225,7 @@ public sealed class ReplicaWorld
             }
 
             // A repeated spawn of a live entity is an update: announcing it again would replay its arrival.
-            if (_byWireId.TryGetValue(spawn.Id.Value, out ReplicaEntity? live))
+            if (_byWireId.TryGetValue(spawn.Id.Value, out var live))
             {
                 ApplyUpdate(live, spawn.Components, snapshot.ServerTick, snapshot.SnapshotSequence, changes);
                 continue;
@@ -244,8 +239,8 @@ public sealed class ReplicaWorld
         var ignored = 0;
         for (var index = 0; index < snapshot.Updates.Count; index++)
         {
-            ReplicaUpdate update = snapshot.Updates[index];
-            if (!_byWireId.TryGetValue(update.Id.Value, out ReplicaEntity? entity))
+            var update = snapshot.Updates[index];
+            if (!_byWireId.TryGetValue(update.Id.Value, out var entity))
             {
                 // The alias is known but not renderable: a component body this build cannot decode. The
                 // record is tolerated, not a protocol violation, so a newer server cannot trap the client
@@ -271,13 +266,16 @@ public sealed class ReplicaWorld
             updated,
             despawned,
             dropped,
-            ignored);
+            ignored
+        );
     }
 
     private ReplicaApplyResult ApplyKeyframe(ReplicaSnapshot snapshot, IReplicaChangeSink? changes)
     {
-        if (snapshot.SnapshotSequence == 0
-            || (LastSnapshotSequence != 0 && !IsNewer(snapshot.SnapshotSequence, LastSnapshotSequence)))
+        if (
+            snapshot.SnapshotSequence == 0
+            || (LastSnapshotSequence != 0 && !IsNewer(snapshot.SnapshotSequence, LastSnapshotSequence))
+        )
         {
             return ReplicaApplyResult.SupersededResult(snapshot.SnapshotSequence);
         }
@@ -292,8 +290,8 @@ public sealed class ReplicaWorld
         // A keyframe is authoritative: its despawns describe aliases the server already forgot, so they
         // are ignored rather than validated against the client's live set. A reset is only announced
         // when there was a live set to replace; a first keyframe has nothing to discard.
-        bool replacedLiveSet = _byWireId.Count != 0;
-        foreach (ReplicaEntity entity in _byWireId.Values)
+        var replacedLiveSet = _byWireId.Count != 0;
+        foreach (var entity in _byWireId.Values)
         {
             _reusable[entity.Key] = entity;
         }
@@ -310,7 +308,7 @@ public sealed class ReplicaWorld
         var dropped = 0;
         for (var index = 0; index < snapshot.Spawns.Count; index++)
         {
-            ReplicaSpawn spawn = snapshot.Spawns[index];
+            var spawn = snapshot.Spawns[index];
             _knownAliases.Add(spawn.Id.Value);
 
             if (!spawn.Components.Has<Position>())
@@ -329,14 +327,7 @@ public sealed class ReplicaWorld
         LastServerTick = snapshot.ServerTick;
         LastAckedInputSequence = snapshot.AckInputSequence;
 
-        return new ReplicaApplyResult(
-            ReplicaApplyStatus.Applied,
-            snapshot.SnapshotSequence,
-            spawned,
-            0,
-            0,
-            dropped,
-            0);
+        return new ReplicaApplyResult(ReplicaApplyStatus.Applied, snapshot.SnapshotSequence, spawned, 0, 0, dropped, 0);
     }
 
     /// <summary>
@@ -350,13 +341,13 @@ public sealed class ReplicaWorld
         var freedKeys = new HashSet<EntityKey>();
         for (var index = 0; index < snapshot.Despawns.Count; index++)
         {
-            WireEntityId id = snapshot.Despawns[index].Id;
+            var id = snapshot.Despawns[index].Id;
             if (id.IsNone || !despawned.Add(id.Value))
             {
                 return false;
             }
 
-            if (_byWireId.TryGetValue(id.Value, out ReplicaEntity? entity))
+            if (_byWireId.TryGetValue(id.Value, out var entity))
             {
                 freedKeys.Add(entity.Key);
             }
@@ -365,7 +356,7 @@ public sealed class ReplicaWorld
         var updated = new HashSet<uint>();
         for (var index = 0; index < snapshot.Updates.Count; index++)
         {
-            WireEntityId id = snapshot.Updates[index].Id;
+            var id = snapshot.Updates[index].Id;
             if (id.IsNone || !updated.Add(id.Value) || !_knownAliases.Contains(id.Value))
             {
                 return false;
@@ -379,7 +370,7 @@ public sealed class ReplicaWorld
 
         for (var index = 0; index < snapshot.Spawns.Count; index++)
         {
-            ReplicaSpawn spawn = snapshot.Spawns[index];
+            var spawn = snapshot.Spawns[index];
 
             // The spawn and despawn sections are disjoint by protocol.
             if (despawned.Contains(spawn.Id.Value))
@@ -390,7 +381,7 @@ public sealed class ReplicaWorld
             // A delta repeats a spawn until it is acknowledged, but may not rebind a live alias.
             if (_knownAliases.Contains(spawn.Id.Value))
             {
-                if (_byWireId.TryGetValue(spawn.Id.Value, out ReplicaEntity? live) && live.Key != spawn.Key)
+                if (_byWireId.TryGetValue(spawn.Id.Value, out var live) && live.Key != spawn.Key)
                 {
                     return false;
                 }
@@ -419,7 +410,7 @@ public sealed class ReplicaWorld
 
         for (var index = 0; index < spawns.Count; index++)
         {
-            ReplicaSpawn spawn = spawns[index];
+            var spawn = spawns[index];
             if (spawn.Id.IsNone || spawn.Key.IsEmpty || !ids.Add(spawn.Id.Value))
             {
                 return false;
@@ -441,11 +432,12 @@ public sealed class ReplicaWorld
         ulong serverTick,
         uint sequence,
         bool resetHistory,
-        IReplicaChangeSink? changes)
+        IReplicaChangeSink? changes
+    )
     {
         // A keyframe or an alias change re-identifies the same durable entity. The key is the identity
         // the UI holds, so the existing instance is kept and moved instead of being replaced.
-        if (_byKey.TryGetValue(spawn.Key, out ReplicaEntity? bound))
+        if (_byKey.TryGetValue(spawn.Key, out var bound))
         {
             _byWireId.Remove(bound.WireId.Value);
             _byKey.Remove(spawn.Key);
@@ -453,7 +445,7 @@ public sealed class ReplicaWorld
         }
 
         ReplicaEntity entity;
-        if (_reusable.Remove(spawn.Key, out ReplicaEntity? reusable))
+        if (_reusable.Remove(spawn.Key, out var reusable))
         {
             entity = reusable;
             entity.ApplyAlias(spawn.Id);
@@ -474,7 +466,7 @@ public sealed class ReplicaWorld
     {
         _knownAliases.Remove(id.Value);
 
-        if (!_byWireId.Remove(id.Value, out ReplicaEntity? entity))
+        if (!_byWireId.Remove(id.Value, out var entity))
         {
             return false;
         }
@@ -490,9 +482,10 @@ public sealed class ReplicaWorld
         in ReplicaComponentSet components,
         ulong serverTick,
         uint sequence,
-        IReplicaChangeSink? changes)
+        IReplicaChangeSink? changes
+    )
     {
-        PositionView previous = entity.Position;
+        var previous = entity.Position;
         var previousVitals = entity.Vitals;
 
         entity.ApplyUpdate(components, serverTick, sequence);
@@ -501,8 +494,8 @@ public sealed class ReplicaWorld
             return;
         }
 
-        bool positionChanged = entity.Position.Tile != previous.Tile || entity.Position.World != previous.World;
-        bool died = previousVitals.Hp > 0 && entity.Vitals.Hp <= 0;
+        var positionChanged = entity.Position.Tile != previous.Tile || entity.Position.World != previous.World;
+        var died = previousVitals.Hp > 0 && entity.Vitals.Hp <= 0;
         changes.OnEntityUpdated(entity, previous, positionChanged, died);
     }
 

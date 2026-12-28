@@ -1,11 +1,11 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Simulation.Ecs;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Summons;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Combat;
 
@@ -14,7 +14,9 @@ internal static class Factions
 {
     /// <summary>The definition of an NPC, or <see langword="null"/> for anything else.</summary>
     internal static NpcDefinition? Of(ContentSnapshot content, World world, EntityHandle entity) =>
-        !entity.IsNone && world.Entities.IsAlive(entity) && world.Has<NpcState>(entity)
+        !entity.IsNone
+        && world.Entities.IsAlive(entity)
+        && world.Has<NpcState>(entity)
         && content.Definitions.Npcs.TryGet(world.Read<NpcState>(entity).Definition, out var definition)
             ? definition
             : null;
@@ -25,7 +27,8 @@ internal static class Factions
 
     /// <summary>Whether either of two NPCs attacks the other's faction.</summary>
     internal static bool Hostile(ContentSnapshot content, World world, EntityHandle left, EntityHandle right) =>
-        Of(content, world, left) is { } first && Of(content, world, right) is { } second
+        Of(content, world, left) is { } first
+        && Of(content, world, right) is { } second
         && (Hunts(first, second) || Hunts(second, first));
 
     /// <summary>

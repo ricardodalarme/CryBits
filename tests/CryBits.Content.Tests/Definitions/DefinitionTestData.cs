@@ -12,36 +12,34 @@ namespace CryBits.Content.Tests.Definitions;
 internal static class DefinitionTestData
 {
     /// <summary>The first class identity used by tests.</summary>
-    public static readonly ContentId<ClassDefinition> ClassId =
-        new(Guid.Parse("11111111-1111-1111-1111-111111111111"));
+    public static readonly ContentId<ClassDefinition> ClassId = new(Guid.Parse("11111111-1111-1111-1111-111111111111"));
 
     /// <summary>The second class identity used by tests.</summary>
-    public static readonly ContentId<ClassDefinition> OtherClassId =
-        new(Guid.Parse("11111111-1111-1111-1111-111111111112"));
+    public static readonly ContentId<ClassDefinition> OtherClassId = new(
+        Guid.Parse("11111111-1111-1111-1111-111111111112")
+    );
 
     /// <summary>The item identity used by tests.</summary>
-    public static readonly ContentId<ItemDefinition> ItemId =
-        new(Guid.Parse("22222222-2222-2222-2222-222222222222"));
+    public static readonly ContentId<ItemDefinition> ItemId = new(Guid.Parse("22222222-2222-2222-2222-222222222222"));
 
     /// <summary>The NPC identity used by tests.</summary>
-    public static readonly ContentId<NpcDefinition> NpcId =
-        new(Guid.Parse("33333333-3333-3333-3333-333333333333"));
+    public static readonly ContentId<NpcDefinition> NpcId = new(Guid.Parse("33333333-3333-3333-3333-333333333333"));
 
     /// <summary>The shop identity used by tests.</summary>
-    public static readonly ContentId<ShopDefinition> ShopId =
-        new(Guid.Parse("44444444-4444-4444-4444-444444444444"));
+    public static readonly ContentId<ShopDefinition> ShopId = new(Guid.Parse("44444444-4444-4444-4444-444444444444"));
 
     /// <summary>The tileset identity used by tests.</summary>
-    public static readonly ContentId<TilesetDefinition> TilesetId =
-        new(Guid.Parse("55555555-5555-5555-5555-555555555555"));
+    public static readonly ContentId<TilesetDefinition> TilesetId = new(
+        Guid.Parse("55555555-5555-5555-5555-555555555555")
+    );
 
     /// <summary>The dialogue identity used by tests.</summary>
-    public static readonly ContentId<DialogueDefinition> DialogueId =
-        new(Guid.Parse("99999999-9999-9999-9999-999999999999"));
+    public static readonly ContentId<DialogueDefinition> DialogueId = new(
+        Guid.Parse("99999999-9999-9999-9999-999999999999")
+    );
 
     /// <summary>The quest identity used by tests.</summary>
-    public static readonly ContentId<QuestDefinition> QuestId =
-        new(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
+    public static readonly ContentId<QuestDefinition> QuestId = new(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
 
     /// <summary>The asset identity used by tests.</summary>
     public static readonly AssetId AssetId = new(Guid.Parse("66666666-6666-6666-6666-666666666666"));
@@ -171,11 +169,7 @@ internal static class DefinitionTestData
                         },
                     ],
                 },
-                new DialogueNode
-                {
-                    Key = "next",
-                    Text = new LocalizationKey("dialogue.shop.next"),
-                },
+                new DialogueNode { Key = "next", Text = new LocalizationKey("dialogue.shop.next") },
             ],
         };
 
@@ -190,11 +184,7 @@ internal static class DefinitionTestData
             Description = new LocalizationKey("quest.wolves.description"),
             MinLevel = 3,
             Requires = new ContentId<QuestDefinition>(Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")),
-            Objectives =
-            [
-                new QuestObjective(NpcId, null, 3),
-                new QuestObjective(null, ItemId, 2),
-            ],
+            Objectives = [new QuestObjective(NpcId, null, 3), new QuestObjective(null, ItemId, 2)],
             Experience = 75,
             Rewards = [new ItemStackDefinition(ItemId, 5)],
         };
@@ -212,8 +202,6 @@ internal static class DefinitionTestData
             16,
             24,
             2,
-            [
-                new AnimationFrame(0, 0, 32, 32, 4),
-                new AnimationFrame(32, 0, 32, 32, 6),
-            ]);
+            [new AnimationFrame(0, 0, 32, 32, 4), new AnimationFrame(32, 0, 32, 32, 6)]
+        );
 }

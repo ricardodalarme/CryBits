@@ -1,7 +1,7 @@
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Paths;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 
 namespace CryBits.Gameplay.Server.Ai;
 
@@ -55,7 +55,8 @@ public static class NpcPathPlanner
         EntityHandle ignore,
         Span<Direction> steps,
         out int length,
-        out PathFailureReason reason)
+        out PathFailureReason reason
+    )
     {
         ArgumentNullException.ThrowIfNull(collision);
 

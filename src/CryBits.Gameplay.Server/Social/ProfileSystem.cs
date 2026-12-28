@@ -1,8 +1,9 @@
-using CryBits.Core.Ids;
+using System.Text;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Vitals;
@@ -10,9 +11,7 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Social;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using System.Text;
 
 namespace CryBits.Gameplay.Server.Social;
 
@@ -21,11 +20,16 @@ namespace CryBits.Gameplay.Server.Social;
     Name = "rpg.profiles",
     Phase = SystemPhase.Simulation,
     Reads = [
-        typeof(PlayerProfile), typeof(Position), typeof(ProgressionState), typeof(EquipmentState), typeof(NameStyle),
+        typeof(PlayerProfile),
+        typeof(Position),
+        typeof(ProgressionState),
+        typeof(EquipmentState),
+        typeof(NameStyle),
     ],
     Writes = [typeof(ProfileCard)],
     RunsAfter = ["rpg.movement", "rpg.equipment", "rpg.emotes"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class ProfileSystem : ISystem
 {
     /// <summary>How far one player can look at another, in tiles.</summary>
@@ -35,7 +39,10 @@ public sealed class ProfileSystem : ISystem
 
     /// <summary>Initializes the system.</summary>
     /// <param name="moderation">The mute and ban seam, or <see langword="null"/> when none is attached.</param>
-    public ProfileSystem(IChatModerationQuery? moderation = null) => _moderation = moderation;
+    public ProfileSystem(IChatModerationQuery? moderation = null)
+    {
+        _moderation = moderation;
+    }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -74,7 +81,9 @@ public sealed class ProfileSystem : ISystem
         var current = world.Read<ProfileCard>(command.Actor);
         // Words that do not fit are refused, never cut short: 120 characters can need more bytes than the card holds.
         var raw = string.Concat((change.About ?? string.Empty).Where(static c => !IsHidden(c)));
-        var about = ChatSystem.TrySanitize(FixedString256.From(raw), out var said) ? said.ToString() ?? string.Empty : string.Empty;
+        var about = ChatSystem.TrySanitize(FixedString256.From(raw), out var said)
+            ? said.ToString() ?? string.Empty
+            : string.Empty;
         if (Encoding.UTF8.GetByteCount(raw) > FixedString256.Capacity || about.Length > ProfileCard.MaxAbout)
         {
             Refuse(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidMessage);
@@ -82,8 +91,11 @@ public sealed class ProfileSystem : ISystem
         }
 
         var words = FixedString256.From(about);
-        if (words != current.About && _moderation is not null
-            && _moderation.IsSilenced(world.Entities.Key(command.Actor)))
+        if (
+            words != current.About
+            && _moderation is not null
+            && _moderation.IsSilenced(world.Entities.Key(command.Actor))
+        )
         {
             Refuse(context, command.Actor, command.Sequence, CommandRejectionReason.Muted);
             return;
@@ -102,8 +114,13 @@ public sealed class ProfileSystem : ISystem
         var world = context.World;
         var viewer = command.Actor;
         var target = command.Command.Target;
-        if (!world.Entities.IsAlive(target) || !world.Has<PlayerProfile>(target) || !world.Has<Position>(target)
-            || !world.Has<ProfileCard>(target) || NpcSight.Apart(world, viewer, target))
+        if (
+            !world.Entities.IsAlive(target)
+            || !world.Has<PlayerProfile>(target)
+            || !world.Has<Position>(target)
+            || !world.Has<ProfileCard>(target)
+            || NpcSight.Apart(world, viewer, target)
+        )
         {
             Refuse(context, viewer, command.Sequence, CommandRejectionReason.UnknownTarget);
             return;
@@ -113,8 +130,8 @@ public sealed class ProfileSystem : ISystem
         var to = world.Read<Position>(target);
         long x = from.World.X - to.World.X;
         long y = from.World.Y - to.World.Y;
-        const long range = InspectTiles * (long)WorldUnits.PerTile;
-        if (from.Map != to.Map || (x * x) + (y * y) > range * range)
+        const long Range = InspectTiles * (long)WorldUnits.PerTile;
+        if (from.Map != to.Map || (x * x) + (y * y) > Range * Range)
         {
             Refuse(context, viewer, command.Sequence, CommandRejectionReason.OutOfRangeTarget);
             return;
@@ -123,9 +140,10 @@ public sealed class ProfileSystem : ISystem
         var card = world.Read<ProfileCard>(target);
         var own = viewer == target;
         var profile = world.Read<PlayerProfile>(target);
-        var level = (own || !card.HideLevel) && world.Has<ProgressionState>(target)
-            ? world.Read<ProgressionState>(target).Level
-            : 0;
+        var level =
+            (own || !card.HideLevel) && world.Has<ProgressionState>(target)
+                ? world.Read<ProgressionState>(target).Level
+                : 0;
         var shows = (own || !card.HideEquipment) && world.Has<EquipmentState>(target);
         var items = default(InspectedItems);
         if (shows)
@@ -138,10 +156,25 @@ public sealed class ProfileSystem : ISystem
         }
 
         var title = world.Has<NameStyle>(target) ? world.Read<NameStyle>(target).Title : default;
-        context.Events?.Emit(new PlayerInspectedEvent(
-            viewer, profile.Name, profile.Class, title, level, shows, items, card.About, context.Tick.Tick));
+        context.Events?.Emit(
+            new PlayerInspectedEvent(
+                viewer,
+                profile.Name,
+                profile.Class,
+                title,
+                level,
+                shows,
+                items,
+                card.About,
+                context.Tick.Tick
+            )
+        );
     }
 
-    private static void Refuse(in SystemContext context, EntityHandle actor, uint sequence, CommandRejectionReason reason) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+    private static void Refuse(
+        in SystemContext context,
+        EntityHandle actor,
+        uint sequence,
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 }

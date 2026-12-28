@@ -48,7 +48,8 @@ public sealed record TickPersistenceOptions
             throw new ArgumentOutOfRangeException(
                 nameof(rate),
                 rate,
-                "The tick rate is not initialized; construct it with a positive hertz value.");
+                "The tick rate is not initialized; construct it with a positive hertz value."
+            );
         }
 
         var seconds = Math.Max(DebounceSeconds, 1);
@@ -95,7 +96,7 @@ public sealed record TickPersistenceOptions
 /// pipeline) before it calls <see cref="SaveScheduler.FlushAsync"/>; flushing while a tick is in progress is a host
 /// programming error. The boundary enforces the contract instead of trusting it: a flush seals the boundary,
 /// so a later <see cref="BeginTick"/>, <see cref="Pump"/>, <see cref="TryEnqueue"/>, or
-/// <see cref="RequestSave(CryBits.Persistence.Models.CharacterRecord, CharacterSavePriority)"/> is ignored
+/// <see cref="RequestSave(CharacterRecord, CharacterSavePriority)"/> is ignored
 /// rather than mutating a queue the flush already drained, and the
 /// flush uses its own scratch buffer so it can never overwrite the tick's due batch.
 /// </para>
@@ -122,7 +123,11 @@ public sealed record TickPersistenceOptions
 /// across an await or blocking I/O.
 /// </para>
 /// </remarks>
-public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSaveRefusalSource, IPersistenceTickStep, IZoneEffects
+public sealed class TickCharacterPersistence
+    : ICharacterSaveSink,
+        ICharacterSaveRefusalSource,
+        IPersistenceTickStep,
+        IZoneEffects
 {
     private readonly ICharacterPersistenceWorker _worker;
 
@@ -163,7 +168,8 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
         TimeProvider? timeProvider = null,
         PersistenceMetrics? metrics = null,
         ILogger<TickCharacterPersistence>? logger = null,
-        ItemHistoryWriter? history = null)
+        ItemHistoryWriter? history = null
+    )
     {
         ArgumentNullException.ThrowIfNull(worker);
         _timeProvider = timeProvider ?? TimeProvider.System;
@@ -270,12 +276,11 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
             // An entry whose drop is still on the ground keeps its raw record as the baseline even after a
             // drain consumed the projection: the selection-time snapshot could still contain the dropped
             // stack and duplicate it.
-            var raw = entry is not null
-                && (!entry.ProjectionConsumed || Ledger.OwnsAnyStackLocked(entry.CharacterId))
-                ? entry.Raw
-                : entry is null
-                    ? snapshot.Record
-                    : PendingReturns.With(snapshot.Record, PendingReturns.Read(entry.Raw));
+            var raw =
+                entry is not null && (!entry.ProjectionConsumed || Ledger.OwnsAnyStackLocked(entry.CharacterId))
+                    ? entry.Raw
+                : entry is null ? snapshot.Record
+                : PendingReturns.With(snapshot.Record, PendingReturns.Read(entry.Raw));
 
             if (entry is not null)
             {
@@ -421,7 +426,8 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
                 _logger.LogError(
                     "A character snapshot for zone {SnapshotZone} was offered while zone {StagingZone} had an open effect scope; the snapshot was refused instead of staged for another zone.",
                     snapshot.Zone,
-                    _stagingZone);
+                    _stagingZone
+                );
                 return false;
             }
 
@@ -433,10 +439,7 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
     }
 
     /// <summary>Validates a snapshot and projects it onto the bound raw record.</summary>
-    private bool TryProjectSnapshot(
-        in CharacterSave snapshot,
-        out CharacterRecord record,
-        out Tick tick)
+    private bool TryProjectSnapshot(in CharacterSave snapshot, out CharacterRecord record, out Tick tick)
     {
         CharacterRecord? baseline = null;
         long playedTicks = 0;
@@ -447,7 +450,8 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
             if (Roster.ByKey.TryGetValue(snapshot.Key, out var entry) && entry.Bound)
             {
                 baseline = entry.Raw;
-                moveOnly = ReferenceEquals(entry.Projected, baseline)
+                moveOnly =
+                    ReferenceEquals(entry.Projected, baseline)
                     && !snapshot.Position.Map.IsEmpty
                     && snapshot.SameExceptPosition(in entry.ProjectedFrom);
                 playedTicks = entry.Played is { } clock
@@ -463,7 +467,8 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
             _metrics?.Rejected();
             _logger.LogWarning(
                 "A character snapshot for entity {EntityKey} was refused because no durable record is bound to it.",
-                snapshot.Key);
+                snapshot.Key
+            );
             record = null!;
             tick = snapshot.Tick;
             return false;
@@ -476,19 +481,14 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
         {
             record = CharacterSaves.Move(baseline, in snapshot, updatedAt, playedTicks);
         }
-        else if (!CharacterSaves.TryApply(
-                baseline,
-                in snapshot,
-                updatedAt,
-                playedTicks,
-                out record,
-                out var error))
+        else if (!CharacterSaves.TryApply(baseline, in snapshot, updatedAt, playedTicks, out record, out var error))
         {
             _metrics?.ProjectionFailed();
             _logger.LogError(
                 "The character snapshot of {CharacterId} could not be projected ({Error}); the last durable state is kept.",
                 baseline.Id,
-                error);
+                error
+            );
             record = null!;
             tick = snapshot.Tick;
             return false;
@@ -533,7 +533,8 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
                     "A character snapshot of {CharacterId} for tick {SnapshotTick} is older than the retained raw state at tick {RawTick}; the stale snapshot was refused.",
                     characterId,
                     tick.Value,
-                    entry.RawTick);
+                    entry.RawTick
+                );
                 return false;
             }
 
@@ -561,7 +562,8 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
             _metrics?.Rejected();
             _logger.LogWarning(
                 "The character persistence queue refused the dirty save of character {CharacterId}; the snapshot is retried on a later tick.",
-                characterId);
+                characterId
+            );
             return false;
         }
 
@@ -604,7 +606,8 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
         if (Scheduler.IsSealed)
         {
             throw ItemLedger.CommitRefusal(
-                $"The staged effects of zone {_stagingZone} cannot be prepared because the persistence boundary is sealed.");
+                $"The staged effects of zone {_stagingZone} cannot be prepared because the persistence boundary is sealed."
+            );
         }
 
         if (Trades.StagedCount == 0 && !Ledger.HasStaged && Banks.StagedCount == 0)
@@ -620,7 +623,8 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
         if (pairs > 0 && !_worker.CanEnqueueTrades(pairs))
         {
             throw ItemLedger.CommitRefusal(
-                $"The persistence worker cannot accept {pairs} staged pair save(s) from zone {zone}; the tick is refused before any durable effect is applied.");
+                $"The persistence worker cannot accept {pairs} staged pair save(s) from zone {zone}; the tick is refused before any durable effect is applied."
+            );
         }
     }
 
@@ -660,7 +664,8 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
                     _logger.LogWarning(
                         "The staged snapshot of entity {EntityKey} in zone {ZoneId} was refused when its zone committed; the snapshot system is told so it retries and reports the character degraded.",
                         snapshot.Key,
-                        snapshot.Zone);
+                        snapshot.Zone
+                    );
                 }
             }
         }
@@ -726,7 +731,7 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
             return false;
         }
 
-        StagedSnapshotRefusal refusal = queue.Dequeue();
+        var refusal = queue.Dequeue();
         if (queue.Count == 0)
         {
             _refusedSnapshots.Remove(zone);
@@ -779,7 +784,8 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
     public async Task<CharacterSaveAllResult> SaveAllAsync(
         IReadOnlyCollection<SessionCharacter> snapshots,
         TimeSpan timeout,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(snapshots);
 
@@ -804,7 +810,8 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
             return new CharacterSaveAllResult(requested, rejected, 0, Flushed: rejected == 0);
         }
 
-        return await Scheduler.WaitStoredAsync(ids, requested, rejected, timeout, cancellationToken)
+        return await Scheduler
+            .WaitStoredAsync(ids, requested, rejected, timeout, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -820,7 +827,8 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
         EntityHandle Handle,
         ZoneId Zone,
         Tick Tick,
-        CharacterRecord Record);
+        CharacterRecord Record
+    );
 
     /// <summary>A staged snapshot whose commit was refused and must be retried by its zone's snapshot system.</summary>
     private readonly record struct StagedSnapshotRefusal(EntityKey Key, EntityHandle Handle);

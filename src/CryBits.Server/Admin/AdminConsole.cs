@@ -21,10 +21,7 @@ public static class AdminConsoleParser
         _ = TryParse(line, out var command, out var error);
         return error is null
             ? command
-            : new AdminCommand(string.Empty, [], HostAdminAuthorization.HostRequester)
-            {
-                ArgumentError = error,
-            };
+            : new AdminCommand(string.Empty, [], HostAdminAuthorization.HostRequester) { ArgumentError = error };
     }
 
     /// <summary>Parses one console line.</summary>
@@ -91,7 +88,11 @@ public static class AdminConsoleParser
             return false;
         }
 
-        command = new AdminCommand(tokens[0], tokens.GetRange(1, tokens.Count - 1), HostAdminAuthorization.HostRequester);
+        command = new AdminCommand(
+            tokens[0],
+            tokens.GetRange(1, tokens.Count - 1),
+            HostAdminAuthorization.HostRequester
+        );
         return true;
     }
 }

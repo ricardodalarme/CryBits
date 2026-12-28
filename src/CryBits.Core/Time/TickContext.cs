@@ -15,11 +15,7 @@ namespace CryBits.Core.Time;
 /// <param name="Rate">The simulation frequency.</param>
 /// <param name="ContentRevision">The content catalog revision the tick runs against.</param>
 /// <param name="WorldSeed">The seed used for deterministic per-world randomness.</param>
-public readonly record struct TickContext(
-    Tick Tick,
-    TickRate Rate,
-    ContentRevision ContentRevision,
-    ulong WorldSeed)
+public readonly record struct TickContext(Tick Tick, TickRate Rate, ContentRevision ContentRevision, ulong WorldSeed)
 {
     /// <summary>How many ticks the world had run when this server's ticks started.</summary>
     public ulong ClockOffset { get; init; }
@@ -61,7 +57,8 @@ public readonly record struct TickContext(
         if (Rate.Hertz < TickRate.MinHertz)
         {
             throw new InvalidOperationException(
-                "The tick rate is not initialized; pass a constructed TickRate to TickContext.Create.");
+                "The tick rate is not initialized; pass a constructed TickRate to TickContext.Create."
+            );
         }
 
         if (ContentRevision.IsEmpty)

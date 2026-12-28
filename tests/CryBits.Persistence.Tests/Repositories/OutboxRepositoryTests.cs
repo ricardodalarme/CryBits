@@ -1,4 +1,6 @@
+using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
+using CryBits.Persistence.Tests.Models;
 using CryBits.Persistence.Tests.Repositories.Fakes;
 
 namespace CryBits.Persistence.Tests.Repositories;
@@ -15,7 +17,8 @@ public sealed class OutboxRepositoryTests
         var second = TestData.Outbox(
             id: Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"),
             occurredAt: TestData.Created.AddSeconds(1),
-            type: "level.up");
+            type: "level.up"
+        );
 
         await repository.EnqueueAsync(second, TestContext.Current.CancellationToken);
         await repository.EnqueueAsync(first, TestContext.Current.CancellationToken);
@@ -40,8 +43,16 @@ public sealed class OutboxRepositoryTests
         var message = TestData.Outbox();
         await repository.EnqueueAsync(message, TestContext.Current.CancellationToken);
 
-        var marked = await repository.MarkProcessedAsync(message.Id, TestData.Updated, TestContext.Current.CancellationToken);
-        var repeated = await repository.MarkProcessedAsync(message.Id, TestData.Updated.AddMinutes(1), TestContext.Current.CancellationToken);
+        var marked = await repository.MarkProcessedAsync(
+            message.Id,
+            TestData.Updated,
+            TestContext.Current.CancellationToken
+        );
+        var repeated = await repository.MarkProcessedAsync(
+            message.Id,
+            TestData.Updated.AddMinutes(1),
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(marked.IsSuccess);
         Assert.True(repeated.IsFailure);
@@ -60,9 +71,19 @@ public sealed class OutboxRepositoryTests
         await repository.EnqueueAsync(message, TestContext.Current.CancellationToken);
 
         var failed = await repository.MarkFailedAsync(
-            message.Id, TestData.Updated, "first failure", null, TestContext.Current.CancellationToken);
+            message.Id,
+            TestData.Updated,
+            "first failure",
+            null,
+            TestContext.Current.CancellationToken
+        );
         var failedAgain = await repository.MarkFailedAsync(
-            message.Id, TestData.Updated, "second failure", TestData.Updated.AddMinutes(1), TestContext.Current.CancellationToken);
+            message.Id,
+            TestData.Updated,
+            "second failure",
+            TestData.Updated.AddMinutes(1),
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(failed.IsSuccess);
         Assert.True(failedAgain.IsSuccess);
@@ -83,7 +104,13 @@ public sealed class OutboxRepositoryTests
         var message = TestData.Outbox();
         await repository.EnqueueAsync(message, TestContext.Current.CancellationToken);
 
-        var duplicate = await repository.EnqueueAsync(message with { Type = "other" }, TestContext.Current.CancellationToken);
+        var duplicate = await repository.EnqueueAsync(
+            message with
+            {
+                Type = "other",
+            },
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(duplicate.IsFailure);
         Assert.Equal(PersistenceErrors.Duplicate, duplicate.Error.Code);
@@ -98,7 +125,10 @@ public sealed class OutboxRepositoryTests
     {
         var repository = new InMemoryOutboxRepository();
 
-        var processed = await repository.EnqueueAsync(TestData.Outbox().MarkProcessed(TestData.Updated), TestContext.Current.CancellationToken);
+        var processed = await repository.EnqueueAsync(
+            TestData.Outbox().MarkProcessed(TestData.Updated),
+            TestContext.Current.CancellationToken
+        );
         var emptyBatch = await repository.DequeueBatchAsync(0, TestContext.Current.CancellationToken);
 
         Assert.Equal(PersistenceErrors.InvalidState, processed.Error.Code);
@@ -115,9 +145,17 @@ public sealed class OutboxRepositoryTests
         await repository.MarkProcessedAsync(message.Id, TestData.Updated, TestContext.Current.CancellationToken);
 
         var failed = await repository.MarkFailedAsync(
-            message.Id, TestData.Updated, "late", null, TestContext.Current.CancellationToken);
+            message.Id,
+            TestData.Updated,
+            "late",
+            null,
+            TestContext.Current.CancellationToken
+        );
         var repeatedProcessed = await repository.MarkProcessedAsync(
-            message.Id, TestData.Updated.AddMinutes(1), TestContext.Current.CancellationToken);
+            message.Id,
+            TestData.Updated.AddMinutes(1),
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(failed.IsFailure);
         Assert.Equal(PersistenceErrors.InvalidState, failed.Error.Code);
@@ -131,9 +169,18 @@ public sealed class OutboxRepositoryTests
         var repository = new InMemoryOutboxRepository();
         var missingId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
 
-        var processed = await repository.MarkProcessedAsync(missingId, TestData.Updated, TestContext.Current.CancellationToken);
+        var processed = await repository.MarkProcessedAsync(
+            missingId,
+            TestData.Updated,
+            TestContext.Current.CancellationToken
+        );
         var failed = await repository.MarkFailedAsync(
-            missingId, TestData.Updated, "missing", null, TestContext.Current.CancellationToken);
+            missingId,
+            TestData.Updated,
+            "missing",
+            null,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.Equal(PersistenceErrors.NotFound, processed.Error.Code);
         Assert.Equal(PersistenceErrors.NotFound, failed.Error.Code);
@@ -181,16 +228,28 @@ public sealed class OutboxRepositoryTests
         for (var attempt = 1; attempt <= OutboxMessage.MaxAttempts; attempt++)
         {
             var failed = await repository.MarkFailedAsync(
-                message.Id, TestData.Updated, "poison", null, TestContext.Current.CancellationToken);
+                message.Id,
+                TestData.Updated,
+                "poison",
+                null,
+                TestContext.Current.CancellationToken
+            );
             Assert.True(failed.IsSuccess);
         }
 
         var batch = await repository.DequeueBatchAsync(10, TestContext.Current.CancellationToken);
         var acknowledge = await repository.MarkProcessedAsync(
-            message.Id, TestData.Updated, TestContext.Current.CancellationToken);
+            message.Id,
+            TestData.Updated,
+            TestContext.Current.CancellationToken
+        );
         var enqueueAgain = await repository.EnqueueAsync(
-            TestData.Outbox() with { DeadLetteredAt = TestData.Updated },
-            TestContext.Current.CancellationToken);
+            TestData.Outbox() with
+            {
+                DeadLetteredAt = TestData.Updated,
+            },
+            TestContext.Current.CancellationToken
+        );
 
         Assert.Empty(batch.Value);
         Assert.Equal(PersistenceErrors.InvalidState, acknowledge.Error.Code);
@@ -207,9 +266,11 @@ public sealed class OutboxRepositoryTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.EnqueueAsync(message, token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.DequeueBatchAsync(1, token));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => repository.MarkProcessedAsync(message.Id, TestData.Updated, token));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => repository.MarkFailedAsync(message.Id, TestData.Updated, "error", null, token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            repository.MarkProcessedAsync(message.Id, TestData.Updated, token)
+        );
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            repository.MarkFailedAsync(message.Id, TestData.Updated, "error", null, token)
+        );
     }
 }

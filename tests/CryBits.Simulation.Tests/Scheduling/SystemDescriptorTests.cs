@@ -11,9 +11,7 @@ public sealed class SystemDescriptorTests
     private sealed class DescriptorAnchor : ISystem
     {
         /// <inheritdoc />
-        public void Execute(in SystemContext context)
-        {
-        }
+        public void Execute(in SystemContext context) { }
     }
 
     /// <summary>A system whose attribute declares the full contract.</summary>
@@ -22,22 +20,19 @@ public sealed class SystemDescriptorTests
         Reads = [typeof(SchedulingPosition)],
         Writes = [typeof(SchedulingVelocity), typeof(SchedulingHealth)],
         After = [typeof(DescriptorAnchor)],
-        Cadence = 2)]
+        Cadence = 2
+    )]
     private sealed class AttributeSystem : ISystem
     {
         /// <inheritdoc />
-        public void Execute(in SystemContext context)
-        {
-        }
+        public void Execute(in SystemContext context) { }
     }
 
     /// <summary>A system without the declaration attribute.</summary>
     private sealed class UndecoratedSystem : ISystem
     {
         /// <inheritdoc />
-        public void Execute(in SystemContext context)
-        {
-        }
+        public void Execute(in SystemContext context) { }
     }
 
     /// <summary>Reflection reads the phase, components, ordering, and cadence of the declaration.</summary>
@@ -63,8 +58,9 @@ public sealed class SystemDescriptorTests
     [Fact]
     public void FromInstance_rejects_a_system_without_the_attribute()
     {
-        var exception = Assert.Throws<InvalidOperationException>(
-            () => SystemDescriptor.FromInstance(new UndecoratedSystem()));
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            SystemDescriptor.FromInstance(new UndecoratedSystem())
+        );
 
         Assert.Contains(nameof(UndecoratedSystem), exception.Message, StringComparison.Ordinal);
     }
@@ -89,7 +85,8 @@ public sealed class SystemDescriptorTests
     {
         var descriptor = new SystemDescriptor(
             new UndecoratedSystem(),
-            reads: [typeof(SchedulingPosition), typeof(SchedulingHealth), typeof(SchedulingPosition)]);
+            reads: [typeof(SchedulingPosition), typeof(SchedulingHealth), typeof(SchedulingPosition)]
+        );
 
         Assert.Equal([typeof(SchedulingPosition), typeof(SchedulingHealth)], descriptor.Reads);
     }
@@ -101,7 +98,8 @@ public sealed class SystemDescriptorTests
         var descriptor = new SystemDescriptor(
             new UndecoratedSystem(),
             reads: [typeof(SchedulingPosition), typeof(SchedulingHealth)],
-            writes: [typeof(SchedulingHealth), typeof(SchedulingVelocity)]);
+            writes: [typeof(SchedulingHealth), typeof(SchedulingVelocity)]
+        );
 
         Assert.Equal([typeof(SchedulingHealth)], descriptor.ReadWriteOverlap);
     }
@@ -113,24 +111,25 @@ public sealed class SystemDescriptorTests
     [InlineData(-2)]
     public void A_non_positive_cadence_is_rejected(int cadence)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new SystemDescriptor(new UndecoratedSystem(), cadence: cadence));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new SystemDescriptor(new UndecoratedSystem(), cadence: cadence)
+        );
     }
 
     /// <summary>A phase value outside the declared order is rejected.</summary>
     [Fact]
     public void An_undefined_phase_is_rejected()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new SystemDescriptor(new UndecoratedSystem(), (SystemPhase)42));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new SystemDescriptor(new UndecoratedSystem(), (SystemPhase)42)
+        );
     }
 
     /// <summary>A null type inside a declaration is rejected instead of failing later.</summary>
     [Fact]
     public void A_null_component_declaration_is_rejected()
     {
-        Assert.Throws<ArgumentException>(
-            () => new SystemDescriptor(new UndecoratedSystem(), writes: [null!]));
+        Assert.Throws<ArgumentException>(() => new SystemDescriptor(new UndecoratedSystem(), writes: [null!]));
     }
 
     /// <summary>The descriptor copies the declared arrays, so later mutation cannot change the contract.</summary>
@@ -149,9 +148,7 @@ public sealed class SystemDescriptorTests
     [Fact]
     public void The_exposed_lists_are_read_only()
     {
-        var descriptor = new SystemDescriptor(
-            new UndecoratedSystem(),
-            writes: [typeof(SchedulingHealth)]);
+        var descriptor = new SystemDescriptor(new UndecoratedSystem(), writes: [typeof(SchedulingHealth)]);
 
         Assert.False(descriptor.Writes is Type[]);
     }

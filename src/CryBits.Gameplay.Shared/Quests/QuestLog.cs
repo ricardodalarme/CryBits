@@ -1,10 +1,10 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text.Json.Serialization;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Components;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using System.Text.Json.Serialization;
 
 namespace CryBits.Gameplay.Shared.Quests;
 
@@ -21,7 +21,8 @@ public readonly record struct QuestEntry(
     int Kills1,
     int Kills2,
     int Kills3,
-    bool Done)
+    bool Done
+)
 {
     /// <summary>Gets the defeats counted for one objective.</summary>
     /// <param name="objective">The objective index, from zero to three.</param>
@@ -67,7 +68,8 @@ public readonly record struct QuestEntry(
             throw new ArgumentOutOfRangeException(
                 nameof(objective),
                 objective,
-                $"A quest objective index must be smaller than {QuestLog.MaxObjectives}.");
+                $"A quest objective index must be smaller than {QuestLog.MaxObjectives}."
+            );
         }
     }
 }
@@ -86,7 +88,10 @@ public readonly struct QuestLog : IEquatable<QuestLog>
     [JsonPropertyName("entries")]
     private readonly QuestEntries _entries;
 
-    private QuestLog(QuestEntries entries) => _entries = entries;
+    private QuestLog(QuestEntries entries)
+    {
+        _entries = entries;
+    }
 
     /// <summary>Gets the entry at a slot; a slot without a quest has an empty identity.</summary>
     /// <param name="slot">The zero-based quest slot index.</param>
@@ -177,7 +182,8 @@ public readonly struct QuestLog : IEquatable<QuestLog>
             throw new ArgumentOutOfRangeException(
                 nameof(slot),
                 slot,
-                $"A quest log slot must be smaller than {Capacity}.");
+                $"A quest log slot must be smaller than {Capacity}."
+            );
         }
     }
 
@@ -187,8 +193,8 @@ public readonly struct QuestLog : IEquatable<QuestLog>
         private QuestEntry _element;
 
         /// <summary>Gets a read-only span over every quest slot.</summary>
-        /// <returns>A span of <see cref="QuestLog.Capacity"/> entries.</returns>
+        /// <returns>A span of <see cref="Capacity"/> entries.</returns>
         public readonly ReadOnlySpan<QuestEntry> AsReadOnlySpan() =>
-            MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in _element), QuestLog.Capacity);
+            MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in _element), Capacity);
     }
 }

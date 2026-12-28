@@ -1,8 +1,8 @@
-using CryBits.Core.Ids;
+using System.Reflection;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules.Wire;
-using System.Reflection;
+using CryBits.Core.Ids;
 
 namespace CryBits.Contracts.Modules;
 
@@ -48,7 +48,8 @@ public sealed class GameBuilder
         if (!_modules.Add(module))
         {
             throw new ModuleException(
-                $"Module {module.Name} is added twice (second time by {CurrentModule?.Name ?? "(program)"}).");
+                $"Module {module.Name} is added twice (second time by {CurrentModule?.Name ?? "(program)"})."
+            );
         }
 
         var previous = CurrentModule;
@@ -199,25 +200,35 @@ public sealed class GameBuilder
 
         foreach (var component in components)
         {
-            if (component.Type.GetCustomAttribute<ComponentAttribute>() is { Saved: true, Version: not 1 } saved
-                && (saved.Version < 1
-                    || !component.Type.GetInterfaces().Any(i =>
-                        i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ISaveUpgrade<>))))
+            if (
+                component.Type.GetCustomAttribute<ComponentAttribute>() is { Saved: true, Version: not 1 } saved
+                && (
+                    saved.Version < 1
+                    || !component
+                        .Type.GetInterfaces()
+                        .Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ISaveUpgrade<>))
+                )
+            )
             {
                 throw new ModuleException(
-                    $"Component '{component.Name}' is saved at version {saved.Version} and needs ISaveUpgrade to load older saves.");
+                    $"Component '{component.Name}' is saved at version {saved.Version} and needs ISaveUpgrade to load older saves."
+                );
             }
         }
 
         foreach (var component in components)
         {
-            if (component.Type.GetCustomAttribute<ComponentAttribute>() is { SeenBy: not Audience.Nobody }
+            if (
+                component.Type.GetCustomAttribute<ComponentAttribute>() is { SeenBy: not Audience.Nobody }
                 && HoldsHandle(component.Type)
-                && !component.Type.GetInterfaces().Any(i =>
-                    i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IClientForm<>)))
+                && !component
+                    .Type.GetInterfaces()
+                    .Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IClientForm<>))
+            )
             {
                 throw new ModuleException(
-                    $"Component '{component.Name}' is seen by clients and holds an entity handle, which is the server's own. Implement IClientForm<{component.Type.Name}> and clear it there.");
+                    $"Component '{component.Name}' is seen by clients and holds an entity handle, which is the server's own. Implement IClientForm<{component.Type.Name}> and clear it there."
+                );
             }
         }
 
@@ -230,9 +241,22 @@ public sealed class GameBuilder
             _loaders,
             _contracts,
             _vocabulary,
-            [.. components.Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { Saved: true }).Select(c => c.Number)],
-            [.. components.Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { SeenBy: Audience.Owner }).Select(c => c.Number)],
-            [.. components.Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { SeenBy: Audience.Everyone }).Select(c => c.Number)]);
+            [
+                .. components
+                    .Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { Saved: true })
+                    .Select(c => c.Number),
+            ],
+            [
+                .. components
+                    .Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { SeenBy: Audience.Owner })
+                    .Select(c => c.Number),
+            ],
+            [
+                .. components
+                    .Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { SeenBy: Audience.Everyone })
+                    .Select(c => c.Number),
+            ]
+        );
 
         // Name order, so a failure is the same whatever the registration order was.
         foreach (var part in _parts.OrderBy(p => p.Key.FullName, StringComparer.Ordinal))
@@ -246,9 +270,13 @@ public sealed class GameBuilder
     // Looks through every field, so a handle inside a nested struct or an inline array counts.
     private static bool HoldsHandle(Type type) =>
         type == typeof(EntityHandle)
-        || (type.IsValueType && !type.IsPrimitive && !type.IsEnum
+        || (
+            type.IsValueType
+            && !type.IsPrimitive
+            && !type.IsEnum
             && type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                .Any(field => field.FieldType != type && HoldsHandle(field.FieldType)));
+                .Any(field => field.FieldType != type && HoldsHandle(field.FieldType))
+        );
 
     private GameBuilder AddComponentCore<T>(string name, ushort? number)
         where T : unmanaged
@@ -257,7 +285,8 @@ public sealed class GameBuilder
         if (number is not null && !Registry.IsEngine(CurrentModule))
         {
             throw new ModuleException(
-                $"{CurrentModule?.Name ?? "(program)"}: component '{name}' asks for number {number}, which belongs to the engine.");
+                $"{CurrentModule?.Name ?? "(program)"}: component '{name}' asks for number {number}, which belongs to the engine."
+            );
         }
 
         _components.Add(name, typeof(T), CurrentModule, number);
@@ -285,7 +314,8 @@ public sealed class GameBuilder
         typeof(T).GetCustomAttribute<TAttribute>() is { } attribute
             ? name(attribute)
             : throw new ModuleException(
-                $"{CurrentModule?.Name ?? "(program)"}: {typeof(T).Name} needs a [{typeof(TAttribute).Name.Replace("Attribute", "", StringComparison.Ordinal)}(\"mygame.thing\")] attribute.");
+                $"{CurrentModule?.Name ?? "(program)"}: {typeof(T).Name} needs a [{typeof(TAttribute).Name.Replace("Attribute", "", StringComparison.Ordinal)}(\"mygame.thing\")] attribute."
+            );
 
     private void ThrowIfBuilt()
     {

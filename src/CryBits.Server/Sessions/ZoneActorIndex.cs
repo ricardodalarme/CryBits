@@ -33,8 +33,7 @@ internal sealed class ZoneActorIndex
     public int BuildsThisTick { get; private set; }
 
     /// <summary>Starts the index cache of one tick and drops every map of the previous tick.</summary>
-    /// <param name="tick">The tick the index will be built for.</param>
-    public void BeginTick(Tick tick)
+    public void BeginTick()
     {
         _zones.Clear();
         BuildsThisTick = 0;
@@ -46,11 +45,7 @@ internal sealed class ZoneActorIndex
     /// <param name="key">The session's stable character key.</param>
     /// <param name="handle">The live handle when the key is present.</param>
     /// <returns><see langword="true"/> when the entity is alive in the zone.</returns>
-    public bool TryResolve(
-        Simulation.Zones.ZoneState zone,
-        Tick tick,
-        EntityKey key,
-        out EntityHandle handle)
+    public bool TryResolve(Simulation.Zones.ZoneState zone, Tick tick, EntityKey key, out EntityHandle handle)
     {
         ArgumentNullException.ThrowIfNull(zone);
 
@@ -65,7 +60,7 @@ internal sealed class ZoneActorIndex
     }
 
     /// <summary>Builds the key-to-handle map of one world.</summary>
-    private static Dictionary<EntityKey, EntityHandle> Build(Simulation.Ecs.World world)
+    private static Dictionary<EntityKey, EntityHandle> Build(World world)
     {
         var handles = new Dictionary<EntityKey, EntityHandle>(world.Entities.AliveCount);
 

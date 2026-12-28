@@ -46,6 +46,7 @@ internal static class SchedulingTestKit
             Content,
             new TickContext(new Tick(tick), new TickRate(20), Revision, WorldSeed),
             new ZoneSpatialIndex(),
-            new ZoneRandomStreams(WorldSeed, Zone));
+            new ZoneRandomStreams(WorldSeed, Zone)
+        );
     }
 }

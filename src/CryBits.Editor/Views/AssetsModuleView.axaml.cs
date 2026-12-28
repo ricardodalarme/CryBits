@@ -10,7 +10,10 @@ namespace CryBits.Editor.Views;
 public sealed partial class AssetsModuleView : UserControl
 {
     /// <summary>Creates the view.</summary>
-    public AssetsModuleView() => AvaloniaXamlLoader.Load(this);
+    public AssetsModuleView()
+    {
+        AvaloniaXamlLoader.Load(this);
+    }
 
     private async void Import_Click(object? sender, RoutedEventArgs e)
     {
@@ -19,15 +22,20 @@ public sealed partial class AssetsModuleView : UserControl
             return;
         }
 
-        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Import",
-            AllowMultiple = true,
-            FileTypeFilter =
-            [
-                new FilePickerFileType("Images and sounds") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.wav", "*.ogg"] },
-            ],
-        });
+        var files = await storage.OpenFilePickerAsync(
+            new FilePickerOpenOptions
+            {
+                Title = "Import",
+                AllowMultiple = true,
+                FileTypeFilter =
+                [
+                    new FilePickerFileType("Images and sounds")
+                    {
+                        Patterns = ["*.png", "*.jpg", "*.jpeg", "*.wav", "*.ogg"],
+                    },
+                ],
+            }
+        );
         foreach (var file in files)
         {
             if (file.TryGetLocalPath() is { } path)

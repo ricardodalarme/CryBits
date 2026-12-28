@@ -23,4 +23,5 @@ public readonly record struct EntityMovedEvent(
     TilePosition To,
     WorldPosition World,
     Direction Facing,
-    Tick Tick);
+    Tick Tick
+);

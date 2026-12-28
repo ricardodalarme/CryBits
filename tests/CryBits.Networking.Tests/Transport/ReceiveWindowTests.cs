@@ -2,7 +2,7 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Channels;
 using CryBits.Networking.Loopback;
 
-namespace CryBits.Networking.Tests;
+namespace CryBits.Networking.Tests.Transport;
 
 /// <summary>
 /// Focuses on the receive window: what the sender may put on the wire, and when it must stop.
@@ -23,7 +23,11 @@ public sealed class ReceiveWindowTests
 
         for (var value = 0; value < 4; value++)
         {
-            await fixture.Client.SendAsync(TestSessions.Payload(value), sendOptions, TestContext.Current.CancellationToken);
+            await fixture.Client.SendAsync(
+                TestSessions.Payload(value),
+                sendOptions,
+                TestContext.Current.CancellationToken
+            );
         }
 
         fixture.Network.Pump(TimeSpan.Zero);
@@ -33,7 +37,11 @@ public sealed class ReceiveWindowTests
         // A second burst may be queued but must not be scheduled past the receiver's capacity.
         for (var value = 4; value < 8; value++)
         {
-            await fixture.Client.SendAsync(TestSessions.Payload(value), sendOptions, TestContext.Current.CancellationToken);
+            await fixture.Client.SendAsync(
+                TestSessions.Payload(value),
+                sendOptions,
+                TestContext.Current.CancellationToken
+            );
         }
 
         fixture.Network.Pump(TimeSpan.Zero);
@@ -81,7 +89,11 @@ public sealed class ReceiveWindowTests
 
         for (var value = 0; value < 3; value++)
         {
-            await fixture.Client.SendAsync(TestSessions.Payload(value), sendOptions, TestContext.Current.CancellationToken);
+            await fixture.Client.SendAsync(
+                TestSessions.Payload(value),
+                sendOptions,
+                TestContext.Current.CancellationToken
+            );
         }
 
         fixture.Network.Pump(TimeSpan.Zero);

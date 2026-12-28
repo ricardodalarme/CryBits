@@ -125,23 +125,34 @@ public sealed record ReadyObject(ReadyObjectKind Kind)
 public static partial class ReadyObjects
 {
     private static readonly Direction[] RespawnSearchOrder =
-        [Direction.Down, Direction.Left, Direction.Right, Direction.Up];
+    [
+        Direction.Down,
+        Direction.Left,
+        Direction.Right,
+        Direction.Up,
+    ];
 
     /// <summary>Whether <paramref name="kind"/> asks for a primary item.</summary>
     public static bool UsesItem(ReadyObjectKind kind) =>
-        kind is ReadyObjectKind.Chest or ReadyObjectKind.DailyChest or ReadyObjectKind.SharedChest
-            or ReadyObjectKind.Pickup or ReadyObjectKind.GatheringSpot or ReadyObjectKind.LockedDoor
-            or ReadyObjectKind.Welcome;
+        kind
+            is ReadyObjectKind.Chest
+                or ReadyObjectKind.DailyChest
+                or ReadyObjectKind.SharedChest
+                or ReadyObjectKind.Pickup
+                or ReadyObjectKind.GatheringSpot
+                or ReadyObjectKind.LockedDoor
+                or ReadyObjectKind.Welcome;
 
     /// <summary>The label shown above the item picker for <paramref name="kind"/>.</summary>
-    public static string ItemLabel(ReadyObjectKind kind) => kind switch
-    {
-        ReadyObjectKind.LockedDoor => "Key item",
-        ReadyObjectKind.Pickup => "Item picked up",
-        ReadyObjectKind.GatheringSpot => "Item gathered",
-        ReadyObjectKind.Welcome => "Gift item",
-        _ => "Item inside",
-    };
+    public static string ItemLabel(ReadyObjectKind kind) =>
+        kind switch
+        {
+            ReadyObjectKind.LockedDoor => "Key item",
+            ReadyObjectKind.Pickup => "Item picked up",
+            ReadyObjectKind.GatheringSpot => "Item gathered",
+            ReadyObjectKind.Welcome => "Gift item",
+            _ => "Item inside",
+        };
 
     /// <summary>Whether <paramref name="kind"/> offers an optional key item.</summary>
     public static bool UsesKey(ReadyObjectKind kind) =>
@@ -149,13 +160,17 @@ public static partial class ReadyObjects
 
     /// <summary>Whether <paramref name="kind"/> asks for an amount.</summary>
     public static bool UsesAmount(ReadyObjectKind kind) =>
-        kind is ReadyObjectKind.Chest or ReadyObjectKind.DailyChest or ReadyObjectKind.SharedChest
-            or ReadyObjectKind.Pickup or ReadyObjectKind.GatheringSpot or ReadyObjectKind.Spikes
-            or ReadyObjectKind.Welcome;
+        kind
+            is ReadyObjectKind.Chest
+                or ReadyObjectKind.DailyChest
+                or ReadyObjectKind.SharedChest
+                or ReadyObjectKind.Pickup
+                or ReadyObjectKind.GatheringSpot
+                or ReadyObjectKind.Spikes
+                or ReadyObjectKind.Welcome;
 
     /// <summary>The label shown above the amount field for <paramref name="kind"/>.</summary>
-    public static string AmountLabel(ReadyObjectKind kind) =>
-        kind == ReadyObjectKind.Spikes ? "Damage" : "Amount";
+    public static string AmountLabel(ReadyObjectKind kind) => kind == ReadyObjectKind.Spikes ? "Damage" : "Amount";
 
     /// <summary>Whether <paramref name="kind"/> asks for a respawn delay in seconds.</summary>
     public static bool UsesSeconds(ReadyObjectKind kind) =>
@@ -163,7 +178,9 @@ public static partial class ReadyObjects
 
     /// <summary>The label shown above the seconds field for <paramref name="kind"/>.</summary>
     public static string SecondsLabel(ReadyObjectKind kind) =>
-        kind == ReadyObjectKind.GatheringSpot ? "Seconds before it can be gathered again" : "Seconds before it reappears";
+        kind == ReadyObjectKind.GatheringSpot
+            ? "Seconds before it can be gathered again"
+            : "Seconds before it reappears";
 
     /// <summary>Whether <paramref name="kind"/> asks for quests.</summary>
     public static bool UsesQuests(ReadyObjectKind kind) => kind == ReadyObjectKind.QuestBoard;
@@ -172,8 +189,7 @@ public static partial class ReadyObjects
     public static bool UsesEvent(ReadyObjectKind kind) => kind == ReadyObjectKind.MyObject;
 
     /// <summary>Whether <paramref name="kind"/> asks for a destination map and tile.</summary>
-    public static bool UsesTarget(ReadyObjectKind kind) =>
-        kind is ReadyObjectKind.Teleporter or ReadyObjectKind.Ladder;
+    public static bool UsesTarget(ReadyObjectKind kind) => kind is ReadyObjectKind.Teleporter or ReadyObjectKind.Ladder;
 
     /// <summary>Whether <paramref name="kind"/> asks for a shared switch name.</summary>
     public static bool UsesSwitch(ReadyObjectKind kind) =>
@@ -181,29 +197,35 @@ public static partial class ReadyObjects
 
     /// <summary>Whether <paramref name="kind"/> asks for a line of text.</summary>
     public static bool UsesText(ReadyObjectKind kind) =>
-        kind is not (ReadyObjectKind.Spikes or ReadyObjectKind.Teleporter or ReadyObjectKind.PressurePlate
-            or ReadyObjectKind.MyObject);
+        kind
+            is not (
+                ReadyObjectKind.Spikes
+                or ReadyObjectKind.Teleporter
+                or ReadyObjectKind.PressurePlate
+                or ReadyObjectKind.MyObject
+            );
 
     /// <summary>The placeholder shown in the text box for <paramref name="kind"/>.</summary>
-    public static string TextPlaceholder(ReadyObjectKind kind) => kind switch
-    {
-        ReadyObjectKind.Chest or ReadyObjectKind.DailyChest or ReadyObjectKind.SharedChest =>
-            "What it says when opened (optional)",
-        ReadyObjectKind.Sign => "What is written on it",
-        ReadyObjectKind.LockedDoor => "What it says while locked (optional)",
-        ReadyObjectKind.Lever => "What it says once pulled (optional)",
-        ReadyObjectKind.Gate => "What it says while closed (optional)",
-        ReadyObjectKind.MonsterGate => "What it says while monsters remain (optional)",
-        ReadyObjectKind.Welcome => "Welcome message (optional)",
-        ReadyObjectKind.Rest => "What it says when resting (optional)",
-        ReadyObjectKind.RespawnShrine => "What it says when touched (optional)",
-        ReadyObjectKind.Pickup => "Notice when picked up (optional)",
-        ReadyObjectKind.GatheringSpot => "Its name, shown while gathering (optional)",
-        ReadyObjectKind.QuestBoard => "What the board says (optional)",
-        ReadyObjectKind.Ladder => "Notice when climbed (optional)",
-        ReadyObjectKind.HiddenPassage => "Notice when discovered (optional)",
-        _ => "What it says (optional)",
-    };
+    public static string TextPlaceholder(ReadyObjectKind kind) =>
+        kind switch
+        {
+            ReadyObjectKind.Chest or ReadyObjectKind.DailyChest or ReadyObjectKind.SharedChest =>
+                "What it says when opened (optional)",
+            ReadyObjectKind.Sign => "What is written on it",
+            ReadyObjectKind.LockedDoor => "What it says while locked (optional)",
+            ReadyObjectKind.Lever => "What it says once pulled (optional)",
+            ReadyObjectKind.Gate => "What it says while closed (optional)",
+            ReadyObjectKind.MonsterGate => "What it says while monsters remain (optional)",
+            ReadyObjectKind.Welcome => "Welcome message (optional)",
+            ReadyObjectKind.Rest => "What it says when resting (optional)",
+            ReadyObjectKind.RespawnShrine => "What it says when touched (optional)",
+            ReadyObjectKind.Pickup => "Notice when picked up (optional)",
+            ReadyObjectKind.GatheringSpot => "Its name, shown while gathering (optional)",
+            ReadyObjectKind.QuestBoard => "What the board says (optional)",
+            ReadyObjectKind.Ladder => "Notice when climbed (optional)",
+            ReadyObjectKind.HiddenPassage => "Notice when discovered (optional)",
+            _ => "What it says (optional)",
+        };
 
     /// <summary>Whether <paramref name="kind"/> shows a picture before use.</summary>
     public static bool UsesPicture(ReadyObjectKind kind) =>
@@ -211,10 +233,17 @@ public static partial class ReadyObjects
 
     /// <summary>Whether <paramref name="kind"/> shows a second picture after use.</summary>
     public static bool UsesPictureAfter(ReadyObjectKind kind) =>
-        kind is ReadyObjectKind.Chest or ReadyObjectKind.DailyChest or ReadyObjectKind.SharedChest
-            or ReadyObjectKind.LockedDoor or ReadyObjectKind.Lever or ReadyObjectKind.Gate
-            or ReadyObjectKind.MonsterGate or ReadyObjectKind.PressurePlate or ReadyObjectKind.GatheringSpot
-            or ReadyObjectKind.HiddenPassage;
+        kind
+            is ReadyObjectKind.Chest
+                or ReadyObjectKind.DailyChest
+                or ReadyObjectKind.SharedChest
+                or ReadyObjectKind.LockedDoor
+                or ReadyObjectKind.Lever
+                or ReadyObjectKind.Gate
+                or ReadyObjectKind.MonsterGate
+                or ReadyObjectKind.PressurePlate
+                or ReadyObjectKind.GatheringSpot
+                or ReadyObjectKind.HiddenPassage;
 
     /// <summary>The name a kind shows in the editor.</summary>
     public static string Title(ReadyObjectKind kind) =>
@@ -253,7 +282,8 @@ public static partial class ReadyObjects
         ContentSnapshot content,
         MapDefinition map,
         TilePosition tile,
-        ReadyObject form)
+        ReadyObject form
+    )
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(map);
@@ -304,17 +334,21 @@ public static partial class ReadyObjects
             return ([], "A respawn shrine cannot stand on a private or party-copy map.");
         }
 
-        if (form.Kind == ReadyObjectKind.HiddenPassage
+        if (
+            form.Kind == ReadyObjectKind.HiddenPassage
             && content.Maps.TryGet(map.Id, out var passageMap)
-            && IsChunkTileBlocked(passageMap, tile))
+            && IsChunkTileBlocked(passageMap, tile)
+        )
         {
             return ([], "Clear the blocked collision on that tile so players can walk through the hidden passage.");
         }
 
         if (UsesTarget(form.Kind))
         {
-            if (!content.Maps.TryGet(form.TargetMap, out var targetMap)
-                || !targetMap.Definition.Contains(form.TargetPosition))
+            if (
+                !content.Maps.TryGet(form.TargetMap, out var targetMap)
+                || !targetMap.Definition.Contains(form.TargetPosition)
+            )
             {
                 return ([], "Choose a destination tile inside the target map.");
             }
@@ -369,7 +403,8 @@ public static partial class ReadyObjects
         ContentSnapshot content,
         MapDefinition map,
         TilePosition tile,
-        ReadyObject form) =>
+        ReadyObject form
+    ) =>
         content.Definitions.Events.TryGet(form.Event, out _)
             ? ([new SetEventPlacementEdit(map.Id, new EventPlacement(Guid.NewGuid(), form.Event, tile))], null)
             : ([], "Choose which of your events to place.");
@@ -390,9 +425,11 @@ public static partial class ReadyObjects
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>();
         edits.Add(new RemoveEventPlacementEdit(map.Id, placement.Key));
         // An event another map, command or object still names, or one the maker renamed, stays.
-        if (IsEventUsedElsewhere(content, map, placement)
+        if (
+            IsEventUsedElsewhere(content, map, placement)
             || !content.Definitions.Events.TryGet(placement.Event, out var definition)
-            || !StillUnnamed(content, definition))
+            || !StillUnnamed(content, definition)
+        )
         {
             return edits.ToImmutable();
         }
@@ -407,11 +444,12 @@ public static partial class ReadyObjects
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(map);
-        return map.Npcs.FirstOrDefault(placed => placed.Position == tile) is { } placement
+        return
+            map.Npcs.FirstOrDefault(placed => placed.Position == tile) is { } placement
             && content.Definitions.Npcs.TryGet(placement.Npc, out var npc)
             && npc.Gathering is not null
-                ? npc
-                : null;
+            ? npc
+            : null;
     }
 
     // A spot is an NPC that cannot be harmed, what is gathered from it, and its place on the map.
@@ -420,7 +458,8 @@ public static partial class ReadyObjects
         TilePosition tile,
         ReadyObject form,
         LocalizationKey name,
-        ImmutableArray<WorkspaceEdit>.Builder edits)
+        ImmutableArray<WorkspaceEdit>.Builder edits
+    )
     {
         var spot = new GatheringDefinition
         {
@@ -438,7 +477,7 @@ public static partial class ReadyObjects
             Behavior = NpcBehavior.Idle,
             Unattackable = true,
             Stats = new StatBlock(1, 1, 1, 1, 1),
-            Vitals = new Content.Definitions.Vitals(1, 0, 1, 0),
+            Vitals = new Vitals(1, 0, 1, 0),
             AggroRangeTiles = 0,
             MovementSpeed = 1,
             ExperienceReward = 0,
@@ -451,10 +490,16 @@ public static partial class ReadyObjects
     }
 
     // Takes the spot off the map. What the tool made for it goes too, unless something else uses it.
-    private static ImmutableArray<WorkspaceEdit> RemoveGatheringSpot(ContentSnapshot content, MapDefinition map, TilePosition tile)
+    private static ImmutableArray<WorkspaceEdit> RemoveGatheringSpot(
+        ContentSnapshot content,
+        MapDefinition map,
+        TilePosition tile
+    )
     {
-        if (GatheringSpotAt(content, map, tile) is not { } npc
-            || !content.Definitions.GatheringSpots.TryGet(npc.Gathering!.Value, out var spot))
+        if (
+            GatheringSpotAt(content, map, tile) is not { } npc
+            || !content.Definitions.GatheringSpots.TryGet(npc.Gathering!.Value, out var spot)
+        )
         {
             return [];
         }
@@ -466,11 +511,19 @@ public static partial class ReadyObjects
         }
 
         edits.AddRange(MapEditFactory.RemoveNpc(mapContent, map.Npcs.First(placed => placed.Position == tile)));
-        var others = content.Maps.Items.SelectMany(static other => other.Definition.Npcs)
+        var others = content
+            .Maps.Items.SelectMany(static other => other.Definition.Npcs)
             .Count(placed => placed.Includes(npc.Id));
-        var shared = content.Definitions.Npcs.Items.Any(other => other.Id != npc.Id && other.Gathering == npc.Gathering);
+        var shared = content.Definitions.Npcs.Items.Any(other =>
+            other.Id != npc.Id && other.Gathering == npc.Gathering
+        );
         // The tool gives both one name; a maker who changed either keeps them.
-        if (others > 1 || shared || npc.Name != spot.Name || !npc.Name.Value.StartsWith("event.", StringComparison.Ordinal))
+        if (
+            others > 1
+            || shared
+            || npc.Name != spot.Name
+            || !npc.Name.Value.StartsWith("event.", StringComparison.Ordinal)
+        )
         {
             return edits.ToImmutable();
         }
@@ -494,7 +547,8 @@ public static partial class ReadyObjects
         HashSet<LocalizationKey> reservedKeys,
         string typed,
         string fallback,
-        string suffix)
+        string suffix
+    )
     {
         var value = string.IsNullOrWhiteSpace(typed) ? fallback : typed;
         var (key, edit) = GameText.Write(localization, default, value, "event", suffix);
@@ -525,7 +579,8 @@ public static partial class ReadyObjects
         ContentSnapshot content,
         ContentId<EventDefinition> removedEvent,
         EventDefinition definition,
-        ImmutableArray<WorkspaceEdit>.Builder edits)
+        ImmutableArray<WorkspaceEdit>.Builder edits
+    )
     {
         foreach (var key in CollectLocalizationKeys(definition))
         {
@@ -547,7 +602,8 @@ public static partial class ReadyObjects
     private static bool StillUnnamed(ContentSnapshot content, EventDefinition definition)
     {
         var name = GameText.Read(content.Localization, definition.Name);
-        return Enum.GetValues<ReadyObjectKind>().Any(kind => string.Equals(name, Title(kind), StringComparison.Ordinal));
+        return Enum.GetValues<ReadyObjectKind>()
+            .Any(kind => string.Equals(name, Title(kind), StringComparison.Ordinal));
     }
 
     private static bool IsChunkTileBlocked(MapContent mapContent, TilePosition tile)
@@ -561,7 +617,8 @@ public static partial class ReadyObjects
         ContentSnapshot content,
         MapDefinition map,
         MapContent? mapContent,
-        TilePosition tile)
+        TilePosition tile
+    )
     {
         if (mapContent is not null && IsChunkTileBlocked(mapContent, tile))
         {
@@ -570,9 +627,11 @@ public static partial class ReadyObjects
 
         foreach (var placed in map.Events)
         {
-            if (Covers(placed, tile)
+            if (
+                Covers(placed, tile)
                 && content.Definitions.Events.TryGet(placed.Event, out var definition)
-                && definition.Pages.Any(static page => page.Blocks))
+                && definition.Pages.Any(static page => page.Blocks)
+            )
             {
                 return true;
             }
@@ -643,7 +702,8 @@ public static partial class ReadyObjects
     internal static bool IsEventUsedElsewhere(
         ContentSnapshot content,
         MapDefinition map,
-        EventPlacement removedPlacement)
+        EventPlacement removedPlacement
+    )
     {
         var updatedMaps = content.Maps.Items.Select(existing =>
             existing.Definition.Id == map.Id
@@ -652,8 +712,10 @@ public static partial class ReadyObjects
                     {
                         Events = [.. existing.Definition.Events.Where(other => other.Key != removedPlacement.Key)],
                     },
-                    existing.Chunks)
-                : existing);
+                    existing.Chunks
+                )
+                : existing
+        );
         var withoutPlacement = new ContentSnapshot(
             content.Revision,
             content.SchemaVersion,
@@ -661,23 +723,30 @@ public static partial class ReadyObjects
             new MapCatalog(updatedMaps),
             content.Assets,
             content.Rules,
-            content.Localization);
+            content.Localization
+        );
         var selfId = removedPlacement.Event.Value.ToString("D");
-        return ContentProject.UsesOfDefinition(withoutPlacement, removedPlacement.Event)
-            .Any(usage => !(usage.Kind == "event" && string.Equals(usage.Id, selfId, StringComparison.OrdinalIgnoreCase)));
+        return ContentProject
+            .UsesOfDefinition(withoutPlacement, removedPlacement.Event)
+            .Any(usage =>
+                !(usage.Kind == "event" && string.Equals(usage.Id, selfId, StringComparison.OrdinalIgnoreCase))
+            );
     }
 
     private static bool IsKeyUsedElsewhere(
         ContentSnapshot content,
         ContentId<EventDefinition> removedEvent,
-        LocalizationKey key)
+        LocalizationKey key
+    )
     {
         var withoutRemoved = content.WithDefinitions(
             content.Definitions with
             {
                 Events = new DefinitionCatalog<EventDefinition>(
-                    content.Definitions.Events.Items.Where(other => other.Id != removedEvent)),
-            });
+                    content.Definitions.Events.Items.Where(other => other.Id != removedEvent)
+                ),
+            }
+        );
         return ContentProject.UsesOfLocalizationKey(withoutRemoved, key).Count > 0;
     }
 }

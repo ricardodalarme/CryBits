@@ -54,8 +54,9 @@ public sealed class NpcPlacementTests
     [InlineData(int.MinValue)]
     public void Values_below_minus_one_are_rejected(int respawnSeconds)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new NpcPlacement(DefinitionTestData.NpcId, TilePosition.Zero, respawnSeconds));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new NpcPlacement(DefinitionTestData.NpcId, TilePosition.Zero, respawnSeconds)
+        );
     }
 
     /// <summary>Resolving without a definition is a programmer error.</summary>

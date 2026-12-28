@@ -13,7 +13,8 @@ internal static class ToolErrors
     /// machine, so nothing is hidden from them.
     /// </summary>
     public static McpRequestHandler<CallToolRequestParams, CallToolResult> Explain(
-        McpRequestHandler<CallToolRequestParams, CallToolResult> next) =>
+        McpRequestHandler<CallToolRequestParams, CallToolResult> next
+    ) =>
         async (context, cancellationToken) =>
         {
             try
@@ -22,16 +23,31 @@ internal static class ToolErrors
             }
             catch (Exception exception) when (exception is not (McpException or OperationCanceledException))
             {
-                var expected = context.MatchedPrimitive is McpServerTool tool
+                var expected =
+                    context.MatchedPrimitive is McpServerTool tool
                     && tool.ProtocolTool.InputSchema.TryGetProperty("properties", out var properties)
-                        ? string.Join(", ", properties.EnumerateObject().Select(static property =>
-                            property.Value.TryGetProperty("type", out var type) ? $"{property.Name} ({type})" : property.Name))
+                        ? string.Join(
+                            ", ",
+                            properties
+                                .EnumerateObject()
+                                .Select(static property =>
+                                    property.Value.TryGetProperty("type", out var type)
+                                        ? $"{property.Name} ({type})"
+                                        : property.Name
+                                )
+                        )
                         : string.Empty;
                 var message = $"{context.Params?.Name}: {exception.Message}";
                 return new CallToolResult
                 {
                     IsError = true,
-                    Content = [new TextContentBlock { Text = expected.Length == 0 ? message : $"{message} Its arguments are: {expected}." }],
+                    Content =
+                    [
+                        new TextContentBlock
+                        {
+                            Text = expected.Length == 0 ? message : $"{message} Its arguments are: {expected}.",
+                        },
+                    ],
                 };
             }
         };

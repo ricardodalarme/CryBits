@@ -1,4 +1,3 @@
-using CryBits.Gameplay.Shared.Bank;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Chat;
@@ -11,6 +10,7 @@ using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Server.Admin;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Game;
@@ -150,7 +150,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         IServiceProvider? services = null,
         IItemHistoryJournal? itemHistory = null,
         VariableStore? variables = null,
-        IBankVaults? bankVaults = null)
+        IBankVaults? bankVaults = null
+    )
     {
         ArgumentNullException.ThrowIfNull(zones);
         ArgumentNullException.ThrowIfNull(saveSink);
@@ -163,16 +164,12 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         {
             if (zone.IsEmpty)
             {
-                throw new ArgumentException(
-                    "A production zone definition must name a zone identity.",
-                    nameof(zones));
+                throw new ArgumentException("A production zone definition must name a zone identity.", nameof(zones));
             }
 
             if (!seen.Add(zone))
             {
-                throw new ArgumentException(
-                    $"The production zone {zone} is declared more than once.",
-                    nameof(zones));
+                throw new ArgumentException($"The production zone {zone} is declared more than once.", nameof(zones));
             }
 
             ids.Add(zone);
@@ -182,7 +179,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         {
             throw new ArgumentException(
                 "The production layout must declare at least one zone; a server that simulates no zone binds EmptyZoneLayout instead.",
-                nameof(zones));
+                nameof(zones)
+            );
         }
 
         var logger = loggerFactory?.CreateLogger<ProductionServerZoneLayout>();
@@ -196,11 +194,13 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
             if (tradeJournal is not null)
             {
                 throw new InvalidOperationException(
-                    "A production zone layout with a trade journal requires an explicit item custody port; casting the trade journal to IItemCustodyJournal silently disabled item custody.");
+                    "A production zone layout with a trade journal requires an explicit item custody port; casting the trade journal to IItemCustodyJournal silently disabled item custody."
+                );
             }
 
             logger?.LogWarning(
-                "The production zone layout has no item custody port; dropped ground stacks are not held durably and a pickup between two characters is not paired.");
+                "The production zone layout has no item custody port; dropped ground stacks are not held durably and a pickup between two characters is not paired."
+            );
         }
 
         var parties = partyRegistry ?? new PartyRegistry(PartyRules.Default);
@@ -219,7 +219,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
                 TradeRules.Default,
                 zone,
                 tradeJournal ?? new BoundedTradeJournal(),
-                identitySeed);
+                identitySeed
+            );
 
             var descriptors = BuildDescriptors(
                 registry,
@@ -234,15 +235,18 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
                 itemHistory,
                 world,
                 copy,
-                banks);
+                banks
+            );
 
             return (
                 ZoneDefinition.Create(
                     zone,
                     worldSeed,
                     descriptors,
-                    CreateFactory(zone, worldSeed, registerComponents, modules, copy)),
-                registry);
+                    CreateFactory(zone, worldSeed, registerComponents, modules, copy)
+                ),
+                registry
+            );
         };
 
         for (var index = 0; index < ids.Count; index++)
@@ -281,13 +285,15 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         {
             throw new ArgumentException(
                 $"The production zone {definition.Zone} does not belong to this layout.",
-                nameof(definition));
+                nameof(definition)
+            );
         }
 
         var (rebuilt, registry) = _build(
             definition.Zone,
             TradeIdentitySeed(definition.Zone, WorldSeed + ((ulong)restart << 32)),
-            null);
+            null
+        );
 
         // Validate the replacement before mutating the layout: a rebuild that cannot be ordered must leave
         // the previous definition and registry in place.
@@ -350,22 +356,22 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// </remarks>
     public static ulong TradeIdentitySeed(ZoneId zone, ulong worldSeed)
     {
-        const ulong offsetBasis = 14695981039346656037UL;
-        const ulong prime = 1099511628211UL;
+        const ulong OffsetBasis = 14695981039346656037UL;
+        const ulong Prime = 1099511628211UL;
 
-        var hash = offsetBasis;
+        var hash = OffsetBasis;
 
         Span<byte> bytes = stackalloc byte[16];
         _ = zone.Value.TryWriteBytes(bytes);
 
         for (var index = 0; index < bytes.Length; index++)
         {
-            hash = (hash ^ bytes[index]) * prime;
+            hash = (hash ^ bytes[index]) * Prime;
         }
 
         for (var shift = 0; shift < 64; shift += 8)
         {
-            hash = (hash ^ ((worldSeed >> shift) & 0xFF)) * prime;
+            hash = (hash ^ ((worldSeed >> shift) & 0xFF)) * Prime;
         }
 
         return hash == 0 ? 1UL : hash;
@@ -374,7 +380,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     private static void RegisterWorld(
         Simulation.Ecs.World world,
         ServerModel? modules,
-        Action<Simulation.Ecs.World>? registerComponents)
+        Action<Simulation.Ecs.World>? registerComponents
+    )
     {
         if (modules is null)
         {
@@ -430,7 +437,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         IItemCustodyJournal? itemCustody = null,
         IItemHistoryJournal? itemHistory = null,
         VariableStore? variables = null,
-        IBankVaults? bankVaults = null)
+        IBankVaults? bankVaults = null
+    )
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -464,7 +472,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
                 {
                     throw new ArgumentException(
                         $"The configured zone identity '{value}' is not a non-empty GUID.",
-                        nameof(options));
+                        nameof(options)
+                    );
                 }
 
                 zones.Add(new ZoneId(parsed));
@@ -485,7 +494,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
             services: services,
             itemHistory: itemHistory,
             variables: variables,
-            bankVaults: bankVaults);
+            bankVaults: bankVaults
+        );
     }
 
     /// <summary>Registers every engine component published by <see cref="Gameplay.Shared.Registration.RpgShared"/> in one world.</summary>
@@ -514,18 +524,14 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         ulong worldSeed,
         Action<Simulation.Ecs.World>? registerComponents,
         ServerModel? modules,
-        ZoneCopy? copy) =>
+        ZoneCopy? copy
+    ) =>
         content =>
         {
             var world = new Simulation.Ecs.World();
             RegisterWorld(world, modules, registerComponents);
 
-            return new ZoneState(
-                zone,
-                world,
-                content,
-                new ZoneSpatialIndex(),
-                worldSeed)
+            return new ZoneState(zone, world, content, new ZoneSpatialIndex(), worldSeed)
             {
                 CopyOf = copy?.Map ?? default,
             };
@@ -545,9 +551,10 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         IItemHistoryJournal? history,
         VariableStore variables,
         ZoneCopy? copy,
-        IBankVaults bankVaults)
+        IBankVaults bankVaults
+    )
     {
-        IChatModerationQuery? moderation = services?.GetService(typeof(ModerationCache)) as IChatModerationQuery;
+        var moderation = services?.GetService(typeof(ModerationCache)) as IChatModerationQuery;
         var zoneServices = new ZoneServiceProvider(
             trades,
             parties,
@@ -556,14 +563,14 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
             custody,
             history,
             moderation,
-            new ServerChatRoutingQuery(
-                parties, trades, services?.GetService(typeof(OnlinePlayers)) as OnlinePlayers),
+            new ServerChatRoutingQuery(parties, trades, services?.GetService(typeof(OnlinePlayers)) as OnlinePlayers),
             new GroundItemOptions(groundItemDespawnTicks),
             saveOptions,
             fallback: services,
             variables: variables,
             copy: copy,
-            bankVaults: bankVaults);
+            bankVaults: bankVaults
+        );
 
         if (modules is null)
         {
@@ -577,8 +584,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
 
         // Caller supplied a custom module model without RpgServer (e.g., an isolated test module):
         // combine the built-in engine systems with the module's systems.
-        SystemDescriptor[] builtIn = RpgServer.CreateDefaultGame().Server().CreateDescriptors(zoneServices);
-        SystemDescriptor[] custom = modules.CreateDescriptors(zoneServices);
+        var builtIn = RpgServer.CreateDefaultGame().Server().CreateDescriptors(zoneServices);
+        var custom = modules.CreateDescriptors(zoneServices);
         return [.. builtIn, .. custom];
     }
 
@@ -601,7 +608,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         ZoneDefinition definition,
         ServerModel? modules,
         ILogger? logger,
-        Action<Simulation.Ecs.World>? registerComponents)
+        Action<Simulation.Ecs.World>? registerComponents
+    )
     {
         var world = new Simulation.Ecs.World();
         RegisterWorld(world, modules, registerComponents);
@@ -619,7 +627,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
                 invalid: a duplicate system, an ordering edge across phases, an edge naming a system that is
                 not scheduled, an ambiguous writer pair, or a cycle.
                 """,
-                exception);
+                exception
+            );
         }
 
         if (logger is null)
@@ -633,7 +642,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
                 "The production zone plan orders the read-after-write pair {Reader} <- {Writer} of {Component} only by phase position, not by a declared edge.",
                 hazard.Reader.Name,
                 hazard.Writer.Name,
-                hazard.Component.Name);
+                hazard.Component.Name
+            );
         }
     }
 }

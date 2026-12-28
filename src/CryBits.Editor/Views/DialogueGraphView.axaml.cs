@@ -13,8 +13,10 @@ namespace CryBits.Editor.Views;
 public sealed partial class DialogueGraphView : UserControl
 {
     /// <summary>The form of one line, the same the list uses.</summary>
-    public static readonly StyledProperty<IDataTemplate?> InspectorTemplateProperty =
-        AvaloniaProperty.Register<DialogueGraphView, IDataTemplate?>(nameof(InspectorTemplate));
+    public static readonly StyledProperty<IDataTemplate?> InspectorTemplateProperty = AvaloniaProperty.Register<
+        DialogueGraphView,
+        IDataTemplate?
+    >(nameof(InspectorTemplate));
 
     private readonly GraphView _graph;
     private readonly Decorator _inspector;
@@ -40,17 +42,18 @@ public sealed partial class DialogueGraphView : UserControl
             _graph.Selected = _model?.SelectedId;
             Inspect();
         };
-        _graph.LinkRequested += request => Edit(model =>
-        {
-            if (request.Target is null)
+        _graph.LinkRequested += request =>
+            Edit(model =>
             {
-                model.AddLineFrom(request.From.Node, request.From.Port, request.At);
-            }
-            else
-            {
-                model.Connect(request.From.Node, request.From.Port, request.Target);
-            }
-        });
+                if (request.Target is null)
+                {
+                    model.AddLineFrom(request.From.Node, request.From.Port, request.At);
+                }
+                else
+                {
+                    model.Connect(request.From.Node, request.From.Port, request.Target);
+                }
+            });
         _graph.PortRequested += id => Edit(model => model.AddChoice(id));
         _graph.NodeMoved += (id, at) =>
         {
@@ -76,10 +79,7 @@ public sealed partial class DialogueGraphView : UserControl
 
     private void Watch()
     {
-        if (_model is not null)
-        {
-            _model.Changed -= OnChanged;
-        }
+        _model?.Changed -= OnChanged;
 
         _model = DataContext as DialogueGraph;
         _shown = default;
@@ -137,7 +137,9 @@ public sealed partial class DialogueGraphView : UserControl
         }
 
         _inspected = row;
-        _inspector.Child = row is null ? null : new ContentControl { Content = row, ContentTemplate = InspectorTemplate };
+        _inspector.Child = row is null
+            ? null
+            : new ContentControl { Content = row, ContentTemplate = InspectorTemplate };
     }
 
     private void Edit(Action<DialogueGraph> edit)
@@ -164,7 +166,8 @@ public sealed partial class DialogueGraphView : UserControl
                     _graph.Reveal(added);
                 }
             },
-            DispatcherPriority.Background);
+            DispatcherPriority.Background
+        );
     }
 
     private void OnZoomIn(object? sender, RoutedEventArgs e) => _graph.ZoomBy(1.2);

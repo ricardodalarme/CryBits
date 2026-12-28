@@ -1,6 +1,6 @@
-using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.ComponentModel;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Definitions;
 
@@ -84,9 +84,11 @@ public enum VisualEffectMoment : byte
 /// Something a player sees and hears when a thing happens: a burst of sparks, a puff of dust, a healing
 /// shimmer. It is only for show and never changes the game.
 /// </summary>
-[FormType(TextKey = "effect",
+[FormType(
+    TextKey = "effect",
     NameHelp = "The name of the effect, shown only in the editor.",
-    Groups = ["General", "Hit", "Pictures", "Particles", "Light", "Screen", "Sound"])]
+    Groups = ["General", "Hit", "Pictures", "Particles", "Light", "Screen", "Sound"]
+)]
 [Definition("visual-effect", List = "visualEffects", Title = "Effects")]
 public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
 {
@@ -99,24 +101,29 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     /// <summary>The most animated pictures one effect holds.</summary>
     public const int MaxPictures = 4;
 
-    private readonly ImmutableArray<VisualEffectPicture> _pictures = [];
-    private readonly ImmutableArray<VisualEffectParticles> _particles = [];
-
     /// <summary>The animated pictures.</summary>
-    [Form("Pictures", "Animated pictures. One image holds the frames in a grid, played left to right, then top to bottom.", Group = "Pictures")]
+    [Form(
+        "Pictures",
+        "Animated pictures. One image holds the frames in a grid, played left to right, then top to bottom.",
+        Group = "Pictures"
+    )]
     public ImmutableArray<VisualEffectPicture> Pictures
     {
-        get => _pictures;
-        init => _pictures = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The groups of particles.</summary>
-    [Form("Particles", "Groups of small pieces such as sparks or dust. Sizes are in art pixels, times in thousandths of a second.", Group = "Particles")]
+    [Form(
+        "Particles",
+        "Groups of small pieces such as sparks or dust. Sizes are in art pixels, times in thousandths of a second.",
+        Group = "Particles"
+    )]
     public ImmutableArray<VisualEffectParticles> Particles
     {
-        get => _particles;
-        init => _particles = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The sound played with the effect.</summary>
     [Description("A sound that plays once with the effect.")]
@@ -126,7 +133,13 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     /// <summary>How long after the start the sound plays.</summary>
     [DisplayName("Sound delay (ms)")]
     [Description("How long after the effect starts the sound plays, in thousandths of a second.")]
-    [Form("Sound delay (ms)", "How long after the effect starts the sound plays.", Group = "Sound", Min = 0, Max = 10000)]
+    [Form(
+        "Sound delay (ms)",
+        "How long after the effect starts the sound plays.",
+        Group = "Sound",
+        Min = 0,
+        Max = 10000
+    )]
     public int SoundDelayMs { get; init; }
 
     /// <summary>The widest light, in tiles.</summary>
@@ -151,33 +164,65 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     public const int MaxVictimFlashMs = 500;
 
     /// <summary>What also makes the effect play, without being chosen anywhere.</summary>
-    [Form("Also plays on", "Something that happens in every game and starts this effect without it being chosen anywhere.", Group = "General")]
+    [Form(
+        "Also plays on",
+        "Something that happens in every game and starts this effect without it being chosen anywhere.",
+        Group = "General"
+    )]
     public VisualEffectMoment Moment { get; init; }
 
     /// <summary>
     /// How long the two characters stand still when the effect hits one of them, in milliseconds. Only the
     /// picture stops, never the game.
     /// </summary>
-    [Form("Hit stop (ms)", "The two characters freeze this long when it hits. Only the picture stops.", Group = "Hit", Min = 0, Max = 100)]
+    [Form(
+        "Hit stop (ms)",
+        "The two characters freeze this long when it hits. Only the picture stops.",
+        Group = "Hit",
+        Min = 0,
+        Max = 100
+    )]
     public int HitStopMs { get; init; }
 
     /// <summary>How far the character it happens to is knocked in the picture, in art pixels.</summary>
-    [Form("Push (pixels)", "How far the character hit is knocked back in the picture.", Group = "Hit", Min = 0, Max = 8)]
+    [Form(
+        "Push (pixels)",
+        "How far the character hit is knocked back in the picture.",
+        Group = "Hit",
+        Min = 0,
+        Max = 8
+    )]
     public int PushPixels { get; init; }
 
     /// <summary>How long the character it happens to flashes white, in milliseconds.</summary>
-    [Form("Character flashes (ms)", "The character it happens to flashes white this long.", Group = "Hit", Min = 0, Max = 500)]
+    [Form(
+        "Character flashes (ms)",
+        "The character it happens to flashes white this long.",
+        Group = "Hit",
+        Min = 0,
+        Max = 500
+    )]
     public int VictimFlashMs { get; init; }
 
     /// <summary>What is kept when there are too many effects to draw.</summary>
-    [Form("Priority", "When too many effects play at once, low ones lose their particles and make room first.", Group = "General")]
+    [Form(
+        "Priority",
+        "When too many effects play at once, low ones lose their particles and make room first.",
+        Group = "General"
+    )]
     public VisualEffectPriority Priority { get; init; } = VisualEffectPriority.Normal;
 
     /// <summary>The strongest flash, in percent.</summary>
     public const int MaxFlashOpacity = 60;
 
     /// <summary>How far the light of the effect reaches, in tiles; zero for none. It shows in the dark.</summary>
-    [Form("Light radius (tiles, 0 none)", "A light around the character. It can only be seen in the dark.", Group = "Light", Min = 0, Max = 16)]
+    [Form(
+        "Light radius (tiles, 0 none)",
+        "A light around the character. It can only be seen in the dark.",
+        Group = "Light",
+        Min = 0,
+        Max = 16
+    )]
     public int LightRadius { get; init; }
 
     /// <summary>The colour of the light.</summary>
@@ -185,11 +230,23 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     public LookTint LightColor { get; init; } = new(255, 168, 82);
 
     /// <summary>How long after the start the light comes on, in milliseconds.</summary>
-    [Form("Light starts (ms)", "How long after the effect starts the light comes on.", Group = "Light", Min = 0, Max = 10000)]
+    [Form(
+        "Light starts (ms)",
+        "How long after the effect starts the light comes on.",
+        Group = "Light",
+        Min = 0,
+        Max = 10000
+    )]
     public int LightStartMs { get; init; }
 
     /// <summary>How long the light stays, in milliseconds.</summary>
-    [Form("Light lasts (ms)", "How long the light stays before it starts to fade. It always fades in and out, so it cannot blink.", Group = "Light", Min = 0, Max = 10000)]
+    [Form(
+        "Light lasts (ms)",
+        "How long the light stays before it starts to fade. It always fades in and out, so it cannot blink.",
+        Group = "Light",
+        Min = 0,
+        Max = 10000
+    )]
     public int LightMs { get; init; } = 400;
 
     /// <summary>Whether the light flickers like fire.</summary>
@@ -197,7 +254,13 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     public bool LightFlickers { get; init; }
 
     /// <summary>How far the screen of the player it happens to shakes, in art pixels; zero for none.</summary>
-    [Form("Screen shake (pixels, 0 none)", "Shakes the screen of the player the effect happens to. Players can switch it off.", Group = "Screen", Min = 0, Max = 8)]
+    [Form(
+        "Screen shake (pixels, 0 none)",
+        "Shakes the screen of the player the effect happens to. Players can switch it off.",
+        Group = "Screen",
+        Min = 0,
+        Max = 8
+    )]
     public int ShakePixels { get; init; }
 
     /// <summary>How long the shake takes to die down, in milliseconds.</summary>
@@ -205,7 +268,13 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     public int ShakeMs { get; init; } = 200;
 
     /// <summary>How strongly the screen of the player it happens to flashes, in percent; zero for none.</summary>
-    [Form("Screen flash (%, 0 none)", "Flashes the screen of the player the effect happens to, 5 to 60. Flashes are kept apart for safety.", Group = "Screen", Min = 0, Max = 60)]
+    [Form(
+        "Screen flash (%, 0 none)",
+        "Flashes the screen of the player the effect happens to, 5 to 60. Flashes are kept apart for safety.",
+        Group = "Screen",
+        Min = 0,
+        Max = 60
+    )]
     public int FlashOpacity { get; init; }
 
     /// <summary>The colour of the flash.</summary>
@@ -452,7 +521,5 @@ public sealed record VisualEffectPicture
     public bool Follows { get; init; } = true;
 
     /// <summary>How long it is on screen once it starts, in milliseconds.</summary>
-    public int ShownMs => DurationMs > 0
-        ? DurationMs
-        : Math.Max(1, Columns) * Math.Max(1, Rows) * Math.Max(1, FrameMs);
+    public int ShownMs => DurationMs > 0 ? DurationMs : Math.Max(1, Columns) * Math.Max(1, Rows) * Math.Max(1, FrameMs);
 }

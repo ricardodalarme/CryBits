@@ -1,7 +1,6 @@
-using CryBits.Contracts.Common;
 using System.Buffers;
 using System.Buffers.Binary;
-using CryBits.Core.Ids;
+using CryBits.Contracts.Common;
 using CryBits.Networking.Snapshots;
 using static CryBits.Networking.Tests.Snapshots.SnapshotTestData;
 
@@ -13,9 +12,9 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void EmptySnapshot_RoundTrips()
     {
-        byte[] payload = Encode(Header(sequence: 3, baseline: 2));
+        var payload = Encode(Header(sequence: 3, baseline: 2));
 
-        SnapshotReadResult result = Decode(payload);
+        var result = Decode(payload);
 
         Assert.True(result.Success);
         Assert.Null(result.Error);
@@ -32,7 +31,7 @@ public sealed class SnapshotCodecTests
     [InlineData(SnapshotFlags.Keyframe | SnapshotFlags.HasSocial)]
     public void HeaderFlags_RoundTrip(SnapshotFlags flags)
     {
-        SnapshotReadResult result = Decode(Encode(Header(flags: flags)));
+        var result = Decode(Encode(Header(flags: flags)));
 
         Assert.True(result.Success);
         Assert.Equal(flags, result.Header.Flags);
@@ -49,12 +48,12 @@ public sealed class SnapshotCodecTests
     [InlineData(EntityKind.Area)]
     public void SpawnOnly_RoundTripsEachKind(EntityKind kind)
     {
-        EntitySpawnSnapshot spawn = Spawn(7, KeyOne, kind);
+        var spawn = Spawn(7, KeyOne, kind);
 
-        SnapshotReadResult result = Decode(Encode(Header(), [spawn]));
+        var result = Decode(Encode(Header(), [spawn]));
 
         Assert.True(result.Success);
-        EntitySpawnSnapshot decoded = Assert.Single(result.Spawns);
+        var decoded = Assert.Single(result.Spawns);
         Assert.Equal(spawn.Id, decoded.Id);
         Assert.Equal(spawn.Key, decoded.Key);
         Assert.Equal(spawn.Kind, decoded.Kind);
@@ -64,15 +63,19 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void UpdateOnly_RoundTripsWithoutAliases()
     {
-        EntityUpdateSnapshot update = Update(
+        var update = Update(
             5,
             (SnapshotComponentId.Position, [1, 2, 3]),
-            (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), [4, 5]));
+            (
+                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                [4, 5]
+            )
+        );
 
-        SnapshotReadResult result = Decode(Encode(Header(), updates: [update]));
+        var result = Decode(Encode(Header(), updates: [update]));
 
         Assert.True(result.Success);
-        EntityUpdateSnapshot decoded = Assert.Single(result.Updates);
+        var decoded = Assert.Single(result.Updates);
         Assert.Equal(update.Id, decoded.Id);
         Assert.Equal(update.Components.ToArray(), decoded.Components.ToArray());
         Assert.Empty(result.Spawns);
@@ -81,7 +84,7 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void DespawnOnly_RoundTrips()
     {
-        SnapshotReadResult result = Decode(Encode(Header(), despawns: [Despawn(3), Despawn(1)]));
+        var result = Decode(Encode(Header(), despawns: [Despawn(3), Despawn(1)]));
 
         Assert.True(result.Success);
         Assert.Equal([Despawn(3), Despawn(1)], result.Despawns);
@@ -90,18 +93,20 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void MixedSnapshot_RoundTripsInSectionOrder()
     {
-        EntitySpawnSnapshot[] spawns =
-        [
-            Spawn(2, KeyTwo, EntityKind.Npc),
-            Spawn(1, KeyOne, EntityKind.Player),
-        ];
+        EntitySpawnSnapshot[] spawns = [Spawn(2, KeyTwo, EntityKind.Npc), Spawn(1, KeyOne, EntityKind.Player)];
         EntityUpdateSnapshot[] updates =
         [
-            Update(3, (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), [9, 9])),
+            Update(
+                3,
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    [9, 9]
+                )
+            ),
         ];
         EntityDespawnSnapshot[] despawns = [Despawn(4)];
 
-        SnapshotReadResult result = Decode(Encode(Header(sequence: 12, baseline: 11), spawns, updates, despawns));
+        var result = Decode(Encode(Header(sequence: 12, baseline: 11), spawns, updates, despawns));
 
         Assert.True(result.Success);
         Assert.Equal(2, result.Spawns.Count);
@@ -115,18 +120,11 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void SameInput_ProducesIdenticalBytes()
     {
-        EntitySpawnSnapshot[] spawns =
-        [
-            Spawn(2, KeyTwo, EntityKind.Npc),
-            Spawn(1, KeyOne),
-        ];
-        EntityUpdateSnapshot[] updates =
-        [
-            Update(3, (SnapshotComponentId.Position, [7])),
-        ];
+        EntitySpawnSnapshot[] spawns = [Spawn(2, KeyTwo, EntityKind.Npc), Spawn(1, KeyOne)];
+        EntityUpdateSnapshot[] updates = [Update(3, (SnapshotComponentId.Position, [7]))];
 
-        byte[] first = Encode(Header(), spawns, updates, [Despawn(4)]);
-        byte[] second = Encode(Header(), spawns, updates, [Despawn(4)]);
+        var first = Encode(Header(), spawns, updates, [Despawn(4)]);
+        var second = Encode(Header(), spawns, updates, [Despawn(4)]);
 
         Assert.Equal(first, second);
     }
@@ -134,24 +132,31 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void Aliases_AreWrittenOncePerSpawn()
     {
-        byte[] payload = Encode(Header(), [Spawn(1, KeyOne), Spawn(2, KeyTwo, EntityKind.Npc)]);
+        var payload = Encode(Header(), [Spawn(1, KeyOne), Spawn(2, KeyTwo, EntityKind.Npc)]);
 
-        ushort aliasCount = BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(SnapshotCodec.HeaderSize));
+        var aliasCount = BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(SnapshotCodec.HeaderSize));
         Assert.Equal(2, aliasCount);
     }
 
     [Fact]
     public void UnknownComponentId_IsSkippedSafely()
     {
-        byte[] components = ComponentSet(
+        var components = ComponentSet(
             (SnapshotComponentId.Position, [1]),
             (SnapshotComponentId.Movement, [2]),
-            (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), [3]),
+            (
+                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                [3]
+            ),
             (SnapshotComponentId.Appearance, [4]),
-            (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), [5]),
-            (60_000, [0xde, 0xad]));
+            (
+                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(),
+                [5]
+            ),
+            (60_000, [0xde, 0xad])
+        );
 
-        SnapshotReadResult result = Decode(Encode(Header(), [Spawn(1, KeyOne, components: components)]));
+        var result = Decode(Encode(Header(), [Spawn(1, KeyOne, components: components)]));
 
         Assert.True(result.Success);
         Assert.Equal(components, Assert.Single(result.Spawns).Components.ToArray());
@@ -160,9 +165,9 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void UnknownComponentId_InUpdate_IsAccepted()
     {
-        EntityUpdateSnapshot update = Update(9, (60_000, [1, 2]));
+        var update = Update(9, (60_000, [1, 2]));
 
-        SnapshotReadResult result = Decode(Encode(Header(), updates: [update]));
+        var result = Decode(Encode(Header(), updates: [update]));
 
         Assert.True(result.Success);
         Assert.Single(result.Updates);
@@ -171,9 +176,9 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void UnknownAlias_IsRejectedAgainstSessionTable()
     {
-        byte[] payload = Encode(Header(), updates: [Update(42)]);
+        var payload = Encode(Header(), updates: [Update(42)]);
 
-        SnapshotReadResult result = Decode(payload, new SnapshotAliasTable());
+        var result = Decode(payload, new SnapshotAliasTable());
 
         Assert.False(result.Success);
         Assert.Equal(SnapshotErrorCode.UnknownAlias, result.Error?.Code);
@@ -183,7 +188,7 @@ public sealed class SnapshotCodecTests
     public void Spawn_AddsAliasToSessionTableOnApply()
     {
         var aliases = new SnapshotAliasTable();
-        SnapshotReadResult result = Decode(Encode(Header(), [Spawn(1, KeyOne)]), aliases);
+        var result = Decode(Encode(Header(), [Spawn(1, KeyOne)]), aliases);
 
         Assert.True(result.Success);
         Assert.Equal(0, aliases.Count);
@@ -191,7 +196,7 @@ public sealed class SnapshotCodecTests
         aliases.Apply(result);
 
         Assert.Equal(1, aliases.Count);
-        Assert.True(aliases.TryGet(Alias(1), out EntityKey key));
+        Assert.True(aliases.TryGet(Alias(1), out var key));
         Assert.Equal(KeyOne, key);
     }
 
@@ -199,8 +204,8 @@ public sealed class SnapshotCodecTests
     public void FailedDecode_DoesNotChangeAliasTable()
     {
         var aliases = new SnapshotAliasTable();
-        byte[] valid = Encode(Header(), [Spawn(1, KeyOne)]);
-        byte[] truncated = valid[..^1];
+        var valid = Encode(Header(), [Spawn(1, KeyOne)]);
+        var truncated = valid[..^1];
 
         _ = Decode(truncated, aliases);
 
@@ -212,8 +217,8 @@ public sealed class SnapshotCodecTests
     {
         var entries = Enumerable.Range(100, 200).Select(static id => ((ushort)id, new byte[] { 1 })).ToArray();
 
-        SnapshotReadResult result = Decode(Encode(Header(), [Spawn(1, KeyOne)], [], []));
-        SnapshotReadResult updated = Decode(Encode(Header(), [], [Update(1, entries)], []));
+        var result = Decode(Encode(Header(), [Spawn(1, KeyOne)], [], []));
+        var updated = Decode(Encode(Header(), [], [Update(1, entries)], []));
 
         Assert.True(result.Success);
         Assert.True(updated.Success, updated.Error?.Code.ToString());
@@ -222,15 +227,16 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void SpawnMissingRequiredComponent_IsRejected()
     {
-        byte[] components = ComponentSet((SnapshotComponentId.Position, [1]));
+        var components = ComponentSet((SnapshotComponentId.Position, [1]));
         SnapshotCodecOptions permissive = new(
             SnapshotCodec.MaxSnapshotBytes,
             SnapshotCodecOptions.MaxEntitiesPerSectionDefault,
             SnapshotCodecOptions.MaxComponentsPerEntityDefault,
-            new NoRequirementsPolicy());
-        byte[] payload = Encode(Header(), [Spawn(1, KeyOne, components: components)], options: permissive);
+            new NoRequirementsPolicy()
+        );
+        var payload = Encode(Header(), [Spawn(1, KeyOne, components: components)], options: permissive);
 
-        SnapshotReadResult result = Decode(payload);
+        var result = Decode(payload);
 
         Assert.False(result.Success);
         Assert.Equal(SnapshotErrorCode.SpawnMissingRequiredComponent, result.Error?.Code);
@@ -239,10 +245,7 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void Write_RejectsSpawnMissingRequiredComponent()
     {
-        EntitySpawnSnapshot spawn = Spawn(
-            1,
-            KeyOne,
-            components: ComponentSet((SnapshotComponentId.Position, [1])));
+        var spawn = Spawn(1, KeyOne, components: ComponentSet((SnapshotComponentId.Position, [1])));
 
         Assert.Throws<ArgumentException>(() => Encode(Header(), [spawn]));
     }
@@ -266,7 +269,8 @@ public sealed class SnapshotCodecTests
             40,
             SnapshotCodecOptions.MaxEntitiesPerSectionDefault,
             SnapshotCodecOptions.MaxComponentsPerEntityDefault,
-            SnapshotSpawnPolicy.Default);
+            SnapshotSpawnPolicy.Default
+        );
 
         Assert.Throws<ArgumentException>(() => Encode(Header(), [Spawn(1, KeyOne)], options: options));
     }
@@ -274,12 +278,9 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void DuplicateAliasEntry_IsRejected()
     {
-        byte[] payload = new SnapshotWireBuilder()
-            .Alias(1, KeyOne)
-            .Alias(1, KeyTwo)
-            .Build(Header());
+        var payload = new SnapshotWireBuilder().Alias(1, KeyOne).Alias(1, KeyTwo).Build(Header());
 
-        SnapshotReadResult result = Decode(payload);
+        var result = Decode(payload);
 
         Assert.False(result.Success);
         Assert.Equal(SnapshotErrorCode.DuplicateAlias, result.Error?.Code);
@@ -288,13 +289,13 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void DuplicateSpawn_IsRejected()
     {
-        byte[] payload = new SnapshotWireBuilder()
+        var payload = new SnapshotWireBuilder()
             .Alias(1, KeyOne)
             .Spawn(1, (byte)EntityKind.Player, ComponentsFor(EntityKind.Player))
             .Spawn(1, (byte)EntityKind.Player, ComponentsFor(EntityKind.Player))
             .Build(Header());
 
-        SnapshotReadResult result = Decode(payload);
+        var result = Decode(payload);
 
         Assert.False(result.Success);
         Assert.Equal(SnapshotErrorCode.DuplicateEntity, result.Error?.Code);
@@ -303,12 +304,9 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void DuplicateUpdate_IsRejected()
     {
-        byte[] payload = new SnapshotWireBuilder()
-            .Update(1, [])
-            .Update(1, [])
-            .Build(Header());
+        var payload = new SnapshotWireBuilder().Update(1, []).Update(1, []).Build(Header());
 
-        SnapshotReadResult result = Decode(payload);
+        var result = Decode(payload);
 
         Assert.False(result.Success);
         Assert.Equal(SnapshotErrorCode.DuplicateEntity, result.Error?.Code);
@@ -317,12 +315,12 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void UnknownKind_IsRejected()
     {
-        byte[] payload = new SnapshotWireBuilder()
+        var payload = new SnapshotWireBuilder()
             .Alias(1, KeyOne)
             .Spawn(1, 200, ComponentsFor(EntityKind.Player))
             .Build(Header());
 
-        SnapshotReadResult result = Decode(payload);
+        var result = Decode(payload);
 
         Assert.False(result.Success);
         Assert.Equal(SnapshotErrorCode.UnknownKind, result.Error?.Code);
@@ -331,9 +329,9 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void UnknownFlags_AreRejected()
     {
-        byte[] payload = new SnapshotWireBuilder().Build(Header(flags: (SnapshotFlags)0x80));
+        var payload = new SnapshotWireBuilder().Build(Header(flags: (SnapshotFlags)0x80));
 
-        SnapshotReadResult result = Decode(payload);
+        var result = Decode(payload);
 
         Assert.False(result.Success);
         Assert.Equal(SnapshotErrorCode.UnknownFlags, result.Error?.Code);
@@ -342,10 +340,10 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void TrailingBytes_AreRejected()
     {
-        byte[] payload = Encode(Header());
+        var payload = Encode(Header());
         Array.Resize(ref payload, payload.Length + 1);
 
-        SnapshotReadResult result = Decode(payload);
+        var result = Decode(payload);
 
         Assert.False(result.Success);
         Assert.Equal(SnapshotErrorCode.TrailingBytes, result.Error?.Code);
@@ -356,7 +354,7 @@ public sealed class SnapshotCodecTests
     {
         var payload = new ReadOnlySequence<byte>(new byte[SnapshotCodec.MaxSnapshotBytes + 1]);
 
-        SnapshotReadResult result = SnapshotCodec.Read(payload);
+        var result = SnapshotCodec.Read(payload);
 
         Assert.False(result.Success);
         Assert.Equal(SnapshotErrorCode.OversizeSnapshot, result.Error?.Code);
@@ -365,7 +363,7 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void TruncatedHeader_IsRejected()
     {
-        SnapshotReadResult result = Decode(new byte[SnapshotCodec.HeaderSize - 1]);
+        var result = Decode(new byte[SnapshotCodec.HeaderSize - 1]);
 
         Assert.False(result.Success);
         Assert.Equal(SnapshotErrorCode.TruncatedHeader, result.Error?.Code);
@@ -374,15 +372,16 @@ public sealed class SnapshotCodecTests
     [Fact]
     public void EveryTruncation_IsRejectedWithoutThrowing()
     {
-        byte[] payload = Encode(
+        var payload = Encode(
             Header(),
             [Spawn(1, KeyOne)],
             [Update(3, (SnapshotComponentId.Position, [1]))],
-            [Despawn(4)]);
+            [Despawn(4)]
+        );
 
-        for (int length = 0; length < payload.Length; length++)
+        for (var length = 0; length < payload.Length; length++)
         {
-            SnapshotReadResult result = Decode(payload.AsSpan(0, length));
+            var result = Decode(payload.AsSpan(0, length));
             Assert.False(result.Success);
             Assert.NotNull(result.Error);
         }

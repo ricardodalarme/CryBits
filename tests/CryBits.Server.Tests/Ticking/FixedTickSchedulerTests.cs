@@ -142,7 +142,8 @@ public sealed class FixedTickSchedulerTests
     [Fact]
     public void UninitializedRate_IsRejected()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new FixedTickScheduler(Tick.Zero, default, nowMicroseconds: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new FixedTickScheduler(Tick.Zero, default, nowMicroseconds: 0)
+        );
     }
 }

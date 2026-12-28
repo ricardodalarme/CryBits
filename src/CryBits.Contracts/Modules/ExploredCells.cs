@@ -27,8 +27,7 @@ public static class ExploredCells
     public static int ChunkOf(int cell) => FloorDivide(cell, ChunkCells);
 
     /// <summary>Where a cell's bit is within its chunk.</summary>
-    public static int IndexOf(int cellX, int cellY) =>
-        (Wrap(cellY) * ChunkCells) + Wrap(cellX);
+    public static int IndexOf(int cellX, int cellY) => (Wrap(cellY) * ChunkCells) + Wrap(cellX);
 
     /// <summary>Whether a bit is set in a chunk's text; empty text has none set.</summary>
     public static bool IsSet(string? chunk, int index) =>
@@ -46,12 +45,13 @@ public static class ExploredCells
         return after != before;
     }
 
-    private static int Nibble(char digit) => digit switch
-    {
-        >= '0' and <= '9' => digit - '0',
-        >= 'a' and <= 'f' => digit - 'a' + 10,
-        _ => 0,
-    };
+    private static int Nibble(char digit) =>
+        digit switch
+        {
+            >= '0' and <= '9' => digit - '0',
+            >= 'a' and <= 'f' => digit - 'a' + 10,
+            _ => 0,
+        };
 
     private static int FloorDivide(int value, int by) => (value / by) - (value % by < 0 ? 1 : 0);
 

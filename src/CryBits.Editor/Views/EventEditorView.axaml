@@ -1,116 +1,407 @@
 <UserControl
-    x:Class="CryBits.Editor.Views.EventEditorView"
-    xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:def="using:CryBits.Editor.Panels.Definitions"
-    xmlns:props="using:CryBits.Editor.Panels.Properties"
-    xmlns:graph="using:CryBits.Editor.Panels.Graph"
-    x:DataType="def:EventEditorForm">
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="8" Margin="0,0,16,0" IsVisible="{Binding HasDefinition}">
-            <TextBlock Text="Event name" FontSize="11" Opacity="0.7" />
-            <TextBox AutomationProperties.Name="Event name" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+  x:Class="CryBits.Editor.Views.EventEditorView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:def="using:CryBits.Editor.Panels.Definitions"
+  xmlns:props="using:CryBits.Editor.Panels.Properties"
+  xmlns:graph="using:CryBits.Editor.Panels.Graph"
+  x:DataType="def:EventEditorForm"
+>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="8" Margin="0,0,16,0" IsVisible="{Binding HasDefinition}">
+      <TextBlock Text="Event name" FontSize="11" Opacity="0.7" />
+      <TextBox
+        AutomationProperties.Name="Event name"
+        Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+      />
 
-            <TextBlock Text="Pages: the last one whose conditions hold is the one that runs" FontSize="11" Opacity="0.7" />
-            <WrapPanel>
-                <ComboBox Width="140" Margin="0,0,6,4" AutomationProperties.Name="Event page" ItemsSource="{Binding Pages}" SelectedIndex="{Binding PageIndex, Mode=TwoWay}" />
-                <Button Margin="0,0,4,4" Content="Add page" AutomationProperties.Name="Add page" Command="{Binding AddPageCommand}" />
-                <Button Margin="0,0,4,4" Content="Copy page" AutomationProperties.Name="Copy page" Command="{Binding CopyPageCommand}" />
-                <Button Margin="0,0,4,4" Content="Remove page" AutomationProperties.Name="Remove page" Command="{Binding RemovePageCommand}" />
-                <Button Margin="0,0,4,4" Content="Earlier" AutomationProperties.Name="Move page earlier" Command="{Binding MovePageUpCommand}" />
-                <Button Margin="0,0,4,4" Content="Later" AutomationProperties.Name="Move page later" Command="{Binding MovePageDownCommand}" />
-            </WrapPanel>
+      <TextBlock
+        Text="Pages: the last one whose conditions hold is the one that runs"
+        FontSize="11"
+        Opacity="0.7"
+      />
+      <WrapPanel>
+        <ComboBox
+          Width="140"
+          Margin="0,0,6,4"
+          AutomationProperties.Name="Event page"
+          ItemsSource="{Binding Pages}"
+          SelectedIndex="{Binding PageIndex, Mode=TwoWay}"
+        />
+        <Button
+          Margin="0,0,4,4"
+          Content="Add page"
+          AutomationProperties.Name="Add page"
+          Command="{Binding AddPageCommand}"
+        />
+        <Button
+          Margin="0,0,4,4"
+          Content="Copy page"
+          AutomationProperties.Name="Copy page"
+          Command="{Binding CopyPageCommand}"
+        />
+        <Button
+          Margin="0,0,4,4"
+          Content="Remove page"
+          AutomationProperties.Name="Remove page"
+          Command="{Binding RemovePageCommand}"
+        />
+        <Button
+          Margin="0,0,4,4"
+          Content="Earlier"
+          AutomationProperties.Name="Move page earlier"
+          Command="{Binding MovePageUpCommand}"
+        />
+        <Button
+          Margin="0,0,4,4"
+          Content="Later"
+          AutomationProperties.Name="Move page later"
+          Command="{Binding MovePageDownCommand}"
+        />
+      </WrapPanel>
 
-            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
-                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Page trigger" ItemsSource="{Binding Triggers}" SelectedIndex="{Binding TriggerIndex, Mode=TwoWay}" />
-                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Page layer" ItemsSource="{Binding Layers}" SelectedIndex="{Binding LayerIndex, Mode=TwoWay}" />
-                <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" AutomationProperties.Name="Page picture" ItemsSource="{Binding PictureChoices}" SelectedIndex="{Binding PictureIndex, Mode=TwoWay}" />
-            </Grid>
-            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Trigger about" IsVisible="{Binding HasAbout}" ItemsSource="{Binding AboutChoices}" SelectedIndex="{Binding AboutIndex, Mode=TwoWay}" />
-            <StackPanel Spacing="6" IsVisible="{Binding IsCommand}">
-                <TextBox AutomationProperties.Name="Command name" PlaceholderText="Typed after /, such as home" Text="{Binding CommandName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-                <TextBox AutomationProperties.Name="Command help" PlaceholderText="What /help says about it, empty to leave it out" Text="{Binding CommandHelp, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-                <TextBox AutomationProperties.Name="Command values" PlaceholderText="Names of what is typed after it, such as: amount" Text="{Binding CommandValues, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-                <TextBlock Text="Seconds before it can be used again" FontSize="11" Opacity="0.7" />
-                <NumericUpDown Minimum="0" Maximum="86400" AutomationProperties.Name="Command cooldown" Value="{Binding Cooldown, Mode=TwoWay}" />
-            </StackPanel>
-            <CheckBox Content="Blocks the way" AutomationProperties.Name="Page blocks" IsChecked="{Binding Blocks, Mode=TwoWay}" />
-            <CheckBox Content="The player stands still while it runs (a scene)" AutomationProperties.Name="Page holds player" IsChecked="{Binding HoldsPlayer, Mode=TwoWay}" />
-            <props:RuleListView Title="Page condition" Columns="{Binding ConditionColumns}" Value="{Binding PageConditions}" />
+      <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Page trigger"
+          ItemsSource="{Binding Triggers}"
+          SelectedIndex="{Binding TriggerIndex, Mode=TwoWay}"
+        />
+        <ComboBox
+          Grid.Column="1"
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Page layer"
+          ItemsSource="{Binding Layers}"
+          SelectedIndex="{Binding LayerIndex, Mode=TwoWay}"
+        />
+        <ComboBox
+          Grid.Column="2"
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Page picture"
+          ItemsSource="{Binding PictureChoices}"
+          SelectedIndex="{Binding PictureIndex, Mode=TwoWay}"
+        />
+      </Grid>
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Trigger about"
+        IsVisible="{Binding HasAbout}"
+        ItemsSource="{Binding AboutChoices}"
+        SelectedIndex="{Binding AboutIndex, Mode=TwoWay}"
+      />
+      <StackPanel Spacing="6" IsVisible="{Binding IsCommand}">
+        <TextBox
+          AutomationProperties.Name="Command name"
+          PlaceholderText="Typed after /, such as home"
+          Text="{Binding CommandName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+        />
+        <TextBox
+          AutomationProperties.Name="Command help"
+          PlaceholderText="What /help says about it, empty to leave it out"
+          Text="{Binding CommandHelp, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+        />
+        <TextBox
+          AutomationProperties.Name="Command values"
+          PlaceholderText="Names of what is typed after it, such as: amount"
+          Text="{Binding CommandValues, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+        />
+        <TextBlock Text="Seconds before it can be used again" FontSize="11" Opacity="0.7" />
+        <NumericUpDown
+          Minimum="0"
+          Maximum="86400"
+          AutomationProperties.Name="Command cooldown"
+          Value="{Binding Cooldown, Mode=TwoWay}"
+        />
+      </StackPanel>
+      <CheckBox
+        Content="Blocks the way"
+        AutomationProperties.Name="Page blocks"
+        IsChecked="{Binding Blocks, Mode=TwoWay}"
+      />
+      <CheckBox
+        Content="The player stands still while it runs (a scene)"
+        AutomationProperties.Name="Page holds player"
+        IsChecked="{Binding HoldsPlayer, Mode=TwoWay}"
+      />
+      <props:RuleListView
+        Title="Page condition"
+        Columns="{Binding ConditionColumns}"
+        Value="{Binding PageConditions}"
+      />
 
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                <TextBlock Text="Commands. The effects of one command happen all together or not at all." FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
-                <RadioButton Grid.Column="1" GroupName="CommandView" Content="List" AutomationProperties.Name="Command list view" IsChecked="{Binding IsListShown, Mode=TwoWay}" />
-                <RadioButton Grid.Column="2" GroupName="CommandView" Content="Graph" AutomationProperties.Name="Command graph view" IsChecked="{Binding IsGraphShown, Mode=TwoWay}" />
-            </Grid>
-            <StackPanel Spacing="6" IsVisible="{Binding IsGraphShown}">
-                <WrapPanel>
-                    <Button Margin="0,0,4,0" Content="-" AutomationProperties.Name="Zoom out commands" Click="OnZoomOut" />
-                    <Button Margin="0,0,4,0" Content="+" AutomationProperties.Name="Zoom in commands" Click="OnZoomIn" />
-                    <Button Margin="0,0,10,0" Content="Fit" AutomationProperties.Name="Fit commands" Click="OnFit" />
-                    <TextBlock Text="Click a command to change it below." VerticalAlignment="Center" Opacity="0.7" />
-                </WrapPanel>
-                <Border Height="460" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource PanelBorderBrush}" Background="{DynamicResource PanelBackground0}">
-                    <graph:GraphView x:Name="CommandGraph" AutomationProperties.Name="Command graph" CanLink="False" />
-                </Border>
-            </StackPanel>
-            <ListBox
-                IsVisible="{Binding IsListShown}"
-                MinHeight="120"
-                MaxHeight="360"
-                FontFamily="Menlo,Consolas,monospace"
-                AutomationProperties.Name="Event commands"
-                ItemsSource="{Binding Lines}"
-                SelectedIndex="{Binding LineIndex, Mode=TwoWay}">
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="def:EventLineRow">
-                        <TextBlock Text="{Binding Text}" />
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-            <WrapPanel>
-                <ComboBox Width="120" Margin="0,0,4,4" AutomationProperties.Name="Command kind" ItemsSource="{Binding CommandKinds}" SelectedIndex="{Binding NewKindIndex, Mode=TwoWay}" />
-                <Button Margin="0,0,10,4" Content="Add" AutomationProperties.Name="Add command" Command="{Binding AddLineCommand}" />
-                <Button Margin="0,0,4,4" Content="Remove" AutomationProperties.Name="Remove command" Command="{Binding RemoveLineCommand}" />
-                <Button Margin="0,0,4,4" Content="Up" AutomationProperties.Name="Move command up" Command="{Binding MoveLineUpCommand}" />
-                <Button Margin="0,0,10,4" Content="Down" AutomationProperties.Name="Move command down" Command="{Binding MoveLineDownCommand}" />
-                <Button Margin="0,0,4,4" Content="Add answer" AutomationProperties.Name="Add answer" Command="{Binding AddChoiceCommand}" IsVisible="{Binding CanAddChoice}" />
-            </WrapPanel>
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <TextBlock
+          Text="Commands. The effects of one command happen all together or not at all."
+          FontWeight="SemiBold"
+          TextWrapping="Wrap"
+          VerticalAlignment="Center"
+        />
+        <RadioButton
+          Grid.Column="1"
+          GroupName="CommandView"
+          Content="List"
+          AutomationProperties.Name="Command list view"
+          IsChecked="{Binding IsListShown, Mode=TwoWay}"
+        />
+        <RadioButton
+          Grid.Column="2"
+          GroupName="CommandView"
+          Content="Graph"
+          AutomationProperties.Name="Command graph view"
+          IsChecked="{Binding IsGraphShown, Mode=TwoWay}"
+        />
+      </Grid>
+      <StackPanel Spacing="6" IsVisible="{Binding IsGraphShown}">
+        <WrapPanel>
+          <Button
+            Margin="0,0,4,0"
+            Content="-"
+            AutomationProperties.Name="Zoom out commands"
+            Click="OnZoomOut"
+          />
+          <Button
+            Margin="0,0,4,0"
+            Content="+"
+            AutomationProperties.Name="Zoom in commands"
+            Click="OnZoomIn"
+          />
+          <Button
+            Margin="0,0,10,0"
+            Content="Fit"
+            AutomationProperties.Name="Fit commands"
+            Click="OnFit"
+          />
+          <TextBlock
+            Text="Click a command to change it below."
+            VerticalAlignment="Center"
+            Opacity="0.7"
+          />
+        </WrapPanel>
+        <Border
+          Height="460"
+          CornerRadius="6"
+          BorderThickness="1"
+          BorderBrush="{DynamicResource PanelBorderBrush}"
+          Background="{DynamicResource PanelBackground0}"
+        >
+          <graph:GraphView
+            x:Name="CommandGraph"
+            AutomationProperties.Name="Command graph"
+            CanLink="False"
+          />
+        </Border>
+      </StackPanel>
+      <ListBox
+        IsVisible="{Binding IsListShown}"
+        MinHeight="120"
+        MaxHeight="360"
+        FontFamily="Menlo,Consolas,monospace"
+        AutomationProperties.Name="Event commands"
+        ItemsSource="{Binding Lines}"
+        SelectedIndex="{Binding LineIndex, Mode=TwoWay}"
+      >
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="def:EventLineRow">
+            <TextBlock Text="{Binding Text}" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <WrapPanel>
+        <ComboBox
+          Width="120"
+          Margin="0,0,4,4"
+          AutomationProperties.Name="Command kind"
+          ItemsSource="{Binding CommandKinds}"
+          SelectedIndex="{Binding NewKindIndex, Mode=TwoWay}"
+        />
+        <Button
+          Margin="0,0,10,4"
+          Content="Add"
+          AutomationProperties.Name="Add command"
+          Command="{Binding AddLineCommand}"
+        />
+        <Button
+          Margin="0,0,4,4"
+          Content="Remove"
+          AutomationProperties.Name="Remove command"
+          Command="{Binding RemoveLineCommand}"
+        />
+        <Button
+          Margin="0,0,4,4"
+          Content="Up"
+          AutomationProperties.Name="Move command up"
+          Command="{Binding MoveLineUpCommand}"
+        />
+        <Button
+          Margin="0,0,10,4"
+          Content="Down"
+          AutomationProperties.Name="Move command down"
+          Command="{Binding MoveLineDownCommand}"
+        />
+        <Button
+          Margin="0,0,4,4"
+          Content="Add answer"
+          AutomationProperties.Name="Add answer"
+          Command="{Binding AddChoiceCommand}"
+          IsVisible="{Binding CanAddChoice}"
+        />
+      </WrapPanel>
 
-            <TextBox
-                AutomationProperties.Name="Command text"
-                IsVisible="{Binding HasText}"
-                TextWrapping="Wrap"
-                Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-            <NumericUpDown Minimum="1" Maximum="18000" AutomationProperties.Name="Wait ticks" IsVisible="{Binding HasTicks}" Value="{Binding Ticks, Mode=TwoWay}" />
-            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command sound" IsVisible="{Binding HasSound}" ItemsSource="{Binding SoundChoices}" SelectedIndex="{Binding SoundIndex, Mode=TwoWay}" />
-            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Called event" IsVisible="{Binding HasCall}" ItemsSource="{Binding SharedChoices}" SelectedIndex="{Binding CallIndex, Mode=TwoWay}" />
-            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command shop" IsVisible="{Binding HasShop}" ItemsSource="{Binding ShopChoices}" SelectedIndex="{Binding ShopIndex, Mode=TwoWay}" />
-            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command bank" IsVisible="{Binding HasBank}" ItemsSource="{Binding BankChoices}" SelectedIndex="{Binding BankIndex, Mode=TwoWay}" />
-            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command crafting place" IsVisible="{Binding HasStation}" ItemsSource="{Binding StationChoices}" SelectedIndex="{Binding StationIndex, Mode=TwoWay}" />
-            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command cutscene" IsVisible="{Binding HasScene}" ItemsSource="{Binding SceneChoices}" SelectedIndex="{Binding SceneIndex, Mode=TwoWay}" />
-            <CheckBox Content="Every time, not once for each character" AutomationProperties.Name="Cutscene every time" IsVisible="{Binding HasScene}" IsChecked="{Binding SceneEveryTime, Mode=TwoWay}" />
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding HasWho}">
-                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Who moves" ItemsSource="{Binding WhoChoices}" SelectedIndex="{Binding WhoIndex, Mode=TwoWay}" />
-                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Which way" ItemsSource="{Binding WayChoices}" SelectedIndex="{Binding WayIndex, Mode=TwoWay}" />
-            </Grid>
-            <NumericUpDown Minimum="1" Maximum="32" FormatString="0" AutomationProperties.Name="Walk tiles" IsVisible="{Binding HasTiles}" Value="{Binding Tiles, Mode=TwoWay}" />
-            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command NPC" IsVisible="{Binding HasNpc}" ItemsSource="{Binding NpcChoices}" SelectedIndex="{Binding NpcIndex, Mode=TwoWay}" />
-            <NumericUpDown Minimum="1" Maximum="8" FormatString="0" AutomationProperties.Name="Spawn count" IsVisible="{Binding HasCount}" Value="{Binding Count, Mode=TwoWay}" />
-            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command music" IsVisible="{Binding HasMusic}" ItemsSource="{Binding MusicChoices}" SelectedIndex="{Binding MusicIndex, Mode=TwoWay}" />
-            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command look" IsVisible="{Binding HasLook}" ItemsSource="{Binding LookChoices}" SelectedIndex="{Binding LookIndex, Mode=TwoWay}" />
-            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command quest" IsVisible="{Binding HasQuest}" ItemsSource="{Binding QuestChoices}" SelectedIndex="{Binding QuestIndex, Mode=TwoWay}" />
-            <TextBox AutomationProperties.Name="Name colour" PlaceholderText="#RRGGBB, empty for the usual colour" IsVisible="{Binding HasColor}" Text="{Binding NameColor, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding HasVisual}">
-                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command effect" ItemsSource="{Binding VisualChoices}" SelectedIndex="{Binding VisualIndex, Mode=TwoWay}" />
-                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Effect place" ItemsSource="{Binding PlaceChoices}" SelectedIndex="{Binding PlaceIndex, Mode=TwoWay}" />
-            </Grid>
-            <Panel IsVisible="{Binding HasEffects}">
-                <props:RuleListView Title="Effect" Columns="{Binding EffectColumns}" Value="{Binding Effects}" />
-            </Panel>
-            <Panel IsVisible="{Binding HasConditions}">
-                <props:RuleListView Title="Condition" Columns="{Binding ConditionColumns}" Value="{Binding Conditions}" />
-            </Panel>
-        </StackPanel>
-    </ScrollViewer>
+      <TextBox
+        AutomationProperties.Name="Command text"
+        IsVisible="{Binding HasText}"
+        TextWrapping="Wrap"
+        Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+      />
+      <NumericUpDown
+        Minimum="1"
+        Maximum="18000"
+        AutomationProperties.Name="Wait ticks"
+        IsVisible="{Binding HasTicks}"
+        Value="{Binding Ticks, Mode=TwoWay}"
+      />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Command sound"
+        IsVisible="{Binding HasSound}"
+        ItemsSource="{Binding SoundChoices}"
+        SelectedIndex="{Binding SoundIndex, Mode=TwoWay}"
+      />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Called event"
+        IsVisible="{Binding HasCall}"
+        ItemsSource="{Binding SharedChoices}"
+        SelectedIndex="{Binding CallIndex, Mode=TwoWay}"
+      />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Command shop"
+        IsVisible="{Binding HasShop}"
+        ItemsSource="{Binding ShopChoices}"
+        SelectedIndex="{Binding ShopIndex, Mode=TwoWay}"
+      />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Command bank"
+        IsVisible="{Binding HasBank}"
+        ItemsSource="{Binding BankChoices}"
+        SelectedIndex="{Binding BankIndex, Mode=TwoWay}"
+      />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Command crafting place"
+        IsVisible="{Binding HasStation}"
+        ItemsSource="{Binding StationChoices}"
+        SelectedIndex="{Binding StationIndex, Mode=TwoWay}"
+      />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Command cutscene"
+        IsVisible="{Binding HasScene}"
+        ItemsSource="{Binding SceneChoices}"
+        SelectedIndex="{Binding SceneIndex, Mode=TwoWay}"
+      />
+      <CheckBox
+        Content="Every time, not once for each character"
+        AutomationProperties.Name="Cutscene every time"
+        IsVisible="{Binding HasScene}"
+        IsChecked="{Binding SceneEveryTime, Mode=TwoWay}"
+      />
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding HasWho}">
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Who moves"
+          ItemsSource="{Binding WhoChoices}"
+          SelectedIndex="{Binding WhoIndex, Mode=TwoWay}"
+        />
+        <ComboBox
+          Grid.Column="1"
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Which way"
+          ItemsSource="{Binding WayChoices}"
+          SelectedIndex="{Binding WayIndex, Mode=TwoWay}"
+        />
+      </Grid>
+      <NumericUpDown
+        Minimum="1"
+        Maximum="32"
+        FormatString="0"
+        AutomationProperties.Name="Walk tiles"
+        IsVisible="{Binding HasTiles}"
+        Value="{Binding Tiles, Mode=TwoWay}"
+      />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Command NPC"
+        IsVisible="{Binding HasNpc}"
+        ItemsSource="{Binding NpcChoices}"
+        SelectedIndex="{Binding NpcIndex, Mode=TwoWay}"
+      />
+      <NumericUpDown
+        Minimum="1"
+        Maximum="8"
+        FormatString="0"
+        AutomationProperties.Name="Spawn count"
+        IsVisible="{Binding HasCount}"
+        Value="{Binding Count, Mode=TwoWay}"
+      />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Command music"
+        IsVisible="{Binding HasMusic}"
+        ItemsSource="{Binding MusicChoices}"
+        SelectedIndex="{Binding MusicIndex, Mode=TwoWay}"
+      />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Command look"
+        IsVisible="{Binding HasLook}"
+        ItemsSource="{Binding LookChoices}"
+        SelectedIndex="{Binding LookIndex, Mode=TwoWay}"
+      />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Command quest"
+        IsVisible="{Binding HasQuest}"
+        ItemsSource="{Binding QuestChoices}"
+        SelectedIndex="{Binding QuestIndex, Mode=TwoWay}"
+      />
+      <TextBox
+        AutomationProperties.Name="Name colour"
+        PlaceholderText="#RRGGBB, empty for the usual colour"
+        IsVisible="{Binding HasColor}"
+        Text="{Binding NameColor, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+      />
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding HasVisual}">
+        <ComboBox
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Command effect"
+          ItemsSource="{Binding VisualChoices}"
+          SelectedIndex="{Binding VisualIndex, Mode=TwoWay}"
+        />
+        <ComboBox
+          Grid.Column="1"
+          HorizontalAlignment="Stretch"
+          AutomationProperties.Name="Effect place"
+          ItemsSource="{Binding PlaceChoices}"
+          SelectedIndex="{Binding PlaceIndex, Mode=TwoWay}"
+        />
+      </Grid>
+      <Panel IsVisible="{Binding HasEffects}">
+        <props:RuleListView
+          Title="Effect"
+          Columns="{Binding EffectColumns}"
+          Value="{Binding Effects}"
+        />
+      </Panel>
+      <Panel IsVisible="{Binding HasConditions}">
+        <props:RuleListView
+          Title="Condition"
+          Columns="{Binding ConditionColumns}"
+          Value="{Binding Conditions}"
+        />
+      </Panel>
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

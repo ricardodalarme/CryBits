@@ -15,9 +15,8 @@ public sealed class SqliteCryBitsDbContextFactory : IDesignTimeDbContextFactory<
     /// <inheritdoc />
     public SqliteCryBitsDbContext CreateDbContext(string[] args)
     {
-        var connectionString = Environment.GetEnvironmentVariable("CRYBITS_SQLITE_DESIGN") ??
-            DesignTimeConnectionString;
-        return new SqliteCryBitsDbContext(
-            SqliteCryBitsDbContext.BuildOptions(connectionString));
+        var connectionString = Environment.GetEnvironmentVariable("CRYBITS_SQLITE_DESIGN")
+            ?? DesignTimeConnectionString;
+        return new SqliteCryBitsDbContext(SqliteCryBitsDbContext.BuildOptions(connectionString));
     }
 }

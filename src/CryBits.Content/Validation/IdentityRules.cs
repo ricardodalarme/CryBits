@@ -37,7 +37,8 @@ internal static class IdentityRules
                 context.Error(
                     ValidationCodes.UndefinedEnum,
                     "The allowed genders must combine the defined Male and Female values.",
-                    source);
+                    source
+                );
             }
 
             if (definition.StartDirection == Direction.None)
@@ -45,7 +46,8 @@ internal static class IdentityRules
                 context.Error(
                     ValidationCodes.UndefinedEnum,
                     "The start direction cannot be None; choose Up, Right, Down or Left so directional areas know which way the character faces.",
-                    source);
+                    source
+                );
             }
             else
             {
@@ -87,7 +89,8 @@ internal static class IdentityRules
                 context.Error(
                     ValidationCodes.InvalidLimit,
                     FormattableString.Invariant($"The item price must not be negative, but it is {definition.Price}."),
-                    source);
+                    source
+                );
             }
         }
 
@@ -107,8 +110,10 @@ internal static class IdentityRules
                 context.Error(
                     ValidationCodes.InvalidLimit,
                     FormattableString.Invariant(
-                        $"The quest field 'minLevel' must not be negative, but it is {definition.MinLevel}."),
-                    Source("quest", definition.Id));
+                        $"The quest field 'minLevel' must not be negative, but it is {definition.MinLevel}."
+                    ),
+                    Source("quest", definition.Id)
+                );
             }
 
             if (definition.Experience < 0)
@@ -116,8 +121,10 @@ internal static class IdentityRules
                 context.Error(
                     ValidationCodes.InvalidLimit,
                     FormattableString.Invariant(
-                        $"The quest field 'experience' must not be negative, but it is {definition.Experience}."),
-                    Source("quest", definition.Id));
+                        $"The quest field 'experience' must not be negative, but it is {definition.Experience}."
+                    ),
+                    Source("quest", definition.Id)
+                );
             }
         }
 
@@ -132,7 +139,8 @@ internal static class IdentityRules
                 context.Error(
                     ValidationCodes.DuplicateTilesetIndex,
                     "Two tiles of the tileset share the same tile index.",
-                    source);
+                    source
+                );
             }
 
             foreach (var tile in definition.Tiles)
@@ -147,7 +155,8 @@ internal static class IdentityRules
                     context.Error(
                         ValidationCodes.UndefinedEnum,
                         "A tileset tile carries a flag that the tile flag enum does not define.",
-                        source);
+                        source
+                    );
                 }
             }
 
@@ -161,10 +170,7 @@ internal static class IdentityRules
 
             if (definition.Id.IsEmpty)
             {
-                context.Error(
-                    ValidationCodes.MissingId,
-                    "A map definition must carry a non-empty identity.",
-                    source);
+                context.Error(ValidationCodes.MissingId, "A map definition must carry a non-empty identity.", source);
             }
 
             if (definition.Name.IsEmpty)
@@ -172,18 +178,15 @@ internal static class IdentityRules
                 context.Error(
                     ValidationCodes.MissingName,
                     "A map definition must reference a non-empty name key.",
-                    source);
+                    source
+                );
             }
 
             if (definition.Zone.IsEmpty)
             {
-                context.Error(
-                    ValidationCodes.MissingId,
-                    "A map must belong to a non-empty zone identity.",
-                    source);
+                context.Error(ValidationCodes.MissingId, "A map must belong to a non-empty zone identity.", source);
             }
 
-    
             foreach (var spawn in definition.Spawns)
             {
                 ValidateEnum(context, spawn.Kind, ValidationSources.Spawn(definition.Id, spawn.Id), "spawn kind");
@@ -192,7 +195,12 @@ internal static class IdentityRules
 
             foreach (var warp in definition.Warps)
             {
-                ValidateEnum(context, warp.Target.Facing, ValidationSources.Warp(definition.Id, warp.From), "warp facing");
+                ValidateEnum(
+                    context,
+                    warp.Target.Facing,
+                    ValidationSources.Warp(definition.Id, warp.From),
+                    "warp facing"
+                );
             }
 
             foreach (var placement in definition.Npcs)
@@ -202,16 +210,14 @@ internal static class IdentityRules
                     placement.RespawnSeconds,
                     NpcPlacement.InheritedRespawnSeconds,
                     "placement respawn delay in seconds",
-                    ValidationSources.NpcPlacement(definition.Id, placement.Position));
+                    ValidationSources.NpcPlacement(definition.Id, placement.Position)
+                );
             }
         }
     }
 
     /// <summary>Validates the autotile rules of one tileset.</summary>
-    private static void ValidateAutotiles(
-        ValidationContext context,
-        TilesetDefinition definition,
-        string source)
+    private static void ValidateAutotiles(ValidationContext context, TilesetDefinition definition, string source)
     {
         if (definition.Autotiles.IsDefaultOrEmpty)
         {
@@ -229,18 +235,15 @@ internal static class IdentityRules
         {
             if (string.IsNullOrWhiteSpace(autotile.Name))
             {
-                context.Error(
-                    ValidationCodes.InvalidAutotile,
-                    "An autotile rule requires a non-empty name.",
-                    source);
+                context.Error(ValidationCodes.InvalidAutotile, "An autotile rule requires a non-empty name.", source);
             }
             else if (!names.Add(autotile.Name))
             {
                 context.Error(
                     ValidationCodes.InvalidAutotile,
-                    FormattableString.Invariant(
-                        $"Two autotile rules of the tileset share the name '{autotile.Name}'."),
-                    source);
+                    FormattableString.Invariant($"Two autotile rules of the tileset share the name '{autotile.Name}'."),
+                    source
+                );
             }
 
             if (!AutotileRules.IsDefined(autotile.Layout))
@@ -248,8 +251,10 @@ internal static class IdentityRules
                 context.Error(
                     ValidationCodes.UndefinedEnum,
                     FormattableString.Invariant(
-                        $"The autotile layout value '{autotile.Layout}' is not defined by its enum."),
-                    source);
+                        $"The autotile layout value '{autotile.Layout}' is not defined by its enum."
+                    ),
+                    source
+                );
                 continue;
             }
 
@@ -259,8 +264,10 @@ internal static class IdentityRules
                 context.Error(
                     ValidationCodes.InvalidAutotile,
                     FormattableString.Invariant(
-                        $"The {autotile.Layout} autotile '{autotile.Name}' needs {expected} tiles, but it has {autotile.Tiles.Length}."),
-                    source);
+                        $"The {autotile.Layout} autotile '{autotile.Name}' needs {expected} tiles, but it has {autotile.Tiles.Length}."
+                    ),
+                    source
+                );
             }
 
             foreach (var tileIndex in autotile.Tiles)
@@ -270,15 +277,21 @@ internal static class IdentityRules
                     context.Error(
                         ValidationCodes.MissingAutotileTile,
                         FormattableString.Invariant(
-                            $"The autotile '{autotile.Name}' references tile index {tileIndex}, which the tileset does not define."),
-                        source);
+                            $"The autotile '{autotile.Name}' references tile index {tileIndex}, which the tileset does not define."
+                        ),
+                        source
+                    );
                 }
             }
         }
     }
 
     /// <summary>Checks the identity and name of every definition of one type.</summary>
-    private static void ValidateIdentities(ValidationContext context, ContentType type, IReadOnlyList<IDefinition> definitions)
+    private static void ValidateIdentities(
+        ValidationContext context,
+        ContentType type,
+        IReadOnlyList<IDefinition> definitions
+    )
     {
         var kind = type.Name;
         var seen = new HashSet<Guid>(definitions.Count);
@@ -288,8 +301,11 @@ internal static class IdentityRules
             {
                 context.Error(
                     ValidationCodes.DuplicateId,
-                    FormattableString.Invariant($"Two {kind} definitions share the identity '{definition.Identity:D}'."),
-                    ValidationSources.Definition(kind, definition.Identity));
+                    FormattableString.Invariant(
+                        $"Two {kind} definitions share the identity '{definition.Identity:D}'."
+                    ),
+                    ValidationSources.Definition(kind, definition.Identity)
+                );
             }
         }
 
@@ -307,7 +323,8 @@ internal static class IdentityRules
                 context.Error(
                     ValidationCodes.MissingId,
                     FormattableString.Invariant($"A {kind} definition must carry a non-empty identity."),
-                    source);
+                    source
+                );
             }
 
             if (definition.Name.IsEmpty)
@@ -315,7 +332,8 @@ internal static class IdentityRules
                 context.Error(
                     ValidationCodes.MissingName,
                     FormattableString.Invariant($"A {kind} definition must reference a non-empty name key."),
-                    source);
+                    source
+                );
             }
         }
     }
@@ -337,8 +355,10 @@ internal static class IdentityRules
                 context.Error(
                     ValidationCodes.InvalidLook,
                     FormattableString.Invariant(
-                        $"The look identity '{look.Id.Value:D}' is offered more than once by the class."),
-                    source);
+                        $"The look identity '{look.Id.Value:D}' is offered more than once by the class."
+                    ),
+                    source
+                );
             }
 
             if (look.Layers.IsEmpty)
@@ -346,17 +366,19 @@ internal static class IdentityRules
                 context.Error(
                     ValidationCodes.InvalidLook,
                     FormattableString.Invariant(
-                        $"The look '{look.Id.Value:D}' has no layers, so it would draw nothing."),
-                    source);
+                        $"The look '{look.Id.Value:D}' has no layers, so it would draw nothing."
+                    ),
+                    source
+                );
             }
 
             if (look.Name.IsEmpty)
             {
                 context.Error(
                     ValidationCodes.MissingName,
-                    FormattableString.Invariant(
-                        $"The look '{look.Id.Value:D}' must reference a non-empty name key."),
-                    source);
+                    FormattableString.Invariant($"The look '{look.Id.Value:D}' must reference a non-empty name key."),
+                    source
+                );
             }
 
             foreach (var layer in look.Layers)
@@ -375,7 +397,8 @@ internal static class IdentityRules
             context.Error(
                 ValidationCodes.UndefinedEnum,
                 FormattableString.Invariant($"The {field} value '{value}' is not defined by its enum."),
-                source);
+                source
+            );
         }
     }
 
@@ -387,11 +410,11 @@ internal static class IdentityRules
             context.Error(
                 ValidationCodes.InvalidLimit,
                 FormattableString.Invariant($"The {field} must be at least {minimum}, but it is {value}."),
-                source);
+                source
+            );
         }
     }
 
     /// <summary>Formats the source of a definition.</summary>
-    private static string Source<T>(string kind, ContentId<T> id) =>
-        ValidationSources.Definition(kind, id.Value);
+    private static string Source<T>(string kind, ContentId<T> id) => ValidationSources.Definition(kind, id.Value);
 }

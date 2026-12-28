@@ -1,5 +1,4 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Diagnostics;
 
 namespace CryBits.Content.Pipeline.Tests.Compiler;
@@ -17,7 +16,8 @@ public sealed class ClockRuleTests
             var rules = files.Authoring["rules.json"];
             files.Authoring["rules.json"] = rules.Insert(
                 rules.IndexOf('{') + 1,
-                $"\n  \"clock\": {{ \"dayMinutes\": 24, \"startHour\": 8, \"dawnHour\": {dawnHour}, \"duskHour\": {duskHour}, \"nightDarkness\": 75 }},");
+                $"\n  \"clock\": {{ \"dayMinutes\": 24, \"startHour\": 8, \"dawnHour\": {dawnHour}, \"duskHour\": {duskHour}, \"nightDarkness\": 75 }},"
+            );
         });
 
         var result = ContentCompiler.Compile(
@@ -25,12 +25,14 @@ public sealed class ClockRuleTests
                 workspace.AuthoringRoot,
                 workspace.AssetRoot,
                 CompilerTestWorkspace.Revision,
-                ContentSchemaVersion.Current));
+                ContentSchemaVersion.Current
+            )
+        );
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.InvalidValue
-                && diagnostic.Message.Contains("dawnHour", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.InvalidValue
+            && diagnostic.Message.Contains("dawnHour", StringComparison.Ordinal)
+        );
     }
 }

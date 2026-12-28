@@ -1,4 +1,5 @@
 using CryBits.Core.Time;
+
 namespace CryBits.Gameplay.Server.Party;
 
 /// <summary>
@@ -6,12 +7,12 @@ namespace CryBits.Gameplay.Server.Party;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="CryBits.Content.Rules.GameRules"/> carries the party experience share percentage
-/// (<see cref="CryBits.Content.Rules.ProgressionRules.PartySharePercent"/>) but has no party block yet:
+/// <see cref="Content.Rules.GameRules"/> carries the party experience share percentage
+/// (<see cref="Content.Rules.ProgressionRules.PartySharePercent"/>) but has no party block yet:
 /// it does not define a size limit, an invite lifetime, or a leader-offline grace period. Adding fields to
 /// the content model is owned by a content package, so this simulation-owned value carries the three
 /// missing bounds until a <c>PartyRules</c> content block replaces it. The experience split continues to
-/// read the authored percentage from <see cref="CryBits.Content.Rules.GameRules"/>; no value is duplicated
+/// read the authored percentage from <see cref="Content.Rules.GameRules"/>; no value is duplicated
 /// here.
 /// </para>
 /// <para>
@@ -56,7 +57,8 @@ public readonly record struct PartyRules
             throw new ArgumentOutOfRangeException(
                 nameof(sizeLimit),
                 sizeLimit,
-                $"A party size limit must be between 2 and {PartyRegistry.MaxMembers}.");
+                $"A party size limit must be between 2 and {PartyRegistry.MaxMembers}."
+            );
         }
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(inviteExpiryTicks);
@@ -68,10 +70,8 @@ public readonly record struct PartyRules
     }
 
     /// <summary>Gets the tunables a host uses when content does not carry a party block.</summary>
-    public static PartyRules Default { get; } = new(
-        DefaultSizeLimit,
-        DefaultInviteExpiryTicks,
-        DefaultLeaderOfflineGraceTicks);
+    public static PartyRules Default { get; } =
+        new(DefaultSizeLimit, DefaultInviteExpiryTicks, DefaultLeaderOfflineGraceTicks);
 
     /// <summary>Gets the maximum number of members, including the leader.</summary>
     public int SizeLimit { get; }

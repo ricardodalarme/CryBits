@@ -23,7 +23,8 @@ public readonly record struct BankChange(
     EquipmentState? Equipment,
     ContentId<BankDefinition> Bank,
     BankPlace Place,
-    BankVault Vault)
+    BankVault Vault
+)
 {
     /// <summary>The game's money item, or empty when it has none.</summary>
     public ContentId<ItemDefinition> Currency { get; init; }
@@ -75,7 +76,11 @@ public sealed class MemoryBankVaults(Func<EntityKey, EntityKey>? accountOf = nul
     public bool TryHold(EntityKey character, Tick tick)
     {
         var account = AccountOf(character);
-        if (_holders.TryGetValue(account, out var held) && held.Holder != character && tick.Value - held.Tick.Value <= 1)
+        if (
+            _holders.TryGetValue(account, out var held)
+            && held.Holder != character
+            && tick.Value - held.Tick.Value <= 1
+        )
         {
             return false;
         }

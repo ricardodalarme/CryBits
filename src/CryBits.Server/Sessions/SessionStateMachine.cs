@@ -109,10 +109,13 @@ public sealed class SessionStateMachine
             return false;
         }
 
-        if (trigger is SessionTrigger.PeerProtocolError
-            or SessionTrigger.Close
-            or SessionTrigger.Timeout
-            or SessionTrigger.ProtocolViolation)
+        if (
+            trigger
+            is SessionTrigger.PeerProtocolError
+                or SessionTrigger.Close
+                or SessionTrigger.Timeout
+                or SessionTrigger.ProtocolViolation
+        )
         {
             return true;
         }
@@ -191,5 +194,6 @@ public sealed class SessionStateMachine
             state,
             state,
             ProtocolErrorCode.InvalidState,
-            $"The session trigger {trigger} is not valid in state {state}.");
+            $"The session trigger {trigger} is not valid in state {state}."
+        );
 }

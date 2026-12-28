@@ -1,8 +1,8 @@
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Effects;
 
@@ -24,4 +24,5 @@ public readonly partial record struct VisualCueEvent(
     Tick Tick,
     EntityHandle Source = default,
     bool OnBlow = false,
-    bool Swing = false);
+    bool Swing = false
+);

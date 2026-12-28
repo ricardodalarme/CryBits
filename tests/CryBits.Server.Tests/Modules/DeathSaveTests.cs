@@ -11,7 +11,6 @@ using CryBits.Server.Accounts;
 using CryBits.Server.Saving;
 using CryBits.Server.Setup;
 using CryBits.Server.Tests.Integration;
-using CryBits.Server.Tests.Sessions;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
@@ -27,7 +26,10 @@ public sealed class DeathSaveTests
     public void A_restart_while_dead_does_not_charge_the_death_again()
     {
         var content = OnlineServerHarness.BuildContent();
-        var rules = content.Rules with { Death = new DeathRules { ExperiencePercent = 5, RespawnSeconds = 3 } };
+        var rules = content.Rules with
+        {
+            Death = new DeathRules { ExperiencePercent = 5, RespawnSeconds = 3 },
+        };
         content = new ContentSnapshot(
             content.Revision,
             content.SchemaVersion,
@@ -35,7 +37,8 @@ public sealed class DeathSaveTests
             content.Maps,
             content.Assets,
             rules,
-            content.Localization);
+            content.Localization
+        );
         var record = TestData.Character("Alice", characterId: Guid.Parse("d3000000-0000-4000-8000-0000000000d1"));
 
         var first = new Server(content, record);
@@ -106,22 +109,32 @@ public sealed class DeathSaveTests
             new CharacterSaveSystem(sink).Execute(in context);
             var snapshot = Assert.Single(sink.Snapshots);
             Assert.True(
-                CharacterSaves.TryApply(record, in snapshot, DateTimeOffset.UnixEpoch.AddHours(2), record.State.PlayedTicks, out var saved, out var error),
-                error);
+                CharacterSaves.TryApply(
+                    record,
+                    in snapshot,
+                    DateTimeOffset.UnixEpoch.AddHours(2),
+                    record.State.PlayedTicks,
+                    out var saved,
+                    out var error
+                ),
+                error
+            );
             var decoded = CharacterStateJson.TryDeserialize(CharacterStateJson.Serialize(saved.State));
             Assert.True(decoded.IsSuccess);
             return saved.WithState(decoded.Value, saved.ContentRevision, saved.UpdatedAt, saved.LastSeenAt);
         }
 
-        private SystemContext Context(long tick) => new(
-            _zone.World,
-            _content,
-            TickContext.Create(new Tick(tick), new TickRate(30), _content.Revision, _layout.WorldSeed),
-            _zone.Spatial,
-            _zone.Random,
-            _plan.Boundary.Commands,
-            _plan.Boundary.Events,
-            _plan.Boundary.Structural);
+        private SystemContext Context(long tick) =>
+            new(
+                _zone.World,
+                _content,
+                TickContext.Create(new Tick(tick), new TickRate(30), _content.Revision, _layout.WorldSeed),
+                _zone.Spatial,
+                _zone.Random,
+                _plan.Boundary.Commands,
+                _plan.Boundary.Events,
+                _plan.Boundary.Structural
+            );
     }
 
     private sealed class RecordingSink : ICharacterSaveSink

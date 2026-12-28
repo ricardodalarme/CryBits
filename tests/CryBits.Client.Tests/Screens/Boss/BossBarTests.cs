@@ -1,17 +1,16 @@
-using CryBits.Gameplay.Shared.Chat;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Chat;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
-using CryBits.Contracts.Common;
 
 namespace CryBits.Client.Tests.Screens.Boss;
 
@@ -24,18 +23,25 @@ public sealed class BossBarTests
     [Fact]
     public void A_hurt_boss_shows_its_name_health_and_phase()
     {
-        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var content = ClientContentFixture.StorySnapshot();
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         var screens = new ScreenList(session, runtime, world, player, () => content);
-        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            spawns: [LocalSpawn(4, 6), NpcSpawn(9, Boss, ClientContentFixture.Ogre, 5, 6, 40)],
-            map: ClientContentFixture.Map))).Applied);
+        Assert.True(
+            sync.Apply(
+                SnapshotFactory.Decode(
+                    SnapshotFactory.Encode(
+                        1,
+                        keyframe: true,
+                        spawns: [LocalSpawn(4, 6), NpcSpawn(9, Boss, ClientContentFixture.Ogre, 5, 6, 40)],
+                        map: ClientContentFixture.Map
+                    )
+                )
+            ).Applied
+        );
         screens.Update();
 
         // At full health nobody is fighting it.
@@ -67,11 +73,18 @@ public sealed class BossBarTests
 
     private static void Hurt(ReplicaSynchronizer sync, ScreenList screens, uint sequence, int hp)
     {
-        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            sequence,
-            baselineSequence: sequence - 1,
-            updates: [SnapshotFactory.Update(9, ReplicaComponentMask.Vitals(hp, 0, 40, 0))],
-            map: ClientContentFixture.Map))).Applied);
+        Assert.True(
+            sync.Apply(
+                SnapshotFactory.Decode(
+                    SnapshotFactory.Encode(
+                        sequence,
+                        baselineSequence: sequence - 1,
+                        updates: [SnapshotFactory.Update(9, ReplicaComponentMask.Vitals(hp, 0, 40, 0))],
+                        map: ClientContentFixture.Map
+                    )
+                )
+            ).Applied
+        );
         screens.Update();
     }
 
@@ -81,17 +94,31 @@ public sealed class BossBarTests
             Local,
             EntityKind.Player,
             SnapshotFactory.Set(
-                (SnapshotComponentId.Position, SnapshotFactory.Position(
-                    tileX,
-                    tileY,
-                    (tileX * WorldUnits.PerTile) + 512,
-                    (tileY * WorldUnits.PerTile) + 512,
-                    Direction.Down)),
+                (
+                    SnapshotComponentId.Position,
+                    SnapshotFactory.Position(
+                        tileX,
+                        tileY,
+                        (tileX * WorldUnits.PerTile) + 512,
+                        (tileY * WorldUnits.PerTile) + 512,
+                        Direction.Down
+                    )
+                ),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
-                (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
-                    Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), CryBits.Client.Tests.Replication.SnapshotFactory.Profile(Guid.Parse("33333333-3333-3333-3333-333333333333"), "Hero"))));
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    SnapshotFactory.Vitals(100, 50, 100, 50)
+                ),
+                (
+                    SnapshotComponentId.Appearance,
+                    SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)
+                ),
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(),
+                    SnapshotFactory.Profile(Guid.Parse("33333333-3333-3333-3333-333333333333"), "Hero")
+                )
+            )
+        );
 
     private static EntitySpawnSnapshot NpcSpawn(
         uint alias,
@@ -99,7 +126,8 @@ public sealed class BossBarTests
         ContentId<NpcDefinition> definition,
         int tileX,
         int tileY,
-        int hp)
+        int hp
+    )
     {
         var npcState = new byte[28];
         definition.Value.TryWriteBytes(npcState);
@@ -108,16 +136,30 @@ public sealed class BossBarTests
             key,
             EntityKind.Npc,
             SnapshotFactory.Set(
-                (SnapshotComponentId.Position, SnapshotFactory.Position(
-                    tileX,
-                    tileY,
-                    (tileX * WorldUnits.PerTile) + 512,
-                    (tileY * WorldUnits.PerTile) + 512,
-                    Direction.Left)),
+                (
+                    SnapshotComponentId.Position,
+                    SnapshotFactory.Position(
+                        tileX,
+                        tileY,
+                        (tileX * WorldUnits.PerTile) + 512,
+                        (tileY * WorldUnits.PerTile) + 512,
+                        Direction.Left
+                    )
+                ),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(hp, 0, 40, 0)),
-                (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
-                    Guid.Parse("22222222-2222-2222-2222-222222222222"), 0, 0, 0, 0)),
-                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Ai.NpcState>(), npcState)));
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    SnapshotFactory.Vitals(hp, 0, 40, 0)
+                ),
+                (
+                    SnapshotComponentId.Appearance,
+                    SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 0, 0, 0, 0)
+                ),
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Ai.NpcState>(),
+                    npcState
+                )
+            )
+        );
     }
 }

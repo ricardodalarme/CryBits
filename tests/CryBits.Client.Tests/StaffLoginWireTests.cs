@@ -1,9 +1,7 @@
-using CryBits.Client;
 using CryBits.Client.Content;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
-using CryBits.Content.Catalogs;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
@@ -19,7 +17,7 @@ public sealed class StaffLoginWireTests
     {
         var ct = TestContext.Current.CancellationToken;
         var factory = new ScriptedConnectionFactory();
-        FakeClientConnection connection = factory.Enqueue();
+        var connection = factory.Enqueue();
         connection.Enqueue(
             MessageIds.ServerHello,
             MessageChannel.Control,
@@ -29,27 +27,28 @@ public sealed class StaffLoginWireTests
                 30,
                 ContentHash.FromUtf8("manifest"),
                 0,
-                (ulong)ProtocolCapabilities.Snapshots));
+                (ulong)ProtocolCapabilities.Snapshots
+            )
+        );
         var characterId = Guid.Parse("12345678-1234-4234-8234-123456789012");
-        var characters = new CryBits.Networking.Messages.CharacterSummary[8];
-        characters[0] = new CryBits.Networking.Messages.CharacterSummary(
+        var characters = new CharacterSummary[8];
+        characters[0] = new CharacterSummary(
             characterId,
             "Hero",
             Guid.Parse("77777777-7777-4777-8777-777777777777"),
-            1);
+            1
+        );
         for (var index = 1; index < characters.Length; index++)
         {
-            characters[index] = new CryBits.Networking.Messages.CharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
+            characters[index] = new CharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
         }
 
         connection.Enqueue(
             MessageIds.AuthResult,
             MessageChannel.Control,
-            new AuthResult(Guid.Parse("33333333-3333-4333-8333-333333333333"), [.. characters], 0));
-        connection.Enqueue(
-            MessageIds.StaffLoginChallenge,
-            MessageChannel.Control,
-            new StaffLoginChallenge("Helper"));
+            new AuthResult(Guid.Parse("33333333-3333-4333-8333-333333333333"), [.. characters], 0)
+        );
+        connection.Enqueue(MessageIds.StaffLoginChallenge, MessageChannel.Control, new StaffLoginChallenge("Helper"));
         connection.Enqueue(
             MessageIds.ContentManifest,
             MessageChannel.Control,
@@ -57,13 +56,15 @@ public sealed class StaffLoginWireTests
                 ClientContentFixture.Revision.Value,
                 1,
                 ContentHash.FromUtf8("manifest"),
-                HostTestKit.Zone));
+                HostTestKit.Zone
+            )
+        );
 
         var cache = new ContentCache();
         var active = new ActiveContent();
-        var runtime = new ClientRuntime(
-            new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty),
-            content: () => active.Snapshot ?? ClientContentFixture.Snapshot());
+        var runtime = new ClientRuntime(new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty), content: () =>
+            active.Snapshot ?? ClientContentFixture.Snapshot()
+        );
         var session = new LiveClientSession(
             factory,
             new FixtureLoader(cache),
@@ -71,16 +72,17 @@ public sealed class StaffLoginWireTests
             new ClientUiLocalPlayer(),
             HostTestKit.OnlineOptions(),
             cache: cache,
-            activeContent: active);
+            activeContent: active
+        );
 
         Assert.True((await session.Accounts.LoginAsync("hero", "secret", ct)).Succeeded);
-        ClientCommandResult select = await session.Characters.SelectCharacterAsync(characterId.ToString("D"), ct);
+        var select = await session.Characters.SelectCharacterAsync(characterId.ToString("D"), ct);
         Assert.False(select.Succeeded);
         Assert.NotNull(session.Characters.PendingStaffLogin);
         Assert.Equal("Helper", session.Characters.PendingStaffLogin!.RoleName);
         Assert.DoesNotContain(connection.Sends, static frame => frame.MessageId == MessageIds.StaffLoginConfirm);
 
-        ClientCommandResult confirmed = await session.Characters.ConfirmStaffLoginAsync(ct);
+        var confirmed = await session.Characters.ConfirmStaffLoginAsync(ct);
         Assert.True(confirmed.Succeeded, confirmed.Error);
         Assert.Null(session.Characters.PendingStaffLogin);
         Assert.Contains(connection.Sends, static frame => frame.MessageId == MessageIds.StaffLoginConfirm);
@@ -94,7 +96,7 @@ public sealed class StaffLoginWireTests
 
         public Task<ContentSnapshotLoadResult> LoadAsync(ContentRevision revision, CancellationToken ct = default)
         {
-            ContentHash hash = ContentHash.From(_bundle);
+            var hash = ContentHash.From(_bundle);
             Assert.True(cache.Store(revision, hash, _bundle).Success);
             return Task.FromResult(ContentSnapshotLoadResult.Ok(ClientContentFixture.Snapshot(), hash));
         }

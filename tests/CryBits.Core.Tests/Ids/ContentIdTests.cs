@@ -59,10 +59,12 @@ public sealed class ContentIdTests
         Assert.Equal(typeof(NpcDefinition), typeof(ContentId<NpcDefinition>).GetGenericArguments()[0]);
         Assert.Contains(
             typeof(IComparable<ContentId<ItemDefinition>>),
-            typeof(ContentId<ItemDefinition>).GetInterfaces());
+            typeof(ContentId<ItemDefinition>).GetInterfaces()
+        );
         Assert.DoesNotContain(
             typeof(IComparable<ContentId<NpcDefinition>>),
-            typeof(ContentId<ItemDefinition>).GetInterfaces());
+            typeof(ContentId<ItemDefinition>).GetInterfaces()
+        );
 
         // The runtime payload stays a plain Guid, so the marker costs nothing at runtime.
         Assert.Equal(guid, itemId.Value);
@@ -71,11 +73,7 @@ public sealed class ContentIdTests
 
     private static Type MarkerTypeOf<T>(ContentId<T> _) => typeof(T);
 
-    private sealed class ItemDefinition
-    {
-    }
+    private sealed class ItemDefinition { }
 
-    private sealed class NpcDefinition
-    {
-    }
+    private sealed class NpcDefinition { }
 }

@@ -46,8 +46,6 @@ internal static class SectionCodec
     /// bundle is expected input to this codec, not a programming error. The destination is exactly the
     /// declared size, so a frame that decodes to more bytes fails instead of growing the buffer.
     /// </remarks>
-    internal static bool TryDecompress(
-        ReadOnlySpan<byte> source,
-        Span<byte> destination,
-        out int written) => ZstandardDecoder.TryDecompress(source, destination, out written);
+    internal static bool TryDecompress(ReadOnlySpan<byte> source, Span<byte> destination, out int written) =>
+        ZstandardDecoder.TryDecompress(source, destination, out written);
 }

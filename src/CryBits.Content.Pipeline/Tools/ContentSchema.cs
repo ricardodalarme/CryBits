@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using System.Reflection;
+using System.Text;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -5,9 +8,6 @@ using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Content.Serialization;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
-using System.Reflection;
-using System.Text;
 
 namespace CryBits.Content.Pipeline.Tools;
 
@@ -39,16 +39,22 @@ public static class ContentSchema
     public static string Describe(
         string kind,
         IEnumerable<Assembly>? moduleAssemblies,
-        IEnumerable<string>? notes = null)
+        IEnumerable<string>? notes = null
+    )
     {
         if (string.IsNullOrWhiteSpace(kind))
         {
-            throw new ContentToolException("content.kind.unknown", "A content kind or definition type name is required.");
+            throw new ContentToolException(
+                "content.kind.unknown",
+                "A content kind or definition type name is required."
+            );
         }
 
         var key = kind.Trim();
-        if (string.Equals(key, "localization", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(key, "text", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(key, "localization", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(key, "text", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return """
                 localization entry:
@@ -75,9 +81,15 @@ public static class ContentSchema
         foreach (var candidate in types)
         {
             var attribute = DefinitionAttributeName(candidate);
-            if (string.Equals(candidate.Name, key, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(candidate.Name.Replace("Definition", string.Empty, StringComparison.Ordinal), key, StringComparison.OrdinalIgnoreCase) ||
-                (attribute is not null && string.Equals(attribute, key, StringComparison.OrdinalIgnoreCase)))
+            if (
+                string.Equals(candidate.Name, key, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    candidate.Name.Replace("Definition", string.Empty, StringComparison.Ordinal),
+                    key,
+                    StringComparison.OrdinalIgnoreCase
+                )
+                || (attribute is not null && string.Equals(attribute, key, StringComparison.OrdinalIgnoreCase))
+            )
             {
                 var label = attribute ?? Camel(candidate.Name);
                 return DescribeType(candidate, label);
@@ -88,29 +100,35 @@ public static class ContentSchema
             .Select(static type => DefinitionAttributeName(type) ?? type.Name)
             .Order(StringComparer.Ordinal)
             .ToArray();
-        var moduleText = available.Length == 0 ? string.Empty : $" Reflected module definitions: {string.Join(", ", available)}.";
-        var noteText = noteList.Count == 0
-            ? string.Empty
-            : $" Module load notes: {string.Join("; ", noteList)}.";
+        var moduleText =
+            available.Length == 0 ? string.Empty : $" Reflected module definitions: {string.Join(", ", available)}.";
+        var noteText = noteList.Count == 0 ? string.Empty : $" Module load notes: {string.Join("; ", noteList)}.";
         throw new ContentToolException(
             "content.type.unknown",
             FormattableString.Invariant(
-                $"'{key}' is not a built-in content kind or a reflected definition type. Built-in kinds: class, item, npc, shop, tileset, quest, dialogue, map, rules, localization.{moduleText}{noteText}"));
+                $"'{key}' is not a built-in content kind or a reflected definition type. Built-in kinds: class, item, npc, shop, tileset, quest, dialogue, map, rules, localization.{moduleText}{noteText}"
+            )
+        );
     }
 
     private static string DescribeType(Type type, string label)
     {
         var text = new StringBuilder();
         text.Append(FormattableString.Invariant($"{label} ({type.Name}):"));
-        foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public)
-                     .Where(static property => property.GetIndexParameters().Length == 0)
-                     .OrderBy(static property => Camel(property.Name), StringComparer.Ordinal))
+        foreach (
+            var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public)
+                .Where(static property => property.GetIndexParameters().Length == 0)
+                .OrderBy(static property => Camel(property.Name), StringComparer.Ordinal)
+        )
         {
             var name = Camel(property.Name);
             var description = DescribeProperty(property.PropertyType, 0);
             text.AppendLine();
-            text.Append(FormattableString.Invariant(
-                $"  - {name}{(IsRequired(type, name) ? " (required)" : string.Empty)}: {description}"));
+            text.Append(
+                FormattableString.Invariant(
+                    $"  - {name}{(IsRequired(type, name) ? " (required)" : string.Empty)}: {description}"
+                )
+            );
         }
 
         return text.ToString();
@@ -119,9 +137,18 @@ public static class ContentSchema
     // The reader decides what a file must say; a module's own definitions are read by their required members.
     private static bool IsRequired(Type type, string name) =>
         type.Namespace == typeof(ItemDefinition).Namespace
-            ? ContentJson.Options().GetTypeInfo(type).Properties.Any(property => property.Name == name && property.IsRequired)
-            : type.GetProperties().Any(property => Camel(property.Name) == name
-                && property.IsDefined(typeof(System.Runtime.CompilerServices.RequiredMemberAttribute), inherit: true));
+            ? ContentJson
+                .Options()
+                .GetTypeInfo(type)
+                .Properties.Any(property => property.Name == name && property.IsRequired)
+            : type.GetProperties()
+                .Any(property =>
+                    Camel(property.Name) == name
+                    && property.IsDefined(
+                        typeof(System.Runtime.CompilerServices.RequiredMemberAttribute),
+                        inherit: true
+                    )
+                );
 
     private static string DescribeProperty(Type type, int depth)
     {
@@ -135,8 +162,15 @@ public static class ContentSchema
             return "boolean";
         }
 
-        if (type == typeof(int) || type == typeof(long) || type == typeof(short) || type == typeof(byte) ||
-            type == typeof(ushort) || type == typeof(uint) || type == typeof(ulong))
+        if (
+            type == typeof(int)
+            || type == typeof(long)
+            || type == typeof(short)
+            || type == typeof(byte)
+            || type == typeof(ushort)
+            || type == typeof(uint)
+            || type == typeof(ulong)
+        )
         {
             return "integer";
         }
@@ -173,26 +207,36 @@ public static class ContentSchema
             var definition = type.GetGenericTypeDefinition();
             if (definition == typeof(ContentId<>))
             {
-                var target = ((Type)type.GetGenericArguments()[0]).Name.Replace("Definition", string.Empty, StringComparison.Ordinal);
+                var target = type.GetGenericArguments()[0]
+                    .Name.Replace("Definition", string.Empty, StringComparison.Ordinal);
                 return FormattableString.Invariant($"{target.ToLowerInvariant()} id (UUID)");
             }
 
-            if (definition == typeof(ImmutableArray<>) || definition == typeof(IReadOnlyList<>) ||
-                definition == typeof(List<>) || definition == typeof(IEnumerable<>))
+            if (
+                definition == typeof(ImmutableArray<>)
+                || definition == typeof(IReadOnlyList<>)
+                || definition == typeof(List<>)
+                || definition == typeof(IEnumerable<>)
+            )
             {
                 var element = type.GetGenericArguments()[0];
                 if (typeof(Effect).IsAssignableFrom(element))
                 {
-                    return "array of effect objects with 'type' and kind fields; built-in types: " +
-                        string.Join(", ", ContentVocabulary.BuiltIn.Names);
+                    return "array of effect objects with 'type' and kind fields; built-in types: "
+                        + string.Join(", ", ContentVocabulary.BuiltIn.Names);
                 }
 
                 if (element == typeof(CutsceneStep))
                 {
-                    return "array of step objects with 'do' and kind fields: " + string.Join(
-                        "; ",
-                        ContentVocabulary.BuiltIn.Of<CutsceneStep>().Select(step =>
-                            FormattableString.Invariant($"{step.Name} {DescribeProperty(step.Type, depth + 1)}")));
+                    return "array of step objects with 'do' and kind fields: "
+                        + string.Join(
+                            "; ",
+                            ContentVocabulary
+                                .BuiltIn.Of<CutsceneStep>()
+                                .Select(step =>
+                                    FormattableString.Invariant($"{step.Name} {DescribeProperty(step.Type, depth + 1)}")
+                                )
+                        );
                 }
 
                 return FormattableString.Invariant($"array of {DescribeProperty(element, depth + 1)}");
@@ -209,17 +253,18 @@ public static class ContentSchema
             var fields = type.GetProperties(BindingFlags.Instance | BindingFlags.Public)
                 .Where(static property => property.GetIndexParameters().Length == 0)
                 .OrderBy(static property => Camel(property.Name), StringComparer.Ordinal)
-                .Select(property => FormattableString.Invariant(
-                    $"{Camel(property.Name)}{(IsRequired(type, Camel(property.Name)) ? " (required)" : string.Empty)}: {DescribeProperty(property.PropertyType, depth + 1)}"));
+                .Select(property =>
+                    FormattableString.Invariant(
+                        $"{Camel(property.Name)}{(IsRequired(type, Camel(property.Name)) ? " (required)" : string.Empty)}: {DescribeProperty(property.PropertyType, depth + 1)}"
+                    )
+                );
             return FormattableString.Invariant($"{{ {string.Join(", ", fields)} }}");
         }
 
         return Camel(type.Name);
     }
 
-    private static List<Type> DiscoverDefinitions(
-        IEnumerable<Assembly>? moduleAssemblies,
-        List<string> notes)
+    private static List<Type> DiscoverDefinitions(IEnumerable<Assembly>? moduleAssemblies, List<string> notes)
     {
         var assemblies = new List<Assembly>();
         if (moduleAssemblies is not null)
@@ -255,8 +300,11 @@ public static class ContentSchema
             }
             catch (Exception exception) when (exception is IOException or BadImageFormatException)
             {
-                notes.Add(FormattableString.Invariant(
-                    $"{(string.IsNullOrEmpty(assembly.GetName().Name) ? "assembly" : assembly.GetName().Name)}: {exception.Message}"));
+                notes.Add(
+                    FormattableString.Invariant(
+                        $"{(string.IsNullOrEmpty(assembly.GetName().Name) ? "assembly" : assembly.GetName().Name)}: {exception.Message}"
+                    )
+                );
                 continue;
             }
 
@@ -290,17 +338,19 @@ public static class ContentSchema
         return false;
     }
 
-
     private static string? DefinitionAttributeName(Type type)
     {
         foreach (var attribute in type.GetCustomAttributesData())
         {
-            if (string.Equals(
+            if (
+                string.Equals(
                     attribute.AttributeType.FullName,
                     typeof(DefinitionAttribute).FullName,
-                    StringComparison.Ordinal) &&
-                attribute.ConstructorArguments.Count == 1 &&
-                attribute.ConstructorArguments[0].Value is string name)
+                    StringComparison.Ordinal
+                )
+                && attribute.ConstructorArguments.Count == 1
+                && attribute.ConstructorArguments[0].Value is string name
+            )
             {
                 return name;
             }
@@ -309,6 +359,5 @@ public static class ContentSchema
         return null;
     }
 
-    private static string Camel(string name) =>
-        name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name[1..];
+    private static string Camel(string name) => name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name[1..];
 }

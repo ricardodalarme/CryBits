@@ -15,10 +15,7 @@ public static class EditorApplication
     /// <summary>Builds the desktop application builder.</summary>
     /// <returns>A builder configured with native platform detection and the Inter font.</returns>
     public static AppBuilder CreateAppBuilder() =>
-        AppBuilder.Configure<App>()
-            .UsePlatformDetect()
-            .WithInterFont()
-            .LogToTrace(LogEventLevel.Warning);
+        AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace(LogEventLevel.Warning);
 
     /// <summary>Starts the desktop application with the classic lifetime.</summary>
     /// <param name="args">The process arguments.</param>

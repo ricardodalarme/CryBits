@@ -1,6 +1,5 @@
 using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Screens.Shared;
 
@@ -19,14 +18,12 @@ public sealed class PlayerNames(ScreenContext context)
             return context.Player.Name;
         }
 
-        if (_known.TryGetValue(key, out string? known))
+        if (_known.TryGetValue(key, out var known))
         {
             return known;
         }
 
-        if (context.World.TryGet(key, out ReplicaEntity? entity)
-            && entity.Profile is { } profile
-            && profile.Name.Length > 0)
+        if (context.World.TryGet(key, out var entity) && entity.Profile is { } profile && profile.Name.Length > 0)
         {
             _known[key] = profile.Name;
             return profile.Name;
@@ -39,7 +36,7 @@ public sealed class PlayerNames(ScreenContext context)
     /// <param name="key">Who.</param>
     public void Remember(EntityKey key)
     {
-        string name = Name(key);
+        var name = Name(key);
         if (name != Unknown && !key.IsEmpty)
         {
             _known[key] = name;
@@ -60,15 +57,13 @@ public sealed class PlayerNames(ScreenContext context)
     /// <summary>Whether a player is in the replica.</summary>
     /// <param name="key">Who.</param>
     public bool IsNearby(EntityKey key) =>
-        !key.IsEmpty
-        && context.World.TryGet(key, out ReplicaEntity? entity)
-        && entity.Kind == EntityKind.Player;
+        !key.IsEmpty && context.World.TryGet(key, out var entity) && entity.Kind == EntityKind.Player;
 
     /// <summary>The other players in the replica, in a stable order.</summary>
-    public List<EntityKey> Nearby()
+    public System.Collections.Immutable.ImmutableArray<EntityKey> Nearby()
     {
         var players = new List<EntityKey>();
-        foreach (ReplicaEntity entity in context.World.Entities)
+        foreach (var entity in context.World.Entities)
         {
             if (entity.Kind == EntityKind.Player && entity.Key != context.Player.Key && !entity.Key.IsEmpty)
             {
@@ -77,6 +72,6 @@ public sealed class PlayerNames(ScreenContext context)
         }
 
         players.Sort(static (left, right) => left.CompareTo(right));
-        return players;
+        return [.. players];
     }
 }

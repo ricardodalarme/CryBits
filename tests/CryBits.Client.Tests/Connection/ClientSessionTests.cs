@@ -54,12 +54,12 @@ public sealed class ClientSessionTests
     [Fact]
     public void EveryOtherTransition_IsRefusedWithoutChangingState()
     {
-        foreach (ClientSessionState state in AllStates)
+        foreach (var state in AllStates)
         {
-            foreach (ClientSessionEvent @event in AllEvents)
+            foreach (var @event in AllEvents)
             {
                 var session = SessionIn(state);
-                ClientSessionTransition transition = session.Fire(@event, 0);
+                var transition = session.Fire(@event, 0);
 
                 if (@event == ClientSessionEvent.ConnectionLost && state != ClientSessionState.Disconnected)
                 {
@@ -112,7 +112,7 @@ public sealed class ClientSessionTests
         var session = new ClientSession(new ClientSessionOptions { TransitionTimeoutUnits = 100 });
         session.Fire(ClientSessionEvent.Connect, 0);
 
-        ClientSessionTransition transition = session.Fire(ClientSessionEvent.Connected, 101);
+        var transition = session.Fire(ClientSessionEvent.Connected, 101);
 
         // The event moved the state, so it succeeded; it did so by terminating the session.
         Assert.True(transition.Succeeded);
@@ -128,7 +128,7 @@ public sealed class ClientSessionTests
         var session = new ClientSession(new ClientSessionOptions { TransitionTimeoutUnits = 100 });
         session.Fire(ClientSessionEvent.Connect, 0);
 
-        ClientSessionTransition transition = session.Fire(ClientSessionEvent.Disconnect, 200);
+        var transition = session.Fire(ClientSessionEvent.Disconnect, 200);
 
         Assert.True(transition.Terminated);
         Assert.Equal(ClientSessionError.Timeout, transition.Error);
@@ -143,7 +143,7 @@ public sealed class ClientSessionTests
         session.Advance(101);
         Assert.Equal(ClientSessionError.Timeout, session.LastError);
 
-        ClientSessionTransition reconnect = session.Fire(ClientSessionEvent.Connect, 200);
+        var reconnect = session.Fire(ClientSessionEvent.Connect, 200);
 
         Assert.True(reconnect.Succeeded);
         Assert.Equal(ClientSessionState.Connecting, session.State);
@@ -178,7 +178,7 @@ public sealed class ClientSessionTests
     {
         var session = SessionIn(ClientSessionState.LoadingContent);
 
-        ClientSessionTransition transition = session.Fire(ClientSessionEvent.Disconnect, 0);
+        var transition = session.Fire(ClientSessionEvent.Disconnect, 0);
 
         Assert.True(transition.Succeeded);
         Assert.Equal(ClientSessionState.Disconnected, session.State);
@@ -187,10 +187,10 @@ public sealed class ClientSessionTests
     [Fact]
     public void ConnectionLost_ClosesFromEveryLiveState()
     {
-        foreach (ClientSessionState state in AllStates)
+        foreach (var state in AllStates)
         {
             var session = SessionIn(state);
-            ClientSessionTransition transition = session.Fire(ClientSessionEvent.ConnectionLost, 0);
+            var transition = session.Fire(ClientSessionEvent.ConnectionLost, 0);
 
             if (state == ClientSessionState.Disconnected)
             {
@@ -224,8 +224,8 @@ public sealed class ClientSessionTests
     [Fact]
     public void TwoSessionsWithTheSameFakeClock_BehaveIdentically()
     {
-        ClientSessionState[] first = RunScript();
-        ClientSessionState[] second = RunScript();
+        var first = RunScript();
+        var second = RunScript();
 
         Assert.Equal(first, second);
     }
@@ -237,16 +237,18 @@ public sealed class ClientSessionTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => session.Fire(ClientSessionEvent.Connect, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => session.Advance(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ClientSession(new ClientSessionOptions { TransitionTimeoutUnits = -1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new ClientSession(new ClientSessionOptions { TransitionTimeoutUnits = -1 })
+        );
     }
 
     [Fact]
     public void CanApplySnapshots_IsTrueOnlyWhileEnteringOrActive()
     {
-        foreach (ClientSessionState state in AllStates)
+        foreach (var state in AllStates)
         {
             var session = SessionIn(state);
-            bool expected = state is ClientSessionState.EnteringZone or ClientSessionState.Active;
+            var expected = state is ClientSessionState.EnteringZone or ClientSessionState.Active;
 
             Assert.Equal(expected, session.CanApplySnapshots);
         }
@@ -257,18 +259,20 @@ public sealed class ClientSessionTests
         var session = new ClientSession(new ClientSessionOptions { TransitionTimeoutUnits = 1_000 });
         var trace = new List<ClientSessionState> { session.State };
 
-        foreach (ClientSessionEvent @event in new[]
-        {
-            ClientSessionEvent.Connect,
-            ClientSessionEvent.Connected,
-            ClientSessionEvent.HandshakeSucceeded,
-            ClientSessionEvent.Authenticated,
-            ClientSessionEvent.CharacterChosen,
-            ClientSessionEvent.ContentLoaded,
-            ClientSessionEvent.ZoneEntered,
-            ClientSessionEvent.Disconnect,
-            ClientSessionEvent.Drained,
-        })
+        foreach (
+            var @event in new[]
+            {
+                ClientSessionEvent.Connect,
+                ClientSessionEvent.Connected,
+                ClientSessionEvent.HandshakeSucceeded,
+                ClientSessionEvent.Authenticated,
+                ClientSessionEvent.CharacterChosen,
+                ClientSessionEvent.ContentLoaded,
+                ClientSessionEvent.ZoneEntered,
+                ClientSessionEvent.Disconnect,
+                ClientSessionEvent.Drained,
+            }
+        )
         {
             session.Fire(@event, 10);
             trace.Add(session.State);
@@ -277,12 +281,9 @@ public sealed class ClientSessionTests
         return [.. trace];
     }
 
-    private static void AssertTransition(
-        ClientSession session,
-        ClientSessionEvent @event,
-        ClientSessionState expected)
+    private static void AssertTransition(ClientSession session, ClientSessionEvent @event, ClientSessionState expected)
     {
-        ClientSessionTransition transition = session.Fire(@event, 0);
+        var transition = session.Fire(@event, 0);
 
         Assert.True(transition.Succeeded, $"{@event} should succeed from {transition.From}.");
         Assert.Equal(expected, session.State);
@@ -310,7 +311,7 @@ public sealed class ClientSessionTests
     {
         var session = new ClientSession(new ClientSessionOptions { TransitionTimeoutUnits = 1_000_000 });
 
-        foreach (ClientSessionEvent @event in HappyPathUntil(target))
+        foreach (var @event in HappyPathUntil(target))
         {
             session.Fire(@event, 0);
         }

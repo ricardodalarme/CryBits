@@ -1,5 +1,5 @@
-using CryBits.Rendering.Views;
 using CryBits.Networking.Snapshots;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Replication;
 
@@ -65,7 +65,8 @@ public readonly record struct SnapshotSyncResult(
     int Updated,
     int Despawned,
     int DroppedSpawns,
-    int IgnoredUpdates)
+    int IgnoredUpdates
+)
 {
     /// <summary>Returns whether the snapshot was applied.</summary>
     public bool Applied => Status == SnapshotApplyStatus.Applied;

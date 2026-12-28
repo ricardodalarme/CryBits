@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>crybits</AssemblyName>
@@ -29,5 +28,4 @@
     <ProjectReference Include="../CryBits.Networking/CryBits.Networking.csproj" />
     <ProjectReference Include="../CryBits.Server/CryBits.Server.csproj" />
   </ItemGroup>
-
 </Project>

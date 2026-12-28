@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -5,50 +6,49 @@ using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
 using CryBits.Persistence.Models;
 using CryBits.Server.Admin;
-using CryBits.Server.Setup;
 using CryBits.Server.Tests.Integration;
-using CryBits.Server.Zones;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Admin;
 
 /// <summary>Verifies content-defined staff roles, their rights, assignment and localized refusals.</summary>
 public sealed class StaffRolesTests
 {
-    private static readonly ContentId<StaffRoleDefinition> HelperId =
-        new(Guid.Parse("e31002a0-0000-4000-8000-000000000001"));
+    private static readonly ContentId<StaffRoleDefinition> HelperId = new(
+        Guid.Parse("e31002a0-0000-4000-8000-000000000001")
+    );
 
-    private static readonly ContentId<StaffRoleDefinition> AssignerId =
-        new(Guid.Parse("e31002a0-0000-4000-8000-000000000002"));
+    private static readonly ContentId<StaffRoleDefinition> AssignerId = new(
+        Guid.Parse("e31002a0-0000-4000-8000-000000000002")
+    );
 
-    private static readonly ContentId<StaffRoleDefinition> OwnerRoleId =
-        new(Guid.Parse("e31002a0-0000-4000-8000-000000000003"));
+    private static readonly ContentId<StaffRoleDefinition> OwnerRoleId = new(
+        Guid.Parse("e31002a0-0000-4000-8000-000000000003")
+    );
 
-    private static StaffRoleDefinition Helper() => new()
-    {
-        Id = HelperId,
-        Name = new LocalizationKey("role.helper.name"),
-        Mark = "[Helper]",
-        Color = new LookTint(102, 204, 255),
-        Rights = StaffRight.Mute | StaffRight.ReadReports,
-        MaxBanHours = 0,
-        MaxMuteHours = 24,
-        CannotTradeOrDrop = true,
-        HiddenFromRankings = true,
-    };
+    private static StaffRoleDefinition Helper() =>
+        new()
+        {
+            Id = HelperId,
+            Name = new LocalizationKey("role.helper.name"),
+            Mark = "[Helper]",
+            Color = new LookTint(102, 204, 255),
+            Rights = StaffRight.Mute | StaffRight.ReadReports,
+            MaxBanHours = 0,
+            MaxMuteHours = 24,
+            CannotTradeOrDrop = true,
+            HiddenFromRankings = true,
+        };
 
     [Fact]
     public async Task Helper_role_can_mute_and_see_reports()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness(contentSnapshot: ContentWithRoles(Helper()));
-        AdminService admin = CreateAdmin(harness);
+        var admin = CreateAdmin(harness);
         Assign(harness, harness.Account.Id, HelperId.Value);
         _ = await harness.CompleteHandshakeAsync(ct);
 
-        var muted = await admin.ExecuteAsync(
-            AccountCommand("mute", ["Alice"], harness.Account.Id),
-            ct);
+        var muted = await admin.ExecuteAsync(AccountCommand("mute", ["Alice"], harness.Account.Id), ct);
         Assert.True(muted.IsSuccess, muted.IsFailure ? muted.Error.Message : null);
         Assert.True(harness.Moderation.IsMuted(harness.Account.Id));
 
@@ -57,7 +57,8 @@ public sealed class StaffRolesTests
             {
                 RequesterAccountId = Guid.Parse("b0b0b0b0-0000-4000-8000-000000000001"),
             },
-            ct);
+            ct
+        );
         Assert.True(reported.IsSuccess, reported.IsFailure ? reported.Error.Message : null);
 
         var reports = await admin.ExecuteAsync(AccountCommand("reports", [], harness.Account.Id), ct);
@@ -82,13 +83,11 @@ public sealed class StaffRolesTests
     [InlineData("step", "development")]
     [InlineData("assign-role", "assign roles")]
     [InlineData("revoke-role", "assign roles")]
-    public async Task Every_command_the_helper_lacks_refuses_and_names_the_missing_right(
-        string command,
-        string right)
+    public async Task Every_command_the_helper_lacks_refuses_and_names_the_missing_right(string command, string right)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness(contentSnapshot: ContentWithRoles(Helper()));
-        AdminService admin = CreateAdmin(harness);
+        var admin = CreateAdmin(harness);
         Assign(harness, harness.Account.Id, HelperId.Value);
 
         var result = await admin.ExecuteAsync(AccountCommand(command, ["Alice"], harness.Account.Id), ct);
@@ -105,11 +104,12 @@ public sealed class StaffRolesTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness(contentSnapshot: ContentWithRoles(Helper()));
-        AdminService admin = CreateAdmin(harness);
+        var admin = CreateAdmin(harness);
 
         var assigned = await admin.ExecuteAsync(
             new AdminCommand("assign-role", [harness.Username, HelperId.Value.ToString("D")]),
-            ct);
+            ct
+        );
         Assert.True(assigned.IsSuccess, assigned.IsFailure ? assigned.Error.Message : null);
         Assert.Equal(HelperId.Value.ToString("D"), assigned.Value.Values["role"]);
         var stored = Assert.Single(((FakeStaffRoleRepository)harness.StoreFactory.StaffRoles).Assignments.Values);
@@ -123,9 +123,7 @@ public sealed class StaffRolesTests
         Assert.True(refused.IsFailure);
         Assert.Contains("ban", refused.Error.Message, StringComparison.OrdinalIgnoreCase);
 
-        var revoked = await admin.ExecuteAsync(
-            new AdminCommand("revoke-role", [harness.Username]),
-            ct);
+        var revoked = await admin.ExecuteAsync(new AdminCommand("revoke-role", [harness.Username]), ct);
         Assert.True(revoked.IsSuccess, revoked.IsFailure ? revoked.Error.Message : null);
         Assert.Empty(((FakeStaffRoleRepository)harness.StoreFactory.StaffRoles).Assignments);
 
@@ -153,17 +151,28 @@ public sealed class StaffRolesTests
         {
             Id = OwnerRoleId,
             Name = new LocalizationKey("role.owner.name"),
-            Rights = StaffRight.ReadStatus | StaffRight.Kick | StaffRight.Ban | StaffRight.Mute
-                | StaffRight.Teleport | StaffRight.Announce | StaffRight.SaveAll | StaffRight.ReloadContent
-                | StaffRight.ResetAccount | StaffRight.Development | StaffRight.ReadReports | StaffRight.AssignRoles,
+            Rights =
+                StaffRight.ReadStatus
+                | StaffRight.Kick
+                | StaffRight.Ban
+                | StaffRight.Mute
+                | StaffRight.Teleport
+                | StaffRight.Announce
+                | StaffRight.SaveAll
+                | StaffRight.ReloadContent
+                | StaffRight.ResetAccount
+                | StaffRight.Development
+                | StaffRight.ReadReports
+                | StaffRight.AssignRoles,
         };
         await using var harness = new OnlineServerHarness(contentSnapshot: ContentWithRoles(assigner, ownerRole));
-        AdminService admin = CreateAdmin(harness);
+        var admin = CreateAdmin(harness);
         Assign(harness, harness.Account.Id, AssignerId.Value);
 
         var result = await admin.ExecuteAsync(
             AccountCommand("assign-role", ["alice", OwnerRoleId.Value.ToString("D")], harness.Account.Id),
-            ct);
+            ct
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal(AdminErrors.Unauthorized, result.Error.Code);
@@ -176,7 +185,7 @@ public sealed class StaffRolesTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness(contentSnapshot: ContentWithRoles(Helper()));
-        AdminService admin = CreateAdmin(harness);
+        var admin = CreateAdmin(harness);
         Assign(harness, harness.Account.Id, Guid.Parse("e31002a0-0000-4000-8000-00000000ffff"));
 
         var result = await admin.ExecuteAsync(AccountCommand("status", [], harness.Account.Id), ct);
@@ -190,19 +199,21 @@ public sealed class StaffRolesTests
     public async Task Refusal_is_localized_in_portuguese_when_the_content_fallback_is_portuguese()
     {
         var ct = TestContext.Current.CancellationToken;
-        var entries = ImmutableDictionary<LocalizationKey, string>.Empty
-            .Add(
+        var entries = ImmutableDictionary<LocalizationKey, string>
+            .Empty.Add(
                 new LocalizationKey("admin.refused.missing_right"),
-                "Você não tem permissão para executar '{command}': seu cargo não tem o direito de {right}.")
+                "Você não tem permissão para executar '{command}': seu cargo não tem o direito de {right}."
+            )
             .Add(new LocalizationKey("admin.right.kick"), "expulsar");
         var localization = new LocalizationSet(
             ImmutableDictionary<string, LocalizationCatalog>.Empty.Add(
                 "pt-BR",
-                new LocalizationCatalog("pt-BR", entries)),
-            "pt-BR");
-        await using var harness = new OnlineServerHarness(
-            contentSnapshot: ContentWithRoles(localization, Helper()));
-        AdminService admin = CreateAdmin(harness);
+                new LocalizationCatalog("pt-BR", entries)
+            ),
+            "pt-BR"
+        );
+        await using var harness = new OnlineServerHarness(contentSnapshot: ContentWithRoles(localization, Helper()));
+        var admin = CreateAdmin(harness);
         Assign(harness, harness.Account.Id, HelperId.Value);
 
         var result = await admin.ExecuteAsync(AccountCommand("kick", ["Alice"], harness.Account.Id), ct);
@@ -218,7 +229,7 @@ public sealed class StaffRolesTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness(contentSnapshot: ContentWithRoles(Helper()));
-        AdminService admin = CreateAdmin(harness);
+        var admin = CreateAdmin(harness);
         harness.Admin = admin;
         _ = await harness.CompleteHandshakeAsync(ct);
 
@@ -226,7 +237,8 @@ public sealed class StaffRolesTests
             harness.Channel!,
             MessageIds.AdminCommandRequest,
             new AdminCommandRequest(AdminActionKind.Report, "Alice", "spam", Guid.Empty, 0, 0),
-            ct);
+            ct
+        );
         var first = await harness.ReadControlAsync(ct);
         Assert.Equal(MessageIds.AdminCommandResult, first.MessageId);
         Assert.Equal((ushort)0, Assert.IsType<AdminCommandResult>(first.Payload).ErrorCode);
@@ -235,7 +247,8 @@ public sealed class StaffRolesTests
             harness.Channel!,
             MessageIds.AdminCommandRequest,
             new AdminCommandRequest(AdminActionKind.Report, "Alice", "again", Guid.Empty, 0, 0),
-            ct);
+            ct
+        );
         var second = await harness.ReadControlAsync(ct);
         Assert.Equal(MessageIds.AdminCommandResult, second.MessageId);
         var result = Assert.IsType<AdminCommandResult>(second.Payload);
@@ -248,19 +261,21 @@ public sealed class StaffRolesTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness(contentSnapshot: ContentWithRoles(Helper()));
-        AdminService admin = CreateAdmin(harness);
+        var admin = CreateAdmin(harness);
 
         var reported = await admin.ExecuteAsync(
             new AdminCommand("report", ["Alice", "rude"], "account:bob")
             {
                 RequesterAccountId = Guid.Parse("b0b0b0b0-0000-4000-8000-000000000001"),
             },
-            ct);
+            ct
+        );
         Assert.True(reported.IsSuccess, reported.IsFailure ? reported.Error.Message : null);
 
         var refused = await admin.ExecuteAsync(
             AccountCommand("reports", [], Guid.Parse("b0b0b0b0-0000-4000-8000-000000000001")),
-            ct);
+            ct
+        );
         Assert.True(refused.IsFailure);
         Assert.Equal(AdminErrors.Unauthorized, refused.Error.Code);
         Assert.Contains("see reports", refused.Error.Message, StringComparison.OrdinalIgnoreCase);
@@ -271,7 +286,7 @@ public sealed class StaffRolesTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness(contentSnapshot: ContentWithRoles(Helper()));
-        AdminService admin = CreateAdmin(harness);
+        var admin = CreateAdmin(harness);
         Assign(harness, harness.Account.Id, HelperId.Value);
 
         var reports = await admin.ExecuteAsync(AccountCommand("reports", [], harness.Account.Id), ct);
@@ -288,9 +303,10 @@ public sealed class StaffRolesTests
                 RequesterAccountId = Guid.Parse("b0b0b0b0-0000-4000-8000-000000000099"),
                 AccessLevel = (byte)AdminRole.Admin,
             },
-            ct);
+            ct
+        );
         Assert.True(fixedRole.IsSuccess, fixedRole.IsFailure ? fixedRole.Error.Message : null);
-        AdminAuditRecord last = ((FakeAdminAuditRepository)harness.StoreFactory.AdminAudit).Records[^1];
+        var last = ((FakeAdminAuditRepository)harness.StoreFactory.AdminAudit).Records[^1];
         Assert.Equal((byte)AdminRole.Admin, last.Role);
         Assert.Equal(Guid.Empty, last.RoleId);
         Assert.Equal(string.Empty, last.RoleName);
@@ -300,23 +316,30 @@ public sealed class StaffRolesTests
     public async Task Report_and_report_list_are_localized_in_portuguese()
     {
         var ct = TestContext.Current.CancellationToken;
-        var entries = ImmutableDictionary<LocalizationKey, string>.Empty
-            .Add(new LocalizationKey("admin.report.sent"), "Sua denúncia foi enviada à equipe.")
+        var entries = ImmutableDictionary<LocalizationKey, string>
+            .Empty.Add(new LocalizationKey("admin.report.sent"), "Sua denúncia foi enviada à equipe.")
             .Add(new LocalizationKey("admin.report.usage"), "Uso: report <player> <reason>.")
             .Add(new LocalizationKey("admin.report.target_limit"), "O alvo da denúncia deve ter no máximo 64 bytes.")
             .Add(new LocalizationKey("admin.report.reason_limit"), "O motivo da denúncia deve ter de 1 a 256 bytes.")
             .Add(new LocalizationKey("admin.reports.usage"), "Uso: reports [página] [tamanho da página de 1 a 50].")
             .Add(new LocalizationKey("admin.reports.empty"), "Não há denúncias da equipe.")
-            .Add(new LocalizationKey("admin.reports.empty_page"), "A página {page} de {pages} não tem denúncias da equipe; {count} no total.")
-            .Add(new LocalizationKey("admin.reports.summary"), "Página {page}/{pages} de {count} denúncia(s) da equipe. #{number} {target}: {reason}");
+            .Add(
+                new LocalizationKey("admin.reports.empty_page"),
+                "A página {page} de {pages} não tem denúncias da equipe; {count} no total."
+            )
+            .Add(
+                new LocalizationKey("admin.reports.summary"),
+                "Página {page}/{pages} de {count} denúncia(s) da equipe. #{number} {target}: {reason}"
+            );
         var localization = new LocalizationSet(
             ImmutableDictionary<string, LocalizationCatalog>.Empty.Add(
                 "pt-BR",
-                new LocalizationCatalog("pt-BR", entries)),
-            "pt-BR");
-        await using var harness = new OnlineServerHarness(
-            contentSnapshot: ContentWithRoles(localization, Helper()));
-        AdminService admin = CreateAdmin(harness);
+                new LocalizationCatalog("pt-BR", entries)
+            ),
+            "pt-BR"
+        );
+        await using var harness = new OnlineServerHarness(contentSnapshot: ContentWithRoles(localization, Helper()));
+        var admin = CreateAdmin(harness);
         Assign(harness, harness.Account.Id, HelperId.Value);
         var reporter = Guid.Parse("b0b0b0b0-0000-4000-8000-000000000001");
 
@@ -326,7 +349,8 @@ public sealed class StaffRolesTests
                 RequesterAccountId = reporter,
                 AccessLevel = 0,
             },
-            ct);
+            ct
+        );
         Assert.True(sent.IsSuccess, sent.IsFailure ? sent.Error.Message : null);
         Assert.Contains("denúncia", sent.Value.Message, StringComparison.Ordinal);
 
@@ -338,11 +362,7 @@ public sealed class StaffRolesTests
     }
 
     private static AdminCommand AccountCommand(string name, string[] arguments, Guid accountId) =>
-        new(name, arguments, "account:" + accountId.ToString("D"))
-        {
-            RequesterAccountId = accountId,
-            AccessLevel = 0,
-        };
+        new(name, arguments, "account:" + accountId.ToString("D")) { RequesterAccountId = accountId, AccessLevel = 0 };
 
     private static void Assign(OnlineServerHarness harness, Guid accountId, Guid roleId) =>
         ((FakeStaffRoleRepository)harness.StoreFactory.StaffRoles).Assignments[accountId] =
@@ -359,18 +379,16 @@ public sealed class StaffRolesTests
             teleports: harness.AdminTeleports,
             tickPersistence: harness.Persistence,
             content: harness.Readiness,
-            timeProvider: TimeProvider.System);
+            timeProvider: TimeProvider.System
+        );
 
     private static ContentSnapshot ContentWithRoles(params StaffRoleDefinition[] roles) =>
         ContentWithRoles(null, roles);
 
     private static ContentSnapshot ContentWithRoles(LocalizationSet? localization, params StaffRoleDefinition[] roles)
     {
-        ContentSnapshot basic = OnlineServerHarness.BuildContent();
-        DefinitionSet definitions = basic.Definitions with
-        {
-            StaffRoles = new DefinitionCatalog<StaffRoleDefinition>(roles),
-        };
+        var basic = OnlineServerHarness.BuildContent();
+        var definitions = basic.Definitions with { StaffRoles = new DefinitionCatalog<StaffRoleDefinition>(roles) };
         return new ContentSnapshot(
             basic.Revision,
             basic.SchemaVersion,
@@ -378,6 +396,7 @@ public sealed class StaffRolesTests
             basic.Maps,
             basic.Assets,
             basic.Rules,
-            localization ?? basic.Localization);
+            localization ?? basic.Localization
+        );
     }
 }

@@ -9,20 +9,17 @@ internal sealed class TickSessions
 {
     private readonly ISessionManager _sessions;
 
-    internal TickSessions(
-        ISessionManager sessions)
+    internal TickSessions(ISessionManager sessions)
     {
         _sessions = sessions;
     }
-
-    private readonly List<SessionActor> _sessionScratch = [];
 
     private SessionActor[] _tickSessions = [];
 
     private int _tickSessionCount;
 
     /// <summary>The sessions the last <see cref="InZone"/> found.</summary>
-    public List<SessionActor> Found => _sessionScratch;
+    public List<SessionActor> Found { get; } = [];
 
     /// <summary>Copies the active sessions once per tick, ascending by identity.</summary>
     /// <remarks>
@@ -35,16 +32,20 @@ internal sealed class TickSessions
 
         if (_tickSessions.Length < live.Count)
         {
-            _tickSessions = new SessionActor[Math.Max(live.Count, _tickSessions.Length == 0 ? 16 : _tickSessions.Length * 2)];
+            _tickSessions = new SessionActor[
+                Math.Max(live.Count, _tickSessions.Length == 0 ? 16 : _tickSessions.Length * 2)
+            ];
         }
 
         var count = 0;
         foreach (var actor in live)
         {
-            if (actor.State == SessionState.Active
+            if (
+                actor.State == SessionState.Active
                 && !actor.HasDisconnected
                 && actor.Character is not null
-                && !actor.Observer.Zone.IsEmpty)
+                && !actor.Observer.Zone.IsEmpty
+            )
             {
                 _tickSessions[count++] = actor;
             }
@@ -62,17 +63,17 @@ internal sealed class TickSessions
     /// </remarks>
     internal int InZone(ZoneId zone)
     {
-        _sessionScratch.Clear();
+        Found.Clear();
 
         for (var index = 0; index < _tickSessionCount; index++)
         {
             if (_tickSessions[index].Observer.Zone == zone)
             {
-                _sessionScratch.Add(_tickSessions[index]);
+                Found.Add(_tickSessions[index]);
             }
         }
 
-        return _sessionScratch.Count;
+        return Found.Count;
     }
 
     /// <summary>Orders sessions by ascending identity so replication never depends on dictionary order.</summary>

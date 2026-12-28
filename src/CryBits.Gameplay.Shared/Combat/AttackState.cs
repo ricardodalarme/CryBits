@@ -50,7 +50,8 @@ public readonly record struct AttackState(
     long LastSwingTick = 0,
     long PendingHitTick = 0,
     EntityHandle PendingTarget = default,
-    Guid PendingSource = default) : IPlaceBound<AttackState>
+    Guid PendingSource = default
+) : IPlaceBound<AttackState>
 {
     /// <summary>Forgets who was attacked and drops any winding-up attack. A fight itself does not end at a door.</summary>
     public static AttackState AtNewPlace(AttackState value) =>

@@ -8,7 +8,12 @@ namespace CryBits.Networking.Messages;
 /// <param name="Contract">The command number in the game's <c>GameModel.Commands</c>.</param>
 /// <param name="Payload">The command encoded by its generated serializer.</param>
 [Message("crybits.module_command")]
-public readonly partial record struct ModuleCommand(uint Actor, uint Sequence, ushort Contract, ReadOnlyMemory<byte> Payload);
+public readonly partial record struct ModuleCommand(
+    uint Actor,
+    uint Sequence,
+    ushort Contract,
+    ReadOnlyMemory<byte> Payload
+);
 
 /// <summary>A module event the server sends to one player or to every observer of the zone.</summary>
 /// <param name="Contract">The event number in the game's <c>GameModel.Events</c>.</param>
@@ -22,4 +27,5 @@ public readonly partial record struct ModuleEvent(
     uint Target,
     byte Audience,
     ulong Tick,
-    ReadOnlyMemory<byte> Payload);
+    ReadOnlyMemory<byte> Payload
+);

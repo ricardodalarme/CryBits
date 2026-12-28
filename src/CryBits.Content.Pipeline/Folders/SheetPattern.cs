@@ -1,5 +1,5 @@
-using CryBits.Content.Assets;
 using System.Collections.Immutable;
+using CryBits.Content.Assets;
 
 namespace CryBits.Content.Pipeline.Folders;
 
@@ -45,7 +45,8 @@ public sealed record SheetCutOptions(
     int Pictures = 4,
     string Order = "DLRU",
     int Edge = 0,
-    int Gap = 0);
+    int Gap = 0
+);
 
 /// <summary>The pictures and animations of a sheet.</summary>
 /// <param name="Frames">The pictures, in the order the animations index them.</param>
@@ -65,7 +66,8 @@ public sealed record SheetClip(
     IReadOnlyList<IReadOnlyList<AnimationFrame>> Directions,
     int? FrameTicks = null,
     string? Next = null,
-    ImmutableArray<AnimationMark> Marks = default);
+    ImmutableArray<AnimationMark> Marks = default
+);
 
 /// <summary>Cuts character sheets into named animations.</summary>
 public static class SheetPatterns
@@ -76,8 +78,14 @@ public static class SheetPatterns
     /// <summary>The pattern that most likely fits an image of this size.</summary>
     public static SheetCutOptions Guess(int width, int height)
     {
-        if (width > 0 && height > 0 && width % 12 == 0 && height % 8 == 0
-            && width / 12 is 32 or 48 && height / 8 == width / 12)
+        if (
+            width > 0
+            && height > 0
+            && width % 12 == 0
+            && height % 8 == 0
+            && width / 12 is 32 or 48
+            && height / 8 == width / 12
+        )
         {
             return new SheetCutOptions(SheetPatternKind.RpgMakerEight);
         }
@@ -140,14 +148,16 @@ public static class SheetPatterns
         }
 
         // What is left for pictures once the edge and the gaps are taken away.
-        var across = (long)width - (2L * edge) - ((long)gap * (columns - 1));
-        var down = (long)height - (2L * edge) - ((long)gap * (rows - 1));
+        var across = width - (2L * edge) - ((long)gap * (columns - 1));
+        var down = height - (2L * edge) - ((long)gap * (rows - 1));
         if (across < columns || down < rows || across % columns != 0 || down % rows != 0)
         {
             throw new ArgumentException(
                 FormattableString.Invariant(
-                    $"A {width}x{height} image does not divide into {columns} columns and {rows} rows{(edge + gap > 0 ? " with that edge and gap" : string.Empty)}."),
-                nameof(options));
+                    $"A {width}x{height} image does not divide into {columns} columns and {rows} rows{(edge + gap > 0 ? " with that edge and gap" : string.Empty)}."
+                ),
+                nameof(options)
+            );
         }
 
         var (cellWidth, cellHeight) = ((int)(across / columns), (int)(down / rows));
@@ -163,12 +173,14 @@ public static class SheetPatterns
             top = (options.Character - 1) / 4 * 4;
         }
 
-        AnimationFrame Cell(int column, int row) => new(
-            edge + ((left + column) * (cellWidth + gap)),
-            edge + ((top + row) * (cellHeight + gap)),
-            cellWidth,
-            cellHeight,
-            DefaultTicks);
+        AnimationFrame Cell(int column, int row) =>
+            new(
+                edge + ((left + column) * (cellWidth + gap)),
+                edge + ((top + row) * (cellHeight + gap)),
+                cellWidth,
+                cellHeight,
+                DefaultTicks
+            );
 
         var order = options.Pattern switch
         {
@@ -185,15 +197,26 @@ public static class SheetPatterns
         };
         var idle = options.Pattern is SheetPatternKind.RpgMakerSingle or SheetPatternKind.RpgMakerEight ? 1 : 0;
 
-        var lines = options.Pattern == SheetPatternKind.Strip ? [(Line: 0, Mirrored: false)] : LinesInEngineOrder(order);
+        var lines =
+            options.Pattern == SheetPatternKind.Strip ? [(Line: 0, Mirrored: false)] : LinesInEngineOrder(order);
         AnimationFrame At((int Line, bool Mirrored) side, int picture) =>
-            (options.Pattern == SheetPatternKind.DirectionColumns ? Cell(side.Line, picture) : Cell(picture, side.Line))
-            with { Mirrored = side.Mirrored };
+            (
+                options.Pattern == SheetPatternKind.DirectionColumns
+                    ? Cell(side.Line, picture)
+                    : Cell(picture, side.Line)
+            ) with
+            {
+                Mirrored = side.Mirrored,
+            };
 
         return
         [
             new SheetClip("idle", true, [.. lines.Select(line => (IReadOnlyList<AnimationFrame>)[At(line, idle)])]),
-            new SheetClip("walk", true, [.. lines.Select(line => (IReadOnlyList<AnimationFrame>)[.. walk.Select(picture => At(line, picture))])]),
+            new SheetClip(
+                "walk",
+                true,
+                [.. lines.Select(line => (IReadOnlyList<AnimationFrame>)[.. walk.Select(picture => At(line, picture))])]
+            ),
         ];
     }
 
@@ -212,15 +235,18 @@ public static class SheetPatterns
         static (int Start, int Pitch) Line(IEnumerable<int> starts, int size)
         {
             var sorted = starts.Distinct().Order().ToArray();
-            var pitch = sorted.Zip(sorted.Skip(1), static (a, b) => b - a).Where(step => step >= size)
-                .DefaultIfEmpty(size).Min();
+            var pitch = sorted
+                .Zip(sorted.Skip(1), static (a, b) => b - a)
+                .Where(step => step >= size)
+                .DefaultIfEmpty(size)
+                .Min();
             return (sorted[0] % pitch, pitch);
         }
     }
 
     /// <summary>The animations of a cut sheet as pictures: the reverse of <see cref="Build"/>.</summary>
     /// <param name="asset">A sheet with animations.</param>
-    public static List<SheetClip> Read(AssetDescriptor asset)
+    public static ImmutableArray<SheetClip> Read(AssetDescriptor asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(asset.SpriteSheet);
@@ -233,11 +259,23 @@ public static class SheetPatterns
                 return new SheetClip(
                     clip.Name,
                     clip.Loop,
-                    [.. Enumerable.Range(0, directions).Select(direction =>
-                        (IReadOnlyList<AnimationFrame>)[.. clip.FrameIndices.Skip(direction * count).Take(count).Select(index => asset.Frames[index])])],
+                    [
+                        .. Enumerable
+                            .Range(0, directions)
+                            .Select(direction =>
+                                (IReadOnlyList<AnimationFrame>)
+                                    [
+                                        .. clip
+                                            .FrameIndices.Skip(direction * count)
+                                            .Take(count)
+                                            .Select(index => asset.Frames[index]),
+                                    ]
+                            ),
+                    ],
                     clip.FrameTicks,
                     clip.Next,
-                    clip.Marks);
+                    clip.Marks
+                );
             }),
         ];
     }
@@ -265,13 +303,16 @@ public static class SheetPatterns
 
         // A follower that was deleted, and marks past the last step, go with it.
         var names = clips.Select(static clip => clip.Name).ToHashSet(StringComparer.Ordinal);
-        var animations = clips.Select(clip => new SpriteSheetAnimation(
-            clip.Name,
-            [.. clip.Directions.SelectMany(static direction => direction).Select(Number)],
-            clip.Loop,
-            clip.FrameTicks,
-            clip.Next is { } next && names.Contains(next) ? next : null,
-            clip.Marks.IsDefault ? [] : [.. clip.Marks.Where(mark => mark.Step < clip.Directions[0].Count)])).ToImmutableArray();
+        var animations = clips
+            .Select(clip => new SpriteSheetAnimation(
+                clip.Name,
+                [.. clip.Directions.SelectMany(static direction => direction).Select(Number)],
+                clip.Loop,
+                clip.FrameTicks,
+                clip.Next is { } next && names.Contains(next) ? next : null,
+                clip.Marks.IsDefault ? [] : [.. clip.Marks.Where(mark => mark.Step < clip.Directions[0].Count)]
+            ))
+            .ToImmutableArray();
         var directions = (SpriteSheetDirections)clips[0].Directions.Count;
         return new SheetCut([.. frames], new SpriteSheetDefinition(directions, animations, anchors));
     }
@@ -287,14 +328,24 @@ public static class SheetPatterns
                 return (line, false);
             }
 
-            var other = direction switch { 'L' => 'R', 'R' => 'L', _ => ' ' };
+            var other = direction switch
+            {
+                'L' => 'R',
+                'R' => 'L',
+                _ => ' ',
+            };
             return (order.IndexOf(other, StringComparison.Ordinal), true);
         }
 
         (int Line, bool Mirrored)[] lines = [.. "URDL".Select(Side)];
-        return order.Length is 3 or 4 && order.Distinct().Count() == order.Length && !lines.Any(static side => side.Line < 0)
+        return
+            order.Length is 3 or 4
+            && order.Distinct().Count() == order.Length
+            && !lines.Any(static side => side.Line < 0)
             ? lines
             : throw new ArgumentException(
-                "A direction order names U, R, D and L once each; L or R may be left out.", nameof(order));
+                "A direction order names U, R, D and L once each; L or R may be left out.",
+                nameof(order)
+            );
     }
 }

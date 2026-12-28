@@ -14,7 +14,8 @@ public readonly record struct SaveScope(
     ContentSnapshot Content,
     Tick Now,
     long AwayTicks = 0,
-    Action<string, string>? Missing = null);
+    Action<string, string>? Missing = null
+);
 
 /// <summary>
 /// How a saved component is written, for one whose memory layout is not what should be stored: a component

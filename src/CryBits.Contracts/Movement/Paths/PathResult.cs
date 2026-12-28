@@ -1,5 +1,5 @@
-using CryBits.Core.Math;
 using System.Collections.Immutable;
+using CryBits.Core.Math;
 
 namespace CryBits.Contracts.Movement.Paths;
 
@@ -27,7 +27,7 @@ public readonly record struct PathResult
     {
         Success = success;
         Reason = reason;
-        Steps = steps.IsDefault ? ImmutableArray<Direction>.Empty : steps;
+        Steps = steps.IsDefault ? [] : steps;
     }
 
     /// <summary>Whether the search produced a path. An empty path to the start tile counts as success.</summary>
@@ -42,8 +42,7 @@ public readonly record struct PathResult
     /// <summary>Creates a successful result from a non-empty or empty step sequence.</summary>
     /// <param name="steps">The steps in traversal order.</param>
     /// <returns>A successful result.</returns>
-    public static PathResult Complete(ImmutableArray<Direction> steps) =>
-        new(true, PathFailureReason.None, steps);
+    public static PathResult Complete(ImmutableArray<Direction> steps) => new(true, PathFailureReason.None, steps);
 
     /// <summary>Creates a failed result with no steps.</summary>
     /// <param name="reason">The failure reason. Must not be <see cref="PathFailureReason.None"/>.</param>
@@ -58,9 +57,10 @@ public readonly record struct PathResult
             throw new ArgumentOutOfRangeException(
                 nameof(reason),
                 reason,
-                "A failed path result requires a failure reason.");
+                "A failed path result requires a failure reason."
+            );
         }
 
-        return new PathResult(false, reason, ImmutableArray<Direction>.Empty);
+        return new PathResult(false, reason, []);
     }
 }

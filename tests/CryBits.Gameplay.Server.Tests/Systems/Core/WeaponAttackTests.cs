@@ -1,19 +1,19 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Effects;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Spells;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Effects;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Core;
 
@@ -66,7 +66,8 @@ public sealed class WeaponAttackTests
 
         Assert.Equal(
             CommandRejectionReason.OutOfRangeTarget,
-            Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason);
+            Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason
+        );
         Assert.Equal(20, Hp(zone, diagonal));
         Assert.Empty(zone.Events<SwungEvent>().ToArray());
     }
@@ -74,7 +75,15 @@ public sealed class WeaponAttackTests
     [Fact]
     public void A_line_weapon_whiffs_when_the_target_steps_aside_during_the_wind_up()
     {
-        var zone = Zone(new WeaponProfile { Shape = WeaponShape.Line, RangeTiles = 2, WindUpTicks = 3, RecoveryTicks = 6 });
+        var zone = Zone(
+            new WeaponProfile
+            {
+                Shape = WeaponShape.Line,
+                RangeTiles = 2,
+                WindUpTicks = 3,
+                RecoveryTicks = 6,
+            }
+        );
         var attacker = Armed(zone, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(3, 1));
 
@@ -112,7 +121,14 @@ public sealed class WeaponAttackTests
     [Fact]
     public void A_quick_weapon_hits_one_for_its_share_of_the_damage_and_recovers_sooner()
     {
-        var zone = Zone(new WeaponProfile { MaxTargets = 1, RecoveryTicks = 9, DamagePercent = 50 });
+        var zone = Zone(
+            new WeaponProfile
+            {
+                MaxTargets = 1,
+                RecoveryTicks = 9,
+                DamagePercent = 50,
+            }
+        );
         var attacker = Armed(zone, new TilePosition(1, 1));
         var aimed = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
         var other = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(2, 2));
@@ -149,7 +165,14 @@ public sealed class WeaponAttackTests
     [Fact]
     public void A_bow_shot_flies_and_hits_the_first_in_its_way()
     {
-        var zone = Zone(new WeaponProfile { Shape = WeaponShape.Projectile, RangeTiles = 6, ProjectileSpeed = 512 });
+        var zone = Zone(
+            new WeaponProfile
+            {
+                Shape = WeaponShape.Projectile,
+                RangeTiles = 6,
+                ProjectileSpeed = 512,
+            }
+        );
         var attacker = Armed(zone, new TilePosition(1, 1));
         var first = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(4, 1));
         var behind = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(6, 1));
@@ -174,13 +197,15 @@ public sealed class WeaponAttackTests
     public void A_hit_shows_on_the_one_hit_and_only_a_swing_waits_for_its_blow(WeaponShape shape, bool waits)
     {
         var spark = new ContentId<VisualEffectDefinition>(Guid.Parse("7e000000-0000-4000-8000-000000000001"));
-        var zone = Zone(new WeaponProfile
-        {
-            Shape = shape,
-            RangeTiles = 3,
-            ProjectileSpeed = shape == WeaponShape.Projectile ? 512 : 0,
-            ImpactVisual = spark,
-        });
+        var zone = Zone(
+            new WeaponProfile
+            {
+                Shape = shape,
+                RangeTiles = 3,
+                ProjectileSpeed = shape == WeaponShape.Projectile ? 512 : 0,
+                ImpactVisual = spark,
+            }
+        );
         var attacker = Armed(zone, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
@@ -201,7 +226,14 @@ public sealed class WeaponAttackTests
     public void A_swing_shows_on_the_attacker_even_when_nothing_is_hit()
     {
         var arc = new ContentId<VisualEffectDefinition>(Guid.Parse("7e000000-0000-4000-8000-000000000002"));
-        var zone = Zone(new WeaponProfile { Shape = WeaponShape.Arc, RangeTiles = 1, SwingVisual = arc });
+        var zone = Zone(
+            new WeaponProfile
+            {
+                Shape = WeaponShape.Arc,
+                RangeTiles = 1,
+                SwingVisual = arc,
+            }
+        );
         var attacker = Armed(zone, new TilePosition(1, 1));
 
         Attack(zone, attacker, EntityHandle.None, 5);
@@ -215,7 +247,13 @@ public sealed class WeaponAttackTests
     {
         var zone = Zone(
             tile => tile == new TilePosition(3, 1),
-            new WeaponProfile { Shape = WeaponShape.Projectile, RangeTiles = 6, ProjectileSpeed = 512 });
+            new WeaponProfile
+            {
+                Shape = WeaponShape.Projectile,
+                RangeTiles = 6,
+                ProjectileSpeed = 512,
+            }
+        );
         var attacker = Armed(zone, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(5, 1));
 
@@ -258,27 +296,41 @@ public sealed class WeaponAttackTests
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
             combat: new CombatRules(10, 0, 0, 1500, 0, 1, 22, 1),
-            vitals: new VitalsRules(0, 0, 0));
+            vitals: new VitalsRules(0, 0, 0)
+        );
         var basis = CoreSystemTestKit.NewContent(rules, blocked);
-        var items = weapons.Select((weapon, index) => new ItemDefinition
-        {
-            Id = index == 0 ? Blade : Other,
-            Name = new LocalizationKey("item.blade.name"),
-            Icon = CoreSystemTestKit.Asset,
-            Kind = ItemKind.Equipment,
-            Stackable = false,
-            MaxStack = 1,
-            EquipSlot = EquipmentSlot.Weapon,
-            Price = 1,
-            Weapon = weapon,
-        });
+        var items = weapons.Select(
+            (weapon, index) =>
+                new ItemDefinition
+                {
+                    Id = index == 0 ? Blade : Other,
+                    Name = new LocalizationKey("item.blade.name"),
+                    Icon = CoreSystemTestKit.Asset,
+                    Kind = ItemKind.Equipment,
+                    Stackable = false,
+                    MaxStack = 1,
+                    EquipSlot = EquipmentSlot.Weapon,
+                    Price = 1,
+                    Weapon = weapon,
+                }
+        );
         var definitions = new DefinitionSet(
             basis.Definitions.Classes,
             new DefinitionCatalog<ItemDefinition>([.. items]),
             basis.Definitions.Npcs,
             basis.Definitions.Shops,
-            basis.Definitions.Tilesets);
-        return CoreSystemTestKit.NewZone(new ContentSnapshot(
-            basis.Revision, basis.SchemaVersion, definitions, basis.Maps, basis.Assets, basis.Rules, basis.Localization));
+            basis.Definitions.Tilesets
+        );
+        return CoreSystemTestKit.NewZone(
+            new ContentSnapshot(
+                basis.Revision,
+                basis.SchemaVersion,
+                definitions,
+                basis.Maps,
+                basis.Assets,
+                basis.Rules,
+                basis.Localization
+            )
+        );
     }
 }

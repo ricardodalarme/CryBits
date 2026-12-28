@@ -51,7 +51,8 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
         int aliasCapacity,
         ServerMetrics metrics,
         OutboundSends sends,
-        ILogger logger)
+        ILogger logger
+    )
     {
         _tickSessions = tickSessions;
         _observers = observers;
@@ -78,8 +79,8 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
     private readonly List<EntityHandle> _visibleScratch = [];
 
     /// <summary>Gives a new zone its snapshot builder.</summary>
-    internal void AddZone(ZoneState zone) => _builders[zone.Id] =
-        new SnapshotBuilder(zone, new SnapshotProjection(_game), flowPolicy: _flowPolicy);
+    internal void AddZone(ZoneState zone) =>
+        _builders[zone.Id] = new SnapshotBuilder(zone, new SnapshotProjection(_game), flowPolicy: _flowPolicy);
 
     internal void RemoveZone(ZoneId zone) => _builders.Remove(zone);
 
@@ -129,7 +130,7 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
             return;
         }
 
-        _actors.BeginTick(tick);
+        _actors.BeginTick();
         var count = _tickSessions.InZone(plan.Zone.Id);
 
         for (var index = 0; index < count; index++)
@@ -158,9 +159,11 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
             return;
         }
 
-        if (!_actors.TryResolve(plan.Zone, tick, character.Key, out var handle)
+        if (
+            !_actors.TryResolve(plan.Zone, tick, character.Key, out var handle)
             || !plan.Zone.World.Entities.IsAlive(handle)
-            || !plan.Zone.World.Has<Position>(handle))
+            || !plan.Zone.World.Has<Position>(handle)
+        )
         {
             // The character is not spawned in this zone yet: it enters replication on a later tick.
             return;
@@ -233,7 +236,8 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
                     actor.Id,
                     plan.Zone.Id,
                     result.Error.Code,
-                    tick.Value);
+                    tick.Value
+                );
                 return;
         }
 
@@ -265,19 +269,14 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
             return true;
         }
 
-        long current = checked(tick.Value * (long)_options.SnapshotRate) / _options.TickRate;
-        long previous = tick.Value <= 0
-            ? -1
-            : checked((tick.Value - 1) * (long)_options.SnapshotRate) / _options.TickRate;
+        var current = checked(tick.Value * _options.SnapshotRate) / _options.TickRate;
+        var previous = tick.Value <= 0 ? -1 : checked((tick.Value - 1) * _options.SnapshotRate) / _options.TickRate;
         return current != previous;
     }
 
     /// <summary>Answers a pending keyframe request at the observer's current zone.</summary>
     /// <returns><see langword="true"/> when the request was answered and the regular build must be skipped.</returns>
-    private bool ServeKeyframe(
-        ServerObserverReplication entry,
-        SnapshotBuilder builder,
-        ObserverInterest observer)
+    private bool ServeKeyframe(ServerObserverReplication entry, SnapshotBuilder builder, ObserverInterest observer)
     {
         if (!_keyframeRequests.Remove(entry.Session, out var payload))
         {
@@ -323,7 +322,8 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
         _logger.LogWarning(
             "The keyframe request of session {SessionId} could not be answered ({ErrorCode}); the session is kept and a structured error is framed.",
             entry.Session,
-            result.ErrorCode);
+            result.ErrorCode
+        );
 
         return true;
     }
@@ -353,10 +353,7 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
     /// every build, so it is logged once per observer and counted every time.
     /// </para>
     /// </remarks>
-    private void ApplyFlowHint(
-        ServerObserverReplication entry,
-        ObserverInterest observer,
-        in SnapshotFlowHint hint)
+    private void ApplyFlowHint(ServerObserverReplication entry, ObserverInterest observer, in SnapshotFlowHint hint)
     {
         if (hint.AliasExhausted)
         {
@@ -368,7 +365,8 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
             entry.ReconnectReported = true;
             _logger.LogWarning(
                 "Session {SessionId} spent its lifetime alias budget and its own player has no alias; the client needs a fresh session. This is reported once per observer.",
-                entry.Session);
+                entry.Session
+            );
         }
 
         if (hint.BacklogSnapshots >= _flowPolicy.SlowClientBacklogSnapshots)
@@ -419,17 +417,21 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
             "Session {SessionId} recovered from the slow-client budget after {CleanBuilds} clean replication attempt(s); its interest radius is restored to {RadiusChunks} chunk(s).",
             entry.Session,
             _flowPolicy.SlowClientRecoveryBuilds,
-            entry.BaseRadiusChunks);
+            entry.BaseRadiusChunks
+        );
     }
 
     /// <summary>Replaces an observer's interest radius, keeping its party rule and budget.</summary>
     private void SetRadius(SessionId session, ObserverInterest observer, int radiusChunks) =>
-        _interest.SetPolicy(
-            session,
-            new InterestPolicy(radiusChunks, observer.Policy.Party, observer.Policy.Budget));
+        _interest.SetPolicy(session, new InterestPolicy(radiusChunks, observer.Policy.Party, observer.Policy.Budget));
 
     /// <summary>Registers an observer and binds the character it loaded.</summary>
-    private bool TryRegisterObserver(ZoneState zone, SessionActor actor, SessionCharacter character, EntityHandle handle)
+    private bool TryRegisterObserver(
+        ZoneState zone,
+        SessionActor actor,
+        SessionCharacter character,
+        EntityHandle handle
+    )
     {
         var transport = actor.Snapshots;
         if (transport is null)
@@ -457,7 +459,8 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
             handle,
             new SnapshotSender(actor.Frames, transport),
             new GameplayEventEmitter(actor.Frames),
-            observer)
+            observer
+        )
         {
             BaseRadiusChunks = observer.Policy.RadiusChunks,
         };
@@ -485,14 +488,9 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
     /// Whether this is a full keyframe, which travels reliably on the bulk channel when the transport can
     /// lose snapshot payloads.
     /// </param>
-    private void SendSnapshot(
-        ServerObserverReplication entry,
-        in SnapshotBuildResult result,
-        bool keyframe = false)
+    private void SendSnapshot(ServerObserverReplication entry, in SnapshotBuildResult result, bool keyframe = false)
     {
-        ValueTask<bool> send = keyframe
-            ? entry.Sender.SendKeyframeAsync(result)
-            : entry.Sender.SendAsync(result);
+        var send = keyframe ? entry.Sender.SendKeyframeAsync(result) : entry.Sender.SendAsync(result);
 
         _metrics.SnapshotsSent(1);
 

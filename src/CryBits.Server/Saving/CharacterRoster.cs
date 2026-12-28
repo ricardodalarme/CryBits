@@ -117,11 +117,13 @@ public sealed class CharacterRoster
         {
             ByCharacter.TryGetValue(record.Id, out var entry);
 
-            if (entry is not null
+            if (
+                entry is not null
                 && entry.Bound
                 && entry.Key.Equals(key)
                 && entry.Raw.Id == record.Id
-                && entry.Raw.Version == record.Version)
+                && entry.Raw.Version == record.Version
+            )
             {
                 return false;
             }
@@ -133,8 +135,7 @@ public sealed class CharacterRoster
             }
             else if (!entry.Key.Equals(key))
             {
-                if (ByKey.TryGetValue(entry.Key, out var previous)
-                    && ReferenceEquals(previous, entry))
+                if (ByKey.TryGetValue(entry.Key, out var previous) && ReferenceEquals(previous, entry))
                 {
                     ByKey.Remove(entry.Key);
                 }
@@ -144,8 +145,10 @@ public sealed class CharacterRoster
 
             if (ByKey.TryGetValue(key, out var occupant) && !ReferenceEquals(occupant, entry))
             {
-                if (ByCharacter.TryGetValue(occupant.CharacterId, out var byCharacter)
-                    && ReferenceEquals(byCharacter, occupant))
+                if (
+                    ByCharacter.TryGetValue(occupant.CharacterId, out var byCharacter)
+                    && ReferenceEquals(byCharacter, occupant)
+                )
                 {
                     ByCharacter.Remove(occupant.CharacterId);
                 }
@@ -314,8 +317,7 @@ public sealed class CharacterRoster
             ByKey.Remove(entry.Key);
         }
 
-        if (ByCharacter.TryGetValue(entry.CharacterId, out var byCharacter)
-            && ReferenceEquals(byCharacter, entry))
+        if (ByCharacter.TryGetValue(entry.CharacterId, out var byCharacter) && ReferenceEquals(byCharacter, entry))
         {
             ByCharacter.Remove(entry.CharacterId);
         }
@@ -331,7 +333,7 @@ public sealed class CharacterRoster
     }
 
     /// <summary>Updates one entry's raw state and drain readiness after an accepted custody change.</summary>
-    internal void UpdateEntryRawLocked(CharacterEntry entry, CharacterRecord raw, long tick)
+    internal static void UpdateEntryRawLocked(CharacterEntry entry, CharacterRecord raw, long tick)
     {
         entry.Raw = raw;
         entry.RawTick = tick;
@@ -343,8 +345,8 @@ public sealed class CharacterRoster
         CharacterEntry entry,
         InventoryState inventory,
         EquipmentState? equipment,
-        long tick) =>
-        BuildInventoryRecord(entry.Raw, entry.Played, inventory, equipment, tick);
+        long tick
+    ) => BuildInventoryRecord(entry.Raw, entry.Played, inventory, equipment, tick);
 
     /// <summary>Builds a new durable record from a supplied current raw state and post-change components.</summary>
     internal CharacterRecord BuildInventoryRecordLocked(
@@ -352,8 +354,8 @@ public sealed class CharacterRoster
         CharacterRecord current,
         InventoryState inventory,
         EquipmentState? equipment,
-        long tick) =>
-        BuildInventoryRecord(current, entry.Played, inventory, equipment, tick);
+        long tick
+    ) => BuildInventoryRecord(current, entry.Played, inventory, equipment, tick);
 
     /// <summary>Builds a durable record from a baseline raw state and a played clock.</summary>
     private CharacterRecord BuildInventoryRecord(
@@ -361,20 +363,22 @@ public sealed class CharacterRoster
         PlayedClock? played,
         InventoryState inventory,
         EquipmentState? equipment,
-        long tick)
+        long tick
+    )
     {
         return current.WithState(
             current.State with
             {
                 Inventory = CharacterGoods.Bag(inventory),
-                Equipment = equipment is { } worn
-                    ? CharacterGoods.Worn(worn)
-                    : current.State.Equipment,
-                PlayedTicks = played is { } clock ? clock.TotalTicks + Math.Max(0, tick - clock.SavedAtTick) : current.State.PlayedTicks,
+                Equipment = equipment is { } worn ? CharacterGoods.Worn(worn) : current.State.Equipment,
+                PlayedTicks = played is { } clock
+                    ? clock.TotalTicks + Math.Max(0, tick - clock.SavedAtTick)
+                    : current.State.PlayedTicks,
             },
             current.ContentRevision,
             _timeProvider.GetUtcNow(),
-            current.LastSeenAt);
+            current.LastSeenAt
+        );
     }
 
     /// <summary>Builds a copy of a raw state with played time advanced to one tick.</summary>
@@ -384,21 +388,27 @@ public sealed class CharacterRoster
     /// <summary>Builds a copy of a raw state with played time advanced to one tick.</summary>
     private CharacterRecord AdvancePlayedRecord(CharacterRecord current, PlayedClock? played, long tick)
     {
-        var total = played is { } clock ? clock.TotalTicks + Math.Max(0, tick - clock.SavedAtTick) : current.State.PlayedTicks;
+        var total = played is { } clock
+            ? clock.TotalTicks + Math.Max(0, tick - clock.SavedAtTick)
+            : current.State.PlayedTicks;
         if (total == current.State.PlayedTicks)
         {
             return current;
         }
 
         return current.WithState(
-            current.State with { PlayedTicks = total },
+            current.State with
+            {
+                PlayedTicks = total,
+            },
             current.ContentRevision,
             _timeProvider.GetUtcNow(),
-            current.LastSeenAt);
+            current.LastSeenAt
+        );
     }
 
     /// <summary>Advances the played-time clock of a participant after its durable state was accepted.</summary>
-    internal void MarkPlayedLocked(CharacterEntry entry, long totalTicks, long tick)
+    internal static void MarkPlayedLocked(CharacterEntry entry, long totalTicks, long tick)
     {
         if (entry.Bound || entry.Played is not null)
         {

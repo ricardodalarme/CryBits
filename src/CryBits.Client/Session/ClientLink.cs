@@ -1,13 +1,11 @@
+using System.Buffers;
 using CryBits.Client.Connection;
 using CryBits.Client.Modules;
 using CryBits.Client.Startup;
 using CryBits.Core.Hashing;
-using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
-using CryBits.Networking.Versioning;
-using System.Buffers;
 
 namespace CryBits.Client.Session;
 
@@ -30,7 +28,8 @@ public sealed class ClientLink
         ContentHash contractHash,
         ClientSession session,
         ClientFrameDecoder decoder,
-        Func<long> clock)
+        Func<long> clock
+    )
     {
         _connections = connections;
         _options = options;
@@ -54,7 +53,7 @@ public sealed class ClientLink
     public ulong ClockOffset { get; private set; }
 
     /// <summary>The server's ticks per second.</summary>
-    public int TickRate { get; private set; } = CryBits.Core.Time.TickRate.DefaultHertz;
+    public int TickRate { get; private set; } = Core.Time.TickRate.DefaultHertz;
 
     internal void KeepClock(in ServerHello hello)
     {
@@ -89,22 +88,27 @@ public sealed class ClientLink
 
         while (true)
         {
-            ClientReceiveResult received = await Connection.ReceiveAsync(ct).ConfigureAwait(false);
+            var received = await Connection.ReceiveAsync(ct).ConfigureAwait(false);
             if (!received.Success)
             {
                 throw new ClientProtocolException("The server closed the connection: " + received.Error);
             }
 
-            if (received.Frame.MessageId == MessageIds.ProtocolError
-                && _decoder.TryRead<ProtocolError>(received.Frame, out ProtocolError error))
+            if (
+                received.Frame.MessageId == MessageIds.ProtocolError
+                && _decoder.TryRead(received.Frame, out ProtocolError error)
+            )
             {
                 throw new ClientProtocolException(
-                    "The server rejected the session with protocol error " + error.Code + ": " + error.Detail);
+                    "The server rejected the session with protocol error " + error.Code + ": " + error.Detail
+                );
             }
 
-            if (received.Frame.MessageId == messageId
-                && MessageRegistry.TryRead(messageId, received.Frame.Payload.Span, out object? decoded)
-                && decoded is T typed)
+            if (
+                received.Frame.MessageId == messageId
+                && MessageRegistry.TryRead(messageId, received.Frame.Payload.Span, out var decoded)
+                && decoded is T typed
+            )
             {
                 return typed;
             }
@@ -123,17 +127,20 @@ public sealed class ClientLink
 
         while (true)
         {
-            ClientReceiveResult received = await Connection.ReceiveAsync(ct).ConfigureAwait(false);
+            var received = await Connection.ReceiveAsync(ct).ConfigureAwait(false);
             if (!received.Success)
             {
                 throw new ClientProtocolException("The server closed the connection: " + received.Error);
             }
 
-            if (received.Frame.MessageId == MessageIds.ProtocolError
-                && _decoder.TryRead<ProtocolError>(received.Frame, out ProtocolError error))
+            if (
+                received.Frame.MessageId == MessageIds.ProtocolError
+                && _decoder.TryRead(received.Frame, out ProtocolError error)
+            )
             {
                 throw new ClientProtocolException(
-                    "The server rejected the session with protocol error " + error.Code + ": " + error.Detail);
+                    "The server rejected the session with protocol error " + error.Code + ": " + error.Detail
+                );
             }
 
             return received.Frame;
@@ -158,8 +165,7 @@ public sealed class ClientLink
     {
         if (step.Action is HandshakeAction.Reject or HandshakeAction.Terminated)
         {
-            throw new ClientProtocolException(
-                detail + ": " + (step.Error?.Detail ?? "the peer ended the handshake"));
+            throw new ClientProtocolException(detail + ": " + (step.Error?.Detail ?? "the peer ended the handshake"));
         }
     }
 
@@ -173,7 +179,7 @@ public sealed class ClientLink
     /// <summary>Gives up the lifetime of this attempt, so the next one starts clean.</summary>
     internal CancellationTokenSource? TakeLifetime()
     {
-        CancellationTokenSource? lifetime = _lifetime;
+        var lifetime = _lifetime;
         _lifetime = null;
         return lifetime;
     }
@@ -186,11 +192,14 @@ public sealed class ClientLink
             return;
         }
 
-        IClientConnection connection = Connection;
+        var connection = Connection;
         Connection = null;
         try
         {
-            await connection.CloseAsync(TransportCloseReason.Normal).AsTask().WaitAsync(cancellationToken)
+            await connection
+                .CloseAsync(TransportCloseReason.Normal)
+                .AsTask()
+                .WaitAsync(cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException)

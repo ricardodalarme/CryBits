@@ -68,11 +68,7 @@ public sealed class ChunkIndexTests
     public void Duplicate_coordinates_are_rejected()
     {
         var hash = ContentHash.FromUtf8("chunk");
-        ChunkEntry[] entries =
-        [
-            new(new ChunkCoord(2, 3), hash),
-            new(new ChunkCoord(2, 3), hash),
-        ];
+        ChunkEntry[] entries = [new(new ChunkCoord(2, 3), hash), new(new ChunkCoord(2, 3), hash)];
 
         Assert.Throws<ArgumentException>(() => new ChunkIndex(entries));
     }
@@ -94,8 +90,7 @@ public sealed class ChunkIndexTests
     [Fact]
     public void Coordinates_differing_on_one_axis_are_distinct()
     {
-        var index = new ChunkIndex(
-        [
+        var index = new ChunkIndex([
             new ChunkEntry(new ChunkCoord(2, 3), ContentHash.FromUtf8("a")),
             new ChunkEntry(new ChunkCoord(3, 2), ContentHash.FromUtf8("b")),
             new ChunkEntry(new ChunkCoord(2, 2), ContentHash.FromUtf8("c")),

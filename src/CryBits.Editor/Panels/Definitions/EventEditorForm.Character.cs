@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Editor.Panels.Definitions;
 
@@ -41,8 +41,13 @@ public sealed partial class EventEditorForm
         get => Line?.Command is QuestCommand quest ? _quests.IndexOf(quest.Quest) : -1;
         set
         {
-            if (!_loading && HasQuest && (uint)value < (uint)_quests.Length && value != QuestIndex
-                && Line is { Command: QuestCommand quest } line)
+            if (
+                !_loading
+                && HasQuest
+                && (uint)value < (uint)_quests.Length
+                && value != QuestIndex
+                && Line is { Command: QuestCommand quest } line
+            )
             {
                 Replace(line.Block, line.Index, quest with { Quest = _quests[value] }, []);
             }

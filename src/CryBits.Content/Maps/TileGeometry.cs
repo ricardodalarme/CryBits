@@ -71,8 +71,7 @@ public static class TileGeometry
     /// <param name="chunk">The chunk to test.</param>
     /// <param name="position">The global tile position to test.</param>
     /// <returns><see langword="true"/> when <paramref name="position"/> lies inside <paramref name="chunk"/>.</returns>
-    public static bool ChunkContains(ChunkCoord chunk, TilePosition position) =>
-        ChunkCoord.FromTile(position) == chunk;
+    public static bool ChunkContains(ChunkCoord chunk, TilePosition position) => ChunkCoord.FromTile(position) == chunk;
 
     /// <summary>Gets the chunk that contains a global tile.</summary>
     /// <param name="position">The global tile position.</param>
@@ -82,8 +81,7 @@ public static class TileGeometry
     /// <summary>Converts a global tile position to an index inside its chunk.</summary>
     /// <param name="position">The global tile position.</param>
     /// <returns>The row-major local tile index in the range 0 through 1023.</returns>
-    public static int LocalIndex(TilePosition position) =>
-        (LocalY(position) * ChunkSizeInTiles) + LocalX(position);
+    public static int LocalIndex(TilePosition position) => (LocalY(position) * ChunkSizeInTiles) + LocalX(position);
 
     /// <summary>Gets the horizontal chunk-local coordinate of a global tile.</summary>
     /// <param name="position">The global tile position.</param>
@@ -128,12 +126,9 @@ public static class TileGeometry
     {
         var localX = LocalX(localIndex);
         var localY = LocalY(localIndex);
-
         checked
         {
-            return new TilePosition(
-                (chunk.X * ChunkSizeInTiles) + localX,
-                (chunk.Y * ChunkSizeInTiles) + localY);
+            return new TilePosition((chunk.X * ChunkSizeInTiles) + localX, (chunk.Y * ChunkSizeInTiles) + localY);
         }
     }
 
@@ -148,7 +143,8 @@ public static class TileGeometry
             throw new ArgumentOutOfRangeException(
                 parameterName,
                 value,
-                FormattableString.Invariant($"A chunk-local coordinate must be between 0 and {ChunkSizeInTiles - 1}."));
+                FormattableString.Invariant($"A chunk-local coordinate must be between 0 and {ChunkSizeInTiles - 1}.")
+            );
         }
     }
 
@@ -162,7 +158,8 @@ public static class TileGeometry
             throw new ArgumentOutOfRangeException(
                 nameof(localIndex),
                 localIndex,
-                FormattableString.Invariant($"A chunk-local tile index must be between 0 and {TilesPerChunk - 1}."));
+                FormattableString.Invariant($"A chunk-local tile index must be between 0 and {TilesPerChunk - 1}.")
+            );
         }
     }
 }

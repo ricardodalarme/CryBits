@@ -1,11 +1,9 @@
-using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Tests;
-using CryBits.Content.Maps;
 using CryBits.Content.Definitions;
-using CryBits.Content.Tests.Validation;
-using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Content.Tests.Validation;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
 
@@ -33,14 +31,16 @@ public sealed class WorkspaceChunkHashTests
                 WorkspaceTestData.ChunkCoord,
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.Tile()));
+                WorkspaceTestData.Tile()
+            )
+        );
 
-        var chunk = workspace.BuildDraftSnapshot().Maps.Get(WorkspaceTestData.FirstMapId)
+        var chunk = workspace
+            .BuildDraftSnapshot()
+            .Maps.Get(WorkspaceTestData.FirstMapId)
             .GetChunk(WorkspaceTestData.ChunkCoord);
 
-        Assert.Equal(
-            "55b8799248787daddac8ebfa9a7ac37f7fbd6580753fd26b94d1e966d5dece09",
-            chunk.Hash.ToHex());
+        Assert.Equal("55b8799248787daddac8ebfa9a7ac37f7fbd6580753fd26b94d1e966d5dece09", chunk.Hash.ToHex());
     }
 
     /// <summary>An implicitly created chunk carries the owning map revision.</summary>
@@ -57,10 +57,11 @@ public sealed class WorkspaceChunkHashTests
                 coord,
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.Tile()));
+                WorkspaceTestData.Tile()
+            )
+        );
 
-        var chunk = workspace.BuildDraftSnapshot().Maps.Get(WorkspaceTestData.FirstMapId)
-            .GetChunk(coord);
+        var chunk = workspace.BuildDraftSnapshot().Maps.Get(WorkspaceTestData.FirstMapId).GetChunk(coord);
         var expected = ContentHash.From(
             MapChunkCodec.Encode(
                 chunk.Coord,
@@ -68,7 +69,9 @@ public sealed class WorkspaceChunkHashTests
                 chunk.Ground,
                 chunk.Fringe,
                 chunk.Collision,
-                chunk.Attributes));
+                chunk.Attributes
+            )
+        );
 
         Assert.Equal(7, chunk.Revision);
         Assert.Equal(expected, chunk.Hash);
@@ -87,9 +90,13 @@ public sealed class WorkspaceChunkHashTests
                 WorkspaceTestData.ChunkCoord,
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.Tile()));
+                WorkspaceTestData.Tile()
+            )
+        );
 
-        var chunk = workspace.BuildDraftSnapshot().Maps.Get(WorkspaceTestData.FirstMapId)
+        var chunk = workspace
+            .BuildDraftSnapshot()
+            .Maps.Get(WorkspaceTestData.FirstMapId)
             .GetChunk(WorkspaceTestData.ChunkCoord);
 
         Assert.Equal(9, chunk.Revision);
@@ -100,18 +107,13 @@ public sealed class WorkspaceChunkHashTests
     public void Definition_fingerprint_is_pinned()
     {
         var workspace = WorkspaceTestData.Open();
-        var item = workspace.BaseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId) with
-        {
-            MaxStack = 5,
-        };
+        var item = workspace.BaseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId) with { MaxStack = 5 };
 
         workspace.Apply(new UpdateDefinitionEdit<ItemDefinition>(ValidationTestData.ItemId, item));
 
         var change = Assert.Single(workspace.Diff().Changes);
 
-        Assert.Equal(
-            "0de9a6065d143276e1616fdccfcf8af15ba24fd84000689afe2e176246b088b6",
-            change.After!.Value.ToHex());
+        Assert.Equal("0de9a6065d143276e1616fdccfcf8af15ba24fd84000689afe2e176246b088b6", change.After!.Value.ToHex());
     }
 
     /// <summary>An equal-content definition instance produces no diff.</summary>
@@ -121,8 +123,7 @@ public sealed class WorkspaceChunkHashTests
         var workspace = WorkspaceTestData.Open();
         var equalContent = ValidationTestData.CreateItem();
 
-        workspace.Apply(
-            new UpdateDefinitionEdit<ItemDefinition>(ValidationTestData.ItemId, equalContent));
+        workspace.Apply(new UpdateDefinitionEdit<ItemDefinition>(ValidationTestData.ItemId, equalContent));
 
         Assert.False(workspace.HasChanges);
         Assert.Empty(workspace.Diff().Changes);
@@ -132,9 +133,15 @@ public sealed class WorkspaceChunkHashTests
     [Fact]
     public void Ui_documents_compare_by_content()
     {
-        var first = WorkspaceTestData.UiDocument("{\"root\":true}");
-        var second = WorkspaceTestData.UiDocument("{\"root\":true}");
-        var different = WorkspaceTestData.UiDocument("{\"root\":false}");
+        var first = WorkspaceTestData.UiDocument( /*lang=json,strict*/
+            "{\"root\":true}"
+        );
+        var second = WorkspaceTestData.UiDocument( /*lang=json,strict*/
+            "{\"root\":true}"
+        );
+        var different = WorkspaceTestData.UiDocument( /*lang=json,strict*/
+            "{\"root\":false}"
+        );
 
         Assert.NotSame(first, second);
         Assert.Equal(first, second);

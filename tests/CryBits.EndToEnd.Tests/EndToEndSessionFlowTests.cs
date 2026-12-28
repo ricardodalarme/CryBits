@@ -1,7 +1,6 @@
+using System.Buffers;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
-using CryBits.Client.Session;
-using CryBits.Client.Startup;
 using CryBits.Client.Tests;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
@@ -24,11 +23,9 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using CryBits.Rendering.Views;
 using CryBits.Server.Replication;
 using CryBits.Server.Tests;
 using CryBits.Testing;
-using System.Buffers;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -48,36 +45,37 @@ public sealed class EndToEndSessionFlowTests
     [Fact]
     public async Task Login_select_enter_world_move_attack_loot_levelup_save_reconnect()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        ClientCompositionOptions options = HostTestKit.OnlineOptions();
+        var ct = TestContext.Current.CancellationToken;
+        var options = HostTestKit.OnlineOptions();
         var cache = new ContentCache();
         var active = new ActiveContent();
-        var loader = new StubContentLoader(cache, Revision);
+        var loader = new StubContentLoader(cache);
 
         var factory = new ScriptedConnectionFactory();
-        FakeClientConnection connection = factory.Enqueue();
+        var connection = factory.Enqueue();
         connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHelloValue());
         connection.Enqueue(MessageIds.AuthResult, MessageChannel.Control, AuthResultValue());
         connection.Enqueue(
             MessageIds.ContentManifest,
             MessageChannel.Control,
-            new ContentManifest(Revision.Value, 1, ContentHash.FromUtf8("manifest"), HostTestKit.Zone));
+            new ContentManifest(Revision.Value, 1, ContentHash.FromUtf8("manifest"), HostTestKit.Zone)
+        );
 
-        LiveClientSession session = HostTestKit.Session(options, factory, loader, cache, active);
+        var session = HostTestKit.Session(options, factory, loader, cache, active);
 
         // 1. Login advances to character select and exposes the character list.
-        ClientCommandResult login = await session.Accounts.LoginAsync("hero", "secret", ct);
+        var login = await session.Accounts.LoginAsync("hero", "secret", ct);
         Assert.True(login.Succeeded, login.Error);
-        Assert.Equal(CryBits.Client.Connection.ClientSessionState.CharacterSelect, session.Session.State);
-        CharacterListResult characters = await session.Characters.ListCharactersAsync(ct);
+        Assert.Equal(Client.Connection.ClientSessionState.CharacterSelect, session.Session.State);
+        var characters = await session.Characters.ListCharactersAsync(ct);
         Assert.True(characters.Succeeded);
         Assert.Single(characters.Characters);
         Assert.Equal(CharacterId.ToString("D"), characters.Characters[0].Id);
 
         // 2. Selecting activates the announced revision and enters the zone.
-        ClientCommandResult selected = await session.Characters.SelectCharacterAsync(CharacterId.ToString("D"), ct);
+        var selected = await session.Characters.SelectCharacterAsync(CharacterId.ToString("D"), ct);
         Assert.True(selected.Succeeded, selected.Error);
-        Assert.Equal(CryBits.Client.Connection.ClientSessionState.Active, session.Session.State);
+        Assert.Equal(Client.Connection.ClientSessionState.Active, session.Session.State);
         Assert.Equal(Revision, cache.ActiveRevision);
         Assert.Equal(Revision, active.Revision);
         Assert.Equal(Revision, session.Characters.ContentRevision);
@@ -85,16 +83,17 @@ public sealed class EndToEndSessionFlowTests
         Assert.Contains(connection.Sends, frame => frame.MessageId == MessageIds.ZoneReady);
 
         // 3. Enter world: the keyframe spawns the local player and a ground item.
-        EntityKey playerKey = EntityKey.New();
-        EntityKey groundKey = EntityKey.New();
-        const uint playerAlias = 7;
-        const uint groundAlias = 8;
+        var playerKey = EntityKey.New();
+        var groundKey = EntityKey.New();
+        const uint PlayerAlias = 7;
+        const uint GroundAlias = 8;
 
         connection.EnqueueRaw(
             ChannelKind.Snapshots,
             0,
             MessageChannel.Snapshots,
-            BuildKeyframe(playerKey, playerAlias, groundKey, groundAlias));
+            BuildKeyframe(playerKey, PlayerAlias, groundKey, GroundAlias)
+        );
 
         await WaitUntilAsync(
             () =>
@@ -103,14 +102,15 @@ public sealed class EndToEndSessionFlowTests
                 return session.Runtime.Synchronizer.World.TryGet(playerKey, out _)
                     && session.Runtime.Synchronizer.World.TryGet(groundKey, out _);
             },
-            "the keyframe never spawned the player and ground item");
+            "the keyframe never spawned the player and ground item"
+        );
 
         Assert.Equal(2, session.Runtime.Synchronizer.World.Count);
 
         // 4. Move, attack, and pickup travel as one monotonic command sequence on framed messages.
-        await session.Commands.SendCommandFrameAsync(MoveFrame(playerAlias, 1, Direction.Right), ct);
-        await session.Commands.SendCommandFrameAsync(AttackFrame(playerAlias, 2, playerAlias), ct);
-        await session.Commands.SendCommandFrameAsync(PickupFrame(playerAlias, 3, groundAlias), ct);
+        await session.Commands.SendCommandFrameAsync(MoveFrame(PlayerAlias, 1, Direction.Right), ct);
+        await session.Commands.SendCommandFrameAsync(AttackFrame(PlayerAlias, 2, PlayerAlias), ct);
+        await session.Commands.SendCommandFrameAsync(PickupFrame(PlayerAlias, 3, GroundAlias), ct);
 
         AssertCommand(connection, 1, MessageIds.Move);
         AssertCommand(connection, 2, MessageIds.ModuleCommand);
@@ -118,9 +118,7 @@ public sealed class EndToEndSessionFlowTests
 
         // A delta acknowledges all three commands, moves the player, despawns the picked-up ground item,
         // and updates the inventory to the looted stack.
-        var inventory = InventoryState.Empty.WithSlot(
-            0,
-            new ItemStack(new ContentId<ItemDefinition>(ItemId), 2));
+        var inventory = InventoryState.Empty.WithSlot(0, new ItemStack(new ContentId<ItemDefinition>(ItemId), 2));
         connection.EnqueueRaw(
             ChannelKind.Snapshots,
             0,
@@ -129,26 +127,28 @@ public sealed class EndToEndSessionFlowTests
                 sequence: 2,
                 baseline: 1,
                 ack: 3,
-                playerAlias,
+                PlayerAlias,
                 new TilePosition(11, 10),
                 inventory,
-                despawnAlias: groundAlias));
+                despawnAlias: GroundAlias
+            )
+        );
 
         await WaitUntilAsync(
             () =>
             {
                 session.Pump();
-                if (!session.Runtime.Synchronizer.World.TryGet(playerKey, out ReplicaEntity? player))
+                if (!session.Runtime.Synchronizer.World.TryGet(playerKey, out var player))
                 {
                     return false;
                 }
 
-                return player.Position.Tile == new TilePosition(11, 10)
-                    && player.Inventory is { UsedSlotCount: 1 };
+                return player.Position.Tile == new TilePosition(11, 10) && player.Inventory is { UsedSlotCount: 1 };
             },
-            "the loot delta never moved the player or updated the inventory");
+            "the loot delta never moved the player or updated the inventory"
+        );
 
-        Assert.True(session.Runtime.Synchronizer.World.TryGet(playerKey, out ReplicaEntity? local));
+        Assert.True(session.Runtime.Synchronizer.World.TryGet(playerKey, out var local));
         Assert.Equal(new TilePosition(11, 10), local!.Position.Tile);
         Assert.Equal(ItemId, local.Inventory![0].Item.Value);
         Assert.Equal(2, local.Inventory[0].Amount);
@@ -159,66 +159,72 @@ public sealed class EndToEndSessionFlowTests
         connection.Enqueue(
             MessageIds.ModuleEvent,
             MessageChannel.Control,
-            ModuleFrames.Event(new ItemPickedUpEvent(
-                new EntityHandle(playerAlias, 1), new EntityHandle(groundAlias, 1), new Tick(2))));
+            ModuleFrames.Event(
+                new ItemPickedUpEvent(new EntityHandle(PlayerAlias, 1), new EntityHandle(GroundAlias, 1), new Tick(2))
+            )
+        );
         session.Pump();
         Assert.Equal(0, session.Decoder.Failures);
 
         // 5. Level-up is published as an immutable event keyed by the durable player identity.
-        ClientEventReader reader = session.Runtime.Events.Subscribe();
+        var reader = session.Runtime.Events.Subscribe();
         connection.Enqueue(
             MessageIds.ModuleEvent,
             MessageChannel.Control,
-            ModuleFrames.Event(new LevelUpEvent(new EntityHandle(playerAlias, 1), 5, new Tick(3))));
+            ModuleFrames.Event(new LevelUpEvent(new EntityHandle(PlayerAlias, 1), 5, new Tick(3)))
+        );
         var events = new List<ClientEvent>();
         await WaitUntilAsync(
             () =>
             {
                 session.Pump();
-                while (reader.TryRead(out ClientEvent published))
+                while (reader.TryRead(out var published))
                 {
                     events.Add(published);
                 }
 
                 return events.Any(item => item is LevelUpRaised);
             },
-            "the level-up fact was never published");
+            "the level-up fact was never published"
+        );
 
-        ClientEvent levelUp = Assert.Single(events, item => item is LevelUpRaised);
+        var levelUp = Assert.Single(events, item => item is LevelUpRaised);
         Assert.Equal(playerKey, levelUp.Subject);
         Assert.Equal(5, levelUp.Amount);
 
         // 6. Disconnect flushes the session lifetime; the server-side save path is covered by the offline
         //    loopback test, and the client must release the connection cleanly.
-        ClientCommandResult disconnected = await session.DisconnectAsync(ct);
+        var disconnected = await session.DisconnectAsync(ct);
         Assert.True(disconnected.Succeeded, disconnected.Error);
-        Assert.Equal(CryBits.Client.Connection.ClientSessionState.Disconnected, session.Session.State);
+        Assert.Equal(Client.Connection.ClientSessionState.Disconnected, session.Session.State);
         Assert.False(connection.IsConnected);
         Assert.Equal(0, session.Runtime.Synchronizer.World.Count);
         Assert.Equal(EntityKey.Empty, session.Runtime.LocalPlayerKey);
         Assert.Equal(ContentRevision.Empty, session.Characters.ContentRevision);
 
         // 7. Signing in again starts a fresh lifetime: reset state, new handshake, new world, new entity.
-        FakeClientConnection second = factory.Enqueue();
+        var second = factory.Enqueue();
         second.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHelloValue());
         second.Enqueue(MessageIds.AuthResult, MessageChannel.Control, AuthResultValue());
         second.Enqueue(
             MessageIds.ContentManifest,
             MessageChannel.Control,
-            new ContentManifest(Revision.Value, 1, ContentHash.FromUtf8("manifest"), HostTestKit.Zone));
+            new ContentManifest(Revision.Value, 1, ContentHash.FromUtf8("manifest"), HostTestKit.Zone)
+        );
 
-        ClientCommandResult loggedInAgain = await session.Accounts.LoginAsync("hero", "secret", ct);
+        var loggedInAgain = await session.Accounts.LoginAsync("hero", "secret", ct);
         Assert.True(loggedInAgain.Succeeded, loggedInAgain.Error);
-        ClientCommandResult selectedAgain = await session.Characters.SelectCharacterAsync(CharacterId.ToString("D"), ct);
+        var selectedAgain = await session.Characters.SelectCharacterAsync(CharacterId.ToString("D"), ct);
         Assert.True(selectedAgain.Succeeded, selectedAgain.Error);
-        Assert.Equal(CryBits.Client.Connection.ClientSessionState.Active, session.Session.State);
+        Assert.Equal(Client.Connection.ClientSessionState.Active, session.Session.State);
 
-        EntityKey newPlayerKey = EntityKey.New();
+        var newPlayerKey = EntityKey.New();
         second.EnqueueRaw(
             ChannelKind.Snapshots,
             0,
             MessageChannel.Snapshots,
-            BuildKeyframe(newPlayerKey, playerAlias, EntityKey.New(), groundAlias + 1));
+            BuildKeyframe(newPlayerKey, PlayerAlias, EntityKey.New(), GroundAlias + 1)
+        );
 
         await WaitUntilAsync(
             () =>
@@ -226,7 +232,8 @@ public sealed class EndToEndSessionFlowTests
                 session.Pump();
                 return session.Runtime.Synchronizer.World.TryGet(newPlayerKey, out _);
             },
-            "the reconnect keyframe never spawned the new player");
+            "the reconnect keyframe never spawned the new player"
+        );
 
         Assert.False(session.Runtime.Synchronizer.World.TryGet(playerKey, out _));
         Assert.Equal(2, session.Runtime.Synchronizer.World.Count);
@@ -237,9 +244,7 @@ public sealed class EndToEndSessionFlowTests
 
     private static void AssertCommand(FakeClientConnection connection, uint sequence, ushort messageId)
     {
-        FakeClientConnection.SentFrame frame = Assert.Single(
-            connection.Sends,
-            sent => sent.Sequence == sequence);
+        var frame = Assert.Single(connection.Sends, sent => sent.Sequence == sequence);
         Assert.Equal(messageId, frame.MessageId);
         Assert.Equal(MessageChannel.Commands, frame.Channel);
     }
@@ -250,8 +255,15 @@ public sealed class EndToEndSessionFlowTests
         Assert.True(
             MessageRegistry.TryWrite(
                 MessageIds.Move,
-                new Move(alias, sequence, CryBits.Contracts.Movement.Free.Heading.FromVector(direction.Delta().X, direction.Delta().Y).Value, MovementMode.Walk),
-                payload));
+                new Move(
+                    alias,
+                    sequence,
+                    Contracts.Movement.Free.Heading.FromVector(direction.Delta().X, direction.Delta().Y).Value,
+                    MovementMode.Walk
+                ),
+                payload
+            )
+        );
         return Frame(MessageIds.Move, sequence, payload.WrittenMemory);
     }
 
@@ -274,45 +286,28 @@ public sealed class EndToEndSessionFlowTests
         FrameCodec.Write(
             framed,
             FrameCodec.CreateHeader(messageId, FrameFlags.None, MessageChannel.Commands, sequence, payload.Span),
-            payload.Span);
+            payload.Span
+        );
         return framed.WrittenSpan.ToArray();
     }
 
-    private static byte[] BuildKeyframe(
-        EntityKey playerKey,
-        uint playerAlias,
-        EntityKey groundKey,
-        uint groundAlias)
+    private static byte[] BuildKeyframe(EntityKey playerKey, uint playerAlias, EntityKey groundKey, uint groundAlias)
     {
         var map = new MapId(MapIdValue);
         var playerTile = new TilePosition(10, 10);
 
         var player = new SnapshotComponentSetWriter();
         player.Write(new Position(map, WorldPosition.FromTile(playerTile), Direction.Down));
-        player.Write(new MovementState(
-            0,
-            MovementMode.Walk,
-            32,
-            Moving: false));
-        player.Write(new CryBits.Gameplay.Shared.Vitals.VitalPools(100, 50, 100, 50));
-        player.Write(new Appearance(
-            new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")),
-            2,
-            1,
-            2,
-            3));
-        player.Write(new PlayerProfile(CryBits.Core.Collections.FixedString64.From("Hero"), default, 0));
+        player.Write(new MovementState(0, MovementMode.Walk, 32, Moving: false));
+        player.Write(new Gameplay.Shared.Vitals.VitalPools(100, 50, 100, 50));
+        player.Write(new Appearance(new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")), 2, 1, 2, 3));
+        player.Write(new PlayerProfile(Core.Collections.FixedString64.From("Hero"), default, 0));
         player.Write(InventoryState.Empty);
 
         var groundTile = new TilePosition(11, 10);
         var ground = new SnapshotComponentSetWriter();
         ground.Write(new Position(map, WorldPosition.FromTile(groundTile), Direction.None));
-        ground.Write(new Appearance(
-            new AssetId(Guid.Parse("77777777-7777-7777-7777-777777777777")),
-            0,
-            0,
-            0,
-            0));
+        ground.Write(new Appearance(new AssetId(Guid.Parse("77777777-7777-7777-7777-777777777777")), 0, 0, 0, 0));
         ground.Write(new GroundItem(new ContentId<ItemDefinition>(ItemId), 2, 0));
 
         var writer = new ArrayBufferWriter<byte>();
@@ -321,10 +316,16 @@ public sealed class EndToEndSessionFlowTests
             new SnapshotHeader(1, 1, 0, 0, new ZoneId(Zone), SnapshotFlags.Keyframe),
             [
                 new EntitySpawnSnapshot(new WireEntityId(playerAlias), playerKey, EntityKind.Player, player.ToMemory()),
-                new EntitySpawnSnapshot(new WireEntityId(groundAlias), groundKey, EntityKind.GroundItem, ground.ToMemory()),
+                new EntitySpawnSnapshot(
+                    new WireEntityId(groundAlias),
+                    groundKey,
+                    EntityKind.GroundItem,
+                    ground.ToMemory()
+                ),
             ],
             [],
-            []);
+            []
+        );
         return writer.WrittenSpan.ToArray();
     }
 
@@ -335,7 +336,8 @@ public sealed class EndToEndSessionFlowTests
         uint playerAlias,
         TilePosition tile,
         InventoryState inventory,
-        uint despawnAlias)
+        uint despawnAlias
+    )
     {
         var map = new MapId(MapIdValue);
         var components = new SnapshotComponentSetWriter();
@@ -348,7 +350,8 @@ public sealed class EndToEndSessionFlowTests
             new SnapshotHeader(sequence, sequence, baseline, ack, new ZoneId(Zone), SnapshotFlags.None),
             [],
             [new EntityUpdateSnapshot(new WireEntityId(playerAlias), components.ToMemory())],
-            [new EntityDespawnSnapshot(new WireEntityId(despawnAlias))]);
+            [new EntityDespawnSnapshot(new WireEntityId(despawnAlias))]
+        );
         return writer.WrittenSpan.ToArray();
     }
 
@@ -359,36 +362,30 @@ public sealed class EndToEndSessionFlowTests
             30,
             ContentHash.FromUtf8("manifest"),
             0,
-            (ulong)ProtocolCapabilities.Snapshots);
+            (ulong)ProtocolCapabilities.Snapshots
+        );
 
     private static AuthResult AuthResultValue()
     {
-        var characters = new CryBits.Networking.Messages.CharacterSummary[8];
-        characters[0] = new CryBits.Networking.Messages.CharacterSummary(
+        var characters = new CharacterSummary[8];
+        characters[0] = new CharacterSummary(
             CharacterId,
             "Hero",
             Guid.Parse("07070707-0707-4707-8707-070707070707"),
-            1);
+            1
+        );
 
         for (var index = 1; index < characters.Length; index++)
         {
-            characters[index] = new CryBits.Networking.Messages.CharacterSummary(
-                Guid.Empty,
-                string.Empty,
-                Guid.Empty,
-                0);
+            characters[index] = new CharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
         }
 
         return new AuthResult(AccountId, [.. characters], 0);
     }
 
-    private static async Task WaitUntilAsync(
-        Func<bool> condition,
-        string detail,
-        Func<string>? diagnostics = null)
+    private static async Task WaitUntilAsync(Func<bool> condition, string detail, Func<string>? diagnostics = null)
     {
-        var deadline = TimeProvider.System.GetTimestamp()
-            + (long)(TimeProvider.System.TimestampFrequency * 10);
+        var deadline = TimeProvider.System.GetTimestamp() + TimeProvider.System.TimestampFrequency * 10;
 
         while (TimeProvider.System.GetTimestamp() < deadline)
         {
@@ -406,21 +403,17 @@ public sealed class EndToEndSessionFlowTests
     private sealed class StubContentLoader : IContentSnapshotLoader
     {
         private readonly ContentCache _cache;
-        private readonly ContentRevision _revision;
         private readonly byte[] _bundle = "bundle-bytes"u8.ToArray();
 
-        public StubContentLoader(ContentCache cache, ContentRevision revision)
+        public StubContentLoader(ContentCache cache)
         {
             _cache = cache;
-            _revision = revision;
         }
 
-        public Task<ContentSnapshotLoadResult> LoadAsync(
-            ContentRevision revision,
-            CancellationToken ct = default)
+        public Task<ContentSnapshotLoadResult> LoadAsync(ContentRevision revision, CancellationToken ct = default)
         {
-            ContentHash hash = ContentHash.From(_bundle);
-            ContentCacheResult cached = _cache.Store(revision, hash, _bundle);
+            var hash = ContentHash.From(_bundle);
+            var cached = _cache.Store(revision, hash, _bundle);
             Assert.True(cached.Success);
 
             var snapshot = new ContentSnapshot(
@@ -430,7 +423,8 @@ public sealed class EndToEndSessionFlowTests
                 MapCatalog.Empty,
                 AssetCatalog.Empty,
                 GameRules.Default,
-                LocalizationSet.Empty);
+                LocalizationSet.Empty
+            );
 
             return Task.FromResult(ContentSnapshotLoadResult.Ok(snapshot, hash));
         }

@@ -1,5 +1,5 @@
-using CryBits.Core.Ids;
 using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Variables;
 
@@ -41,7 +41,8 @@ public static class DeathPlace
         map = new MapId(id);
         tile = new TilePosition(
             (int)variables.GetCharacterNumber(character, XKey),
-            (int)variables.GetCharacterNumber(character, YKey));
+            (int)variables.GetCharacterNumber(character, YKey)
+        );
         return true;
     }
 

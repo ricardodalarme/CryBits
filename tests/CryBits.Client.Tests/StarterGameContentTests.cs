@@ -10,68 +10,78 @@ namespace CryBits.Client.Tests;
 /// <summary>The starter game ships a reachable conversation and a quest with a reward.</summary>
 public sealed class StarterGameContentTests
 {
-    private static readonly ContentId<NpcDefinition> Merchant =
-        new(Guid.Parse("e77052b0-c925-54fd-87be-79aedd54bb49"));
+    private static readonly ContentId<NpcDefinition> Merchant = new(Guid.Parse("e77052b0-c925-54fd-87be-79aedd54bb49"));
 
-    private static readonly ContentId<NpcDefinition> Elder =
-        new(Guid.Parse("c560ecb7-bc28-5210-bf82-93bd84d66344"));
+    private static readonly ContentId<NpcDefinition> Elder = new(Guid.Parse("c560ecb7-bc28-5210-bf82-93bd84d66344"));
 
-    private static readonly ContentId<NpcDefinition> Spider =
-        new(Guid.Parse("c9975f13-c050-5439-b633-fe449273a971"));
+    private static readonly ContentId<NpcDefinition> Spider = new(Guid.Parse("c9975f13-c050-5439-b633-fe449273a971"));
 
-    private static readonly ContentId<QuestDefinition> SpiderQuest =
-        new(Guid.Parse("c0de0000-0000-4000-8000-000000000001"));
+    private static readonly ContentId<QuestDefinition> SpiderQuest = new(
+        Guid.Parse("c0de0000-0000-4000-8000-000000000001")
+    );
 
     [Fact]
     public void Starter_game_compiles_with_a_merchant_conversation_and_a_spider_quest()
     {
-        string sample = SampleRoot();
-        string output = Directory.CreateTempSubdirectory("crybits-client-starter-").FullName;
+        var sample = SampleRoot();
+        var output = Directory.CreateTempSubdirectory("crybits-client-starter-").FullName;
         try
         {
-            ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
-                sample,
-                Path.Combine(sample, "assets"),
-                ContentRevision.New(),
-                ContentSchemaVersion.Current,
-                Strict: true,
-                Path.Combine(output, "content.cbz")));
+            var result = ContentCompiler.Compile(
+                new ContentCompileRequest(
+                    sample,
+                    Path.Combine(sample, "assets"),
+                    ContentRevision.New(),
+                    ContentSchemaVersion.Current,
+                    Strict: true,
+                    Path.Combine(output, "content.cbz")
+                )
+            );
 
             Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
             Assert.Empty(result.Diagnostics);
 
-            ContentSnapshotReadResult read = ContentBundleSnapshotReader.Read(
+            var read = ContentBundleSnapshotReader.Read(
                 File.ReadAllBytes(Path.Combine(output, "content.cbz")),
-                ContentSchemaIdentity.Compute(ContentSchemaVersion.Current));
+                ContentSchemaIdentity.Compute(ContentSchemaVersion.Current)
+            );
             Assert.True(read.Success);
-            ContentSnapshot game = read.Snapshot!;
+            var game = read.Snapshot!;
 
             Assert.Equal(2, game.Definitions.Get<DialogueDefinition>().Count);
-            Assert.True(game.Definitions.Npcs.TryGet(Merchant, out NpcDefinition? merchant));
+            Assert.True(game.Definitions.Npcs.TryGet(Merchant, out var merchant));
             Assert.NotNull(merchant!.Conversation);
-            Assert.True(game.Definitions.Get<DialogueDefinition>().TryGet(merchant.Conversation!.Value, out DialogueDefinition? shop));
-            Assert.Equal(["start", "bridge_thanks", "bridge_done", "ring"], shop!.Nodes.Select(static node => node.Key));
+            Assert.True(game.Definitions.Get<DialogueDefinition>().TryGet(merchant.Conversation!.Value, out var shop));
+            Assert.Equal(
+                ["start", "bridge_thanks", "bridge_done", "ring"],
+                shop!.Nodes.Select(static node => node.Key)
+            );
             Assert.Equal(6, shop.Nodes[0].Choices.Length);
             Assert.True(shop.Nodes[0].Choices[0].OpensShop);
             Assert.Equal("ring", shop.Nodes[0].Choices[1].Next);
 
-            Assert.True(game.Definitions.Npcs.TryGet(Elder, out NpcDefinition? elder));
+            Assert.True(game.Definitions.Npcs.TryGet(Elder, out var elder));
             Assert.NotNull(elder!.Conversation);
-            Assert.True(game.Definitions.Get<DialogueDefinition>().TryGet(elder.Conversation!.Value, out DialogueDefinition? questDialogue));
-            Assert.Contains(
-                questDialogue!.Nodes.SelectMany(static node => node.Choices),
-                static choice => choice.StartsQuest == SpiderQuest);
-            Assert.Contains(
-                questDialogue.Nodes.SelectMany(static node => node.Choices),
-                static choice => choice.FinishesQuest == SpiderQuest);
+            Assert.True(
+                game.Definitions.Get<DialogueDefinition>().TryGet(elder.Conversation!.Value, out var questDialogue)
+            );
+            Assert.Contains(questDialogue!.Nodes.SelectMany(static node => node.Choices), static choice =>
+                choice.StartsQuest == SpiderQuest
+            );
+            Assert.Contains(questDialogue.Nodes.SelectMany(static node => node.Choices), static choice =>
+                choice.FinishesQuest == SpiderQuest
+            );
 
-            Assert.True(game.Definitions.Get<QuestDefinition>().TryGet(SpiderQuest, out QuestDefinition? quest));
-            QuestObjective objective = Assert.Single(quest!.Objectives);
+            Assert.True(game.Definitions.Get<QuestDefinition>().TryGet(SpiderQuest, out var quest));
+            var objective = Assert.Single(quest!.Objectives);
             Assert.Equal(Spider, objective.Kill);
             Assert.Equal(3, objective.Count);
             Assert.Equal(60, quest.Experience);
-            ItemStackDefinition reward = Assert.Single(quest.Rewards);
-            Assert.Equal(new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3")), reward.Item);
+            var reward = Assert.Single(quest.Rewards);
+            Assert.Equal(
+                new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3")),
+                reward.Item
+            );
             Assert.Equal(30, reward.Amount);
 
             Assert.True(game.Localization.HasKey(new LocalizationKey("quest.spiders.name")));
@@ -80,17 +90,22 @@ public sealed class StarterGameContentTests
 
             Assert.All(game.Definitions.Classes.Items, static characterClass =>
             {
-                Assert.True(characterClass.Looks.Length >= 2, $"{characterClass.Name.Value} should offer at least two looks.");
+                Assert.True(
+                    characterClass.Looks.Length >= 2,
+                    $"{characterClass.Name.Value} should offer at least two looks."
+                );
                 Assert.All(characterClass.Looks, static look => Assert.NotEmpty(look.Layers));
             });
             Assert.True(game.Localization.HasKey(new LocalizationKey("look.knight.ember.name")));
 
-            ItemDefinition sword = game.Definitions.Items.Get(
-                new ContentId<ItemDefinition>(Guid.Parse("0b1de99b-9414-59df-a0c0-9fbb9833456c")));
+            var sword = game.Definitions.Items.Get(
+                new ContentId<ItemDefinition>(Guid.Parse("0b1de99b-9414-59df-a0c0-9fbb9833456c"))
+            );
             Assert.NotNull(sword.Appearance);
             Assert.Equal(LookLayerRole.Weapon, Assert.Single(sword.Appearance!.AddLayers).Role);
-            ItemDefinition helmet = game.Definitions.Items.Get(
-                new ContentId<ItemDefinition>(Guid.Parse("d06bf496-4ac8-573d-9ff6-e8b71eee1afc")));
+            var helmet = game.Definitions.Items.Get(
+                new ContentId<ItemDefinition>(Guid.Parse("d06bf496-4ac8-573d-9ff6-e8b71eee1afc"))
+            );
             Assert.NotNull(helmet.Appearance);
             Assert.Contains(LookLayerRole.Hair, helmet.Appearance!.HideRoles);
         }
@@ -102,16 +117,25 @@ public sealed class StarterGameContentTests
 
     internal static ContentSnapshot LoadSample()
     {
-        string sample = SampleRoot();
-        string output = Directory.CreateTempSubdirectory("crybits-client-sample-").FullName;
+        var sample = SampleRoot();
+        var output = Directory.CreateTempSubdirectory("crybits-client-sample-").FullName;
         try
         {
-            string bundle = Path.Combine(output, "content.cbz");
-            ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
-                sample, Path.Combine(sample, "assets"), ContentRevision.New(), ContentSchemaVersion.Current, Strict: true, bundle));
+            var bundle = Path.Combine(output, "content.cbz");
+            var result = ContentCompiler.Compile(
+                new ContentCompileRequest(
+                    sample,
+                    Path.Combine(sample, "assets"),
+                    ContentRevision.New(),
+                    ContentSchemaVersion.Current,
+                    Strict: true,
+                    bundle
+                )
+            );
             Assert.True(result.Success);
-            return ContentBundleSnapshotReader.Read(
-                File.ReadAllBytes(bundle), ContentSchemaIdentity.Compute(ContentSchemaVersion.Current)).Snapshot!;
+            return ContentBundleSnapshotReader
+                .Read(File.ReadAllBytes(bundle), ContentSchemaIdentity.Compute(ContentSchemaVersion.Current))
+                .Snapshot!;
         }
         finally
         {

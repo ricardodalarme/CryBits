@@ -1,6 +1,6 @@
-using CryBits.Simulation.Ecs;
 using System.Collections.ObjectModel;
 using System.Text;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Simulation.Scheduling;
 
@@ -63,7 +63,8 @@ public sealed class SystemGraph
         SystemPhasePlan[] plans,
         SystemDescriptor[] planOrder,
         SystemHazard[] hazards,
-        ISystemPhaseBoundary? boundary)
+        ISystemPhaseBoundary? boundary
+    )
     {
         _components = components;
         _plans = plans;
@@ -109,7 +110,8 @@ public sealed class SystemGraph
     public static SystemGraph Build(
         ComponentRegistry components,
         IEnumerable<SystemDescriptor> systems,
-        ISystemPhaseBoundary? boundary = null)
+        ISystemPhaseBoundary? boundary = null
+    )
     {
         ArgumentNullException.ThrowIfNull(components);
         ArgumentNullException.ThrowIfNull(systems);
@@ -209,7 +211,8 @@ public sealed class SystemGraph
         if (!ReferenceEquals(context.World.Components, _components))
         {
             throw new InvalidOperationException(
-                "The system graph is bound to the component registry it was built against; one graph belongs to one zone/world. Build a separate graph for a different world.");
+                "The system graph is bound to the component registry it was built against; one graph belongs to one zone/world. Build a separate graph for a different world."
+            );
         }
     }
 
@@ -234,7 +237,8 @@ public sealed class SystemGraph
     /// <summary>Rejects duplicate system types and unknown component types.</summary>
     private static Dictionary<Type, SystemDescriptor> ValidateDeclarations(
         ComponentRegistry components,
-        List<SystemDescriptor> declared)
+        List<SystemDescriptor> declared
+    )
     {
         var byType = new Dictionary<Type, SystemDescriptor>(declared.Count);
 
@@ -246,7 +250,8 @@ public sealed class SystemGraph
                 throw new SystemGraphException(
                     SystemGraphErrorCode.DuplicateSystem,
                     $"The system type {Describe(descriptor.SystemType)} is declared more than once; a system can run at most once per graph.",
-                    [descriptor.SystemType]);
+                    [descriptor.SystemType]
+                );
             }
         }
 
@@ -271,7 +276,8 @@ public sealed class SystemGraph
         SystemDescriptor descriptor,
         IReadOnlyList<Type> types,
         HashSet<Type> registered,
-        string access)
+        string access
+    )
     {
         for (var i = 0; i < types.Count; i++)
         {
@@ -284,7 +290,8 @@ public sealed class SystemGraph
             throw new SystemGraphException(
                 SystemGraphErrorCode.UnknownComponent,
                 $"The system {Describe(descriptor.SystemType)} {access} {Describe(component)}, which is not registered in the component registry.",
-                [descriptor.SystemType, component]);
+                [descriptor.SystemType, component]
+            );
         }
     }
 
@@ -330,7 +337,8 @@ public sealed class SystemGraph
         SystemDescriptor[] nodes,
         Dictionary<Type, int> indices,
         Dictionary<Type, SystemDescriptor> byType,
-        SystemPhase phase)
+        SystemPhase phase
+    )
     {
         var n = nodes.Length;
         var adjacency = new bool[n * n];
@@ -351,7 +359,8 @@ public sealed class SystemGraph
                     {
                         throw new SystemGraphCycleException(
                             $"The system {Describe(node.SystemType)} orders itself against itself in phase {phase}.",
-                            [node.SystemType]);
+                            [node.SystemType]
+                        );
                     }
 
                     if (!byType.TryGetValue(target, out var other))
@@ -359,7 +368,8 @@ public sealed class SystemGraph
                         throw new SystemGraphException(
                             SystemGraphErrorCode.UnknownOrderingTarget,
                             $"The system {Describe(node.SystemType)} orders itself against {Describe(target)}, which is not part of the graph.",
-                            [node.SystemType, target]);
+                            [node.SystemType, target]
+                        );
                     }
 
                     if (other.Phase != phase)
@@ -367,7 +377,8 @@ public sealed class SystemGraph
                         throw new SystemGraphException(
                             SystemGraphErrorCode.CrossPhaseOrdering,
                             $"The system {Describe(node.SystemType)} of phase {phase} orders itself against {Describe(target)} of phase {other.Phase}; an ordering constraint cannot cross a phase.",
-                            [node.SystemType, target]);
+                            [node.SystemType, target]
+                        );
                     }
 
                     var targetIndex = indices[target];
@@ -391,7 +402,8 @@ public sealed class SystemGraph
         SystemDescriptor[] nodes,
         bool[] adjacency,
         List<SystemDescriptor> declared,
-        SystemPhase phase)
+        SystemPhase phase
+    )
     {
         var n = nodes.Length;
         for (var i = 0; i < n; i++)
@@ -424,17 +436,20 @@ public sealed class SystemGraph
                         throw new SystemGraphException(
                             SystemGraphErrorCode.CrossPhaseOrdering,
                             $"The system {Describe(type)} of phase {phase} orders itself against '{name}', which runs in another phase; an ordering constraint cannot cross a phase.",
-                            [type]);
+                            [type]
+                        );
                     }
 
-                    var known = declared.SelectMany(other => new[] { other.Name, other.Stage })
+                    var known = declared
+                        .SelectMany(other => new[] { other.Name, other.Stage })
                         .OfType<string>()
                         .Distinct()
                         .Order(StringComparer.Ordinal);
                     throw new SystemGraphException(
                         SystemGraphErrorCode.UnknownOrderingTarget,
                         $"The system {Describe(type)} orders itself against '{name}', which no system or stage is called. Known names: {string.Join(", ", known)}.",
-                        [type]);
+                        [type]
+                    );
                 }
             }
         }
@@ -537,7 +552,7 @@ public sealed class SystemGraph
             text.Append(cycle[i % cycle.Length].Name);
         }
 
-        return $"The ordering constraints of phase {phase} contain a cycle: {text.ToString()}.";
+        return $"The ordering constraints of phase {phase} contain a cycle: {text}.";
     }
 
     /// <summary>
@@ -553,7 +568,8 @@ public sealed class SystemGraph
         SystemDescriptor[] nodes,
         bool[] adjacency,
         SystemPhase phase,
-        List<SystemHazard> hazards)
+        List<SystemHazard> hazards
+    )
     {
         var n = nodes.Length;
         var reachable = Reachability(n, adjacency);
@@ -573,7 +589,8 @@ public sealed class SystemGraph
                     throw new SystemGraphException(
                         SystemGraphErrorCode.AmbiguousWriter,
                         $"The systems {Describe(nodes[i].SystemType)} and {Describe(nodes[j].SystemType)} both write {Describe(shared)} in phase {phase} without an ordering path between them.",
-                        [nodes[i].SystemType, nodes[j].SystemType, shared]);
+                        [nodes[i].SystemType, nodes[j].SystemType, shared]
+                    );
                 }
 
                 var forward = FirstWriteRead(nodes[i], nodes[j]);
@@ -691,7 +708,8 @@ public sealed class SystemGraph
             if (pick < 0)
             {
                 throw new InvalidOperationException(
-                    "The phase plan is not resolvable; cycle detection should have rejected this graph.");
+                    "The phase plan is not resolvable; cycle detection should have rejected this graph."
+                );
             }
 
             placed[pick] = true;
@@ -710,11 +728,7 @@ public sealed class SystemGraph
     }
 
     /// <summary>Orders two ready systems: type name ordinal, then declaration order.</summary>
-    private static bool Precedes(
-        SystemDescriptor left,
-        int leftIndex,
-        SystemDescriptor right,
-        int rightIndex)
+    private static bool Precedes(SystemDescriptor left, int leftIndex, SystemDescriptor right, int rightIndex)
     {
         var comparison = string.CompareOrdinal(left.SystemType.Name, right.SystemType.Name);
         if (comparison != 0)

@@ -1,7 +1,7 @@
+using CryBits.Client.Interface;
 using CryBits.Client.Screens;
 using CryBits.Gameplay.Shared.Gathering;
 using CryBits.Gameplay.Shared.Spells;
-using CryBits.Client.Interface;
 
 namespace CryBits.Client.Spells;
 
@@ -38,7 +38,8 @@ public sealed class CastBarWindow(ScreenContext context) : ClientWindow(context)
             return Context.Texts.Format(
                 spell.MoveWhileCasting ? "ui.casting.label" : "ui.casting.label_still",
                 spell.MoveWhileCasting ? "{0}" : "{0} - moving cancels",
-                Context.Texts.Text(spell.Name));
+                Context.Texts.Text(spell.Name)
+            );
         }
 
         return Context.Content.Definitions.GatheringSpots.TryGet(Gathering.Spot, out var spot)

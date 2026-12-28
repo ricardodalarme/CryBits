@@ -1,69 +1,89 @@
 <Application
-    x:Class="CryBits.Editor.App"
-    xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:views="using:CryBits.Editor.Views"
-    xmlns:maps="using:CryBits.Editor.Panels.Maps"
-    xmlns:defs="using:CryBits.Editor.Panels.Definitions"
-    xmlns:tiles="using:CryBits.Editor.Panels.Tilesets"
-    xmlns:loc="using:CryBits.Editor.Panels.Localization"
-    xmlns:vm="using:CryBits.Editor.ViewModels"
-    xmlns:rules="using:CryBits.Editor.Panels.Rules"
-    xmlns:assets="using:CryBits.Editor.Panels.Assets"
-    xmlns:animations="using:CryBits.Editor.Panels.Animations"
-    xmlns:nox="clr-namespace:Nox.Avalonia;assembly=Nox.Avalonia"
-    xmlns:noxpg="clr-namespace:Nox.Avalonia.PropertyGrid;assembly=Nox.Avalonia.PropertyGrid"
-    xmlns:conv="using:CryBits.Editor.Converters"
-    RequestedThemeVariant="Dark">
-    <Application.Resources>
-        <conv:IndexEqualsConverter x:Key="IndexEqualsConverter" />
-    </Application.Resources>
-    <Application.DataTemplates>
-        <DataTemplate DataType="{x:Type maps:MapEditorViewModel}" x:DataType="maps:MapEditorViewModel">
-            <views:MapModuleView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type defs:DefinitionEditorViewModel}" x:DataType="defs:DefinitionEditorViewModel">
-            <views:DefinitionModuleView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type tiles:TilesetEditorViewModel}" x:DataType="tiles:TilesetEditorViewModel">
-            <views:TilesetModuleView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type loc:LocalizationEditorViewModel}" x:DataType="loc:LocalizationEditorViewModel">
-            <views:LocalizationModuleView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type rules:RulesEditorViewModel}" x:DataType="rules:RulesEditorViewModel">
-            <views:RulesModuleView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type assets:AssetsViewModel}" x:DataType="assets:AssetsViewModel">
-            <views:AssetsModuleView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type animations:AnimationsViewModel}" x:DataType="animations:AnimationsViewModel">
-            <views:AnimationsModuleView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type vm:ValidationModuleViewModel}" x:DataType="vm:ValidationModuleViewModel">
-            <views:ValidationModuleView />
-        </DataTemplate>
-    </Application.DataTemplates>
-    <Application.Styles>
-        <nox:NoxTheme />
-        <noxpg:NoxPropertyGridTheme />
-        <!-- Nox 1.1.1 leaves the window layer manager unnamed, so TopLevel never enables its
+  x:Class="CryBits.Editor.App"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:views="using:CryBits.Editor.Views"
+  xmlns:maps="using:CryBits.Editor.Panels.Maps"
+  xmlns:defs="using:CryBits.Editor.Panels.Definitions"
+  xmlns:tiles="using:CryBits.Editor.Panels.Tilesets"
+  xmlns:loc="using:CryBits.Editor.Panels.Localization"
+  xmlns:vm="using:CryBits.Editor.ViewModels"
+  xmlns:rules="using:CryBits.Editor.Panels.Rules"
+  xmlns:assets="using:CryBits.Editor.Panels.Assets"
+  xmlns:animations="using:CryBits.Editor.Panels.Animations"
+  xmlns:nox="clr-namespace:Nox.Avalonia;assembly=Nox.Avalonia"
+  xmlns:noxpg="clr-namespace:Nox.Avalonia.PropertyGrid;assembly=Nox.Avalonia.PropertyGrid"
+  xmlns:conv="using:CryBits.Editor.Converters"
+  RequestedThemeVariant="Dark"
+>
+  <Application.Resources>
+    <conv:IndexEqualsConverter x:Key="IndexEqualsConverter" />
+  </Application.Resources>
+  <Application.DataTemplates>
+    <DataTemplate DataType="{x:Type maps:MapEditorViewModel}" x:DataType="maps:MapEditorViewModel">
+      <views:MapModuleView />
+    </DataTemplate>
+    <DataTemplate
+      DataType="{x:Type defs:DefinitionEditorViewModel}"
+      x:DataType="defs:DefinitionEditorViewModel"
+    >
+      <views:DefinitionModuleView />
+    </DataTemplate>
+    <DataTemplate
+      DataType="{x:Type tiles:TilesetEditorViewModel}"
+      x:DataType="tiles:TilesetEditorViewModel"
+    >
+      <views:TilesetModuleView />
+    </DataTemplate>
+    <DataTemplate
+      DataType="{x:Type loc:LocalizationEditorViewModel}"
+      x:DataType="loc:LocalizationEditorViewModel"
+    >
+      <views:LocalizationModuleView />
+    </DataTemplate>
+    <DataTemplate
+      DataType="{x:Type rules:RulesEditorViewModel}"
+      x:DataType="rules:RulesEditorViewModel"
+    >
+      <views:RulesModuleView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type assets:AssetsViewModel}" x:DataType="assets:AssetsViewModel">
+      <views:AssetsModuleView />
+    </DataTemplate>
+    <DataTemplate
+      DataType="{x:Type animations:AnimationsViewModel}"
+      x:DataType="animations:AnimationsViewModel"
+    >
+      <views:AnimationsModuleView />
+    </DataTemplate>
+    <DataTemplate
+      DataType="{x:Type vm:ValidationModuleViewModel}"
+      x:DataType="vm:ValidationModuleViewModel"
+    >
+      <views:ValidationModuleView />
+    </DataTemplate>
+  </Application.DataTemplates>
+  <Application.Styles>
+    <nox:NoxTheme />
+    <noxpg:NoxPropertyGridTheme />
+    <!-- Nox 1.1.1 leaves the window layer manager unnamed, so TopLevel never enables its
              overlay layer and popups cannot open without a native popup implementation. Keep the
              manager as the template root: wrapping it in a Panel/Border made the desktop render
              loop repaint continuously (high CPU and flickering controls). -->
-        <Style Selector="Window">
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <VisualLayerManager x:Name="PART_VisualLayerManager">
-                        <ContentPresenter
-                            x:Name="PART_ContentPresenter"
-                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                            Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}" />
-                    </VisualLayerManager>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-    </Application.Styles>
+    <Style Selector="Window">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <VisualLayerManager x:Name="PART_VisualLayerManager">
+            <ContentPresenter
+              x:Name="PART_ContentPresenter"
+              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+              Content="{TemplateBinding Content}"
+              ContentTemplate="{TemplateBinding ContentTemplate}"
+            />
+          </VisualLayerManager>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+  </Application.Styles>
 </Application>

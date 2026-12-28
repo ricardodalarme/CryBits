@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using System.Text;
 using CryBits.Core.Hashing;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
@@ -23,7 +22,7 @@ public sealed class LoginMessageTests
     private static T Decode<T>(ushort id, byte[] payload)
         where T : struct
     {
-        Assert.True(MessageRegistry.TryRead(id, payload, out object? decoded, out ProtocolDecodeError error), error.Detail);
+        Assert.True(MessageRegistry.TryRead(id, payload, out var decoded, out var error), error.Detail);
         return Assert.IsType<T>(decoded);
     }
 
@@ -31,7 +30,7 @@ public sealed class LoginMessageTests
     public void LoginHello_has_the_exact_field_order_and_round_trips()
     {
         var hello = new LoginHello(new ProtocolVersion(1, 2), Contract, "cli", LoginPurpose.Recovery);
-        byte[] bytes = Encode(MessageIds.LoginHello, hello);
+        var bytes = Encode(MessageIds.LoginHello, hello);
 
         Assert.Equal((ushort)1, BinaryPrimitives.ReadUInt16LittleEndian(bytes));
         Assert.Equal((ushort)2, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(2)));
@@ -41,7 +40,7 @@ public sealed class LoginMessageTests
         Assert.Equal((byte)LoginPurpose.Recovery, bytes[41]);
         Assert.Equal(42, bytes.Length);
 
-        LoginHello decoded = Decode<LoginHello>(MessageIds.LoginHello, bytes);
+        var decoded = Decode<LoginHello>(MessageIds.LoginHello, bytes);
         Assert.Equal(new ProtocolVersion(1, 2), decoded.Version);
         Assert.Equal(Contract, decoded.ContractHash);
         Assert.Equal("cli", decoded.ClientVersion);
@@ -59,9 +58,10 @@ public sealed class LoginMessageTests
             new byte[32],
             new byte[32],
             "game.example.org",
-            7777);
-        byte[] bytes = Encode(MessageIds.LoginResult, success);
-        LoginResult decoded = Decode<LoginResult>(MessageIds.LoginResult, bytes);
+            7777
+        );
+        var bytes = Encode(MessageIds.LoginResult, success);
+        var decoded = Decode<LoginResult>(MessageIds.LoginResult, bytes);
 
         Assert.Equal((ushort)0, decoded.ErrorCode);
         Assert.Equal(Account, decoded.AccountId);
@@ -84,8 +84,9 @@ public sealed class LoginMessageTests
             ReadOnlyMemory<byte>.Empty,
             ReadOnlyMemory<byte>.Empty,
             string.Empty,
-            0);
-        LoginResult decodedFailure = Decode<LoginResult>(MessageIds.LoginResult, Encode(MessageIds.LoginResult, failure));
+            0
+        );
+        var decodedFailure = Decode<LoginResult>(MessageIds.LoginResult, Encode(MessageIds.LoginResult, failure));
         Assert.Equal((ushort)AccountError.InvalidPassword, decodedFailure.ErrorCode);
         Assert.Equal(Nonce, decodedFailure.ClientNonce);
         Assert.Equal(0, decodedFailure.ConnectToken.Length);
@@ -96,9 +97,10 @@ public sealed class LoginMessageTests
     public void Account_action_messages_round_trip_and_redact_credentials()
     {
         var authenticate = new AccountActionAuthenticate("hero", "correct-horse", Nonce);
-        AccountActionAuthenticate decoded = Decode<AccountActionAuthenticate>(
+        var decoded = Decode<AccountActionAuthenticate>(
             MessageIds.AccountActionAuthenticate,
-            Encode(MessageIds.AccountActionAuthenticate, authenticate));
+            Encode(MessageIds.AccountActionAuthenticate, authenticate)
+        );
         Assert.Equal("hero", decoded.Username);
         Assert.Equal("correct-horse", decoded.Password);
         Assert.Equal(Nonce, decoded.ClientNonce);
@@ -106,10 +108,9 @@ public sealed class LoginMessageTests
         Assert.DoesNotContain("correct-horse", authenticate.ToString(), StringComparison.Ordinal);
 
         var authenticated = new AccountActionAuthenticated(0, Account, Nonce);
-        byte[] bytes = Encode(MessageIds.AccountActionAuthenticated, authenticated);
+        var bytes = Encode(MessageIds.AccountActionAuthenticated, authenticated);
         Assert.Equal(34, bytes.Length);
-        AccountActionAuthenticated decodedResult = Decode<AccountActionAuthenticated>(
-            MessageIds.AccountActionAuthenticated, bytes);
+        var decodedResult = Decode<AccountActionAuthenticated>(MessageIds.AccountActionAuthenticated, bytes);
         Assert.Equal(Account, decodedResult.AccountId);
         Assert.Equal(Nonce, decodedResult.ClientNonce);
         Assert.Equal("AccountActionAuthenticated(ErrorCode=0)", authenticated.ToString());
@@ -149,21 +150,33 @@ public sealed class LoginMessageTests
         var inconsistentSuccess = new LoginResult(0, Account, Nonce, new byte[147], new byte[32], new byte[32], "", 1);
         Assert.Throws<ProtocolEncodeException>(() => Encode(MessageIds.LoginResult, inconsistentSuccess));
 
-        var inconsistentFailure = new LoginResult(3, Account, Nonce, ReadOnlyMemory<byte>.Empty, ReadOnlyMemory<byte>.Empty, ReadOnlyMemory<byte>.Empty, "", 0);
+        var inconsistentFailure = new LoginResult(
+            3,
+            Account,
+            Nonce,
+            ReadOnlyMemory<byte>.Empty,
+            ReadOnlyMemory<byte>.Empty,
+            ReadOnlyMemory<byte>.Empty,
+            "",
+            0
+        );
         Assert.Throws<ProtocolEncodeException>(() => Encode(MessageIds.LoginResult, inconsistentFailure));
 
-        Assert.Throws<ProtocolEncodeException>(() => Encode(
-            MessageIds.Authenticate,
-            new Authenticate(new string('u', 81), "password-1", Nonce)));
-        Assert.Throws<ProtocolEncodeException>(() => Encode(
-            MessageIds.Authenticate,
-            new Authenticate("hero", new string('p', 513), Nonce)));
-        Assert.Throws<ProtocolEncodeException>(() => Encode(
-            MessageIds.AccountActionAuthenticate,
-            new AccountActionAuthenticate("hero", new string('p', 513), Nonce)));
-        Assert.Throws<ProtocolEncodeException>(() => Encode(
-            MessageIds.AccountActionAuthenticated,
-            new AccountActionAuthenticated(1, Account, Nonce)));
+        Assert.Throws<ProtocolEncodeException>(() =>
+            Encode(MessageIds.Authenticate, new Authenticate(new string('u', 81), "password-1", Nonce))
+        );
+        Assert.Throws<ProtocolEncodeException>(() =>
+            Encode(MessageIds.Authenticate, new Authenticate("hero", new string('p', 513), Nonce))
+        );
+        Assert.Throws<ProtocolEncodeException>(() =>
+            Encode(
+                MessageIds.AccountActionAuthenticate,
+                new AccountActionAuthenticate("hero", new string('p', 513), Nonce)
+            )
+        );
+        Assert.Throws<ProtocolEncodeException>(() =>
+            Encode(MessageIds.AccountActionAuthenticated, new AccountActionAuthenticated(1, Account, Nonce))
+        );
     }
 
     [Fact]
@@ -176,7 +189,7 @@ public sealed class LoginMessageTests
         BinaryPrimitives.WriteUInt16LittleEndian(payload.AsSpan(83), 2);
         payload[85] = (byte)'p';
         payload[86] = (byte)'w';
-        Assert.False(MessageRegistry.TryRead(MessageIds.Authenticate, payload, out _, out ProtocolDecodeError error));
+        Assert.False(MessageRegistry.TryRead(MessageIds.Authenticate, payload, out _, out var error));
         Assert.Equal(ProtocolDecodeErrorCode.MalformedPayload, error.Code);
 
         // A huge declared string length with a tiny payload is refused without trusting the length.
@@ -197,27 +210,27 @@ public sealed class LoginMessageTests
     [Fact]
     public void Recovery_messages_boundaries_and_redaction_still_hold()
     {
-        Assert.Throws<ProtocolEncodeException>(() => Encode(
-            MessageIds.Register,
-            new Register(new string('u', 81), "password-1")));
-        Assert.Throws<ProtocolEncodeException>(() => Encode(
-            MessageIds.RequestPasswordReset,
-            new RequestPasswordReset("hero", new string('r', 65))));
-        Assert.Throws<ProtocolEncodeException>(() => Encode(
-            MessageIds.PasswordResetRequested,
-            new PasswordResetRequested(0, new string('t', 129), "ok")));
-        Assert.Throws<ProtocolEncodeException>(() => Encode(
-            MessageIds.ResetPassword,
-            new ResetPassword("hero", "token", new string('p', 513))));
-        Assert.Throws<ProtocolEncodeException>(() => Encode(
-            MessageIds.ChangePassword,
-            new ChangePassword(new string('p', 513), "new-password")));
-        Assert.Throws<ProtocolEncodeException>(() => Encode(
-            MessageIds.DeleteAccount,
-            new DeleteAccount(new string('p', 513))));
-        Assert.Throws<ProtocolEncodeException>(() => Encode(
-            MessageIds.DeleteAccountWithToken,
-            new DeleteAccountWithToken("hero", new string('t', 129))));
+        Assert.Throws<ProtocolEncodeException>(() =>
+            Encode(MessageIds.Register, new Register(new string('u', 81), "password-1"))
+        );
+        Assert.Throws<ProtocolEncodeException>(() =>
+            Encode(MessageIds.RequestPasswordReset, new RequestPasswordReset("hero", new string('r', 65)))
+        );
+        Assert.Throws<ProtocolEncodeException>(() =>
+            Encode(MessageIds.PasswordResetRequested, new PasswordResetRequested(0, new string('t', 129), "ok"))
+        );
+        Assert.Throws<ProtocolEncodeException>(() =>
+            Encode(MessageIds.ResetPassword, new ResetPassword("hero", "token", new string('p', 513)))
+        );
+        Assert.Throws<ProtocolEncodeException>(() =>
+            Encode(MessageIds.ChangePassword, new ChangePassword(new string('p', 513), "new-password"))
+        );
+        Assert.Throws<ProtocolEncodeException>(() =>
+            Encode(MessageIds.DeleteAccount, new DeleteAccount(new string('p', 513)))
+        );
+        Assert.Throws<ProtocolEncodeException>(() =>
+            Encode(MessageIds.DeleteAccountWithToken, new DeleteAccountWithToken("hero", new string('t', 129)))
+        );
     }
 
     [Fact]

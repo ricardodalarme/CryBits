@@ -1,8 +1,8 @@
-using CryBits.Content.Assets;
-using CryBits.Content.Reading;
-using CryBits.Content.Pipeline.Diagnostics;
-using CryBits.Core.Ids;
 using System.Text.Json.Nodes;
+using CryBits.Content.Assets;
+using CryBits.Content.Pipeline.Diagnostics;
+using CryBits.Content.Reading;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Pipeline.Tests.Compiler;
 
@@ -17,7 +17,8 @@ public sealed class SpriteSheetCompilationTests
         {
             files.Assets["textures/sprite.png"] = WorkspaceFiles.Texture(96, 128, 180, 40, 40);
             var root = JsonNode.Parse(files.Authoring["assets.json"])!.AsObject();
-            var asset = root["assets"]!.AsArray()
+            var asset = root["assets"]!
+                .AsArray()
                 .Single(node => node!["id"]!.GetValue<string>() == CompilerTestWorkspace.SpriteAssetId.ToString("D"))!
                 .AsObject();
             asset["kind"] = "spriteSheet";
@@ -52,11 +53,13 @@ public sealed class SpriteSheetCompilationTests
         Assert.True(result.Success);
         var decoded = ContentBundleSnapshotReader.Read(bytes, result.SchemaHash);
         Assert.True(decoded.Success, decoded.Error?.Message);
-        Assert.True(decoded.Snapshot!.Assets.TryGet(new AssetId(CompilerTestWorkspace.SpriteAssetId), out var descriptor));
+        Assert.True(
+            decoded.Snapshot!.Assets.TryGet(new AssetId(CompilerTestWorkspace.SpriteAssetId), out var descriptor)
+        );
         Assert.NotNull(descriptor!.SpriteSheet);
         Assert.Equal(SpriteSheetDirections.Four, descriptor.SpriteSheet!.Directions);
-        Assert.Equal(["idle", "walk"], descriptor.SpriteSheet.Animations.Select(static clip => clip.Name).ToArray());
-        Assert.Equal([0, 3, 6, 9], descriptor.SpriteSheet.Animations[0].FrameIndices.ToArray());
+        Assert.Equal(["idle", "walk"], [.. descriptor.SpriteSheet.Animations.Select(static clip => clip.Name)]);
+        Assert.Equal([0, 3, 6, 9], [.. descriptor.SpriteSheet.Animations[0].FrameIndices]);
         Assert.Equal(8, descriptor.SpriteSheet.Animations[0].FrameTicks);
         Assert.Equal(2, descriptor.SpriteSheet.Animations[1].FramesPerDirection(SpriteSheetDirections.Four));
 
@@ -70,7 +73,8 @@ public sealed class SpriteSheetCompilationTests
     {
         using var workspace = CompilerTestWorkspace.Create(static files =>
         {
-            var manifest = files.Authoring["assets.json"]
+            var manifest = files
+                .Authoring["assets.json"]
                 .Replace("\"kind\": \"animation\"", "\"kind\": \"spriteSheet\"", StringComparison.Ordinal);
             files.Authoring["assets.json"] = manifest.Replace(
                 """
@@ -91,16 +95,17 @@ public sealed class SpriteSheetCompilationTests
                         ]
                       }
                 """,
-                StringComparison.Ordinal);
+                StringComparison.Ordinal
+            );
         });
 
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.InvalidValue
-                && diagnostic.Message.Contains("direction count 3", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.InvalidValue
+            && diagnostic.Message.Contains("direction count 3", StringComparison.Ordinal)
+        );
     }
 
     /// <summary>A frame index outside the sheet is reported as an invalid value.</summary>
@@ -109,7 +114,8 @@ public sealed class SpriteSheetCompilationTests
     {
         using var workspace = CompilerTestWorkspace.Create(static files =>
         {
-            var manifest = files.Authoring["assets.json"]
+            var manifest = files
+                .Authoring["assets.json"]
                 .Replace("\"kind\": \"animation\"", "\"kind\": \"spriteSheet\"", StringComparison.Ordinal);
             files.Authoring["assets.json"] = manifest.Replace(
                 """
@@ -130,18 +136,18 @@ public sealed class SpriteSheetCompilationTests
                         ]
                       }
                 """,
-                StringComparison.Ordinal);
+                StringComparison.Ordinal
+            );
         });
 
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.InvalidValue
-                && diagnostic.Message.Contains("frame 4", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.InvalidValue
+            && diagnostic.Message.Contains("frame 4", StringComparison.Ordinal)
+        );
     }
-
 
     /// <summary>A sheet definition without an idle animation fails compilation.</summary>
     [Fact]
@@ -150,7 +156,8 @@ public sealed class SpriteSheetCompilationTests
         using var workspace = CompilerTestWorkspace.Create(static files =>
         {
             var root = JsonNode.Parse(files.Authoring["assets.json"])!.AsObject();
-            var asset = root["assets"]!.AsArray()
+            var asset = root["assets"]!
+                .AsArray()
                 .Single(node => node!["id"]!.GetValue<string>() == CompilerTestWorkspace.SpriteAssetId.ToString("D"))!
                 .AsObject();
             asset["kind"] = "spriteSheet";
@@ -173,10 +180,10 @@ public sealed class SpriteSheetCompilationTests
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.InvalidValue
-                && diagnostic.Message.Contains("idle", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.InvalidValue
+            && diagnostic.Message.Contains("idle", StringComparison.Ordinal)
+        );
     }
 
     /// <summary>A sheet definition on a non-sheet asset kind fails compilation.</summary>
@@ -186,7 +193,8 @@ public sealed class SpriteSheetCompilationTests
         using var workspace = CompilerTestWorkspace.Create(static files =>
         {
             var root = JsonNode.Parse(files.Authoring["assets.json"])!.AsObject();
-            var asset = root["assets"]!.AsArray()
+            var asset = root["assets"]!
+                .AsArray()
                 .Single(node => node!["id"]!.GetValue<string>() == CompilerTestWorkspace.IconAssetId.ToString("D"))!
                 .AsObject();
             asset["sheet"] = new JsonObject
@@ -208,10 +216,10 @@ public sealed class SpriteSheetCompilationTests
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.InvalidValue
-                && diagnostic.Message.Contains("cannot declare a sprite sheet definition", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.InvalidValue
+            && diagnostic.Message.Contains("cannot declare a sprite sheet definition", StringComparison.Ordinal)
+        );
     }
 
     private static JsonArray BuildFrames(int columns, int rows, int width, int height, int durationTicks)
@@ -221,14 +229,16 @@ public sealed class SpriteSheetCompilationTests
         {
             for (var column = 0; column < columns; column++)
             {
-                frames.Add(new JsonObject
-                {
-                    ["x"] = column * width,
-                    ["y"] = row * height,
-                    ["width"] = width,
-                    ["height"] = height,
-                    ["durationTicks"] = durationTicks,
-                });
+                frames.Add(
+                    new JsonObject
+                    {
+                        ["x"] = column * width,
+                        ["y"] = row * height,
+                        ["width"] = width,
+                        ["height"] = height,
+                        ["durationTicks"] = durationTicks,
+                    }
+                );
             }
         }
 

@@ -58,7 +58,7 @@ public sealed class MonoGameTextureFactory : ITextureFactory
     {
         ArgumentNullException.ThrowIfNull(image);
 
-        ReadOnlySpan<byte> pixels = image.Pixels.Span;
+        var pixels = image.Pixels.Span;
         var rgba = new byte[checked(image.Width * image.Height * 4)];
 
         if (image.Format == AssetImageFormat.Rgba8888)
@@ -80,7 +80,7 @@ public sealed class MonoGameTextureFactory : ITextureFactory
         for (var index = 0; index < pixels.Length; index++)
         {
             int alpha = pixels[index];
-            int destination = index * 4;
+            var destination = index * 4;
             rgba[destination] = (byte)alpha;
             rgba[destination + 1] = (byte)alpha;
             rgba[destination + 2] = (byte)alpha;
@@ -90,5 +90,5 @@ public sealed class MonoGameTextureFactory : ITextureFactory
         return rgba;
     }
 
-    private static byte Premultiply(byte channel, int alpha) => (byte)((channel * alpha) / 255);
+    private static byte Premultiply(byte channel, int alpha) => (byte)(channel * alpha / 255);
 }

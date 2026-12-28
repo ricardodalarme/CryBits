@@ -1,21 +1,19 @@
 using CryBits.Client.Combat;
-using CryBits.Contracts.Common;
 using CryBits.Client.Commands;
-using CryBits.Content.Definitions;
-using CryBits.Content.Rules;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Combat;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Modules;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Menus;
 using CryBits.Client.Startup;
+using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Rendering.Views;
-using Microsoft.Xna.Framework.Input;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
 namespace CryBits.Client.Game;
@@ -59,7 +57,10 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
 
     /// <summary>The keys that answer at once, with a sound where there is one. A focused text box keeps them.</summary>
     public void ReadSoundKeys(
-        Action<string, bool> play, Action<AssetId> playAsset, Action<ContentId<VisualEffectDefinition>> showSwing)
+        Action<string, bool> play,
+        Action<AssetId> playAsset,
+        Action<ContentId<VisualEffectDefinition>> showSwing
+    )
     {
         (_play, _playAsset, _showSwing) = (play, playAsset, showSwing);
         if (GumInterface.HasKeyboardFocus)
@@ -77,7 +78,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
 
     public void ReadPlayKeys(double seconds)
     {
-        KeyReach reach = _screens.ReadKeys(_keys);
+        var reach = _screens.ReadKeys(_keys);
         if (reach == KeyReach.Captured)
         {
             Stand();
@@ -85,7 +86,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
             return;
         }
 
-        bool modal = reach == KeyReach.Modal;
+        var modal = reach == KeyReach.Modal;
         _attackWait -= seconds;
         if (!modal)
         {
@@ -99,7 +100,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
             return;
         }
 
-        (Heading heading, bool run) = HeldHeading(modal);
+        (var heading, var run) = HeldHeading(modal);
 
         // The server refuses a dead character's moves; predicting them would walk the body and snap it back.
         if (_screens.Player is { Vitals: { MaxHp: > 0, Hp: <= 0 } })
@@ -122,7 +123,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
 
     private void Act()
     {
-        PlayerTarget target = _screens.Get<PlayerTarget>();
+        var target = _screens.Get<PlayerTarget>();
         if (_keys.WasPressed(InputAction.TargetNext))
         {
             target.Cycle();
@@ -141,7 +142,10 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         // A press or a held key attacks at the weapon's pace, whether or not anyone is in reach.
         _picked &= _keys.Input.IsDown(InputAction.Attack);
         var dead = _screens.Player is { Vitals: { MaxHp: > 0, Hp: <= 0 } };
-        var attacks = !_picked && !dead && _attackWait <= 0
+        var attacks =
+            !_picked
+            && !dead
+            && _attackWait <= 0
             && (_keys.WasPressed(InputAction.Attack) || _keys.Input.IsDown(InputAction.Attack));
         if (attacks)
         {
@@ -170,7 +174,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
             _screens.Context.Requests.Send(() => _graph.Session.Commands.PickUpAsync(loot.Key));
         }
 
-        bool interactConsumed = RunModuleBindings();
+        var interactConsumed = RunModuleBindings();
         if (_keys.WasPressed(InputAction.Interact) && !interactConsumed)
         {
             Talk();
@@ -208,23 +212,22 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         }
     }
 
-    private (Heading Heading, bool Run) HeldHeading(
-        bool modal)
+    private (Heading Heading, bool Run) HeldHeading(bool modal)
     {
-        KeyboardState keyboard = _keys.Keyboard;
+        var keyboard = _keys.Keyboard;
         if (modal)
         {
             // While a window is open the arrows and pad navigate it; only WASD/Shift still walk.
-            int rawX = (keyboard.IsKeyDown(Keys.D) ? 1 : 0) - (keyboard.IsKeyDown(Keys.A) ? 1 : 0);
-            int rawY = (keyboard.IsKeyDown(Keys.S) ? 1 : 0) - (keyboard.IsKeyDown(Keys.W) ? 1 : 0);
-            bool rawRun = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
+            var rawX = (keyboard.IsKeyDown(Keys.D) ? 1 : 0) - (keyboard.IsKeyDown(Keys.A) ? 1 : 0);
+            var rawY = (keyboard.IsKeyDown(Keys.S) ? 1 : 0) - (keyboard.IsKeyDown(Keys.W) ? 1 : 0);
+            var rawRun = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
             return (MovementInput.ToHeading(rawX, rawY, 0f, 0f), rawRun);
         }
 
-        int x = DigitalAxis(InputAction.MoveRight) - DigitalAxis(InputAction.MoveLeft);
-        int y = DigitalAxis(InputAction.MoveDown) - DigitalAxis(InputAction.MoveUp);
-        bool run = _keys.Input.IsDown(InputAction.Run);
-        InputSample sample = _keys.Input.Current;
+        var x = DigitalAxis(InputAction.MoveRight) - DigitalAxis(InputAction.MoveLeft);
+        var y = DigitalAxis(InputAction.MoveDown) - DigitalAxis(InputAction.MoveUp);
+        var run = _keys.Input.IsDown(InputAction.Run);
+        var sample = _keys.Input.Current;
         return (MovementInput.ToHeading(x, y, sample.LeftStickX, sample.LeftStickY), run);
     }
 
@@ -237,15 +240,18 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
     /// </remarks>
     private int DigitalAxis(InputAction action)
     {
-        InputActionMap map = _keys.Input.Map;
-        InputSample sample = _keys.Input.Current;
-        foreach (InputBinding binding in map[action])
+        var map = _keys.Input.Map;
+        var sample = _keys.Input.Current;
+        foreach (var binding in map[action])
         {
-            InputControl control = binding.Control;
-            if (control is InputControl.GamepadLeftStickUp
-                or InputControl.GamepadLeftStickDown
-                or InputControl.GamepadLeftStickLeft
-                or InputControl.GamepadLeftStickRight)
+            var control = binding.Control;
+            if (
+                control
+                is InputControl.GamepadLeftStickUp
+                    or InputControl.GamepadLeftStickDown
+                    or InputControl.GamepadLeftStickLeft
+                    or InputControl.GamepadLeftStickRight
+            )
             {
                 continue;
             }
@@ -289,18 +295,21 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
             return false;
         }
 
-        ReplicaEntity? target = Nearest(EntityKind.Npc, EntityKind.GroundItem, EntityKind.Effect);
+        var target = Nearest(EntityKind.Npc, EntityKind.GroundItem, EntityKind.Effect);
         var context = new InputContext(
             target is { } found ? new EntityHandle(found.WireId.Value, 1) : EntityHandle.None,
             target?.Kind,
-            target?.Npc);
+            target?.Npc
+        );
         var consumedInteract = false;
 
         foreach (var binding in bindings)
         {
-            if (TryKey(binding.Key, out Keys key)
+            if (
+                TryKey(binding.Key, out var key)
                 && _keys.Pressed(key)
-                && binding.TryRun(in context, _graph.Session.Commands))
+                && binding.TryRun(in context, _graph.Session.Commands)
+            )
             {
                 consumedInteract |= key == Keys.E;
             }
@@ -313,13 +322,13 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
     {
         if (control is >= InputControl.A and <= InputControl.Z)
         {
-            key = (Keys)((int)'A' + ((int)control - (int)InputControl.A));
+            key = (Keys)('A' + ((int)control - (int)InputControl.A));
             return true;
         }
 
         if (control is >= InputControl.Digit0 and <= InputControl.Digit9)
         {
-            key = (Keys)((int)'0' + ((int)control - (int)InputControl.Digit0));
+            key = (Keys)('0' + ((int)control - (int)InputControl.Digit0));
             return true;
         }
 
@@ -352,8 +361,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
     // The event in reach that answers the talk key, and how far the nearest tile of it is.
     private (int Placement, long Distance)? NearestEvent(WorldPosition from, Direction facing)
     {
-        if (_screens.Player is not { } self
-            || !_screens.Context.Content.Maps.TryGet(self.Events.Map, out var map))
+        if (_screens.Player is not { } self || !_screens.Context.Content.Maps.TryGet(self.Events.Map, out var map))
         {
             return null;
         }
@@ -370,20 +378,29 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
             }
 
             var placement = map.Definition.Events[seen.Placement];
-            if (!_screens.Context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
+            if (
+                !_screens.Context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
                 || seen.Page >= definition.Pages.Length
-                || definition.Pages[seen.Page] is not { Trigger: EventTrigger.Talk, Commands.IsEmpty: false })
+                || definition.Pages[seen.Page] is not { Trigger: EventTrigger.Talk, Commands.IsEmpty: false }
+            )
             {
                 continue;
             }
 
-            long left = (long)placement.Position.X * WorldUnits.PerTile;
-            long top = (long)placement.Position.Y * WorldUnits.PerTile;
-            long x = Math.Max(0, Math.Max(left - at.X, at.X - (left + ((long)placement.Width * WorldUnits.PerTile) - 1)));
-            long y = Math.Max(0, Math.Max(top - at.Y, at.Y - (top + ((long)placement.Height * WorldUnits.PerTile) - 1)));
+            var left = (long)placement.Position.X * WorldUnits.PerTile;
+            var top = (long)placement.Position.Y * WorldUnits.PerTile;
+            var x = Math.Max(
+                0,
+                Math.Max(left - at.X, at.X - (left + ((long)placement.Width * WorldUnits.PerTile) - 1))
+            );
+            var y = Math.Max(0, Math.Max(top - at.Y, at.Y - (top + ((long)placement.Height * WorldUnits.PerTile) - 1)));
             var distance = (x * x) + (y * y);
             var area = new WorldRect(
-                (int)left, (int)top, placement.Width * WorldUnits.PerTile, placement.Height * WorldUnits.PerTile);
+                (int)left,
+                (int)top,
+                placement.Width * WorldUnits.PerTile,
+                placement.Height * WorldUnits.PerTile
+            );
             if (!TalkFacing.Faces(from, facing, area))
             {
                 continue;
@@ -408,8 +425,8 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         }
 
         ReplicaEntity? best = null;
-        long bestDistance = (long)NearbyReachUnits * NearbyReachUnits;
-        foreach (ReplicaEntity entity in _graph.World.Entities)
+        var bestDistance = (long)NearbyReachUnits * NearbyReachUnits;
+        foreach (var entity in _graph.World.Entities)
         {
             var corpse = entity.Kind == EntityKind.Npc && entity.Vitals is { MaxHp: > 0, Hp: <= 0 };
             if (corpse || entity.Key == self.Key || !kinds.Contains(entity.Kind) || !wanted(entity))

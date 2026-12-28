@@ -1,11 +1,8 @@
-using CryBits.Editor.Services;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Maps;
 using CryBits.Content.Reading;
 using CryBits.Core.Ids;
-using CryBits.Content.Pipeline.Folders;
+using CryBits.Editor.Services;
 using CryBits.Editor.Services.Play;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -20,18 +17,18 @@ public sealed class PlayOrchestrationTests
     {
         await WithStarterGameAsync(async project =>
         {
-            CancellationToken ct = TestContext.Current.CancellationToken;
-            ProjectFolder opened = EditorProjects.Open(project);
-            MapId classStart = opened.Snapshot.Definitions.Classes.All[0].StartMap;
-            MapContent[] maps = opened.Snapshot.Maps.All.ToArray();
-            MapContent target = maps.First(map => map.Definition.Id != classStart);
-            MapId openMap = target.Definition.Id;
+            var ct = TestContext.Current.CancellationToken;
+            var opened = EditorProjects.Open(project);
+            var classStart = opened.Snapshot.Definitions.Classes.All[0].StartMap;
+            var maps = opened.Snapshot.Maps.All.ToArray();
+            var target = maps.First(map => map.Definition.Id != classStart);
+            var openMap = target.Definition.Id;
             var runner = new FakePlayProcessRunner();
             runner.OnStart = runner.ActLikeTheRealPrograms;
             using var service = new EditorPlayService(Options(), runner, new EditorPlayGameBuilder());
             var saved = false;
 
-            EditorPlayOutcome outcome = await service.StartAsync(
+            var outcome = await service.StartAsync(
                 new EditorPlayRequest(
                     project,
                     _ =>
@@ -40,15 +37,17 @@ public sealed class PlayOrchestrationTests
                         return Task.FromResult(true);
                     },
                     openMap,
-                    target.Definition.Name.Value),
-                ct);
+                    target.Definition.Name.Value
+                ),
+                ct
+            );
 
             Assert.True(outcome.Success, string.Join('\n', service.OutputLines));
             Assert.True(saved);
-            FakePlayProcess server = runner.Find("--listen");
-            FakePlayProcess setup = runner.Find("--script");
-            FakePlayProcess client = runner.Find("--user");
-            string gameFolder = ArgumentAfter(server.Spec, "--game");
+            var server = runner.Find("--listen");
+            var setup = runner.Find("--script");
+            var client = runner.Find("--user");
+            var gameFolder = ArgumentAfter(server.Spec, "--game");
             Assert.True(File.Exists(Path.Combine(gameFolder, "content.cbz")));
             Assert.Equal("7777", ArgumentAfter(server.Spec, "--port"));
             Assert.Equal("127.0.0.1:7777", ArgumentAfter(client.Spec, "--server"));
@@ -57,20 +56,21 @@ public sealed class PlayOrchestrationTests
             Assert.Equal("7778", ArgumentAfter(client.Spec, "--login-port"));
             Assert.Equal("editor_test", ArgumentAfter(client.Spec, "--user"));
             Assert.Equal("EditorHero", ArgumentAfter(client.Spec, "--character"));
-            string script = await File.ReadAllTextAsync(ArgumentAfter(setup.Spec, "--script"), ct);
+            var script = await File.ReadAllTextAsync(ArgumentAfter(setup.Spec, "--script"), ct);
             Assert.Contains("type editor_test", script, StringComparison.Ordinal);
             Assert.Contains("type EditorHero", script, StringComparison.Ordinal);
-            Assert.Contains(
-                service.OutputLines,
-                line => line.Contains("[server] Application started", StringComparison.Ordinal));
+            Assert.Contains(service.OutputLines, line =>
+                line.Contains("[server] Application started", StringComparison.Ordinal)
+            );
             Assert.True(service.IsActive);
 
-            byte[] bundle = await File.ReadAllBytesAsync(Path.Combine(gameFolder, "content.cbz"), ct);
-            ContentSnapshotReadResult read = ContentBundleSnapshotReader.Read(
+            var bundle = await File.ReadAllBytesAsync(Path.Combine(gameFolder, "content.cbz"), ct);
+            var read = ContentBundleSnapshotReader.Read(
                 bundle,
-                ContentSchemaIdentity.Compute(ContentSchemaVersion.Current));
+                ContentSchemaIdentity.Compute(ContentSchemaVersion.Current)
+            );
             Assert.True(read.Success);
-            foreach (CryBits.Content.Definitions.ClassDefinition definition in read.Snapshot!.Definitions.Classes.All)
+            foreach (var definition in read.Snapshot!.Definitions.Classes.All)
             {
                 Assert.Equal(openMap, definition.StartMap);
             }
@@ -86,16 +86,17 @@ public sealed class PlayOrchestrationTests
         var builder = new FakePlayGameBuilder();
         using var service = new EditorPlayService(Options(), runner, builder);
 
-        EditorPlayOutcome outcome = await service.StartAsync(
+        var outcome = await service.StartAsync(
             new EditorPlayRequest("project", _ => Task.FromResult(false)),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.False(outcome.Success);
         Assert.Empty(builder.Requests);
         Assert.Empty(runner.Started);
-        Assert.Contains(
-            service.OutputLines,
-            line => line.Contains("the project could not be saved", StringComparison.Ordinal));
+        Assert.Contains(service.OutputLines, line =>
+            line.Contains("the project could not be saved", StringComparison.Ordinal)
+        );
     }
 
     [Fact]
@@ -109,15 +110,16 @@ public sealed class PlayOrchestrationTests
         };
         using var service = new EditorPlayService(Options(), runner, builder);
 
-        EditorPlayOutcome outcome = await service.StartAsync(
+        var outcome = await service.StartAsync(
             new EditorPlayRequest("project", _ => Task.FromResult(true)),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.False(outcome.Success);
         Assert.Empty(runner.Started);
-        Assert.Contains(
-            service.OutputLines,
-            line => line.Contains("maps/village.json: the tile index is outside the palette", StringComparison.Ordinal));
+        Assert.Contains(service.OutputLines, line =>
+            line.Contains("maps/village.json: the tile index is outside the palette", StringComparison.Ordinal)
+        );
         Assert.False(Directory.Exists(builder.Requests.Single().SessionFolder));
     }
 
@@ -130,9 +132,9 @@ public sealed class PlayOrchestrationTests
         using var service = new EditorPlayService(Options(), runner, builder);
         Assert.True((await StartAsync(service)).Success);
 
-        FakePlayProcess server = runner.Find("--listen");
-        FakePlayProcess client = runner.Find("--user");
-        string session = builder.Requests.Single().SessionFolder;
+        var server = runner.Find("--listen");
+        var client = runner.Find("--user");
+        var session = builder.Requests.Single().SessionFolder;
         Assert.True(Directory.Exists(session));
 
         service.Stop();
@@ -154,8 +156,8 @@ public sealed class PlayOrchestrationTests
         var service = new EditorPlayService(Options(), runner, new FakePlayGameBuilder());
         Assert.True((await StartAsync(service)).Success);
 
-        FakePlayProcess server = runner.Find("--listen");
-        FakePlayProcess client = runner.Find("--user");
+        var server = runner.Find("--listen");
+        var client = runner.Find("--user");
 
         service.Dispose();
 
@@ -173,18 +175,19 @@ public sealed class PlayOrchestrationTests
         var builder = new FakePlayGameBuilder();
         using var service = new EditorPlayService(Options(), runner, builder);
         Assert.True((await StartAsync(service)).Success);
-        FakePlayProcess server = runner.Find("--listen");
-        FakePlayProcess client = runner.Find("--user");
-        string session = builder.Requests.Single().SessionFolder;
+        var server = runner.Find("--listen");
+        var client = runner.Find("--user");
+        var session = builder.Requests.Single().SessionFolder;
 
         server.Complete(1);
 
         await WaitUntilAsync(
             () => !service.IsActive && client.Killed && !Directory.Exists(session),
-            TimeSpan.FromSeconds(5));
-        Assert.Contains(
-            service.OutputLines,
-            line => line.Contains("The server stopped (exit code 1).", StringComparison.Ordinal));
+            TimeSpan.FromSeconds(5)
+        );
+        Assert.Contains(service.OutputLines, line =>
+            line.Contains("The server stopped (exit code 1).", StringComparison.Ordinal)
+        );
         Assert.True(client.Killed);
         Assert.False(Directory.Exists(session));
     }
@@ -196,43 +199,43 @@ public sealed class PlayOrchestrationTests
         runner.OnStart = runner.ActLikeTheRealPrograms;
         using var service = new EditorPlayService(Options(), runner, new FakePlayGameBuilder());
         Assert.True((await StartAsync(service)).Success);
-        FakePlayProcess server = runner.Find("--listen");
-        FakePlayProcess client = runner.Find("--user");
+        var server = runner.Find("--listen");
+        var client = runner.Find("--user");
 
         client.Complete(0);
 
         await WaitUntilAsync(() => !service.IsActive && server.Killed, TimeSpan.FromSeconds(5));
-        Assert.Contains(
-            service.OutputLines,
-            line => line.Contains("The game window closed", StringComparison.Ordinal));
+        Assert.Contains(service.OutputLines, line => line.Contains("The game window closed", StringComparison.Ordinal));
     }
 
     [Fact]
     public async Task Setup_failure_stops_the_server_and_reports_the_problem()
     {
-        var runner = new FakePlayProcessRunner();
-        runner.OnStart = (spec, process) =>
+        var runner = new FakePlayProcessRunner
         {
-            if (spec.Arguments.Contains("--listen"))
+            OnStart = (spec, process) =>
             {
-                process.Emit("Application started. Press Ctrl+C to shut down.");
-            }
-            else if (spec.Arguments.Contains("--script"))
-            {
-                process.Emit("The account could not be created.", isError: true);
-                process.Complete(2);
-            }
+                if (spec.Arguments.Contains("--listen"))
+                {
+                    process.Emit("Application started. Press Ctrl+C to shut down.");
+                }
+                else if (spec.Arguments.Contains("--script"))
+                {
+                    process.Emit("The account could not be created.", isError: true);
+                    process.Complete(2);
+                }
+            },
         };
         using var service = new EditorPlayService(Options(), runner, new FakePlayGameBuilder());
 
-        EditorPlayOutcome outcome = await StartAsync(service);
+        var outcome = await StartAsync(service);
 
         Assert.False(outcome.Success);
         Assert.Null(runner.FindOrDefault("--user"));
         Assert.True(runner.Find("--listen").Killed);
-        Assert.Contains(
-            service.OutputLines,
-            line => line.Contains("[setup:error] The account could not be created.", StringComparison.Ordinal));
+        Assert.Contains(service.OutputLines, line =>
+            line.Contains("[setup:error] The account could not be created.", StringComparison.Ordinal)
+        );
         Assert.False(service.IsActive);
     }
 
@@ -241,19 +244,23 @@ public sealed class PlayOrchestrationTests
     {
         await WithStarterGameAsync(async project =>
         {
-            string session = Directory.CreateTempSubdirectory("crybits-play-test-").FullName;
+            var session = Directory.CreateTempSubdirectory("crybits-play-test-").FullName;
             try
             {
-                PlayBuildResult result = await new EditorPlayGameBuilder().BuildAsync(
+                var result = await new EditorPlayGameBuilder().BuildAsync(
                     new PlayBuildRequest(
                         project,
                         session,
                         new MapId(Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001")),
-                        "missing map"),
-                    TestContext.Current.CancellationToken);
+                        "missing map"
+                    ),
+                    TestContext.Current.CancellationToken
+                );
 
                 Assert.False(result.Success);
-                Assert.Contains(result.Problems, problem => problem.Contains("not in the saved project", StringComparison.Ordinal));
+                Assert.Contains(result.Problems, problem =>
+                    problem.Contains("not in the saved project", StringComparison.Ordinal)
+                );
             }
             finally
             {
@@ -265,13 +272,14 @@ public sealed class PlayOrchestrationTests
     [Fact]
     public async Task Build_of_an_invalid_project_reports_compiler_problems()
     {
-        string project = Directory.CreateTempSubdirectory("crybits-play-empty-").FullName;
-        string session = Directory.CreateTempSubdirectory("crybits-play-test-").FullName;
+        var project = Directory.CreateTempSubdirectory("crybits-play-empty-").FullName;
+        var session = Directory.CreateTempSubdirectory("crybits-play-test-").FullName;
         try
         {
-            PlayBuildResult result = await new EditorPlayGameBuilder().BuildAsync(
+            var result = await new EditorPlayGameBuilder().BuildAsync(
                 new PlayBuildRequest(project, session),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
 
             Assert.False(result.Success);
             Assert.NotEmpty(result.Problems);
@@ -283,21 +291,23 @@ public sealed class PlayOrchestrationTests
         }
     }
 
-    private static EditorPlayOptions Options() => new()
-    {
-        ServerProgram = "server.dll",
-        ClientProgram = "client.dll",
-        BuildPrograms = false,
-        AllocatePort = () => 7777,
-        AllocateLoginPort = () => 7778,
-        ServerStartTimeout = TimeSpan.FromSeconds(5),
-        ClientSetupTimeout = TimeSpan.FromSeconds(5),
-    };
+    private static EditorPlayOptions Options() =>
+        new()
+        {
+            ServerProgram = "server.dll",
+            ClientProgram = "client.dll",
+            BuildPrograms = false,
+            AllocatePort = () => 7777,
+            AllocateLoginPort = () => 7778,
+            ServerStartTimeout = TimeSpan.FromSeconds(5),
+            ClientSetupTimeout = TimeSpan.FromSeconds(5),
+        };
 
     private static Task<EditorPlayOutcome> StartAsync(EditorPlayService service) =>
         service.StartAsync(
             new EditorPlayRequest("project", _ => Task.FromResult(true)),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
     private static string ArgumentAfter(PlayProcessSpec spec, string name)
     {
@@ -315,7 +325,7 @@ public sealed class PlayOrchestrationTests
 
     private static async Task WithStarterGameAsync(Func<string, Task> body)
     {
-        string project = StarterGameCopy.Create();
+        var project = StarterGameCopy.Create();
         try
         {
             await body(project);

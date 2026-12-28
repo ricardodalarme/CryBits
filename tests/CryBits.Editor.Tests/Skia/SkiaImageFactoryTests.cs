@@ -1,6 +1,6 @@
+using CryBits.Editor.Skia;
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.DrawLists;
-using CryBits.Editor.Skia;
 using SkiaSharp;
 
 namespace CryBits.Editor.Tests.Skia;
@@ -13,12 +13,12 @@ public sealed class SkiaImageFactoryTests
     {
         var source = new AssetImage(2, 1, AssetImageFormat.Rgba8888, [255, 0, 0, 255, 0, 0, 255, 255]);
         var factory = new SkiaImageFactory();
-        using ISkiaImageHandle image = factory.Create(source);
+        using var image = factory.Create(source);
 
         Assert.Equal(2, image.Width);
         Assert.Equal(1, image.Height);
 
-        using SKSurface surface = SKSurface.Create(new SKImageInfo(2, 1, SKColorType.Rgba8888, SKAlphaType.Premul))!;
+        using var surface = SKSurface.Create(new SKImageInfo(2, 1, SKColorType.Rgba8888, SKAlphaType.Premul))!;
         var canvas = new SkiaCanvas(surface.Canvas);
         canvas.DrawImage(image, new RectF(0, 0, 2, 1), null, Rgba.White, SpriteFlip.None);
 
@@ -31,13 +31,13 @@ public sealed class SkiaImageFactoryTests
     {
         var source = new AssetImage(2, 1, AssetImageFormat.Alpha8, [255, 128]);
         var factory = new SkiaImageFactory();
-        using ISkiaImageHandle image = factory.Create(source);
+        using var image = factory.Create(source);
 
-        using SKSurface surface = SKSurface.Create(new SKImageInfo(2, 1, SKColorType.Rgba8888, SKAlphaType.Premul))!;
+        using var surface = SKSurface.Create(new SKImageInfo(2, 1, SKColorType.Rgba8888, SKAlphaType.Premul))!;
         var canvas = new SkiaCanvas(surface.Canvas);
         canvas.DrawImage(image, new RectF(0, 0, 2, 1), null, Rgba.White, SpriteFlip.None);
 
-        SKColor opaque = surface.PeekPixels().GetPixelColor(0, 0);
+        var opaque = surface.PeekPixels().GetPixelColor(0, 0);
         Assert.Equal(255, opaque.Red);
         Assert.Equal(255, opaque.Alpha);
     }

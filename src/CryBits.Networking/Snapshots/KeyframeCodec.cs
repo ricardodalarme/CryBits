@@ -50,13 +50,13 @@ public static class KeyframeCodec
     {
         ArgumentNullException.ThrowIfNull(writer);
 
-        Span<byte> destination = writer.GetSpan(RequestSize);
-        if (!request.Zone.Value.TryWriteBytes(destination.Slice(0, 16)))
+        var destination = writer.GetSpan(RequestSize);
+        if (!request.Zone.Value.TryWriteBytes(destination[..16]))
         {
             throw new ArgumentException("The zone identity could not be encoded.", nameof(request));
         }
 
-        BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(16), request.LastSnapshotSequence);
+        BinaryPrimitives.WriteUInt32LittleEndian(destination[16..], request.LastSnapshotSequence);
         writer.Advance(RequestSize);
     }
 
@@ -72,8 +72,13 @@ public static class KeyframeCodec
                 default,
                 new SnapshotError(
                     SnapshotErrorCode.TruncatedPayload,
-                    "A keyframe request needs " + RequestSize.ToString(CultureInfo.InvariantCulture)
-                        + " byte(s) but the payload carries " + payload.Length.ToString(CultureInfo.InvariantCulture) + "."));
+                    "A keyframe request needs "
+                        + RequestSize.ToString(CultureInfo.InvariantCulture)
+                        + " byte(s) but the payload carries "
+                        + payload.Length.ToString(CultureInfo.InvariantCulture)
+                        + "."
+                )
+            );
         }
 
         if (payload.Length > RequestSize)
@@ -83,13 +88,18 @@ public static class KeyframeCodec
                 default,
                 new SnapshotError(
                     SnapshotErrorCode.TrailingBytes,
-                    "The keyframe request ends after " + RequestSize.ToString(CultureInfo.InvariantCulture)
-                        + " byte(s) but the payload carries " + payload.Length.ToString(CultureInfo.InvariantCulture) + "."));
+                    "The keyframe request ends after "
+                        + RequestSize.ToString(CultureInfo.InvariantCulture)
+                        + " byte(s) but the payload carries "
+                        + payload.Length.ToString(CultureInfo.InvariantCulture)
+                        + "."
+                )
+            );
         }
 
-        ReadOnlySpan<byte> span = payload.IsSingleSegment ? payload.FirstSpan : payload.ToArray();
-        var zone = new ZoneId(new Guid(span.Slice(0, 16)));
-        uint last = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(16));
+        var span = payload.IsSingleSegment ? payload.FirstSpan : payload.ToArray();
+        var zone = new ZoneId(new Guid(span[..16]));
+        var last = BinaryPrimitives.ReadUInt32LittleEndian(span[16..]);
         return new KeyframeRequestReadResult(true, new KeyframeRequestData(zone, last), null);
     }
 
@@ -104,21 +114,23 @@ public static class KeyframeCodec
         if (response.Payload.Length > MaxKeyframeBytes)
         {
             throw new ArgumentException(
-                "The keyframe payload exceeds the " + MaxKeyframeBytes.ToString(CultureInfo.InvariantCulture)
+                "The keyframe payload exceeds the "
+                    + MaxKeyframeBytes.ToString(CultureInfo.InvariantCulture)
                     + "-byte limit.",
-                nameof(response));
+                nameof(response)
+            );
         }
 
-        int total = ResponseHeaderSize + response.Payload.Length;
-        Span<byte> destination = writer.GetSpan(total);
-        if (!response.Zone.Value.TryWriteBytes(destination.Slice(0, 16)))
+        var total = ResponseHeaderSize + response.Payload.Length;
+        var destination = writer.GetSpan(total);
+        if (!response.Zone.Value.TryWriteBytes(destination[..16]))
         {
             throw new ArgumentException("The zone identity could not be encoded.", nameof(response));
         }
 
-        BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(16), response.SnapshotSequence);
-        BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(20), (uint)response.Payload.Length);
-        response.Payload.Span.CopyTo(destination.Slice(ResponseHeaderSize));
+        BinaryPrimitives.WriteUInt32LittleEndian(destination[16..], response.SnapshotSequence);
+        BinaryPrimitives.WriteUInt32LittleEndian(destination[20..], (uint)response.Payload.Length);
+        response.Payload.Span.CopyTo(destination[ResponseHeaderSize..]);
         writer.Advance(total);
     }
 
@@ -139,8 +151,13 @@ public static class KeyframeCodec
                 default,
                 new SnapshotError(
                     SnapshotErrorCode.TruncatedPayload,
-                    "A keyframe response needs " + ResponseHeaderSize.ToString(CultureInfo.InvariantCulture)
-                        + " byte(s) but the payload carries " + payload.Length.ToString(CultureInfo.InvariantCulture) + "."));
+                    "A keyframe response needs "
+                        + ResponseHeaderSize.ToString(CultureInfo.InvariantCulture)
+                        + " byte(s) but the payload carries "
+                        + payload.Length.ToString(CultureInfo.InvariantCulture)
+                        + "."
+                )
+            );
         }
 
         if (payload.Length > ResponseHeaderSize + MaxKeyframeBytes)
@@ -150,17 +167,21 @@ public static class KeyframeCodec
                 default,
                 new SnapshotError(
                     SnapshotErrorCode.OversizeKeyframe,
-                    "The keyframe response carries " + payload.Length.ToString(CultureInfo.InvariantCulture)
-                        + " byte(s), exceeding the " + (ResponseHeaderSize + MaxKeyframeBytes).ToString(CultureInfo.InvariantCulture)
-                        + "-byte encoded limit."));
+                    "The keyframe response carries "
+                        + payload.Length.ToString(CultureInfo.InvariantCulture)
+                        + " byte(s), exceeding the "
+                        + (ResponseHeaderSize + MaxKeyframeBytes).ToString(CultureInfo.InvariantCulture)
+                        + "-byte encoded limit."
+                )
+            );
         }
 
         Span<byte> header = stackalloc byte[ResponseHeaderSize];
         payload.Slice(0, ResponseHeaderSize).CopyTo(header);
-        var zone = new ZoneId(new Guid(header.Slice(0, 16)));
-        uint sequence = BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(16));
-        uint length = BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(20));
-        long actual = payload.Length - ResponseHeaderSize;
+        var zone = new ZoneId(new Guid(header[..16]));
+        var sequence = BinaryPrimitives.ReadUInt32LittleEndian(header[16..]);
+        var length = BinaryPrimitives.ReadUInt32LittleEndian(header[20..]);
+        var actual = payload.Length - ResponseHeaderSize;
 
         if (length > MaxKeyframeBytes)
         {
@@ -169,31 +190,35 @@ public static class KeyframeCodec
                 default,
                 new SnapshotError(
                     SnapshotErrorCode.OversizeKeyframe,
-                    "The keyframe declares " + length.ToString(CultureInfo.InvariantCulture)
-                        + " byte(s), exceeding the " + MaxKeyframeBytes.ToString(CultureInfo.InvariantCulture)
-                        + "-byte limit."));
+                    "The keyframe declares "
+                        + length.ToString(CultureInfo.InvariantCulture)
+                        + " byte(s), exceeding the "
+                        + MaxKeyframeBytes.ToString(CultureInfo.InvariantCulture)
+                        + "-byte limit."
+                )
+            );
         }
 
         if (length != actual)
         {
-            SnapshotErrorCode code = length < actual
-                ? SnapshotErrorCode.TrailingBytes
-                : SnapshotErrorCode.TruncatedPayload;
+            var code = length < actual ? SnapshotErrorCode.TrailingBytes : SnapshotErrorCode.TruncatedPayload;
             return new KeyframeResponseReadResult(
                 false,
                 default,
                 new SnapshotError(
                     code,
-                    "The keyframe declares " + length.ToString(CultureInfo.InvariantCulture)
-                        + " payload byte(s) but carries " + actual.ToString(CultureInfo.InvariantCulture) + "."));
+                    "The keyframe declares "
+                        + length.ToString(CultureInfo.InvariantCulture)
+                        + " payload byte(s) but carries "
+                        + actual.ToString(CultureInfo.InvariantCulture)
+                        + "."
+                )
+            );
         }
 
-        ReadOnlySequence<byte> body = payload.Slice(ResponseHeaderSize);
-        byte[] bytes = body.IsSingleSegment ? body.FirstSpan.ToArray() : body.ToArray();
-        return new KeyframeResponseReadResult(
-            true,
-            new KeyframeResponseData(zone, sequence, bytes),
-            null);
+        var body = payload.Slice(ResponseHeaderSize);
+        var bytes = body.IsSingleSegment ? body.FirstSpan.ToArray() : body.ToArray();
+        return new KeyframeResponseReadResult(true, new KeyframeResponseData(zone, sequence, bytes), null);
     }
 
     /// <summary>Returns the channel a keyframe request is routed on.</summary>

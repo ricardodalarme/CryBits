@@ -1,27 +1,27 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Effects;
-using CryBits.Gameplay.Shared.Chat;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Death;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Server.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Effects;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Tests.Systems.Inventory;
-using CryBits.Testing.Fakes;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Effects;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Requests;
+using CryBits.Simulation.Scheduling;
+using CryBits.Testing.Fakes;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Effects;
 
@@ -45,7 +45,7 @@ public sealed class EffectSystemTests
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(0, zone.World.Read<VitalPools>(npc).Hp);
-        Assert.Equal(1, zone.World.Read<CryBits.Gameplay.Shared.Combat.AttackState>(npc).LastHitTick);
+        Assert.Equal(1, zone.World.Read<AttackState>(npc).LastHitTick);
         var damage = Assert.Single(zone.Events<DamageDealtEvent>().ToArray());
         Assert.Equal(player, damage.Attacker);
         Assert.Equal(npc, damage.Victim);
@@ -187,7 +187,9 @@ public sealed class EffectSystemTests
         var zone = InventoryTestKit.NewZone(content);
         var player = zone.AddPlayer(PlayerKey, new TilePosition(1, 1));
 
-        zone.AddCommand(new EffectRequest(player, player, new WarpEffect(CoreSystemTestKit.WarpMap, new TilePosition(3, 4))));
+        zone.AddCommand(
+            new EffectRequest(player, player, new WarpEffect(CoreSystemTestKit.WarpMap, new TilePosition(3, 4)))
+        );
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var position = zone.World.Read<Position>(player);
@@ -211,20 +213,27 @@ public sealed class EffectSystemTests
         var content = InventoryTestKit.NewContent(includeWarpMap: true);
         var items = content.Definitions.Items;
         Assert.True(items.TryGet(InventoryTestKit.Elixir, out var elixir));
-        content = content.WithDefinitions(new DefinitionSet(
-            content.Definitions.Classes,
-            new DefinitionCatalog<ItemDefinition>(
-            [
-                elixir with { PotionExperience = 0, Effects = [new ApplyStatusEffect("burning", 10)] },
-            ]),
-            content.Definitions.Npcs,
-            content.Definitions.Shops,
-            content.Definitions.Tilesets));
+        content = content.WithDefinitions(
+            new DefinitionSet(
+                content.Definitions.Classes,
+                new DefinitionCatalog<ItemDefinition>([
+                    elixir with
+                    {
+                        PotionExperience = 0,
+                        Effects = [new ApplyStatusEffect("burning", 10)],
+                    },
+                ]),
+                content.Definitions.Npcs,
+                content.Definitions.Shops,
+                content.Definitions.Tilesets
+            )
+        );
         var zone = InventoryTestKit.NewZone(content);
         var player = zone.AddPlayer(
             PlayerKey,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2))
+        );
 
         zone.AddCommand(new PlayerCommand<UseItem>(player, 7, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -238,20 +247,19 @@ public sealed class EffectSystemTests
     [Fact]
     public void Item_effects_that_move_items_apply_together_or_not_at_all()
     {
-        var content = WithElixir(elixir => elixir with
-        {
-            PotionExperience = 0,
-            Effects =
-            [
-                new GiveItemEffect(InventoryTestKit.Gold, 10),
-                new TakeItemEffect(InventoryTestKit.Rock, 1),
-            ],
-        });
+        var content = WithElixir(elixir =>
+            elixir with
+            {
+                PotionExperience = 0,
+                Effects = [new GiveItemEffect(InventoryTestKit.Gold, 10), new TakeItemEffect(InventoryTestKit.Rock, 1)],
+            }
+        );
         var zone = InventoryTestKit.NewZone(content);
         var player = zone.AddPlayer(
             PlayerKey,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2))
+        );
 
         zone.AddCommand(new PlayerCommand<UseItem>(player, 7, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -264,11 +272,13 @@ public sealed class EffectSystemTests
     [Fact]
     public void A_given_back_item_keeps_its_slot_when_something_else_arrives_the_same_tick()
     {
-        var content = WithElixir(elixir => elixir with
-        {
-            PotionExperience = 0,
-            Effects = [new ApplyStatusEffect("burning", 10)],
-        });
+        var content = WithElixir(elixir =>
+            elixir with
+            {
+                PotionExperience = 0,
+                Effects = [new ApplyStatusEffect("burning", 10)],
+            }
+        );
         var trades = new TradeRegistry(TradeRules.Default, CoreSystemTestKit.Zone, new InMemoryTradeJournal(), 1);
         var zone = InventoryTestKit.NewZone(content, trades);
         var full = InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1));
@@ -282,10 +292,13 @@ public sealed class EffectSystemTests
             PlayerKey,
             new TilePosition(1, 1),
             inventory: full,
-            session: new ShopSession(InventoryTestKit.Market, Open: true));
+            session: new ShopSession(InventoryTestKit.Market, Open: true)
+        );
 
         zone.AddCommand(new PlayerCommand<UseItem>(player, 7, new UseItem(0)));
-        zone.AddCommand(new PlayerCommand<BuyItem>(player, 8, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1)));
+        zone.AddCommand(
+            new PlayerCommand<BuyItem>(player, 8, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1))
+        );
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(full, zone.World.Read<InventoryState>(player));
@@ -298,12 +311,15 @@ public sealed class EffectSystemTests
         Assert.True(content.Definitions.Items.TryGet(InventoryTestKit.Rock, out var rock));
         Assert.True(content.Definitions.Items.TryGet(InventoryTestKit.Gold, out var gold));
         Assert.True(content.Definitions.Items.TryGet(InventoryTestKit.Sword, out var sword));
-        return content.WithDefinitions(new DefinitionSet(
-            content.Definitions.Classes,
-            new DefinitionCatalog<ItemDefinition>([change(elixir), rock, gold, sword]),
-            content.Definitions.Npcs,
-            content.Definitions.Shops,
-            content.Definitions.Tilesets));
+        return content.WithDefinitions(
+            new DefinitionSet(
+                content.Definitions.Classes,
+                new DefinitionCatalog<ItemDefinition>([change(elixir), rock, gold, sword]),
+                content.Definitions.Npcs,
+                content.Definitions.Shops,
+                content.Definitions.Tilesets
+            )
+        );
     }
 
     /// <summary>A refused use keeps the item and tells only the player why, in words.</summary>
@@ -312,20 +328,21 @@ public sealed class EffectSystemTests
     {
         var content = InventoryTestKit.NewContent();
         Assert.True(content.Definitions.Items.TryGet(InventoryTestKit.Elixir, out var elixir));
-        content = content.WithDefinitions(new DefinitionSet(
-            content.Definitions.Classes,
-            new DefinitionCatalog<ItemDefinition>(
-            [
-                elixir with { UseConditions = [new LevelCondition(50)] },
-            ]),
-            content.Definitions.Npcs,
-            content.Definitions.Shops,
-            content.Definitions.Tilesets));
+        content = content.WithDefinitions(
+            new DefinitionSet(
+                content.Definitions.Classes,
+                new DefinitionCatalog<ItemDefinition>([elixir with { UseConditions = [new LevelCondition(50)] }]),
+                content.Definitions.Npcs,
+                content.Definitions.Shops,
+                content.Definitions.Tilesets
+            )
+        );
         var zone = InventoryTestKit.NewZone(content);
         var player = zone.AddPlayer(
             PlayerKey,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<UseItem>(player, 7, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -358,8 +375,12 @@ public sealed class EffectSystemTests
         var baseContent = InventoryTestKit.NewContent(includeWarpMap: true);
         var maps = baseContent.Maps.Items;
         var moved = new MapContent(
-            maps[1].Definition with { Zone = new ZoneId(Guid.Parse("99999999-0000-4000-8000-000000000009")) },
-            maps[1].Chunks);
+            maps[1].Definition with
+            {
+                Zone = new ZoneId(Guid.Parse("99999999-0000-4000-8000-000000000009")),
+            },
+            maps[1].Chunks
+        );
         var content = new ContentSnapshot(
             baseContent.Revision,
             baseContent.SchemaVersion,
@@ -367,15 +388,15 @@ public sealed class EffectSystemTests
             new MapCatalog([maps[0], moved]),
             baseContent.Assets,
             baseContent.Rules,
-            baseContent.Localization);
+            baseContent.Localization
+        );
         var zone = InventoryTestKit.NewZone(content);
         var player = zone.AddPlayer(PlayerKey, new TilePosition(1, 1));
         var before = zone.World.Read<Position>(player);
 
-        zone.AddCommand(new EffectRequest(
-            player,
-            player,
-            new WarpEffect(CoreSystemTestKit.WarpMap, new TilePosition(3, 4))));
+        zone.AddCommand(
+            new EffectRequest(player, player, new WarpEffect(CoreSystemTestKit.WarpMap, new TilePosition(3, 4)))
+        );
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(before, zone.World.Read<Position>(player));
@@ -387,10 +408,8 @@ public sealed class EffectSystemTests
     [Fact]
     public void Oversized_effect_discriminator_is_guarded_before_the_handler()
     {
-        var handlers = EffectHandlerRegistry.BuiltIn.Register<OversizedEffect>(new OversizedEffectHandler());
-        var zone = InventoryTestKit.NewZone(
-            InventoryTestKit.NewContent(),
-            handlers: handlers);
+        var handlers = EffectHandlerRegistry.BuiltIn.Register(new OversizedEffectHandler());
+        var zone = InventoryTestKit.NewZone(InventoryTestKit.NewContent(), handlers: handlers);
         var player = zone.AddPlayer(PlayerKey, new TilePosition(1, 1), hp: 50);
 
         zone.AddCommand(new EffectRequest(player, player, new OversizedEffect()));
@@ -441,12 +460,13 @@ public sealed class EffectSystemTests
     [Fact]
     public void Chain_depth_limit_stops_a_self_enqueuing_effect()
     {
-        var handlers = EffectHandlerRegistry.BuiltIn.Register<LoopEffect>(new LoopEffectHandler());
+        var handlers = EffectHandlerRegistry.BuiltIn.Register(new LoopEffectHandler());
         var zone = InventoryTestKit.NewZone(
             InventoryTestKit.NewContent(),
             handlers: handlers,
             maxChainDepth: 3,
-            maxApplicationsPerTick: 64);
+            maxApplicationsPerTick: 64
+        );
         var player = zone.AddPlayer(PlayerKey, new TilePosition(1, 1));
 
         zone.AddCommand(new EffectRequest(player, player, new LoopEffect()));
@@ -454,7 +474,7 @@ public sealed class EffectSystemTests
 
         var applied = zone.Events<EffectAppliedEvent>().ToArray();
         Assert.Equal(4, applied.Length);
-        Assert.Equal([0, 1, 2, 3], applied.Select(static fact => fact.Depth).ToArray());
+        Assert.Equal([0, 1, 2, 3], [.. applied.Select(static fact => fact.Depth)]);
         Assert.All(applied, static fact => Assert.Equal("test.loop", fact.Type.ToString()));
         Assert.All(applied, fact => Assert.Equal(player, fact.Target));
     }
@@ -463,12 +483,13 @@ public sealed class EffectSystemTests
     [Fact]
     public void Application_limit_bounds_a_branching_chain()
     {
-        var handlers = EffectHandlerRegistry.BuiltIn.Register<BranchEffect>(new BranchEffectHandler());
+        var handlers = EffectHandlerRegistry.BuiltIn.Register(new BranchEffectHandler());
         var zone = InventoryTestKit.NewZone(
             InventoryTestKit.NewContent(),
             handlers: handlers,
             maxChainDepth: 20,
-            maxApplicationsPerTick: 5);
+            maxApplicationsPerTick: 5
+        );
         var player = zone.AddPlayer(PlayerKey, new TilePosition(1, 1));
 
         zone.AddCommand(new EffectRequest(player, player, new BranchEffect(2)));
@@ -476,7 +497,7 @@ public sealed class EffectSystemTests
 
         var applied = zone.Events<EffectAppliedEvent>().ToArray();
         Assert.Equal(5, applied.Length);
-        Assert.Equal([0, 1, 1, 2, 2], applied.Select(static fact => fact.Depth).ToArray());
+        Assert.Equal([0, 1, 1, 2, 2], [.. applied.Select(static fact => fact.Depth)]);
     }
 
     /// <summary>An effect with no registered handler is ignored without mutating state.</summary>

@@ -1,17 +1,19 @@
-using CryBits.Gameplay.Shared.Quests;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Quests;
 
 namespace CryBits.Gameplay.Shared.Tests.Quests;
 
 /// <summary>Verifies the bounds, objective mapping, equality, and hashing of the quest log component.</summary>
 public sealed class QuestLogTests
 {
-    private static readonly ContentId<QuestDefinition> FirstQuest =
-        new(Guid.Parse("a1000000-0000-4000-8000-000000000001"));
+    private static readonly ContentId<QuestDefinition> FirstQuest = new(
+        Guid.Parse("a1000000-0000-4000-8000-000000000001")
+    );
 
-    private static readonly ContentId<QuestDefinition> SecondQuest =
-        new(Guid.Parse("a1000000-0000-4000-8000-000000000002"));
+    private static readonly ContentId<QuestDefinition> SecondQuest = new(
+        Guid.Parse("a1000000-0000-4000-8000-000000000002")
+    );
 
     /// <summary>The indexer and With reject a slot outside the log.</summary>
     [Fact]
@@ -56,16 +58,15 @@ public sealed class QuestLogTests
         var same = default(QuestLog).With(0, new QuestEntry(FirstQuest, 1, 0, 0, 0, Done: false));
         var lastSlot = default(QuestLog).With(
             QuestLog.Capacity - 1,
-            new QuestEntry(SecondQuest, 0, 0, 0, 2, Done: true));
+            new QuestEntry(SecondQuest, 0, 0, 0, 2, Done: true)
+        );
 
         Assert.True(first == same);
         Assert.Equal(first.GetHashCode(), same.GetHashCode());
         Assert.False(first == lastSlot);
         Assert.NotEqual(first.GetHashCode(), lastSlot.GetHashCode());
 
-        var laterChanged = lastSlot.With(
-            QuestLog.Capacity - 1,
-            lastSlot[QuestLog.Capacity - 1] with { Kills3 = 3 });
+        var laterChanged = lastSlot.With(QuestLog.Capacity - 1, lastSlot[QuestLog.Capacity - 1] with { Kills3 = 3 });
         Assert.NotEqual(lastSlot, laterChanged);
         Assert.NotEqual(lastSlot.GetHashCode(), laterChanged.GetHashCode());
     }

@@ -1,6 +1,6 @@
+using System.Globalization;
 using CryBits.Core.Results;
 using CryBits.Server.Zones;
-using System.Globalization;
 
 namespace CryBits.Server.Admin;
 
@@ -27,8 +27,7 @@ internal sealed class ReloadContentCommand : AdminCommandHandler
     {
         if (_content is null || _reloadSource is null)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.ReloadUnavailableError("Content reload is not configured."));
+            return Result<AdminResult>.Fail(AdminErrors.ReloadUnavailableError("Content reload is not configured."));
         }
 
         var previous = _content.ContentRevision;
@@ -38,7 +37,8 @@ internal sealed class ReloadContentCommand : AdminCommandHandler
             return Result<AdminResult>.Fail(
                 loaded.Error.Code == AdminErrors.ReloadUnavailable
                     ? loaded.Error
-                    : AdminErrors.ReloadFailedError(loaded.Error.Message));
+                    : AdminErrors.ReloadFailedError(loaded.Error.Message)
+            );
         }
 
         _content.Change(loaded.Value);
@@ -53,6 +53,8 @@ internal sealed class ReloadContentCommand : AdminCommandHandler
         return Result<AdminResult>.Ok(
             new AdminResult(
                 $"Reloaded content revision '{current.Value:D}'; it goes live at the next tick boundary and players join again.",
-                values));
+                values
+            )
+        );
     }
 }

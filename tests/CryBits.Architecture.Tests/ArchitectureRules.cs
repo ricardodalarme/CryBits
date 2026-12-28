@@ -13,30 +13,83 @@ public sealed class ArchitectureRules
 {
     // The CryBits projects each project may use, checked against both its project file and its compiled
     // assembly, so a type that arrives through another project's reference counts too.
-    private static readonly IReadOnlyDictionary<string, string[]> AllowedReferences =
-        new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["CryBits.Core"] = [],
-            ["CryBits.Content"] = ["CryBits.Core"],
-            ["CryBits.Content.Pipeline"] = ["CryBits.Core", "CryBits.Content"],
-            ["CryBits.Contracts"] = ["CryBits.Core", "CryBits.Content", "CryBits.CodeGen"],
-            ["CryBits.CodeGen"] = [],
-            ["CryBits.Networking"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.CodeGen"],
-            ["CryBits.Simulation"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts"],
-            ["CryBits.Gameplay.Shared"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.CodeGen"],
-            ["CryBits.Gameplay.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Gameplay.Shared", "CryBits.Simulation"],
-            ["CryBits.Testing"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Simulation", "CryBits.Gameplay.Shared", "CryBits.Gameplay.Server"],
-            ["CryBits.Persistence"] = ["CryBits.Core", "CryBits.Content"],
-            ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Networking", "CryBits.Simulation", "CryBits.Gameplay.Shared", "CryBits.Gameplay.Server", "CryBits.Persistence"],
-            ["CryBits.Server.App"] = ["CryBits.Core", "CryBits.Server"],
-            // The one exception: Views/ReplicaEntity.cs reads built-in components until the replica reads
-            // declared components. RenderingUsesGameplayOnlyInReplicaEntity holds it to that file.
-            ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Gameplay.Shared"],
-            ["CryBits.Client"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Gameplay.Shared", "CryBits.Networking", "CryBits.Rendering"],
-            ["CryBits.Client.Desktop"] = ["CryBits.Client"],
-            ["CryBits.Editor"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Contracts", "CryBits.Gameplay.Shared", "CryBits.Rendering"],
-            ["CryBits.Cli"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Contracts", "CryBits.Rendering", "CryBits.Client", "CryBits.Persistence", "CryBits.Server", "CryBits.Networking", "CryBits.Gameplay.Shared", "CryBits.Gameplay.Server"],
-        };
+    private static readonly Dictionary<string, string[]> AllowedReferences = new(StringComparer.Ordinal)
+    {
+        ["CryBits.Core"] = [],
+        ["CryBits.Content"] = ["CryBits.Core"],
+        ["CryBits.Content.Pipeline"] = ["CryBits.Core", "CryBits.Content"],
+        ["CryBits.Contracts"] = ["CryBits.Core", "CryBits.Content", "CryBits.CodeGen"],
+        ["CryBits.CodeGen"] = [],
+        ["CryBits.Networking"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.CodeGen"],
+        ["CryBits.Simulation"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts"],
+        ["CryBits.Gameplay.Shared"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.CodeGen"],
+        ["CryBits.Gameplay.Server"] =
+        [
+            "CryBits.Core",
+            "CryBits.Content",
+            "CryBits.Contracts",
+            "CryBits.Gameplay.Shared",
+            "CryBits.Simulation",
+        ],
+        ["CryBits.Testing"] =
+        [
+            "CryBits.Core",
+            "CryBits.Content",
+            "CryBits.Contracts",
+            "CryBits.Simulation",
+            "CryBits.Gameplay.Shared",
+            "CryBits.Gameplay.Server",
+        ],
+        ["CryBits.Persistence"] = ["CryBits.Core", "CryBits.Content"],
+        ["CryBits.Server"] =
+        [
+            "CryBits.Core",
+            "CryBits.Content",
+            "CryBits.Contracts",
+            "CryBits.Networking",
+            "CryBits.Simulation",
+            "CryBits.Gameplay.Shared",
+            "CryBits.Gameplay.Server",
+            "CryBits.Persistence",
+        ],
+        ["CryBits.Server.App"] = ["CryBits.Core", "CryBits.Server"],
+        // The one exception: Views/ReplicaEntity.cs reads built-in components until the replica reads
+        // declared components. RenderingUsesGameplayOnlyInReplicaEntity holds it to that file.
+        ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Gameplay.Shared"],
+        ["CryBits.Client"] =
+        [
+            "CryBits.Core",
+            "CryBits.Content",
+            "CryBits.Contracts",
+            "CryBits.Gameplay.Shared",
+            "CryBits.Networking",
+            "CryBits.Rendering",
+        ],
+        ["CryBits.Client.Desktop"] = ["CryBits.Client"],
+        ["CryBits.Editor"] =
+        [
+            "CryBits.Core",
+            "CryBits.Content",
+            "CryBits.Content.Pipeline",
+            "CryBits.Contracts",
+            "CryBits.Gameplay.Shared",
+            "CryBits.Rendering",
+        ],
+        ["CryBits.Cli"] =
+        [
+            "CryBits.Core",
+            "CryBits.Content",
+            "CryBits.Content.Pipeline",
+            "CryBits.Contracts",
+            "CryBits.Rendering",
+            "CryBits.Client",
+            "CryBits.Persistence",
+            "CryBits.Server",
+            "CryBits.Networking",
+            "CryBits.Gameplay.Shared",
+            "CryBits.Gameplay.Server",
+        ],
+    };
 
     // Which projects may use each third-party stack, by the start of its assembly name.
     private static readonly (string Assembly, string[] Projects)[] Stacks =
@@ -64,7 +117,6 @@ public sealed class ArchitectureRules
         "Replication/InterestManager.cs",
         "Replication/PartyReplication.cs",
         "Replication/Replicator.cs",
-        "Replication/SnapshotProjection.cs",
         "Saving/CharacterEntry.cs",
         "Saving/CharacterSaves.cs",
         "Saving/ItemHistoryWriter.cs",
@@ -102,17 +154,23 @@ public sealed class ArchitectureRules
             foreach (var reference in CompiledReferences(root, project))
             {
                 // The CLI's assembly is named for the command a user types.
-                string referenceName = reference == "crybits" ? "CryBits.Cli" : reference;
-                if (referenceName.StartsWith("CryBits.", StringComparison.Ordinal)
-                    && !allowed.Contains(referenceName, StringComparer.Ordinal))
+                var referenceName = reference == "crybits" ? "CryBits.Cli" : reference;
+                if (
+                    referenceName.StartsWith("CryBits.", StringComparison.Ordinal)
+                    && !allowed.Contains(referenceName, StringComparer.Ordinal)
+                )
                 {
                     failures.Add($"{name}: uses {referenceName}, which the layer graph does not allow.");
                 }
 
-                failures.AddRange(Stacks
-                    .Where(stack => reference.StartsWith(stack.Assembly, StringComparison.Ordinal)
-                        && !stack.Projects.Contains(name, StringComparer.Ordinal))
-                    .Select(_ => $"{name}: must not use {reference}."));
+                failures.AddRange(
+                    Stacks
+                        .Where(stack =>
+                            reference.StartsWith(stack.Assembly, StringComparison.Ordinal)
+                            && !stack.Projects.Contains(name, StringComparer.Ordinal)
+                        )
+                        .Select(_ => $"{name}: must not use {reference}.")
+                );
             }
         }
 
@@ -151,31 +209,36 @@ public sealed class ArchitectureRules
     public void RenderingCore_DoesNotReferenceABackendStack()
     {
         var root = FindRepositoryRoot();
-        string project = Project(root, "CryBits.Rendering");
+        var project = Project(root, "CryBits.Rendering");
         var failures = new List<string>();
 
         foreach (var package in PackageReferences(project))
         {
-            if (package.StartsWith("MonoGame", StringComparison.OrdinalIgnoreCase)
+            if (
+                package.StartsWith("MonoGame", StringComparison.OrdinalIgnoreCase)
                 || package.StartsWith("SkiaSharp", StringComparison.OrdinalIgnoreCase)
-                || package.StartsWith("Avalonia", StringComparison.OrdinalIgnoreCase))
+                || package.StartsWith("Avalonia", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 failures.Add($"CryBits.Rendering: must not reference the backend package {package}.");
             }
         }
 
-        string directory = Path.GetDirectoryName(project)!;
-        string[] forbiddenTokens =
-        [
-            "using Microsoft.Xna",
-            "using SkiaSharp",
-            "using Avalonia",
-        ];
+        var directory = Path.GetDirectoryName(project)!;
+        string[] forbiddenTokens = ["using Microsoft.Xna", "using SkiaSharp", "using Avalonia"];
 
         foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
         {
-            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
-                file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            if (
+                file.Contains(
+                    $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
+                    StringComparison.Ordinal
+                )
+                || file.Contains(
+                    $"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
+                    StringComparison.Ordinal
+                )
+            )
             {
                 continue;
             }
@@ -212,9 +275,11 @@ public sealed class ArchitectureRules
                 failures.Add($"{name}: must not reference LiteNetLib.");
             }
 
-            failures.AddRange(SourceFiles(project)
-                .Where(file => File.ReadAllText(file).Contains("using LiteNetLib", StringComparison.Ordinal))
-                .Select(file => $"{Path.GetRelativePath(root, file)}: must not use LiteNetLib."));
+            failures.AddRange(
+                SourceFiles(project)
+                    .Where(file => File.ReadAllText(file).Contains("using LiteNetLib", StringComparison.Ordinal))
+                    .Select(file => $"{Path.GetRelativePath(root, file)}: must not use LiteNetLib.")
+            );
         }
 
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
@@ -226,23 +291,31 @@ public sealed class ArchitectureRules
         var root = FindRepositoryRoot();
         var declarations = new Dictionary<string, List<string>>(StringComparer.Ordinal);
 
-        foreach (string file in Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories))
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories))
         {
-            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            if (
+                file.Contains(
+                    $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
+                    StringComparison.Ordinal
+                )
+                || file.Contains(
+                    $"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
+                    StringComparison.Ordinal
+                )
+            )
             {
                 continue;
             }
 
-            foreach (string line in File.ReadLines(file))
+            foreach (var line in File.ReadLines(file))
             {
-                var match = System.Text.RegularExpressions.Regex.Match(line, @"^\s*public\s+enum\s+([A-Za-z0-9_]+)");
+                var match = Regex.Match(line, @"^\s*public\s+enum\s+([A-Za-z0-9_]+)");
                 if (!match.Success)
                 {
                     continue;
                 }
 
-                string name = match.Groups[1].Value;
+                var name = match.Groups[1].Value;
                 if (!declarations.TryGetValue(name, out var files))
                 {
                     files = [];
@@ -265,47 +338,47 @@ public sealed class ArchitectureRules
     public void ArchitectureReadme_ProjectGraph_MatchesProjectReferences()
     {
         var root = FindRepositoryRoot();
-        string readme = File.ReadAllText(Path.Combine(root, "docs", "architecture", "README.md"));
-        int heading = readme.IndexOf("## Projects", StringComparison.Ordinal);
+        var readme = File.ReadAllText(Path.Combine(root, "docs", "architecture", "README.md"));
+        var heading = readme.IndexOf("## Projects", StringComparison.Ordinal);
         Assert.True(heading >= 0, "docs/architecture/README.md has no Projects section.");
-        int fence = readme.IndexOf("```mermaid", heading, StringComparison.Ordinal);
+        var fence = readme.IndexOf("```mermaid", heading, StringComparison.Ordinal);
         Assert.True(fence >= 0, "The Projects section has no mermaid graph.");
-        int bodyStart = readme.IndexOf('\n', fence) + 1;
-        int end = readme.IndexOf("```", bodyStart, StringComparison.Ordinal);
-        string block = readme[bodyStart..end];
+        var bodyStart = readme.IndexOf('\n', fence) + 1;
+        var end = readme.IndexOf("```", bodyStart, StringComparison.Ordinal);
+        var block = readme[bodyStart..end];
 
         var nodes = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var match in System.Text.RegularExpressions.Regex.Matches(
-            block,
-            @"^\s*([A-Za-z0-9_]+)\[""([A-Za-z0-9_.]+)",
-            System.Text.RegularExpressions.RegexOptions.Multiline)
-            .Cast<System.Text.RegularExpressions.Match>())
+        foreach (
+            var match in Regex
+                .Matches(block, @"^\s*([A-Za-z0-9_]+)\[""([A-Za-z0-9_.]+)", RegexOptions.Multiline)
+                .Cast<Match>()
+        )
         {
             // Graph labels are the short project name; every product project is CryBits.<Label>.
             nodes[match.Groups[1].Value] = "CryBits." + match.Groups[2].Value;
         }
 
         var documented = new HashSet<(string From, string To)>();
-        foreach (var match in System.Text.RegularExpressions.Regex.Matches(
-            block,
-            @"^\s*([A-Za-z0-9_]+)\s*-->\s*([A-Za-z0-9_]+)\s*$",
-            System.Text.RegularExpressions.RegexOptions.Multiline)
-            .Cast<System.Text.RegularExpressions.Match>())
+        foreach (
+            var match in Regex
+                .Matches(block, @"^\s*([A-Za-z0-9_]+)\s*-->\s*([A-Za-z0-9_]+)\s*$", RegexOptions.Multiline)
+                .Cast<Match>()
+        )
         {
-            string from = nodes.TryGetValue(match.Groups[1].Value, out var fromName) ? fromName : match.Groups[1].Value;
-            string to = nodes.TryGetValue(match.Groups[2].Value, out var toName) ? toName : match.Groups[2].Value;
+            var from = nodes.TryGetValue(match.Groups[1].Value, out var fromName) ? fromName : match.Groups[1].Value;
+            var to = nodes.TryGetValue(match.Groups[2].Value, out var toName) ? toName : match.Groups[2].Value;
             documented.Add((from, to));
         }
 
-        string[] projects = TargetProjects(root);
+        var projects = TargetProjects(root);
         var names = projects.Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.Ordinal);
         var actual = new HashSet<(string From, string To)>();
-        foreach (string project in projects)
+        foreach (var project in projects)
         {
-            string from = Path.GetFileNameWithoutExtension(project);
-            foreach (string reference in ProjectReferences(project))
+            var from = Path.GetFileNameWithoutExtension(project);
+            foreach (var reference in ProjectReferences(project))
             {
-                string to = Path.GetFileNameWithoutExtension(reference);
+                var to = Path.GetFileNameWithoutExtension(reference);
                 if (names.Contains(to))
                 {
                     actual.Add((from, to));
@@ -313,11 +386,15 @@ public sealed class ArchitectureRules
             }
         }
 
-        string missing = string.Join(", ", actual.Except(documented).Order().Select(edge => $"{edge.From} -> {edge.To}"));
-        string unexpected = string.Join(", ", documented.Except(actual).Order().Select(edge => $"{edge.From} -> {edge.To}"));
+        var missing = string.Join(", ", actual.Except(documented).Order().Select(edge => $"{edge.From} -> {edge.To}"));
+        var unexpected = string.Join(
+            ", ",
+            documented.Except(actual).Order().Select(edge => $"{edge.From} -> {edge.To}")
+        );
         Assert.True(
             actual.SetEquals(documented),
-            $"The architecture graph does not match the csproj references. Missing: [{missing}]. Not referenced: [{unexpected}].");
+            $"The architecture graph does not match the csproj references. Missing: [{missing}]. Not referenced: [{unexpected}]."
+        );
     }
 
     [Fact]
@@ -331,7 +408,9 @@ public sealed class ArchitectureRules
             var text = File.ReadAllText(project);
             if (text.Contains("InternalsVisibleTo", StringComparison.Ordinal))
             {
-                failures.Add($"{Path.GetRelativePath(root, project)}: product assemblies must not use InternalsVisibleTo.");
+                failures.Add(
+                    $"{Path.GetRelativePath(root, project)}: product assemblies must not use InternalsVisibleTo."
+                );
             }
         }
 
@@ -343,7 +422,8 @@ public sealed class ArchitectureRules
     {
         var root = FindRepositoryRoot();
         var solution = XDocument.Load(Path.Combine(root, "CryBits.slnx"));
-        var solutionPaths = solution.Descendants("Project")
+        var solutionPaths = solution
+            .Descendants("Project")
             .Select(element => element.Attribute("Path")?.Value)
             .Where(path => path is not null)
             .Select(path => Path.GetFullPath(Path.Combine(root, path!)))
@@ -361,13 +441,37 @@ public sealed class ArchitectureRules
     public void Sample_module_parts_keep_the_shared_server_client_boundaries()
     {
         var root = FindRepositoryRoot();
-        string shared = Path.Combine(root, "samples", "StarterGame", "modules", "MiningModule", "Mining.Shared", "Mining.Shared.csproj");
-        string server = Path.Combine(root, "samples", "StarterGame", "modules", "MiningModule", "Mining.Server", "Mining.Server.csproj");
-        string client = Path.Combine(root, "samples", "StarterGame", "modules", "MiningModule", "Mining.Client", "Mining.Client.csproj");
+        var shared = Path.Combine(
+            root,
+            "samples",
+            "StarterGame",
+            "modules",
+            "MiningModule",
+            "Mining.Shared",
+            "Mining.Shared.csproj"
+        );
+        var server = Path.Combine(
+            root,
+            "samples",
+            "StarterGame",
+            "modules",
+            "MiningModule",
+            "Mining.Server",
+            "Mining.Server.csproj"
+        );
+        var client = Path.Combine(
+            root,
+            "samples",
+            "StarterGame",
+            "modules",
+            "MiningModule",
+            "Mining.Client",
+            "Mining.Client.csproj"
+        );
 
-        string[] sharedReferences = CompiledReferences(root, shared);
-        string[] serverReferences = CompiledReferences(root, server);
-        string[] clientReferences = CompiledReferences(root, client);
+        var sharedReferences = CompiledReferences(root, shared);
+        var serverReferences = CompiledReferences(root, server);
+        var clientReferences = CompiledReferences(root, client);
 
         Assert.DoesNotContain("CryBits.Simulation", sharedReferences);
         Assert.DoesNotContain("CryBits.Client", sharedReferences);
@@ -386,44 +490,53 @@ public sealed class ArchitectureRules
     [Fact]
     public void RenderingUsesGameplayOnlyInReplicaEntity()
     {
-        Assert.Equal(
-            ["Views/ReplicaEntity.cs"],
-            FilesNaming(FindRepositoryRoot(), "CryBits.Rendering", "Gameplay"));
+        Assert.Equal(["Views/ReplicaEntity.cs"], FilesNaming(FindRepositoryRoot(), "CryBits.Rendering", "Gameplay"));
     }
 
     // The server needs some gameplay: parties, trades and item custody. This list may only get shorter.
     [Fact]
     public void ServerFilesThatUseTheServerGameplay_AreTheKnownOnes()
     {
-        string[] found = FilesNaming(FindRepositoryRoot(), "CryBits.Server", "Gameplay.Server");
+        var found = FilesNaming(FindRepositoryRoot(), "CryBits.Server", "Gameplay.Server");
 
         Assert.True(
             !found.Except(ServerFilesUsingGameplay).Any(),
             "These Server files newly use Gameplay.Server. Reach it through a file that already does:"
-            + Environment.NewLine + string.Join(Environment.NewLine, found.Except(ServerFilesUsingGameplay)));
+                + Environment.NewLine
+                + string.Join(Environment.NewLine, found.Except(ServerFilesUsingGameplay))
+        );
         Assert.True(
             !ServerFilesUsingGameplay.Except(found).Any(),
             "These Server files no longer use Gameplay.Server. Delete them from the list:"
-            + Environment.NewLine + string.Join(Environment.NewLine, ServerFilesUsingGameplay.Except(found)));
+                + Environment.NewLine
+                + string.Join(Environment.NewLine, ServerFilesUsingGameplay.Except(found))
+        );
     }
 
     // The files of a project whose code, comments aside, names a namespace.
     private static string[] FilesNaming(string root, string project, string name)
     {
-        string directory = Path.Combine(root, "src", project);
-        return SourceFiles(Project(root, project))
-            .Where(file => Regex.IsMatch(Regex.Replace(File.ReadAllText(file), "//.*", string.Empty), $@"\b{Regex.Escape(name)}(?=[.;])"))
-            .Select(file => Path.GetRelativePath(directory, file).Replace('\\', '/'))
-            .Order(StringComparer.Ordinal)
-            .ToArray();
+        var directory = Path.Combine(root, "src", project);
+        return
+        [
+            .. SourceFiles(Project(root, project))
+                .Where(file =>
+                    Regex.IsMatch(
+                        Regex.Replace(File.ReadAllText(file), "//.*", string.Empty),
+                        $@"\b{Regex.Escape(name)}(?=[.;])"
+                    )
+                )
+                .Select(file => Path.GetRelativePath(directory, file).Replace('\\', '/'))
+                .Order(StringComparer.Ordinal),
+        ];
     }
 
     [Fact]
     public void Input_IsNeutral()
     {
         var root = FindRepositoryRoot();
-        string folder = Path.Combine(root, "src", "CryBits.Client", "Input");
-        string[] files = Directory.GetFiles(folder, "*.cs", SearchOption.AllDirectories);
+        var folder = Path.Combine(root, "src", "CryBits.Client", "Input");
+        var files = Directory.GetFiles(folder, "*.cs", SearchOption.AllDirectories);
         Assert.NotEmpty(files);
 
         // Input is neutral by ADR-041: no backend and nothing from the rest of the client or the simulation.
@@ -438,9 +551,11 @@ public sealed class ArchitectureRules
         ];
 
         var failures = files
-            .SelectMany(file => forbiddenTokens
-                .Where(token => File.ReadAllText(file).Contains(token, StringComparison.Ordinal))
-                .Select(token => $"{Path.GetRelativePath(root, file)}: forbidden token '{token}'."))
+            .SelectMany(file =>
+                forbiddenTokens
+                    .Where(token => File.ReadAllText(file).Contains(token, StringComparison.Ordinal))
+                    .Select(token => $"{Path.GetRelativePath(root, file)}: forbidden token '{token}'.")
+            )
             .ToList();
 
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
@@ -449,7 +564,7 @@ public sealed class ArchitectureRules
     [Fact]
     public void Client_HasNoSourceFileInItsRoot()
     {
-        string client = Path.Combine(FindRepositoryRoot(), "src", "CryBits.Client");
+        var client = Path.Combine(FindRepositoryRoot(), "src", "CryBits.Client");
 
         Assert.Empty(Directory.GetFiles(client, "*.cs", SearchOption.TopDirectoryOnly).Select(Path.GetFileName));
     }
@@ -460,24 +575,31 @@ public sealed class ArchitectureRules
     public void ClientWindows_DoNotUseEachOther()
     {
         var root = FindRepositoryRoot();
-        string screens = Path.Combine(root, "src", "CryBits.Client", "Screens");
+        var screens = Path.Combine(root, "src", "CryBits.Client", "Screens");
         var declaration = new Regex(@"\b(?:class|record struct|record|struct|enum|interface)\s+([A-Z]\w*)");
-        var windows = Directory.GetDirectories(screens)
+        var windows = Directory
+            .GetDirectories(screens)
             .Where(folder => Path.GetFileName(folder) != "Shared")
             .ToDictionary(
                 folder => Path.GetFileName(folder),
-                folder => Directory.GetFiles(folder, "*.cs", SearchOption.AllDirectories)
-                    .ToDictionary(file => file, file => Regex.Replace(File.ReadAllText(file), "//.*", string.Empty)));
+                folder =>
+                    Directory
+                        .GetFiles(folder, "*.cs", SearchOption.AllDirectories)
+                        .ToDictionary(file => file, file => Regex.Replace(File.ReadAllText(file), "//.*", string.Empty))
+            );
         Assert.NotEmpty(windows);
 
-        var failures =
-            (from window in windows
-             from other in windows
-             where other.Key != window.Key
-             from name in other.Value.Values.SelectMany(text => declaration.Matches(text)).Select(match => match.Groups[1].Value)
-             from file in window.Value
-             where Regex.IsMatch(file.Value, $@"(?<![.\w""])\b{name}\b(?!"")")
-             select $"{Path.GetRelativePath(root, file.Key)} uses {name} of the {other.Key} window.")
+        var failures = (
+            from window in windows
+            from other in windows
+            where other.Key != window.Key
+            from name in other
+                .Value.Values.SelectMany(text => declaration.Matches(text))
+                .Select(match => match.Groups[1].Value)
+            from file in window.Value
+            where Regex.IsMatch(file.Value, $@"(?<![.\w""])\b{name}\b(?!"")")
+            select $"{Path.GetRelativePath(root, file.Key)} uses {name} of the {other.Key} window."
+        )
             .Distinct()
             .ToList();
 
@@ -494,47 +616,64 @@ public sealed class ArchitectureRules
     {
         using var stream = File.OpenRead(CompiledPath(root, project));
         using var portable = new PEReader(stream);
-        MetadataReader metadata = portable.GetMetadataReader();
-        return metadata.AssemblyReferences
-            .Select(handle => metadata.GetString(metadata.GetAssemblyReference(handle).Name))
-            .ToArray();
+        var metadata = portable.GetMetadataReader();
+        return
+        [
+            .. metadata.AssemblyReferences.Select(handle =>
+                metadata.GetString(metadata.GetAssemblyReference(handle).Name)
+            ),
+        ];
     }
 
     internal static string CompiledPath(string root, string project)
     {
-        string name = Path.GetFileNameWithoutExtension(project);
-        string assembly = XDocument.Load(project).Descendants("AssemblyName").SingleOrDefault()?.Value ?? name;
+        var name = Path.GetFileNameWithoutExtension(project);
+        var assembly = XDocument.Load(project).Descendants("AssemblyName").SingleOrDefault()?.Value ?? name;
 
         // The tests run from artifacts/bin/<test project>/<configuration>/; every build output is a sibling.
         var output = new DirectoryInfo(AppContext.BaseDirectory);
-        string bin = Path.Combine(root, "artifacts", "bin", name, output.Name);
+        var bin = Path.Combine(root, "artifacts", "bin", name, output.Name);
         return File.Exists(Path.Combine(bin, assembly + ".dll"))
             ? Path.Combine(bin, assembly + ".dll")
-            : Directory.GetFiles(Path.Combine(root, "artifacts", "bin", name), assembly + ".dll", SearchOption.AllDirectories)
+            : Directory
+                .GetFiles(Path.Combine(root, "artifacts", "bin", name), assembly + ".dll", SearchOption.AllDirectories)
                 .First(file => file.Contains(output.Name, StringComparison.Ordinal));
     }
 
     private static string[] ProjectReferences(string project) =>
-        XDocument.Load(project).Descendants("ProjectReference")
-            .Select(element => element.Attribute("Include")?.Value)
-            .Where(value => value is not null)
-            .Select(value => Path.GetFileName(value!))
-            .ToArray();
+        [
+            .. XDocument
+                .Load(project)
+                .Descendants("ProjectReference")
+                .Select(element => element.Attribute("Include")?.Value)
+                .Where(value => value is not null)
+                .Select(value => Path.GetFileName(value!)),
+        ];
 
     private static string[] PackageReferences(string project) =>
-        XDocument.Load(project).Descendants("PackageReference")
+        XDocument
+            .Load(project)
+            .Descendants("PackageReference")
             .Select(element => element.Attribute("Include")?.Value)
             .Where(value => value is not null)
             .ToArray()!;
 
     private static IEnumerable<string> SourceFiles(string project)
     {
-        string directory = Path.GetDirectoryName(project)!;
+        var directory = Path.GetDirectoryName(project)!;
 
-        return Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories)
+        return Directory
+            .EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories)
             .Where(file =>
-                !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) &&
-                !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+                !file.Contains(
+                    $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
+                    StringComparison.Ordinal
+                )
+                && !file.Contains(
+                    $"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
+                    StringComparison.Ordinal
+                )
+            );
     }
 
     internal static string FindRepositoryRoot()

@@ -1,8 +1,9 @@
+using System.Collections.Immutable;
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore.Mapping;
+using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
 using Microsoft.EntityFrameworkCore;
-using System.Collections.Immutable;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Repositories;
 
@@ -39,7 +40,8 @@ public sealed class EfOutboxRepository : IOutboxRepository
     /// <inheritdoc />
     public async Task<Result<OutboxMessage>> EnqueueAsync(
         OutboxMessage message,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(message);
 
@@ -47,7 +49,9 @@ public sealed class EfOutboxRepository : IOutboxRepository
         {
             return Result<OutboxMessage>.Fail(
                 PersistenceErrors.InvalidStateError(
-                    $"Outbox message {message.Id} is already processed or dead-lettered and cannot be enqueued."));
+                    $"Outbox message {message.Id} is already processed or dead-lettered and cannot be enqueued."
+                )
+            );
         }
 
         var entity = RecordMapping.ToEntity(message);
@@ -72,37 +76,41 @@ public sealed class EfOutboxRepository : IOutboxRepository
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
             return Result<OutboxMessage>.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Enqueuing an outbox message"));
+                Infrastructure.StorageErrors.Map(exception, "Enqueuing an outbox message")
+            );
         }
     }
 
     /// <inheritdoc />
     public async Task<Result<ImmutableArray<OutboxMessage>>> DequeueBatchAsync(
         int maxCount,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (maxCount <= 0)
         {
             return Result<ImmutableArray<OutboxMessage>>.Fail(
-                PersistenceErrors.InvalidStateError("The outbox batch size must be positive."));
+                PersistenceErrors.InvalidStateError("The outbox batch size must be positive.")
+            );
         }
 
         try
         {
             var now = _timeProvider.GetUtcNow();
-            var entities = await _context.OutboxMessages
-                .AsNoTracking()
-                .Where(message => message.ProcessedAt == null
+            var entities = await _context
+                .OutboxMessages.AsNoTracking()
+                .Where(message =>
+                    message.ProcessedAt == null
                     && message.DeadLetteredAt == null
-                    && (message.NextAttemptAt == null || message.NextAttemptAt <= now))
+                    && (message.NextAttemptAt == null || message.NextAttemptAt <= now)
+                )
                 .OrderBy(message => message.OccurredAt)
                 .ThenBy(message => message.Id)
                 .Take(maxCount)
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
 
-            return Result<ImmutableArray<OutboxMessage>>.Ok(
-                [.. entities.Select(RecordMapping.ToRecord)]);
+            return Result<ImmutableArray<OutboxMessage>>.Ok([.. entities.Select(RecordMapping.ToRecord)]);
         }
         catch (OperationCanceledException)
         {
@@ -111,7 +119,8 @@ public sealed class EfOutboxRepository : IOutboxRepository
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
             return Result<ImmutableArray<OutboxMessage>>.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Dequeuing the outbox"));
+                Infrastructure.StorageErrors.Map(exception, "Dequeuing the outbox")
+            );
         }
     }
 
@@ -119,7 +128,8 @@ public sealed class EfOutboxRepository : IOutboxRepository
     public async Task<Result> MarkProcessedAsync(
         Guid messageId,
         DateTimeOffset processedAt,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -129,21 +139,20 @@ public sealed class EfOutboxRepository : IOutboxRepository
                 return Result.Fail(current.Error);
             }
 
-            var affected = await _context.OutboxMessages
-                .Where(message => message.Id == messageId
-                    && message.ProcessedAt == null
-                    && message.DeadLetteredAt == null)
+            var affected = await _context
+                .OutboxMessages.Where(message =>
+                    message.Id == messageId && message.ProcessedAt == null && message.DeadLetteredAt == null
+                )
                 .ExecuteUpdateAsync(
-                    setters => setters.SetProperty(
-                        message => message.ProcessedAt,
-                        processedAt.ToUniversalTime()),
-                    cancellationToken)
+                    setters => setters.SetProperty(message => message.ProcessedAt, processedAt.ToUniversalTime()),
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
 
             return affected == 0
                 ? Result.Fail(
-                    PersistenceErrors.ConflictError(
-                        $"Outbox message {messageId} was completed by another drain."))
+                    PersistenceErrors.ConflictError($"Outbox message {messageId} was completed by another drain.")
+                )
                 : Result.Ok();
         }
         catch (OperationCanceledException)
@@ -152,8 +161,7 @@ public sealed class EfOutboxRepository : IOutboxRepository
         }
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
-            return Result.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Marking an outbox message processed"));
+            return Result.Fail(Infrastructure.StorageErrors.Map(exception, "Marking an outbox message processed"));
         }
     }
 
@@ -163,7 +171,8 @@ public sealed class EfOutboxRepository : IOutboxRepository
         DateTimeOffset failedAt,
         string? lastError = null,
         DateTimeOffset? nextAttemptAt = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -179,7 +188,8 @@ public sealed class EfOutboxRepository : IOutboxRepository
                 failed = current.Value.RecordFailedAttempt(
                     failedAt.ToUniversalTime(),
                     nextAttemptAt?.ToUniversalTime(),
-                    lastError);
+                    lastError
+                );
             }
             catch (Exception exception) when (exception is InvalidOperationException or OverflowException)
             {
@@ -187,24 +197,28 @@ public sealed class EfOutboxRepository : IOutboxRepository
             }
 
             var expectedAttempts = current.Value.Attempts;
-            var affected = await _context.OutboxMessages
-                .Where(message => message.Id == messageId
+            var affected = await _context
+                .OutboxMessages.Where(message =>
+                    message.Id == messageId
                     && message.ProcessedAt == null
                     && message.DeadLetteredAt == null
-                    && message.Attempts == expectedAttempts)
+                    && message.Attempts == expectedAttempts
+                )
                 .ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(message => message.Attempts, failed.Attempts)
-                        .SetProperty(message => message.NextAttemptAt, failed.NextAttemptAt)
-                        .SetProperty(message => message.LastError, failed.LastError)
-                        .SetProperty(message => message.DeadLetteredAt, failed.DeadLetteredAt),
-                    cancellationToken)
+                    setters =>
+                        setters
+                            .SetProperty(message => message.Attempts, failed.Attempts)
+                            .SetProperty(message => message.NextAttemptAt, failed.NextAttemptAt)
+                            .SetProperty(message => message.LastError, failed.LastError)
+                            .SetProperty(message => message.DeadLetteredAt, failed.DeadLetteredAt),
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
 
             return affected == 0
                 ? Result.Fail(
-                    PersistenceErrors.ConflictError(
-                        $"Outbox message {messageId} was changed by another drain."))
+                    PersistenceErrors.ConflictError($"Outbox message {messageId} was changed by another drain.")
+                )
                 : Result.Ok();
         }
         catch (OperationCanceledException)
@@ -213,31 +227,31 @@ public sealed class EfOutboxRepository : IOutboxRepository
         }
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
-            return Result.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Recording a failed outbox attempt"));
+            return Result.Fail(Infrastructure.StorageErrors.Map(exception, "Recording a failed outbox attempt"));
         }
     }
 
-    private async Task<Result<OutboxMessage>> LoadAsync(
-        Guid messageId,
-        CancellationToken cancellationToken)
+    private async Task<Result<OutboxMessage>> LoadAsync(Guid messageId, CancellationToken cancellationToken)
     {
-        var entity = await _context.OutboxMessages
-            .AsNoTracking()
+        var entity = await _context
+            .OutboxMessages.AsNoTracking()
             .SingleOrDefaultAsync(message => message.Id == messageId, cancellationToken)
             .ConfigureAwait(false);
 
         if (entity is null)
         {
             return Result<OutboxMessage>.Fail(
-                PersistenceErrors.NotFoundError($"Outbox message {messageId} does not exist."));
+                PersistenceErrors.NotFoundError($"Outbox message {messageId} does not exist.")
+            );
         }
 
         var message = RecordMapping.ToRecord(entity);
         return message.IsProcessed || message.IsDeadLettered
             ? Result<OutboxMessage>.Fail(
                 PersistenceErrors.InvalidStateError(
-                    $"Outbox message {messageId} is already processed or dead-lettered."))
+                    $"Outbox message {messageId} is already processed or dead-lettered."
+                )
+            )
             : Result<OutboxMessage>.Ok(message);
     }
 }

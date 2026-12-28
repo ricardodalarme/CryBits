@@ -1,13 +1,11 @@
-using CryBits.Gameplay.Shared.Effects;
-using CryBits.Contracts.Common;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
-using CryBits.Gameplay.Server.Effects;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Tests.Systems.Inventory;
+using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Requests;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Effects;
 
@@ -59,10 +57,7 @@ public sealed class EffectOptionTests
         var user = zone.AddPlayer(1, new TilePosition(1, 1), hp: 10);
 
         zone.AddCommand(new EffectRequest(user, user, new HealEffect(5) { ChancePercent = 0 }));
-        zone.AddCommand(new EffectRequest(user, user, new HealEffect(7)
-        {
-            Conditions = [new LevelCondition(50)],
-        }));
+        zone.AddCommand(new EffectRequest(user, user, new HealEffect(7) { Conditions = [new LevelCondition(50)] }));
         zone.AddCommand(new EffectRequest(user, user, new HealEffect(3) { ChancePercent = 100 }));
         zone.RunPhase(SystemPhase.Simulation, 1);
 

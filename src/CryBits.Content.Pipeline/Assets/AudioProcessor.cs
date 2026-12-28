@@ -1,7 +1,6 @@
+using System.Buffers.Binary;
 using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Diagnostics;
-using CryBits.Core.Hashing;
-using System.Buffers.Binary;
 
 namespace CryBits.Content.Pipeline.Assets;
 
@@ -45,7 +44,8 @@ internal static class AudioProcessor
         string path,
         AudioRequest? audio,
         string source,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(source);
@@ -64,10 +64,10 @@ internal static class AudioProcessor
 
         diagnostics.Error(
             CompileDiagnosticCodes.UnsupportedAsset,
-            FormattableString.Invariant(
-                $"The audio extension '{extension}' is not supported; only .wav and .ogg are."),
+            FormattableString.Invariant($"The audio extension '{extension}' is not supported; only .wav and .ogg are."),
             source,
-            "Convert the file to WAV or OGG and update the manifest.");
+            "Convert the file to WAV or OGG and update the manifest."
+        );
         return null;
     }
 
@@ -75,7 +75,8 @@ internal static class AudioProcessor
         string path,
         AudioRequest? audio,
         string source,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         byte[] bytes;
         try
@@ -88,7 +89,8 @@ internal static class AudioProcessor
                 CompileDiagnosticCodes.MissingAssetFile,
                 "The audio file cannot be read.",
                 source,
-                "Check that the path is correct and the file is readable.");
+                "Check that the path is correct and the file is readable."
+            );
             return null;
         }
 
@@ -98,7 +100,8 @@ internal static class AudioProcessor
                 CompileDiagnosticCodes.AudioInvalid,
                 FormattableString.Invariant($"The WAV file is not usable: {error}"),
                 source,
-                "Re-export the file as 16-bit PCM mono or stereo WAV.");
+                "Re-export the file as 16-bit PCM mono or stereo WAV."
+            );
             return null;
         }
 
@@ -106,10 +109,10 @@ internal static class AudioProcessor
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.AudioInvalid,
-                FormattableString.Invariant(
-                    $"The WAV file has {wav.Channels} channels; mono or stereo is required."),
+                FormattableString.Invariant($"The WAV file has {wav.Channels} channels; mono or stereo is required."),
                 source,
-                "Downmix the file to mono or stereo and re-export it.");
+                "Downmix the file to mono or stereo and re-export it."
+            );
             return null;
         }
 
@@ -119,7 +122,8 @@ internal static class AudioProcessor
                 CompileDiagnosticCodes.AudioInvalid,
                 FormattableString.Invariant($"The WAV sample rate {wav.SampleRate} is not positive."),
                 source,
-                "Re-export the file at a positive sample rate.");
+                "Re-export the file at a positive sample rate."
+            );
             return null;
         }
 
@@ -130,7 +134,8 @@ internal static class AudioProcessor
                 CompileDiagnosticCodes.AudioInvalid,
                 "The WAV file contains no audio frames.",
                 source,
-                "Re-export the file with at least one PCM frame.");
+                "Re-export the file with at least one PCM frame."
+            );
             return null;
         }
 
@@ -142,9 +147,11 @@ internal static class AudioProcessor
                 CompileDiagnosticCodes.AudioInvalid,
                 "The WAV file cannot be resampled to at least one frame.",
                 source,
-                "Re-export the file at a supported sample rate with at least one PCM frame.");
+                "Re-export the file at a supported sample rate with at least one PCM frame."
+            );
             return null;
         }
+
         var data = new byte[samples.Length * sizeof(short)];
         for (var i = 0; i < samples.Length; i++)
         {
@@ -166,7 +173,8 @@ internal static class AudioProcessor
             frameCount,
             (long)frameCount * 1000 / CanonicalSampleRate,
             loopStart,
-            loopEnd);
+            loopEnd
+        );
 
         return new ProcessedAudio(output, metadata);
     }
@@ -175,7 +183,8 @@ internal static class AudioProcessor
         string path,
         AudioRequest? audio,
         string source,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         byte[] bytes;
         try
@@ -188,17 +197,19 @@ internal static class AudioProcessor
                 CompileDiagnosticCodes.MissingAssetFile,
                 "The audio file cannot be read.",
                 source,
-                "Check that the path is correct and the file is readable.");
+                "Check that the path is correct and the file is readable."
+            );
             return null;
         }
 
-        if (!TryReadVorbis(bytes, out int sampleRate, out int channels, out int frameCount))
+        if (!TryReadVorbis(bytes, out var sampleRate, out var channels, out var frameCount))
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.AudioInvalid,
                 "The file is not an Ogg Vorbis sound, mono or stereo, at 8,000 to 48,000 Hz.",
                 source,
-                "Export the file as Ogg Vorbis (not Opus) at 44,100 Hz, or convert it to WAV.");
+                "Export the file as Ogg Vorbis (not Opus) at 44,100 Hz, or convert it to WAV."
+            );
             return null;
         }
 
@@ -216,14 +227,20 @@ internal static class AudioProcessor
             frameCount,
             (long)frameCount * 1000 / sampleRate,
             loopStart,
-            loopEnd);
+            loopEnd
+        );
 
         return new ProcessedAudio(bytes, metadata);
     }
 
     // The first page holds the Vorbis identification packet; the position stored in the last page is the
     // length in frames.
-    private static bool TryReadVorbis(ReadOnlySpan<byte> bytes, out int sampleRate, out int channels, out int frameCount)
+    private static bool TryReadVorbis(
+        ReadOnlySpan<byte> bytes,
+        out int sampleRate,
+        out int channels,
+        out int frameCount
+    )
     {
         sampleRate = channels = frameCount = 0;
         if (bytes.Length < 27 || !bytes.StartsWith("OggS"u8))
@@ -231,21 +248,21 @@ internal static class AudioProcessor
             return false;
         }
 
-        int packet = 27 + bytes[26];
+        var packet = 27 + bytes[26];
         if (bytes.Length < packet + 16 || !bytes[packet..].StartsWith("\u0001vorbis"u8))
         {
             return false;
         }
 
         channels = bytes[packet + 11];
-        uint rate = BinaryPrimitives.ReadUInt32LittleEndian(bytes[(packet + 12)..]);
-        int last = bytes.LastIndexOf("OggS"u8);
+        var rate = BinaryPrimitives.ReadUInt32LittleEndian(bytes[(packet + 12)..]);
+        var last = bytes.LastIndexOf("OggS"u8);
         if (channels is < 1 or > 2 || rate is < 8_000 or > 48_000 || last + 14 > bytes.Length)
         {
             return false;
         }
 
-        long frames = BinaryPrimitives.ReadInt64LittleEndian(bytes[(last + 6)..]);
+        var frames = BinaryPrimitives.ReadInt64LittleEndian(bytes[(last + 6)..]);
         if (frames is <= 0 or > int.MaxValue)
         {
             return false;
@@ -261,16 +278,19 @@ internal static class AudioProcessor
         long loopEnd,
         int frameCount,
         string source,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         if (loopStart < 0 || loopEnd < loopStart || loopEnd > frameCount)
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.AudioInvalid,
                 FormattableString.Invariant(
-                    $"The loop range {loopStart}..{loopEnd} is outside the {frameCount}-frame payload."),
+                    $"The loop range {loopStart}..{loopEnd} is outside the {frameCount}-frame payload."
+                ),
                 source,
-                "Set 0 <= loopStart <= loopEnd <= frame count, or omit the loop fields.");
+                "Set 0 <= loopStart <= loopEnd <= frame count, or omit the loop fields."
+            );
             return false;
         }
 
@@ -291,7 +311,7 @@ internal static class AudioProcessor
             return [];
         }
 
-        var outputFrames = (int)(((long)frameCount * CanonicalSampleRate) / sampleRate);
+        var outputFrames = (int)((long)frameCount * CanonicalSampleRate / sampleRate);
         if (outputFrames <= 0)
         {
             outputFrames = 1;
@@ -327,9 +347,7 @@ internal static class AudioProcessor
         wav = default;
         error = null;
 
-        if (bytes.Length < 12
-            || !bytes[..4].SequenceEqual("RIFF"u8)
-            || !bytes[8..12].SequenceEqual("WAVE"u8))
+        if (bytes.Length < 12 || !bytes[..4].SequenceEqual("RIFF"u8) || !bytes[8..12].SequenceEqual("WAVE"u8))
         {
             error = "the RIFF/WAVE header is missing.";
             return false;
@@ -349,7 +367,7 @@ internal static class AudioProcessor
             var id = bytes.Slice(offset, 4);
             var size = BinaryPrimitives.ReadUInt32LittleEndian(bytes[(offset + 4)..]);
             var body = offset + 8;
-            if (size > int.MaxValue || (long)body + size > bytes.Length)
+            if (size > int.MaxValue || body + size > bytes.Length)
             {
                 error = "a RIFF chunk overruns the file.";
                 return false;
@@ -402,7 +420,8 @@ internal static class AudioProcessor
         if (format == 3 && bitsPerSample != 32)
         {
             error = FormattableString.Invariant(
-                $"the IEEE float format requires a 32-bit sample, not {bitsPerSample} bits.");
+                $"the IEEE float format requires a 32-bit sample, not {bitsPerSample} bits."
+            );
             return false;
         }
 
@@ -424,9 +443,10 @@ internal static class AudioProcessor
         for (var i = 0; i < sampleCount; i++)
         {
             var sample = data.Slice(i * bytesPerSample, bytesPerSample);
-            samples[i] = format == 3
-                ? FloatToPcm16(BinaryPrimitives.ReadSingleLittleEndian(sample))
-                : PcmToPcm16(sample, bitsPerSample);
+            samples[i] =
+                format == 3
+                    ? FloatToPcm16(BinaryPrimitives.ReadSingleLittleEndian(sample))
+                    : PcmToPcm16(sample, bitsPerSample);
         }
 
         wav = new ParsedWav(channels, sampleRate, bitsPerSample, samples);
@@ -486,9 +506,5 @@ internal static class AudioProcessor
     /// <param name="SampleRate">The source sample rate.</param>
     /// <param name="BitsPerSample">The source bit depth.</param>
     /// <param name="Interleaved">The interleaved 16-bit samples.</param>
-    internal readonly record struct ParsedWav(
-        int Channels,
-        int SampleRate,
-        int BitsPerSample,
-        short[] Interleaved);
+    internal readonly record struct ParsedWav(int Channels, int SampleRate, int BitsPerSample, short[] Interleaved);
 }

@@ -1,17 +1,17 @@
+using System.Runtime.CompilerServices;
+using CryBits.Core.Ids;
+using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Death;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Trade;
-using CryBits.Core.Ids;
-using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
-using System.Runtime.CompilerServices;
 
 namespace CryBits.Simulation.Tests.Buffers;
 
@@ -63,7 +63,8 @@ public sealed class TickEventAccumulatorTests
         var graph = SystemGraph.Build(
             world.Components,
             [new SystemDescriptor(new LevelUpEmitter(4), SystemPhase.Simulation)],
-            boundary);
+            boundary
+        );
 
         graph.Execute(NewContext(world, boundary));
 
@@ -116,7 +117,8 @@ public sealed class TickEventAccumulatorTests
         var graph = SystemGraph.Build(
             world.Components,
             [new SystemDescriptor(new MixedEmitter(), SystemPhase.Simulation)],
-            boundary);
+            boundary
+        );
 
         graph.Execute(NewContext(world, boundary));
 
@@ -143,7 +145,8 @@ public sealed class TickEventAccumulatorTests
         var graph = SystemGraph.Build(
             world.Components,
             [new SystemDescriptor(new LevelUpEmitter(1), SystemPhase.Simulation)],
-            boundary);
+            boundary
+        );
 
         graph.Execute(NewContext(world, boundary, 0));
         Assert.Equal([1], Levels(accumulator));
@@ -175,7 +178,8 @@ public sealed class TickEventAccumulatorTests
                 new SystemDescriptor(new LevelUpEmitter(7), SystemPhase.Ingress),
                 new SystemDescriptor(new ThrowingSystem(), SystemPhase.Simulation),
             ],
-            boundary);
+            boundary
+        );
 
         Assert.Throws<InvalidOperationException>(() => graph.Execute(NewContext(world, boundary)));
 
@@ -204,7 +208,8 @@ public sealed class TickEventAccumulatorTests
         var graph = SystemGraph.Build(
             world.Components,
             [new SystemDescriptor(new LevelUpEmitter(9), SystemPhase.Simulation)],
-            boundary);
+            boundary
+        );
 
         graph.Execute(NewContext(world, boundary));
 
@@ -379,15 +384,17 @@ public sealed class TickEventAccumulatorTests
     }
 
     /// <summary>Creates a tick context that carries the buffers of one boundary.</summary>
-    private static SystemContext NewContext(World world, BuffersPhaseBoundary boundary, long tick = 0) => new(
-        world,
-        BufferTestKit.Content,
-        new TickContext(new Tick(tick), new TickRate(20), BufferTestKit.Revision, BufferTestKit.WorldSeed),
-        new ZoneSpatialIndex(),
-        new ZoneRandomStreams(BufferTestKit.WorldSeed, BufferTestKit.Zone),
-        boundary.Commands,
-        boundary.Events,
-        boundary.Structural);
+    private static SystemContext NewContext(World world, BuffersPhaseBoundary boundary, long tick = 0) =>
+        new(
+            world,
+            BufferTestKit.Content,
+            new TickContext(new Tick(tick), new TickRate(20), BufferTestKit.Revision, BufferTestKit.WorldSeed),
+            new ZoneSpatialIndex(),
+            new ZoneRandomStreams(BufferTestKit.WorldSeed, BufferTestKit.Zone),
+            boundary.Commands,
+            boundary.Events,
+            boundary.Structural
+        );
 
     /// <summary>Projects the retained level values.</summary>
     private static int[] Levels(TickEventAccumulator accumulator)
@@ -418,12 +425,15 @@ public sealed class TickEventAccumulatorTests
         public void Execute(in SystemContext context)
         {
             context.Events!.Emit(new LevelUpEvent(EntityHandle.None, 3, context.Tick.Tick));
-            context.Events.Emit(new TradeCommittedEvent(
-                EntityHandle.None,
-                EntityHandle.None,
-                EntityKey.Empty,
-                EntityKey.Empty,
-                context.Tick.Tick));
+            context.Events.Emit(
+                new TradeCommittedEvent(
+                    EntityHandle.None,
+                    EntityHandle.None,
+                    EntityKey.Empty,
+                    EntityKey.Empty,
+                    context.Tick.Tick
+                )
+            );
         }
     }
 

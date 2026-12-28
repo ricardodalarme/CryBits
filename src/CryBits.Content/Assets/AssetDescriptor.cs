@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Assets;
 
@@ -49,7 +49,8 @@ public sealed record AssetDescriptor
         int pivotY,
         int atlasPage,
         ImmutableArray<AnimationFrame> frames = default,
-        SpriteSheetDefinition? spriteSheet = null)
+        SpriteSheetDefinition? spriteSheet = null
+    )
     {
         if (id.IsEmpty)
         {
@@ -58,9 +59,7 @@ public sealed record AssetDescriptor
 
         if (contentHash == ContentHash.Empty)
         {
-            throw new ArgumentException(
-                "An asset descriptor requires a non-empty content hash.",
-                nameof(contentHash));
+            throw new ArgumentException("An asset descriptor requires a non-empty content hash.", nameof(contentHash));
         }
 
         ArgumentOutOfRangeException.ThrowIfNegative(width);
@@ -72,8 +71,10 @@ public sealed record AssetDescriptor
         {
             throw new ArgumentException(
                 FormattableString.Invariant(
-                    $"Only a {AssetKind.SpriteSheet} asset may carry a sprite sheet definition; kind {kind} cannot."),
-                nameof(spriteSheet));
+                    $"Only a {AssetKind.SpriteSheet} asset may carry a sprite sheet definition; kind {kind} cannot."
+                ),
+                nameof(spriteSheet)
+            );
         }
 
         var normalizedFrames = ContentArrays.Normalize(frames);
@@ -138,30 +139,31 @@ public sealed record AssetDescriptor
             {
                 throw new ArgumentException(
                     "Every animation frame must have a positive width and height.",
-                    nameof(frames));
+                    nameof(frames)
+                );
             }
 
             if (frame.DurationTicks <= 0)
             {
-                throw new ArgumentException(
-                    "Every animation frame must last at least one tick.",
-                    nameof(frames));
+                throw new ArgumentException("Every animation frame must last at least one tick.", nameof(frames));
             }
 
             if (frame.X < 0 || frame.Y < 0)
             {
                 throw new ArgumentException(
                     "Every animation frame must start at a non-negative coordinate.",
-                    nameof(frames));
+                    nameof(frames)
+                );
             }
 
-            if (hasKnownSheet &&
-                ((long)frame.X + frame.Width > width || (long)frame.Y + frame.Height > height))
+            if (hasKnownSheet && ((long)frame.X + frame.Width > width || (long)frame.Y + frame.Height > height))
             {
                 throw new ArgumentException(
                     FormattableString.Invariant(
-                        $"The animation frame ({frame.X}, {frame.Y}, {frame.Width}x{frame.Height}) does not fit inside the {width}x{height} sheet."),
-                    nameof(frames));
+                        $"The animation frame ({frame.X}, {frame.Y}, {frame.Width}x{frame.Height}) does not fit inside the {width}x{height} sheet."
+                    ),
+                    nameof(frames)
+                );
             }
         }
     }

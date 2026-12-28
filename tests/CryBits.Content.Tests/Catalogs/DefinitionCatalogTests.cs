@@ -41,8 +41,7 @@ public sealed class DefinitionCatalogTests
         var middle = new ContentId<ItemDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000002"));
         var high = new ContentId<ItemDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000003"));
 
-        var catalog = new DefinitionCatalog<ItemDefinition>(
-        [
+        var catalog = new DefinitionCatalog<ItemDefinition>([
             DefinitionTestData.CreateItem(high),
             DefinitionTestData.CreateItem(low),
             DefinitionTestData.CreateItem(middle),
@@ -65,36 +64,33 @@ public sealed class DefinitionCatalogTests
         var middle = new ContentId<ItemDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000002"));
         var high = new ContentId<ItemDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000003"));
 
-        var forward = new DefinitionCatalog<ItemDefinition>(
-        [
+        var forward = new DefinitionCatalog<ItemDefinition>([
             DefinitionTestData.CreateItem(low),
             DefinitionTestData.CreateItem(middle),
             DefinitionTestData.CreateItem(high),
         ]);
 
-        var reversed = new DefinitionCatalog<ItemDefinition>(
-        [
+        var reversed = new DefinitionCatalog<ItemDefinition>([
             DefinitionTestData.CreateItem(high),
             DefinitionTestData.CreateItem(low),
             DefinitionTestData.CreateItem(middle),
         ]);
 
-        Assert.Equal(
-            forward.All.ToArray().Select(item => item.Id),
-            reversed.All.ToArray().Select(item => item.Id));
-        Assert.Equal(
-            forward.Items.Select(item => item.Id),
-            reversed.Items.Select(item => item.Id));
+        Assert.Equal(forward.All.ToArray().Select(item => item.Id), reversed.All.ToArray().Select(item => item.Id));
+        Assert.Equal(forward.Items.Select(item => item.Id), reversed.Items.Select(item => item.Id));
     }
 
     /// <summary>The items surface exposes the same order as the span surface.</summary>
     [Fact]
     public void Catalog_items_matches_all_order()
     {
-        var catalog = new DefinitionCatalog<ItemDefinition>(
-        [
-            DefinitionTestData.CreateItem(new ContentId<ItemDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000002"))),
-            DefinitionTestData.CreateItem(new ContentId<ItemDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000001"))),
+        var catalog = new DefinitionCatalog<ItemDefinition>([
+            DefinitionTestData.CreateItem(
+                new ContentId<ItemDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000002"))
+            ),
+            DefinitionTestData.CreateItem(
+                new ContentId<ItemDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000001"))
+            ),
         ]);
 
         Assert.Equal(2, catalog.Items.Count);
@@ -110,8 +106,9 @@ public sealed class DefinitionCatalogTests
         var first = DefinitionTestData.CreateItem();
         var duplicate = DefinitionTestData.CreateItem();
 
-        var exception = Assert.Throws<ArgumentException>(
-            () => new DefinitionCatalog<ItemDefinition>([first, duplicate]));
+        var exception = Assert.Throws<ArgumentException>(() =>
+            new DefinitionCatalog<ItemDefinition>([first, duplicate])
+        );
 
         Assert.Contains("Duplicate definition id", exception.Message);
     }
@@ -122,18 +119,15 @@ public sealed class DefinitionCatalogTests
     {
         var definition = DefinitionTestData.CreateItem(ContentId<ItemDefinition>.Empty);
 
-        Assert.Throws<ArgumentException>(
-            () => new DefinitionCatalog<ItemDefinition>([definition]));
+        Assert.Throws<ArgumentException>(() => new DefinitionCatalog<ItemDefinition>([definition]));
     }
 
     /// <summary>Null entries and null sequences are rejected at construction.</summary>
     [Fact]
     public void Catalog_rejects_null_input()
     {
-        Assert.Throws<ArgumentException>(
-            () => new DefinitionCatalog<ItemDefinition>([null!]));
-        Assert.Throws<ArgumentNullException>(
-            () => new DefinitionCatalog<ItemDefinition>(null!));
+        Assert.Throws<ArgumentException>(() => new DefinitionCatalog<ItemDefinition>([null!]));
+        Assert.Throws<ArgumentNullException>(() => new DefinitionCatalog<ItemDefinition>(null!));
     }
 
     /// <summary>The catalog copies its input and never observes later list mutations.</summary>

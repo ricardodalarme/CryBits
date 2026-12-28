@@ -16,7 +16,8 @@ public sealed class ValidationModuleViewModel : EditorModuleViewModel
         : base(
             "validation",
             "Validation",
-            "Review blocking errors and warnings, then jump to the document that produced them.")
+            "Review blocking errors and warnings, then jump to the document that produced them."
+        )
     {
         ArgumentNullException.ThrowIfNull(shell);
         Shell = shell;

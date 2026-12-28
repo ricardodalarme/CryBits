@@ -1,4 +1,3 @@
-using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
@@ -25,14 +24,18 @@ namespace CryBits.Gameplay.Server.Cutscenes;
     Writes = [typeof(CutsceneWatch)],
     RunsAfter = ["rpg.custom_vitals", "rpg.equipment"],
     RunsBefore = ["rpg.events", "rpg.effects"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class CutsceneSystem : ISystem
 {
     private readonly VariableStore? _variables;
 
     /// <summary>Creates the system.</summary>
     /// <param name="variables">Where scenes left in the middle are remembered.</param>
-    public CutsceneSystem(VariableStore? variables = null) => _variables = variables;
+    public CutsceneSystem(VariableStore? variables = null)
+    {
+        _variables = variables;
+    }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -59,12 +62,14 @@ public sealed class CutsceneSystem : ISystem
 
             // Removed content, death and leaving the map all leave the watcher where they are, and so does
             // being hit in a scene that does not protect.
-            if (!context.Content.Definitions.Get<CutsceneDefinition>().TryGet(watch.Cutscene, out var definition)
+            if (
+                !context.Content.Definitions.Get<CutsceneDefinition>().TryGet(watch.Cutscene, out var definition)
                 || (world.Has<VitalPools>(watcher) && vitals.IsDead)
                 || (watch.Exposed && vitals.Hp < watch.Health)
                 || !world.Has<Position>(watcher)
                 || world.Read<Position>(watcher).Map != watch.Map
-                || context.Tick.Tick.Value < watch.Started.Value)
+                || context.Tick.Tick.Value < watch.Started.Value
+            )
             {
                 Clear(world, watcher);
                 continue;
@@ -96,13 +101,16 @@ public sealed class CutsceneSystem : ISystem
     private void Skip(in SystemContext context, EntityHandle actor, uint sequence)
     {
         var world = context.World;
-        if (!world.Has<CutsceneWatch>(actor)
+        if (
+            !world.Has<CutsceneWatch>(actor)
             || world.Read<CutsceneWatch>(actor) is not { IsWatching: true } watch
             || !context.Content.Definitions.Get<CutsceneDefinition>().TryGet(watch.Cutscene, out var scene)
-            || scene.Unskippable)
+            || scene.Unskippable
+        )
         {
-            context.Events?.Emit(new CommandRejectedEvent(
-                actor, sequence, CommandRejectionReason.InvalidState, context.Tick.Tick));
+            context.Events?.Emit(
+                new CommandRejectedEvent(actor, sequence, CommandRejectionReason.InvalidState, context.Tick.Tick)
+            );
             return;
         }
 
@@ -139,30 +147,39 @@ public sealed class CutsceneSystem : ISystem
     private void Return(in SystemContext context, EntityHandle player)
     {
         var owner = context.World.Entities.Key(player).Value;
-        if (_variables is null
+        if (
+            _variables is null
             || !_variables.TryGet(VariableScope.Character, owner, CutsceneStarter.Unfinished, out var left)
             || left.TextValue is not { Length: > 0 } text
-            || !context.World.Has<Position>(player))
+            || !context.World.Has<Position>(player)
+        )
         {
             return;
         }
 
         _variables.SetText(VariableScope.Character, owner, CutsceneStarter.Unfinished, string.Empty);
         var parts = text.Split(':');
-        if (parts.Length == 2
+        if (
+            parts.Length == 2
             && Guid.TryParse(parts[0], out var scene)
             && Guid.TryParse(parts[1], out var map)
             && context.World.Read<Position>(player).Map.Value == map
-            && context.Content.Definitions.Get<CutsceneDefinition>()
+            && context
+                .Content.Definitions.Get<CutsceneDefinition>()
                 .TryGet(new ContentId<CutsceneDefinition>(scene), out var definition)
-            && definition.EndsAt is { } tile)
+            && definition.EndsAt is { } tile
+        )
         {
             context.Commands?.Add(new EffectRequest(player, player, new WarpEffect(new MapId(map), tile)));
         }
     }
 
     private void End(
-        in SystemContext context, EntityHandle watcher, in CutsceneWatch watch, CutsceneDefinition definition)
+        in SystemContext context,
+        EntityHandle watcher,
+        in CutsceneWatch watch,
+        CutsceneDefinition definition
+    )
     {
         Clear(context.World, watcher);
         if (definition.EndsAt is { } tile)
@@ -174,7 +191,11 @@ public sealed class CutsceneSystem : ISystem
     private void Clear(World world, EntityHandle watcher)
     {
         _variables?.SetText(
-            VariableScope.Character, world.Entities.Key(watcher).Value, CutsceneStarter.Unfinished, string.Empty);
+            VariableScope.Character,
+            world.Entities.Key(watcher).Value,
+            CutsceneStarter.Unfinished,
+            string.Empty
+        );
         using var write = world.Write<CutsceneWatch>(watcher);
         write.Value = default;
     }

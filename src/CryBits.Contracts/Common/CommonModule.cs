@@ -9,7 +9,6 @@ public sealed class CommonModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game
-            .AddEvent<CommandRejectedEvent>();
+        game.AddEvent<CommandRejectedEvent>();
     }
 }

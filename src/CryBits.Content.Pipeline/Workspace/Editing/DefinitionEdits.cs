@@ -33,7 +33,8 @@ public sealed record AddDefinitionEdit<T>(T Definition) : WorkspaceEdit
         if (context.TryGetDocument(Path, out _))
         {
             throw EditValidation.Reject(
-                FormattableString.Invariant($"The definition '{Definition.Id.Value:D}' already exists."));
+                FormattableString.Invariant($"The definition '{Definition.Id.Value:D}' already exists.")
+            );
         }
 
         return Definition;
@@ -66,13 +67,14 @@ public sealed record UpdateDefinitionEdit<T>(ContentId<T> Id, T Definition) : Wo
         {
             throw EditValidation.Reject(
                 FormattableString.Invariant(
-                    $"The replacement definition identity '{Definition.Id.Value:D}' does not match the edited identity '{Id.Value:D}'."));
+                    $"The replacement definition identity '{Definition.Id.Value:D}' does not match the edited identity '{Id.Value:D}'."
+                )
+            );
         }
 
         if (!context.TryGetDocument(Path, out var existing) || existing is not T)
         {
-            throw EditValidation.Reject(
-                FormattableString.Invariant($"The definition '{Id.Value:D}' does not exist."));
+            throw EditValidation.Reject(FormattableString.Invariant($"The definition '{Id.Value:D}' does not exist."));
         }
 
         return Definition;
@@ -100,8 +102,7 @@ public sealed record RemoveDefinitionEdit<T>(ContentId<T> Id) : WorkspaceEdit
 
         if (!context.TryGetDocument(Path, out var existing) || existing is not T)
         {
-            throw EditValidation.Reject(
-                FormattableString.Invariant($"The definition '{Id.Value:D}' does not exist."));
+            throw EditValidation.Reject(FormattableString.Invariant($"The definition '{Id.Value:D}' does not exist."));
         }
 
         return null;

@@ -1,6 +1,6 @@
+using System.Collections.Concurrent;
 using CryBits.Client.Chat;
 using CryBits.Client.Session;
-using System.Collections.Concurrent;
 
 namespace CryBits.Client.Screens.Shared;
 
@@ -21,7 +21,7 @@ public sealed class ScreenRequests(ChatLog log, Action changed)
     public Task Run(Func<Task> work)
     {
         ArgumentNullException.ThrowIfNull(work);
-        SynchronizationContext? previous = SynchronizationContext.Current;
+        var previous = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(_queue);
         try
         {
@@ -35,14 +35,15 @@ public sealed class ScreenRequests(ChatLog log, Action changed)
 
     /// <summary>Sends a request and shows its failure in the chat log.</summary>
     /// <param name="request">The request.</param>
-    public void Send(Func<Task<ClientCommandResult>> request) => _ = Run(async () =>
-    {
-        ClientCommandResult result = await request();
-        if (!result.Succeeded)
+    public void Send(Func<Task<ClientCommandResult>> request) =>
+        _ = Run(async () =>
         {
-            log.Add(result.Error!);
-        }
-    });
+            var result = await request();
+            if (!result.Succeeded)
+            {
+                log.Add(result.Error!);
+            }
+        });
 
     // The queue is current while draining, so a flow with several awaits comes back here each time.
     internal void Apply()
@@ -52,7 +53,7 @@ public sealed class ScreenRequests(ChatLog log, Action changed)
             return;
         }
 
-        SynchronizationContext? previous = SynchronizationContext.Current;
+        var previous = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(_queue);
         try
         {

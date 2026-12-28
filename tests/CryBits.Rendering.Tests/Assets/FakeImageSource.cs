@@ -1,6 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
-using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Rendering.Tests.Assets;
 
@@ -9,6 +9,5 @@ internal sealed class FakeImageSource : IAssetImageSource
 {
     public Dictionary<AssetId, AssetImage> Images { get; } = [];
 
-    public bool TryGet(AssetId id, [NotNullWhen(true)] out AssetImage? image) =>
-        Images.TryGetValue(id, out image);
+    public bool TryGet(AssetId id, [NotNullWhen(true)] out AssetImage? image) => Images.TryGetValue(id, out image);
 }

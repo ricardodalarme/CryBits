@@ -1,8 +1,8 @@
 using System.Globalization;
 using CryBits.Core.Hashing;
+using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Versioning;
-using CryBits.Networking.Errors;
 
 namespace CryBits.Networking.Handshake;
 
@@ -34,11 +34,10 @@ namespace CryBits.Networking.Handshake;
 /// </remarks>
 public sealed class ClientHandshake
 {
-    private static readonly Guid[] NoCharacters = Array.Empty<Guid>();
+    private static readonly Guid[] NoCharacters = [];
 
     private readonly ClientHandshakeOptions _options;
     private Guid[] _characters = NoCharacters;
-    private ProtocolRejection? _error;
     private CloseReason _closeReason;
 
     /// <summary>Initializes a client handshake in <see cref="ClientHandshakeState.Connecting"/>.</summary>
@@ -76,7 +75,7 @@ public sealed class ClientHandshake
     public long Deadline { get; private set; }
 
     /// <summary>First rejection that closed the session, or <see langword="null"/>.</summary>
-    public ProtocolRejection? Error => _error;
+    public ProtocolRejection? Error { get; private set; }
 
     /// <summary>Session token received in <c>ServerHello</c>.</summary>
     public Guid SessionToken { get; private set; }
@@ -112,8 +111,7 @@ public sealed class ClientHandshake
     /// Returns whether a zone snapshot may be applied. True only after
     /// <c>ZoneReady</c> was sent.
     /// </summary>
-    public bool CanReceiveSnapshot =>
-        State is ClientHandshakeState.AwaitingZoneReady or ClientHandshakeState.Active;
+    public bool CanReceiveSnapshot => State is ClientHandshakeState.AwaitingZoneReady or ClientHandshakeState.Active;
 
     /// <summary>Builds the <c>ClientHello</c> this handshake describes.</summary>
     /// <returns>The hello payload to send on the control channel.</returns>
@@ -125,7 +123,8 @@ public sealed class ClientHandshake
             _options.ClientVersion,
             _options.ContentRevision,
             _options.Capabilities,
-            _options.Contract);
+            _options.Contract
+        );
     }
 
     /// <summary>Moves the machine from connecting to awaiting the server hello.</summary>
@@ -144,7 +143,8 @@ public sealed class ClientHandshake
         {
             return Fail(
                 ProtocolErrorCode.InvalidState,
-                "Begin is not valid while the client handshake is in state " + State + ".");
+                "Begin is not valid while the client handshake is in state " + State + "."
+            );
         }
 
         State = ClientHandshakeState.AwaitingServerHello;
@@ -168,28 +168,22 @@ public sealed class ClientHandshake
     /// </remarks>
     public HandshakeStep AcceptServerHello(in ServerHello hello, long now, long nextDeadline)
     {
-        if (!TryAccept(now, ClientHandshakeState.AwaitingServerHello, "ServerHello", out HandshakeStep step))
+        if (!TryAccept(now, ClientHandshakeState.AwaitingServerHello, "ServerHello", out var step))
         {
             return step;
         }
 
         if (hello.SessionToken == Guid.Empty)
         {
-            return Fail(
-                ProtocolErrorCode.BadFrame,
-                "ServerHello did not carry a session token.");
+            return Fail(ProtocolErrorCode.BadFrame, "ServerHello did not carry a session token.");
         }
 
         if (hello.TickRate == 0 || hello.SnapshotRate == 0)
         {
-            return Fail(
-                ProtocolErrorCode.BadFrame,
-                "ServerHello announced a zero tick or snapshot rate.");
+            return Fail(ProtocolErrorCode.BadFrame, "ServerHello announced a zero tick or snapshot rate.");
         }
 
-        CompatibilityResult compatibility = ProtocolCompatibility.CheckCapabilities(
-            _options.RequiredCapabilities,
-            hello.Capabilities);
+        var compatibility = ProtocolCompatibility.CheckCapabilities(_options.RequiredCapabilities, hello.Capabilities);
 
         if (compatibility != CompatibilityResult.Compatible)
         {
@@ -214,7 +208,7 @@ public sealed class ClientHandshake
     /// </returns>
     public HandshakeStep AcceptAuthResult(in AuthResult result, long now, long nextDeadline)
     {
-        if (!TryAccept(now, ClientHandshakeState.AwaitingAuthResult, "AuthResult", out HandshakeStep step))
+        if (!TryAccept(now, ClientHandshakeState.AwaitingAuthResult, "AuthResult", out var step))
         {
             return step;
         }
@@ -224,16 +218,21 @@ public sealed class ClientHandshake
             return Fail(
                 ProtocolErrorCode.AuthFailed,
                 "Authentication failed with server error code "
-                    + result.ErrorCode.ToString(CultureInfo.InvariantCulture) + ".");
+                    + result.ErrorCode.ToString(CultureInfo.InvariantCulture)
+                    + "."
+            );
         }
 
         if (result.Characters.IsDefault || result.Characters.Length != 8)
         {
-            return Fail(ProtocolErrorCode.Internal, "AuthResult did not carry the eight character slots the schema declares.");
+            return Fail(
+                ProtocolErrorCode.Internal,
+                "AuthResult did not carry the eight character slots the schema declares."
+            );
         }
 
         var characters = new Guid[result.Characters.Length];
-        for (int i = 0; i < result.Characters.Length; i++)
+        for (var i = 0; i < result.Characters.Length; i++)
         {
             characters[i] = result.Characters[i].CharacterId;
         }
@@ -263,7 +262,7 @@ public sealed class ClientHandshake
     /// </returns>
     public HandshakeStep SubmitSelectCharacter(in SelectCharacter selection, long now, long nextDeadline)
     {
-        if (!TryAccept(now, ClientHandshakeState.SelectingCharacter, "SelectCharacter", out HandshakeStep step))
+        if (!TryAccept(now, ClientHandshakeState.SelectingCharacter, "SelectCharacter", out var step))
         {
             return step;
         }
@@ -272,7 +271,8 @@ public sealed class ClientHandshake
         {
             return Fail(
                 ProtocolErrorCode.CharacterNotFound,
-                "The selected character is not one of the characters returned by the server.");
+                "The selected character is not one of the characters returned by the server."
+            );
         }
 
         State = ClientHandshakeState.AwaitingContentManifest;
@@ -290,7 +290,7 @@ public sealed class ClientHandshake
     /// </returns>
     public HandshakeStep AcceptContentManifest(in ContentManifest manifest, long now, long nextDeadline)
     {
-        if (!TryAccept(now, ClientHandshakeState.AwaitingContentManifest, "ContentManifest", out HandshakeStep step))
+        if (!TryAccept(now, ClientHandshakeState.AwaitingContentManifest, "ContentManifest", out var step))
         {
             return step;
         }
@@ -313,23 +313,22 @@ public sealed class ClientHandshake
     /// </returns>
     public HandshakeStep SubmitZoneReady(in ZoneReady ready, long now, long nextDeadline)
     {
-        if (!TryAccept(now, ClientHandshakeState.LoadingContent, "ZoneReady", out HandshakeStep step))
+        if (!TryAccept(now, ClientHandshakeState.LoadingContent, "ZoneReady", out var step))
         {
             return step;
         }
 
         if (ready.ZoneId == Guid.Empty)
         {
-            return Fail(
-                ProtocolErrorCode.BadFrame,
-                "ZoneReady did not name a zone.");
+            return Fail(ProtocolErrorCode.BadFrame, "ZoneReady did not name a zone.");
         }
 
         if (ready.ContentRevision != ContentRevision)
         {
             return Fail(
                 ProtocolErrorCode.ContentMismatch,
-                "The zone was prepared from a different content revision than the one the server announced.");
+                "The zone was prepared from a different content revision than the one the server announced."
+            );
         }
 
         ZoneId = ready.ZoneId;
@@ -351,7 +350,7 @@ public sealed class ClientHandshake
     /// </remarks>
     public HandshakeStep AcceptZoneData(long now)
     {
-        if (!TryAccept(now, ClientHandshakeState.AwaitingZoneReady, "zone data", out HandshakeStep step))
+        if (!TryAccept(now, ClientHandshakeState.AwaitingZoneReady, "zone data", out var step))
         {
             return step;
         }
@@ -390,9 +389,9 @@ public sealed class ClientHandshake
     /// verbatim.
     /// </para>
     /// </remarks>
-    public HandshakeStep AcceptProtocolError(in Messages.ProtocolError message)
+    public HandshakeStep AcceptProtocolError(in ProtocolError message)
     {
-        _error ??= ProtocolRejection.FromMessage(message);
+        Error ??= ProtocolRejection.FromMessage(message);
         _closeReason = CloseReason.Peer;
 
         if (State != ClientHandshakeState.Closed)
@@ -401,7 +400,7 @@ public sealed class ClientHandshake
             Deadline = long.MaxValue;
         }
 
-        return new HandshakeStep(HandshakeAction.Terminated, _error);
+        return new HandshakeStep(HandshakeAction.Terminated, Error);
     }
 
     /// <summary>Checks that a command may be sent right now.</summary>
@@ -421,8 +420,10 @@ public sealed class ClientHandshake
         }
 
         throw new InvalidOperationException(
-            "A client command cannot be sent while the handshake is in state " + State
-                + "; this is a local guard, not a peer protocol error.");
+            "A client command cannot be sent while the handshake is in state "
+                + State
+                + "; this is a local guard, not a peer protocol error."
+        );
     }
 
     /// <summary>Checks the current deadline against a caller clock value.</summary>
@@ -443,9 +444,7 @@ public sealed class ClientHandshake
             return HandshakeStep.Continue;
         }
 
-        return Fail(
-            ProtocolErrorCode.Timeout,
-            "The client handshake deadline expired while in state " + State + ".");
+        return Fail(ProtocolErrorCode.Timeout, "The client handshake deadline expired while in state " + State + ".");
     }
 
     /// <summary>Closes the session exactly once.</summary>
@@ -480,8 +479,8 @@ public sealed class ClientHandshake
             return false;
         }
 
-        Guid[] characters = _characters;
-        for (int i = 0; i < characters.Length; i++)
+        var characters = _characters;
+        for (var i = 0; i < characters.Length; i++)
         {
             if (characters[i] == characterId)
             {
@@ -504,8 +503,13 @@ public sealed class ClientHandshake
         {
             step = Fail(
                 ProtocolErrorCode.InvalidState,
-                operation + " is not valid while the client handshake is in state " + State
-                    + "; expected " + expected + ".");
+                operation
+                    + " is not valid while the client handshake is in state "
+                    + State
+                    + "; expected "
+                    + expected
+                    + "."
+            );
             return false;
         }
 
@@ -513,7 +517,8 @@ public sealed class ClientHandshake
         {
             step = Fail(
                 ProtocolErrorCode.Timeout,
-                "The client handshake deadline expired while waiting for " + operation + ".");
+                "The client handshake deadline expired while waiting for " + operation + "."
+            );
             return false;
         }
 
@@ -527,10 +532,10 @@ public sealed class ClientHandshake
         {
             // A peer-terminated session stays terminated: the caller must never
             // answer the peer's rejection with a rejection of its own.
-            return new HandshakeStep(HandshakeAction.Terminated, _error);
+            return new HandshakeStep(HandshakeAction.Terminated, Error);
         }
 
-        if (_error is null)
+        if (Error is null)
         {
             // A clean local Close() left nothing to report and nothing to send;
             // returning Reject here would fabricate an InvalidState the peer
@@ -538,7 +543,7 @@ public sealed class ClientHandshake
             return HandshakeStep.Continue;
         }
 
-        return new HandshakeStep(HandshakeAction.Reject, _error);
+        return new HandshakeStep(HandshakeAction.Reject, Error);
     }
 
     private HandshakeStep Fail(ProtocolErrorCode code, string detail)
@@ -548,7 +553,7 @@ public sealed class ClientHandshake
 
     private HandshakeStep Fail(ProtocolRejection error)
     {
-        _error = error;
+        Error = error;
         _closeReason = CloseReason.Local;
         State = ClientHandshakeState.Closed;
         Deadline = long.MaxValue;

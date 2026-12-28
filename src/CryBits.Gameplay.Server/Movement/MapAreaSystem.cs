@@ -1,16 +1,16 @@
+using CryBits.Content.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Core.Ids;
-using CryBits.Content.Maps;
-using CryBits.Core.Collections;
-using CryBits.Gameplay.Server.Conditions;
 using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Variables;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Gameplay.Server.Formulas;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Movement;
 
@@ -31,7 +31,8 @@ namespace CryBits.Gameplay.Server.Movement;
     Writes = [typeof(Position), typeof(ZoneTransfer), typeof(MapAreaContact)],
     RunsAfter = ["rpg.movement"],
     RunsBefore = ["rpg.combat"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class MapAreaSystem : ISystem
 {
     private readonly IGameDay? _day;
@@ -48,14 +49,17 @@ public sealed class MapAreaSystem : ISystem
         _variables = variables;
         _parties = parties;
     }
+
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
         var world = context.World;
         foreach (var handle in world.Query<Position>())
         {
-            if (!world.Has<MapAreaContact>(handle)
-                || !context.Content.Maps.TryGet(world.Read<Position>(handle).Map, out var map))
+            if (
+                !world.Has<MapAreaContact>(handle)
+                || !context.Content.Maps.TryGet(world.Read<Position>(handle).Map, out var map)
+            )
             {
                 continue;
             }
@@ -90,7 +94,8 @@ public sealed class MapAreaSystem : ISystem
                     parties: _parties,
                     random: ConditionRandom.For(context, handle, (uint)area.Id),
                     tick: context.Tick,
-                    day: _day);
+                    day: _day
+                );
                 if (!ConditionEvaluator.EvaluateAll(in condCtx, area.Conditions).Passed)
                 {
                     continue;
@@ -108,16 +113,19 @@ public sealed class MapAreaSystem : ISystem
                 continue;
             }
 
-            context.Events?.Emit(new MapAreaEnteredEvent(
-                handle,
-                area.Id,
-                area.Kind,
-                FixedString32.From(area.Trigger ?? string.Empty),
-                context.Tick.Tick));
+            context.Events?.Emit(
+                new MapAreaEnteredEvent(
+                    handle,
+                    area.Id,
+                    area.Kind,
+                    FixedString32.From(area.Trigger ?? string.Empty),
+                    context.Tick.Tick
+                )
+            );
         }
     }
 
-    private static MapArea? FindArea(MapDefinition definition, CryBits.Core.Math.WorldPosition world)
+    private static MapArea? FindArea(MapDefinition definition, Core.Math.WorldPosition world)
     {
         var areas = definition.Areas;
         for (var index = 0; index < areas.Length; index++)
@@ -136,15 +144,18 @@ public sealed class MapAreaSystem : ISystem
         World world,
         EntityHandle handle,
         in Position from,
-        in WarpTarget target)
+        in WarpTarget target
+    )
     {
         if (!context.Content.Maps.TryGet(target.Map, out var destination))
         {
             return;
         }
 
-        if (!context.Content.Maps.TryGet(from.Map, out var source)
-            || !source.Definition.SharesZoneWith(destination.Definition))
+        if (
+            !context.Content.Maps.TryGet(from.Map, out var source)
+            || !source.Definition.SharesZoneWith(destination.Definition)
+        )
         {
             if (world.Has<ZoneTransfer>(handle))
             {
@@ -153,7 +164,8 @@ public sealed class MapAreaSystem : ISystem
                     destination.Definition.Zone,
                     target.Map,
                     target.Position,
-                    TransferState.Requested);
+                    TransferState.Requested
+                );
             }
 
             return;

@@ -37,7 +37,8 @@ public static class CommandValidation
         CommandValidationException exception,
         EntityHandle actor,
         uint sequence,
-        Tick tick)
+        Tick tick
+    )
     {
         ArgumentNullException.ThrowIfNull(exception);
 

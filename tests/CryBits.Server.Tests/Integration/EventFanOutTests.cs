@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Buffers.Binary;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Combat;
@@ -7,17 +9,11 @@ using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Networking.Abstractions;
-using CryBits.Networking.Errors;
-using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using CryBits.Server.Replication;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Tests.Sessions;
-using CryBits.Server.Ticking;
 using CryBits.Testing;
-using System.Buffers;
-using System.Buffers.Binary;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -40,17 +36,17 @@ public sealed class EventFanOutTests
     public async Task Observers_with_different_areas_of_interest_see_only_their_visible_facts()
     {
         using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
-        EntityHandle near = harness.SpawnPlayer(10, 10);
+        var near = harness.SpawnPlayer(10, 10);
         _ = harness.SpawnPlayer(300, 300, FarKey);
 
-        JoinedSession nearSession = await harness.JoinAsync();
-        JoinedSession farSession = await harness.JoinAsync(key: FarKey);
+        var nearSession = await harness.JoinAsync();
+        var farSession = await harness.JoinAsync(key: FarKey);
 
         // The first tick registers both observers and assigns their aliases.
         harness.Tick();
 
         QueueChat(harness, nearSession, near, "hello zone", sequence: 1);
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(1, result.EventsConsumed);
         Assert.Equal(1, harness.Metrics.EventsEmittedCount);
@@ -68,14 +64,14 @@ public sealed class EventFanOutTests
     public async Task Facts_are_delivered_in_order_without_duplicates()
     {
         using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
-        EntityHandle player = harness.SpawnPlayer(10, 10);
-        JoinedSession session = await harness.JoinAsync();
+        var player = harness.SpawnPlayer(10, 10);
+        var session = await harness.JoinAsync();
         harness.Tick();
 
         QueueChat(harness, session, player, "first", sequence: 1);
         QueueChat(harness, session, player, "second", sequence: 2);
 
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(2, result.EventsConsumed);
         Assert.Equal(2, harness.Metrics.EventsEmittedCount);
@@ -89,20 +85,20 @@ public sealed class EventFanOutTests
     {
         using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
 
-        EntityHandle alice = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
+        var alice = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
         _ = harness.SpawnPlayer(11, 10, FarKey, "Bob");
         _ = harness.SpawnPlayer(12, 10, BystanderKey, "Carol");
 
-        JoinedSession aliceSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
-        JoinedSession bobSession = await harness.JoinAsync(key: FarKey);
-        JoinedSession carolSession = await harness.JoinAsync(key: BystanderKey);
+        var aliceSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
+        var bobSession = await harness.JoinAsync(key: FarKey);
+        var carolSession = await harness.JoinAsync(key: BystanderKey);
 
         // The first tick registers every observer and assigns its aliases. All three are adjacent, so each can
         // resolve the sender: visibility alone would broadcast the whisper to Carol.
         harness.Tick();
 
         QueueWhisper(harness, aliceSession, alice, "Bob", "for you only", sequence: 1);
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(1, result.EventsConsumed);
         Assert.False(result.FanOutFaulted);
@@ -129,20 +125,20 @@ public sealed class EventFanOutTests
     {
         using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
 
-        EntityHandle alice = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
+        var alice = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
         _ = harness.SpawnPlayer(11, 10, FarKey, "Bob");
         _ = harness.SpawnPlayer(12, 10, BystanderKey, "Carol");
 
-        JoinedSession aliceSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
-        JoinedSession bobSession = await harness.JoinAsync(key: FarKey);
-        JoinedSession carolSession = await harness.JoinAsync(key: BystanderKey);
+        var aliceSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
+        var bobSession = await harness.JoinAsync(key: FarKey);
+        var carolSession = await harness.JoinAsync(key: BystanderKey);
 
         // All three are adjacent, so every observer resolves the sender: only the audience rule can keep the
         // line out of the two bystanders.
         harness.Tick();
 
         QueueChat(harness, aliceSession, alice, "addressed only", sequence: 1, channel: channel);
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(1, result.EventsConsumed);
         Assert.False(result.FanOutFaulted);
@@ -165,11 +161,11 @@ public sealed class EventFanOutTests
     {
         using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()], withSecondZone: true);
 
-        EntityHandle alice = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
-        JoinedSession aliceSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
+        var alice = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
+        var aliceSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
 
         _ = ReplicationTestKit.NewPlayer(harness.SecondZone!, 10, 10, "Bob", FarKey);
-        JoinedSession bobSession = await harness.JoinAsync(key: FarKey);
+        var bobSession = await harness.JoinAsync(key: FarKey);
         bobSession.Actor.Observer.EnterZone(harness.SecondZoneId);
 
         // The first tick creates both zones and registers each observer in its own zone.
@@ -177,7 +173,7 @@ public sealed class EventFanOutTests
         Assert.Equal(2, harness.Host.ObserverCount);
 
         QueueChat(harness, aliceSession, alice, "hello server", sequence: 1, channel: ChatChannel.Global);
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(1, result.EventsConsumed);
         Assert.False(result.FanOutFaulted);
@@ -198,15 +194,15 @@ public sealed class EventFanOutTests
         var probe = new DialogueFactProbeSystem(speaker, dialogue, node: 2, choices: 41);
         using var harness = new RuntimeHarness(systems: [probe]);
 
-        EntityHandle alice = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
-        EntityHandle bob = harness.SpawnPlayer(11, 10, FarKey, "Bob");
-        JoinedSession aliceSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
-        JoinedSession bobSession = await harness.JoinAsync(key: FarKey);
+        var alice = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
+        var bob = harness.SpawnPlayer(11, 10, FarKey, "Bob");
+        var aliceSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
+        var bobSession = await harness.JoinAsync(key: FarKey);
 
         // The first tick registers both observers; enable the probe afterwards.
         harness.Tick();
         probe.Enabled = true;
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(4, result.EventsConsumed);
         Assert.False(result.FanOutFaulted);
@@ -220,8 +216,14 @@ public sealed class EventFanOutTests
         Assert.Equal(dialogue, aliceShown.Dialogue);
         Assert.Equal(2, aliceShown.Node);
         Assert.Equal(41, aliceShown.Choices);
-        Assert.Equal(aliceShown.Entity.Index, Assert.Single(ModuleFrames.Read<DialogueClosedEvent>(aliceSession.ControlFrames)).Entity.Index);
-        Assert.Equal(bobShown.Entity.Index, Assert.Single(ModuleFrames.Read<DialogueClosedEvent>(bobSession.ControlFrames)).Entity.Index);
+        Assert.Equal(
+            aliceShown.Entity.Index,
+            Assert.Single(ModuleFrames.Read<DialogueClosedEvent>(aliceSession.ControlFrames)).Entity.Index
+        );
+        Assert.Equal(
+            bobShown.Entity.Index,
+            Assert.Single(ModuleFrames.Read<DialogueClosedEvent>(bobSession.ControlFrames)).Entity.Index
+        );
     }
 
     /// <summary>A command rejection is not delivered by the fan-out; it travels to its sender only.</summary>
@@ -230,10 +232,10 @@ public sealed class EventFanOutTests
     {
         using var harness = new RuntimeHarness(systems: [new SuppressedFactProbeSystem()]);
         _ = harness.SpawnPlayer(10, 10);
-        JoinedSession session = await harness.JoinAsync();
+        var session = await harness.JoinAsync();
         harness.Tick();
 
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         // The death, the respawn and the rejection name no entity, so nothing is framed.
         Assert.Equal(3, result.EventsConsumed);
@@ -250,23 +252,22 @@ public sealed class EventFanOutTests
     {
         using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
         _ = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
-        EntityHandle healthy = harness.SpawnPlayer(11, 10, FarKey, "Bob");
+        var healthy = harness.SpawnPlayer(11, 10, FarKey, "Bob");
 
-        JoinedSession failingSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
-        JoinedSession healthySession = await harness.JoinAsync(key: FarKey);
+        var failingSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
+        var healthySession = await harness.JoinAsync(key: FarKey);
 
         harness.Tick();
 
         // The failing lane rejects only control traffic, so the replication lane still works and the test
         // isolates the fan-out.
-        failingSession.Transport.SendBehavior = channel => channel == ChannelKind.Control
-            ? FailedSend(throwSynchronously)
-            : ValueTask.CompletedTask;
+        failingSession.Transport.SendBehavior = channel =>
+            channel == ChannelKind.Control ? FailedSend(throwSynchronously) : ValueTask.CompletedTask;
 
-        int snapshotsBefore = failingSession.Snapshots.Count;
+        var snapshotsBefore = failingSession.Snapshots.Count;
 
         QueueChat(harness, healthySession, healthy, "ping", sequence: 1);
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.True(result.FanOutFaulted);
         Assert.True(result.IsFaulted);
@@ -288,29 +289,28 @@ public sealed class EventFanOutTests
     public async Task A_deferred_send_failure_is_reported_by_the_next_fan_out()
     {
         using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
-        EntityHandle player = harness.SpawnPlayer(10, 10);
-        JoinedSession session = await harness.JoinAsync();
+        var player = harness.SpawnPlayer(10, 10);
+        var session = await harness.JoinAsync();
         harness.Tick();
 
         var pending = new TaskCompletionSource();
-        session.Transport.SendBehavior = channel => channel == ChannelKind.Control
-            ? new ValueTask(pending.Task)
-            : ValueTask.CompletedTask;
+        session.Transport.SendBehavior = channel =>
+            channel == ChannelKind.Control ? new ValueTask(pending.Task) : ValueTask.CompletedTask;
 
         QueueChat(harness, session, player, "deferred", sequence: 1);
-        TickResult emitTick = harness.Tick();
+        var emitTick = harness.Tick();
 
         // The tick never waits for a client queue, so an incomplete send cannot mark it.
         Assert.False(emitTick.FanOutFaulted);
 
-        long faultsBefore = harness.Metrics.EventFanOutFaultCount;
+        var faultsBefore = harness.Metrics.EventFanOutFaultCount;
 
         // Complete the send with a failure. The continuation runs inline, so the host observes it at once.
         pending.SetException(new IOException("The outbound queue rejected the frame."));
 
         session.Transport.SendBehavior = null;
 
-        TickResult nextTick = harness.Tick();
+        var nextTick = harness.Tick();
 
         Assert.True(nextTick.FanOutFaulted);
         Assert.Equal(faultsBefore + 1, harness.Metrics.EventFanOutFaultCount);
@@ -324,10 +324,10 @@ public sealed class EventFanOutTests
     {
         using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
         _ = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
-        EntityHandle healthy = harness.SpawnPlayer(11, 10, FarKey, "Bob");
+        var healthy = harness.SpawnPlayer(11, 10, FarKey, "Bob");
 
-        JoinedSession cancelled = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
-        JoinedSession other = await harness.JoinAsync(key: FarKey);
+        var cancelled = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
+        var other = await harness.JoinAsync(key: FarKey);
 
         harness.Tick();
 
@@ -350,7 +350,7 @@ public sealed class EventFanOutTests
         };
 
         QueueChat(harness, other, healthy, "still here", sequence: 1);
-        TickResult emitTick = harness.Tick();
+        var emitTick = harness.Tick();
 
         Assert.False(emitTick.FanOutFaulted);
         Assert.Equal(0, harness.Metrics.EventFanOutFaultCount);
@@ -358,13 +358,10 @@ public sealed class EventFanOutTests
         var delivered = Assert.Single(ChatEvents(other));
         Assert.Equal("still here", delivered.Message);
 
-        if (pending is not null)
-        {
-            // A deferred cancellation that surfaces after the tick must not be reported as a fault either.
-            pending.SetException(new OperationCanceledException("The session is closing."));
-        }
+        // A deferred cancellation that surfaces after the tick must not be reported as a fault either.
+        pending?.SetException(new OperationCanceledException("The session is closing."));
 
-        TickResult observedTick = harness.Tick();
+        var observedTick = harness.Tick();
 
         Assert.False(observedTick.FanOutFaulted);
         Assert.False(observedTick.IsFaulted);
@@ -375,19 +372,17 @@ public sealed class EventFanOutTests
     [Fact]
     public async Task A_dropped_fact_is_counted()
     {
-        using var harness = new RuntimeHarness(
-            systems: [new ChatFactProbeSystem()],
-            eventBatchCapacity: 1);
+        using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()], eventBatchCapacity: 1);
 
-        EntityHandle player = harness.SpawnPlayer(10, 10);
-        JoinedSession session = await harness.JoinAsync();
+        var player = harness.SpawnPlayer(10, 10);
+        var session = await harness.JoinAsync();
         harness.Tick();
 
         QueueChat(harness, session, player, "one", sequence: 1);
         QueueChat(harness, session, player, "two", sequence: 2);
         QueueChat(harness, session, player, "three", sequence: 3);
 
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(1, result.EventsConsumed);
         Assert.Equal(2, result.EventsDropped);
@@ -402,19 +397,20 @@ public sealed class EventFanOutTests
     public async Task Facts_are_queued_after_the_snapshot_of_the_same_tick()
     {
         using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
-        EntityHandle player = harness.SpawnPlayer(10, 10);
-        JoinedSession session = await harness.JoinAsync();
+        var player = harness.SpawnPlayer(10, 10);
+        var session = await harness.JoinAsync();
         harness.Tick();
 
-        int before = session.Transport.Sent.Count;
+        var before = session.Transport.Sent.Count;
 
         QueueChat(harness, session, player, "ordered", sequence: 1);
         harness.Tick();
 
         var queued = session.Transport.Sent.Skip(before).ToList();
-        int snapshot = queued.FindIndex(entry => entry.Channel == ChannelKind.Snapshots);
-        int fact = queued.FindIndex(
-            entry => entry.Channel == ChannelKind.Control && ModuleFrames.Is<ChatLine>(entry.Payload));
+        var snapshot = queued.FindIndex(entry => entry.Channel == ChannelKind.Snapshots);
+        var fact = queued.FindIndex(entry =>
+            entry.Channel == ChannelKind.Control && ModuleFrames.Is<ChatLine>(entry.Payload)
+        );
 
         Assert.True(snapshot >= 0, "The tick queued no snapshot.");
         Assert.True(fact >= 0, "The tick queued no chat fact.");
@@ -430,7 +426,7 @@ public sealed class EventFanOutTests
         _ = await harness.JoinAsync();
         harness.Tick();
 
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(0, result.EventsConsumed);
         Assert.Equal(0, harness.Metrics.EventsEmittedCount);
@@ -442,21 +438,22 @@ public sealed class EventFanOutTests
     public async Task A_damage_fact_and_the_snapshot_vitals_agree()
     {
         using var harness = new RuntimeHarness(
-            budget: new CryBits.Networking.Snapshots.SnapshotBandwidthPolicy(24 * 1024, 8 * 1024),
-            systems: [new MovementSystem(), new CombatSystem()]);
-        EntityHandle attacker = harness.SpawnPlayer(10, 10);
-        EntityHandle victim = harness.SpawnPlayer(11, 10, FarKey);
+            budget: new SnapshotBandwidthPolicy(24 * 1024, 8 * 1024),
+            systems: [new MovementSystem(), new CombatSystem()]
+        );
+        var attacker = harness.SpawnPlayer(10, 10);
+        var victim = harness.SpawnPlayer(11, 10, FarKey);
 
         // The attacker needs a combat state; the victim only needs position and vitals.
         _ = harness.Zone.World.Add(attacker, new AttackState(EntityHandle.None, 0, 10));
 
-        JoinedSession attackerSession = await harness.JoinAsync();
-        JoinedSession victimSession = await harness.JoinAsync(key: FarKey);
+        var attackerSession = await harness.JoinAsync();
+        var victimSession = await harness.JoinAsync(key: FarKey);
 
         harness.Tick();
 
-        int before = harness.Zone.World.Read<VitalPools>(victim).Hp;
-        WireEntityId victimAlias = AliasOf(harness, attackerSession, victim);
+        var before = harness.Zone.World.Read<VitalPools>(victim).Hp;
+        var victimAlias = AliasOf(harness, attackerSession, victim);
         uint sequence = 1;
 
         Assert.True(
@@ -464,14 +461,21 @@ public sealed class EventFanOutTests
                 attackerSession,
                 RuntimeHarness.FrameCommand(
                     MessageIds.ModuleCommand,
-                    ModuleFrames.Command(OwnAlias(harness, attackerSession, attacker).Value, sequence, new Attack(new EntityHandle(victimAlias.Value, 1))),
-                    sequence),
-                sequence));
+                    ModuleFrames.Command(
+                        OwnAlias(harness, attackerSession, attacker).Value,
+                        sequence,
+                        new Attack(new EntityHandle(victimAlias.Value, 1))
+                    ),
+                    sequence
+                ),
+                sequence
+            )
+        );
 
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         var damage = Assert.Single(DamageEvents(attackerSession));
-        int after = harness.Zone.World.Read<VitalPools>(victim).Hp;
+        var after = harness.Zone.World.Read<VitalPools>(victim).Hp;
 
         Assert.Equal(before - after, damage.Amount);
         Assert.True(damage.Amount > 0);
@@ -495,13 +499,15 @@ public sealed class EventFanOutTests
         EntityHandle sender,
         string text,
         uint sequence,
-        ChatChannel channel = ChatChannel.Local)
+        ChatChannel channel = ChatChannel.Local
+    )
     {
-        WireEntityId alias = OwnAlias(harness, session, sender);
+        var alias = OwnAlias(harness, session, sender);
         var frame = RuntimeHarness.FrameCommand(
             MessageIds.ModuleCommand,
             ModuleFrames.Command(alias.Value, sequence, new SendChat(channel, text, string.Empty)),
-            sequence);
+            sequence
+        );
 
         Assert.True(harness.QueueCommand(session, frame, sequence));
     }
@@ -513,13 +519,15 @@ public sealed class EventFanOutTests
         EntityHandle sender,
         string targetName,
         string text,
-        uint sequence)
+        uint sequence
+    )
     {
-        WireEntityId alias = OwnAlias(harness, session, sender);
+        var alias = OwnAlias(harness, session, sender);
         var frame = RuntimeHarness.FrameCommand(
             MessageIds.ModuleCommand,
             ModuleFrames.Command(alias.Value, sequence, new SendChat(ChatChannel.Private, text, targetName)),
-            sequence);
+            sequence
+        );
 
         Assert.True(harness.QueueCommand(session, frame, sequence));
     }
@@ -542,10 +550,11 @@ public sealed class EventFanOutTests
     /// <summary>Returns the observer alias of an entity, failing the test when it is not visible.</summary>
     private static WireEntityId AliasOf(RuntimeHarness harness, JoinedSession session, EntityHandle handle)
     {
-        Assert.True(harness.Interest.TryGetObserver(session.Id, out ObserverInterest observer));
+        Assert.True(harness.Interest.TryGetObserver(session.Id, out var observer));
         Assert.True(
-            observer.Aliases.TryGetAlias(handle, out WireEntityId alias),
-            "The session has no alias for the entity, so it cannot name it.");
+            observer.Aliases.TryGetAlias(handle, out var alias),
+            "The session has no alias for the entity, so it cannot name it."
+        );
 
         return alias;
     }
@@ -566,20 +575,20 @@ public sealed class EventFanOutTests
         // tick therefore describes the entity's current state.
         for (var index = session.Snapshots.Count - 1; index >= 0; index--)
         {
-            SnapshotReadResult snapshot = SnapshotCodec.Read(new ReadOnlySequence<byte>(session.Snapshots[index]));
+            var snapshot = SnapshotCodec.Read(new ReadOnlySequence<byte>(session.Snapshots[index]));
             Assert.True(snapshot.Success);
 
-            foreach (EntitySpawnSnapshot spawn in snapshot.Spawns)
+            foreach (var spawn in snapshot.Spawns)
             {
-                if (spawn.Id == alias && TryReadHp(spawn.Components.Span, out int spawned))
+                if (spawn.Id == alias && TryReadHp(spawn.Components.Span, out var spawned))
                 {
                     return spawned;
                 }
             }
 
-            foreach (EntityUpdateSnapshot update in snapshot.Updates)
+            foreach (var update in snapshot.Updates)
             {
-                if (update.Id == alias && TryReadHp(update.Components.Span, out int updated))
+                if (update.Id == alias && TryReadHp(update.Components.Span, out var updated))
                 {
                     return updated;
                 }
@@ -597,12 +606,12 @@ public sealed class EventFanOutTests
 
         while (set.Length - offset >= 4)
         {
-            ushort id = BinaryPrimitives.ReadUInt16LittleEndian(set[offset..]);
-            ushort length = BinaryPrimitives.ReadUInt16LittleEndian(set[(offset + 2)..]);
+            var id = BinaryPrimitives.ReadUInt16LittleEndian(set[offset..]);
+            var length = BinaryPrimitives.ReadUInt16LittleEndian(set[(offset + 2)..]);
 
-            if (id == CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>())
+            if (id == Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>())
             {
-                if (!CryBits.Contracts.Modules.ComponentBytes.TryRead(set.Slice(offset + 4, length), out VitalPools vitals))
+                if (!Contracts.Modules.ComponentBytes.TryRead(set.Slice(offset + 4, length), out VitalPools vitals))
                 {
                     return false;
                 }

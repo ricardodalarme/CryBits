@@ -29,15 +29,18 @@ public sealed class BridgeTests
     private static readonly byte East = Heading.Right.Value;
     private static readonly byte West = Heading.Left.Value;
 
-    private static TileAttribute? Bridge(TilePosition tile) => tile switch
-    {
-        { Y: 3, X: 1 or 5 } => new TileAttribute { Stairs = true },
-        { Y: 3, X: >= 2 and <= 4 } => new TileAttribute { Bridge = true },
-        _ => null,
-    };
+    private static TileAttribute? Bridge(TilePosition tile) =>
+        tile switch
+        {
+            { Y: 3, X: 1 or 5 } => new TileAttribute { Stairs = true },
+            { Y: 3, X: >= 2 and <= 4 } => new TileAttribute { Bridge = true },
+            _ => null,
+        };
 
-    private static CoreZone NewZone() => CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(
-        Fighting, blocked: tile => tile is { X: 3, Y: 3 }, attributes: Bridge));
+    private static CoreZone NewZone() =>
+        CoreSystemTestKit.NewZone(
+            CoreSystemTestKit.NewContent(Fighting, blocked: tile => tile is { X: 3, Y: 3 }, attributes: Bridge)
+        );
 
     private static Position Walk(CoreZone zone, EntityHandle player, byte heading, int ticks, ref uint sequence)
     {
@@ -118,7 +121,10 @@ public sealed class BridgeTests
     [InlineData(true, true, null)]
     [InlineData(false, false, null)]
     public void Melee_reaches_only_its_own_floor(
-        bool attackerRaised, bool targetRaised, CommandRejectionReason? expected)
+        bool attackerRaised,
+        bool targetRaised,
+        CommandRejectionReason? expected
+    )
     {
         var zone = NewZone();
         var alice = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 3));
@@ -152,7 +158,12 @@ public sealed class BridgeTests
     {
         var content = CoreSystemTestKit.NewContent(attributes: Bridge);
         var stairs = new Position(CoreSystemTestKit.Map, new TilePosition(1, 3).ToWorldCenter(), Direction.Right);
-        var deck = new Position(CoreSystemTestKit.Map, new TilePosition(2, 3).ToWorldCenter(), Direction.Left, Floors.Raised);
+        var deck = new Position(
+            CoreSystemTestKit.Map,
+            new TilePosition(2, 3).ToWorldCenter(),
+            Direction.Left,
+            Floors.Raised
+        );
         var ground = stairs with { World = new TilePosition(2, 4).ToWorldCenter() };
 
         Assert.True(Floors.Meet(content.Maps, stairs, deck));
@@ -183,7 +194,12 @@ public sealed class BridgeTests
     {
         var maps = CoreSystemTestKit.NewContent(attributes: Bridge).Maps;
         var stairs = new Position(CoreSystemTestKit.Map, new TilePosition(1, 3).ToWorldCenter(), Direction.Right);
-        var deck = new Position(CoreSystemTestKit.Map, new TilePosition(3, 3).ToWorldCenter(), Direction.Left, Floors.Raised);
+        var deck = new Position(
+            CoreSystemTestKit.Map,
+            new TilePosition(3, 3).ToWorldCenter(),
+            Direction.Left,
+            Floors.Raised
+        );
         var ground = stairs with { World = new TilePosition(1, 5).ToWorldCenter() };
 
         Assert.Equal(Floors.Raised, Floors.OfShot(maps, stairs, deck, 1, 0));

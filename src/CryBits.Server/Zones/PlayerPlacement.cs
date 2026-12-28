@@ -1,6 +1,5 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
-using CryBits.Core.Results;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Vitals;
@@ -66,7 +65,8 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
         ServerOptions options,
         Func<Tick> lastTick,
         ILogger logger,
-        StaffProfileRefresher? staffProfiles = null)
+        StaffProfileRefresher? staffProfiles = null
+    )
     {
         _sessions = sessions;
         _world = world;
@@ -91,9 +91,9 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
         _logger = logger;
     }
 
-    private Dictionary<SessionId, SpawnedCharacter> _spawned => _locations.Spawned;
+    private Dictionary<SessionId, SpawnedCharacter> Spawned => _locations.Spawned;
 
-    private Dictionary<EntityKey, SpawnedCharacter> _lingering => _locations.Lingering;
+    private Dictionary<EntityKey, SpawnedCharacter> Lingering => _locations.Lingering;
 
     private readonly List<SessionId> _releaseScratch = [];
     private readonly List<SessionActor> _evictScratch = [];
@@ -140,9 +140,11 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
 
         foreach (var session in _observers.Sessions)
         {
-            if (!_sessions.TryGet(session, out var actor)
+            if (
+                !_sessions.TryGet(session, out var actor)
                 || actor.HasDisconnected
-                || actor.State is SessionState.Draining or SessionState.Closed)
+                || actor.State is SessionState.Draining or SessionState.Closed
+            )
             {
                 _releaseScratch.Add(session);
             }
@@ -202,13 +204,17 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
         for (var index = 0; index < _evictScratch.Count; index++)
         {
             var actor = _evictScratch[index];
-            var spawnedHere = _spawned.TryGetValue(actor.Id, out var spawned) && spawned.Zone == id;
+            var spawnedHere = Spawned.TryGetValue(actor.Id, out var spawned) && spawned.Zone == id;
             if (!spawnedHere && actor.Observer.Zone != id)
             {
                 continue;
             }
 
-            _router.Reject(actor.Id, ProtocolErrorCode.Internal, "This area had an error and restarted. Please log in again.");
+            _router.Reject(
+                actor.Id,
+                ProtocolErrorCode.Internal,
+                "This area had an error and restarted. Please log in again."
+            );
             actor.RequestAbort(SessionCloseReason.InternalError);
 
             if (spawnedHere)
@@ -221,10 +227,10 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
 
         _evictScratch.Clear();
 
-        if (_lingering.Count > 0)
+        if (Lingering.Count > 0)
         {
             _lingeringScratch.Clear();
-            foreach (var pair in _lingering)
+            foreach (var pair in Lingering)
             {
                 if (pair.Value.Zone == id)
                 {
@@ -235,7 +241,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
             for (var index = 0; index < _lingeringScratch.Count; index++)
             {
                 var key = _lingeringScratch[index];
-                if (_lingering.Remove(key, out var entry))
+                if (Lingering.Remove(key, out var entry))
                 {
                     DespawnEntity(entry.Zone, entry.Key, entry.Handle, tick);
                 }
@@ -270,10 +276,12 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
 
     private void SpawnOne(CharacterSpawnTicket ticket, Tick tick)
     {
-        if (!_sessions.TryGet(ticket.SessionId, out var actor)
+        if (
+            !_sessions.TryGet(ticket.SessionId, out var actor)
             || actor.HasDisconnected
             || actor.State is SessionState.Draining or SessionState.Closed
-            || actor.State != SessionState.EnteringZone)
+            || actor.State != SessionState.EnteringZone
+        )
         {
             return;
         }
@@ -284,33 +292,40 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
             return;
         }
 
-        ContentSnapshot? live = _content.Snapshot;
+        var live = _content.Snapshot;
         if (live is null || live.Revision != ticket.Content.Revision)
         {
             DeliverSpawnFailure(
                 ticket,
                 CharacterErrors.ContentNotReady,
-                "Live content changed after the handshake pinned its revision.");
+                "Live content changed after the handshake pinned its revision."
+            );
             return;
         }
 
-        if (_lingering.Remove(ticket.Spawn.Key, out var lingering))
+        if (Lingering.Remove(ticket.Spawn.Key, out var lingering))
         {
-            if (_world.FindZone(lingering.Zone) is { } lingeringZone
-                && lingeringZone.World.Entities.IsAlive(lingering.Handle))
+            if (
+                _world.FindZone(lingering.Zone) is { } lingeringZone
+                && lingeringZone.World.Entities.IsAlive(lingering.Handle)
+            )
             {
                 if (!_persistence.Roster.Return(lingering.Key))
                 {
                     _ = _persistence.Roster.EnsureCharacterBound(lingering.Key, ticket.Spawn.Record);
                 }
 
-                _spawned[ticket.SessionId] = new SpawnedCharacter(lingering.Zone, lingering.Key, lingering.Handle);
+                Spawned[ticket.SessionId] = new SpawnedCharacter(lingering.Zone, lingering.Key, lingering.Handle);
                 _recorder?.Joined(ticket.SessionId, ticket.Spawn.Record);
                 _spawner.Returned(live, ticket.Spawn);
 
-                if (!actor.TryEnqueue(new SessionMessage.CharacterSpawned(lingering.Zone, lingering.Handle, lingering.Key)))
+                if (
+                    !actor.TryEnqueue(
+                        new SessionMessage.CharacterSpawned(lingering.Zone, lingering.Handle, lingering.Key)
+                    )
+                )
                 {
-                    _spawned.Remove(ticket.SessionId);
+                    Spawned.Remove(ticket.SessionId);
                     _recorder?.Left(ticket.SessionId);
                     if (ShouldLinger(lingering.Zone, lingering.Handle, tick))
                     {
@@ -334,23 +349,24 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
             DeliverSpawnFailure(
                 ticket,
                 CharacterErrors.AlreadyOnline,
-                "The character is already live in a simulated zone.");
+                "The character is already live in a simulated zone."
+            );
             return;
         }
 
         var spawn = _persistence.Ledger.ReturnPending(ticket.Spawn);
         zone = _copies.PlaceInCopy(zone, ticket.Content, ref spawn);
-        Result<EntityHandle> spawned = _spawner.Spawn(zone, ticket.Content, spawn, tick);
+        var spawned = _spawner.Spawn(zone, ticket.Content, spawn, tick);
         if (spawned.IsFailure)
         {
             DeliverSpawnFailure(ticket, spawned.Error.Code, spawned.Error.Message);
             return;
         }
 
-        EntityHandle handle = spawned.Value;
+        var handle = spawned.Value;
         Protect(zone, handle, ticket.Content, tick);
         _ = _persistence.Roster.EnsureCharacterBound(spawn.Key, spawn.Record);
-        _spawned[ticket.SessionId] = new SpawnedCharacter(zone.Id, ticket.Spawn.Key, handle);
+        Spawned[ticket.SessionId] = new SpawnedCharacter(zone.Id, ticket.Spawn.Key, handle);
         _recorder?.Joined(ticket.SessionId, ticket.Spawn.Record);
 
         if (!actor.TryEnqueue(new SessionMessage.CharacterSpawned(zone.Id, handle, ticket.Spawn.Key)))
@@ -358,7 +374,8 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
             DespawnSpawned(ticket.SessionId, zone.Id, ticket.Spawn.Key, handle, tick);
             _logger.LogWarning(
                 "Session {SessionId} closed before its character spawn result could be delivered; the spawn was rolled back.",
-                ticket.SessionId);
+                ticket.SessionId
+            );
         }
     }
 
@@ -379,9 +396,11 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
 
     private void DeliverSpawnFailure(CharacterSpawnTicket ticket, string code, string detail)
     {
-        if (!_sessions.TryGet(ticket.SessionId, out var actor)
+        if (
+            !_sessions.TryGet(ticket.SessionId, out var actor)
             || actor.State is SessionState.Draining or SessionState.Closed
-            || actor.HasDisconnected)
+            || actor.HasDisconnected
+        )
         {
             return;
         }
@@ -391,7 +410,8 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
             _logger.LogWarning(
                 "Session {SessionId} could not receive its character spawn failure {ErrorCode}.",
                 ticket.SessionId,
-                code);
+                code
+            );
         }
     }
 
@@ -416,15 +436,17 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
 
     private void PruneReleasedSpawns(Tick tick)
     {
-        if (_spawned.Count > 0)
+        if (Spawned.Count > 0)
         {
             _spawnScratch.Clear();
-            foreach (var pair in _spawned)
+            foreach (var pair in Spawned)
             {
-                if (!_sessions.TryGet(pair.Key, out var actor)
+                if (
+                    !_sessions.TryGet(pair.Key, out var actor)
                     || actor.HasDisconnected
                     || actor.State is SessionState.Draining or SessionState.Closed
-                    || actor.AbortReason != SessionCloseReason.None)
+                    || actor.AbortReason != SessionCloseReason.None
+                )
                 {
                     _spawnScratch.Add(pair.Key);
                 }
@@ -433,11 +455,11 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
             for (var index = 0; index < _spawnScratch.Count; index++)
             {
                 var session = _spawnScratch[index];
-                if (_spawned.TryGetValue(session, out var entry))
+                if (Spawned.TryGetValue(session, out var entry))
                 {
                     if (ShouldLinger(entry.Zone, entry.Handle, tick))
                     {
-                        _spawned.Remove(session);
+                        Spawned.Remove(session);
                         _recorder?.Left(session);
                         Linger(entry);
                     }
@@ -451,13 +473,13 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
             _spawnScratch.Clear();
         }
 
-        if (_lingering.Count == 0)
+        if (Lingering.Count == 0)
         {
             return;
         }
 
         _lingeringScratch.Clear();
-        foreach (var pair in _lingering)
+        foreach (var pair in Lingering)
         {
             if (!ShouldLinger(pair.Value.Zone, pair.Value.Handle, tick))
             {
@@ -468,7 +490,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
         for (var index = 0; index < _lingeringScratch.Count; index++)
         {
             var key = _lingeringScratch[index];
-            if (_persistence.Roster.TryReleaseLingering(key, _isClaimed) && _lingering.Remove(key, out var entry))
+            if (_persistence.Roster.TryReleaseLingering(key, _isClaimed) && Lingering.Remove(key, out var entry))
             {
                 DespawnEntity(entry.Zone, entry.Key, entry.Handle, tick);
             }
@@ -498,10 +520,10 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
 
     private void ReleaseAllSpawns()
     {
-        if (_spawned.Count > 0)
+        if (Spawned.Count > 0)
         {
             _spawnScratch.Clear();
-            foreach (var session in _spawned.Keys)
+            foreach (var session in Spawned.Keys)
             {
                 _spawnScratch.Add(session);
             }
@@ -509,7 +531,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
             for (var index = 0; index < _spawnScratch.Count; index++)
             {
                 var session = _spawnScratch[index];
-                if (_spawned.TryGetValue(session, out var entry))
+                if (Spawned.TryGetValue(session, out var entry))
                 {
                     DespawnSpawned(session, entry.Zone, entry.Key, entry.Handle, _lastTick());
                 }
@@ -518,13 +540,13 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
             _spawnScratch.Clear();
         }
 
-        if (_lingering.Count == 0)
+        if (Lingering.Count == 0)
         {
             return;
         }
 
         _lingeringScratch.Clear();
-        foreach (var key in _lingering.Keys)
+        foreach (var key in Lingering.Keys)
         {
             _lingeringScratch.Add(key);
         }
@@ -532,7 +554,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
         for (var index = 0; index < _lingeringScratch.Count; index++)
         {
             var key = _lingeringScratch[index];
-            if (_lingering.Remove(key, out var entry))
+            if (Lingering.Remove(key, out var entry))
             {
                 DespawnEntity(entry.Zone, entry.Key, entry.Handle, _lastTick());
             }
@@ -541,23 +563,14 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
         _lingeringScratch.Clear();
     }
 
-    private void DespawnSpawned(
-        SessionId session,
-        ZoneId zoneId,
-        EntityKey key,
-        EntityHandle handle,
-        Tick tick)
+    private void DespawnSpawned(SessionId session, ZoneId zoneId, EntityKey key, EntityHandle handle, Tick tick)
     {
-        _spawned.Remove(session);
+        Spawned.Remove(session);
         _recorder?.Left(session);
         DespawnEntity(zoneId, key, handle, tick);
     }
 
-    private void DespawnEntity(
-        ZoneId zoneId,
-        EntityKey key,
-        EntityHandle handle,
-        Tick tick)
+    private void DespawnEntity(ZoneId zoneId, EntityKey key, EntityHandle handle, Tick tick)
     {
         _locations.UnavailableTransferWarnings.Remove(key);
 
@@ -581,12 +594,12 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
 
     private void Linger(SpawnedCharacter character)
     {
-        _lingering[character.Key] = character;
+        Lingering[character.Key] = character;
         _persistence.Roster.Linger(character.Key);
     }
 
     /// <summary>Whether a session's character stays in the world after the session goes.</summary>
     private bool KeepsCharacter(SessionId session, EntityKey key) =>
-        _lingering.ContainsKey(key)
-        || (_spawned.TryGetValue(session, out var spawned) && ShouldLinger(spawned.Zone, spawned.Handle, _lastTick()));
+        Lingering.ContainsKey(key)
+        || (Spawned.TryGetValue(session, out var spawned) && ShouldLinger(spawned.Zone, spawned.Handle, _lastTick()));
 }

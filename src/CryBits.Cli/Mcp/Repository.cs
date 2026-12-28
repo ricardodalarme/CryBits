@@ -11,9 +11,20 @@ public sealed record Repository(string Root)
     /// <exception cref="InvalidOperationException">No folder above holds <c>CryBits.slnx</c>.</exception>
     public static string Find()
     {
-        foreach (string? start in new[] { Environment.GetEnvironmentVariable("CRYBITS_ROOT"), Environment.CurrentDirectory, AppContext.BaseDirectory })
+        foreach (
+            var start in new[]
+            {
+                Environment.GetEnvironmentVariable("CRYBITS_ROOT"),
+                Environment.CurrentDirectory,
+                AppContext.BaseDirectory,
+            }
+        )
         {
-            for (var folder = start is null ? null : new DirectoryInfo(start); folder is not null; folder = folder.Parent)
+            for (
+                var folder = start is null ? null : new DirectoryInfo(start);
+                folder is not null;
+                folder = folder.Parent
+            )
             {
                 if (File.Exists(Path.Combine(folder.FullName, "CryBits.slnx")))
                 {
@@ -30,7 +41,11 @@ public sealed record Repository(string Root)
     /// <param name="cancellationToken">Cancels the build.</param>
     /// <returns>The built assembly.</returns>
     public Task<string> BuildAsync(string project, CancellationToken cancellationToken) =>
-        BuildProjectAsync(Path.Combine(Root, "src", project, project + ".csproj"), Path.Combine(Root, "artifacts"), cancellationToken);
+        BuildProjectAsync(
+            Path.Combine(Root, "src", project, project + ".csproj"),
+            Path.Combine(Root, "artifacts"),
+            cancellationToken
+        );
 
     /// <summary>Builds a project of this checkout, wherever it is, and returns the path of its assembly.</summary>
     /// <param name="path">The project file.</param>
@@ -39,17 +54,22 @@ public sealed record Repository(string Root)
     /// <returns>The built assembly.</returns>
     public async Task<string> BuildProjectAsync(string path, string artifacts, CancellationToken cancellationToken)
     {
-        string project = Path.GetFileNameWithoutExtension(path);
+        var project = Path.GetFileNameWithoutExtension(path);
         // Two agents can start programs in the same checkout at once; one build at a time keeps their
         // shared output folders intact.
-        string lockFolder = Path.Combine(Root, "artifacts", ".build");
+        var lockFolder = Path.Combine(Root, "artifacts", ".build");
         Directory.CreateDirectory(lockFolder);
         FileStream buildLock;
         while (true)
         {
             try
             {
-                buildLock = new FileStream(Path.Combine(lockFolder, "programs.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                buildLock = new FileStream(
+                    Path.Combine(lockFolder, "programs.lock"),
+                    FileMode.OpenOrCreate,
+                    FileAccess.ReadWrite,
+                    FileShare.None
+                );
                 break;
             }
             catch (IOException)
@@ -61,29 +81,32 @@ public sealed record Repository(string Root)
 
         using (buildLock)
         {
-        var start = new ProcessStartInfo("dotnet")
-        {
-            WorkingDirectory = Root,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (string argument in new[] { "build", path, "--artifacts-path", artifacts, "--nologo", "-v", "q" })
-        {
-            start.ArgumentList.Add(argument);
-        }
+            var start = new ProcessStartInfo("dotnet")
+            {
+                WorkingDirectory = Root,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            foreach (var argument in new[] { "build", path, "--artifacts-path", artifacts, "--nologo", "-v", "q" })
+            {
+                start.ArgumentList.Add(argument);
+            }
 
-        using Process build = Process.Start(start)!;
-        Task<string> output = build.StandardOutput.ReadToEndAsync(cancellationToken);
-        Task<string> error = build.StandardError.ReadToEndAsync(cancellationToken);
-        await build.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-        if (build.ExitCode != 0)
-        {
-            IEnumerable<string> errors = (await output + await error).Split('\n').Where(static line => line.Contains("error", StringComparison.Ordinal)).Take(10);
-            throw new InvalidOperationException($"{project} does not build:\n{string.Join('\n', errors)}");
-        }
+            using var build = Process.Start(start)!;
+            var output = build.StandardOutput.ReadToEndAsync(cancellationToken);
+            var error = build.StandardError.ReadToEndAsync(cancellationToken);
+            await build.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            if (build.ExitCode != 0)
+            {
+                var errors = (await output + await error)
+                    .Split('\n')
+                    .Where(static line => line.Contains("error", StringComparison.Ordinal))
+                    .Take(10);
+                throw new InvalidOperationException($"{project} does not build:\n{string.Join('\n', errors)}");
+            }
 
-        return Path.Combine(artifacts, "bin", project, "debug", project + ".dll");
+            return Path.Combine(artifacts, "bin", project, "debug", project + ".dll");
         }
     }
 }

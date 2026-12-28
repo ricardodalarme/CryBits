@@ -4,13 +4,12 @@ namespace CryBits.Client.Tests.Interface;
 
 public sealed class ItemGridModelTests
 {
-    private static ItemGridLayout Layout(int width = 276, int cell = 42, int gap = 4) =>
-        new(width, cell, cell, gap);
+    private static ItemGridLayout Layout(int width = 276, int cell = 42, int gap = 4) => new(width, cell, cell, gap);
 
     [Fact]
     public void Six_six_four_cells_fit_in_the_inventory_width()
     {
-        ItemGridLayout layout = Layout();
+        var layout = Layout();
 
         Assert.Equal(6, layout.Columns);
         Assert.Equal(5, layout.Rows(30));
@@ -33,7 +32,7 @@ public sealed class ItemGridModelTests
     [InlineData(0, 230, -1)]
     public void Hit_testing_respects_cells_gaps_and_bounds(int x, int y, int expected)
     {
-        ItemGridLayout layout = Layout();
+        var layout = Layout();
 
         Assert.Equal(expected, layout.HitTest(x, y, 30));
     }
@@ -41,7 +40,7 @@ public sealed class ItemGridModelTests
     [Fact]
     public void Hit_testing_ignores_cells_past_the_count()
     {
-        ItemGridLayout layout = Layout();
+        var layout = Layout();
 
         Assert.Equal(-1, layout.HitTest(0, 0, 0));
         Assert.Equal(5, layout.HitTest(230, 0, 6));
@@ -51,8 +50,8 @@ public sealed class ItemGridModelTests
     [Fact]
     public void A_narrow_container_keeps_one_column_and_zero_width_still_hits_one_column()
     {
-        ItemGridLayout narrow = Layout(width: 10);
-        ItemGridLayout zero = Layout(width: 0);
+        var narrow = Layout(width: 10);
+        var zero = Layout(width: 0);
 
         Assert.Equal(1, narrow.Columns);
         Assert.Equal(new ItemGridCell(0, 46, 42, 42), narrow.Cell(1));
@@ -63,7 +62,7 @@ public sealed class ItemGridModelTests
     [Fact]
     public void Navigation_wraps_left_and_right_across_rows_and_clamps_up_and_down()
     {
-        ItemGridLayout layout = Layout();
+        var layout = Layout();
 
         Assert.Equal(1, layout.Navigate(0, 30, ItemGridDirection.Right));
         Assert.Equal(6, layout.Navigate(5, 30, ItemGridDirection.Right));
@@ -78,7 +77,7 @@ public sealed class ItemGridModelTests
     [Fact]
     public void Navigation_on_a_partial_last_row_stays_on_an_existing_cell()
     {
-        ItemGridLayout layout = Layout();
+        var layout = Layout();
 
         Assert.Equal(7, layout.Navigate(5, 8, ItemGridDirection.Down));
         Assert.Equal(7, layout.Navigate(7, 8, ItemGridDirection.Down));
@@ -90,7 +89,7 @@ public sealed class ItemGridModelTests
     [Fact]
     public void Navigation_without_cells_stays_empty_and_a_fresh_model_selects_zero()
     {
-        ItemGridLayout layout = Layout();
+        var layout = Layout();
         var empty = new ItemGridModel(layout);
         var model = new ItemGridModel(layout);
         model.Update(4);

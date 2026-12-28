@@ -25,8 +25,6 @@ public sealed class SpriteBatchAdapter : ISpriteBatch, IDisposable
     private readonly GraphicsDevice _device;
     private readonly RasterizerState _scissorState;
 
-    private bool _begun;
-
     /// <summary>Creates an adapter over a sprite batch.</summary>
     /// <param name="batch">The batch to forward to.</param>
     /// <exception cref="ArgumentNullException"><paramref name="batch"/> is <see langword="null"/>.</exception>
@@ -36,20 +34,16 @@ public sealed class SpriteBatchAdapter : ISpriteBatch, IDisposable
 
         _batch = batch;
         _device = batch.GraphicsDevice;
-        _scissorState = new RasterizerState
-        {
-            CullMode = CullMode.None,
-            ScissorTestEnable = true,
-        };
+        _scissorState = new RasterizerState { CullMode = CullMode.None, ScissorTestEnable = true };
     }
 
     /// <summary>Returns whether a batch is currently open.</summary>
-    public bool IsBegun => _begun;
+    public bool IsBegun { get; private set; }
 
     /// <inheritdoc />
     public void Begin(SpriteBatchSettings settings)
     {
-        if (_begun)
+        if (IsBegun)
         {
             throw new InvalidOperationException("A sprite batch is already open.");
         }
@@ -68,29 +62,37 @@ public sealed class SpriteBatchAdapter : ISpriteBatch, IDisposable
             DepthStencilState.None,
             rasterizer,
             effect: null,
-            settings.Transform);
+            settings.Transform
+        );
 
-        _begun = true;
+        IsBegun = true;
     }
 
     /// <inheritdoc />
     public void End()
     {
-        if (!_begun)
+        if (!IsBegun)
         {
             return;
         }
 
         _batch.End();
-        _begun = false;
+        IsBegun = false;
     }
 
     /// <inheritdoc />
-    public void Draw(ITextureHandle texture, RectF destination, RectF? source, Rgba tint, SpriteFlip flip, int rotation = 0)
+    public void Draw(
+        ITextureHandle texture,
+        RectF destination,
+        RectF? source,
+        Rgba tint,
+        SpriteFlip flip,
+        int rotation = 0
+    )
     {
         ArgumentNullException.ThrowIfNull(texture);
 
-        if (!_begun)
+        if (!IsBegun)
         {
             throw new InvalidOperationException("A sprite batch must be open before drawing.");
         }
@@ -101,11 +103,7 @@ public sealed class SpriteBatchAdapter : ISpriteBatch, IDisposable
         }
 
         Rectangle? sourceRectangle = source is { } sourceRect
-            ? new Rectangle(
-                (int)sourceRect.X,
-                (int)sourceRect.Y,
-                (int)sourceRect.Width,
-                (int)sourceRect.Height)
+            ? new Rectangle((int)sourceRect.X, (int)sourceRect.Y, (int)sourceRect.Width, (int)sourceRect.Height)
             : null;
 
         float sourceWidth = sourceRectangle?.Width ?? handle.Width;
@@ -113,9 +111,10 @@ public sealed class SpriteBatchAdapter : ISpriteBatch, IDisposable
 
         var scale = new Vector2(
             sourceWidth <= 0f ? 1f : destination.Width / sourceWidth,
-            sourceHeight <= 0f ? 1f : destination.Height / sourceHeight);
+            sourceHeight <= 0f ? 1f : destination.Height / sourceHeight
+        );
 
-        SpriteEffects effects = SpriteEffects.None;
+        var effects = SpriteEffects.None;
         if ((flip & SpriteFlip.Horizontal) != 0)
         {
             effects |= SpriteEffects.FlipHorizontally;
@@ -128,9 +127,10 @@ public sealed class SpriteBatchAdapter : ISpriteBatch, IDisposable
 
         // A turned sprite turns about its middle, so it is placed by its middle.
         var origin = rotation == 0 ? Vector2.Zero : new Vector2(sourceWidth / 2f, sourceHeight / 2f);
-        var position = rotation == 0
-            ? new Vector2(destination.X, destination.Y)
-            : new Vector2(destination.X + (destination.Width / 2f), destination.Y + (destination.Height / 2f));
+        var position =
+            rotation == 0
+                ? new Vector2(destination.X, destination.Y)
+                : new Vector2(destination.X + (destination.Width / 2f), destination.Y + (destination.Height / 2f));
 
         _batch.Draw(
             handle.Texture,
@@ -141,7 +141,8 @@ public sealed class SpriteBatchAdapter : ISpriteBatch, IDisposable
             origin,
             scale,
             effects,
-            layerDepth: 0f);
+            layerDepth: 0f
+        );
     }
 
     /// <inheritdoc />

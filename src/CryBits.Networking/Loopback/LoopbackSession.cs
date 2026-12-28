@@ -16,7 +16,10 @@ public sealed class LoopbackSession : ISessionChannel
 
     /// <summary>Wraps <paramref name="link"/> as a session.</summary>
     /// <param name="link">The endpoint to expose.</param>
-    internal LoopbackSession(LoopbackLink link) => _link = link;
+    internal LoopbackSession(LoopbackLink link)
+    {
+        _link = link;
+    }
 
     /// <inheritdoc />
     public SessionId Id => _link.Id;
@@ -59,7 +62,11 @@ public sealed class LoopbackSession : ISessionChannel
 
         if (!SendOptions.IsDefined(options.Delivery))
         {
-            throw new ArgumentOutOfRangeException(nameof(options), options.Delivery, "The delivery mode is not defined.");
+            throw new ArgumentOutOfRangeException(
+                nameof(options),
+                options.Delivery,
+                "The delivery mode is not defined."
+            );
         }
 
         _link.EnsureOpen();
@@ -78,9 +85,12 @@ public sealed class LoopbackSession : ISessionChannel
 
             if (_link.IsClosed)
             {
-                return TransportReceiveResult.Fail(new TransportError(
-                    TransportErrorCode.Closed,
-                    $"The loopback session closed. Reason: {_link.CloseReason}."));
+                return TransportReceiveResult.Fail(
+                    new TransportError(
+                        TransportErrorCode.Closed,
+                        $"The loopback session closed. Reason: {_link.CloseReason}."
+                    )
+                );
             }
 
             await _link.ReceiveSignal.WaitAsync(ct).ConfigureAwait(false);

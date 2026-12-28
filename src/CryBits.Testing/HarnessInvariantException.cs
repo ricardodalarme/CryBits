@@ -1,6 +1,6 @@
-using CryBits.Testing.Invariants;
 using System.Collections.Immutable;
 using System.Text;
+using CryBits.Testing.Invariants;
 
 namespace CryBits.Testing;
 

@@ -1,7 +1,7 @@
+using System.Collections.ObjectModel;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Folders;
-using System.Collections.ObjectModel;
 
 namespace CryBits.Editor.Panels.Animations;
 
@@ -44,7 +44,8 @@ public sealed partial class AnimationsViewModel
             {
                 ChangeClip(
                     clip => clip with { Next = next },
-                    next is null ? "Nothing follows." : $"Goes on with {next}.");
+                    next is null ? "Nothing follows." : $"Goes on with {next}."
+                );
             }
         }
     }
@@ -69,7 +70,8 @@ public sealed partial class AnimationsViewModel
     /// <summary>Which sound plays at the chosen step.</summary>
     public MarkChoice? SelectedSound
     {
-        get => _sounds.FirstOrDefault(choice => choice.Id == (MarkAt(AnimationMarkKind.Sound)?.Reference ?? Guid.Empty));
+        get =>
+            _sounds.FirstOrDefault(choice => choice.Id == (MarkAt(AnimationMarkKind.Sound)?.Reference ?? Guid.Empty));
         set
         {
             if (value is not null && SoundHere)
@@ -82,7 +84,8 @@ public sealed partial class AnimationsViewModel
     /// <summary>The visual effect that starts at the chosen step.</summary>
     public MarkChoice? SelectedEffect
     {
-        get => _effects.FirstOrDefault(choice => choice.Id == (MarkAt(AnimationMarkKind.Effect)?.Reference ?? Guid.Empty));
+        get =>
+            _effects.FirstOrDefault(choice => choice.Id == (MarkAt(AnimationMarkKind.Effect)?.Reference ?? Guid.Empty));
         set
         {
             if (value is not null)
@@ -118,50 +121,65 @@ public sealed partial class AnimationsViewModel
 
         var step = _step;
         ChangeClip(
-            clip => clip with
-            {
-                Marks =
-                [
-                    .. (clip.Marks.IsDefault ? [] : clip.Marks).Where(mark => mark.Step != step || mark.Kind != kind),
-                    .. reference is { } id ? [new AnimationMark(step, kind, id)] : Array.Empty<AnimationMark>(),
-                ],
-            },
-            FormattableString.Invariant($"Step {step + 1} changed."));
+            clip =>
+                clip with
+                {
+                    Marks =
+                    [
+                        .. (clip.Marks.IsDefault ? [] : clip.Marks).Where(mark =>
+                            mark.Step != step || mark.Kind != kind
+                        ),
+                        .. reference is { } id ? [new AnimationMark(step, kind, id)] : Array.Empty<AnimationMark>(),
+                    ],
+                },
+            FormattableString.Invariant($"Step {step + 1} changed.")
+        );
     }
 
-    private string MarkText(SheetClip clip, int step)
+    private static string MarkText(SheetClip clip, int step)
     {
         if (clip.Marks.IsDefault)
         {
             return string.Empty;
         }
 
-        return string.Join(", ", clip.Marks.Where(mark => mark.Step == step).OrderBy(static mark => mark.Kind)
-            .Select(static mark => mark.Kind.ToString().ToLowerInvariant()));
+        return string.Join(
+            ", ",
+            clip.Marks.Where(mark => mark.Step == step)
+                .OrderBy(static mark => mark.Kind)
+                .Select(static mark => mark.Kind.ToString().ToLowerInvariant())
+        );
     }
 
     private void ShowMarkChoices(ContentSnapshot draft)
     {
         var was = _reloading;
         _reloading = true;
-        Refill(_sounds,
-        [
-            new MarkChoice(Guid.Empty, "The map's step sound"),
-            .. draft.Assets.Items.Where(static asset => asset.Kind == AssetKind.Sound)
-                .Select(asset => new MarkChoice(
-                    asset.Id.Value,
-                    Path.GetFileName(_images.FileOf(asset.Id)) ?? asset.Id.Value.ToString("D")))
-                .OrderBy(static choice => choice.Name, StringComparer.OrdinalIgnoreCase),
-        ]);
-        Refill(_effects,
-        [
-            new MarkChoice(Guid.Empty, "No effect"),
-            .. draft.Definitions.VisualEffects.Items
-                .Select(effect => new MarkChoice(
-                    effect.Id.Value,
-                    Panels.Definitions.DefinitionLabel.For(effect.Id.Value, effect.Name, draft.Localization)))
-                .OrderBy(static choice => choice.Name, StringComparer.OrdinalIgnoreCase),
-        ]);
+        Refill(
+            _sounds,
+            [
+                new MarkChoice(Guid.Empty, "The map's step sound"),
+                .. draft
+                    .Assets.Items.Where(static asset => asset.Kind == AssetKind.Sound)
+                    .Select(asset => new MarkChoice(
+                        asset.Id.Value,
+                        Path.GetFileName(_images.FileOf(asset.Id)) ?? asset.Id.Value.ToString("D")
+                    ))
+                    .OrderBy(static choice => choice.Name, StringComparer.OrdinalIgnoreCase),
+            ]
+        );
+        Refill(
+            _effects,
+            [
+                new MarkChoice(Guid.Empty, "No effect"),
+                .. draft
+                    .Definitions.VisualEffects.Items.Select(effect => new MarkChoice(
+                        effect.Id.Value,
+                        Definitions.DefinitionLabel.For(effect.Id.Value, effect.Name, draft.Localization)
+                    ))
+                    .OrderBy(static choice => choice.Name, StringComparer.OrdinalIgnoreCase),
+            ]
+        );
         _reloading = was;
     }
 

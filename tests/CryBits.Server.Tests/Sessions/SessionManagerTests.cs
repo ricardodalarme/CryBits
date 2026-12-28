@@ -23,7 +23,8 @@ public sealed class SessionManagerTests
             await Wait.UntilAsync(() => factory.Created.Count == 1, "the session to be accepted");
             await Wait.UntilAsync(
                 () => factory.Created[0].State == SessionState.Authenticating,
-                "TransportAccepted to advance the session");
+                "TransportAccepted to advance the session"
+            );
 
             Assert.Equal(1, manager.Count);
             Assert.Same(factory.Created[0], manager.Sessions.Single());
@@ -177,7 +178,8 @@ public sealed class SessionManagerTests
             await Wait.UntilAsync(() => manager.Count == 1, "the session to be accepted");
             await Wait.UntilAsync(
                 () => factory.Created[0].State == SessionState.Authenticating,
-                "the session to reach Authenticating");
+                "the session to reach Authenticating"
+            );
 
             clock.Advance(2_000);
             await manager.PollTimeoutsAsync(TestContext.Current.CancellationToken);
@@ -210,19 +212,20 @@ public sealed class SessionManagerTests
             await Wait.UntilAsync(() => manager.Count == 1, "the session to be accepted");
             await Wait.UntilAsync(
                 () => factory.Created[0].State == SessionState.Authenticating,
-                "the session to reach Authenticating");
+                "the session to reach Authenticating"
+            );
 
             clock.Advance(2_000);
             await drain.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
             // The old behavior awaited the supervisor here, which is parked inside the timeout drain.
-            await manager.StopAcceptingAsync().AsTask().WaitAsync(
-                TimeSpan.FromSeconds(2),
-                TestContext.Current.CancellationToken);
+            await manager
+                .StopAcceptingAsync()
+                .AsTask()
+                .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
-            await manager.StopIngressAsync(
-                    TimeSpan.FromMilliseconds(100),
-                    TestContext.Current.CancellationToken)
+            await manager
+                .StopIngressAsync(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken)
                 .WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
 
             await Wait.UntilAsync(() => manager.Count == 0, "the timeout drain to finish");
@@ -231,9 +234,10 @@ public sealed class SessionManagerTests
         }
         finally
         {
-            await manager.StopAcceptingAsync().AsTask().WaitAsync(
-                TimeSpan.FromSeconds(2),
-                TestContext.Current.CancellationToken);
+            await manager
+                .StopAcceptingAsync()
+                .AsTask()
+                .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             await manager.StopIngressAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         }
     }
@@ -255,15 +259,11 @@ public sealed class SessionManagerTests
             await Wait.UntilAsync(() => manager.Count == 1, "the session to be accepted");
 
             var actor = factory.Created.Single();
-            var existingDrain = actor
-                .DrainAsync(SessionCloseReason.ClientRequest, CancellationToken.None)
-                .AsTask();
+            var existingDrain = actor.DrainAsync(SessionCloseReason.ClientRequest, CancellationToken.None).AsTask();
             await drain.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
 
             await manager.StopAcceptingAsync();
-            await manager.StopIngressAsync(
-                TimeSpan.FromMilliseconds(100),
-                TestContext.Current.CancellationToken);
+            await manager.StopIngressAsync(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
 
             await existingDrain.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
@@ -294,7 +294,8 @@ public sealed class SessionManagerTests
             await Wait.UntilAsync(() => manager.Count == 1, "the session to be accepted");
             await Wait.UntilAsync(
                 () => factory.Created[0].State == SessionState.Authenticating,
-                "the session to reach Authenticating");
+                "the session to reach Authenticating"
+            );
 
             var actor = factory.Created.Single();
             actor.TryEnqueue(new SessionMessage.AuthenticationStarted());
@@ -302,8 +303,11 @@ public sealed class SessionManagerTests
             actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
             actor.TryEnqueue(new SessionMessage.CharacterSelected(Guid.CreateVersion7()));
             actor.TryEnqueue(new SessionMessage.ContentLoaded());
-            actor.TryEnqueue(new SessionMessage.ZoneReadyReceived(
-                new CryBits.Networking.Messages.ZoneReady(TestActorFactory.ZoneA, Guid.CreateVersion7())));
+            actor.TryEnqueue(
+                new SessionMessage.ZoneReadyReceived(
+                    new Networking.Messages.ZoneReady(TestActorFactory.ZoneA, Guid.CreateVersion7())
+                )
+            );
 
             await Wait.UntilAsync(() => manager.Count == 0, "the faulted session to be removed");
 
@@ -324,20 +328,13 @@ public sealed class SessionManagerTests
         var clock = new FakeServerClock();
         var peerStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var drains = new List<CoordinatedDrainSteps>();
-        var factory = new TestSessionActorFactory(
-            clock,
-            authenticatingTimeout: 1_000,
-            drainFactory: index =>
-            {
-                var drain = new CoordinatedDrainSteps(peerStarted, waitsForPeer: index == 0);
-                drains.Add(drain);
-                return drain;
-            });
-        var manager = new SessionManager(
-            factory,
-            4,
-            clock,
-            pollInterval: TimeSpan.FromHours(1));
+        var factory = new TestSessionActorFactory(clock, authenticatingTimeout: 1_000, drainFactory: index =>
+        {
+            var drain = new CoordinatedDrainSteps(peerStarted, waitsForPeer: index == 0);
+            drains.Add(drain);
+            return drain;
+        });
+        var manager = new SessionManager(factory, 4, clock, pollInterval: TimeSpan.FromHours(1));
         var listener = new ScriptedTransportListener();
 
         try
@@ -348,7 +345,8 @@ public sealed class SessionManagerTests
             await Wait.UntilAsync(() => manager.Count == 2, "two accepted sessions");
             await Wait.UntilAsync(
                 () => factory.Created.All(actor => actor.State == SessionState.Authenticating),
-                "both sessions to reach Authenticating");
+                "both sessions to reach Authenticating"
+            );
 
             clock.Advance(2_000);
             await manager

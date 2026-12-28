@@ -13,9 +13,7 @@ public sealed class SpawningServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server
-            .View<Appearance>(Drawn)
-            .SendEvent<EntityRespawnedEvent>(static (in EntityRespawnedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
+        server.View(Drawn).SendEvent(static (in EntityRespawnedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
     }
 
     // An NPC and a ground item store no appearance (ADR-050): it comes from their definition.
@@ -30,15 +28,18 @@ public sealed class SpawningServer : IServerModule
         var definitions = context.Zone.Content.Definitions;
         if (world.Has<NpcState>(context.Entity))
         {
-            return definitions.Npcs.TryGet(world.Read<NpcState>(context.Entity).Definition, out var npc) && !npc.Sprite.IsEmpty
+            return
+                definitions.Npcs.TryGet(world.Read<NpcState>(context.Entity).Definition, out var npc)
+                && !npc.Sprite.IsEmpty
                 ? new Appearance(npc.Sprite, 0, 0, 0, 0)
                 : null;
         }
 
-        return world.Has<GroundItem>(context.Entity)
+        return
+            world.Has<GroundItem>(context.Entity)
             && definitions.Items.TryGet(world.Read<GroundItem>(context.Entity).Item, out var item)
             && !item.Icon.IsEmpty
-                ? new Appearance(item.Icon, 0, 0, 0, 0)
-                : null;
+            ? new Appearance(item.Icon, 0, 0, 0, 0)
+            : null;
     }
 }

@@ -44,8 +44,6 @@ public sealed class ObserverState
     private ZoneId _zone = ZoneId.Empty;
     private uint _zoneGeneration;
     private int _roundTripMilliseconds;
-    private int _jitterMilliseconds;
-    private long _bytesPerSecond;
 
     /// <summary>The zone the session is in, or <see cref="ZoneId.Empty"/> before entry.</summary>
     public ZoneId Zone
@@ -133,9 +131,10 @@ public sealed class ObserverState
         {
             lock (_sync)
             {
-                return _jitterMilliseconds;
+                return field;
             }
         }
+        private set;
     }
 
     /// <summary>The last measured application-level inbound bandwidth in bytes per second.</summary>
@@ -145,9 +144,10 @@ public sealed class ObserverState
         {
             lock (_sync)
             {
-                return _bytesPerSecond;
+                return field;
             }
         }
+        private set;
     }
 
     /// <summary>Sets the zone the session observes.</summary>
@@ -241,7 +241,7 @@ public sealed class ObserverState
         {
             if (_roundTripMilliseconds > 0)
             {
-                _jitterMilliseconds = Math.Abs(milliseconds - _roundTripMilliseconds);
+                JitterMilliseconds = Math.Abs(milliseconds - _roundTripMilliseconds);
             }
 
             _roundTripMilliseconds = milliseconds;
@@ -259,7 +259,7 @@ public sealed class ObserverState
 
         lock (_sync)
         {
-            _bytesPerSecond = bytesPerSecond;
+            BytesPerSecond = bytesPerSecond;
         }
     }
 
@@ -275,8 +275,8 @@ public sealed class ObserverState
             _lastAckedSnapshot = 0;
             _lastAckedInput = 0;
             _roundTripMilliseconds = 0;
-            _jitterMilliseconds = 0;
-            _bytesPerSecond = 0;
+            JitterMilliseconds = 0;
+            BytesPerSecond = 0;
             _zone = ZoneId.Empty;
             _zoneGeneration++;
         }

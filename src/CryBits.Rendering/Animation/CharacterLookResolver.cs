@@ -25,7 +25,8 @@ public readonly record struct ResolvedLookLayer(
     RectF? Source,
     Rgba Tint,
     int Order,
-    bool Mirrored = false);
+    bool Mirrored = false
+);
 
 /// <summary>
 /// Resolves an entity's avatar into ordered layers, applying the chosen look and worn equipment.
@@ -67,61 +68,79 @@ public static class CharacterLookResolver
         CharacterAnimationCue? cue,
         ulong tick,
         WorldPosition shown,
-        int worldUnitsPerPixel)
+        int worldUnitsPerPixel
+    )
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(assets);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(worldUnitsPerPixel);
 
-        List<LayerSource> layers = CollectLayers(entity, definitions);
+        var layers = CollectLayers(entity, definitions);
         if (layers.Count == 0)
         {
             return [];
         }
 
-        Direction facing = Facing(entity);
-        layers.Sort((left, right) =>
-        {
-            int comparison = left.Layer.OrderFor(facing).CompareTo(right.Layer.OrderFor(facing));
-            return comparison != 0 ? comparison : left.Sequence.CompareTo(right.Sequence);
-        });
+        var facing = Facing(entity);
+        layers.Sort(
+            (left, right) =>
+            {
+                var comparison = left.Layer.OrderFor(facing).CompareTo(right.Layer.OrderFor(facing));
+                return comparison != 0 ? comparison : left.Sequence.CompareTo(right.Sequence);
+            }
+        );
 
         // What held layers follow: the picture the body shows.
         AssetDescriptor? body = null;
         AnimationFrame pose = default;
         var row = 0;
-        if (layers.Exists(static source => source.Layer.HeldAt != AnchorPoint.None)
+        if (
+            layers.Exists(static source => source.Layer.HeldAt != AnchorPoint.None)
             && assets.TryGet(BodySheet(entity, definitions), out body)
-            && body is not null)
+            && body is not null
+        )
         {
             row = CharacterAnimationPlayer.DirectionIndex(SheetAnchors.DirectionsOf(body), entity);
             // Also finds the picture of a sheet that was never cut, which is a 3x4 walk.
-            if (CharacterAnimationPlayer.ResolveFrame(
-                entity, body, cue, tick, shown, worldUnitsPerPixel, out var flippedBody) is { } at)
+            if (
+                CharacterAnimationPlayer.ResolveFrame(
+                    entity,
+                    body,
+                    cue,
+                    tick,
+                    shown,
+                    worldUnitsPerPixel,
+                    out var flippedBody
+                ) is
+                { } at
+            )
             {
                 pose = new AnimationFrame((int)at.X, (int)at.Y, (int)at.Width, (int)at.Height, 1, flippedBody);
             }
         }
 
         var resolved = new List<ResolvedLookLayer>(layers.Count);
-        foreach (LayerSource source in layers)
+        foreach (var source in layers)
         {
-            if (!assets.TryGet(source.Layer.Sheet, out AssetDescriptor? descriptor)
+            if (
+                !assets.TryGet(source.Layer.Sheet, out var descriptor)
                 || descriptor is null
                 || descriptor.Width <= 0
-                || descriptor.Height <= 0)
+                || descriptor.Height <= 0
+            )
             {
                 continue;
             }
 
-            RectF? frame = CharacterAnimationPlayer.ResolveFrame(
+            var frame = CharacterAnimationPlayer.ResolveFrame(
                 entity,
                 descriptor,
                 cue,
                 tick,
                 shown,
                 worldUnitsPerPixel,
-                out bool mirrored);
+                out var mirrored
+            );
             if (frame is null && descriptor.Kind == AssetKind.SpriteSheet)
             {
                 // A sheet whose frame cannot be resolved must not draw as one oversized sprite.
@@ -132,29 +151,45 @@ public static class CharacterLookResolver
             {
                 if (body is not null && pose.Width > 0)
                 {
-                    resolved.Add(Held(
-                        source.Layer, descriptor, frame, mirrored, body, pose, row, facing, shown, worldUnitsPerPixel));
+                    resolved.Add(
+                        Held(
+                            source.Layer,
+                            descriptor,
+                            frame,
+                            mirrored,
+                            body,
+                            pose,
+                            row,
+                            facing,
+                            shown,
+                            worldUnitsPerPixel
+                        )
+                    );
                 }
 
                 continue;
             }
 
             // A flipped picture stands on the same spot, so its pivot is counted from the other side.
-            long pivotX = mirrored && frame is { } flipped ? (long)flipped.Width - descriptor.PivotX : descriptor.PivotX;
+            var pivotX = mirrored && frame is { } flipped ? (long)flipped.Width - descriptor.PivotX : descriptor.PivotX;
             var destination = new RectF(
                 shown.X - (int)(pivotX * worldUnitsPerPixel),
                 shown.Y - (int)((long)descriptor.PivotY * worldUnitsPerPixel),
                 (int)((long)(frame?.Width ?? descriptor.Width) * worldUnitsPerPixel),
-                (int)((long)(frame?.Height ?? descriptor.Height) * worldUnitsPerPixel));
+                (int)((long)(frame?.Height ?? descriptor.Height) * worldUnitsPerPixel)
+            );
             var tint = TintOf(source.Layer);
-            resolved.Add(new ResolvedLookLayer(
-                source.Layer.Sheet,
-                source.Layer.Role,
-                destination,
-                frame,
-                tint,
-                source.Layer.OrderFor(facing),
-                mirrored));
+            resolved.Add(
+                new ResolvedLookLayer(
+                    source.Layer.Sheet,
+                    source.Layer.Role,
+                    destination,
+                    frame,
+                    tint,
+                    source.Layer.OrderFor(facing),
+                    mirrored
+                )
+            );
         }
 
         if (Sits(entity, assets, definitions))
@@ -217,21 +252,29 @@ public static class CharacterLookResolver
         int row,
         Direction facing,
         WorldPosition shown,
-        int worldUnitsPerPixel)
+        int worldUnitsPerPixel
+    )
     {
         var width = (int)(frame?.Width ?? asset.Width);
         var height = (int)(frame?.Height ?? asset.Height);
         var grip = (X: width / 2, Y: height / 2);
-        if (frame is { } source
+        if (
+            frame is { } source
             && asset.SpriteSheet?.AnchorOn(
-                new AnimationFrame((int)source.X, (int)source.Y, width, height, 1, mirrored), layer.HeldAt) is { } own)
+                new AnimationFrame((int)source.X, (int)source.Y, width, height, 1, mirrored),
+                layer.HeldAt
+            )
+                is { } own
+        )
         {
             grip = own;
         }
 
         // A sheet with its own directions draws each side itself; one picture is flipped to face left.
-        if (SheetAnchors.DirectionsOf(asset) == SpriteSheetDirections.One
-            && SheetAnchors.FacesLeft(SheetAnchors.DirectionsOf(body), row))
+        if (
+            SheetAnchors.DirectionsOf(asset) == SpriteSheetDirections.One
+            && SheetAnchors.FacesLeft(SheetAnchors.DirectionsOf(body), row)
+        )
         {
             mirrored = !mirrored;
             grip.X = width - grip.X;
@@ -243,9 +286,17 @@ public static class CharacterLookResolver
             shown.X + ((x - bodyPivot - grip.X) * worldUnitsPerPixel),
             shown.Y + ((y - body.PivotY - grip.Y) * worldUnitsPerPixel),
             width * worldUnitsPerPixel,
-            height * worldUnitsPerPixel);
+            height * worldUnitsPerPixel
+        );
         return new ResolvedLookLayer(
-            layer.Sheet, layer.Role, destination, frame, TintOf(layer), layer.OrderFor(facing), mirrored);
+            layer.Sheet,
+            layer.Role,
+            destination,
+            frame,
+            TintOf(layer),
+            layer.OrderFor(facing),
+            mirrored
+        );
     }
 
     /// <summary>The sheet that draws an entity's body, whose animation marks it obeys.</summary>
@@ -271,77 +322,95 @@ public static class CharacterLookResolver
     {
         var layers = new List<LayerSource>();
         ClassDefinition? characterClass = null;
-        if (definitions is not null
+        if (
+            definitions is not null
             && entity.Profile is { } profile
-            && definitions.Classes.TryGet(profile.Class, out ClassDefinition? found))
+            && definitions.Classes.TryGet(profile.Class, out var found)
+        )
         {
             characterClass = found;
         }
 
         LookDefinition? look = null;
-        if (characterClass is not null
+        if (
+            characterClass is not null
             && entity.Appearance.HasLook
-            && characterClass.TryGetLook(entity.Appearance.Look.Value, out LookDefinition? foundLook))
+            && characterClass.TryGetLook(entity.Appearance.Look.Value, out var foundLook)
+        )
         {
             look = foundLook;
         }
 
         if (look is not null)
         {
-            foreach (LookLayer layer in look.Layers)
+            foreach (var layer in look.Layers)
             {
                 layers.Add(new LayerSource(layer, layers.Count));
             }
         }
         else if (!entity.Appearance.Sprite.IsEmpty)
         {
-            layers.Add(new LayerSource(
-                new LookLayer
-                {
-                    Role = LookLayerRole.Body,
-                    Sheet = entity.Appearance.Sprite,
-                    Tint = entity.Npc is { } kind && definitions is not null
-                        && definitions.Npcs.TryGet(kind, out NpcDefinition? npc) && npc.Tint != LookTint.White
-                        ? npc.Tint
-                        : null,
-                },
-                0));
+            layers.Add(
+                new LayerSource(
+                    new LookLayer
+                    {
+                        Role = LookLayerRole.Body,
+                        Sheet = entity.Appearance.Sprite,
+                        Tint =
+                            entity.Npc is { } kind
+                            && definitions is not null
+                            && definitions.Npcs.TryGet(kind, out var npc)
+                            && npc.Tint != LookTint.White
+                                ? npc.Tint
+                                : null,
+                    },
+                    0
+                )
+            );
         }
 
         if (definitions is not null && entity.Equipment is { } equipment)
         {
             for (var slot = 0; slot < equipment.Slots.Length; slot++)
             {
-                InventorySlotView worn = equipment[slot];
-                if (worn.IsEmpty
-                    || !definitions.Items.TryGet(worn.Item, out ItemDefinition? item)
-                    || item.Appearance is not { } appearance)
+                var worn = equipment[slot];
+                if (
+                    worn.IsEmpty
+                    || !definitions.Items.TryGet(worn.Item, out var item)
+                    || item.Appearance is not { } appearance
+                )
                 {
                     continue;
                 }
 
-                foreach (LookLayerRole hidden in appearance.HideRoles)
+                foreach (var hidden in appearance.HideRoles)
                 {
                     layers.RemoveAll(candidate => candidate.Layer.Role == hidden);
                 }
 
                 EquipmentSlotDefinition? slotDefinition = null;
-                if (slot >= EquipmentSlotCatalog.BuiltInCapacity
+                if (
+                    slot >= EquipmentSlotCatalog.BuiltInCapacity
                     && EquipmentSlotCatalog.TryGet(
                         definitions,
                         slot - EquipmentSlotCatalog.BuiltInCapacity,
                         out var foundSlot,
-                        out _))
+                        out _
+                    )
+                )
                 {
                     slotDefinition = foundSlot;
                 }
 
-                foreach (LookLayer layer in appearance.AddLayers)
+                foreach (var layer in appearance.AddLayers)
                 {
-                    var resolvedLayer = slotDefinition is { } slotInfo
-                        && layer.Role == LookLayerRole.Extra
-                        ? layer with { Role = slotInfo.LookRole }
-                        : layer;
+                    var resolvedLayer =
+                        slotDefinition is { } slotInfo && layer.Role == LookLayerRole.Extra
+                            ? layer with
+                            {
+                                Role = slotInfo.LookRole,
+                            }
+                            : layer;
                     layers.Add(new LayerSource(resolvedLayer, layers.Count));
                 }
             }

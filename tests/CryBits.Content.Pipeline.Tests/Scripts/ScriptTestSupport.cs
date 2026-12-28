@@ -36,11 +36,12 @@ internal static class ScriptTestApi
     private static ScriptReferenceAssembly CompileReference()
     {
         var compiler = new ScriptCompiler();
-        var result = compiler.Compile(new ScriptCompilationRequest(
-            [new ScriptSource("ScriptTestApi.cs", Source)])
-        {
-            AssemblyName = "CryBits.ScriptTestApi",
-        });
+        var result = compiler.Compile(
+            new ScriptCompilationRequest([new ScriptSource("ScriptTestApi.cs", Source)])
+            {
+                AssemblyName = "CryBits.ScriptTestApi",
+            }
+        );
         Assert.True(result.Success, Describe(result));
         return new ScriptReferenceAssembly("CryBits.ScriptTestApi.dll", result.AssemblyBytes);
     }
@@ -50,19 +51,21 @@ internal static class ScriptTestApi
         string.Join(
             Environment.NewLine,
             result.Diagnostics.Select(static diagnostic =>
-                $"{diagnostic.FilePath}:{diagnostic.Line}:{diagnostic.Column} {diagnostic.Code} {diagnostic.Message} {diagnostic.Suggestion}"));
+                $"{diagnostic.FilePath}:{diagnostic.Line}:{diagnostic.Column} {diagnostic.Code} {diagnostic.Message} {diagnostic.Suggestion}"
+            )
+        );
 }
 
 /// <summary>Records whether a compiled script assembly was loaded into the test process.</summary>
 public static class ScriptLoadProbe
 {
-    private static int _count;
+    private static int Counter;
 
     /// <summary>The number of times <see cref="Touch"/> was called.</summary>
-    public static int Count => Volatile.Read(ref _count);
+    public static int Count => Volatile.Read(ref Counter);
 
     /// <summary>Records that the compiled script was loaded and executed.</summary>
-    public static void Touch() => Interlocked.Increment(ref _count);
+    public static void Touch() => Interlocked.Increment(ref Counter);
 }
 
 /// <summary>A throwaway scripts directory.</summary>
@@ -125,9 +128,6 @@ internal static class ScriptRequests
     internal static ScriptCompilationRequest One(
         string text,
         ScriptReferenceAssembly reference,
-        string path = "MagicChest.cs") =>
-        new([new ScriptSource(path, text)])
-        {
-            References = [reference],
-        };
+        string path = "MagicChest.cs"
+    ) => new([new ScriptSource(path, text)]) { References = [reference] };
 }

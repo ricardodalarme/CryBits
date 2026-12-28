@@ -1,6 +1,5 @@
 using System.Buffers;
 using CryBits.Contracts.Modules.Wire;
-using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 
 namespace CryBits.Networking.Tests;
@@ -13,7 +12,7 @@ internal static class WireTestExtensions
     {
         public static T ReadFrom(ReadOnlySpan<byte> payload)
         {
-            Assert.True(MessageRegistry.TryRead(Id<T>(), payload, out object? message, out var error), error.ToString());
+            Assert.True(MessageRegistry.TryRead(Id<T>(), payload, out var message, out var error), error.ToString());
             return (T)message!;
         }
     }

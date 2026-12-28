@@ -1,6 +1,6 @@
-using CryBits.Core.Math;
-using CryBits.Core.Determinism;
 using CryBits.Contracts.Movement.Free;
+using CryBits.Core.Determinism;
+using CryBits.Core.Math;
 
 namespace CryBits.Simulation.Tests.Movement;
 
@@ -13,7 +13,10 @@ public sealed class FreeMovementKernelTests
     private readonly record struct Grid(string[] Rows) : IWallGrid
     {
         public bool IsSolid(TilePosition tile) =>
-            tile.Y < 0 || tile.Y >= Rows.Length || tile.X < 0 || tile.X >= Rows[tile.Y].Length
+            tile.Y < 0
+            || tile.Y >= Rows.Length
+            || tile.X < 0
+            || tile.X >= Rows[tile.Y].Length
             || Rows[tile.Y][tile.X] == '#';
     }
 
@@ -161,7 +164,9 @@ public sealed class FreeMovementKernelTests
             {
                 var heading = new Heading((byte)random.NextInt32(Heading.Count + 1));
                 var speed = random.NextInt32(tick % 10 == 0 ? 5000 : 300);
-                position = FreeMovementKernel.Move(grid, position, body, heading, speed, random.NextInt32(400)).Position;
+                position = FreeMovementKernel
+                    .Move(grid, position, body, heading, speed, random.NextInt32(400))
+                    .Position;
                 Assert.True(FreeMovementKernel.Fits(grid, position, body), $"map {map} tick {tick} at {position}");
                 checksum = unchecked((checksum * 31) + (position.X * 100_003L) + position.Y);
             }
@@ -180,7 +185,9 @@ public sealed class FreeMovementKernelTests
         {
             for (var tick = 0; tick < 1000; tick++)
             {
-                position = FreeMovementKernel.Move(grid, position, Body, new Heading((byte)(1 + (tick % 64))), 900, 256).Position;
+                position = FreeMovementKernel
+                    .Move(grid, position, Body, new Heading((byte)(1 + (tick % 64))), 900, 256)
+                    .Position;
             }
         }
 

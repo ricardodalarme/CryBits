@@ -1,10 +1,10 @@
+using System.Net;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Channels;
 using CryBits.Networking.Security;
 using CryBits.Networking.Udp;
-using System.Net;
 
-namespace CryBits.Networking.Tests;
+namespace CryBits.Networking.Tests.Transport;
 
 /// <summary>Runs the transport over real UDP sockets on 127.0.0.1.</summary>
 public sealed class UdpTransportTests
@@ -60,8 +60,9 @@ public sealed class UdpTransportTests
     {
         await using var pair = await Pair.CreateAsync();
 
-        var error = await Assert.ThrowsAsync<TransportException>(
-            async () => await pair.Client.SendAsync(new byte[4000], TestSessions.Send(ChannelKind.Snapshots, delivery), Ct));
+        var error = await Assert.ThrowsAsync<TransportException>(async () =>
+            await pair.Client.SendAsync(new byte[4000], TestSessions.Send(ChannelKind.Snapshots, delivery), Ct)
+        );
 
         Assert.Equal(TransportErrorCode.Unsupported, error.TransportErrorValue.Code);
         Assert.Contains("one packet", error.Message, StringComparison.Ordinal);
@@ -75,12 +76,14 @@ public sealed class UdpTransportTests
     {
         // This is about order, so a loaded machine must not make the close give up.
         var patient = TimeSpan.FromMinutes(1);
-        await using var pair = await Pair.CreateAsync(new UdpTransportOptions
-        {
-            CloseDrainTimeout = patient,
-            CloseDrainLimit = patient,
-            DisconnectTimeout = patient,
-        });
+        await using var pair = await Pair.CreateAsync(
+            new UdpTransportOptions
+            {
+                CloseDrainTimeout = patient,
+                CloseDrainLimit = patient,
+                DisconnectTimeout = patient,
+            }
+        );
         var payload = TestSessions.Payload(9, 512 * 1024);
 
         await pair.Server.SendAsync(payload, TestSessions.Send(ChannelKind.Bulk), Ct);
@@ -102,8 +105,10 @@ public sealed class UdpTransportTests
 
         for (var value = 0; value < 20; value++)
         {
-            await pair.Client.SendAsync(TestSessions.Payload(value), TestSessions.Send(ChannelKind.Commands), Ct)
-                .AsTask().WaitAsync(TestSessions.Timeout, Ct);
+            await pair
+                .Client.SendAsync(TestSessions.Payload(value), TestSessions.Send(ChannelKind.Commands), Ct)
+                .AsTask()
+                .WaitAsync(TestSessions.Timeout, Ct);
         }
 
         for (var value = 0; value < 20; value++)
@@ -118,8 +123,15 @@ public sealed class UdpTransportTests
         var options = new UdpTransportOptions { SendQueue = new ChannelQueueOptions(1, BackpressurePolicy.Await) };
         await using var pair = await Pair.CreateAsync(options);
 
-        Task[] sends = [.. Enumerable.Range(0, 100).Select(value =>
-            pair.Server.SendAsync(TestSessions.Payload(value), TestSessions.Send(ChannelKind.Control), Ct).AsTask())];
+        Task[] sends =
+        [
+            .. Enumerable
+                .Range(0, 100)
+                .Select(value =>
+                    pair.Server.SendAsync(TestSessions.Payload(value), TestSessions.Send(ChannelKind.Control), Ct)
+                        .AsTask()
+                ),
+        ];
 
         await Assert.ThrowsAsync<TransportException>(() => Task.WhenAll(sends).WaitAsync(TestSessions.Timeout, Ct));
         Assert.NotNull(pair.Server.CloseReason);
@@ -160,7 +172,8 @@ public sealed class UdpTransportTests
                             await pair.Client.SendAsync(
                                 TestSessions.Payload(1),
                                 TestSessions.Send(ChannelKind.Snapshots, DeliveryMode.Unreliable),
-                                Ct);
+                                Ct
+                            );
                         }
                         catch (TransportException)
                         {
@@ -170,7 +183,8 @@ public sealed class UdpTransportTests
                         await Task.Yield();
                     }
                 },
-                Ct);
+                Ct
+            );
 
             await TestSessions.ReceiveAsync(pair.Server);
             await pair.Server.CloseAsync(TransportCloseReason.ProtocolError);
@@ -187,10 +201,13 @@ public sealed class UdpTransportTests
         await using var pair = await Pair.CreateAsync();
         await pair.Client.SendAsync(TestSessions.Payload(1), TestSessions.Send(ChannelKind.Commands), Ct);
 
-        var error = await Assert.ThrowsAsync<TransportException>(async () => await pair.Client.SendAsync(
-            TestSessions.Payload(2),
-            TestSessions.Send(ChannelKind.Commands, DeliveryMode.Unreliable),
-            Ct));
+        var error = await Assert.ThrowsAsync<TransportException>(async () =>
+            await pair.Client.SendAsync(
+                TestSessions.Payload(2),
+                TestSessions.Send(ChannelKind.Commands, DeliveryMode.Unreliable),
+                Ct
+            )
+        );
 
         Assert.Equal(TransportErrorCode.Unsupported, error.TransportErrorValue.Code);
     }
@@ -206,8 +223,9 @@ public sealed class UdpTransportTests
         Assert.False((await TestSessions.ReceiveAsync(pair.Server)).Success);
         Assert.Equal(TransportCloseReason.Normal, pair.Server.CloseReason);
 
-        var error = await Assert.ThrowsAsync<TransportException>(async () => await pair.Client.SendAsync(
-            TestSessions.Payload(1), TestSessions.Send(ChannelKind.Control), Ct));
+        var error = await Assert.ThrowsAsync<TransportException>(async () =>
+            await pair.Client.SendAsync(TestSessions.Payload(1), TestSessions.Send(ChannelKind.Control), Ct)
+        );
         Assert.Equal(TransportErrorCode.Closed, error.TransportErrorValue.Code);
     }
 
@@ -230,10 +248,11 @@ public sealed class UdpTransportTests
         using var authority = NewAuthority();
         await using var listener = new UdpTransportListener(new TransportAddress("127.0.0.1", 0), null, authority);
         await using var client = new UdpTransportClient(new UdpTransportOptions { ProtocolKey = "other game" });
-        using IssuedConnectToken issued = Issue(authority);
+        using var issued = Issue(authority);
 
-        var error = await Assert.ThrowsAsync<TransportException>(
-            async () => await client.ConnectSecureAsync(listener.LocalAddress, Credential(issued), Ct));
+        var error = await Assert.ThrowsAsync<TransportException>(async () =>
+            await client.ConnectSecureAsync(listener.LocalAddress, Credential(issued), Ct)
+        );
 
         Assert.Equal(TransportErrorCode.Unsupported, error.TransportErrorValue.Code);
     }
@@ -246,7 +265,8 @@ public sealed class UdpTransportTests
             Guid.CreateVersion7(),
             credentialVersion: 1,
             CanonicalClientAddress.From(IPAddress.Loopback),
-            TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds());
+            TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds()
+        );
 
     private static ConnectTokenCredential Credential(IssuedConnectToken issued) =>
         new(issued.Token, issued.ClientToServerRootKey, issued.ServerToClientRootKey);
@@ -261,7 +281,8 @@ public sealed class UdpTransportTests
             UdpTransportListener listener,
             UdpTransportClient client,
             ISessionChannel clientSession,
-            ISessionChannel server)
+            ISessionChannel server
+        )
         {
             _authority = authority;
             Listener = listener;
@@ -278,13 +299,15 @@ public sealed class UdpTransportTests
 
         public static async Task<Pair> CreateAsync(UdpTransportOptions? options = null)
         {
-            ConnectTokenAuthority authority = NewAuthority();
+            var authority = NewAuthority();
             var listener = new UdpTransportListener(new TransportAddress("127.0.0.1", 0), options, authority);
             var client = new UdpTransportClient(options);
-            using IssuedConnectToken issued = Issue(authority);
+            using var issued = Issue(authority);
             var accepting = listener.AcceptAsync(Ct).AsTask();
-            var session = await client.ConnectSecureAsync(listener.LocalAddress, Credential(issued), Ct)
-                .AsTask().WaitAsync(TestSessions.Timeout, Ct);
+            var session = await client
+                .ConnectSecureAsync(listener.LocalAddress, Credential(issued), Ct)
+                .AsTask()
+                .WaitAsync(TestSessions.Timeout, Ct);
             var server = await accepting.WaitAsync(TestSessions.Timeout, Ct);
 
             return new Pair(authority, listener, client, session, server);

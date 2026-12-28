@@ -23,7 +23,8 @@ public sealed class McpCommand : AsyncCommand
         builder.Services.AddSingleton<ContentSession>();
         builder.Services.AddSingleton<EditorSessionRegistry>();
         builder.Services.AddSingleton<EditorTools>();
-        builder.Services.AddMcpServer()
+        builder
+            .Services.AddMcpServer()
             .WithStdioServerTransport()
             .WithTools<PlayTools>()
             .WithTools<WindowTools>()
@@ -34,7 +35,7 @@ public sealed class McpCommand : AsyncCommand
 
         // The container disposes the session when the client closes the pipe, which stops everything it started.
         using var host = builder.Build();
-        EditorSessionRegistry editors = host.Services.GetRequiredService<EditorSessionRegistry>();
+        var editors = host.Services.GetRequiredService<EditorSessionRegistry>();
         try
         {
             await host.RunAsync(cancellationToken).ConfigureAwait(false);

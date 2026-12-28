@@ -22,9 +22,7 @@ public readonly record struct WorldPosition(int X, int Y)
     /// <summary>Converts this world position to the tile that contains it.</summary>
     /// <returns>The containing tile, using floor division for negative coordinates.</returns>
     public TilePosition ToTile() =>
-        new(
-            IntegerMath.FloorDiv(X, WorldUnits.PerTile),
-            IntegerMath.FloorDiv(Y, WorldUnits.PerTile));
+        new(IntegerMath.FloorDiv(X, WorldUnits.PerTile), IntegerMath.FloorDiv(Y, WorldUnits.PerTile));
 
     /// <summary>Adds a delta without changing the unit.</summary>
     /// <param name="deltaX">The horizontal delta in world units.</param>
@@ -63,12 +61,17 @@ public readonly record struct WorldPosition(int X, int Y)
     {
         if (denominator <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(denominator), denominator, "The denominator must be positive.");
+            throw new ArgumentOutOfRangeException(
+                nameof(denominator),
+                denominator,
+                "The denominator must be positive."
+            );
         }
 
         return new WorldPosition(
             checked((int)LerpComponent(from.X, to.X, numerator, denominator)),
-            checked((int)LerpComponent(from.Y, to.Y, numerator, denominator)));
+            checked((int)LerpComponent(from.Y, to.Y, numerator, denominator))
+        );
     }
 
     private static long LerpComponent(int from, int to, int numerator, int denominator)

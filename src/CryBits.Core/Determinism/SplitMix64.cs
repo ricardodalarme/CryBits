@@ -29,7 +29,10 @@ public struct SplitMix64
 
     /// <summary>Initializes a generator at the given position in the SplitMix64 sequence.</summary>
     /// <param name="seed">The initial internal state. Any value is valid.</param>
-    public SplitMix64(ulong seed) => _state = seed;
+    public SplitMix64(ulong seed)
+    {
+        _state = seed;
+    }
 
     /// <summary>Produces the next 64-bit value and advances the generator.</summary>
     /// <returns>A uniformly distributed 64-bit value.</returns>

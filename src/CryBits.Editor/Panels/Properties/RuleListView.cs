@@ -8,17 +8,20 @@ namespace CryBits.Editor.Panels.Properties;
 public sealed class RuleListView : UserControl
 {
     /// <summary>The header above the list.</summary>
-    public static readonly StyledProperty<string> TitleProperty =
-        AvaloniaProperty.Register<RuleListView, string>(nameof(Title), string.Empty);
+    public static readonly StyledProperty<string> TitleProperty = AvaloniaProperty.Register<RuleListView, string>(
+        nameof(Title),
+        string.Empty
+    );
 
     /// <summary>The columns of the list.</summary>
     public static readonly StyledProperty<IReadOnlyList<PropertyGridListColumn>?> ColumnsProperty =
         AvaloniaProperty.Register<RuleListView, IReadOnlyList<PropertyGridListColumn>?>(nameof(Columns));
 
     /// <summary>The rows being edited.</summary>
-    public static readonly StyledProperty<PropertyGridListValue?> ValueProperty =
-        AvaloniaProperty.Register<RuleListView, PropertyGridListValue?>(
-            nameof(Value), defaultBindingMode: BindingMode.TwoWay);
+    public static readonly StyledProperty<PropertyGridListValue?> ValueProperty = AvaloniaProperty.Register<
+        RuleListView,
+        PropertyGridListValue?
+    >(nameof(Value), defaultBindingMode: BindingMode.TwoWay);
 
     private DefinitionListControl? _list;
 
@@ -77,7 +80,11 @@ public sealed class RuleListView : UserControl
         Content = new StackPanel
         {
             Spacing = 2,
-            Children = { new TextBlock { Text = Title, FontSize = 11 }, _list },
+            Children =
+            {
+                new TextBlock { Text = Title, FontSize = 11 },
+                _list,
+            },
         };
     }
 }

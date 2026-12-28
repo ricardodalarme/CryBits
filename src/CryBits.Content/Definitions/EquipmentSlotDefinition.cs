@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Definitions;
 
@@ -18,15 +18,12 @@ public sealed record EquipmentSlotDefinition : Definition<EquipmentSlotDefinitio
     /// <summary>The highest number of content-defined equipment slots one game can hold.</summary>
     public const int MaxCount = 10;
 
-    private readonly string _key = string.Empty;
-    private readonly ImmutableArray<ContentId<ItemCategoryDefinition>> _categories = [];
-
     /// <summary>The stable lowercase key used in saves, such as <c>ring</c>.</summary>
     public required string Key
     {
-        get => _key;
-        init => _key = ValidateKey(value);
-    }
+        get;
+        init => field = ValidateKey(value);
+    } = string.Empty;
 
     /// <summary>The short label shown in the equipment window, or <see langword="null"/> for the full name.</summary>
     public LocalizationKey? ShortName { get; init; }
@@ -40,9 +37,9 @@ public sealed record EquipmentSlotDefinition : Definition<EquipmentSlotDefinitio
     /// <summary>The item categories that fit in this slot; empty accepts any equipment category.</summary>
     public ImmutableArray<ContentId<ItemCategoryDefinition>> Categories
     {
-        get => _categories;
-        init => _categories = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The number of copies of this slot a character has, at least one.</summary>
     public int Copies { get; init; } = 1;
@@ -65,7 +62,7 @@ public sealed record EquipmentSlotDefinition : Definition<EquipmentSlotDefinitio
     private static string ValidateKey(string value)
     {
         var key = value?.Trim() ?? string.Empty;
-        if (key.Length == 0 || key.Length > 32)
+        if (key.Length is 0 or > 32)
         {
             throw new ArgumentException("An equipment slot key must be 1 to 32 characters long.", nameof(Key));
         }
@@ -76,7 +73,8 @@ public sealed record EquipmentSlotDefinition : Definition<EquipmentSlotDefinitio
             {
                 throw new ArgumentException(
                     "An equipment slot key may contain only lowercase ASCII letters, digits and '_'.",
-                    nameof(Key));
+                    nameof(Key)
+                );
             }
         }
 

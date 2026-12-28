@@ -15,20 +15,18 @@ public sealed class MapAreaPanel : ViewModelBase
     {
         _draft = draft;
         _warp = warp;
-        AddCommand = new RelayCommand(() => AddAreaFromFields(), () => _draft.Map is not null);
+        AddCommand = new RelayCommand(AddAreaFromFields, () => _draft.Map is not null);
         RemoveCommand = new RelayCommand(
-            () => { if (_selectedArea is { } area) { Remove(area.Id); } },
-            () => _draft.Map is not null && _selectedArea is not null);
+            () =>
+            {
+                if (Selected is { } area)
+                {
+                    Remove(area.Id);
+                }
+            },
+            () => _draft.Map is not null && Selected is not null
+        );
     }
-
-    private int _areaKindIndex;
-    private int _areaX;
-    private int _areaY = 64;
-    private int _areaWidth = 128;
-    private int _areaHeight = 128;
-    private string _areaName = string.Empty;
-    private string _areaTrigger = string.Empty;
-    private MapArea? _selectedArea;
 
     /// <summary>The rectangular warp, event and safe areas of the open map.</summary>
     public IReadOnlyList<MapArea> Areas => _draft.Map?.Definition.Areas ?? [];
@@ -39,35 +37,59 @@ public sealed class MapAreaPanel : ViewModelBase
     /// <summary>The selected area kind index.</summary>
     public int KindIndex
     {
-        get => _areaKindIndex;
-        set => SetProperty(ref _areaKindIndex, Math.Clamp(value, 0, KindOptions.Count - 1));
+        get;
+        set => SetProperty(ref field, Math.Clamp(value, 0, KindOptions.Count - 1));
     }
 
     /// <summary>The left edge of the new area in world units.</summary>
-    public int X { get => _areaX; set => SetProperty(ref _areaX, value); }
+    public int X
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
 
     /// <summary>The top edge of the new area in world units.</summary>
-    public int Y { get => _areaY; set => SetProperty(ref _areaY, value); }
+    public int Y
+    {
+        get;
+        set => SetProperty(ref field, value);
+    } = 64;
 
     /// <summary>The width of the new area in world units.</summary>
-    public int Width { get => _areaWidth; set => SetProperty(ref _areaWidth, value); }
+    public int Width
+    {
+        get;
+        set => SetProperty(ref field, value);
+    } = 128;
 
     /// <summary>The height of the new area in world units.</summary>
-    public int Height { get => _areaHeight; set => SetProperty(ref _areaHeight, value); }
+    public int Height
+    {
+        get;
+        set => SetProperty(ref field, value);
+    } = 128;
 
     /// <summary>The optional place name of the new area.</summary>
-    public string Name { get => _areaName; set => SetProperty(ref _areaName, value ?? string.Empty); }
+    public string Name
+    {
+        get;
+        set => SetProperty(ref field, value ?? string.Empty);
+    } = string.Empty;
 
     /// <summary>The optional event trigger name of the new area.</summary>
-    public string Trigger { get => _areaTrigger; set => SetProperty(ref _areaTrigger, value ?? string.Empty); }
+    public string Trigger
+    {
+        get;
+        set => SetProperty(ref field, value ?? string.Empty);
+    } = string.Empty;
 
     /// <summary>The selected area in the inspector list.</summary>
     public MapArea? Selected
     {
-        get => _selectedArea;
+        get;
         set
         {
-            if (SetProperty(ref _selectedArea, value))
+            if (SetProperty(ref field, value))
             {
                 RemoveCommand.RaiseCanExecuteChanged();
             }
@@ -87,7 +109,7 @@ public sealed class MapAreaPanel : ViewModelBase
             return;
         }
 
-        var kind = (MapAreaKind)Math.Clamp(_areaKindIndex, 0, KindOptions.Count - 1);
+        var kind = (MapAreaKind)Math.Clamp(KindIndex, 0, KindOptions.Count - 1);
         var nextId = 1;
         foreach (var existing in _draft.Map.Definition.Areas)
         {
@@ -99,19 +121,15 @@ public sealed class MapAreaPanel : ViewModelBase
         {
             var targetMap = _warp.TargetMapId.IsEmpty ? _draft.Map.Definition.Id : _warp.TargetMapId;
             var targetPosition = _warp.TargetPosition
-                ?? (_draft.Maps.FirstOrDefault(candidate => candidate.Definition.Id == targetMap) is { } targetContent
-                    ? MapText.OriginOf(targetContent.Definition)
-                    : MapText.OriginOf(_draft.Map.Definition));
+                ?? (
+                    _draft.Maps.FirstOrDefault(candidate => candidate.Definition.Id == targetMap) is { } targetContent
+                        ? MapText.OriginOf(targetContent.Definition)
+                        : MapText.OriginOf(_draft.Map.Definition)
+                );
             warp = new WarpTarget(targetMap, targetPosition, _warp.Facing);
         }
 
-        var area = new MapArea(
-            nextId,
-            kind,
-            new WorldRect(_areaX, _areaY, _areaWidth, _areaHeight),
-            _areaName,
-            _areaTrigger,
-            warp);
+        var area = new MapArea(nextId, kind, new WorldRect(X, Y, Width, Height), Name, Trigger, warp);
         if (Add(area))
         {
             _draft.Report(FormattableString.Invariant($"Staged {kind} area {nextId}."));

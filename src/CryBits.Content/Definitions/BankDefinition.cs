@@ -1,7 +1,7 @@
-using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Definitions;
 
@@ -9,10 +9,12 @@ namespace CryBits.Content.Definitions;
 /// One bank: how much it holds. Every place that names the same definition shows the same contents; places
 /// that should not share name different definitions.
 /// </summary>
-[FormType(TextKey = "bank",
+[FormType(
+    TextKey = "bank",
     NameHelp = "The bank name players read when they open it.",
     DescriptionHelp = "A short note about who keeps this bank.",
-    Groups = ["General", "Space", "Rules", "Tabs"])]
+    Groups = ["General", "Space", "Rules", "Tabs"]
+)]
 [Definition("bank", List = "banks", Title = "Banks")]
 public sealed record BankDefinition : Definition<BankDefinition>
 {
@@ -80,7 +82,11 @@ public sealed record BankDefinition : Definition<BankDefinition>
     } = [];
 
     /// <summary>The names and pictures of the tabs, in order; tabs beyond the list are numbered.</summary>
-    [Form("Tab names and pictures", "The name and picture of each tab, in order. Tabs without one are numbered.", Group = "Tabs")]
+    [Form(
+        "Tab names and pictures",
+        "The name and picture of each tab, in order. Tabs without one are numbered.",
+        Group = "Tabs"
+    )]
     public ImmutableArray<BankTabLook> TabLooks
     {
         get;

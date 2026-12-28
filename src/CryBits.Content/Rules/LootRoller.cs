@@ -1,8 +1,8 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Rules;
 
@@ -38,7 +38,8 @@ public static class LootRoller
         ref DeterministicRandom random,
         int chanceMultiplierPerMille,
         Func<ImmutableArray<Condition>, bool>? holds,
-        ICollection<LootResult> results)
+        ICollection<LootResult> results
+    )
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(tables);
@@ -64,7 +65,8 @@ public static class LootRoller
         ref DeterministicRandom random,
         int chanceMultiplierPerMille,
         Func<ImmutableArray<Condition>, bool>? holds,
-        ICollection<LootResult> results)
+        ICollection<LootResult> results
+    )
     {
         ArgumentNullException.ThrowIfNull(npc);
         ArgumentNullException.ThrowIfNull(tables);
@@ -78,9 +80,8 @@ public static class LootRoller
             {
                 var minimum = Math.Max(drop.MinAmount, 1);
                 var maximum = Math.Max(drop.MaxAmount, minimum);
-                var amount = maximum == minimum
-                    ? minimum
-                    : minimum + (int)random.NextInt64(0, (long)maximum - minimum + 1);
+                var amount =
+                    maximum == minimum ? minimum : minimum + (int)random.NextInt64(0, (long)maximum - minimum + 1);
                 results.Add(new LootResult(drop.Item, amount));
             }
         }
@@ -102,7 +103,8 @@ public static class LootRoller
         Func<ImmutableArray<Condition>, bool>? holds,
         ICollection<LootResult> results,
         Budget budget,
-        int depth)
+        int depth
+    )
     {
         if (depth >= LootTableDefinition.MaxDepth || !budget.TakeStep())
         {
@@ -172,7 +174,8 @@ public static class LootRoller
         Func<ImmutableArray<Condition>, bool>? holds,
         ICollection<LootResult> results,
         Budget budget,
-        int depth)
+        int depth
+    )
     {
         if (entry.Table is { } nested)
         {
@@ -191,9 +194,7 @@ public static class LootRoller
 
         var minimum = Math.Max(entry.MinAmount, 1);
         var maximum = Math.Max(entry.MaxAmount, minimum);
-        var amount = maximum == minimum
-            ? minimum
-            : minimum + (int)random.NextInt64(0, (long)maximum - minimum + 1);
+        var amount = maximum == minimum ? minimum : minimum + (int)random.NextInt64(0, (long)maximum - minimum + 1);
         results.Add(new LootResult(item, amount));
     }
 

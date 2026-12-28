@@ -1,6 +1,6 @@
-using CryBits.Core.Hashing;
 using System.Buffers;
 using System.Text;
+using CryBits.Core.Hashing;
 
 namespace CryBits.Core.Collections;
 
@@ -60,8 +60,8 @@ public readonly struct FixedString64 : IEquatable<FixedString64>
     public static FixedString64 Join(FixedString64 first, FixedString64 second, byte separator = (byte)' ')
     {
         var buffer = default(Utf8Buffer64);
-        Span<byte> destination = buffer.GetSpan();
-        ReadOnlySpan<byte> left = first.AsSpan();
+        var destination = buffer.GetSpan();
+        var left = first.AsSpan();
         left.CopyTo(destination);
         var length = left.Length;
         if (separator != 0 && length < Capacity)
@@ -69,13 +69,15 @@ public readonly struct FixedString64 : IEquatable<FixedString64>
             destination[length++] = separator;
         }
 
-        ReadOnlySpan<byte> right = second.AsSpan();
+        var right = second.AsSpan();
         var offset = 0;
         while (offset < right.Length)
         {
-            ReadOnlySpan<byte> remaining = right[offset..];
-            if (Rune.DecodeFromUtf8(remaining, out _, out var consumed) != OperationStatus.Done
-                || length + consumed > Capacity)
+            var remaining = right[offset..];
+            if (
+                Rune.DecodeFromUtf8(remaining, out _, out var consumed) != OperationStatus.Done
+                || length + consumed > Capacity
+            )
             {
                 break;
             }
@@ -107,9 +109,7 @@ public readonly struct FixedString64 : IEquatable<FixedString64>
     {
         if (!TryCopyTo(destination))
         {
-            throw new ArgumentException(
-                $"The destination must be at least {_length} bytes long.",
-                nameof(destination));
+            throw new ArgumentException($"The destination must be at least {_length} bytes long.", nameof(destination));
         }
     }
 

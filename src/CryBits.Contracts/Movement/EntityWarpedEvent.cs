@@ -21,4 +21,5 @@ public readonly record struct EntityWarpedEvent(
     MapId FromMap,
     MapId ToMap,
     TilePosition Position,
-    Tick Tick);
+    Tick Tick
+);

@@ -1,19 +1,14 @@
-using CryBits.Content.Pipeline.Session;
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Content.Pipeline.Workspace;
-using CryBits.Content.Pipeline.Workspace.Documents;
-using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
-using System.Collections.Immutable;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -55,25 +50,20 @@ public sealed class DialogueQuestEditorTests : IDisposable
         questForm.SetValue("Experience", 25);
         questForm.SetValue(
             "Objectives",
-            new PropertyGridListValue(
-            [
-                new PropertyGridListRow(
-                [
+            new PropertyGridListValue([
+                new PropertyGridListRow([
                     ReferenceChoice.None,
                     new ReferenceChoice(itemId.Value.ToString("D"), "Item"),
                     2,
                 ]),
-            ]));
+            ])
+        );
         questForm.SetValue(
             "Rewards",
-            new PropertyGridListValue(
-            [
-                new PropertyGridListRow(
-                [
-                    new ReferenceChoice(itemId.Value.ToString("D"), "Item"),
-                    1,
-                ]),
-            ]));
+            new PropertyGridListValue([
+                new PropertyGridListRow([new ReferenceChoice(itemId.Value.ToString("D"), "Item"), 1]),
+            ])
+        );
 
         Assert.True(session.TryGetDraftSnapshot(out var draft));
         var quest = draft!.Definitions.Get<QuestDefinition>().Get(new ContentId<QuestDefinition>(questId));
@@ -125,7 +115,13 @@ public sealed class DialogueQuestEditorTests : IDisposable
         Assert.Equal(
             "Welcome, friend.",
             draft!.Localization.Get(
-                draft.Definitions.Get<DialogueDefinition>().Get(new ContentId<DialogueDefinition>(dialogueId)).Nodes[0].Text));
+                draft
+                    .Definitions.Get<DialogueDefinition>()
+                    .Get(new ContentId<DialogueDefinition>(dialogueId))
+                    .Nodes[0]
+                    .Text
+            )
+        );
         session.Undo();
         Assert.Equal("Welcome, traveler.", dialogueForm.Nodes[0].Text);
         session.Redo();
@@ -142,8 +138,14 @@ public sealed class DialogueQuestEditorTests : IDisposable
 
         var result = await session.SaveAsync(ct);
         Assert.Equal(SaveOutcome.Saved, result.Outcome);
-        Assert.True(File.Exists(Path.Combine(_game, "definitions", FormattableString.Invariant($"dialogues-{dialogueId:N}.json"))));
-        Assert.True(File.Exists(Path.Combine(_game, "definitions", FormattableString.Invariant($"quests-{questId:N}.json"))));
+        Assert.True(
+            File.Exists(
+                Path.Combine(_game, "definitions", FormattableString.Invariant($"dialogues-{dialogueId:N}.json"))
+            )
+        );
+        Assert.True(
+            File.Exists(Path.Combine(_game, "definitions", FormattableString.Invariant($"quests-{questId:N}.json")))
+        );
 
         var reopened = EditorProjects.Open(_game).Snapshot;
         var savedQuest = reopened.Definitions.Get<QuestDefinition>().Get(new ContentId<QuestDefinition>(questId));
@@ -151,13 +153,18 @@ public sealed class DialogueQuestEditorTests : IDisposable
         Assert.Equal("Find the lost ring", reopened.Localization.Get(savedQuest.Name));
         Assert.Equal(2, savedQuest.Objectives.Single().Count);
         Assert.Equal(itemId, savedQuest.Rewards.Single().Item);
-        var savedDialogue = reopened.Definitions.Get<DialogueDefinition>().Get(new ContentId<DialogueDefinition>(dialogueId));
+        var savedDialogue = reopened
+            .Definitions.Get<DialogueDefinition>()
+            .Get(new ContentId<DialogueDefinition>(dialogueId));
         Assert.Equal(2, savedDialogue.Nodes.Length);
         Assert.Equal("Welcome, friend.", reopened.Localization.Get(savedDialogue.Nodes[0].Text));
         Assert.Equal("I can help.", reopened.Localization.Get(savedDialogue.Nodes[0].Choices[0].Text));
         Assert.Equal("next", savedDialogue.Nodes[0].Choices[0].Next);
         Assert.Equal(new ContentId<QuestDefinition>(questId), savedDialogue.Nodes[0].Choices[0].StartsQuest);
-        Assert.Equal(new ContentId<DialogueDefinition>(dialogueId), reopened.Definitions.Npcs.Get(new ContentId<NpcDefinition>(npcEntry.Id)).Conversation);
+        Assert.Equal(
+            new ContentId<DialogueDefinition>(dialogueId),
+            reopened.Definitions.Npcs.Get(new ContentId<NpcDefinition>(npcEntry.Id)).Conversation
+        );
     }
 
     [Fact]
@@ -176,7 +183,8 @@ public sealed class DialogueQuestEditorTests : IDisposable
         start.AddChoiceCommand.Execute(null);
         var choice = start.Choices.Single();
         choice.Text = "A friend with a key.";
-        var item = choice.ConditionColumns.Single(column => column.Name == "Item")
+        var item = choice
+            .ConditionColumns.Single(column => column.Name == "Item")
             .Choices!.Single(entry => entry.Id == itemId.Value.ToString("D"));
 
         choice.Conditions = Row(choice.ConditionColumns, ("Kind", "HasItem"), ("Item", item), ("Value", 2L));
@@ -185,14 +193,19 @@ public sealed class DialogueQuestEditorTests : IDisposable
             ("Kind", "SetVariable"),
             ("Name", "gate_open"),
             ("Amount", 1L),
-            ("Chance", 100));
+            ("Chance", 100)
+        );
         choice.Text = "A friend.";
         form.Commit();
 
         var result = await session.SaveAsync(TestContext.Current.CancellationToken);
         Assert.Equal(SaveOutcome.Saved, result.Outcome);
-        var saved = EditorProjects.Open(_game).Snapshot.Definitions.Get<DialogueDefinition>()
-            .Get(new ContentId<DialogueDefinition>(form.Id)).Nodes[0].Choices[0];
+        var saved = EditorProjects
+            .Open(_game)
+            .Snapshot.Definitions.Get<DialogueDefinition>()
+            .Get(new ContentId<DialogueDefinition>(form.Id))
+            .Nodes[0]
+            .Choices[0];
         Assert.Equal(new HasItemCondition(itemId, 2), Assert.Single(saved.Conditions));
         var effect = Assert.IsType<SetVariableEffect>(Assert.Single(saved.Effects));
         Assert.Equal(("gate_open", 1L), (effect.Key, effect.Value));
@@ -200,7 +213,8 @@ public sealed class DialogueQuestEditorTests : IDisposable
 
     private static PropertyGridListValue Row(
         IReadOnlyList<PropertyGridListColumn> columns,
-        params (string Column, object Value)[] values)
+        params (string Column, object Value)[] values
+    )
     {
         var cells = columns.Select(static column => column.DefaultValue).ToArray();
         foreach (var (name, value) in values)
@@ -237,7 +251,8 @@ public sealed class DialogueQuestEditorTests : IDisposable
                         },
                     ],
                 },
-            ]);
+            ]
+        );
         var gateway = new FakeContentStore { BaseSnapshot = snapshot };
         using var session = new ProjectSession(snapshot, gateway);
         using var module = new DefinitionEditorViewModel();
@@ -245,18 +260,20 @@ public sealed class DialogueQuestEditorTests : IDisposable
         module.SelectedKind = ContentType.Of<DialogueDefinition>();
 
         Assert.Contains(module.EditorDiagnostics, diagnostic =>
-            diagnostic.Code == DefinitionFormIssue.BrokenChoiceTarget);
+            diagnostic.Code == DefinitionFormIssue.BrokenChoiceTarget
+        );
+        Assert.Contains(module.EditorDiagnostics, diagnostic => diagnostic.Code == DefinitionFormIssue.StartAndFinish);
         Assert.Contains(module.EditorDiagnostics, diagnostic =>
-            diagnostic.Code == DefinitionFormIssue.StartAndFinish);
-        Assert.Contains(module.EditorDiagnostics, diagnostic =>
-            diagnostic.Code == DefinitionFormIssue.ChoiceWithoutEnd);
+            diagnostic.Code == DefinitionFormIssue.ChoiceWithoutEnd
+        );
         Assert.All(module.EditorDiagnostics, diagnostic =>
-            Assert.Equal($"dialogue/{TestDialogueId.Value:D}", diagnostic.Source));
+            Assert.Equal($"dialogue/{TestDialogueId.Value:D}", diagnostic.Source)
+        );
 
         var validation = await session.ValidateAsync(ct);
         Assert.Contains(validation.Diagnostics, diagnostic =>
-            diagnostic.Code == ValidationCodes.InvalidDialogue
-            && diagnostic.Severity == DiagnosticSeverity.Error);
+            diagnostic.Code == ValidationCodes.InvalidDialogue && diagnostic.Severity == DiagnosticSeverity.Error
+        );
 
         // Fix the broken reference to a self loop: the editor still warns that nothing ends.
         var form = module.DialogueForm;
@@ -266,17 +283,21 @@ public sealed class DialogueQuestEditorTests : IDisposable
         module.CommitActive();
 
         Assert.DoesNotContain(module.EditorDiagnostics, diagnostic =>
-            diagnostic.Code == DefinitionFormIssue.BrokenChoiceTarget);
+            diagnostic.Code == DefinitionFormIssue.BrokenChoiceTarget
+        );
         Assert.DoesNotContain(module.EditorDiagnostics, diagnostic =>
-            diagnostic.Code == DefinitionFormIssue.StartAndFinish);
+            diagnostic.Code == DefinitionFormIssue.StartAndFinish
+        );
         Assert.Contains(module.EditorDiagnostics, diagnostic =>
-            diagnostic.Code == DefinitionFormIssue.ChoiceWithoutEnd);
+            diagnostic.Code == DefinitionFormIssue.ChoiceWithoutEnd
+        );
 
         // End the conversation: no dialog warning remains.
         choice.Next = choice.NextOptions.Single(option => option.IsNone);
         module.CommitActive();
         Assert.DoesNotContain(module.EditorDiagnostics, diagnostic =>
-            diagnostic.Code == DefinitionFormIssue.ChoiceWithoutEnd);
+            diagnostic.Code == DefinitionFormIssue.ChoiceWithoutEnd
+        );
     }
 
     [Fact]
@@ -302,7 +323,8 @@ public sealed class DialogueQuestEditorTests : IDisposable
                     ],
                 },
             ],
-            questRequires: missingQuest);
+            questRequires: missingQuest
+        );
         var gateway = new FakeContentStore { BaseSnapshot = snapshot };
         using var session = new ProjectSession(snapshot, gateway);
         using var module = new DefinitionEditorViewModel();
@@ -310,15 +332,19 @@ public sealed class DialogueQuestEditorTests : IDisposable
 
         module.SelectedKind = ContentType.Of<DialogueDefinition>();
         Assert.Contains(module.EditorDiagnostics, diagnostic =>
-            diagnostic.Code == DefinitionFormIssue.MissingReference);
+            diagnostic.Code == DefinitionFormIssue.MissingReference
+        );
 
         module.SelectedKind = ContentType.Of<QuestDefinition>();
         Assert.Contains(module.EditorDiagnostics, diagnostic =>
-            diagnostic.Code == DefinitionFormIssue.MissingReference);
+            diagnostic.Code == DefinitionFormIssue.MissingReference
+        );
 
         var validation = await session.ValidateAsync(ct);
         Assert.Contains(validation.Diagnostics, diagnostic => diagnostic.Code == ValidationCodes.MissingQuest);
-        Assert.DoesNotContain(validation.Diagnostics, static diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning);
+        Assert.DoesNotContain(validation.Diagnostics, static diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Warning
+        );
     }
 
     [Fact]
@@ -343,21 +369,26 @@ public sealed class DialogueQuestEditorTests : IDisposable
         module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == dialogueId);
         module.Delete();
         Assert.DoesNotContain(module.Definitions, entry => entry.Id == dialogueId);
-        Assert.DoesNotContain(session.Diff().Changes, change => change.Path.Type == ContentType.Of<DialogueDefinition>());
+        Assert.DoesNotContain(session.Diff().Changes, change =>
+            change.Path.Type == ContentType.Of<DialogueDefinition>()
+        );
     }
 
-    private static readonly ContentId<QuestDefinition> TestQuestId =
-        new(Guid.Parse("f1000000-0000-4000-8000-0000000000a1"));
+    private static readonly ContentId<QuestDefinition> TestQuestId = new(
+        Guid.Parse("f1000000-0000-4000-8000-0000000000a1")
+    );
 
-    private static readonly ContentId<DialogueDefinition> TestDialogueId =
-        new(Guid.Parse("f1000000-0000-4000-8000-0000000000b1"));
+    private static readonly ContentId<DialogueDefinition> TestDialogueId = new(
+        Guid.Parse("f1000000-0000-4000-8000-0000000000b1")
+    );
 
     private static ProjectSession CreateSession(ContentSnapshot snapshot) =>
         new(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
 
     private static ContentSnapshot StorySnapshot(
         ImmutableArray<DialogueNode> nodes,
-        ContentId<QuestDefinition>? questRequires = null)
+        ContentId<QuestDefinition>? questRequires = null
+    )
     {
         var baseSnapshot = EditorTestData.DefinitionBase();
         var dialogue = new DialogueDefinition
@@ -379,7 +410,8 @@ public sealed class DialogueQuestEditorTests : IDisposable
             baseSnapshot.Definitions.Items,
             baseSnapshot.Definitions.Npcs,
             baseSnapshot.Definitions.Shops,
-            baseSnapshot.Definitions.Tilesets)
+            baseSnapshot.Definitions.Tilesets
+        )
         {
             Dialogues = new DefinitionCatalog<DialogueDefinition>([dialogue]),
             Quests = new DefinitionCatalog<QuestDefinition>([quest]),
@@ -391,6 +423,7 @@ public sealed class DialogueQuestEditorTests : IDisposable
             baseSnapshot.Maps,
             baseSnapshot.Assets,
             baseSnapshot.Rules,
-            baseSnapshot.Localization);
+            baseSnapshot.Localization
+        );
     }
 }

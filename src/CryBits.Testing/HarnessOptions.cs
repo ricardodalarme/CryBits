@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
@@ -7,7 +8,6 @@ using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Testing.Invariants;
-using System.Collections.Immutable;
 
 namespace CryBits.Testing;
 
@@ -33,9 +33,6 @@ namespace CryBits.Testing;
 /// </remarks>
 public sealed record HarnessOptions
 {
-    private readonly ulong _partyIdSeed = PartyRegistry.DefaultIdSeed;
-    private readonly ulong _tradeIdSeed = TradeRegistry.DefaultIdSeed;
-
     /// <summary>Gets the fixture content snapshot the world simulates against.</summary>
     /// <remarks>The snapshot must carry a non-empty <see cref="ContentSnapshot.Revision"/>.</remarks>
     public required ContentSnapshot Content { get; init; }
@@ -72,17 +69,17 @@ public sealed record HarnessOptions
     /// </remarks>
     public ulong PartyIdSeed
     {
-        get => _partyIdSeed;
-        init => _partyIdSeed = value == 0 ? PartyRegistry.DefaultIdSeed : value;
-    }
+        get;
+        init => field = value == 0 ? PartyRegistry.DefaultIdSeed : value;
+    } = PartyRegistry.DefaultIdSeed;
 
     /// <summary>Gets the first trade identity value, which a replay must reproduce.</summary>
     /// <remarks>Zero is normalized to <see cref="TradeRegistry.DefaultIdSeed"/> for the same reason as the party seed.</remarks>
     public ulong TradeIdSeed
     {
-        get => _tradeIdSeed;
-        init => _tradeIdSeed = value == 0 ? TradeRegistry.DefaultIdSeed : value;
-    }
+        get;
+        init => field = value == 0 ? TradeRegistry.DefaultIdSeed : value;
+    } = TradeRegistry.DefaultIdSeed;
 
     /// <summary>
     /// Gets a value indicating whether a per-tick invariant violation throws
@@ -91,9 +88,7 @@ public sealed record HarnessOptions
     public bool ThrowOnInvariantViolation { get; init; } = true;
 
     /// <summary>Gets the synthetic invariant failure hooks of the run.</summary>
-    public ImmutableArray<IInvariantFailureHook> FailureHooks { get; init; } =
-        ImmutableArray<IInvariantFailureHook>.Empty;
-
+    public ImmutableArray<IInvariantFailureHook> FailureHooks { get; init; } = [];
 
     /// <summary>
     /// Gets the frozen game model to simulate, or <see langword="null"/> to use the default

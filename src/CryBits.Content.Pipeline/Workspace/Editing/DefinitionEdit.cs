@@ -1,7 +1,7 @@
+using System.Reflection;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using System.Reflection;
 
 namespace CryBits.Content.Pipeline.Workspace.Editing;
 
@@ -46,12 +46,12 @@ public static class DefinitionEdit
     private static MethodInfo Method(string name) =>
         typeof(DefinitionEdit).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic)!;
 
-    private static WorkspaceEdit AddCore<T>(T definition)
-        where T : Definition<T> => new AddDefinitionEdit<T>(definition);
+    private static AddDefinitionEdit<T> AddCore<T>(T definition)
+        where T : Definition<T> => new(definition);
 
-    private static WorkspaceEdit UpdateCore<T>(Guid id, T definition)
-        where T : Definition<T> => new UpdateDefinitionEdit<T>(new ContentId<T>(id), definition);
+    private static UpdateDefinitionEdit<T> UpdateCore<T>(Guid id, T definition)
+        where T : Definition<T> => new(new ContentId<T>(id), definition);
 
-    private static WorkspaceEdit RemoveCore<T>(Guid id)
-        where T : Definition<T> => new RemoveDefinitionEdit<T>(new ContentId<T>(id));
+    private static RemoveDefinitionEdit<T> RemoveCore<T>(Guid id)
+        where T : Definition<T> => new(new ContentId<T>(id));
 }

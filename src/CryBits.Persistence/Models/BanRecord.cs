@@ -18,6 +18,7 @@ public enum BanKind
 }
 
 /// <summary>The durable record of one persistent ban.</summary>
+#pragma warning disable IDE1006 // Constructor parameter names are the persisted JSON and EF field names.
 public sealed record BanRecord
 {
     /// <summary>The largest accepted target or requester length.</summary>
@@ -50,11 +51,10 @@ public sealed record BanRecord
         string? Reason,
         string BannedBy,
         DateTimeOffset CreatedAt,
-        DateTimeOffset? ExpiresAt = null)
+        DateTimeOffset? ExpiresAt = null
+    )
     {
-        _id = Id == Guid.Empty
-            ? throw new ArgumentException("A ban identity must not be empty.", nameof(Id))
-            : Id;
+        _id = Id == Guid.Empty ? throw new ArgumentException("A ban identity must not be empty.", nameof(Id)) : Id;
         _kind = Enum.IsDefined(Kind)
             ? Kind
             : throw new ArgumentOutOfRangeException(nameof(Kind), Kind, "Unknown ban kind.");
@@ -69,18 +69,21 @@ public sealed record BanRecord
     public Guid Id
     {
         get => _id;
-        init => _id = value == Guid.Empty
-            ? throw new ArgumentException("A ban identity must not be empty.", nameof(Id))
-            : value;
+        init =>
+            _id =
+                value == Guid.Empty
+                    ? throw new ArgumentException("A ban identity must not be empty.", nameof(Id))
+                    : value;
     }
 
     /// <summary>The kind of subject the ban applies to.</summary>
     public BanKind Kind
     {
         get => _kind;
-        init => _kind = Enum.IsDefined(value)
-            ? value
-            : throw new ArgumentOutOfRangeException(nameof(Kind), value, "Unknown ban kind.");
+        init =>
+            _kind = Enum.IsDefined(value)
+                ? value
+                : throw new ArgumentOutOfRangeException(nameof(Kind), value, "Unknown ban kind.");
     }
 
     /// <summary>The normalized subject key.</summary>
@@ -116,7 +119,11 @@ public sealed record BanRecord
 
     private static DateTimeOffset? ValidateExpiry(DateTimeOffset? expiresAt, DateTimeOffset createdAt) =>
         expiresAt is { } expires && expires <= createdAt
-            ? throw new ArgumentOutOfRangeException(nameof(ExpiresAt), expiresAt, "A ban expiry must be after its creation.")
+            ? throw new ArgumentOutOfRangeException(
+                nameof(ExpiresAt),
+                expiresAt,
+                "A ban expiry must be after its creation."
+            )
             : expiresAt;
 
     private static string ValidateRequired(string? value, string name)
@@ -128,9 +135,7 @@ public sealed record BanRecord
 
         if (value.Length > MaxTargetLength)
         {
-            throw new ArgumentException(
-                $"The value must not exceed {MaxTargetLength} characters.",
-                name);
+            throw new ArgumentException($"The value must not exceed {MaxTargetLength} characters.", name);
         }
 
         return value;
@@ -150,11 +155,10 @@ public sealed record BanRecord
 
         if (value.Length > MaxReasonLength)
         {
-            throw new ArgumentException(
-                $"The value must not exceed {MaxReasonLength} characters.",
-                name);
+            throw new ArgumentException($"The value must not exceed {MaxReasonLength} characters.", name);
         }
 
         return value;
     }
 }
+#pragma warning restore IDE1006

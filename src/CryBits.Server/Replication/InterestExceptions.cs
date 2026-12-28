@@ -15,24 +15,18 @@ public sealed class UnknownAliasException : Exception
 {
     /// <summary>Creates an exception for an unbound alias.</summary>
     public UnknownAliasException()
-        : this(WireEntityId.None)
-    {
-    }
+        : this(WireEntityId.None) { }
 
     /// <summary>Creates an exception with a message.</summary>
     /// <param name="message">The message that describes the error.</param>
     public UnknownAliasException(string message)
-        : base(message)
-    {
-    }
+        : base(message) { }
 
     /// <summary>Creates an exception with a message and an inner exception.</summary>
     /// <param name="message">The message that describes the error.</param>
     /// <param name="innerException">The exception that caused this one.</param>
     public UnknownAliasException(string message, Exception innerException)
-        : base(message, innerException)
-    {
-    }
+        : base(message, innerException) { }
 
     /// <summary>Creates an exception for a specific unbound alias.</summary>
     /// <param name="alias">The alias the client referenced.</param>
@@ -46,6 +40,7 @@ public sealed class UnknownAliasException : Exception
     public WireEntityId Alias { get; } = WireEntityId.None;
 
     /// <summary>The structured protocol error this condition maps to.</summary>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public SnapshotErrorCode ErrorCode => SnapshotErrorCode.UnknownAlias;
 }
 
@@ -61,17 +56,14 @@ public sealed class AliasCollisionException : Exception
     /// <summary>Creates an exception with a message.</summary>
     /// <param name="message">The message that describes the error.</param>
     public AliasCollisionException(string message)
-        : base(message)
-    {
-    }
+        : base(message) { }
+#pragma warning restore CA1822
 
     /// <summary>Creates an exception with a message and an inner exception.</summary>
     /// <param name="message">The message that describes the error.</param>
     /// <param name="innerException">The exception that caused this one.</param>
     public AliasCollisionException(string message, Exception innerException)
-        : base(message, innerException)
-    {
-    }
+        : base(message, innerException) { }
 }
 
 /// <summary>
@@ -87,17 +79,13 @@ public sealed class AliasCapacityExceededException : Exception
     /// <summary>Creates an exception with a message.</summary>
     /// <param name="message">The message that describes the error.</param>
     public AliasCapacityExceededException(string message)
-        : base(message)
-    {
-    }
+        : base(message) { }
 
     /// <summary>Creates an exception with a message and an inner exception.</summary>
     /// <param name="message">The message that describes the error.</param>
     /// <param name="innerException">The exception that caused this one.</param>
     public AliasCapacityExceededException(string message, Exception innerException)
-        : base(message, innerException)
-    {
-    }
+        : base(message, innerException) { }
 
     /// <summary>Creates an exception for a full table.</summary>
     /// <param name="capacity">The capacity that was exhausted.</param>

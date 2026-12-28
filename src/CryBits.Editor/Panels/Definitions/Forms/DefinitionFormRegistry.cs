@@ -28,9 +28,7 @@ public sealed class DefinitionFormRegistry
     }
 
     /// <summary>Creates an empty registry. Unknown types still get an automatic reflected form.</summary>
-    public DefinitionFormRegistry()
-    {
-    }
+    public DefinitionFormRegistry() { }
 
     /// <summary>Returns the schema of a definition type, generating one reflectively when absent.</summary>
     public DefinitionFormSchema SchemaFor(Type definitionType)
@@ -43,8 +41,7 @@ public sealed class DefinitionFormRegistry
 
     /// <summary>Returns the schema of a definition type.</summary>
     public DefinitionFormSchema SchemaFor<T>()
-        where T : Definition<T> =>
-        SchemaFor(typeof(T));
+        where T : Definition<T> => SchemaFor(typeof(T));
 
     /// <summary>Registers or replaces the whole form of a definition type.</summary>
     public DefinitionFormRegistry RegisterForm<T>(DefinitionFormSchema schema)
@@ -55,8 +52,10 @@ public sealed class DefinitionFormRegistry
         {
             throw new ArgumentException(
                 FormattableString.Invariant(
-                    $"The schema describes '{schema.DefinitionType.Name}', not '{typeof(T).Name}'."),
-                nameof(schema));
+                    $"The schema describes '{schema.DefinitionType.Name}', not '{typeof(T).Name}'."
+                ),
+                nameof(schema)
+            );
         }
 
         _schemas[typeof(T)] = schema;

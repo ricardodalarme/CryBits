@@ -24,8 +24,6 @@ namespace CryBits.Content.Bundles;
 /// </remarks>
 public sealed class ContentBundle
 {
-    private readonly ImmutableArray<ContentSection> _sections;
-
     /// <summary>Creates a bundle from its revision, schema identity, and sections.</summary>
     /// <param name="revision">
     /// The published revision the sections belong to. It must not be
@@ -42,10 +40,7 @@ public sealed class ContentBundle
     /// <see cref="ContentBundleFormat.MaxSectionPayloadLength"/>, or pairs
     /// <see cref="ContentRevision.Empty"/> with one or more sections.
     /// </exception>
-    public ContentBundle(
-        ContentRevision revision,
-        ContentHash schemaHash,
-        ImmutableArray<ContentSection> sections)
+    public ContentBundle(ContentRevision revision, ContentHash schemaHash, ImmutableArray<ContentSection> sections)
     {
         if (sections.IsDefault)
         {
@@ -54,16 +49,15 @@ public sealed class ContentBundle
 
         if (sections.Length > ushort.MaxValue)
         {
-            throw new ArgumentException(
-                $"A bundle holds at most {ushort.MaxValue} sections.",
-                nameof(sections));
+            throw new ArgumentException($"A bundle holds at most {ushort.MaxValue} sections.", nameof(sections));
         }
 
         if (revision.IsEmpty && !sections.IsEmpty)
         {
             throw new ArgumentException(
                 "A bundle with sections must carry a non-empty content revision.",
-                nameof(revision));
+                nameof(revision)
+            );
         }
 
         var seen = new HashSet<ushort>(sections.Length);
@@ -73,21 +67,23 @@ public sealed class ContentBundle
             {
                 throw new ArgumentException(
                     $"The bundle repeats content section id {(ushort)section.Id}.",
-                    nameof(sections));
+                    nameof(sections)
+                );
             }
 
             if (section.Payload.Length > ContentBundleFormat.MaxSectionPayloadLength)
             {
                 throw new ArgumentException(
-                    $"Content section {(ushort)section.Id} exceeds the maximum payload length of " +
-                    $"{ContentBundleFormat.MaxSectionPayloadLength} bytes.",
-                    nameof(sections));
+                    $"Content section {(ushort)section.Id} exceeds the maximum payload length of "
+                        + $"{ContentBundleFormat.MaxSectionPayloadLength} bytes.",
+                    nameof(sections)
+                );
             }
         }
 
         Revision = revision;
         SchemaHash = schemaHash;
-        _sections = sections.IsEmpty ? sections : Sort(sections);
+        Sections = sections.IsEmpty ? sections : Sort(sections);
     }
 
     /// <summary>An empty bundle: the empty revision, the empty schema identity, and no sections.</summary>
@@ -96,8 +92,7 @@ public sealed class ContentBundle
     /// footer. It is useful for tests and for the initial state of a content store. It is the only
     /// bundle allowed to carry <see cref="ContentRevision.Empty"/>.
     /// </remarks>
-    public static ContentBundle Empty { get; } =
-        new(ContentRevision.Empty, ContentHash.Empty, ImmutableArray<ContentSection>.Empty);
+    public static ContentBundle Empty { get; } = new(ContentRevision.Empty, ContentHash.Empty, []);
 
     /// <summary>The published revision the sections belong to.</summary>
     public ContentRevision Revision { get; }
@@ -110,7 +105,7 @@ public sealed class ContentBundle
     /// The order is canonical and validated by the constructor, so the writer can lay the sections
     /// out in this order without sorting or re-checking them.
     /// </remarks>
-    public ImmutableArray<ContentSection> Sections => _sections;
+    public ImmutableArray<ContentSection> Sections { get; }
 
     /// <summary>Returns a copy of <paramref name="sections"/> sorted ascending by id.</summary>
     /// <param name="sections">The validated sections, in any order.</param>

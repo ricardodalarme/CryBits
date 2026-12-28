@@ -1,3 +1,4 @@
+using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.GroundItems;
@@ -5,7 +6,6 @@ using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
 using CryBits.Simulation.Scheduling;
 using Microsoft.Extensions.Logging;
-using System.Globalization;
 
 namespace CryBits.Server.Saving;
 
@@ -48,7 +48,8 @@ public sealed class ItemLedger : IItemCustodyJournal
         JointSaves jointSaves,
         TimeProvider timeProvider,
         PersistenceMetrics? metrics,
-        ILogger logger)
+        ILogger logger
+    )
     {
         _worker = worker;
         _scheduler = scheduler;
@@ -57,7 +58,8 @@ public sealed class ItemLedger : IItemCustodyJournal
         _timeProvider = timeProvider;
         _metrics = metrics;
         _logger = logger;
-        roster.IsHeld = entry => OwnsAnyStackLocked(entry.CharacterId)
+        roster.IsHeld = entry =>
+            OwnsAnyStackLocked(entry.CharacterId)
             || _pinnedDropOwners.Contains(entry.Key)
             || jointSaves.HasPendingPairLocked(entry.CharacterId);
     }
@@ -65,12 +67,14 @@ public sealed class ItemLedger : IItemCustodyJournal
     /// <inheritdoc />
     public bool TryRecordDrop(in ItemDropCustody drop)
     {
-        if (_scheduler.IsSealed
+        if (
+            _scheduler.IsSealed
             || drop.GroundItem.IsEmpty
             || drop.Owner.IsEmpty
             || drop.Item.IsEmpty
             || drop.Amount <= 0
-            || (uint)drop.Slot >= InventorySlotState.Capacity)
+            || (uint)drop.Slot >= InventorySlotState.Capacity
+        )
         {
             return false;
         }
@@ -94,7 +98,8 @@ public sealed class ItemLedger : IItemCustodyJournal
                     _logger.LogError(
                         "A drop in zone {DropZone} was offered while zone {StagingZone} had an open effect scope; the drop was refused.",
                         drop.Zone,
-                        _stagingZone);
+                        _stagingZone
+                    );
                     return false;
                 }
 
@@ -116,80 +121,79 @@ public sealed class ItemLedger : IItemCustodyJournal
         }
 
         lock (_scheduler.HandoverGate)
-        lock (_roster.Gate)
-        {
-            if (!_roster.ByKey.TryGetValue(pickup.Actor, out var actor))
+            lock (_roster.Gate)
             {
-                return false;
-            }
-
-            CharacterEntry? pairOwner = null;
-            if (_droppedStacks.TryGetValue(pickup.GroundItem, out var stack))
-            {
-                if (!_roster.ByCharacter.TryGetValue(stack.OwnerCharacterId, out pairOwner))
+                if (!_roster.ByKey.TryGetValue(pickup.Actor, out var actor))
                 {
-                    _logger.LogError(
-                        "The ground stack {GroundItem} owned by character {CharacterId} has no custody entry; the pickup was refused as an invariant violation.",
-                        pickup.GroundItem,
-                        stack.OwnerCharacterId);
                     return false;
                 }
-            }
-            else if (TryGetStagedDropLocked(pickup.GroundItem, out var stagedDrop))
-            {
-                if (!_roster.ByKey.TryGetValue(stagedDrop.Owner, out pairOwner))
-                {
-                    _logger.LogError(
-                        "The staged drop of ground item {GroundItem} owned by character {CharacterId} has no custody entry; the pickup was refused as an invariant violation.",
-                        pickup.GroundItem,
-                        stagedDrop.Owner);
-                    return false;
-                }
-            }
 
-            if (!_stagingZone.IsEmpty)
-            {
-                if (!pickup.Zone.Equals(_stagingZone))
+                CharacterEntry? pairOwner = null;
+                if (_droppedStacks.TryGetValue(pickup.GroundItem, out var stack))
                 {
-                    _logger.LogError(
-                        "A pickup in zone {PickupZone} was offered while zone {StagingZone} had an open effect scope; the pickup was refused.",
-                        pickup.Zone,
-                        _stagingZone);
-                    return false;
+                    if (!_roster.ByCharacter.TryGetValue(stack.OwnerCharacterId, out pairOwner))
+                    {
+                        _logger.LogError(
+                            "The ground stack {GroundItem} owned by character {CharacterId} has no custody entry; the pickup was refused as an invariant violation.",
+                            pickup.GroundItem,
+                            stack.OwnerCharacterId
+                        );
+                        return false;
+                    }
+                }
+                else if (TryGetStagedDropLocked(pickup.GroundItem, out var stagedDrop))
+                {
+                    if (!_roster.ByKey.TryGetValue(stagedDrop.Owner, out pairOwner))
+                    {
+                        _logger.LogError(
+                            "The staged drop of ground item {GroundItem} owned by character {CharacterId} has no custody entry; the pickup was refused as an invariant violation.",
+                            pickup.GroundItem,
+                            stagedDrop.Owner
+                        );
+                        return false;
+                    }
+                }
+
+                if (!_stagingZone.IsEmpty)
+                {
+                    if (!pickup.Zone.Equals(_stagingZone))
+                    {
+                        _logger.LogError(
+                            "A pickup in zone {PickupZone} was offered while zone {StagingZone} had an open effect scope; the pickup was refused.",
+                            pickup.Zone,
+                            _stagingZone
+                        );
+                        return false;
+                    }
+
+                    AddStagedPickupPairLocked(pickup, actor, pairOwner);
+                    _stagedCustody.Add(StagedCustody.ForPickup(pickup));
+                    return true;
                 }
 
                 AddStagedPickupPairLocked(pickup, actor, pairOwner);
-                _stagedCustody.Add(StagedCustody.ForPickup(pickup));
-                return true;
+                return CommitPickupLocked(in pickup);
             }
-
-            AddStagedPickupPairLocked(pickup, actor, pairOwner);
-            return CommitPickupLocked(in pickup);
-        }
     }
 
     /// <summary>Registers a staged pending pair for a pickup between two characters.</summary>
-    private void AddStagedPickupPairLocked(
-        in ItemPickupCustody pickup,
-        CharacterEntry actor,
-        CharacterEntry? owner)
+    private void AddStagedPickupPairLocked(in ItemPickupCustody pickup, CharacterEntry actor, CharacterEntry? owner)
     {
         if (owner is null || owner.CharacterId == actor.CharacterId)
         {
             return;
         }
 
-        var changeId = JointSaves.ChangeId(
-            ItemCustodyChangeDomain,
-            pickup.GroundItem.Value,
-            pickup.Tick.Value);
-        _jointSaves.Stage(changeId,
+        var changeId = JointSaves.ChangeId(ItemCustodyChangeDomain, pickup.GroundItem.Value, pickup.Tick.Value);
+        _jointSaves.Stage(
+            changeId,
             tradeId: null,
             owner.Key,
             actor.Key,
             owner.Raw.Id,
             actor.Raw.Id,
-            _scheduler.CurrentTick().Value);
+            _scheduler.CurrentTick().Value
+        );
     }
 
     /// <summary>Finds the latest staged custody operation for one ground key and whether it is a drop.</summary>
@@ -248,8 +252,7 @@ public sealed class ItemLedger : IItemCustodyJournal
     /// <summary>Records one drop: the raw state after it, and who the ground stack came from.</summary>
     private bool CommitDropLocked(in ItemDropCustody drop)
     {
-        if (!_roster.ByKey.TryGetValue(drop.Owner, out var owner)
-            || _droppedStacks.ContainsKey(drop.GroundItem))
+        if (!_roster.ByKey.TryGetValue(drop.Owner, out var owner) || _droppedStacks.ContainsKey(drop.GroundItem))
         {
             return false;
         }
@@ -259,17 +262,21 @@ public sealed class ItemLedger : IItemCustodyJournal
             owner.Raw,
             drop.OwnerInventory,
             drop.OwnerEquipment,
-            drop.Tick.Value);
+            drop.Tick.Value
+        );
 
-        var pending = new PendingReturn(
-            drop.Item.Value,
-            drop.Amount,
-            drop.MaxStack > 0 ? drop.MaxStack : int.MaxValue);
+        var pending = new PendingReturn(drop.Item.Value, drop.Amount, drop.MaxStack > 0 ? drop.MaxStack : int.MaxValue);
         owner.Raw = PendingReturns.Add(raw, pending);
         owner.RawTick = drop.Tick.Value;
         owner.ProjectionConsumed = false;
 
-        _droppedStacks[drop.GroundItem] = new DroppedStack(drop.Zone, drop.Owner, owner.CharacterId, pending.Item, drop.Amount);
+        _droppedStacks[drop.GroundItem] = new DroppedStack(
+            drop.Zone,
+            drop.Owner,
+            owner.CharacterId,
+            pending.Item,
+            drop.Amount
+        );
         return true;
     }
 
@@ -285,10 +292,17 @@ public sealed class ItemLedger : IItemCustodyJournal
         {
             // A loot stack or any other ground stack without a tracked drop has no second character:
             // update the picker's raw state and let its normal save carry it.
-            _roster.UpdateEntryRawLocked(
+            CharacterRoster.UpdateEntryRawLocked(
                 actor,
-                _roster.BuildInventoryRecordLocked(actor, actor.Raw, pickup.ActorInventory, pickup.ActorEquipment, pickup.Tick.Value),
-                pickup.Tick.Value);
+                _roster.BuildInventoryRecordLocked(
+                    actor,
+                    actor.Raw,
+                    pickup.ActorInventory,
+                    pickup.ActorEquipment,
+                    pickup.Tick.Value
+                ),
+                pickup.Tick.Value
+            );
             return true;
         }
 
@@ -297,7 +311,8 @@ public sealed class ItemLedger : IItemCustodyJournal
             _logger.LogError(
                 "The ground stack {GroundItem} owned by character {CharacterId} has no custody entry; the pickup was refused as an invariant violation.",
                 pickup.GroundItem,
-                stack.OwnerCharacterId);
+                stack.OwnerCharacterId
+            );
             return false;
         }
 
@@ -308,22 +323,28 @@ public sealed class ItemLedger : IItemCustodyJournal
                 actor.Raw,
                 pickup.ActorInventory,
                 pickup.ActorEquipment,
-                pickup.Tick.Value);
-            _roster.UpdateEntryRawLocked(actor, PendingReturns.Remove(raw, stack.Item, stack.Amount), pickup.Tick.Value);
+                pickup.Tick.Value
+            );
+            CharacterRoster.UpdateEntryRawLocked(
+                actor,
+                PendingReturns.Remove(raw, stack.Item, stack.Amount),
+                pickup.Tick.Value
+            );
             _droppedStacks.Remove(pickup.GroundItem);
             _roster.PruneEntryLocked(actor);
             return true;
         }
 
-        var ownerRaw = pickup.HasOwnerState
-            && (pickup.Owner.Equals(stack.OwnerKey) || pickup.Owner.Equals(owner.Key))
-            ? _roster.BuildInventoryRecordLocked(
-                owner,
-                owner.Raw,
-                pickup.OwnerInventory,
-                pickup.OwnerEquipment,
-                pickup.Tick.Value)
-            : _roster.AdvancePlayedRecordLocked(owner, owner.Raw, pickup.Tick.Value);
+        var ownerRaw =
+            pickup.HasOwnerState && (pickup.Owner.Equals(stack.OwnerKey) || pickup.Owner.Equals(owner.Key))
+                ? _roster.BuildInventoryRecordLocked(
+                    owner,
+                    owner.Raw,
+                    pickup.OwnerInventory,
+                    pickup.OwnerEquipment,
+                    pickup.Tick.Value
+                )
+                : _roster.AdvancePlayedRecordLocked(owner, owner.Raw, pickup.Tick.Value);
         ownerRaw = PendingReturns.Remove(ownerRaw, stack.Item, stack.Amount);
 
         var actorRaw = _roster.BuildInventoryRecordLocked(
@@ -331,18 +352,19 @@ public sealed class ItemLedger : IItemCustodyJournal
             actor.Raw,
             pickup.ActorInventory,
             pickup.ActorEquipment,
-            pickup.Tick.Value);
+            pickup.Tick.Value
+        );
 
         var json = string.Create(
             CultureInfo.InvariantCulture,
-            $$"""{"schema":1,"item":"{{pickup.GroundItem}}","tick":{{pickup.Tick.Value}},"characters":["{{ownerRaw.Id}}","{{actorRaw.Id}}"]}""");
-        var changeId = JointSaves.ChangeId(
-            ItemCustodyChangeDomain,
-            pickup.GroundItem.Value,
-            pickup.Tick.Value);
+            $$"""{"schema":1,"item":"{{pickup.GroundItem}}","tick":{{pickup.Tick.Value}},"characters":["{{ownerRaw.Id}}","{{actorRaw.Id}}"]}"""
+        );
+        var changeId = JointSaves.ChangeId(ItemCustodyChangeDomain, pickup.GroundItem.Value, pickup.Tick.Value);
 
-        if (_scheduler.IsSealed
-            || !_worker.TryEnqueueJointSave(ownerRaw, actorRaw, "item.custody.pickup", json, changeId))
+        if (
+            _scheduler.IsSealed
+            || !_worker.TryEnqueueJointSave(ownerRaw, actorRaw, "item.custody.pickup", json, changeId)
+        )
         {
             _metrics?.Rejected();
             _jointSaves.RemoveStagedLocked(changeId);
@@ -352,19 +374,21 @@ public sealed class ItemLedger : IItemCustodyJournal
         // Accepted: apply the state change only now, so a refusal leaves every entry and stack untouched.
         _scheduler.Queue.Discard(ownerRaw.Id);
         _scheduler.Queue.Discard(actorRaw.Id);
-        _roster.UpdateEntryRawLocked(owner, ownerRaw, pickup.Tick.Value);
-        _roster.UpdateEntryRawLocked(actor, actorRaw, pickup.Tick.Value);
-        _roster.MarkPlayedLocked(owner, ownerRaw.State.PlayedTicks, pickup.Tick.Value);
-        _roster.MarkPlayedLocked(actor, actorRaw.State.PlayedTicks, pickup.Tick.Value);
+        CharacterRoster.UpdateEntryRawLocked(owner, ownerRaw, pickup.Tick.Value);
+        CharacterRoster.UpdateEntryRawLocked(actor, actorRaw, pickup.Tick.Value);
+        CharacterRoster.MarkPlayedLocked(owner, ownerRaw.State.PlayedTicks, pickup.Tick.Value);
+        CharacterRoster.MarkPlayedLocked(actor, actorRaw.State.PlayedTicks, pickup.Tick.Value);
         _droppedStacks.Remove(pickup.GroundItem);
 
-        _jointSaves.Enqueued(changeId,
-                tradeId: null,
-                owner.Key,
-                actor.Key,
-                ownerRaw.Id,
-                actorRaw.Id,
-                _scheduler.CurrentTick().Value);
+        _jointSaves.Enqueued(
+            changeId,
+            tradeId: null,
+            owner.Key,
+            actor.Key,
+            ownerRaw.Id,
+            actorRaw.Id,
+            _scheduler.CurrentTick().Value
+        );
 
         _roster.PruneEntryLocked(owner);
         _roster.PruneEntryLocked(actor);
@@ -415,10 +439,12 @@ public sealed class ItemLedger : IItemCustodyJournal
 
         lock (_roster.Gate)
         {
-            foreach (var key in _droppedStacks
-                         .Where(stack => stack.Value.Zone.Equals(zone))
-                         .Select(stack => stack.Key)
-                         .ToArray())
+            foreach (
+                var key in _droppedStacks
+                    .Where(stack => stack.Value.Zone.Equals(zone))
+                    .Select(stack => stack.Key)
+                    .ToArray()
+            )
             {
                 ReleaseDropLocked(key);
             }
@@ -463,8 +489,8 @@ public sealed class ItemLedger : IItemCustodyJournal
             foreach (var pending in listed)
             {
                 // What still lies on the ground is not the character's to take back.
-                var onGround = _droppedStacks.Values
-                    .Where(stack => stack.OwnerCharacterId == spawn.CharacterId && stack.Item == pending.Item)
+                var onGround = _droppedStacks
+                    .Values.Where(stack => stack.OwnerCharacterId == spawn.CharacterId && stack.Item == pending.Item)
                     .Sum(stack => (long)stack.Amount);
                 var missing = (int)Math.Max(0, pending.Amount - onGround);
                 record = WithReturnedStack(
@@ -472,7 +498,8 @@ public sealed class ItemLedger : IItemCustodyJournal
                     new ContentId<ItemDefinition>(pending.Item),
                     missing,
                     pending.MaxStack,
-                    out var unfit);
+                    out var unfit
+                );
                 var stays = pending.Amount - (missing - unfit);
                 if (stays > 0)
                 {
@@ -500,7 +527,8 @@ public sealed class ItemLedger : IItemCustodyJournal
         ContentId<ItemDefinition> item,
         int amount,
         int maxStack,
-        out int unfit)
+        out int unfit
+    )
     {
         var slots = record.State.Inventory;
         var next = new List<InventorySlotState>(slots.Length + 1);
@@ -559,8 +587,10 @@ public sealed class ItemLedger : IItemCustodyJournal
     /// <summary>Forgets a ground stack that expired or was destroyed without a pickup.</summary>
     private void ForgetDropLocked(EntityKey groundItem)
     {
-        if (!_droppedStacks.Remove(groundItem, out var stack)
-            || !_roster.ByCharacter.TryGetValue(stack.OwnerCharacterId, out var owner))
+        if (
+            !_droppedStacks.Remove(groundItem, out var stack)
+            || !_roster.ByCharacter.TryGetValue(stack.OwnerCharacterId, out var owner)
+        )
         {
             return;
         }
@@ -578,7 +608,8 @@ public sealed class ItemLedger : IItemCustodyJournal
             owner.ProjectionConsumed = false;
             _logger.LogError(
                 "The expired drop of character {CharacterId} could not be queued for saving; it may be returned to them.",
-                owner.CharacterId);
+                owner.CharacterId
+            );
         }
 
         _roster.PruneEntryLocked(owner);
@@ -651,13 +682,15 @@ public sealed class ItemLedger : IItemCustodyJournal
                     if (!_roster.ByKey.TryGetValue(drop.Owner, out var owner))
                     {
                         throw CommitRefusal(
-                            $"The staged drop of ground item {drop.GroundItem} in zone {zone} names an owner without a durable binding and cannot be committed.");
+                            $"The staged drop of ground item {drop.GroundItem} in zone {zone} names an owner without a durable binding and cannot be committed."
+                        );
                     }
 
                     if (!droppers.TryAdd(drop.GroundItem, owner.CharacterId))
                     {
                         throw CommitRefusal(
-                            $"The staged drop of ground item {drop.GroundItem} in zone {zone} is already on the ground and cannot be committed.");
+                            $"The staged drop of ground item {drop.GroundItem} in zone {zone} is already on the ground and cannot be committed."
+                        );
                     }
                 }
                 else if (staged.Kind == CustodyKind.Pickup)
@@ -665,7 +698,8 @@ public sealed class ItemLedger : IItemCustodyJournal
                     if (!_roster.ByKey.TryGetValue(staged.Pickup.Actor, out var actor))
                     {
                         throw CommitRefusal(
-                            $"The staged pickup of ground item {staged.GroundItem} in zone {zone} names a picker without a durable binding and cannot be committed.");
+                            $"The staged pickup of ground item {staged.GroundItem} in zone {zone} names a picker without a durable binding and cannot be committed."
+                        );
                     }
 
                     if (!droppers.Remove(staged.GroundItem, out var dropper) || dropper == actor.CharacterId)
@@ -676,7 +710,8 @@ public sealed class ItemLedger : IItemCustodyJournal
                     if (!_roster.ByCharacter.ContainsKey(dropper))
                     {
                         throw CommitRefusal(
-                            $"The staged pickup of ground item {staged.GroundItem} in zone {zone} names an owner without a custody entry and cannot be committed.");
+                            $"The staged pickup of ground item {staged.GroundItem} in zone {zone} names an owner without a custody entry and cannot be committed."
+                        );
                     }
 
                     pairPickups++;
@@ -700,33 +735,35 @@ public sealed class ItemLedger : IItemCustodyJournal
             var staged = _stagedCustody[index];
             bool committed;
             lock (_scheduler.HandoverGate)
-            lock (_roster.Gate)
-            {
-                if (staged.Kind == CustodyKind.Drop)
+                lock (_roster.Gate)
                 {
-                    var drop = staged.Drop;
-                    committed = CommitDropLocked(in drop);
+                    if (staged.Kind == CustodyKind.Drop)
+                    {
+                        var drop = staged.Drop;
+                        committed = CommitDropLocked(in drop);
+                    }
+                    else if (staged.Kind == CustodyKind.Pickup)
+                    {
+                        var pickup = staged.Pickup;
+                        committed = CommitPickupLocked(in pickup);
+                    }
+                    else
+                    {
+                        ForgetDropLocked(staged.GroundItem);
+                        committed = true;
+                    }
                 }
-                else if (staged.Kind == CustodyKind.Pickup)
-                {
-                    var pickup = staged.Pickup;
-                    committed = CommitPickupLocked(in pickup);
-                }
-                else
-                {
-                    ForgetDropLocked(staged.GroundItem);
-                    committed = true;
-                }
-            }
 
             if (!committed)
             {
                 _logger.LogError(
                     "A staged item custody effect for ground item {GroundItem} in zone {ZoneId} was refused when its zone committed; the tick is aborted.",
                     staged.GroundItem,
-                    zone);
+                    zone
+                );
                 throw CommitRefusal(
-                    $"The staged item custody effect for ground item {staged.GroundItem} of zone {zone} was refused when its zone committed; the zone tick must not commit.");
+                    $"The staged item custody effect for ground item {staged.GroundItem} of zone {zone} was refused when its zone committed; the zone tick must not commit."
+                );
             }
         }
     }
@@ -745,7 +782,8 @@ public sealed class ItemLedger : IItemCustodyJournal
         EntityKey OwnerKey,
         Guid OwnerCharacterId,
         Guid Item,
-        int Amount);
+        int Amount
+    );
 
     /// <summary>The staged item custody operation kind.</summary>
     private enum CustodyKind
@@ -766,7 +804,8 @@ public sealed class ItemLedger : IItemCustodyJournal
         ItemDropCustody Drop,
         ItemPickupCustody Pickup,
         ZoneId Zone,
-        EntityKey GroundItem)
+        EntityKey GroundItem
+    )
     {
         /// <summary>Stages one drop.</summary>
         public static StagedCustody ForDrop(in ItemDropCustody drop) =>

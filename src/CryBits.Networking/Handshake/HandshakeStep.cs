@@ -1,4 +1,3 @@
-
 using CryBits.Networking.Errors;
 
 namespace CryBits.Networking.Handshake;

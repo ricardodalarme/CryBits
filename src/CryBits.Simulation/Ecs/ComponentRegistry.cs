@@ -1,10 +1,9 @@
-using CryBits.Contracts.Modules;
-using CryBits.Core.Collections;
-using CryBits.Core.Ids;
-using CryBits.Core.Time;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
 
 namespace CryBits.Simulation.Ecs;
 
@@ -28,11 +27,14 @@ public sealed class ComponentRegistry
     private readonly Dictionary<Type, IComponentColumn> _byType = [];
     private readonly List<IComponentColumn> _ordered = [];
     private readonly List<ISavedComponentColumn> _saved = [];
-    private readonly Dictionary<string, ISavedComponentColumn> _savedByName = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ISavedComponentColumn> _savedByName = [with(StringComparer.Ordinal)];
     private readonly ReadOnlyCollection<IComponentColumn> _all;
 
     /// <summary>Initializes an empty registry.</summary>
-    public ComponentRegistry() => _all = _ordered.AsReadOnly();
+    public ComponentRegistry()
+    {
+        _all = _ordered.AsReadOnly();
+    }
 
     /// <summary>Every registered column, in registration order.</summary>
     public IReadOnlyCollection<IComponentColumn> All => _all;
@@ -54,24 +56,27 @@ public sealed class ComponentRegistry
     public ComponentColumn<T> Register<T>(ushort id, string? saveName = null)
         where T : unmanaged
     {
-        if (id == 0 || id >= BitSet256.Capacity)
+        if (id is 0 or >= BitSet256.Capacity)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(id),
                 id,
-                $"The component id must be between 1 and {BitSet256.Capacity - 1}.");
+                $"The component id must be between 1 and {BitSet256.Capacity - 1}."
+            );
         }
 
         if (_byId.TryGetValue(id, out var existing))
         {
             throw new InvalidOperationException(
-                $"The component id {id} is already registered for {existing.ComponentType.Name}.");
+                $"The component id {id} is already registered for {existing.ComponentType.Name}."
+            );
         }
 
         if (_byType.TryGetValue(typeof(T), out var duplicate))
         {
             throw new InvalidOperationException(
-                $"The component type {typeof(T).Name} is already registered with id {duplicate.Id}.");
+                $"The component type {typeof(T).Name} is already registered with id {duplicate.Id}."
+            );
         }
 
         var column = new ComponentColumn<T>(id, typeof(T).GetCustomAttribute<ComponentAttribute>());
@@ -86,7 +91,8 @@ public sealed class ComponentRegistry
             {
                 throw new ArgumentException(
                     $"The saved component name '{saveName}' is already used by another component.",
-                    nameof(saveName));
+                    nameof(saveName)
+                );
             }
 
             var saved = new SavedComponentColumn<T>(saveName, column);
@@ -116,7 +122,12 @@ public sealed class ComponentRegistry
     /// Capture runs on the tick thread and never mutates the entity. A section is the same instance while what
     /// it holds is unchanged, so an unchanged character costs no allocation.
     /// </remarks>
-    public void CaptureSaved(World world, EntityHandle handle, in SaveScope scope, List<ModuleSaveSection> sections)
+    public void CaptureSaved(
+        World world,
+        EntityHandle handle,
+        in SaveScope scope,
+        ICollection<ModuleSaveSection> sections
+    )
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(sections);

@@ -18,16 +18,16 @@ public static class TalkFacing
     /// <returns><see langword="true"/> when the character faces the target.</returns>
     public static bool Faces(WorldPosition from, Direction facing, WorldRect target)
     {
-        long dx = Math.Clamp(from.X, target.X, target.Right - 1) - from.X;
-        long dy = Math.Clamp(from.Y, target.Y, target.Bottom - 1) - from.Y;
+        var dx = Math.Clamp(from.X, target.X, target.Right - 1) - from.X;
+        var dy = Math.Clamp(from.Y, target.Y, target.Bottom - 1) - from.Y;
         if (dx == 0 && dy == 0)
         {
             return true;
         }
 
         var delta = facing.Delta();
-        long forward = (dx * delta.X) + (dy * delta.Y);
-        long side = Math.Abs((dx * delta.Y) - (dy * delta.X));
+        var forward = (dx * delta.X) + (dy * delta.Y);
+        var side = Math.Abs((dx * delta.Y) - (dy * delta.X));
         return forward > 0 && (side <= CharacterBody.Box.HalfWidth || side * side <= 3 * forward * forward);
     }
 
@@ -42,6 +42,7 @@ public static class TalkFacing
         return Faces(
             from,
             facing,
-            new WorldRect(other.X - body.HalfWidth, other.Y - body.HalfHeight, 2 * body.HalfWidth, 2 * body.HalfHeight));
+            new WorldRect(other.X - body.HalfWidth, other.Y - body.HalfHeight, 2 * body.HalfWidth, 2 * body.HalfHeight)
+        );
     }
 }

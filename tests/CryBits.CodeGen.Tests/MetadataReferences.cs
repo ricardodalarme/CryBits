@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Collections.Immutable;
 using CryBits.Core.Hashing;
 using Microsoft.CodeAnalysis;
@@ -12,13 +11,13 @@ internal static class MetadataReferences
 
     private static ImmutableArray<MetadataReference> Create()
     {
-        var paths = new SortedSet<string>(System.StringComparer.Ordinal);
+        var paths = new SortedSet<string>(StringComparer.Ordinal);
 
-        string trustedAssemblies = (string?)System.AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")
-            ?? throw new System.InvalidOperationException("TRUSTED_PLATFORM_ASSEMBLIES is not available.");
-        foreach (string path in trustedAssemblies.Split(System.IO.Path.PathSeparator))
+        var trustedAssemblies = (string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")
+            ?? throw new InvalidOperationException("TRUSTED_PLATFORM_ASSEMBLIES is not available.");
+        foreach (var path in trustedAssemblies.Split(Path.PathSeparator))
         {
-            if (!path.EndsWith(".dll", System.StringComparison.OrdinalIgnoreCase) || !System.IO.File.Exists(path))
+            if (!path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
             {
                 continue;
             }
@@ -29,7 +28,7 @@ internal static class MetadataReferences
         paths.Add(typeof(ContentHash).Assembly.Location);
 
         var references = ImmutableArray.CreateBuilder<MetadataReference>(paths.Count);
-        foreach (string path in paths)
+        foreach (var path in paths)
         {
             references.Add(MetadataReference.CreateFromFile(path));
         }

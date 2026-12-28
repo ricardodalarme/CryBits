@@ -2,7 +2,6 @@ using CryBits.Client.Content;
 using CryBits.Client.Interface;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
-using CryBits.Content.Reading;
 using CryBits.Core.Ids;
 
 namespace CryBits.Client.Tests;
@@ -13,26 +12,32 @@ public sealed class InterfaceBundleTests
     [Fact]
     public void The_compiled_bundle_carries_the_interface_and_the_client_reads_it_in_memory()
     {
-        string sample = SampleRoot();
-        string output = Directory.CreateTempSubdirectory("crybits-ui-bundle-").FullName;
+        var sample = SampleRoot();
+        var output = Directory.CreateTempSubdirectory("crybits-ui-bundle-").FullName;
         try
         {
-            ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
-                sample,
-                Path.Combine(sample, "assets"),
-                ContentRevision.New(),
-                ContentSchemaVersion.Current,
-                Strict: true,
-                Path.Combine(output, "content.cbz")));
+            var result = ContentCompiler.Compile(
+                new ContentCompileRequest(
+                    sample,
+                    Path.Combine(sample, "assets"),
+                    ContentRevision.New(),
+                    ContentSchemaVersion.Current,
+                    Strict: true,
+                    Path.Combine(output, "content.cbz")
+                )
+            );
             Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
 
             // A stale loose interface beside the bundle must not change what the client loads.
-            string looseFolder = Path.Combine(output, "ui", "Screens");
+            var looseFolder = Path.Combine(output, "ui", "Screens");
             Directory.CreateDirectory(looseFolder);
-            File.WriteAllText(Path.Combine(looseFolder, "Login.gusj"), "{\"Name\":\"Stale\"}");
+            File.WriteAllText(
+                Path.Combine(looseFolder, "Login.gusj"), /*lang=json,strict*/
+                "{\"Name\":\"Stale\"}"
+            );
 
             var cache = new ContentCache();
-            GameFolder game = GameFolder.Open(output, cache);
+            var game = GameFolder.Open(output, cache);
             Assert.NotEmpty(game.UiFiles);
             Assert.Contains(game.UiFiles, static file => file.Path == "Game.gumj");
             Assert.Contains(game.UiFiles, static file => file.Path == "Screens/Login.gusj");
@@ -40,11 +45,11 @@ public sealed class InterfaceBundleTests
             Assert.Contains(game.UiFiles, static file => file.Path.StartsWith("FontCache/", StringComparison.Ordinal));
             Assert.Contains(game.UiFiles, static file => file.Path == "Fonts/LiberationSans-Regular.ttf");
 
-            InterfaceFiles files = InterfaceFiles.FromBundle(game.UiFiles, game.Snapshot.Revision);
+            var files = InterfaceFiles.FromBundle(game.UiFiles, game.Snapshot.Revision);
             Assert.True(files.IsBundled);
             Assert.EndsWith("Game.gumj", files.ProjectPath, StringComparison.Ordinal);
-            Assert.True(files.TryRead("Screens/Login.gusj", out byte[] login));
-            string original = File.ReadAllText(Path.Combine(sample, "ui", "Screens", "Login.gusj"));
+            Assert.True(files.TryRead("Screens/Login.gusj", out var login));
+            var original = File.ReadAllText(Path.Combine(sample, "ui", "Screens", "Login.gusj"));
             Assert.Equal(original, System.Text.Encoding.UTF8.GetString(login));
             Assert.False(files.TryRead("Screens/DoesNotExist.gusj", out _));
         }
@@ -57,13 +62,13 @@ public sealed class InterfaceBundleTests
     [Fact]
     public async Task A_bundle_rebuilt_on_disk_is_read_again_when_the_server_names_it()
     {
-        string sample = SampleRoot();
-        string output = Directory.CreateTempSubdirectory("crybits-reload-").FullName;
+        var sample = SampleRoot();
+        var output = Directory.CreateTempSubdirectory("crybits-reload-").FullName;
         try
         {
             Compile(ContentRevision.New());
-            GameFolder game = GameFolder.Open(output, new ContentCache());
-            ContentRevision rebuilt = ContentRevision.New();
+            var game = GameFolder.Open(output, new ContentCache());
+            var rebuilt = ContentRevision.New();
             Compile(rebuilt);
 
             var loaded = await game.LoadAsync(rebuilt, TestContext.Current.CancellationToken);
@@ -80,13 +85,16 @@ public sealed class InterfaceBundleTests
 
         void Compile(ContentRevision revision)
         {
-            ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
-                sample,
-                Path.Combine(sample, "assets"),
-                revision,
-                ContentSchemaVersion.Current,
-                Strict: true,
-                Path.Combine(output, "content.cbz")));
+            var result = ContentCompiler.Compile(
+                new ContentCompileRequest(
+                    sample,
+                    Path.Combine(sample, "assets"),
+                    revision,
+                    ContentSchemaVersion.Current,
+                    Strict: true,
+                    Path.Combine(output, "content.cbz")
+                )
+            );
             Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
         }
     }

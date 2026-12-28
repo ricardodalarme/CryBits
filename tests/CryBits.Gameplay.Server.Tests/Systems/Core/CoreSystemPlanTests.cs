@@ -1,19 +1,19 @@
+using CryBits.Content.Rules;
 using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Death;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Progression;
 using CryBits.Gameplay.Server.Vitals;
-using CryBits.Content.Rules;
-using CryBits.Core.Hashing;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Progression;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Core;
 
@@ -56,12 +56,11 @@ public sealed class CoreSystemPlanTests
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
             vitals: new VitalsRules(0, 0, 0),
-            progression: new ProgressionRules(100, 1000, 10, 3, 100));
+            progression: new ProgressionRules(100, 1000, 10, 3, 100)
+        );
 
         var producer = new TestExperienceProducer();
-        var zone = CoreSystemTestKit.NewZone(
-            CoreSystemTestKit.NewContent(rules),
-            additional: [producer]);
+        var zone = CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(rules), additional: [producer]);
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         producer.Schedule(2, player, 200);
 
@@ -99,7 +98,9 @@ public sealed class CoreSystemPlanTests
                 new ZoneId(Guid.Parse("99999999-8888-4777-8666-555555555555")),
                 CoreSystemTestKit.WarpMap,
                 new TilePosition(5, 5),
-                TransferState.Requested));
+                TransferState.Requested
+            )
+        );
 
         Assert.NotEqual(beforeTransfer, TestStateHasher.Hash(transferred.World));
     }
@@ -122,12 +123,11 @@ public sealed class CoreSystemPlanTests
             movement: new MovementRules(1024, 1024, 3, 2),
             combat: new CombatRules(5, 0, 0, 1500, 0, 1, 0, 4),
             vitals: new VitalsRules(5, 1, 1),
-            progression: new ProgressionRules(100, 150, 20, 3, 100));
+            progression: new ProgressionRules(100, 150, 20, 3, 100)
+        );
 
         var producer = new TestExperienceProducer();
-        var zone = CoreSystemTestKit.NewZone(
-            CoreSystemTestKit.NewContent(rules),
-            additional: [producer]);
+        var zone = CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(rules), additional: [producer]);
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var npc = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(5, 1));
         producer.Schedule(6, player, 500);
@@ -136,7 +136,7 @@ public sealed class CoreSystemPlanTests
         {
             if (tick < 3)
             {
-                zone.AddCommand(new MoveCommand(player, (uint)tick + 1, (byte)1, MovementMode.Walk));
+                zone.AddCommand(new MoveCommand(player, (uint)tick + 1, 1, MovementMode.Walk));
             }
             else if (tick < 7)
             {

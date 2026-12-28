@@ -1,10 +1,10 @@
+using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Globalization;
 
 namespace CryBits.Content.Pipeline.Workspace.Validation;
 
@@ -49,7 +49,7 @@ internal static class WorkspaceDiagnosticTargets
             return true;
         }
 
-        if (source.StartsWith("asset/", StringComparison.Ordinal) || source.Contains('/'))
+        if (source.StartsWith("asset/", StringComparison.Ordinal) || source.Contains('/', StringComparison.Ordinal))
         {
             return false;
         }
@@ -71,9 +71,11 @@ internal static class WorkspaceDiagnosticTargets
         if (parts.Length >= 4 && string.Equals(parts[2], "chunk", StringComparison.Ordinal))
         {
             var coordinates = parts[3].Split(',');
-            if (coordinates.Length == 2 &&
-                int.TryParse(coordinates[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var x) &&
-                int.TryParse(coordinates[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var y))
+            if (
+                coordinates.Length == 2
+                && int.TryParse(coordinates[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var x)
+                && int.TryParse(coordinates[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var y)
+            )
             {
                 path = DocumentPath.Chunk(mapId, new ChunkCoord(x, y));
                 return true;

@@ -12,15 +12,13 @@ using CryBits.Gameplay.Server.Areas;
 using CryBits.Gameplay.Server.Effects;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Spells;
+using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Shared.Areas;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
 
@@ -29,11 +27,13 @@ namespace CryBits.Gameplay.Server.Tests.Systems.Areas;
 /// <summary>Covers trap content runtime: visibility, detection, triggering, limits, cooldowns, rules and cleanup.</summary>
 public sealed class TrapTests
 {
-    private static readonly ContentId<StatusDefinition> DetectStatusId =
-        new(Guid.Parse("a2204000-0000-4000-8000-000000000001"));
+    private static readonly ContentId<StatusDefinition> DetectStatusId = new(
+        Guid.Parse("a2204000-0000-4000-8000-000000000001")
+    );
 
-    private static readonly ContentId<StatusDefinition> InvisibleStatusId =
-        new(Guid.Parse("a2204000-0000-4000-8000-000000000002"));
+    private static readonly ContentId<StatusDefinition> InvisibleStatusId = new(
+        Guid.Parse("a2204000-0000-4000-8000-000000000002")
+    );
 
     /// <summary>A trap triggers once on an enemy, credits its owner, and never hurts its owner or party.</summary>
     [Fact]
@@ -43,8 +43,22 @@ public sealed class TrapTests
         var owner = field.Caster(1, 2, 2);
         var ally = field.Player(2, 3, 2);
         var enemy = field.Player(3, 5, 5);
-        Assert.True(field.Parties.TryInvite(new CryBits.Core.Time.Tick(1), field.World.Entities.Key(owner), field.World.Entities.Key(ally), out _));
-        Assert.True(field.Parties.TryAccept(new CryBits.Core.Time.Tick(2), field.World.Entities.Key(owner), field.World.Entities.Key(ally), out _));
+        Assert.True(
+            field.Parties.TryInvite(
+                new CryBits.Core.Time.Tick(1),
+                field.World.Entities.Key(owner),
+                field.World.Entities.Key(ally),
+                out _
+            )
+        );
+        Assert.True(
+            field.Parties.TryAccept(
+                new CryBits.Core.Time.Tick(2),
+                field.World.Entities.Key(owner),
+                field.World.Entities.Key(ally),
+                out _
+            )
+        );
 
         field.CastTrap(owner, 100);
         var trapKey = field.World.Entities.Key(field.TrapHandle());
@@ -112,8 +126,22 @@ public sealed class TrapTests
         var field = new TrapField(Trap());
         var owner = field.Caster(1, 2, 2);
         var ally = field.Player(2, 3, 2);
-        Assert.True(field.Parties.TryInvite(new CryBits.Core.Time.Tick(1), field.World.Entities.Key(owner), field.World.Entities.Key(ally), out _));
-        Assert.True(field.Parties.TryAccept(new CryBits.Core.Time.Tick(2), field.World.Entities.Key(owner), field.World.Entities.Key(ally), out _));
+        Assert.True(
+            field.Parties.TryInvite(
+                new CryBits.Core.Time.Tick(1),
+                field.World.Entities.Key(owner),
+                field.World.Entities.Key(ally),
+                out _
+            )
+        );
+        Assert.True(
+            field.Parties.TryAccept(
+                new CryBits.Core.Time.Tick(2),
+                field.World.Entities.Key(owner),
+                field.World.Entities.Key(ally),
+                out _
+            )
+        );
         field.CastTrap(owner, 100);
         var trap = field.TrapHandle();
         Assert.Contains(field.World.Entities.Key(trap), field.World.Read<AreaFriends>(ally).Areas.ToArray());
@@ -140,13 +168,16 @@ public sealed class TrapTests
         Assert.Equal(2, field.TrapCount);
 
         // A direct module request beyond the limit is guarded by the area system too.
-        field.Zone.AddCommand(new AreaSpawnRequest(
-            field.TrapId,
-            owner,
-            CoreSystemTestKit.Map,
-            new TilePosition(2, 2).ToWorldCenter(),
-            Direction.Down,
-            0));
+        field.Zone.AddCommand(
+            new AreaSpawnRequest(
+                field.TrapId,
+                owner,
+                CoreSystemTestKit.Map,
+                new TilePosition(2, 2).ToWorldCenter(),
+                Direction.Down,
+                0
+            )
+        );
         field.Run(103);
         Assert.Equal(2, field.TrapCount);
     }
@@ -155,10 +186,7 @@ public sealed class TrapTests
     [Fact]
     public void Trap_cast_at_limit_is_refused_before_paying()
     {
-        var field = new TrapField(
-            Trap() with { MaxPerOwner = 1 },
-            spellManaCost: 10,
-            spellCooldownTicks: 30);
+        var field = new TrapField(Trap() with { MaxPerOwner = 1 }, spellManaCost: 10, spellCooldownTicks: 30);
         var owner = field.Caster(1, 2, 2);
         var enemy = field.Player(2, 5, 5);
 
@@ -225,12 +253,7 @@ public sealed class TrapTests
     [Fact]
     public void Reusable_trap_honours_its_cooldown_without_duplicate_triggers()
     {
-        var field = new TrapField(Trap() with
-        {
-            Pulses = 0,
-            PulseIntervalTicks = 5,
-            MaxPerOwner = 1,
-        });
+        var field = new TrapField(Trap() with { Pulses = 0, PulseIntervalTicks = 5, MaxPerOwner = 1 });
         var owner = field.Caster(1, 2, 2);
         var enemy = field.Player(2, 5, 5);
         field.CastTrap(owner, 100);
@@ -329,7 +352,8 @@ public sealed class TrapTests
         int insideX,
         int insideY,
         int outsideX,
-        int outsideY)
+        int outsideY
+    )
     {
         var definition = Trap() with
         {
@@ -363,7 +387,7 @@ public sealed class TrapTests
     [Fact]
     public void Trap_trigger_repeats_for_the_same_seed()
     {
-        (int Hp, int Traps, ulong Hash) Run()
+        static (int Hp, int Traps, ulong Hash) Run()
         {
             var field = new TrapField(Trap());
             var owner = field.Caster(1, 2, 2);
@@ -377,68 +401,72 @@ public sealed class TrapTests
         Assert.Equal(Run(), Run());
     }
 
-    private static StatusDefinition DetectStatus => new()
-    {
-        Id = DetectStatusId,
-        Name = new LocalizationKey("status.detect_traps"),
-        Key = "detect_traps",
-        Polarity = StatusPolarity.Positive,
-    };
+    private static StatusDefinition DetectStatus =>
+        new()
+        {
+            Id = DetectStatusId,
+            Name = new LocalizationKey("status.detect_traps"),
+            Key = "detect_traps",
+            Polarity = StatusPolarity.Positive,
+        };
 
-    private static StatusDefinition InvisibleStatus => new()
-    {
-        Id = InvisibleStatusId,
-        Name = new LocalizationKey("status.invisible_test"),
-        Key = "invisible_test",
-        Polarity = StatusPolarity.Positive,
-        Restrictions = StatusRestriction.Invisible,
-    };
+    private static StatusDefinition InvisibleStatus =>
+        new()
+        {
+            Id = InvisibleStatusId,
+            Name = new LocalizationKey("status.invisible_test"),
+            Key = "invisible_test",
+            Polarity = StatusPolarity.Positive,
+            Restrictions = StatusRestriction.Invisible,
+        };
 
-    private static AreaDefinition Trap() => new()
-    {
-        Id = new ContentId<AreaDefinition>(Guid.Parse("a2202000-0000-4000-8000-000000000002")),
-        Name = new LocalizationKey("area.trap"),
-        Description = new LocalizationKey("area.trap.description"),
-        IsTrap = true,
-        Shape = AreaShape.Circle,
-        RadiusTiles = 2,
-        LengthTiles = 1,
-        WidthTiles = 1,
-        HeightTiles = 1,
-        WarningTicks = 0,
-        Pulses = 1,
-        PulseIntervalTicks = 10,
-        Targets = AreaTargets.Enemies,
-        MaxPerOwner = 2,
-        DetectionStatusKey = "detect_traps",
-        PerceptionStatKey = "will",
-        PerceptionDifficulty = 10,
-        DetectionRadiusTiles = 6,
-        EnterEffects = [new DamageEffect(20)],
-    };
+    private static AreaDefinition Trap() =>
+        new()
+        {
+            Id = new ContentId<AreaDefinition>(Guid.Parse("a2202000-0000-4000-8000-000000000002")),
+            Name = new LocalizationKey("area.trap"),
+            Description = new LocalizationKey("area.trap.description"),
+            IsTrap = true,
+            Shape = AreaShape.Circle,
+            RadiusTiles = 2,
+            LengthTiles = 1,
+            WidthTiles = 1,
+            HeightTiles = 1,
+            WarningTicks = 0,
+            Pulses = 1,
+            PulseIntervalTicks = 10,
+            Targets = AreaTargets.Enemies,
+            MaxPerOwner = 2,
+            DetectionStatusKey = "detect_traps",
+            PerceptionStatKey = "will",
+            PerceptionDifficulty = 10,
+            DetectionRadiusTiles = 6,
+            EnterEffects = [new DamageEffect(20)],
+        };
 
     private sealed class TrapField
     {
-        private static readonly ContentId<SpellDefinition> TrapSpellId =
-            new(Guid.Parse("a2202001-0000-4000-8000-000000000002"));
-
-        private readonly ContentId<AreaDefinition> _trapId;
+        private static readonly ContentId<SpellDefinition> TrapSpellId = new(
+            Guid.Parse("a2202001-0000-4000-8000-000000000002")
+        );
 
         internal TrapField(
             AreaDefinition trap,
             MapFightRule fightRule = MapFightRule.Game,
             bool includeWarpMap = false,
             int spellManaCost = 0,
-            int spellCooldownTicks = 0)
+            int spellCooldownTicks = 0
+        )
         {
-            _trapId = trap.Id;
+            TrapId = trap.Id;
             var content = CoreSystemTestKit.NewContent(
                 GameRules.Default with
                 {
                     FairPlay = new FairPlayRules { PlayersCanFight = true, ProtectionSeconds = 0 },
                 },
                 includeWarpMap: includeWarpMap,
-                fightRule: fightRule);
+                fightRule: fightRule
+            );
             var spell = new SpellDefinition
             {
                 Id = TrapSpellId,
@@ -450,12 +478,14 @@ public sealed class TrapTests
                 CooldownTicks = spellCooldownTicks,
                 Area = trap.Id,
             };
-            Content = content.WithDefinitions(content.Definitions with
-            {
-                Areas = new DefinitionCatalog<AreaDefinition>([trap]),
-                Spells = new DefinitionCatalog<SpellDefinition>([spell]),
-                Statuses = new DefinitionCatalog<StatusDefinition>([DetectStatus, InvisibleStatus]),
-            });
+            Content = content.WithDefinitions(
+                content.Definitions with
+                {
+                    Areas = new DefinitionCatalog<AreaDefinition>([trap]),
+                    Spells = new DefinitionCatalog<SpellDefinition>([spell]),
+                    Statuses = new DefinitionCatalog<StatusDefinition>([DetectStatus, InvisibleStatus]),
+                }
+            );
             Zone = CoreSystemTestKit.NewZone(Content, withSystems: false);
             Parties = new PartyRegistry(PartyRules.Default);
             Spells = new SpellSystem(Parties);
@@ -467,7 +497,7 @@ public sealed class TrapTests
 
         internal CoreZone Zone { get; }
 
-        internal CryBits.Simulation.Ecs.World World => Zone.World;
+        internal Simulation.Ecs.World World => Zone.World;
 
         internal PartyRegistry Parties { get; }
 
@@ -477,14 +507,14 @@ public sealed class TrapTests
 
         internal EffectSystem Effects { get; }
 
-        internal ContentId<AreaDefinition> TrapId => _trapId;
+        internal ContentId<AreaDefinition> TrapId { get; }
 
         internal int TrapCount
         {
             get
             {
                 var count = 0;
-                foreach (var area in World.Query<AreaState>())
+                foreach (var _ in World.Query<AreaState>())
                 {
                     count++;
                 }
@@ -537,13 +567,16 @@ public sealed class TrapTests
 
         internal void SpawnTrap(EntityHandle source, long tick, int x, int y)
         {
-            Zone.AddCommand(new AreaSpawnRequest(
-                _trapId,
-                source,
-                CoreSystemTestKit.Map,
-                new TilePosition(x, y).ToWorldCenter(),
-                Direction.Down,
-                0));
+            Zone.AddCommand(
+                new AreaSpawnRequest(
+                    TrapId,
+                    source,
+                    CoreSystemTestKit.Map,
+                    new TilePosition(x, y).ToWorldCenter(),
+                    Direction.Down,
+                    0
+                )
+            );
             Run(tick);
         }
 
@@ -575,7 +608,9 @@ public sealed class TrapTests
 
         internal void AddStatus(EntityHandle entity, StatusDefinition definition)
         {
-            var statuses = World.Has<ActiveStatuses>(entity) ? World.Read<ActiveStatuses>(entity) : ActiveStatuses.Empty;
+            var statuses = World.Has<ActiveStatuses>(entity)
+                ? World.Read<ActiveStatuses>(entity)
+                : ActiveStatuses.Empty;
             statuses = statuses.WithSlot(0, new StatusInstance(definition.Id, default, 0, 0, 0, 1));
             if (World.Has<ActiveStatuses>(entity))
             {

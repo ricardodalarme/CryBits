@@ -14,7 +14,12 @@ internal static class RecipeRules
         !recipe.MustBeLearned || (world.Has<RecipeBook>(actor) && world.Read<RecipeBook>(actor).Knows(recipe.Id));
 
     /// <summary>Whether teaching the recipe would teach something.</summary>
-    public static bool CanTeach(World world, ContentSnapshot content, EntityHandle actor, ContentId<RecipeDefinition> id) =>
+    public static bool CanTeach(
+        World world,
+        ContentSnapshot content,
+        EntityHandle actor,
+        ContentId<RecipeDefinition> id
+    ) =>
         content.Definitions.Recipes.TryGet(id, out var recipe)
         && recipe.MustBeLearned
         && world.Has<RecipeBook>(actor)
@@ -22,7 +27,12 @@ internal static class RecipeRules
         && FreeEntry(world.Read<RecipeBook>(actor), content) >= 0;
 
     /// <summary>Teaches the recipe when <see cref="CanTeach"/> says it can.</summary>
-    public static bool TryTeach(World world, ContentSnapshot content, EntityHandle actor, ContentId<RecipeDefinition> id)
+    public static bool TryTeach(
+        World world,
+        ContentSnapshot content,
+        EntityHandle actor,
+        ContentId<RecipeDefinition> id
+    )
     {
         if (!CanTeach(world, content, actor, id))
         {

@@ -32,9 +32,5 @@ public readonly record struct WorldRect(int X, int Y, int Width, int Height)
     /// <param name="position">The world position to test.</param>
     /// <returns><see langword="true"/> when the position is inside the half-open bounds.</returns>
     public bool Contains(WorldPosition position) =>
-        !IsEmpty
-        && position.X >= X
-        && position.X < Right
-        && position.Y >= Y
-        && position.Y < Bottom;
+        !IsEmpty && position.X >= X && position.X < Right && position.Y >= Y && position.Y < Bottom;
 }

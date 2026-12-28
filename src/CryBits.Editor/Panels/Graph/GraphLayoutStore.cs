@@ -1,5 +1,5 @@
-using Avalonia;
 using System.Text.Json;
+using Avalonia;
 
 namespace CryBits.Editor.Panels.Graph;
 
@@ -30,8 +30,10 @@ public static class GraphLayoutStore
         try
         {
             var file = FileOf(project, graph);
-            if (File.Exists(file)
-                && JsonSerializer.Deserialize<Dictionary<string, double[]>>(File.ReadAllText(file)) is { } saved)
+            if (
+                File.Exists(file)
+                && JsonSerializer.Deserialize<Dictionary<string, double[]>>(File.ReadAllText(file)) is { } saved
+            )
             {
                 foreach (var (id, at) in saved)
                 {

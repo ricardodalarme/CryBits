@@ -22,7 +22,8 @@ public sealed record EventViewsView(
     ContentId<EventDefinition> Prompt,
     int PromptPage,
     int PromptStep,
-    int PromptChoices)
+    int PromptChoices
+)
 {
     /// <summary>Nothing seen.</summary>
     public static EventViewsView Empty { get; } = new(default, [], default, 0, 0, 0);

@@ -101,7 +101,8 @@ public sealed record SpriteSheetAnimation
         bool loop,
         int? frameTicks = null,
         string? next = null,
-        ImmutableArray<AnimationMark> marks = default)
+        ImmutableArray<AnimationMark> marks = default
+    )
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -112,7 +113,8 @@ public sealed record SpriteSheetAnimation
         {
             throw new ArgumentException(
                 "A sprite sheet animation requires at least one frame index.",
-                nameof(frameIndices));
+                nameof(frameIndices)
+            );
         }
 
         if (frameTicks is <= 0)
@@ -120,7 +122,8 @@ public sealed record SpriteSheetAnimation
             throw new ArgumentOutOfRangeException(
                 nameof(frameTicks),
                 frameTicks,
-                "An animation frame duration must be positive.");
+                "An animation frame duration must be positive."
+            );
         }
 
         foreach (var index in frameIndices)
@@ -129,7 +132,8 @@ public sealed record SpriteSheetAnimation
             {
                 throw new ArgumentException(
                     "A sprite sheet animation frame index must not be negative.",
-                    nameof(frameIndices));
+                    nameof(frameIndices)
+                );
             }
         }
 
@@ -176,12 +180,13 @@ public sealed record SpriteSheetAnimation
     /// <exception cref="ArgumentException">The frame list does not divide evenly by the directions.</exception>
     public int FramesPerDirection(SpriteSheetDirections directions)
     {
-        int count = (int)directions;
+        var count = (int)directions;
         if ((int)directions <= 0 || FrameIndices.Length % count != 0)
         {
             throw new ArgumentException(
                 "An animation must repeat the same number of frames in every direction.",
-                nameof(directions));
+                nameof(directions)
+            );
         }
 
         return FrameIndices.Length / count;
@@ -223,46 +228,53 @@ public sealed record SpriteSheetDefinition
     public SpriteSheetDefinition(
         SpriteSheetDirections directions,
         ImmutableArray<SpriteSheetAnimation> animations,
-        ImmutableArray<SheetAnchor> anchors = default)
+        ImmutableArray<SheetAnchor> anchors = default
+    )
     {
         if (!Enum.IsDefined(directions))
         {
             throw new ArgumentException(
                 FormattableString.Invariant($"The sprite sheet direction count '{directions}' is not defined."),
-                nameof(directions));
+                nameof(directions)
+            );
         }
 
         if (animations.IsDefaultOrEmpty)
         {
             throw new ArgumentException(
                 "A sprite sheet definition requires at least one named animation.",
-                nameof(animations));
+                nameof(animations)
+            );
         }
 
         var names = new HashSet<string>(StringComparer.Ordinal);
-        int directionCount = (int)directions;
+        var directionCount = (int)directions;
         foreach (var animation in animations)
         {
             if (animation is null)
             {
                 throw new ArgumentException(
                     "A sprite sheet definition cannot contain a null animation.",
-                    nameof(animations));
+                    nameof(animations)
+                );
             }
 
             if (!names.Add(animation.Name))
             {
                 throw new ArgumentException(
                     FormattableString.Invariant($"The animation name '{animation.Name}' is declared twice."),
-                    nameof(animations));
+                    nameof(animations)
+                );
             }
 
             if (animation.FrameIndices.Length % directionCount != 0)
             {
                 throw new ArgumentException(
                     FormattableString.Invariant(
-                        $"The animation '{animation.Name}' declares {animation.FrameIndices.Length} frames, which does not divide evenly into {directionCount} directions."),
-                    nameof(animations));
+                        $"The animation '{animation.Name}' declares {animation.FrameIndices.Length} frames, which does not divide evenly into {directionCount} directions."
+                    ),
+                    nameof(animations)
+                );
             }
         }
 
@@ -270,8 +282,10 @@ public sealed record SpriteSheetDefinition
         {
             throw new ArgumentException(
                 FormattableString.Invariant(
-                    $"A sprite sheet definition requires an animation named '{IdleAnimationName}'."),
-                nameof(animations));
+                    $"A sprite sheet definition requires an animation named '{IdleAnimationName}'."
+                ),
+                nameof(animations)
+            );
         }
 
         foreach (var animation in animations)
@@ -280,8 +294,10 @@ public sealed record SpriteSheetDefinition
             {
                 throw new ArgumentException(
                     FormattableString.Invariant(
-                        $"The animation '{animation.Name}' is followed by '{next}', which the sheet does not have."),
-                    nameof(animations));
+                        $"The animation '{animation.Name}' is followed by '{next}', which the sheet does not have."
+                    ),
+                    nameof(animations)
+                );
             }
         }
 
@@ -360,7 +376,8 @@ public sealed record SpriteSheetDefinition
         {
             throw new ArgumentException(
                 "A sprite sheet definition requires at least one sheet frame.",
-                nameof(frameCount));
+                nameof(frameCount)
+            );
         }
 
         foreach (var animation in Animations)
@@ -371,8 +388,10 @@ public sealed record SpriteSheetDefinition
                 {
                     throw new ArgumentException(
                         FormattableString.Invariant(
-                            $"The animation '{animation.Name}' references frame {index}, but the sheet has only {frameCount} frames."),
-                        nameof(frameCount));
+                            $"The animation '{animation.Name}' references frame {index}, but the sheet has only {frameCount} frames."
+                        ),
+                        nameof(frameCount)
+                    );
                 }
             }
         }

@@ -1,5 +1,4 @@
 using CryBits.Core.Math;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 
 namespace CryBits.Rendering.Camera;
@@ -9,7 +8,7 @@ namespace CryBits.Rendering.Camera;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The world origin is an integer <see cref="CryBits.Core.Math.WorldPosition"/>, so following never
+/// The world origin is an integer <see cref="WorldPosition"/>, so following never
 /// accumulates float drift. Zoom is a rational number of screen pixels per world unit
 /// (<see cref="ZoomNumerator"/> / <see cref="ZoomDenominator"/>), which represents both fixed pixel-art
 /// scales such as one pixel per 32 world units and integer magnifications such as 2x or 3/2.
@@ -45,7 +44,8 @@ public readonly record struct CameraView
         int zoomNumerator,
         int zoomDenominator,
         int viewportWidth,
-        int viewportHeight)
+        int viewportHeight
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(zoomNumerator);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(zoomDenominator);
@@ -98,8 +98,8 @@ public readonly record struct CameraView
         WorldPosition origin,
         int viewportWidth,
         int viewportHeight,
-        int worldUnitsPerPixel) =>
-        new(origin.X, origin.Y, 1, worldUnitsPerPixel, viewportWidth, viewportHeight);
+        int worldUnitsPerPixel
+    ) => new(origin.X, origin.Y, 1, worldUnitsPerPixel, viewportWidth, viewportHeight);
 
     /// <summary>Creates a view from the presentation camera, if the host already owns one.</summary>
     /// <param name="camera">The presentation camera.</param>
@@ -119,7 +119,8 @@ public readonly record struct CameraView
             1,
             camera.UnitsPerPixel,
             camera.ViewportWidth,
-            camera.ViewportHeight);
+            camera.ViewportHeight
+        );
     }
 
     /// <summary>Returns the view with a different origin.</summary>
@@ -137,7 +138,11 @@ public readonly record struct CameraView
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
 
-        return this with { ViewportWidth = width, ViewportHeight = height };
+        return this with
+        {
+            ViewportWidth = width,
+            ViewportHeight = height,
+        };
     }
 
     /// <summary>Maps a world position to fractional screen pixels.</summary>
@@ -152,19 +157,21 @@ public readonly record struct CameraView
     public PointF WorldToScreen(int worldX, int worldY) =>
         new(
             ((long)worldX - OriginX) * ZoomNumerator / (float)ZoomDenominator,
-            ((long)worldY - OriginY) * ZoomNumerator / (float)ZoomDenominator);
+            ((long)worldY - OriginY) * ZoomNumerator / (float)ZoomDenominator
+        );
 
     /// <summary>Maps a draw-list rectangle to screen pixels.</summary>
     /// <param name="world">The rectangle in draw-list space.</param>
     /// <returns>The rectangle in screen pixels.</returns>
     public RectF WorldToScreen(RectF world)
     {
-        float scale = Scale;
+        var scale = Scale;
         return new RectF(
             (world.X - OriginX) * scale,
             (world.Y - OriginY) * scale,
             world.Width * scale,
-            world.Height * scale);
+            world.Height * scale
+        );
     }
 
     /// <summary>Maps a world position to the screen pixel that contains it.</summary>
@@ -173,7 +180,8 @@ public readonly record struct CameraView
     public ScreenPoint WorldToScreenPixel(WorldPosition world) =>
         new(
             FloorDiv(((long)world.X - OriginX) * ZoomNumerator, ZoomDenominator),
-            FloorDiv(((long)world.Y - OriginY) * ZoomNumerator, ZoomDenominator));
+            FloorDiv(((long)world.Y - OriginY) * ZoomNumerator, ZoomDenominator)
+        );
 
     /// <summary>How many whole screen pixels a distance in world units covers at this zoom.</summary>
     /// <param name="worldUnits">The distance in world units.</param>
@@ -186,7 +194,8 @@ public readonly record struct CameraView
     public WorldPosition ScreenToWorld(ScreenPoint screen) =>
         new(
             checked(OriginX + FloorDiv((long)screen.X * ZoomDenominator, ZoomNumerator)),
-            checked(OriginY + FloorDiv((long)screen.Y * ZoomDenominator, ZoomNumerator)));
+            checked(OriginY + FloorDiv((long)screen.Y * ZoomDenominator, ZoomNumerator))
+        );
 
     /// <summary>The visible world rectangle, rounded outwards to whole world units.</summary>
     /// <remarks>
@@ -197,8 +206,8 @@ public readonly record struct CameraView
     {
         get
         {
-            int width = checked((int)CeilDiv((long)ViewportWidth * ZoomDenominator, ZoomNumerator));
-            int height = checked((int)CeilDiv((long)ViewportHeight * ZoomDenominator, ZoomNumerator));
+            var width = checked((int)CeilDiv((long)ViewportWidth * ZoomDenominator, ZoomNumerator));
+            var height = checked((int)CeilDiv((long)ViewportHeight * ZoomDenominator, ZoomNumerator));
             return new WorldBounds(OriginX, OriginY, width, height);
         }
     }
@@ -241,7 +250,7 @@ public readonly record struct CameraView
     /// <returns>The floored quotient.</returns>
     private static int FloorDiv(long value, int divisor)
     {
-        long quotient = value / divisor;
+        var quotient = value / divisor;
         if (value % divisor < 0)
         {
             quotient--;
@@ -256,7 +265,7 @@ public readonly record struct CameraView
     /// <returns>The ceiled quotient.</returns>
     private static long CeilDiv(long value, int divisor)
     {
-        long quotient = value / divisor;
+        var quotient = value / divisor;
         if (value % divisor > 0)
         {
             quotient++;

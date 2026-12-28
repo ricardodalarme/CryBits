@@ -43,8 +43,8 @@ public sealed class ServerGameState
         }
 
         // Modules first: the content may use effect kinds they register.
-        GameModel model = LoadModel(gameFolder);
-        ContentSnapshot content = GameContent.Load(gameFolder, model.Effects);
+        var model = LoadModel(gameFolder);
+        var content = GameContent.Load(gameFolder, model.Effects);
         readiness.Publish(content.WithDefinitions(model.LoadDefinitions(gameFolder, content.Definitions)));
         return new ServerGameState(readiness, model);
     }
@@ -60,7 +60,7 @@ public sealed class ServerGameState
         ArgumentException.ThrowIfNullOrEmpty(gameFolder);
         ArgumentNullException.ThrowIfNull(content);
 
-        GameModel model = LoadModel(gameFolder);
+        var model = LoadModel(gameFolder);
         definitions = model.LoadDefinitions(gameFolder, content.Definitions);
         return model;
     }
@@ -68,14 +68,14 @@ public sealed class ServerGameState
     private static GameModel LoadModel(string gameFolder)
     {
         var skipped = new List<string>();
-        IReadOnlyList<System.Reflection.Assembly> assemblies =
-            ModuleFolder.Load(gameFolder, skipped.Add, "CryBits.Client", "CryBits.Rendering");
-        GameModel model = BuildModel(assemblies, skipped);
+        var assemblies = ModuleFolder.Load(gameFolder, skipped.Add, "CryBits.Client", "CryBits.Rendering");
+        var model = BuildModel(assemblies, skipped);
         if (assemblies.Count > 0)
         {
             model.Warn(
                 $"Running {assemblies.Count} module assemblies from '{Path.Combine(gameFolder, ModuleFolder.Name)}' "
-                + "with full trust: they can do anything this program can (ADR-074).");
+                    + "with full trust: they can do anything this program can (ADR-074)."
+            );
         }
 
         return model;
@@ -83,21 +83,22 @@ public sealed class ServerGameState
 
     private static GameModel BuildModel(
         IReadOnlyList<System.Reflection.Assembly> assemblies,
-        IReadOnlyList<string> skipped)
+        IReadOnlyList<string> skipped
+    )
     {
         var builder = new GameBuilder().Add<RpgShared>();
-        foreach (IGameModule module in ModuleFolder.Create<IGameModule>(assemblies))
+        foreach (var module in ModuleFolder.Create<IGameModule>(assemblies))
         {
             builder.Add(module);
         }
 
-        foreach (IServerModule module in ModuleFolder.Create<IServerModule>(assemblies))
+        foreach (var module in ModuleFolder.Create<IServerModule>(assemblies))
         {
             builder.AddServer(module);
         }
 
         builder.AddServer<RpgServer>();
-        GameModel model = builder.Build();
+        var model = builder.Build();
         foreach (var file in skipped)
         {
             model.Warn($"Skipped module assembly '{file}': it belongs to the client side.");

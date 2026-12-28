@@ -1,6 +1,5 @@
-using CryBits.Client.Events;
-using CryBits.Client.Replication;
 using System.Reflection;
+using CryBits.Client.Events;
 
 namespace CryBits.Client.Tests.Replication;
 
@@ -16,15 +15,18 @@ public sealed class ClientArchitectureTests
         // are expected; simulation types are not, and must never leak into the payload or a factory.
         var offenders = new List<string>();
 
-        foreach (PropertyInfo property in typeof(ClientEvent).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        foreach (var property in typeof(ClientEvent).GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
             AddIfSimulation(property.PropertyType, $"property {property.Name}", offenders);
         }
 
-        foreach (MethodInfo method in typeof(ClientEvent).GetMethods(
-            BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+        foreach (
+            var method in typeof(ClientEvent).GetMethods(
+                BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly
+            )
+        )
         {
-            foreach (ParameterInfo parameter in method.GetParameters())
+            foreach (var parameter in method.GetParameters())
             {
                 AddIfSimulation(parameter.ParameterType, $"{method.Name}({parameter.Name})", offenders);
             }
@@ -34,9 +36,14 @@ public sealed class ClientArchitectureTests
 
         static void AddIfSimulation(Type type, string origin, List<string> failures)
         {
-            string? assembly = type.Assembly.GetName().Name;
-            if (assembly is not null
-                && (assembly.StartsWith("CryBits.Simulation", StringComparison.Ordinal) || assembly == "CryBits.Gameplay.Server"))
+            var assembly = type.Assembly.GetName().Name;
+            if (
+                assembly is not null
+                && (
+                    assembly.StartsWith("CryBits.Simulation", StringComparison.Ordinal)
+                    || assembly == "CryBits.Gameplay.Server"
+                )
+            )
             {
                 failures.Add($"{origin} exposes {type} from {assembly}.");
             }
@@ -46,28 +53,45 @@ public sealed class ClientArchitectureTests
     [Fact]
     public void ClientSources_DoNotReadTheWallClockOrGenerateIdentities()
     {
-        string root = FindRepositoryRoot();
+        var root = FindRepositoryRoot();
         var failures = new List<string>();
 
-        foreach (string folder in new[]
-        {
-            "CryBits.Rendering/Camera", "CryBits.Rendering/Interpolation", "CryBits.Rendering/Views",
-            "CryBits.Client/Commands", "CryBits.Client/Connection", "CryBits.Client/Content",
-            "CryBits.Client/Events", "CryBits.Client/Prediction",
-            "CryBits.Client/Replication",
-        })
-        {
-            string directory = Path.Combine(root, "src", folder);
-            foreach (string file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
+        foreach (
+            var folder in new[]
             {
-                if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                    || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+                "CryBits.Rendering/Camera",
+                "CryBits.Rendering/Interpolation",
+                "CryBits.Rendering/Views",
+                "CryBits.Client/Commands",
+                "CryBits.Client/Connection",
+                "CryBits.Client/Content",
+                "CryBits.Client/Events",
+                "CryBits.Client/Prediction",
+                "CryBits.Client/Replication",
+            }
+        )
+        {
+            var directory = Path.Combine(root, "src", folder);
+            foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
+            {
+                if (
+                    file.Contains(
+                        $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
+                        StringComparison.Ordinal
+                    )
+                    || file.Contains(
+                        $"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
+                        StringComparison.Ordinal
+                    )
+                )
                 {
                     continue;
                 }
 
-                string text = File.ReadAllText(file);
-                foreach (string token in new[] { "DateTime.UtcNow", "DateTimeOffset.UtcNow", "Guid.NewGuid", "new Random(" })
+                var text = File.ReadAllText(file);
+                foreach (
+                    var token in new[] { "DateTime.UtcNow", "DateTimeOffset.UtcNow", "Guid.NewGuid", "new Random(" }
+                )
                 {
                     if (text.Contains(token, StringComparison.Ordinal))
                     {

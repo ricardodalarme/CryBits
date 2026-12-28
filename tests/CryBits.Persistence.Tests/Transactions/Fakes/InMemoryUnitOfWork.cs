@@ -1,4 +1,5 @@
 using CryBits.Core.Results;
+using CryBits.Persistence.Models;
 using CryBits.Persistence.Transactions;
 
 namespace CryBits.Persistence.Tests.Transactions.Fakes;
@@ -9,7 +10,7 @@ namespace CryBits.Persistence.Tests.Transactions.Fakes;
 /// </summary>
 internal sealed class InMemoryUnitOfWork : IUnitOfWork
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly List<string> _durable = [];
     private readonly List<string> _staged = [];
     private InMemoryTransaction? _open;
@@ -80,7 +81,9 @@ internal sealed class InMemoryUnitOfWork : IUnitOfWork
             {
                 return Task.FromResult(
                     Result<ITransaction>.Fail(
-                        PersistenceErrors.InvalidStateError("Nested transactions are not supported.")));
+                        PersistenceErrors.InvalidStateError("Nested transactions are not supported.")
+                    )
+                );
             }
 
             var transaction = new InMemoryTransaction(this);
@@ -118,7 +121,8 @@ internal sealed class InMemoryUnitOfWork : IUnitOfWork
             if (!ReferenceEquals(_open, transaction) || transaction.IsCompleted)
             {
                 return Result.Fail(
-                    PersistenceErrors.InvalidStateError("The transaction is not open in this unit of work."));
+                    PersistenceErrors.InvalidStateError("The transaction is not open in this unit of work.")
+                );
             }
 
             _durable.AddRange(transaction.Pending);
@@ -137,7 +141,8 @@ internal sealed class InMemoryUnitOfWork : IUnitOfWork
             if (!ReferenceEquals(_open, transaction) || transaction.IsCompleted)
             {
                 return Result.Fail(
-                    PersistenceErrors.InvalidStateError("The transaction is not open in this unit of work."));
+                    PersistenceErrors.InvalidStateError("The transaction is not open in this unit of work.")
+                );
             }
 
             transaction.Pending.Clear();
@@ -166,7 +171,10 @@ internal sealed class InMemoryUnitOfWork : IUnitOfWork
     {
         private readonly InMemoryUnitOfWork _owner;
 
-        public InMemoryTransaction(InMemoryUnitOfWork owner) => _owner = owner;
+        public InMemoryTransaction(InMemoryUnitOfWork owner)
+        {
+            _owner = owner;
+        }
 
         public List<string> Pending { get; } = [];
 

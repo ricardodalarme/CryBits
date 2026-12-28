@@ -41,15 +41,34 @@ namespace CryBits.Gameplay.Server.Movement;
 [System(
     Name = "rpg.movement",
     Phase = SystemPhase.Simulation,
-    Reads = [typeof(Position), typeof(MovementState), typeof(PathFollow), typeof(VitalPools), typeof(NpcState), typeof(PlayerProfile), typeof(ActiveStatuses), typeof(EventViews), typeof(Shared.Cutscenes.CutsceneWatch)],
-    Writes = [typeof(Position), typeof(MovementState), typeof(PathFollow), typeof(ZoneTransfer), typeof(ActiveStatuses)],
-    Cadence = 1)]
+    Reads = [
+        typeof(Position),
+        typeof(MovementState),
+        typeof(PathFollow),
+        typeof(VitalPools),
+        typeof(NpcState),
+        typeof(PlayerProfile),
+        typeof(ActiveStatuses),
+        typeof(EventViews),
+        typeof(Shared.Cutscenes.CutsceneWatch),
+    ],
+    Writes = [
+        typeof(Position),
+        typeof(MovementState),
+        typeof(PathFollow),
+        typeof(ZoneTransfer),
+        typeof(ActiveStatuses),
+    ],
+    Cadence = 1
+)]
 public sealed class MovementSystem : ISystem
 {
     /// <summary>How many ticks the last input is repeated when none arrives.</summary>
     public const int MaxCoastTicks = 4;
 
+#pragma warning disable IDE0052 // Injected game day is not read; suspected wiring bug, kept for a separate ticket.
     private readonly IGameDay? _day;
+#pragma warning restore IDE0052
     private readonly HashSet<EntityHandle> _fed = [];
     private readonly EventWalls _eventWalls = new();
 
@@ -64,7 +83,12 @@ public sealed class MovementSystem : ISystem
     /// <param name="parties">Optional party query for warp condition checks.</param>
     /// <param name="stage">Who events are walking.</param>
     /// <param name="day">The game day, for conditions that read it.</param>
-    public MovementSystem(VariableStore? variables = null, IPartyQuery? parties = null, EventStage? stage = null, IGameDay? day = null)
+    public MovementSystem(
+        VariableStore? variables = null,
+        IPartyQuery? parties = null,
+        EventStage? stage = null,
+        IGameDay? day = null
+    )
     {
         _day = day;
         _stage = stage;
@@ -89,8 +113,15 @@ public sealed class MovementSystem : ISystem
         foreach (var handle in world.Query<Position, MovementState>())
         {
             var movement = world.Read<MovementState>(handle);
-            if ((world.Has<VitalPools>(handle) && world.Read<VitalPools>(handle).IsDead)
-                || StatusRules.HasRestriction(context.Content, world, handle, CryBits.Content.Definitions.StatusRestriction.CannotMove))
+            if (
+                (world.Has<VitalPools>(handle) && world.Read<VitalPools>(handle).IsDead)
+                || StatusRules.HasRestriction(
+                    context.Content,
+                    world,
+                    handle,
+                    Content.Definitions.StatusRestriction.CannotMove
+                )
+            )
             {
                 // Whoever falls or is held fast is no longer part of a scene.
                 if (world.Has<VitalPools>(handle) && world.Read<VitalPools>(handle).IsDead)
@@ -130,16 +161,20 @@ public sealed class MovementSystem : ISystem
             }
 
             _fed.Add(handle);
-            WriteMovement(world, handle, movement with
-            {
-                Heading = movement.NextHeading,
-                Mode = movement.NextMode,
-                Sequence = movement.NextSequence,
-                NextHeading = 0,
-                NextMode = MovementMode.Walk,
-                NextSequence = 0,
-                CoastTicks = 0,
-            });
+            WriteMovement(
+                world,
+                handle,
+                movement with
+                {
+                    Heading = movement.NextHeading,
+                    Mode = movement.NextMode,
+                    Sequence = movement.NextSequence,
+                    NextHeading = 0,
+                    NextMode = MovementMode.Walk,
+                    NextSequence = 0,
+                    CoastTicks = 0,
+                }
+            );
         }
     }
 
@@ -173,9 +208,24 @@ public sealed class MovementSystem : ISystem
             var dead = world.Has<VitalPools>(actor) && world.Read<VitalPools>(actor).IsDead;
             var heading = dead ? default : command.Heading;
             var movement = world.Read<MovementState>(actor);
-            WriteMovement(world, actor, _fed.Add(actor)
-                ? movement with { Heading = heading, Mode = command.Mode, Sequence = command.Sequence, CoastTicks = 0 }
-                : movement with { NextHeading = heading, NextMode = command.Mode, NextSequence = command.Sequence });
+            WriteMovement(
+                world,
+                actor,
+                _fed.Add(actor)
+                    ? movement with
+                    {
+                        Heading = heading,
+                        Mode = command.Mode,
+                        Sequence = command.Sequence,
+                        CoastTicks = 0,
+                    }
+                    : movement with
+                    {
+                        NextHeading = heading,
+                        NextMode = command.Mode,
+                        NextSequence = command.Sequence,
+                    }
+            );
         }
     }
 
@@ -183,9 +233,17 @@ public sealed class MovementSystem : ISystem
     {
         if (!_fed.Contains(handle) && movement.Heading != 0)
         {
-            movement = movement.CoastTicks >= MaxCoastTicks
-                ? movement with { Heading = 0, CoastTicks = 0 }
-                : movement with { CoastTicks = (byte)(movement.CoastTicks + 1) };
+            movement =
+                movement.CoastTicks >= MaxCoastTicks
+                    ? movement with
+                    {
+                        Heading = 0,
+                        CoastTicks = 0,
+                    }
+                    : movement with
+                    {
+                        CoastTicks = (byte)(movement.CoastTicks + 1),
+                    };
         }
 
         if (movement.Heading == 0)
@@ -207,9 +265,10 @@ public sealed class MovementSystem : ISystem
                 world,
                 context.Tick.Tick,
                 handle,
-                CryBits.Content.Definitions.StatusEndTrigger.Move,
+                Content.Definitions.StatusEndTrigger.Move,
                 commands is not null ? req => commands.Add(req) : null,
-                context.Events);
+                context.Events
+            );
         }
 
         WriteMovement(world, handle, movement with { SpeedUnitsPerTick = speed, Moving = moved });
@@ -253,8 +312,10 @@ public sealed class MovementSystem : ISystem
         }
 
         // A fight matters more than a scene, and a walk ends where its map does.
-        if ((world.Has<NpcState>(handle) && world.Read<NpcState>(handle).Target != EntityHandle.None)
-            || world.Read<Position>(handle).Map != walk.Map)
+        if (
+            (world.Has<NpcState>(handle) && world.Read<NpcState>(handle).Target != EntityHandle.None)
+            || world.Read<Position>(handle).Map != walk.Map
+        )
         {
             _stage.Stop(handle);
             return false;
@@ -264,7 +325,12 @@ public sealed class MovementSystem : ISystem
     }
 
     private void WalkScene(
-        in SystemContext context, World world, EntityHandle handle, MovementState movement, in SceneWalk scene)
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        MovementState movement,
+        in SceneWalk scene
+    )
     {
         var from = world.Read<Position>(handle).World;
         var x = scene.Target.X - from.X;
@@ -285,29 +351,40 @@ public sealed class MovementSystem : ISystem
         if (arrived)
         {
             _stage!.Arrive(
-                handle, keep: world.Has<NpcState>(handle), reached: world.Read<Position>(handle).World == scene.Target);
+                handle,
+                keep: world.Has<NpcState>(handle),
+                reached: world.Read<Position>(handle).World == scene.Target
+            );
         }
 
         // Ending with no heading keeps a player from coasting on after the scene.
-        WriteMovement(world, handle, movement with
-        {
-            Heading = arrived ? (byte)0 : heading.Value,
-            Moving = moved,
-            NextHeading = 0,
-            NextSequence = 0,
-            CoastTicks = 0,
-        });
+        WriteMovement(
+            world,
+            handle,
+            movement with
+            {
+                Heading = arrived ? (byte)0 : heading.Value,
+                Moving = moved,
+                NextHeading = 0,
+                NextSequence = 0,
+                CoastTicks = 0,
+            }
+        );
     }
 
     private static void Stop(World world, EntityHandle handle, MovementState movement) =>
-        WriteMovement(world, handle, movement with
-        {
-            Heading = 0,
-            Moving = false,
-            NextHeading = 0,
-            NextSequence = 0,
-            CoastTicks = 0,
-        });
+        WriteMovement(
+            world,
+            handle,
+            movement with
+            {
+                Heading = 0,
+                Moving = false,
+                NextHeading = 0,
+                NextSequence = 0,
+                CoastTicks = 0,
+            }
+        );
 
     private bool Step(in SystemContext context, World world, EntityHandle handle, Heading heading, int speed)
     {
@@ -315,7 +392,11 @@ public sealed class MovementSystem : ISystem
         IWallGrid walls = new MapWalls(_collision!, position.Map);
         if (world.Has<EventViews>(handle))
         {
-            walls = _eventWalls.Set(new MapWalls(_collision!, position.Map), context.Content, world.Read<EventViews>(handle));
+            walls = _eventWalls.Set(
+                new MapWalls(_collision!, position.Map),
+                context.Content,
+                world.Read<EventViews>(handle)
+            );
         }
 
         // NPCs stay on the ground: their paths are planned there.
@@ -325,7 +406,12 @@ public sealed class MovementSystem : ISystem
         }
 
         var next = WalkStep.Move(
-            walls, position, heading, speed, StatusRules.WalkModifiers(context.Content, world, handle));
+            walls,
+            position,
+            heading,
+            speed,
+            StatusRules.WalkModifiers(context.Content, world, handle)
+        );
         if (next == position)
         {
             return false;
@@ -355,16 +441,13 @@ public sealed class MovementSystem : ISystem
                 _parties,
                 ConditionRandom.For(context, handle, 0),
                 handle,
-                next);
+                next
+            );
         }
 
-        context.Events?.Emit(new EntityMovedEvent(
-            handle,
-            position.Tile,
-            next.Tile,
-            next.World,
-            next.Facing,
-            context.Tick.Tick));
+        context.Events?.Emit(
+            new EntityMovedEvent(handle, position.Tile, next.Tile, next.World, next.Facing, context.Tick.Tick)
+        );
         return true;
     }
 
@@ -380,6 +463,10 @@ public sealed class MovementSystem : ISystem
         write.Value = movement;
     }
 
-    private static void Reject(in SystemContext context, EntityHandle actor, uint sequence, CommandRejectionReason reason) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+    private static void Reject(
+        in SystemContext context,
+        EntityHandle actor,
+        uint sequence,
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 }

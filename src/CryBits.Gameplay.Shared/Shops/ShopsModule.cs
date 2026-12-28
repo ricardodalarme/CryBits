@@ -9,8 +9,7 @@ public sealed class ShopsModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game
-            .AddCommand<BuyItem>()
+        game.AddCommand<BuyItem>()
             .AddCommand<SellItem>()
             .AddEvent<ShopOpenedEvent>()
             .AddEvent<ShopClosedEvent>()

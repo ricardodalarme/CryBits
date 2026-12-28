@@ -11,8 +11,7 @@ namespace CryBits.Content.Rules;
 public readonly record struct AttackTiming(int WindUpTicks, int HitTicks, int RecoveryTicks)
 {
     /// <summary>The ticks from one attack starting to the next: wind-up, hit and recovery together.</summary>
-    public int CycleTicks =>
-        (int)Math.Min(int.MaxValue, (long)WindUpTicks + HitTicks + RecoveryTicks);
+    public int CycleTicks => (int)Math.Min(int.MaxValue, (long)WindUpTicks + HitTicks + RecoveryTicks);
 
     /// <summary>
     /// The timing of an attack: the weapon's own values, each falling back to the game's rule when the
@@ -21,10 +20,12 @@ public readonly record struct AttackTiming(int WindUpTicks, int HitTicks, int Re
     /// <param name="weapon">The weapon's attack profile, or <see langword="null"/> for bare hands.</param>
     /// <param name="rules">The game's combat rules.</param>
     /// <returns>The timing of one attack.</returns>
-    public static AttackTiming For(WeaponProfile? weapon, in CombatRules rules) => weapon is null
-        ? new AttackTiming(rules.AttackWindUpTicks, rules.AttackHitTicks, rules.AttackRecoveryTicks)
-        : new AttackTiming(
-            weapon.WindUpTicks > 0 ? weapon.WindUpTicks : rules.AttackWindUpTicks,
-            weapon.HitTicks > 0 ? weapon.HitTicks : rules.AttackHitTicks,
-            weapon.RecoveryTicks > 0 ? weapon.RecoveryTicks : rules.AttackRecoveryTicks);
+    public static AttackTiming For(WeaponProfile? weapon, in CombatRules rules) =>
+        weapon is null
+            ? new AttackTiming(rules.AttackWindUpTicks, rules.AttackHitTicks, rules.AttackRecoveryTicks)
+            : new AttackTiming(
+                weapon.WindUpTicks > 0 ? weapon.WindUpTicks : rules.AttackWindUpTicks,
+                weapon.HitTicks > 0 ? weapon.HitTicks : rules.AttackHitTicks,
+                weapon.RecoveryTicks > 0 ? weapon.RecoveryTicks : rules.AttackRecoveryTicks
+            );
 }

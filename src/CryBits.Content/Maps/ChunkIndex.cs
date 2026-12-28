@@ -33,9 +33,11 @@ public sealed class ChunkIndex
 
         var buffer = new List<ChunkEntry>(entries);
         var sorted = buffer.ToArray();
-        Array.Sort(sorted, static (left, right) => left.Coord.X != right.Coord.X
-            ? left.Coord.X.CompareTo(right.Coord.X)
-            : left.Coord.Y.CompareTo(right.Coord.Y));
+        Array.Sort(sorted, static (left, right) =>
+            left.Coord.X != right.Coord.X
+                ? left.Coord.X.CompareTo(right.Coord.X)
+                : left.Coord.Y.CompareTo(right.Coord.Y)
+        );
 
         var byCoord = new Dictionary<ChunkCoord, ContentHash>(sorted.Length);
         for (var i = 0; i < sorted.Length; i++)
@@ -45,8 +47,10 @@ public sealed class ChunkIndex
             {
                 throw new ArgumentException(
                     FormattableString.Invariant(
-                        $"Duplicate chunk coordinate '{entry.Coord.X},{entry.Coord.Y}' in a chunk index."),
-                    nameof(entries));
+                        $"Duplicate chunk coordinate '{entry.Coord.X},{entry.Coord.Y}' in a chunk index."
+                    ),
+                    nameof(entries)
+                );
             }
 
             byCoord.Add(entry.Coord, entry.Hash);

@@ -68,7 +68,8 @@ public sealed class Camera2D
     {
         return new ScreenPoint(
             IntegerMath.FloorDiv(world.X - Origin.X, UnitsPerPixel),
-            IntegerMath.FloorDiv(world.Y - Origin.Y, UnitsPerPixel));
+            IntegerMath.FloorDiv(world.Y - Origin.Y, UnitsPerPixel)
+        );
     }
 
     /// <summary>Maps a screen pixel to the world position at its top-left corner.</summary>
@@ -79,7 +80,8 @@ public sealed class Camera2D
     {
         return new WorldPosition(
             checked(Origin.X + (screen.X * UnitsPerPixel)),
-            checked(Origin.Y + (screen.Y * UnitsPerPixel)));
+            checked(Origin.Y + (screen.Y * UnitsPerPixel))
+        );
     }
 
     /// <summary>Snaps a world position down to the pixel grid.</summary>
@@ -89,7 +91,8 @@ public sealed class Camera2D
     {
         return new WorldPosition(
             IntegerMath.FloorDiv(world.X, UnitsPerPixel) * UnitsPerPixel,
-            IntegerMath.FloorDiv(world.Y, UnitsPerPixel) * UnitsPerPixel);
+            IntegerMath.FloorDiv(world.Y, UnitsPerPixel) * UnitsPerPixel
+        );
     }
 
     /// <summary>Places the camera origin at a world position, snapped to the pixel grid.</summary>
@@ -121,7 +124,7 @@ public sealed class Camera2D
     /// </remarks>
     public bool MoveTowards(WorldPosition target, int maxStepUnits)
     {
-        WorldPosition desired = SnapToPixel(CenterOrigin(target));
+        var desired = SnapToPixel(CenterOrigin(target));
 
         if (maxStepUnits <= 0)
         {
@@ -157,9 +160,7 @@ public sealed class Camera2D
         var maxX = SnapToPixel(new WorldPosition(bounds.Right, bounds.Bottom)).X - ViewportWidthUnits;
         var maxY = SnapToPixel(new WorldPosition(bounds.Right, bounds.Bottom)).Y - ViewportHeightUnits;
 
-        Origin = new WorldPosition(
-            ClampAxis(Origin.X, minX, maxX),
-            ClampAxis(Origin.Y, minY, maxY));
+        Origin = new WorldPosition(ClampAxis(Origin.X, minX, maxX), ClampAxis(Origin.Y, minY, maxY));
     }
 
     /// <summary>Returns whether a world position is inside the viewport.</summary>
@@ -177,7 +178,8 @@ public sealed class Camera2D
     {
         return new WorldPosition(
             checked(target.X - (ViewportWidthUnits / 2)),
-            checked(target.Y - (ViewportHeightUnits / 2)));
+            checked(target.Y - (ViewportHeightUnits / 2))
+        );
     }
 
     private static int Step(int value, int target, int step)

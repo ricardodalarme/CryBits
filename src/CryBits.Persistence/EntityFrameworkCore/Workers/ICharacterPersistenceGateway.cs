@@ -28,7 +28,8 @@ public interface ICharacterPersistenceGateway
     Task<Result<CharacterRecord>> SaveAsync(
         CharacterRecord record,
         long expectedVersion,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     /// <summary>Writes several characters and the records of why they changed in one transaction.</summary>
     /// <param name="records">The characters to write, each carrying the version it expects to replace.</param>
@@ -38,5 +39,6 @@ public interface ICharacterPersistenceGateway
     Task<Result<ImmutableArray<CharacterRecord>>> SaveTogetherAsync(
         ImmutableArray<CharacterRecord> records,
         ImmutableArray<OutboxMessage> changes,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 }

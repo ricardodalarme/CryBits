@@ -1,21 +1,18 @@
-using CryBits.Content.Pipeline.Session;
+using Avalonia.Headless;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
-using CryBits.Content.Rules;
-using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Content.Rules;
 using CryBits.Core.Math;
 using CryBits.Editor.Composition;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
 using CryBits.Editor.Views;
-using Avalonia.Headless;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -56,9 +53,16 @@ public sealed class StarterGameEditingTests : IDisposable
         var rules = folder.Snapshot.Rules;
         var draft = Apply(
             folder.Snapshot,
-            new SetTileEdit(village.Definition.Id, new ChunkCoord(0, 0), MapTileLayer.Ground, 5 * 32 + 5, new MapTile(0, 64, 0, TileFlags.None)),
+            new SetTileEdit(
+                village.Definition.Id,
+                new ChunkCoord(0, 0),
+                MapTileLayer.Ground,
+                5 * 32 + 5,
+                new MapTile(0, 64, 0, TileFlags.None)
+            ),
             new SetCollisionEdit(village.Definition.Id, new ChunkCoord(0, 0), 5 * 32 + 5, true),
-            new SetRuleEdit(rules with { Loot = new LootRules(2000) }));
+            new SetRuleEdit(rules with { Loot = new LootRules(2000) })
+        );
 
         var written = folder.Save(draft);
 
@@ -68,69 +72,82 @@ public sealed class StarterGameEditingTests : IDisposable
         Assert.InRange(
             after["maps/village.json"].Split('\n').Except(before["maps/village.json"].Split('\n')).Count(),
             1,
-            4);
+            4
+        );
         var reopened = EditorProjects.Open(_game).Snapshot;
         Assert.Equal(2000, reopened.Rules.Loot.GlobalChanceMultiplierPerMille);
-        var chunk = reopened.Maps.Items.Single(map => map.Definition.Id == village.Definition.Id).GetChunk(new ChunkCoord(0, 0));
+        var chunk = reopened
+            .Maps.Items.Single(map => map.Definition.Id == village.Definition.Id)
+            .GetChunk(new ChunkCoord(0, 0));
         Assert.Equal(64, chunk.Ground[5 * 32 + 5].SourceX);
         Assert.True(chunk.Collision.IsBlocked(5, 5));
     }
 
     [Fact]
-    public Task The_editor_shows_the_maps_and_saves_a_painted_tile_and_a_rule() => AvaloniaTestHost.RunAsync(async () =>
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var dialogs = new FakeEditorDialogs();
-        var services = new ServiceCollection();
-        services.AddEditors(new EditorShellOptions
+    public Task The_editor_shows_the_maps_and_saves_a_painted_tile_and_a_rule() =>
+        AvaloniaTestHost.RunAsync(async () =>
         {
-            ValidationDebounce = TimeSpan.Zero,
-            RecentProjectsFile = Path.Combine(_game, ".recent"),
+            var ct = TestContext.Current.CancellationToken;
+            var dialogs = new FakeEditorDialogs();
+            var services = new ServiceCollection();
+            services.AddEditors(
+                new EditorShellOptions
+                {
+                    ValidationDebounce = TimeSpan.Zero,
+                    RecentProjectsFile = Path.Combine(_game, ".recent"),
+                }
+            );
+            services.AddSingleton<IEditorDialogs>(dialogs);
+            using var provider = services.BuildServiceProvider();
+            var shell = provider.GetRequiredService<ShellViewModel>();
+            var window = provider.GetRequiredService<ShellWindow>();
+            window.Show();
+
+            await shell.OpenProjectAsync(_game, ct);
+            AvaloniaTestHost.Pump();
+
+            Assert.Empty(dialogs.Errors);
+            Assert.Empty(shell.Diagnostics);
+            var maps = (MapEditorViewModel)shell.Modules.Single(static module => module.Id == "maps");
+            Assert.Equal(
+                ["Clearing village", "Cyclops cave", "Old wilds", "Village house"],
+                maps.Explorer.Choices.Order(StringComparer.Ordinal)
+            );
+            Assert.Contains("Nature", maps.Brush.Entries.Select(static entry => entry.DisplayText));
+            Assert.NotNull(maps.Brush.Image);
+            Screenshot(window, "maps");
+
+            maps.Brush.SelectedIndex = 1;
+            maps.Brush.SourceX = 32;
+            Assert.True(maps.Tiles.Paint(new TilePosition(3, 3), continueStroke: false));
+            var rules = (RulesEditorViewModel)shell.Modules.Single(static module => module.Id == "rules");
+            var damage = rules.Fields.Single(static field => field.Label == "Base damage");
+            shell.SelectedModule = rules;
+            AvaloniaTestHost.Pump();
+            damage.Value = 12;
+            AvaloniaTestHost.Pump();
+            Assert.Equal(12, damage.Value);
+            Screenshot(window, "rules");
+            await shell.SaveAsync(ct);
+
+            Assert.Equal("Saved.", shell.StatusMessage);
+            Assert.Contains("\"baseDamage\": 12", File.ReadAllText(Path.Combine(_game, "rules.json")));
+            var saved = EditorProjects.Open(_game).Snapshot;
+            Assert.Contains(saved.Maps.Items, map =>
+                map.GetChunk(new ChunkCoord(0, 0)).Ground[3 * 32 + 3] is { AssetIndex: 2, SourceX: 32 }
+            );
+            window.Close();
         });
-        services.AddSingleton<IEditorDialogs>(dialogs);
-        using var provider = services.BuildServiceProvider();
-        var shell = provider.GetRequiredService<ShellViewModel>();
-        var window = provider.GetRequiredService<ShellWindow>();
-        window.Show();
-
-        await shell.OpenProjectAsync(_game, ct);
-        AvaloniaTestHost.Pump();
-
-        Assert.Empty(dialogs.Errors);
-        Assert.Empty(shell.Diagnostics);
-        var maps = (MapEditorViewModel)shell.Modules.Single(static module => module.Id == "maps");
-        Assert.Equal(["Clearing village", "Cyclops cave", "Old wilds", "Village house"], maps.Explorer.Choices.Order(StringComparer.Ordinal));
-        Assert.Contains("Nature", maps.Brush.Entries.Select(static entry => entry.DisplayText));
-        Assert.NotNull(maps.Brush.Image);
-        Screenshot(window, "maps");
-
-        maps.Brush.SelectedIndex = 1;
-        maps.Brush.SourceX = 32;
-        Assert.True(maps.Tiles.Paint(new TilePosition(3, 3), continueStroke: false));
-        var rules = (RulesEditorViewModel)shell.Modules.Single(static module => module.Id == "rules");
-        var damage = rules.Fields.Single(static field => field.Label == "Base damage");
-        shell.SelectedModule = rules;
-        AvaloniaTestHost.Pump();
-        damage.Value = 12;
-        AvaloniaTestHost.Pump();
-        Assert.Equal(12, damage.Value);
-        Screenshot(window, "rules");
-        await shell.SaveAsync(ct);
-
-        Assert.Equal("Saved.", shell.StatusMessage);
-        Assert.Contains("\"baseDamage\": 12", File.ReadAllText(Path.Combine(_game, "rules.json")));
-        var saved = EditorProjects.Open(_game).Snapshot;
-        Assert.Contains(saved.Maps.Items, map =>
-            map.GetChunk(new ChunkCoord(0, 0)).Ground[3 * 32 + 3] is { AssetIndex: 2, SourceX: 32 });
-        window.Close();
-    });
 
     private static void Screenshot(ShellWindow window, string name)
     {
         var frame = window.CaptureRenderedFrame();
         if (Environment.GetEnvironmentVariable("CRYBITS_SCREENSHOTS") is { } folder)
         {
-            frame?.Save(Path.Combine(folder, $"editor-{name}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+            frame?.Save(
+                Path.Combine(folder, $"editor-{name}.png"),
+                new Avalonia.Media.Imaging.PngBitmapEncoderOptions()
+            );
         }
     }
 
@@ -148,7 +165,8 @@ public sealed class StarterGameEditingTests : IDisposable
     private static IEnumerable<(string, string)> Changed(string before, string after) =>
         before.Split('\n').Zip(after.Split('\n')).Where(static pair => pair.First != pair.Second);
 
-    private Dictionary<string, string> Read() => Directory
-        .EnumerateFiles(_game, "*.json", SearchOption.AllDirectories)
-        .ToDictionary(file => Path.GetRelativePath(_game, file).Replace('\\', '/'), File.ReadAllText);
+    private Dictionary<string, string> Read() =>
+        Directory
+            .EnumerateFiles(_game, "*.json", SearchOption.AllDirectories)
+            .ToDictionary(file => Path.GetRelativePath(_game, file).Replace('\\', '/'), File.ReadAllText);
 }

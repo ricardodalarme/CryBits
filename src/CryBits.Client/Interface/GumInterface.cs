@@ -1,20 +1,17 @@
+using System.Globalization;
 using CryBits.Client.Script;
 using CryBits.Client.Settings;
-using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using Gum;
 using Gum.DataTypes;
-using Gum.DataTypes.Variables;
 using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
-using Gum.Input;
 using Gum.Managers;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary.Graphics;
-using System.Globalization;
 
 namespace CryBits.Client.Interface;
 
@@ -71,13 +68,17 @@ public sealed partial class GumInterface
     /// <param name="savedWindowPosition">Returns a remembered window position, or <see langword="null"/>.</param>
     /// <param name="windowMoved">Called after a window is dragged, with its new position.</param>
     /// <param name="portraits">The picture of a character.</param>
-    public GumInterface(Microsoft.Xna.Framework.Game game, InterfaceFiles files, InterfaceBindings bindings,
+    public GumInterface(
+        Microsoft.Xna.Framework.Game game,
+        InterfaceFiles files,
+        InterfaceBindings bindings,
         Func<AssetId, Texture2D?> icons,
         ScriptPlayer? script = null,
         Func<(int Width, int Height)>? windowSize = null,
         Func<string, int, int, WindowPosition?>? savedWindowPosition = null,
         Action<string, int, int, float, float>? windowMoved = null,
-        Func<Portrait, Texture2D?>? portraits = null)
+        Func<Portrait, Texture2D?>? portraits = null
+    )
     {
         ArgumentNullException.ThrowIfNull(files);
 
@@ -120,7 +121,7 @@ public sealed partial class GumInterface
     /// <param name="name">The screen name in the project.</param>
     public void Show(string name)
     {
-        ScreenSave screen = _project.Screens.FirstOrDefault(candidate => candidate.Name == name)
+        var screen = _project.Screens.FirstOrDefault(candidate => candidate.Name == name)
             ?? throw new InvalidDataException($"The interface has no screen named '{name}'.");
         _root?.RemoveFromRoot();
         _refresh.Clear();
@@ -136,7 +137,7 @@ public sealed partial class GumInterface
         _tooltip = new Tooltip();
         _tooltip.Visual.AddToRoot();
         ScreenName = name;
-        foreach (InstanceSave instance in screen.Instances)
+        foreach (var instance in screen.Instances)
         {
             Bind(screen, instance);
         }
@@ -153,9 +154,9 @@ public sealed partial class GumInterface
         }
 
         var (width, height) = CurrentWindowSize();
-        foreach (string name in MovableWindows)
+        foreach (var name in MovableWindows)
         {
-            GraphicalUiElement? element = _root.GetGraphicalUiElementByName(name);
+            var element = _root.GetGraphicalUiElementByName(name);
             if (element is not null && _savedWindowPosition(name, width, height) is { } position)
             {
                 element.X = position.X;
@@ -165,7 +166,8 @@ public sealed partial class GumInterface
     }
 
     private (int Width, int Height) CurrentWindowSize() =>
-        _windowSize?.Invoke() ?? ((int)MathF.Round(GraphicalUiElement.CanvasWidth), (int)MathF.Round(GraphicalUiElement.CanvasHeight));
+        _windowSize?.Invoke()
+        ?? ((int)MathF.Round(GraphicalUiElement.CanvasWidth), (int)MathF.Round(GraphicalUiElement.CanvasHeight));
 
     /// <summary>Pulls every bound value into its widget.</summary>
     public void Update()
@@ -183,13 +185,13 @@ public sealed partial class GumInterface
     /// <returns><see langword="true"/> when another grid became active.</returns>
     internal bool NextGrid()
     {
-        List<ItemGrid> visible = VisibleGrids();
+        var visible = VisibleGrids();
         if (visible.Count == 0)
         {
             return false;
         }
 
-        int current = _activeGrid is null ? -1 : visible.IndexOf(_activeGrid);
+        var current = _activeGrid is null ? -1 : visible.IndexOf(_activeGrid);
         SetActiveGrid(visible[(current + 1) % visible.Count]);
         if (_activeGrid is { Model.HasSelection: false } active)
         {
@@ -209,7 +211,7 @@ public sealed partial class GumInterface
             return false;
         }
 
-        bool moved = grid.MoveSelection(direction);
+        var moved = grid.MoveSelection(direction);
         if (moved)
         {
             PlaceKeyboardPreview();
@@ -223,7 +225,7 @@ public sealed partial class GumInterface
     /// <returns><see langword="true"/> when the input was handled.</returns>
     internal bool ActivateGrid(bool split = false)
     {
-        if (_drag is { Pointer: false } picked)
+        if (_drag is { Pointer: false })
         {
             return DropPicked(split);
         }
@@ -247,18 +249,29 @@ public sealed partial class GumInterface
         }
 
         // With no square chosen by keys, the one under the pointer.
-        Cursor cursor = GumService.Default.Cursor;
-        return GridAt(cursor.XRespectingGumZoomAndBounds(), cursor.YRespectingGumZoomAndBounds(), out ItemGrid? under, out int hit)
-            && under!.Equip(hit);
+        var cursor = GumService.Default.Cursor;
+        return GridAt(
+                cursor.XRespectingGumZoomAndBounds(),
+                cursor.YRespectingGumZoomAndBounds(),
+                out var under,
+                out var hit
+            ) && under!.Equip(hit);
     }
 
     /// <summary>The square of a list under the pointer, or else the one chosen by keys, or -1.</summary>
     /// <param name="list">The list name of the grid.</param>
     public int ChosenCell(string list)
     {
-        Cursor cursor = GumService.Default.Cursor;
-        if (GridAt(cursor.XRespectingGumZoomAndBounds(), cursor.YRespectingGumZoomAndBounds(), out ItemGrid? under, out int hit)
-            && under!.Name == list)
+        var cursor = GumService.Default.Cursor;
+        if (
+            GridAt(
+                cursor.XRespectingGumZoomAndBounds(),
+                cursor.YRespectingGumZoomAndBounds(),
+                out var under,
+                out var hit
+            )
+            && under!.Name == list
+        )
         {
             return hit;
         }
@@ -268,8 +281,7 @@ public sealed partial class GumInterface
 
     /// <summary>Equips the selection, or splits a picked-up stack with the gamepad button.</summary>
     /// <returns><see langword="true"/> when the input was handled.</returns>
-    internal bool EquipOrSplitGrid() =>
-        _drag is { Pointer: false } ? DropPicked(split: true) : EquipGrid();
+    internal bool EquipOrSplitGrid() => _drag is { Pointer: false } ? DropPicked(split: true) : EquipGrid();
 
     /// <summary>Picks up the selected non-empty cell for keyboard or gamepad moving.</summary>
     /// <returns><see langword="true"/> when a stack was picked up.</returns>
@@ -296,7 +308,10 @@ public sealed partial class GumInterface
     /// <returns><see langword="true"/> when a picked-up stack was dropped.</returns>
     internal bool DropPicked(bool split)
     {
-        if (_drag is not { Pointer: false } picked || EnsureActiveGrid() is not { Model: { HasSelection: true } model } target)
+        if (
+            _drag is not { Pointer: false } picked
+            || EnsureActiveGrid() is not { Model: { HasSelection: true } model } target
+        )
         {
             return false;
         }
@@ -342,9 +357,9 @@ public sealed partial class GumInterface
             return;
         }
 
-        Cursor cursor = GumService.Default.Cursor;
-        float x = cursor.XRespectingGumZoomAndBounds();
-        float y = cursor.YRespectingGumZoomAndBounds();
+        var cursor = GumService.Default.Cursor;
+        var x = cursor.XRespectingGumZoomAndBounds();
+        var y = cursor.YRespectingGumZoomAndBounds();
 
         if (_preview is not null)
         {
@@ -381,7 +396,7 @@ public sealed partial class GumInterface
         if (cursor.PrimaryPush)
         {
             _press = null;
-            if (GridAt(x, y, out ItemGrid? grid, out int index) && grid is not null)
+            if (GridAt(x, y, out var grid, out var index) && grid is not null)
             {
                 SetActiveGrid(grid);
                 grid.Select(index);
@@ -424,18 +439,20 @@ public sealed partial class GumInterface
             return false;
         }
 
-        foreach (string name in MovableWindows)
+        foreach (var name in MovableWindows)
         {
-            GraphicalUiElement? title = Find(name + "Title");
+            var title = Find(name + "Title");
             if (title is null || title.AbsoluteWidth <= 0f || title.AbsoluteHeight <= 0f)
             {
                 continue;
             }
 
-            if (x < title.AbsoluteLeft
+            if (
+                x < title.AbsoluteLeft
                 || x > title.AbsoluteLeft + title.AbsoluteWidth
                 || y < title.AbsoluteTop
-                || y > title.AbsoluteTop + title.AbsoluteHeight)
+                || y > title.AbsoluteTop + title.AbsoluteHeight
+            )
             {
                 continue;
             }
@@ -466,15 +483,17 @@ public sealed partial class GumInterface
 
     private void CompletePointerRelease()
     {
-        Cursor cursor = GumService.Default.Cursor;
-        float x = cursor.XRespectingGumZoomAndBounds();
-        float y = cursor.YRespectingGumZoomAndBounds();
+        var cursor = GumService.Default.Cursor;
+        var x = cursor.XRespectingGumZoomAndBounds();
+        var y = cursor.YRespectingGumZoomAndBounds();
 
         if (_drag is { Pointer: true } drag)
         {
-            if (GridAt(x, y, out ItemGrid? target, out int index)
+            if (
+                GridAt(x, y, out var target, out var index)
                 && target is not null
-                && !(ReferenceEquals(target, drag.Grid) && index == drag.Index))
+                && !(ReferenceEquals(target, drag.Grid) && index == drag.Index)
+            )
             {
                 CompleteDrop(drag.Grid, drag.Index, target, index, SplitHeld());
             }
@@ -490,9 +509,11 @@ public sealed partial class GumInterface
 
         if (_press is { } press)
         {
-            if (GridAt(x, y, out ItemGrid? target, out int index)
+            if (
+                GridAt(x, y, out var target, out var index)
                 && ReferenceEquals(target, press.Grid)
-                && index == press.Index)
+                && index == press.Index
+            )
             {
                 press.Grid.Activate(press.Index);
             }
@@ -543,7 +564,7 @@ public sealed partial class GumInterface
             IsFilled = true,
             FillColor = new Color(40, 46, 62, 235),
         };
-        int iconSize = ItemGrid.IconSize(source.CellWidth, source.CellHeight);
+        var iconSize = ItemGrid.IconSize(source.CellWidth, source.CellHeight);
         var icon = new SpriteRuntime
         {
             Width = iconSize,
@@ -587,8 +608,8 @@ public sealed partial class GumInterface
             return;
         }
 
-        int index = grid.Model.SelectedIndex;
-        if (grid.TryCellCenter(index, out float x, out float y))
+        var index = grid.Model.SelectedIndex;
+        if (grid.TryCellCenter(index, out var x, out var y))
         {
             PlacePreview(x, y);
         }
@@ -629,10 +650,10 @@ public sealed partial class GumInterface
             return;
         }
 
-        Cursor cursor = GumService.Default.Cursor;
+        var cursor = GumService.Default.Cursor;
         var over = cursor.VisualOver;
         ItemGridTooltip? found = null;
-        foreach (ItemGrid grid in _grids)
+        foreach (var grid in _grids)
         {
             found = grid.TooltipAt(over);
             if (found is not null)
@@ -643,16 +664,16 @@ public sealed partial class GumInterface
 
         if (found is { } tip)
         {
-            Color color = tip.Accent is { } tint
-                ? new Color(tint.R, tint.G, tint.B, tint.A)
-                : tip.Rarity == ItemRarity.Common
-                    ? new Color(255, 255, 255, 255)
-                    : ItemGrid.RarityColor(tip.Rarity);
+            var color =
+                tip.Accent is { } tint ? new Color(tint.R, tint.G, tint.B, tint.A)
+                : tip.Rarity == ItemRarity.Common ? new Color(255, 255, 255, 255)
+                : ItemGrid.RarityColor(tip.Rarity);
             _tooltip.Show(
                 tip.Text,
                 color,
                 (int)cursor.XRespectingGumZoomAndBounds(),
-                (int)cursor.YRespectingGumZoomAndBounds());
+                (int)cursor.YRespectingGumZoomAndBounds()
+            );
         }
         else if (HintAt(over) is { } hint)
         {
@@ -660,7 +681,8 @@ public sealed partial class GumInterface
                 hint,
                 null,
                 (int)cursor.XRespectingGumZoomAndBounds(),
-                (int)cursor.YRespectingGumZoomAndBounds());
+                (int)cursor.YRespectingGumZoomAndBounds()
+            );
         }
         else
         {
@@ -668,7 +690,8 @@ public sealed partial class GumInterface
                 null,
                 null,
                 (int)cursor.XRespectingGumZoomAndBounds(),
-                (int)cursor.YRespectingGumZoomAndBounds());
+                (int)cursor.YRespectingGumZoomAndBounds()
+            );
         }
     }
 
@@ -677,7 +700,7 @@ public sealed partial class GumInterface
     // The hint of the list row under the pointer; a row's text is a child of its button.
     private string? HintAt(IRenderableIpso? over)
     {
-        for (var at = over as GraphicalUiElement; at is not null; at = at.Parent as GraphicalUiElement)
+        for (var at = over as GraphicalUiElement; at is not null; at = at.Parent)
         {
             if (_hints.TryGetValue(at, out var hint))
             {
@@ -692,7 +715,7 @@ public sealed partial class GumInterface
     {
         for (var at = _grids.Count - 1; at >= 0; at--)
         {
-            ItemGrid candidate = _grids[at];
+            var candidate = _grids[at];
             if (candidate.TryHit(x, y, out index))
             {
                 grid = candidate;
@@ -727,7 +750,7 @@ public sealed partial class GumInterface
         }
 
         _activeGrid = grid;
-        foreach (ItemGrid other in _grids)
+        foreach (var other in _grids)
         {
             if (!ReferenceEquals(other, grid))
             {
@@ -738,7 +761,7 @@ public sealed partial class GumInterface
 
     private static bool SplitHeld()
     {
-        IInputReceiverKeyboard? keyboard = FormsUtilities.Keyboard;
+        var keyboard = FormsUtilities.Keyboard;
         return keyboard is not null && (keyboard.IsShiftDown || keyboard.IsCtrlDown);
     }
 
@@ -746,12 +769,14 @@ public sealed partial class GumInterface
     {
         child.XOrigin = x;
         child.YOrigin = y;
-        child.XUnits = x == HorizontalAlignment.Center
-            ? Gum.Converters.GeneralUnitType.PixelsFromMiddle
-            : Gum.Converters.GeneralUnitType.PixelsFromLarge;
-        child.YUnits = y == VerticalAlignment.Center
-            ? Gum.Converters.GeneralUnitType.PixelsFromMiddle
-            : Gum.Converters.GeneralUnitType.PixelsFromLarge;
+        child.XUnits =
+            x == HorizontalAlignment.Center
+                ? Gum.Converters.GeneralUnitType.PixelsFromMiddle
+                : Gum.Converters.GeneralUnitType.PixelsFromLarge;
+        child.YUnits =
+            y == VerticalAlignment.Center
+                ? Gum.Converters.GeneralUnitType.PixelsFromMiddle
+                : Gum.Converters.GeneralUnitType.PixelsFromLarge;
     }
 
     /// <summary>The text box of one instance name.</summary>
@@ -776,13 +801,13 @@ public sealed partial class GumInterface
     /// <returns>The widget, or <see langword="null"/> when it is not on screen.</returns>
     public GraphicalUiElement? Find(string name, int? index = null)
     {
-        GraphicalUiElement? element = _root?.GetGraphicalUiElementByName(name);
+        var element = _root?.GetGraphicalUiElementByName(name);
         if (element is not null && index is { } row)
         {
             element = row >= 0 && row < element.Children.Count ? element.Children[row] : null;
         }
 
-        for (var at = element; at is not null; at = at.Parent as GraphicalUiElement)
+        for (var at = element; at is not null; at = at.Parent)
         {
             if (!at.Visible)
             {
@@ -800,22 +825,26 @@ public sealed partial class GumInterface
     /// <param name="name">The instance name.</param>
     public string? TextOf(string name) =>
         name == "Tooltip"
-            ? _tooltip is { Visual.Visible: true } shown ? TextIn(shown.Visual) : null
-            : Find(name) is { } element ? TextIn(element) : null;
+            ? _tooltip is { Visual.Visible: true } shown
+                ? TextIn(shown.Visual)
+                : null
+            : Find(name) is { } element
+                ? TextIn(element)
+                : null;
 
     private static string TextIn(GraphicalUiElement element) =>
         element is TextRuntime runtime ? runtime.Text ?? string.Empty
-        : element is InteractiveGue { FormsControlAsObject: var control } && control switch
+        : element is InteractiveGue { FormsControlAsObject: var control }
+        && control switch
         {
             Label label => label.Text,
             TextBox box => box.Text,
             Button button => button.Text,
             _ => null,
-        } is { } text
+        }
+            is { } text
             ? text
-            : string.Join(
-                '\n',
-                (element.Children ?? []).OfType<GraphicalUiElement>().Where(c => c.Visible).Select(TextIn));
+        : string.Join('\n', (element.Children ?? []).OfType<GraphicalUiElement>().Where(c => c.Visible).Select(TextIn));
 
     private T Control<T>(string name)
         where T : FrameworkElement =>
@@ -840,12 +869,12 @@ public sealed partial class GumInterface
         {
             if (_bindings.TryGetPercent(value, out var percent))
             {
-                ProgressBar bar = Control<ProgressBar>(instance.Name);
+                var bar = Control<ProgressBar>(instance.Name);
                 _refresh.AddPercent(percent, next => bar.Value = next);
             }
             else if (_bindings.TryGetValue(value, out var text))
             {
-                GraphicalUiElement element = Element(instance.Name);
+                var element = Element(instance.Name);
                 if (element is InteractiveGue { FormsControlAsObject: Button button })
                 {
                     _refresh.AddText(text, next => button.Text = next);
@@ -856,7 +885,7 @@ public sealed partial class GumInterface
                 }
                 else
                 {
-                    Label label = Control<Label>(instance.Name);
+                    var label = Control<Label>(instance.Name);
                     _refresh.AddText(text, next => label.Text = next);
                 }
             }
@@ -874,7 +903,7 @@ public sealed partial class GumInterface
 
         if (Read("VisibleName") is { } flag && _bindings.TryGetFlag(flag, out var visible))
         {
-            GraphicalUiElement element = Element(instance.Name);
+            var element = Element(instance.Name);
             _refresh.AddVisible(visible, next => element.Visible = next);
         }
 
@@ -890,26 +919,29 @@ public sealed partial class GumInterface
 
     private void BindList(ScreenSave screen, InstanceSave instance, GraphicalUiElement container, string list)
     {
-        ItemGridStyle style = ReadGridStyle(screen, instance);
-        ComponentSave gridTemplate = _project.Components.FirstOrDefault(candidate => candidate.Name == style.CellComponent)
+        var style = ReadGridStyle(screen, instance);
+        var gridTemplate = _project.Components.FirstOrDefault(candidate => candidate.Name == style.CellComponent)
             ?? throw new InvalidDataException(
-                $"Screen '{ScreenName}' list '{list}' needs the component '{style.CellComponent}'.");
-        ComponentSave buttonTemplate = _project.Components.FirstOrDefault(candidate => candidate.Name == ButtonComponent)
+                $"Screen '{ScreenName}' list '{list}' needs the component '{style.CellComponent}'."
+            );
+        var buttonTemplate = _project.Components.FirstOrDefault(candidate => candidate.Name == ButtonComponent)
             ?? throw new InvalidDataException($"The interface needs the component '{ButtonComponent}' for lists.");
 
         var buttons = new List<(Button Button, Action[] Click, SpriteRuntime[] Face)>();
-        _bindings.GridDrops.TryGetValue(list, out Action<ItemGridDrop>? drop);
-        _bindings.GridWaiting.TryGetValue(list, out Func<bool>? waiting);
+        _bindings.GridDrops.TryGetValue(list, out var drop);
+        _bindings.GridWaiting.TryGetValue(list, out var waiting);
         // The grid places its cells absolutely. A plain button list stacks its rows, downwards unless
         // the screen file asked for another stack.
-        ChildrenLayout listLayout = container.ChildrenLayout == ChildrenLayout.Regular
-            ? ChildrenLayout.TopToBottomStack
-            : container.ChildrenLayout;
-        bool listWraps = container.WrapsChildren;
+        var listLayout =
+            container.ChildrenLayout == ChildrenLayout.Regular
+                ? ChildrenLayout.TopToBottomStack
+                : container.ChildrenLayout;
+        var listWraps = container.WrapsChildren;
         if (container.StackSpacing == 0)
         {
             container.StackSpacing = 2;
         }
+
         var grid = new ItemGrid(
             container,
             list,
@@ -918,13 +950,14 @@ public sealed partial class GumInterface
             _icons,
             () => Clicked?.Invoke(),
             drop,
-            waiting);
+            waiting
+        );
         _grids.Add(grid);
 
         var bars = new List<(GraphicalUiElement Visual, ProgressBar Bar, Label Text)>();
         _refresh.Add(() =>
         {
-            IReadOnlyList<ListEntry> entries = _bindings.Lists[list]();
+            var entries = _bindings.Lists[list]();
             if (bars.Count > 0 || entries.Any(entry => entry.Bar is not null))
             {
                 ShowBars(container, bars, entries);
@@ -943,14 +976,15 @@ public sealed partial class GumInterface
             }
 
             grid.Show([]);
-            ButtonListLayout layout = ComputeButtonListLayout(
+            var layout = ComputeButtonListLayout(
                 container.AbsoluteWidth,
                 container.AbsoluteHeight,
                 container.StackSpacing,
                 entries.Count,
                 listLayout,
                 listWraps,
-                entries.Any(entry => entry.Portrait is not null) ? PortraitRowHeight : PreferredRowHeight);
+                entries.Any(entry => entry.Portrait is not null) ? PortraitRowHeight : PreferredRowHeight
+            );
             if (container.ChildrenLayout != layout.Layout)
             {
                 container.ChildrenLayout = layout.Layout;
@@ -963,10 +997,10 @@ public sealed partial class GumInterface
 
             while (buttons.Count < entries.Count)
             {
-                GraphicalUiElement visual = buttonTemplate.ToGraphicalUiElement();
+                var visual = buttonTemplate.ToGraphicalUiElement();
                 var button = (Button)((InteractiveGue)visual).FormsControlAsObject!;
-                visual.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
-                visual.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+                visual.WidthUnits = DimensionUnitType.Absolute;
+                visual.HeightUnits = DimensionUnitType.Absolute;
                 var click = new Action[1];
                 button.Click += (_, _) =>
                 {
@@ -982,7 +1016,7 @@ public sealed partial class GumInterface
             for (var index = 0; index < buttons.Count; index++)
             {
                 var (button, click, face) = buttons[index];
-                bool visible = index < layout.VisibleCount;
+                var visible = index < layout.VisibleCount;
                 button.IsVisible = visible;
                 if (visible)
                 {
@@ -1007,7 +1041,7 @@ public sealed partial class GumInterface
 
     private void ShowFace(Button button, SpriteRuntime[] face, Portrait? portrait, float rowHeight)
     {
-        Texture2D? picture = portrait is null ? null : Picture(portrait);
+        var picture = portrait is null ? null : Picture(portrait);
         if (face[0] is not { } sprite)
         {
             if (picture is null)
@@ -1039,23 +1073,27 @@ public sealed partial class GumInterface
     private void ShowBars(
         GraphicalUiElement container,
         List<(GraphicalUiElement Visual, ProgressBar Bar, Label Text)> bars,
-        IReadOnlyList<ListEntry> entries)
+        IReadOnlyList<ListEntry> entries
+    )
     {
         while (bars.Count < entries.Count)
         {
-            GraphicalUiElement visual = Template("Controls/ProgressBar");
-            GraphicalUiElement text = Template("Controls/Label");
-            visual.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+            var visual = Template("Controls/ProgressBar");
+            var text = Template("Controls/Label");
+            visual.WidthUnits = DimensionUnitType.Absolute;
             visual.Height = 20;
-            visual.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+            visual.HeightUnits = DimensionUnitType.Absolute;
             text.X = 8;
             text.Y = 1;
             visual.Children.Add(text);
             container.Children.Add(visual);
-            bars.Add((
-                visual,
-                (ProgressBar)((InteractiveGue)visual).FormsControlAsObject!,
-                (Label)((InteractiveGue)text).FormsControlAsObject!));
+            bars.Add(
+                (
+                    visual,
+                    (ProgressBar)((InteractiveGue)visual).FormsControlAsObject!,
+                    (Label)((InteractiveGue)text).FormsControlAsObject!
+                )
+            );
         }
 
         for (var index = 0; index < bars.Count; index++)
@@ -1063,14 +1101,15 @@ public sealed partial class GumInterface
             var (visual, bar, text) = bars[index];
             visual.Visible = index < entries.Count;
             // One bar fills the list; a list that wraps pairs more of them so a game with several stays compact.
-            visual.Width = entries.Count > 1 && container.WrapsChildren
-                ? (container.AbsoluteWidth - container.StackSpacing) / 2
-                : container.AbsoluteWidth;
+            visual.Width =
+                entries.Count > 1 && container.WrapsChildren
+                    ? (container.AbsoluteWidth - container.StackSpacing) / 2
+                    : container.AbsoluteWidth;
             if (index < entries.Count && entries[index].Bar is { } fill)
             {
                 text.Text = entries[index].Text;
                 bar.Value = fill.Percent;
-                GraphicalUiElement? indicator = visual.GetGraphicalUiElementByName("IndicatorInstance");
+                var indicator = visual.GetGraphicalUiElementByName("IndicatorInstance");
                 indicator?.SetProperty("Red", (int)fill.Color.R);
                 indicator?.SetProperty("Green", (int)fill.Color.G);
                 indicator?.SetProperty("Blue", (int)fill.Color.B);
@@ -1117,7 +1156,7 @@ public sealed partial class GumInterface
             int value => value,
             float value => (int)MathF.Round(value),
             double value => (int)Math.Round(value),
-            string value when int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) =>
+            string value when int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) =>
                 parsed,
             _ => null,
         };
@@ -1138,31 +1177,32 @@ public sealed partial class GumInterface
         int count,
         ChildrenLayout defaultLayout = ChildrenLayout.TopToBottomStack,
         bool defaultWraps = false,
-        float preferredHeight = PreferredRowHeight)
+        float preferredHeight = PreferredRowHeight
+    )
     {
         const float MinimumHeight = 20f;
-        float gap = Math.Max(0f, spacing);
-        float width = Math.Max(0f, containerWidth);
+        var gap = Math.Max(0f, spacing);
+        var width = Math.Max(0f, containerWidth);
 
         if (count <= 0 || containerHeight <= 0f || defaultLayout != ChildrenLayout.TopToBottomStack)
         {
             return new ButtonListLayout(width, preferredHeight, 1, count, defaultLayout, defaultWraps);
         }
 
-        float totalAtPreferred = (count * preferredHeight) + ((count - 1) * gap);
+        var totalAtPreferred = (count * preferredHeight) + ((count - 1) * gap);
         if (totalAtPreferred <= containerHeight)
         {
             return new ButtonListLayout(width, preferredHeight, 1, count, defaultLayout, defaultWraps);
         }
 
-        float totalAtMinimum = (count * MinimumHeight) + ((count - 1) * gap);
+        var totalAtMinimum = (count * MinimumHeight) + ((count - 1) * gap);
         if (totalAtMinimum <= containerHeight)
         {
-            float fitted = MathF.Floor((containerHeight - ((count - 1) * gap)) / count);
+            var fitted = MathF.Floor((containerHeight - ((count - 1) * gap)) / count);
             return new ButtonListLayout(width, Math.Max(MinimumHeight, fitted), 1, count, defaultLayout, defaultWraps);
         }
 
-        int rowsThatFit = Math.Max(1, (int)MathF.Floor((containerHeight + gap) / (MinimumHeight + gap)));
+        var rowsThatFit = Math.Max(1, (int)MathF.Floor((containerHeight + gap) / (MinimumHeight + gap)));
         // A strip one row high, such as tabs, shares its width among all its rows.
         if (rowsThatFit == 1 && count > 1 && (width - ((count - 1) * gap)) / count >= 56f)
         {
@@ -1172,20 +1212,29 @@ public sealed partial class GumInterface
                 count,
                 count,
                 ChildrenLayout.LeftToRightStack,
-                Wraps: false);
+                Wraps: false
+            );
         }
 
         if (width >= 200f)
         {
-            int columns = 2;
-            int rowsNeeded = Math.Min(rowsThatFit, (count + columns - 1) / columns);
-            float rowWidth = MathF.Floor((width - gap) / columns);
-            float rowHeight = Math.Clamp(
+            var columns = 2;
+            var rowsNeeded = Math.Min(rowsThatFit, (count + columns - 1) / columns);
+            var rowWidth = MathF.Floor((width - gap) / columns);
+            var rowHeight = Math.Clamp(
                 MathF.Floor((containerHeight - ((rowsNeeded - 1) * gap)) / rowsNeeded),
                 MinimumHeight,
-                preferredHeight);
-            int visible = Math.Min(count, columns * rowsThatFit);
-            return new ButtonListLayout(rowWidth, rowHeight, columns, visible, ChildrenLayout.LeftToRightStack, Wraps: true);
+                preferredHeight
+            );
+            var visible = Math.Min(count, columns * rowsThatFit);
+            return new ButtonListLayout(
+                rowWidth,
+                rowHeight,
+                columns,
+                visible,
+                ChildrenLayout.LeftToRightStack,
+                Wraps: true
+            );
         }
 
         return new ButtonListLayout(width, MinimumHeight, 1, Math.Min(count, rowsThatFit), defaultLayout, defaultWraps);
@@ -1220,8 +1269,8 @@ public sealed partial class GumInterface
 
         public void MoveTo(float x, float y)
         {
-            float dx = x - _startX;
-            float dy = y - _startY;
+            var dx = x - _startX;
+            var dy = y - _startY;
             if (!Moved && MathF.Abs(dx) < DragThreshold && MathF.Abs(dy) < DragThreshold)
             {
                 return;

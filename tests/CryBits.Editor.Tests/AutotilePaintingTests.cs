@@ -1,28 +1,26 @@
-using CryBits.Content.Pipeline.Session;
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Rules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Maps;
-using CryBits.Editor.Services;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Map;
-using System.Collections.Immutable;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
 /// <summary>Painting autotiles resolves neighbour masks and re-evaluates the painted cell's neighbours.</summary>
 public sealed class AutotilePaintingTests
 {
-    private static readonly ContentId<TilesetDefinition> WaterTilesetId =
-        new(Guid.Parse("55555555-0000-0000-0000-0000000000a1"));
+    private static readonly ContentId<TilesetDefinition> WaterTilesetId = new(
+        Guid.Parse("55555555-0000-0000-0000-0000000000a1")
+    );
 
     private static readonly LocalizationKey TilesetNameKey = new("tileset.water.name");
 
@@ -34,7 +32,7 @@ public sealed class AutotilePaintingTests
 
         Assert.True(module.Tiles.Paint(new TilePosition(2, 2), continueStroke: false));
 
-        MapTile tile = Ground(session, new TilePosition(2, 2));
+        var tile = Ground(session, new TilePosition(2, 2));
         Assert.Equal(TileFlags.Autotile, tile.Flags);
         Assert.Equal((0, 0), (tile.SourceX, tile.SourceY));
     }
@@ -50,10 +48,10 @@ public sealed class AutotilePaintingTests
         Assert.True(module.Tiles.Paint(new TilePosition(2, 3), continueStroke: false));
         Assert.True(module.Tiles.Paint(new TilePosition(3, 3), continueStroke: false));
 
-        AssertTile(session, 2, 2, 64, 32);   // east + south -> slot 6
-        AssertTile(session, 3, 2, 0, 96);    // west + south -> slot 12
-        AssertTile(session, 2, 3, 96, 0);    // north + east -> slot 3
-        AssertTile(session, 3, 3, 32, 64);   // north + west -> slot 9
+        AssertTile(session, 2, 2, 64, 32); // east + south -> slot 6
+        AssertTile(session, 3, 2, 0, 96); // west + south -> slot 12
+        AssertTile(session, 2, 3, 96, 0); // north + east -> slot 3
+        AssertTile(session, 3, 3, 32, 64); // north + west -> slot 9
     }
 
     [Fact]
@@ -158,7 +156,7 @@ public sealed class AutotilePaintingTests
         module.Brush.SelectedIndex = plainIndex;
         Assert.True(module.Tiles.Paint(new TilePosition(3, 2), continueStroke: false));
 
-        MapTile plain = Ground(session, new TilePosition(3, 2));
+        var plain = Ground(session, new TilePosition(3, 2));
         Assert.Equal(TileFlags.None, plain.Flags);
         AssertTile(session, 2, 2, 0, 32); // south only -> slot 4
         AssertTile(session, 3, 3, 0, 64); // west only -> slot 8
@@ -190,7 +188,7 @@ public sealed class AutotilePaintingTests
 
         AssertTile(session, 2, 2, 0, 32); // south only -> slot 4
         AssertTile(session, 3, 3, 0, 64); // west only -> slot 8
-        MapTile grass = Ground(session, new TilePosition(3, 2));
+        var grass = Ground(session, new TilePosition(3, 2));
         Assert.Equal(TileFlags.Autotile, grass.Flags);
         Assert.Equal((0, 128), (grass.SourceX, grass.SourceY)); // grass slot 0, tile index 16
     }
@@ -219,10 +217,10 @@ public sealed class AutotilePaintingTests
         Assert.True(module.Tiles.Paint(new TilePosition(3, 2), continueStroke: false));
         Assert.True(module.Tiles.Paint(new TilePosition(2, 3), continueStroke: false));
 
-        AssertTile(session, 2, 2, 64, 32);   // slot 10, mask 28
-        AssertTile(session, 3, 2, 64, 96);   // slot 26, mask 112
-        AssertTile(session, 2, 3, 128, 0);   // slot 4, mask 7
-        AssertTile(session, 3, 3, 64, 128);  // slot 34, mask 193
+        AssertTile(session, 2, 2, 64, 32); // slot 10, mask 28
+        AssertTile(session, 3, 2, 64, 96); // slot 26, mask 112
+        AssertTile(session, 2, 3, 128, 0); // slot 4, mask 7
+        AssertTile(session, 3, 3, 64, 128); // slot 34, mask 193
     }
 
     [Fact]
@@ -254,17 +252,17 @@ public sealed class AutotilePaintingTests
             new TilePosition(2, 3),
             new TilePosition(3, 3),
         };
-        foreach (TilePosition tile in tiles)
+        foreach (var tile in tiles)
         {
             Assert.True(module.Tiles.Paint(tile, continueStroke: false));
         }
 
         Assert.True(session.TryGetDraftSnapshot(out var snapshot));
-        MapContent map = snapshot.Maps.Get(EditorTestData.MapId);
+        var map = snapshot.Maps.Get(EditorTestData.MapId);
         var gameBuilder = new MapSceneBuilder(Assets(), 32);
-        MapChunkDrawList chunk = gameBuilder.GetChunk(map, snapshot.Revision, MapTestData.FirstChunk);
-        var gameSprites = chunk.Ground.Items
-            .OfType<DrawSprite>()
+        var chunk = gameBuilder.GetChunk(map, snapshot.Revision, MapTestData.FirstChunk);
+        var gameSprites = chunk
+            .Ground.Items.OfType<DrawSprite>()
             .Where(static sprite => sprite.Source is not null)
             .Select(static sprite => (sprite.Destination, Source: sprite.Source!.Value))
             .OrderBy(static pair => pair.Destination.Y)
@@ -273,8 +271,8 @@ public sealed class AutotilePaintingTests
 
         var editorFrame = module.Canvas.BuildFrame(640, 480);
         Assert.NotNull(editorFrame);
-        var editorSprites = editorFrame!.DrawList.Items
-            .OfType<DrawSprite>()
+        var editorSprites = editorFrame!
+            .DrawList.Items.OfType<DrawSprite>()
             .Where(static sprite => sprite.Source is not null)
             .Select(static sprite => (sprite.Destination, Source: sprite.Source!.Value))
             .OrderBy(static pair => pair.Destination.Y)
@@ -283,22 +281,13 @@ public sealed class AutotilePaintingTests
 
         Assert.NotEmpty(gameSprites);
         Assert.Equal(gameSprites, editorSprites);
-        Assert.Contains(
-            gameSprites,
-            pair => pair.Source == new RectF(64, 32, 32, 32));
-        Assert.Contains(
-            gameSprites,
-            pair => pair.Source == new RectF(0, 96, 32, 32));
+        Assert.Contains(gameSprites, pair => pair.Source == new RectF(64, 32, 32, 32));
+        Assert.Contains(gameSprites, pair => pair.Source == new RectF(0, 96, 32, 32));
     }
 
-    private static void AssertTile(
-        ProjectSession session,
-        int x,
-        int y,
-        int sourceX,
-        int sourceY)
+    private static void AssertTile(ProjectSession session, int x, int y, int sourceX, int sourceY)
     {
-        MapTile tile = Ground(session, new TilePosition(x, y));
+        var tile = Ground(session, new TilePosition(x, y));
         Assert.Equal(TileFlags.Autotile, tile.Flags);
         Assert.Equal((sourceX, sourceY), (tile.SourceX, tile.SourceY));
     }
@@ -306,8 +295,8 @@ public sealed class AutotilePaintingTests
     private static MapTile Ground(ProjectSession session, TilePosition position)
     {
         Assert.True(session.TryGetDraftSnapshot(out var snapshot));
-        MapContent map = snapshot.Maps.Get(EditorTestData.MapId);
-        if (!map.TryGetChunk(TileGeometry.ChunkOf(position), out MapChunk? chunk) || chunk.Ground.IsEmpty)
+        var map = snapshot.Maps.Get(EditorTestData.MapId);
+        if (!map.TryGetChunk(TileGeometry.ChunkOf(position), out var chunk) || chunk.Ground.IsEmpty)
         {
             return default;
         }
@@ -338,30 +327,23 @@ public sealed class AutotilePaintingTests
         out FakeContentStore gateway,
         AutotileLayout layout,
         int tileCount,
-        bool includeSecondAutotile = false)
+        bool includeSecondAutotile = false
+    )
     {
         gateway = new FakeContentStore();
         return new ProjectSession(Base(layout, tileCount, includeSecondAutotile), gateway);
     }
 
-    private static ContentSnapshot Base(
-        AutotileLayout layout,
-        int tileCount,
-        bool includeSecondAutotile = false)
+    private static ContentSnapshot Base(AutotileLayout layout, int tileCount, bool includeSecondAutotile = false)
     {
         var columns = layout == AutotileLayout.Blob47 ? 8 : 4;
         var totalTiles = includeSecondAutotile ? tileCount * 2 : tileCount;
         var tiles = ImmutableArray.CreateBuilder<TilesetTile>(totalTiles);
         for (var index = 0; index < totalTiles; index++)
         {
-            tiles.Add(new TilesetTile(
-                index,
-                index % columns * 32,
-                index / columns * 32,
-                32,
-                32,
-                false,
-                TileFlags.None));
+            tiles.Add(
+                new TilesetTile(index, index % columns * 32, index / columns * 32, 32, 32, false, TileFlags.None)
+            );
         }
 
         var autotiles = new List<AutotileDefinition>
@@ -375,12 +357,14 @@ public sealed class AutotilePaintingTests
         };
         if (includeSecondAutotile)
         {
-            autotiles.Add(new AutotileDefinition
-            {
-                Name = "grass",
-                Layout = AutotileLayout.Sixteen,
-                Tiles = [.. Enumerable.Range(tileCount, tileCount)],
-            });
+            autotiles.Add(
+                new AutotileDefinition
+                {
+                    Name = "grass",
+                    Layout = AutotileLayout.Sixteen,
+                    Tiles = [.. Enumerable.Range(tileCount, tileCount)],
+                }
+            );
         }
 
         var tileset = new TilesetDefinition
@@ -408,30 +392,34 @@ public sealed class AutotilePaintingTests
             DefinitionCatalog<ItemDefinition>.Empty,
             DefinitionCatalog<NpcDefinition>.Empty,
             DefinitionCatalog<ShopDefinition>.Empty,
-            new DefinitionCatalog<TilesetDefinition>([tileset]));
+            new DefinitionCatalog<TilesetDefinition>([tileset])
+        );
         var localization = new LocalizationSet(
             ImmutableDictionary<string, LocalizationCatalog>.Empty.Add(
                 "en",
                 new LocalizationCatalog(
                     "en",
-                    ImmutableDictionary<LocalizationKey, string>.Empty
-                        .Add(EditorTestData.MapNameKey, "Test Map")
-                        .Add(TilesetNameKey, "Water"))),
-            "en");
+                    ImmutableDictionary<LocalizationKey, string>
+                        .Empty.Add(EditorTestData.MapNameKey, "Test Map")
+                        .Add(TilesetNameKey, "Water")
+                )
+            ),
+            "en"
+        );
 
         return new ContentSnapshot(
             EditorTestData.BaseRevision,
             ContentSchemaVersion.Current,
             definitions,
-            new MapCatalog([new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty)]),
+            new MapCatalog([new MapContent(definition, [])]),
             Assets(),
             GameRules.Default,
-            localization);
+            localization
+        );
     }
 
     private static AssetCatalog Assets() =>
-        new(
-        [
+        new([
             new AssetDescriptor(
                 EditorTestData.TextureId,
                 AssetKind.Texture,
@@ -440,6 +428,7 @@ public sealed class AutotilePaintingTests
                 256,
                 0,
                 0,
-                0),
+                0
+            ),
         ]);
 }

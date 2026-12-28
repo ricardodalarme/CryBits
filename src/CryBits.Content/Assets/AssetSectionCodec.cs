@@ -1,8 +1,7 @@
-using CryBits.Content.Assets;
+using System.Collections.Immutable;
 using CryBits.Content.Serialization;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Assets;
 
@@ -91,7 +90,8 @@ public static class AssetSectionCodec
                 if (asset.Blob.IsDefaultOrEmpty)
                 {
                     throw new InvalidOperationException(
-                        FormattableString.Invariant($"The audio asset '{asset.Id.Value:D}' has no payload."));
+                        FormattableString.Invariant($"The audio asset '{asset.Id.Value:D}' has no payload.")
+                    );
                 }
 
                 audioOffsets[i] = audioLength;
@@ -101,7 +101,8 @@ public static class AssetSectionCodec
             else if (!asset.Blob.IsDefaultOrEmpty)
             {
                 throw new InvalidOperationException(
-                    FormattableString.Invariant($"The non-audio asset '{asset.Id.Value:D}' carries a payload."));
+                    FormattableString.Invariant($"The non-audio asset '{asset.Id.Value:D}' carries a payload.")
+                );
             }
         }
 
@@ -139,7 +140,8 @@ public static class AssetSectionCodec
         {
             var asset = assets[i];
             var descriptor = asset.Descriptor;
-            var flags = (asset.Rect is not null ? AssetFlagsHasRect : 0)
+            var flags =
+                (asset.Rect is not null ? AssetFlagsHasRect : 0)
                 | (asset.Audio is not null ? AssetFlagsHasAudio : 0)
                 | (descriptor.SpriteSheet is not null ? AssetFlagsHasSheet : 0);
 
@@ -310,10 +312,7 @@ public static class AssetSectionCodec
     /// <param name="section">The decoded section when successful.</param>
     /// <param name="error">The failure description when unsuccessful.</param>
     /// <returns><see langword="true"/> when the payload decoded.</returns>
-    public static bool TryRead(
-        ReadOnlySpan<byte> payload,
-        out AssetSection section,
-        out string? error)
+    public static bool TryRead(ReadOnlySpan<byte> payload, out AssetSection section, out string? error)
     {
         try
         {
@@ -346,7 +345,8 @@ public static class AssetSectionCodec
         if (version != CurrentVersion)
         {
             throw new InvalidDataException(
-                FormattableString.Invariant($"The assets section version {version} is not supported."));
+                FormattableString.Invariant($"The assets section version {version} is not supported.")
+            );
         }
 
         _ = reader.ReadUInt16();
@@ -378,20 +378,22 @@ public static class AssetSectionCodec
                     reader.ReadInt32(),
                     reader.ReadInt32(),
                     reader.ReadInt32(),
-                    reader.ReadByte() != 0);
+                    reader.ReadByte() != 0
+                );
             }
 
             if (!Enum.IsDefined(kind))
             {
                 throw new InvalidDataException(
-                    FormattableString.Invariant($"The asset kind value {(ushort)kind} is not defined."));
+                    FormattableString.Invariant($"The asset kind value {(ushort)kind} is not defined.")
+                );
             }
 
             if ((flags & AssetFlagsHasSheet) != 0 && kind != AssetKind.SpriteSheet)
             {
                 throw new InvalidDataException(
-                    FormattableString.Invariant(
-                        $"The asset kind '{kind}' cannot carry a sprite sheet definition."));
+                    FormattableString.Invariant($"The asset kind '{kind}' cannot carry a sprite sheet definition.")
+                );
             }
 
             SpriteSheetDefinition? sheet = null;
@@ -402,7 +404,8 @@ public static class AssetSectionCodec
                 if (!Enum.IsDefined(directions))
                 {
                     throw new InvalidDataException(
-                        FormattableString.Invariant($"The sprite sheet direction count '{directions}' is not defined."));
+                        FormattableString.Invariant($"The sprite sheet direction count '{directions}' is not defined.")
+                    );
                 }
 
                 var animationCount = reader.ReadUInt16();
@@ -430,7 +433,10 @@ public static class AssetSectionCodec
                     for (var mark = 0; mark < marks.Length; mark++)
                     {
                         marks[mark] = new AnimationMark(
-                            reader.ReadInt32(), (AnimationMarkKind)reader.ReadByte(), reader.ReadGuid());
+                            reader.ReadInt32(),
+                            (AnimationMarkKind)reader.ReadByte(),
+                            reader.ReadGuid()
+                        );
                     }
 
                     animations.Add(new SpriteSheetAnimation(name, [.. indices], loop, frameTicks, next, [.. marks]));
@@ -440,8 +446,13 @@ public static class AssetSectionCodec
                 for (var anchor = 0; anchor < anchors.Length; anchor++)
                 {
                     anchors[anchor] = new SheetAnchor(
-                        reader.ReadInt32(), reader.ReadInt32(), reader.ReadBool(), (AnchorPoint)reader.ReadByte(),
-                        reader.ReadInt32(), reader.ReadInt32());
+                        reader.ReadInt32(),
+                        reader.ReadInt32(),
+                        reader.ReadBool(),
+                        (AnchorPoint)reader.ReadByte(),
+                        reader.ReadInt32(),
+                        reader.ReadInt32()
+                    );
                 }
 
                 sheet = new SpriteSheetDefinition(directions, animations.ToImmutable(), [.. anchors]);
@@ -459,7 +470,8 @@ public static class AssetSectionCodec
                     checked((int)reader.ReadUInt32()),
                     reader.ReadUInt32(),
                     reader.ReadUInt32(),
-                    reader.ReadUInt32());
+                    reader.ReadUInt32()
+                );
                 audioOffset = checked((int)reader.ReadUInt32());
                 audioLength = checked((int)reader.ReadUInt32());
             }
@@ -481,7 +493,8 @@ public static class AssetSectionCodec
                 (flags & AssetFlagsHasRect) != 0 ? rect : null,
                 frames,
                 audio,
-                sheet)
+                sheet
+            )
             {
                 AudioBlobOffset = audioOffset,
                 AudioBlobLength = audioLength,
@@ -518,7 +531,8 @@ public static class AssetSectionCodec
                     reader.ReadInt32(),
                     reader.ReadInt32(),
                     checked((int)reader.ReadUInt32()),
-                    checked((int)reader.ReadUInt32()));
+                    checked((int)reader.ReadUInt32())
+                );
             }
 
             for (var size = 0; size < sizes.Length; size++)
@@ -537,7 +551,8 @@ public static class AssetSectionCodec
                         reader.ReadInt32(),
                         reader.ReadInt32(),
                         reader.ReadInt32(),
-                        reader.ReadInt32());
+                        reader.ReadInt32()
+                    );
                 }
 
                 var kerning = new FontKerning[record.KerningCount];
@@ -546,10 +561,15 @@ public static class AssetSectionCodec
                     kerning[pair] = new FontKerning(
                         checked((int)reader.ReadUInt32()),
                         checked((int)reader.ReadUInt32()),
-                        reader.ReadInt32());
+                        reader.ReadInt32()
+                    );
                 }
 
-                sizes[size] = record with { Glyphs = ImmutableArray.Create(glyphs), Kerning = ImmutableArray.Create(kerning) };
+                sizes[size] = record with
+                {
+                    Glyphs = ImmutableArray.Create(glyphs),
+                    Kerning = ImmutableArray.Create(kerning),
+                };
             }
 
             fonts[i] = new FontRecord(id, family, sizes);
@@ -577,7 +597,8 @@ public static class AssetSectionCodec
                 record.PivotY,
                 record.AtlasPage,
                 ImmutableArray.Create(record.Frames),
-                record.SpriteSheet);
+                record.SpriteSheet
+            );
 
             ImmutableArray<byte> blob = [];
             if (record.Audio is not null)
@@ -607,7 +628,11 @@ public static class AssetSectionCodec
                 throw new InvalidDataException("The atlas pages are not sorted by ascending index.");
             }
 
-            if (page.DataOffset < 0 || page.DataLength < 0 || (long)page.DataOffset + page.DataLength > payloadRegion.Length)
+            if (
+                page.DataOffset < 0
+                || page.DataLength < 0
+                || (long)page.DataOffset + page.DataLength > payloadRegion.Length
+            )
             {
                 throw new InvalidDataException("An atlas page payload range is outside the assets section.");
             }
@@ -641,14 +666,17 @@ public static class AssetSectionCodec
             var sizes = ImmutableArray.CreateBuilder<FontSize>(font.Sizes.Length);
             foreach (var size in font.Sizes)
             {
-                sizes.Add(new FontSize(
-                    size.Size,
-                    size.UnitsPerEm,
-                    size.Ascent,
-                    size.Descent,
-                    size.LineHeight,
-                    size.Glyphs,
-                    size.Kerning));
+                sizes.Add(
+                    new FontSize(
+                        size.Size,
+                        size.UnitsPerEm,
+                        size.Ascent,
+                        size.Descent,
+                        size.LineHeight,
+                        size.Glyphs,
+                        size.Kerning
+                    )
+                );
             }
 
             decodedFonts.Add(new CompiledFont(font.Id, font.Family, sizes.ToImmutable()));
@@ -669,7 +697,8 @@ public static class AssetSectionCodec
         TextureRect? Rect,
         AnimationFrame[] Frames,
         AudioMetadata? Audio,
-        SpriteSheetDefinition? SpriteSheet)
+        SpriteSheetDefinition? SpriteSheet
+    )
     {
         internal int? AudioBlobOffset { get; init; }
 
@@ -683,7 +712,8 @@ public static class AssetSectionCodec
         int Height,
         ContentHash Hash,
         int DataOffset,
-        int DataLength);
+        int DataLength
+    );
 
     private readonly record struct FontSizeRecord(
         int Size,
@@ -692,7 +722,8 @@ public static class AssetSectionCodec
         int Descent,
         int LineHeight,
         int GlyphCount,
-        int KerningCount)
+        int KerningCount
+    )
     {
         internal ImmutableArray<FontGlyph> Glyphs { get; init; }
 

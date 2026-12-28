@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using CryBits.Core.Results;
-using CryBits.Persistence.EntityFrameworkCore.Repositories;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
 
@@ -30,15 +29,11 @@ public sealed class EfCharacterPersistenceGateway : ICharacterPersistenceGateway
     /// <param name="provider">The provider to use.</param>
     /// <param name="connectionString">The provider connection string.</param>
     /// <returns>A gateway that opens one store per operation.</returns>
-    public static EfCharacterPersistenceGateway For(
-        PersistenceProvider provider,
-        string connectionString) =>
+    public static EfCharacterPersistenceGateway For(PersistenceProvider provider, string connectionString) =>
         new(() => EfPersistenceStore.Create(provider, connectionString));
 
     /// <inheritdoc />
-    public async Task<Result<CharacterRecord>> LoadAsync(
-        Guid characterId,
-        CancellationToken cancellationToken)
+    public async Task<Result<CharacterRecord>> LoadAsync(Guid characterId, CancellationToken cancellationToken)
     {
         await using var store = _storeFactory();
         return await store.Characters.GetAsync(characterId, cancellationToken).ConfigureAwait(false);
@@ -48,21 +43,21 @@ public sealed class EfCharacterPersistenceGateway : ICharacterPersistenceGateway
     public async Task<Result<CharacterRecord>> SaveAsync(
         CharacterRecord record,
         long expectedVersion,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(record);
 
         await using var store = _storeFactory();
-        return await store.Characters
-            .UpdateAsync(record, expectedVersion, cancellationToken)
-            .ConfigureAwait(false);
+        return await store.Characters.UpdateAsync(record, expectedVersion, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<Result<ImmutableArray<CharacterRecord>>> SaveTogetherAsync(
         ImmutableArray<CharacterRecord> records,
         ImmutableArray<OutboxMessage> changes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await using var store = _storeFactory();
 
@@ -77,8 +72,8 @@ public sealed class EfCharacterPersistenceGateway : ICharacterPersistenceGateway
         var stored = ImmutableArray.CreateBuilder<CharacterRecord>(records.Length);
         foreach (var record in records)
         {
-            var saved = await store.Characters
-                .UpdateAsync(record, record.Version, cancellationToken)
+            var saved = await store
+                .Characters.UpdateAsync(record, record.Version, cancellationToken)
                 .ConfigureAwait(false);
             if (saved.IsFailure)
             {
@@ -104,7 +99,9 @@ public sealed class EfCharacterPersistenceGateway : ICharacterPersistenceGateway
 
             if (appended.IsSuccess && !change.History.IsDefaultOrEmpty)
             {
-                var written = await store.History.AppendBatchAsync(change.History, cancellationToken).ConfigureAwait(false);
+                var written = await store
+                    .History.AppendBatchAsync(change.History, cancellationToken)
+                    .ConfigureAwait(false);
                 if (written.IsFailure)
                 {
                     return Result<ImmutableArray<CharacterRecord>>.Fail(written.Error);

@@ -1,5 +1,5 @@
-using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Networking.Messages;
 

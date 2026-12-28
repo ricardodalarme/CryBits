@@ -34,6 +34,5 @@ public sealed record ServerPersistenceOptions
         string.IsNullOrWhiteSpace(ConnectionString) ? fallback : ConnectionString;
 
     /// <inheritdoc />
-    public override string ToString() =>
-        $"provider={Provider}, connectionString=***";
+    public override string ToString() => $"provider={Provider}, connectionString=***";
 }

@@ -20,7 +20,8 @@ internal static class TrapRules
         ContentId<AreaDefinition> definition,
         EntityHandle owner,
         int limit,
-        List<EntityHandle>? skipped = null)
+        List<EntityHandle>? skipped = null
+    )
     {
         var count = 0;
         foreach (var area in world.Query<AreaState>())
@@ -62,7 +63,8 @@ internal static class TrapRules
         ContentId<AreaDefinition> definition,
         EntityHandle owner,
         int limit,
-        ReadOnlySpan<AreaSpawnRequest> pending)
+        ReadOnlySpan<AreaSpawnRequest> pending
+    )
     {
         var count = 0;
         foreach (var area in world.Query<AreaState>())

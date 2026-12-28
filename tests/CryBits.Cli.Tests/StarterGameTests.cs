@@ -1,10 +1,9 @@
 using CryBits.Cli.Services;
 using CryBits.Client.Screens.Shared;
-using CryBits.Contracts.Common;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Reading;
-using CryBits.Content.Pipeline;
-using CryBits.Content.Catalogs;
+using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 
 namespace CryBits.Cli.Tests;
@@ -22,14 +21,16 @@ public sealed class StarterGameTests
                 sample,
                 ContentBuildService.DefaultAssetRoot(sample),
                 output,
-                default);
+                default
+            );
 
             Assert.Empty(outcome.Diagnostics);
             Assert.True(outcome.Success);
             var bundle = Path.Combine(output, ContentBuildService.GameBundleFileName);
             var read = ContentBundleSnapshotReader.Read(
                 File.ReadAllBytes(bundle),
-                ContentSchemaIdentity.Compute(ContentSchemaVersion.Current));
+                ContentSchemaIdentity.Compute(ContentSchemaVersion.Current)
+            );
             var game = read.Snapshot!;
 
             Assert.Equal(4, game.Maps.Count);
@@ -46,7 +47,8 @@ public sealed class StarterGameTests
             Assert.NotNull(cave.Definition.Environment.StepSound);
             Assert.NotEqual(village.Definition.Environment.StepSound, cave.Definition.Environment.StepSound);
             var storm = game.Definitions.Weathers.Get(
-                new ContentId<WeatherDefinition>(Guid.Parse("5eaa0000-0000-4000-8000-000000000003")));
+                new ContentId<WeatherDefinition>(Guid.Parse("5eaa0000-0000-4000-8000-000000000003"))
+            );
             Assert.NotNull(storm.Sound);
             Assert.NotNull(storm.Thunder);
             Assert.Equal(4, game.Definitions.Classes.Items.Count);
@@ -54,16 +56,22 @@ public sealed class StarterGameTests
             Assert.Equal(9, game.Definitions.Spells.Items.Count);
             Assert.Equal(5, game.Definitions.Statuses.Items.Count);
             Assert.Contains(game.Definitions.Statuses.Items, status => status.Key == "detect_traps");
-            var snare = Assert.Single(game.Definitions.Areas.Items, area => area.Name.Value == "area.hunters_snare.name");
+            var snare = Assert.Single(game.Definitions.Areas.Items, area =>
+                area.Name.Value == "area.hunters_snare.name"
+            );
             Assert.True(snare.IsTrap);
             Assert.Equal(2, snare.MaxPerOwner);
             Assert.Equal("detect_traps", snare.DetectionStatusKey);
             Assert.Equal(2, game.Definitions.Summons.Items.Count);
-            var wolf = Assert.Single(game.Definitions.Summons.Items, summon => summon.Name.Value == "summon.spirit_wolf.name");
+            var wolf = Assert.Single(game.Definitions.Summons.Items, summon =>
+                summon.Name.Value == "summon.spirit_wolf.name"
+            );
             Assert.Equal(SummonOrder.Follow, wolf.Order);
             Assert.Equal(1, wolf.MaxPerOwner);
             Assert.Equal(900, wolf.DurationTicks);
-            var turret = Assert.Single(game.Definitions.Summons.Items, summon => summon.Name.Value == "summon.stone_turret.name");
+            var turret = Assert.Single(game.Definitions.Summons.Items, summon =>
+                summon.Name.Value == "summon.stone_turret.name"
+            );
             Assert.Equal(SummonOrder.Stay, turret.Order);
             var wolfSpell = Assert.Single(game.Definitions.Spells.Items, spell => spell.Key == "summon_wolf");
             var summonEffect = Assert.IsType<SummonEffect>(Assert.Single(wolfSpell.Effects));
@@ -74,14 +82,21 @@ public sealed class StarterGameTests
 
             // The sample potions are authored through the shared effect registry, not a special type.
             var healthPotion = game.Definitions.Items.Get(
-                new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d")));
+                new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"))
+            );
             var greaterPotion = game.Definitions.Items.Get(
-                new ContentId<ItemDefinition>(Guid.Parse("32e02faa-524d-5750-9661-d9718adeb94f")));
-            var shimmer = new PlayVisualEffect(new ContentId<VisualEffectDefinition>(Guid.Parse("e27f0000-0000-4000-8000-000000000001")));
+                new ContentId<ItemDefinition>(Guid.Parse("32e02faa-524d-5750-9661-d9718adeb94f"))
+            );
+            var shimmer = new PlayVisualEffect(
+                new ContentId<VisualEffectDefinition>(Guid.Parse("e27f0000-0000-4000-8000-000000000001"))
+            );
             Assert.Equal([new HealEffect(40), shimmer], healthPotion.Effects);
             Assert.Equal([new HealEffect(120), shimmer], greaterPotion.Effects);
             var effect = game.Definitions.VisualEffects.Get(shimmer.Visual);
-            Assert.Equal([VisualEffectAnchor.Feet, VisualEffectAnchor.Center], effect.Particles.Select(static group => group.Anchor));
+            Assert.Equal(
+                [VisualEffectAnchor.Feet, VisualEffectAnchor.Center],
+                effect.Particles.Select(static group => group.Anchor)
+            );
             Assert.Equal(-10, effect.Particles[0].Gravity);
             Assert.NotNull(effect.Sound);
             Assert.Equal(["en", "pt-BR"], game.Localization.SortedLocales);
@@ -89,23 +104,28 @@ public sealed class StarterGameTests
             // The sample defines Luck and Stamina, two ring slots, fire damage and a fire-weak slime.
             Assert.Contains(game.Definitions.Stats.Items, stat => stat.Key == "luck");
             Assert.Contains(game.Definitions.Stats.Items, stat => stat.Key == "stamina");
-            Assert.Contains(game.Definitions.Stats.Items, stat => stat.Key == "max_stamina" && stat.Formula is not null);
+            Assert.Contains(game.Definitions.Stats.Items, stat =>
+                stat.Key == "max_stamina" && stat.Formula is not null
+            );
             var ringSlot = Assert.Single(game.Definitions.EquipmentSlots.Items, slot => slot.Key == "ring");
             Assert.Equal(2, ringSlot.Copies);
             var fire = Assert.Single(game.Definitions.DamageTypes.Items, damage => damage.Key == "fire");
             var slime = game.Definitions.Npcs.Get(
-                new ContentId<NpcDefinition>(Guid.Parse("c4a2aed2-42c6-56f3-be6f-ed2cc8f98770")));
+                new ContentId<NpcDefinition>(Guid.Parse("c4a2aed2-42c6-56f3-be6f-ed2cc8f98770"))
+            );
             var resistance = Assert.Single(slime.Resistances);
             Assert.Equal(fire.Id, resistance.Type);
             Assert.Equal(-1000, resistance.PerMille);
             var staff = game.Definitions.Items.Get(
-                new ContentId<ItemDefinition>(Guid.Parse("8952676e-bfd0-52b4-b492-ee14bbba8823")));
+                new ContentId<ItemDefinition>(Guid.Parse("8952676e-bfd0-52b4-b492-ee14bbba8823"))
+            );
             Assert.Equal(fire.Id, staff.DamageType);
-            Assert.All(
-                game.Localization.SortedLocales,
-                locale => Assert.Equal(
+            Assert.All(game.Localization.SortedLocales, locale =>
+                Assert.Equal(
                     game.Localization.Locales["en"].EntriesSortedByKey.Length,
-                    game.Localization.Locales[locale].EntriesSortedByKey.Length));
+                    game.Localization.Locales[locale].EntriesSortedByKey.Length
+                )
+            );
         }
         finally
         {
@@ -119,8 +139,11 @@ public sealed class StarterGameTests
     {
         var sample = SampleRoot();
         var locales = new[] { "en", "pt-BR" }
-            .Select(locale => System.Text.Json.JsonDocument.Parse(
-                File.ReadAllText(Path.Combine(sample, "localization", locale + ".json"))))
+            .Select(locale =>
+                System.Text.Json.JsonDocument.Parse(
+                    File.ReadAllText(Path.Combine(sample, "localization", locale + ".json"))
+                )
+            )
             .ToArray();
         try
         {
@@ -131,14 +154,15 @@ public sealed class StarterGameTests
                     continue;
                 }
 
-                var key = Refusals.Key(reason)!;
+                var key = Refusals.Key(reason);
                 Assert.False(string.IsNullOrWhiteSpace(key));
                 foreach (var locale in locales)
                 {
                     Assert.True(
                         locale.RootElement.GetProperty("entries").TryGetProperty(key, out var text)
                             && !string.IsNullOrWhiteSpace(text.GetString()),
-                        $"Missing sample localization key '{key}' for {reason}.");
+                        $"Missing sample localization key '{key}' for {reason}."
+                    );
                 }
             }
         }
@@ -158,10 +182,17 @@ public sealed class StarterGameTests
         var recorded = File.ReadAllText(Path.Combine(sample, "ASSETS.md"));
 
         Assert.All(
-            Directory.EnumerateFiles(Path.Combine(sample, "assets"), "*", SearchOption.AllDirectories)
+            Directory
+                .EnumerateFiles(Path.Combine(sample, "assets"), "*", SearchOption.AllDirectories)
                 .Concat(Directory.EnumerateFiles(Path.Combine(sample, "audio")))
                 .Where(static file => !Path.GetFileName(file).StartsWith('.')),
-            file => Assert.Contains(Path.GetRelativePath(sample, file).Replace('\\', '/'), recorded, StringComparison.Ordinal));
+            file =>
+                Assert.Contains(
+                    Path.GetRelativePath(sample, file).Replace('\\', '/'),
+                    recorded,
+                    StringComparison.Ordinal
+                )
+        );
     }
 
     private static string SampleRoot()

@@ -19,7 +19,8 @@ public static class MapLabels
         float y,
         float width,
         float height,
-        float pictureHeight)
+        float pictureHeight
+    )
     {
         ArgumentNullException.ThrowIfNull(taken);
         var lowest = Math.Max(0, pictureHeight - height);
@@ -45,7 +46,8 @@ public static class MapLabels
         float x,
         float y,
         float width,
-        float height)
+        float height
+    )
     {
         foreach (var other in taken)
         {

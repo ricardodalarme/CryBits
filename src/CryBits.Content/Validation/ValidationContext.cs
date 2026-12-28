@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -6,7 +7,6 @@ using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
-using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Content.Validation;
 
@@ -88,33 +88,25 @@ internal sealed class ValidationContext
     /// <summary>Resolves a class definition, treating the empty identity as absent.</summary>
     /// <param name="id">The class identity to resolve.</param>
     /// <param name="definition">The matching definition when found.</param>
-    internal bool TryGetClass(
-        ContentId<ClassDefinition> id,
-        [NotNullWhen(true)] out ClassDefinition? definition) =>
+    internal bool TryGetClass(ContentId<ClassDefinition> id, [NotNullWhen(true)] out ClassDefinition? definition) =>
         TryGet(Definitions.Classes, id, out definition);
 
     /// <summary>Resolves an item definition, treating the empty identity as absent.</summary>
     /// <param name="id">The item identity to resolve.</param>
     /// <param name="definition">The matching definition when found.</param>
-    internal bool TryGetItem(
-        ContentId<ItemDefinition> id,
-        [NotNullWhen(true)] out ItemDefinition? definition) =>
+    internal bool TryGetItem(ContentId<ItemDefinition> id, [NotNullWhen(true)] out ItemDefinition? definition) =>
         TryGet(Definitions.Items, id, out definition);
 
     /// <summary>Resolves an NPC definition, treating the empty identity as absent.</summary>
     /// <param name="id">The NPC identity to resolve.</param>
     /// <param name="definition">The matching definition when found.</param>
-    internal bool TryGetNpc(
-        ContentId<NpcDefinition> id,
-        [NotNullWhen(true)] out NpcDefinition? definition) =>
+    internal bool TryGetNpc(ContentId<NpcDefinition> id, [NotNullWhen(true)] out NpcDefinition? definition) =>
         TryGet(Definitions.Npcs, id, out definition);
 
     /// <summary>Resolves a shop definition, treating the empty identity as absent.</summary>
     /// <param name="id">The shop identity to resolve.</param>
     /// <param name="definition">The matching definition when found.</param>
-    internal bool TryGetShop(
-        ContentId<ShopDefinition> id,
-        [NotNullWhen(true)] out ShopDefinition? definition) =>
+    internal bool TryGetShop(ContentId<ShopDefinition> id, [NotNullWhen(true)] out ShopDefinition? definition) =>
         TryGet(Definitions.Shops, id, out definition);
 
     /// <summary>Resolves a tileset definition, treating the empty identity as absent.</summary>
@@ -122,16 +114,13 @@ internal sealed class ValidationContext
     /// <param name="definition">The matching definition when found.</param>
     internal bool TryGetTileset(
         ContentId<TilesetDefinition> id,
-        [NotNullWhen(true)] out TilesetDefinition? definition) =>
-        TryGet(Definitions.Tilesets, id, out definition);
+        [NotNullWhen(true)] out TilesetDefinition? definition
+    ) => TryGet(Definitions.Tilesets, id, out definition);
 
     /// <summary>Builds the ordered immutable report for this pass.</summary>
     internal ValidationReport ToReport() => new(_bag);
 
-    private static bool TryGet<T>(
-        DefinitionCatalog<T> catalog,
-        ContentId<T> id,
-        [NotNullWhen(true)] out T? definition)
+    private static bool TryGet<T>(DefinitionCatalog<T> catalog, ContentId<T> id, [NotNullWhen(true)] out T? definition)
         where T : Definition<T>
     {
         if (id.IsEmpty || !catalog.TryGet(id, out var found))

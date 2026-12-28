@@ -11,13 +11,27 @@ public sealed class MapCopyRuleTests
 {
     [Theory]
     [InlineData(null, MapCopies.Shared, null)]
-    [InlineData("""{ "kind": "shared" }""", MapCopies.Shared, null)]
-    [InlineData("""{ "kind": "player", "resetSeconds": 0 }""", MapCopies.Player, 0)]
-    [InlineData("""{ "kind": "party" }""", MapCopies.Party, null)]
+    [InlineData( /*lang=json,strict*/
+        """{ "kind": "shared" }""",
+        MapCopies.Shared,
+        null
+    )]
+    [InlineData( /*lang=json,strict*/
+        """{ "kind": "player", "resetSeconds": 0 }""",
+        MapCopies.Player,
+        0
+    )]
+    [InlineData( /*lang=json,strict*/
+        """{ "kind": "party" }""",
+        MapCopies.Party,
+        null
+    )]
     public void The_authored_rule_reaches_the_bundle(string? authored, MapCopies kind, int? seconds)
     {
         // The second map: no class starts there, so it may be copied.
-        using var workspace = CompilerTestWorkspace.Create(files => SetCopies(files, CompilerTestWorkspace.SecondMapPath, authored));
+        using var workspace = CompilerTestWorkspace.Create(files =>
+            SetCopies(files, CompilerTestWorkspace.SecondMapPath, authored)
+        );
 
         var (bytes, _) = workspace.CompileToBytes();
 
@@ -28,11 +42,17 @@ public sealed class MapCopyRuleTests
     }
 
     [Theory]
-    [InlineData("""{ "kind": "guild" }""")]
-    [InlineData("""{ "kind": "party", "resetSeconds": -1 }""")]
+    [InlineData( /*lang=json,strict*/
+        """{ "kind": "guild" }"""
+    )]
+    [InlineData( /*lang=json,strict*/
+        """{ "kind": "party", "resetSeconds": -1 }"""
+    )]
     public void A_rule_that_cannot_be_is_refused(string authored)
     {
-        using var workspace = CompilerTestWorkspace.Create(files => SetCopies(files, CompilerTestWorkspace.SecondMapPath, authored));
+        using var workspace = CompilerTestWorkspace.Create(files =>
+            SetCopies(files, CompilerTestWorkspace.SecondMapPath, authored)
+        );
 
         Assert.False(workspace.Compile().Success);
     }
@@ -40,8 +60,13 @@ public sealed class MapCopyRuleTests
     [Fact]
     public void A_class_cannot_start_on_a_copied_map()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            files => SetCopies(files, CompilerTestWorkspace.FirstMapPath, """{ "kind": "party" }"""));
+        using var workspace = CompilerTestWorkspace.Create(files =>
+            SetCopies(
+                files,
+                CompilerTestWorkspace.FirstMapPath, /*lang=json,strict*/
+                """{ "kind": "party" }"""
+            )
+        );
 
         var result = workspace.Compile();
 

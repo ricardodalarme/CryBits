@@ -1,11 +1,9 @@
-using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Simulation.Game;
-using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Zones;
@@ -36,7 +34,8 @@ internal sealed class ZoneTransfers
         EventRouter router,
         IZoneTravel rules,
         ZoneTransit transit,
-        ILogger logger)
+        ILogger logger
+    )
     {
         _sessions = sessions;
         _world = world;
@@ -50,9 +49,9 @@ internal sealed class ZoneTransfers
         _logger = logger;
     }
 
-    private Dictionary<SessionId, SpawnedCharacter> _spawned => _locations.Spawned;
+    private Dictionary<SessionId, SpawnedCharacter> Spawned => _locations.Spawned;
 
-    private Dictionary<EntityKey, SpawnedCharacter> _lingering => _locations.Lingering;
+    private Dictionary<EntityKey, SpawnedCharacter> Lingering => _locations.Lingering;
 
     private readonly List<SessionId> _spawnScratch = [];
     private readonly List<EntityKey> _lingeringScratch = [];
@@ -65,7 +64,7 @@ internal sealed class ZoneTransfers
     internal void Run(Tick tick)
     {
         _spawnScratch.Clear();
-        foreach (var pair in _spawned)
+        foreach (var pair in Spawned)
         {
             if (_world.FindZone(pair.Value.Zone) is { } zone && _rules.TryGetRequest(zone, pair.Value.Handle, out _))
             {
@@ -81,14 +80,14 @@ internal sealed class ZoneTransfers
 
         foreach (var session in _spawnScratch)
         {
-            Transfer(session, _spawned[session], tick);
+            Transfer(session, Spawned[session], tick);
         }
 
         _spawnScratch.Clear();
 
         // A character without a session travels too: its respawn may be in another zone.
         _lingeringScratch.Clear();
-        foreach (var pair in _lingering)
+        foreach (var pair in Lingering)
         {
             if (_world.FindZone(pair.Value.Zone) is { } zone && _rules.TryGetRequest(zone, pair.Value.Handle, out _))
             {
@@ -100,7 +99,7 @@ internal sealed class ZoneTransfers
 
         foreach (var key in _lingeringScratch)
         {
-            Transfer(null, _lingering[key], tick);
+            Transfer(null, Lingering[key], tick);
         }
 
         _lingeringScratch.Clear();
@@ -117,19 +116,18 @@ internal sealed class ZoneTransfers
             "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the target zone or content is not ready, so the request stays pending.",
             key,
             request.Map,
-            request.Zone);
+            request.Zone
+        );
     }
 
     // Moves one committed player into the target zone; a refused or failed move leaves it where it was.
     private void Transfer(SessionId? session, SpawnedCharacter spawned, Tick tick)
     {
         var source = _world.FindZone(spawned.Zone)!;
-        _ = _rules.TryGetRequest(source, spawned.Handle, out TravelRequest request);
+        _ = _rules.TryGetRequest(source, spawned.Handle, out var request);
 
         var content = _content.Snapshot;
-        if (content is null
-            || !_content.IsContentReady
-            || content.Revision != _content.ContentRevision)
+        if (content is null || !_content.IsContentReady || content.Revision != _content.ContentRevision)
         {
             WarnUnavailableTransfer(spawned.Key, request);
             return;
@@ -143,11 +141,12 @@ internal sealed class ZoneTransfers
                 "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the session is not available.",
                 spawned.Key,
                 request.Map,
-                request.Zone);
+                request.Zone
+            );
             return;
         }
 
-        TravelResult travel = _transit.Travel(source, spawned.Handle, spawned.Key, content, tick);
+        var travel = _transit.Travel(source, spawned.Handle, spawned.Key, content, tick);
         if (travel.OpenedCopy)
         {
             _copies.LogOpened(travel.Request.Map, travel.Target?.Id);
@@ -164,13 +163,15 @@ internal sealed class ZoneTransfers
                     spawned.Key,
                     request.Map,
                     request.Zone,
-                    travel.Reason);
+                    travel.Reason
+                );
                 return;
             case TravelStatus.Full:
                 _logger.LogWarning(
                     "No copy of map {MapId} opened for {EntityKey}: all copies are in use.",
                     request.Map,
-                    spawned.Key);
+                    spawned.Key
+                );
                 if (session is { } refused)
                 {
                     _copies.Notify(refused, content, "rpg.copy.full", "That place is full right now. Try again soon.");
@@ -182,7 +183,8 @@ internal sealed class ZoneTransfers
                     travel.Exception,
                     "Entity {EntityKey} could not be carried to zone {ZoneId}; the character stays in its source zone.",
                     spawned.Key,
-                    request.Zone);
+                    request.Zone
+                );
                 return;
         }
 
@@ -191,11 +193,11 @@ internal sealed class ZoneTransfers
         var moved = new SpawnedCharacter(target.Id, spawned.Key, travel.Handle);
         if (session is not { } id || actor is null)
         {
-            _lingering[spawned.Key] = moved;
+            Lingering[spawned.Key] = moved;
             return;
         }
 
-        _spawned[id] = moved;
+        Spawned[id] = moved;
         _router.Arriving(target.Id, travel.Handle, travel.Destination, tick);
 
         // The observer leaves with its aliases; replication registers it again in the new zone and the

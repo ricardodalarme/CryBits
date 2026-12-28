@@ -1,6 +1,6 @@
-using CryBits.Core.Math;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using CryBits.Core.Math;
 
 namespace CryBits.Content.Maps;
 
@@ -58,8 +58,10 @@ public sealed class MapContent
             {
                 throw new ArgumentException(
                     FormattableString.Invariant(
-                        $"The chunk key '{pair.Key.X},{pair.Key.Y}' does not match its stored coordinate '{pair.Value.Coord.X},{pair.Value.Coord.Y}'."),
-                    nameof(chunks));
+                        $"The chunk key '{pair.Key.X},{pair.Key.Y}' does not match its stored coordinate '{pair.Value.Coord.X},{pair.Value.Coord.Y}'."
+                    ),
+                    nameof(chunks)
+                );
             }
         }
 
@@ -81,7 +83,8 @@ public sealed class MapContent
         Chunks.TryGetValue(coord, out var chunk)
             ? chunk
             : throw new KeyNotFoundException(
-                FormattableString.Invariant($"No chunk payload exists at '{coord.X},{coord.Y}'."));
+                FormattableString.Invariant($"No chunk payload exists at '{coord.X},{coord.Y}'.")
+            );
 
     /// <summary>Attempts to get one chunk payload by coordinate.</summary>
     /// <param name="coord">The chunk coordinate to look up.</param>
@@ -114,7 +117,8 @@ public sealed class MapContent
             if (!Chunks.ContainsKey(entry.Coord))
             {
                 error = FormattableString.Invariant(
-                    $"The chunk manifest lists '{entry.Coord.X},{entry.Coord.Y}' but no payload exists for it.");
+                    $"The chunk manifest lists '{entry.Coord.X},{entry.Coord.Y}' but no payload exists for it."
+                );
                 return false;
             }
         }
@@ -124,14 +128,16 @@ public sealed class MapContent
             if (!manifest.TryGet(pair.Key, out var hash))
             {
                 error = FormattableString.Invariant(
-                    $"A chunk payload exists at '{pair.Key.X},{pair.Key.Y}' but the manifest does not list it.");
+                    $"A chunk payload exists at '{pair.Key.X},{pair.Key.Y}' but the manifest does not list it."
+                );
                 return false;
             }
 
             if (pair.Value.Hash != hash)
             {
                 error = FormattableString.Invariant(
-                    $"The chunk payload hash for '{pair.Key.X},{pair.Key.Y}' does not match the manifest hash.");
+                    $"The chunk payload hash for '{pair.Key.X},{pair.Key.Y}' does not match the manifest hash."
+                );
                 return false;
             }
         }

@@ -19,7 +19,8 @@ public readonly record struct SessionTransitionResult(
     SessionState Previous,
     SessionState Current,
     ProtocolErrorCode ErrorCode,
-    string Detail)
+    string Detail
+)
 {
     /// <summary>Returns <see langword="true"/> when the trigger changed the state.</summary>
     public bool Changed => Success && Previous != Current;

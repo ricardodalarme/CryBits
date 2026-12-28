@@ -74,7 +74,7 @@ public sealed class CameraViewTests
         var view = new CameraView(0, 0, 1, 32, 800, 608);
 
         WorldPosition world = new(-1, 1025);
-        WorldPosition roundTrip = view.ScreenToWorld(view.WorldToScreenPixel(world));
+        var roundTrip = view.ScreenToWorld(view.WorldToScreenPixel(world));
 
         Assert.Equal(new WorldPosition(-32, 1024), roundTrip);
     }
@@ -96,7 +96,7 @@ public sealed class CameraViewTests
     {
         var view = new CameraView(1024, 512, 1, 32, 800, 608);
 
-        WorldBounds visible = view.VisibleWorld;
+        var visible = view.VisibleWorld;
 
         Assert.Equal(1024, visible.X);
         Assert.Equal(512, visible.Y);
@@ -109,7 +109,7 @@ public sealed class CameraViewTests
     {
         var view = new CameraView(0, 0, 3, 2, 3, 3);
 
-        WorldBounds visible = view.VisibleWorld;
+        var visible = view.VisibleWorld;
 
         Assert.Equal(2, visible.Width);
         Assert.Equal(2, visible.Height);
@@ -121,7 +121,7 @@ public sealed class CameraViewTests
         var camera = new Camera2D(640, 480, unitsPerPixel: 4);
         camera.SetOrigin(new WorldPosition(64, 128));
 
-        CameraView view = CameraView.FromCamera2D(camera);
+        var view = CameraView.FromCamera2D(camera);
 
         Assert.Equal(camera.Origin.X, view.OriginX);
         Assert.Equal(camera.Origin.Y, view.OriginY);
@@ -145,7 +145,7 @@ public sealed class CameraViewTests
     {
         var view = new CameraView(0, 0, 1, 32, 800, 608);
 
-        RectF screen = view.WorldToScreen(new RectF(1024, 2048, 512, 256));
+        var screen = view.WorldToScreen(new RectF(1024, 2048, 512, 256));
 
         Assert.Equal(new RectF(32, 64, 16, 8), screen);
     }

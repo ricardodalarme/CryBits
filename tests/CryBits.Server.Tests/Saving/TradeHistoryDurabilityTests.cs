@@ -5,8 +5,8 @@ using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Persistence.EntityFrameworkCore;
+using CryBits.Persistence.EntityFrameworkCore.History;
 using CryBits.Persistence.EntityFrameworkCore.Workers;
-using CryBits.Persistence.History;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
 using CryBits.Server.Saving;
@@ -20,7 +20,7 @@ public sealed class TradeHistoryDurabilityTests
     [Fact]
     public async Task A_kill_right_after_a_trade_is_saved_leaves_both_characters_and_their_history()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var database = await TradeDatabase.CreateAsync(ct);
         var (aria, bruna) = (database.Aria, database.Bruna);
 
@@ -30,13 +30,15 @@ public sealed class TradeHistoryDurabilityTests
 
         // The writer is never started: nothing but the trade save can put the rows in the ledger.
         var writer = new ItemHistoryWriter(
-            new ServerItemHistoryJournal(), EfPersistenceStoreFactory.FromOptions(database.Options));
+            new ServerItemHistoryJournal(),
+            EfPersistenceStoreFactory.FromOptions(database.Options)
+        );
         var persistence = new TickCharacterPersistence(worker, new TickRate(30), history: writer);
         persistence.Roster.BindCharacter(new EntityKey(aria.Id), aria);
         persistence.Roster.BindCharacter(new EntityKey(bruna.Id), bruna);
         persistence.BeginTick(new Tick(10));
 
-        var item = new ContentId<CryBits.Content.Definitions.ItemDefinition>(aria.State.Inventory[0].Item.Value);
+        var item = new ContentId<Content.Definitions.ItemDefinition>(aria.State.Inventory[0].Item.Value);
         var held = aria.State.Inventory[0].Amount;
         var other = bruna.State.Inventory.Sum(slot => slot.Amount);
         var trade = new TradeId(1);
@@ -46,7 +48,8 @@ public sealed class TradeHistoryDurabilityTests
             new EntityKey(aria.Id),
             new EntityKey(bruna.Id),
             InventoryState.Empty.WithSlot(0, new ItemStack(item, held - 1)),
-            InventoryState.Empty.WithSlot(0, new ItemStack(item, other + 1)))
+            InventoryState.Empty.WithSlot(0, new ItemStack(item, other + 1))
+        )
         {
             History =
             [
@@ -61,32 +64,58 @@ public sealed class TradeHistoryDurabilityTests
         await lifetime.CancelAsync();
         await loop.WaitAsync(TimeSpan.FromSeconds(10), ct);
 
-        long reference = writer.TradeReferenceOf(trade.Value);
+        var reference = writer.TradeReferenceOf(trade.Value);
         await using (var store = EfPersistenceStore.CreateSqlite(database.Options.ConnectionString))
         {
             var rows = (await store.History.ListAllAsync(null, null, ct)).Value;
             Assert.Equal(2, rows.Length);
             Assert.All(rows, row => Assert.Equal(reference, row.Reference));
             Assert.Single(rows.Select(row => row.TraceId).Distinct());
-            Assert.Equal(held - 1, (await store.Characters.GetAsync(aria.Id, ct)).Value.State.Inventory.Sum(slot => slot.Amount));
-            Assert.Equal(other + 1, (await store.Characters.GetAsync(bruna.Id, ct)).Value.State.Inventory.Sum(slot => slot.Amount));
+            Assert.Equal(
+                held - 1,
+                (await store.Characters.GetAsync(aria.Id, ct)).Value.State.Inventory.Sum(slot => slot.Amount)
+            );
+            Assert.Equal(
+                other + 1,
+                (await store.Characters.GetAsync(bruna.Id, ct)).Value.State.Inventory.Sum(slot => slot.Amount)
+            );
         }
 
         var undone = await new HistoryService().UndoTradeAsync(
-            database.Options.ConnectionString, PersistenceProvider.Sqlite, reference, apply: true, "reviewer", ct);
+            database.Options.ConnectionString,
+            PersistenceProvider.Sqlite,
+            reference,
+            apply: true,
+            "reviewer",
+            ct
+        );
         Assert.True(undone.IsSuccess, undone.IsFailure ? undone.Error.Message : null);
     }
 
     [Fact]
     public async Task A_history_row_that_cannot_be_stored_stores_neither_character()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var database = await TradeDatabase.CreateAsync(ct);
         var (aria, bruna) = (database.Aria, database.Bruna);
         var now = DateTimeOffset.UnixEpoch.AddDays(2);
         var row = new ItemHistoryRecord(
-            Guid.CreateVersion7(), Guid.CreateVersion7(), now, 10, ItemHistoryKind.Moved, ItemHistoryReason.Trade,
-            false, aria.Id, bruna.Id, aria.State.Inventory[0].Item.Value, 1, 1, 0, 5, null);
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            now,
+            10,
+            ItemHistoryKind.Moved,
+            ItemHistoryReason.Trade,
+            false,
+            aria.Id,
+            bruna.Id,
+            aria.State.Inventory[0].Item.Value,
+            1,
+            1,
+            0,
+            5,
+            null
+        );
 
         // A row whose key is already in the ledger makes the insert fail inside the transaction.
         await using (var seeded = EfPersistenceStore.CreateSqlite(database.Options.ConnectionString))
@@ -103,7 +132,8 @@ public sealed class TradeHistoryDurabilityTests
             .SaveTogetherAsync(
                 [aria.WithState(aria.State with { Inventory = [] }, aria.ContentRevision, now, now), bruna],
                 [change],
-                ct);
+                ct
+            );
 
         Assert.True(saved.IsFailure);
         await using var store = EfPersistenceStore.CreateSqlite(database.Options.ConnectionString);
@@ -114,10 +144,11 @@ public sealed class TradeHistoryDurabilityTests
     private static ItemHistoryFact Moved(
         Guid character,
         Guid other,
-        ContentId<CryBits.Content.Definitions.ItemDefinition> item,
+        ContentId<Content.Definitions.ItemDefinition> item,
         int before,
         int after,
-        TradeId trade) =>
+        TradeId trade
+    ) =>
         new(
             ItemHistoryKind.Moved,
             ItemHistoryReason.Trade,
@@ -130,14 +161,17 @@ public sealed class TradeHistoryDurabilityTests
             false,
             new Tick(10),
             trade.Value,
-            default);
+            default
+        );
 
     private sealed class TradeDatabase : IAsyncDisposable
     {
         private readonly string _root;
 
-        private TradeDatabase(string root, ServerOptions options, CharacterRecord aria, CharacterRecord bruna) =>
+        private TradeDatabase(string root, ServerOptions options, CharacterRecord aria, CharacterRecord bruna)
+        {
             (_root, Options, Aria, Bruna) = (root, options, aria, bruna);
+        }
 
         public ServerOptions Options { get; }
 

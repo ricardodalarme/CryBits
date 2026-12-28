@@ -19,15 +19,11 @@ public static class RecoveryTokens
     {
         Span<byte> bytes = stackalloc byte[TokenByteLength];
         RandomNumberGenerator.Fill(bytes);
-        return Convert.ToBase64String(bytes)
-            .TrimEnd('=')
-            .Replace('+', '-')
-            .Replace('/', '_');
+        return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
     /// <summary>Normalizes a typed token for hashing and comparison.</summary>
     /// <param name="token">The token as typed, or <see langword="null"/>.</param>
     /// <returns>The trimmed token, or an empty string.</returns>
-    public static string Normalize(string? token) =>
-        string.IsNullOrWhiteSpace(token) ? string.Empty : token.Trim();
+    public static string Normalize(string? token) => string.IsNullOrWhiteSpace(token) ? string.Empty : token.Trim();
 }

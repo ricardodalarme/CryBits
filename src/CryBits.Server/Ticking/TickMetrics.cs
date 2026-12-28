@@ -1,5 +1,5 @@
-using CryBits.Server.Operations;
 using System.Diagnostics.Metrics;
+using CryBits.Server.Operations;
 
 namespace CryBits.Server.Ticking;
 
@@ -42,7 +42,8 @@ public sealed class TickMetrics : IDisposable
         _durationMicroseconds = _meter.CreateHistogram<long>(
             "crybits.server.tick.duration",
             unit: "us",
-            description: "Wall time one authoritative tick took, measured by the monotonic clock.");
+            description: "Wall time one authoritative tick took, measured by the monotonic clock."
+        );
     }
 
     /// <summary>The number of ticks executed since startup.</summary>

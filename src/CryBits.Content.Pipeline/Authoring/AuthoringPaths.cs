@@ -21,8 +21,7 @@ internal static class AuthoringPaths
     /// <param name="root">The root directory.</param>
     /// <param name="path">The absolute or relative path.</param>
     /// <returns>The normalized relative path.</returns>
-    internal static string Relative(string root, string path) =>
-        Path.GetRelativePath(root, path).Replace('\\', '/');
+    internal static string Relative(string root, string path) => Path.GetRelativePath(root, path).Replace('\\', '/');
 
     /// <summary>Combines a root with a forward-slash relative path.</summary>
     /// <param name="root">The root directory.</param>
@@ -37,11 +36,7 @@ internal static class AuthoringPaths
     /// <param name="resolved">The absolute path when the path is confined.</param>
     /// <param name="error">The invariant failure description when the path is rejected.</param>
     /// <returns><see langword="true"/> when the path stays inside the root.</returns>
-    internal static bool TryResolve(
-        string root,
-        string relativePath,
-        out string resolved,
-        out string? error)
+    internal static bool TryResolve(string root, string relativePath, out string resolved, out string? error)
     {
         resolved = string.Empty;
         error = null;
@@ -66,12 +61,8 @@ internal static class AuthoringPaths
         }
 
         var separator = Path.DirectorySeparatorChar;
-        var prefix = fullRoot.EndsWith(separator)
-            ? fullRoot
-            : fullRoot + separator;
-        var comparison = OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
+        var prefix = fullRoot.EndsWith(separator, StringComparison.Ordinal) ? fullRoot : fullRoot + separator;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
         if (!fullPath.StartsWith(prefix, comparison))
         {
@@ -88,10 +79,7 @@ internal static class AuthoringPaths
     /// <param name="directory">The root-relative directory.</param>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     /// <returns>The absolute paths in deterministic order.</returns>
-    internal static string[] JsonFiles(
-        string root,
-        string directory,
-        CompileDiagnosticBag diagnostics)
+    internal static string[] JsonFiles(string root, string directory, CompileDiagnosticBag diagnostics)
     {
         ArgumentNullException.ThrowIfNull(diagnostics);
 
@@ -121,7 +109,8 @@ internal static class AuthoringPaths
                 CompileDiagnosticCodes.ReadFailed,
                 "The authoring directory cannot be enumerated.",
                 CompileSources.Document(directory),
-                "Check the directory permissions and recompile.");
+                "Check the directory permissions and recompile."
+            );
             return [];
         }
     }

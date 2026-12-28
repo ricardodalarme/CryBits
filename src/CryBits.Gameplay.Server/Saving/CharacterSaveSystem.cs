@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
@@ -17,9 +20,6 @@ using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using System.Collections.Immutable;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
 
 namespace CryBits.Gameplay.Server.Saving;
 
@@ -60,7 +60,8 @@ public readonly struct CharacterSave
         InventoryState inventory,
         EquipmentState equipment,
         ImmutableArray<ModuleSaveSection> sections = default,
-        ImmutableArray<EquipmentSaveSlot> customEquipment = default)
+        ImmutableArray<EquipmentSaveSlot> customEquipment = default
+    )
     {
         Key = key;
         Handle = handle;
@@ -72,8 +73,8 @@ public readonly struct CharacterSave
         Level = level;
         Inventory = inventory;
         Equipment = equipment;
-        Sections = sections.IsDefault ? ImmutableArray<ModuleSaveSection>.Empty : sections;
-        CustomEquipment = customEquipment.IsDefault ? ImmutableArray<EquipmentSaveSlot>.Empty : customEquipment;
+        Sections = sections.IsDefault ? [] : sections;
+        CustomEquipment = customEquipment.IsDefault ? [] : customEquipment;
     }
 
     /// <summary>Gets the durable identity of the character.</summary>
@@ -122,7 +123,9 @@ public readonly struct CharacterSave
         && other.Inventory.Equals(Inventory)
         && other.Equipment.Equals(Equipment)
         && other.Sections.AsSpan().SequenceEqual(Sections.AsSpan(), EqualityComparer<ModuleSaveSection>.Default)
-        && other.CustomEquipment.AsSpan().SequenceEqual(CustomEquipment.AsSpan(), EqualityComparer<EquipmentSaveSlot>.Default);
+        && other
+            .CustomEquipment.AsSpan()
+            .SequenceEqual(CustomEquipment.AsSpan(), EqualityComparer<EquipmentSaveSlot>.Default);
 }
 
 /// <summary>
@@ -246,7 +249,8 @@ public readonly record struct CharacterSaveOptions
     /// <exception cref="ArgumentOutOfRangeException">A value is outside its allowed range.</exception>
     public CharacterSaveOptions(
         int saveCadenceTicks = DefaultSaveCadenceTicks,
-        int trackedPlayerCapacity = DefaultTrackedPlayerCapacity)
+        int trackedPlayerCapacity = DefaultTrackedPlayerCapacity
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(saveCadenceTicks);
 
@@ -255,7 +259,8 @@ public readonly record struct CharacterSaveOptions
             throw new ArgumentOutOfRangeException(
                 nameof(trackedPlayerCapacity),
                 trackedPlayerCapacity,
-                "The tracked player capacity must be between 1 and 4096 entity slots.");
+                "The tracked player capacity must be between 1 and 4096 entity slots."
+            );
         }
 
         SaveCadenceTicks = saveCadenceTicks;
@@ -263,9 +268,7 @@ public readonly record struct CharacterSaveOptions
     }
 
     /// <summary>Gets the default options: one-tick cadence, 256 tracked entity slots.</summary>
-    public static CharacterSaveOptions Default { get; } = new(
-        DefaultSaveCadenceTicks,
-        DefaultTrackedPlayerCapacity);
+    public static CharacterSaveOptions Default { get; } = new(DefaultSaveCadenceTicks, DefaultTrackedPlayerCapacity);
 
     /// <summary>Gets the maximum age in ticks of an unchanged save.</summary>
     public int SaveCadenceTicks { get; }
@@ -340,22 +343,18 @@ public readonly record struct CharacterSaveOptions
         typeof(ActiveStatuses),
     ],
     Writes = [],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class CharacterSaveSystem : ISystem
 {
     private readonly ICharacterSaveSink _sink;
     private readonly ICharacterSaveDiagnostics? _diagnostics;
     private readonly VariableStore? _variables;
-    private readonly CharacterSaveOptions _options;
     private readonly TrackedCharacter[] _tracked;
 
     // Scratch for the lists of one character, so a list that did not change costs no allocation.
     private readonly List<ModuleSaveSection> _sections = [];
     private readonly List<EquipmentSaveSlot> _customEquipment = [];
-
-    private int _invariantViolationCount;
-    private int _rejectedSaveCount;
-    private int _trackingExhaustedCount;
 
     /// <summary>Initializes the snapshot system.</summary>
     /// <param name="sink">The sink that receives the snapshots.</param>
@@ -374,28 +373,28 @@ public sealed class CharacterSaveSystem : ISystem
         ICharacterSaveSink sink,
         CharacterSaveOptions? options = null,
         ICharacterSaveDiagnostics? diagnostics = null,
-        VariableStore? variables = null)
+        VariableStore? variables = null
+    )
     {
         ArgumentNullException.ThrowIfNull(sink);
 
         var resolved = Normalize(options ?? CharacterSaveOptions.Default);
 
         _sink = sink;
-        _options = resolved;
+        Options = resolved;
         _diagnostics = diagnostics;
         _variables = variables;
         _tracked = new TrackedCharacter[resolved.TrackedPlayerCapacity];
     }
 
     /// <summary>Gets the extraction options.</summary>
-    public CharacterSaveOptions Options => _options;
+    public CharacterSaveOptions Options { get; }
 
     /// <summary>Replaces the zero values of a <c>default</c> options value with the documented defaults.</summary>
     private static CharacterSaveOptions Normalize(CharacterSaveOptions options)
     {
-        var cadence = options.SaveCadenceTicks > 0
-            ? options.SaveCadenceTicks
-            : CharacterSaveOptions.DefaultSaveCadenceTicks;
+        var cadence =
+            options.SaveCadenceTicks > 0 ? options.SaveCadenceTicks : CharacterSaveOptions.DefaultSaveCadenceTicks;
         var capacity = options.TrackedPlayerCapacity is >= 1 and <= 4096
             ? options.TrackedPlayerCapacity
             : CharacterSaveOptions.DefaultTrackedPlayerCapacity;
@@ -442,13 +441,13 @@ public sealed class CharacterSaveSystem : ISystem
     }
 
     /// <summary>Gets the number of invariant violations observed over the system's lifetime.</summary>
-    public int InvariantViolationCount => _invariantViolationCount;
+    public int InvariantViolationCount { get; private set; }
 
     /// <summary>Gets the number of snapshots the sink rejected, which are retried on a later tick.</summary>
-    public int RejectedSaveCount => _rejectedSaveCount;
+    public int RejectedSaveCount { get; private set; }
 
     /// <summary>Gets the number of entity slots beyond the configured tracking capacity.</summary>
-    public int TrackingExhaustedCount => _trackingExhaustedCount;
+    public int TrackingExhaustedCount { get; private set; }
 
     /// <summary>Determines whether a character is marked degraded.</summary>
     /// <param name="key">The durable character identity.</param>
@@ -496,7 +495,7 @@ public sealed class CharacterSaveSystem : ISystem
 
             if (missing != 0)
             {
-                _invariantViolationCount++;
+                InvariantViolationCount++;
                 ReportMissing(world, key, handle, zone, missing);
                 MarkDegraded(handle, key, zone);
                 continue;
@@ -510,7 +509,9 @@ public sealed class CharacterSaveSystem : ISystem
     }
 
     private CharacterSave LastSaved(EntityHandle handle, EntityKey key) =>
-        handle.Index < (uint)_tracked.Length && _tracked[(int)handle.Index] is { HasSnapshot: true } row && row.Key.Equals(key)
+        handle.Index < (uint)_tracked.Length
+        && _tracked[(int)handle.Index] is { HasSnapshot: true } row
+        && row.Key.Equals(key)
             ? row.Snapshot
             : default;
 
@@ -545,14 +546,16 @@ public sealed class CharacterSaveSystem : ISystem
             return;
         }
 
-        while (refusals.TryTakeRefusal(zone, out EntityKey key, out EntityHandle handle))
+        while (refusals.TryTakeRefusal(zone, out var key, out var handle))
         {
-            _rejectedSaveCount++;
+            RejectedSaveCount++;
             _diagnostics?.SaveRejected(key, handle, zone);
 
-            if (handle.Index >= (uint)_tracked.Length
+            if (
+                handle.Index >= (uint)_tracked.Length
                 || !world.Entities.IsAlive(handle)
-                || !world.Entities.Key(handle).Equals(key))
+                || !world.Entities.Key(handle).Equals(key)
+            )
             {
                 continue;
             }
@@ -577,16 +580,11 @@ public sealed class CharacterSaveSystem : ISystem
     }
 
     /// <summary>Retains and enqueues one healthy snapshot when it is dirty, degraded, or due.</summary>
-    private void Save(
-        in CharacterSave snapshot,
-        EntityHandle handle,
-        EntityKey key,
-        ZoneId zone,
-        long tick)
+    private void Save(in CharacterSave snapshot, EntityHandle handle, EntityKey key, ZoneId zone, long tick)
     {
         if (handle.Index >= (uint)_tracked.Length)
         {
-            _trackingExhaustedCount++;
+            TrackingExhaustedCount++;
             _diagnostics?.TrackingExhausted(key, handle, zone);
             Enqueue(snapshot, handle, key, zone);
             return;
@@ -594,8 +592,7 @@ public sealed class CharacterSaveSystem : ISystem
 
         ref var row = ref _tracked[(int)handle.Index];
         var dirty = !row.HasSnapshot || HasChanged(row.Snapshot, snapshot);
-        var due = row.LastSavedTick < 0
-            || tick - row.LastSavedTick >= _options.SaveCadenceTicks;
+        var due = row.LastSavedTick < 0 || tick - row.LastSavedTick >= Options.SaveCadenceTicks;
 
         row.Key = key;
         row.Handle = handle;
@@ -608,7 +605,7 @@ public sealed class CharacterSaveSystem : ISystem
 
         if (!_sink.TryEnqueue(snapshot))
         {
-            _rejectedSaveCount++;
+            RejectedSaveCount++;
             row.Degraded = true;
             _diagnostics?.SaveRejected(key, handle, zone);
             return;
@@ -625,7 +622,7 @@ public sealed class CharacterSaveSystem : ISystem
     {
         if (!_sink.TryEnqueue(snapshot))
         {
-            _rejectedSaveCount++;
+            RejectedSaveCount++;
             _diagnostics?.SaveRejected(key, handle, zone);
         }
     }
@@ -635,7 +632,7 @@ public sealed class CharacterSaveSystem : ISystem
     {
         if (handle.Index >= (uint)_tracked.Length)
         {
-            _trackingExhaustedCount++;
+            TrackingExhaustedCount++;
             _diagnostics?.TrackingExhausted(key, handle, zone);
             return;
         }
@@ -719,8 +716,14 @@ public sealed class CharacterSaveSystem : ISystem
     {
         var invalid = RequiredComponents.None;
         var vitals = world.Read<VitalPools>(handle);
-        if (vitals.MaxHp < 0 || vitals.MaxMp < 0 || vitals.Hp < 0 || vitals.Hp > vitals.MaxHp
-            || vitals.Mp < 0 || vitals.Mp > vitals.MaxMp)
+        if (
+            vitals.MaxHp < 0
+            || vitals.MaxMp < 0
+            || vitals.Hp < 0
+            || vitals.Hp > vitals.MaxHp
+            || vitals.Mp < 0
+            || vitals.Mp > vitals.MaxMp
+        )
         {
             invalid |= RequiredComponents.Vitals;
         }
@@ -741,7 +744,8 @@ public sealed class CharacterSaveSystem : ISystem
         EntityHandle handle,
         EntityKey key,
         ZoneId zone,
-        in CharacterSave previous)
+        in CharacterSave previous
+    )
     {
         _sections.Clear();
         var scope = new SaveScope(context.Content, context.Tick.Tick);
@@ -764,20 +768,22 @@ public sealed class CharacterSaveSystem : ISystem
             world.Read<InventoryState>(handle),
             equipment,
             Keep(previous.Sections, _sections),
-            CaptureCustomEquipment(context.Content, equipment, previous.CustomEquipment));
+            CaptureCustomEquipment(context.Content, equipment, previous.CustomEquipment)
+        );
     }
 
     /// <summary>Captures every content-defined equipment slot, worn or empty, by its stable key.</summary>
     private ImmutableArray<EquipmentSaveSlot> CaptureCustomEquipment(
         ContentSnapshot content,
         in EquipmentState equipment,
-        ImmutableArray<EquipmentSaveSlot> previous)
+        ImmutableArray<EquipmentSaveSlot> previous
+    )
     {
         var definitions = content.Definitions;
         var count = EquipmentSlotCatalog.CustomSlotCount(definitions);
         if (count == 0)
         {
-            return ImmutableArray<EquipmentSaveSlot>.Empty;
+            return [];
         }
 
         _customEquipment.Clear();
@@ -789,8 +795,10 @@ public sealed class CharacterSaveSystem : ISystem
                 break;
             }
 
-            if (!EquipmentSlotCatalog.TryGet(definitions, customIndex, out var definition, out var copy)
-                || definition is null)
+            if (
+                !EquipmentSlotCatalog.TryGet(definitions, customIndex, out var definition, out var copy)
+                || definition is null
+            )
             {
                 continue;
             }
@@ -847,7 +855,9 @@ public sealed class CharacterSaveSystem : ISystem
 
         Trace.TraceError(
             FormattableString.Invariant(
-                $"CharacterSaveSystem: player {handle} in zone {zone} is missing required component(s) {missing}; the last known good snapshot is retained and the session is marked degraded."));
+                $"CharacterSaveSystem: player {handle} in zone {zone} is missing required component(s) {missing}; the last known good snapshot is retained and the session is marked degraded."
+            )
+        );
     }
 
     /// <summary>Finds the tracking row of one durable character identity, or <c>-1</c>.</summary>

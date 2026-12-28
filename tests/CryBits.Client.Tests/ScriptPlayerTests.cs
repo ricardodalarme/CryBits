@@ -65,9 +65,16 @@ public sealed class ScriptPlayerTests
         }
 
         Assert.Equal(
-            [(0, ButtonState.Released), (0, ButtonState.Pressed), (50, ButtonState.Pressed),
-             (100, ButtonState.Pressed), (100, ButtonState.Released), (100, ButtonState.Released)],
-            states);
+            [
+                (0, ButtonState.Released),
+                (0, ButtonState.Pressed),
+                (50, ButtonState.Pressed),
+                (100, ButtonState.Pressed),
+                (100, ButtonState.Released),
+                (100, ButtonState.Released),
+            ],
+            states
+        );
     }
 
     [Fact]
@@ -168,7 +175,7 @@ public sealed class ScriptPlayerTests
 
         public Point? Locate(string name, int? index)
         {
-            Gum.Wireframe.GraphicalUiElement? element = (name, index) switch
+            var element = (name, index) switch
             {
                 ("TradeNearby", 0) => _tradeRow,
                 ("InventoryButton", null) => _inventoryButton,
@@ -179,23 +186,22 @@ public sealed class ScriptPlayerTests
                 return null;
             }
 
-            int scale = Display.InterfaceScale(_width, _height);
+            var scale = Display.InterfaceScale(_width, _height);
             return new Point(
                 (int)((element.AbsoluteLeft + (element.AbsoluteWidth / 2)) * scale),
-                (int)((element.AbsoluteTop + (element.AbsoluteHeight / 2)) * scale));
+                (int)((element.AbsoluteTop + (element.AbsoluteHeight / 2)) * scale)
+            );
         }
 
         public string? TextOf(string name) => string.Empty;
 
-        public void Screenshot(string path)
-        {
-        }
+        public void Screenshot(string path) { }
 
         public void Resize(int width, int height)
         {
             _width = width;
             _height = height;
-            int scale = Display.InterfaceScale(width, height);
+            var scale = Display.InterfaceScale(width, height);
             Gum.Wireframe.GraphicalUiElement.CanvasWidth = width / scale;
             Gum.Wireframe.GraphicalUiElement.CanvasHeight = height / scale;
             _root.UpdateLayout();
@@ -210,12 +216,8 @@ public sealed class ScriptPlayerTests
 
         public string? TextOf(string name) => "hello";
 
-        public void Screenshot(string path)
-        {
-        }
+        public void Screenshot(string path) { }
 
-        public void Resize(int width, int height)
-        {
-        }
+        public void Resize(int width, int height) { }
     }
 }

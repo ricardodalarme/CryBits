@@ -1,11 +1,8 @@
-using CryBits.Content.Pipeline.Session;
+using System.Diagnostics;
 using CryBits.Content.Localization;
-using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Editing;
-using CryBits.Editor.Services;
-using System.Diagnostics;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -133,7 +130,8 @@ public sealed class WorkspaceRemediationTests
 
         Assert.True(
             result.Outcome == SaveOutcome.Saved,
-            string.Join(Environment.NewLine, result.Diagnostics.Select(static diagnostic => diagnostic.Message)));
+            string.Join(Environment.NewLine, result.Diagnostics.Select(static diagnostic => diagnostic.Message))
+        );
 
         // The published log replays the whole stroke; it is not truncated to the newest tile.
         var logged = edits.Cast<SetTileEdit>().ToArray();
@@ -243,7 +241,7 @@ public sealed class WorkspaceRemediationTests
         var gateway = new FakeContentStore();
         using var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
 
-        Assert.NotEqual(CryBits.Core.Ids.ContentRevision.Empty, session.DraftRevision);
+        Assert.NotEqual(Core.Ids.ContentRevision.Empty, session.DraftRevision);
     }
 
     [Fact]
@@ -255,8 +253,7 @@ public sealed class WorkspaceRemediationTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => session.ValidateAsync(cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => session.ValidateAsync(cts.Token));
 
         session.Apply(EditorTestData.LocalizationEdit());
         Assert.True(session.CanUndo);
@@ -351,7 +348,8 @@ public sealed class WorkspaceRemediationTests
 
         Assert.True(
             result.Outcome == SaveOutcome.Saved,
-            string.Join(Environment.NewLine, result.Diagnostics.Select(static diagnostic => diagnostic.Message)));
+            string.Join(Environment.NewLine, result.Diagnostics.Select(static diagnostic => diagnostic.Message))
+        );
         var edit = Assert.IsType<SetTileEdit>(Assert.Single(edits));
         Assert.Equal(7, edit.LocalIndex);
     }
@@ -370,9 +368,7 @@ public sealed class WorkspaceRemediationTests
         var first = session.SaveAsync(ct);
         await gateway.SaveEntered.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
 
-        var second = await session
-            .SaveAsync(ct)
-            .WaitAsync(TimeSpan.FromSeconds(5), ct);
+        var second = await session.SaveAsync(ct).WaitAsync(TimeSpan.FromSeconds(5), ct);
 
         Assert.Equal(SaveOutcome.Busy, second.Outcome);
         Assert.Equal(1, gateway.SaveCalls);
@@ -411,11 +407,12 @@ public sealed class WorkspaceRemediationTests
         Assert.True(
             stopwatch.Elapsed < TimeSpan.FromSeconds(5),
             FormattableString.Invariant(
-                $"Editing took {stopwatch.Elapsed.TotalSeconds:F2}s while a validation pass was running."));
+                $"Editing took {stopwatch.Elapsed.TotalSeconds:F2}s while a validation pass was running."
+            )
+        );
     }
 
-    private static WorkspaceEdit[] Stroke(int count) =>
-        [.. Enumerable.Range(0, count).Select(EditorTestData.TileEdit)];
+    private static WorkspaceEdit[] Stroke(int count) => [.. Enumerable.Range(0, count).Select(EditorTestData.TileEdit)];
 
     private static void ApplyStroke(ProjectSession session, int count)
     {

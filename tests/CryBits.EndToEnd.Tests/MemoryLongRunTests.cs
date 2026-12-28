@@ -18,11 +18,29 @@ public sealed class MemoryLongRunTests
     // of whoever is using the computer.
     private static readonly string[] Round =
     [
-        "hold D 2", "hold S 2", "hold A 2", "hold W 2",
-        "key I", "wait 2", "key I", "key C", "wait 2", "key C", "key Q", "key Space",
-        "size 1600x900", "wait 2", "size 640x360", "wait 2", "size 1280x720",
-        "hold D 2", "hold A 2",
-        "key Enter", "type still here", "key Enter", "wait 5",
+        "hold D 2",
+        "hold S 2",
+        "hold A 2",
+        "hold W 2",
+        "key I",
+        "wait 2",
+        "key I",
+        "key C",
+        "wait 2",
+        "key C",
+        "key Q",
+        "key Space",
+        "size 1600x900",
+        "wait 2",
+        "size 640x360",
+        "wait 2",
+        "size 1280x720",
+        "hold D 2",
+        "hold A 2",
+        "key Enter",
+        "type still here",
+        "key Enter",
+        "wait 5",
     ];
 
     [Fact]
@@ -30,11 +48,15 @@ public sealed class MemoryLongRunTests
     {
         Assert.SkipUnless(
             Environment.GetEnvironmentVariable("CRYBITS_LONGRUN_TESTS") == "1",
-            "Set CRYBITS_LONGRUN_TESTS=1 on a machine with a display.");
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        var length = TimeSpan.FromMinutes(double.Parse(
-            Environment.GetEnvironmentVariable("CRYBITS_LONGRUN_MINUTES") ?? "60",
-            CultureInfo.InvariantCulture));
+            "Set CRYBITS_LONGRUN_TESTS=1 on a machine with a display."
+        );
+        var ct = TestContext.Current.CancellationToken;
+        var length = TimeSpan.FromMinutes(
+            double.Parse(
+                Environment.GetEnvironmentVariable("CRYBITS_LONGRUN_MINUTES") ?? "60",
+                CultureInfo.InvariantCulture
+            )
+        );
         var report = Environment.GetEnvironmentVariable("CRYBITS_LONGRUN_REPORT");
         await using var server = await OnlineTwoPlayerTests.Server.StartAsync(ct);
 
@@ -44,11 +66,20 @@ public sealed class MemoryLongRunTests
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (var argument in (string[])
-            [
-                Path.Combine(AppContext.BaseDirectory, "CryBits.Client.Desktop.dll"),
-                "--game", server.Game, "--server", server.Address, "--volume", "0", "--agent", "stdio",
-            ])
+        foreach (
+            var argument in (string[])
+                [
+                    Path.Combine(AppContext.BaseDirectory, "CryBits.Client.Desktop.dll"),
+                    "--game",
+                    server.Game,
+                    "--server",
+                    server.Address,
+                    "--volume",
+                    "0",
+                    "--agent",
+                    "stdio",
+                ]
+        )
         {
             start.ArgumentList.Add(argument);
         }
@@ -58,14 +89,31 @@ public sealed class MemoryLongRunTests
         client.BeginErrorReadLine();
         try
         {
-            foreach (var step in (string[])
-                [
-                    "screen Login", "click RegisterButton", "screen Register", "type longrun1", "click Password",
-                    "type password123", "click Confirm", "type password123", "key Enter", "screen Login",
-                    "click Username", "type longrun1", "click Password", "type password123", "key Enter",
-                    "screen Characters", "click CharacterName", "type Longrun", "click CreateButton",
-                    "screen Hud",
-                ])
+            foreach (
+                var step in (string[])
+                    [
+                        "screen Login",
+                        "click RegisterButton",
+                        "screen Register",
+                        "type longrun1",
+                        "click Password",
+                        "type password123",
+                        "click Confirm",
+                        "type password123",
+                        "key Enter",
+                        "screen Login",
+                        "click Username",
+                        "type longrun1",
+                        "click Password",
+                        "type password123",
+                        "key Enter",
+                        "screen Characters",
+                        "click CharacterName",
+                        "type Longrun",
+                        "click CreateButton",
+                        "screen Hud",
+                    ]
+            )
             {
                 await StepAsync(client, step, ct);
             }
@@ -89,8 +137,12 @@ public sealed class MemoryLongRunTests
                         {
                             await File.AppendAllTextAsync(
                                 report,
-                                string.Create(CultureInfo.InvariantCulture, $"minute {sample.TotalMinutes:0.0} working set {sample.Item2:0.0} MB rounds {rounds}\n"),
-                                ct);
+                                string.Create(
+                                    CultureInfo.InvariantCulture,
+                                    $"minute {sample.TotalMinutes:0.0} working set {sample.Item2:0.0} MB rounds {rounds}\n"
+                                ),
+                                ct
+                            );
                         }
                     }
                 }
@@ -103,7 +155,10 @@ public sealed class MemoryLongRunTests
             var window = Math.Min(10, length.TotalMinutes / 4);
             var early = Median(samples.Where(s => s.Minute >= warm).Take(Math.Max(1, (int)window)));
             var late = Median(samples.Where(s => s.Minute >= length.TotalMinutes - window));
-            var verdict = string.Create(CultureInfo.InvariantCulture, $"early {early:0.0} MB, late {late:0.0} MB, rounds {rounds}");
+            var verdict = string.Create(
+                CultureInfo.InvariantCulture,
+                $"early {early:0.0} MB, late {late:0.0} MB, rounds {rounds}"
+            );
             if (report is not null)
             {
                 await File.AppendAllTextAsync(report, verdict + "\n", ct);

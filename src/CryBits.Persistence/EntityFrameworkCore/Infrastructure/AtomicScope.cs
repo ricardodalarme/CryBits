@@ -1,5 +1,4 @@
 using CryBits.Core.Results;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Infrastructure;
@@ -34,19 +33,19 @@ internal static class AtomicScope
     public static async Task<Result<T>> RunAsync<T>(
         CryBitsDbContext context,
         Func<CancellationToken, Task<Result<T>>> action,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(action);
 
         if (context.Database.CurrentTransaction is { } ambient)
         {
-            return await RunInAmbientTransactionAsync(ambient, action, cancellationToken)
-                .ConfigureAwait(false);
+            return await RunInAmbientTransactionAsync(ambient, action, cancellationToken).ConfigureAwait(false);
         }
 
-        await using var transaction = await context.Database
-            .BeginTransactionAsync(cancellationToken)
+        await using var transaction = await context
+            .Database.BeginTransactionAsync(cancellationToken)
             .ConfigureAwait(false);
 
         var result = await action(cancellationToken).ConfigureAwait(false);
@@ -65,7 +64,8 @@ internal static class AtomicScope
     private static async Task<Result<T>> RunInAmbientTransactionAsync<T>(
         IDbContextTransaction ambient,
         Func<CancellationToken, Task<Result<T>>> action,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await ambient.CreateSavepointAsync(SavepointName, cancellationToken).ConfigureAwait(false);
         try
@@ -73,15 +73,11 @@ internal static class AtomicScope
             var result = await action(cancellationToken).ConfigureAwait(false);
             if (result.IsSuccess)
             {
-                await ambient
-                    .ReleaseSavepointAsync(SavepointName, cancellationToken)
-                    .ConfigureAwait(false);
+                await ambient.ReleaseSavepointAsync(SavepointName, cancellationToken).ConfigureAwait(false);
             }
             else
             {
-                await ambient
-                    .RollbackToSavepointAsync(SavepointName, CancellationToken.None)
-                    .ConfigureAwait(false);
+                await ambient.RollbackToSavepointAsync(SavepointName, CancellationToken.None).ConfigureAwait(false);
             }
 
             return result;
@@ -97,12 +93,10 @@ internal static class AtomicScope
     {
         try
         {
-            await ambient
-                .RollbackToSavepointAsync(SavepointName, CancellationToken.None)
-                .ConfigureAwait(false);
+            await ambient.RollbackToSavepointAsync(SavepointName, CancellationToken.None).ConfigureAwait(false);
         }
-        catch (Exception exception) when (
-            StorageErrors.IsStorageFailure(exception) || exception is InvalidOperationException)
+        catch (Exception exception)
+            when (StorageErrors.IsStorageFailure(exception) || exception is InvalidOperationException)
         {
             // The original failure is the one the caller must see; a cleanup failure cannot mask it.
         }

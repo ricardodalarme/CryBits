@@ -1,10 +1,8 @@
-using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Services;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -17,8 +15,11 @@ public sealed class WeaponFormTests
         var game = StarterGameCopy.Create();
         try
         {
-            var sword = EditorProjects.Open(game).Snapshot.Definitions.Items.Items.First(
-                static item => item.EquipSlot == EquipmentSlot.Weapon && item.Weapon is null);
+            var sword = EditorProjects
+                .Open(game)
+                .Snapshot.Definitions.Items.Items.First(static item =>
+                    item.EquipSlot == EquipmentSlot.Weapon && item.Weapon is null
+                );
 
             var made = Edit(game, sword.Id, static form =>
             {
@@ -46,7 +47,8 @@ public sealed class WeaponFormTests
                     RecoveryTicks = 8,
                     ProjectileSpeed = 0,
                 },
-                changed.Weapon);
+                changed.Weapon
+            );
 
             var removed = Edit(game, sword.Id, static form => form.SetValue("Weapon", false));
             Assert.Null(removed.Weapon);
@@ -60,12 +62,15 @@ public sealed class WeaponFormTests
     private static ItemDefinition Edit(string game, ContentId<ItemDefinition> id, Action<DefinitionForm> change)
     {
         var folder = EditorProjects.Open(game);
-        using var session = new ProjectSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
+        using var session = new ProjectSession(
+            folder.Snapshot,
+            new FakeContentStore { BaseSnapshot = folder.Snapshot }
+        );
         var form = new DefinitionForm(typeof(ItemDefinition), DefinitionFormRegistry.Default, session);
         form.LoadExisting(folder.Snapshot.Definitions.Items.Get(id));
         change(form);
         Assert.True(session.TryGetDraftSnapshot(out var draft));
-        folder.Save(draft!);
+        folder.Save(draft);
         return EditorProjects.Open(game).Snapshot.Definitions.Items.Get(id);
     }
 }

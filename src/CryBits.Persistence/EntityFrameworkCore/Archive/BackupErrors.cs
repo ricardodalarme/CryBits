@@ -1,6 +1,6 @@
 using CryBits.Core.Results;
 
-namespace CryBits.Persistence.Backup;
+namespace CryBits.Persistence.EntityFrameworkCore.Archive;
 
 /// <summary>
 /// Stable failure codes of the backup and restore operations.

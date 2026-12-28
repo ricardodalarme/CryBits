@@ -15,4 +15,5 @@ public readonly record struct Diagnostic(
     string Code,
     DiagnosticSeverity Severity,
     string Message,
-    string? Source = null);
+    string? Source = null
+);

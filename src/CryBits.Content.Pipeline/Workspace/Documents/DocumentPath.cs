@@ -36,7 +36,8 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
         ChunkCoord chunkCoord,
         bool hasChunkCoord,
         string locale,
-        LocalizationKey key)
+        LocalizationKey key
+    )
     {
         Kind = kind;
         Type = type;
@@ -72,8 +73,7 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
     /// <typeparam name="T">The definition type.</typeparam>
     /// <param name="id">Its identity.</param>
     public static DocumentPath Definition<T>(ContentId<T> id)
-        where T : Definition<T> =>
-        Definition(ContentType.Of<T>(), id.Value);
+        where T : Definition<T> => Definition(ContentType.Of<T>(), id.Value);
 
     /// <summary>The path of one definition.</summary>
     /// <param name="type">The content type.</param>
@@ -108,14 +108,7 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
     {
         ArgumentNullException.ThrowIfNull(locale);
 
-        return new(
-            DocumentKind.Localization,
-            null,
-            Guid.Empty,
-            default,
-            false,
-            locale,
-            key);
+        return new(DocumentKind.Localization, null, Guid.Empty, default, false, locale, key);
     }
 
     /// <summary>Creates the path of one UI document.</summary>
@@ -178,11 +171,9 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
         {
             DocumentKind.Definition => FormattableString.Invariant($"{Type!.Name}/{Id:D}"),
             DocumentKind.Map => FormattableString.Invariant($"map/{Id:D}"),
-            DocumentKind.MapChunk => FormattableString.Invariant(
-                $"map/{Id:D}/chunk/{ChunkCoord.X},{ChunkCoord.Y}"),
+            DocumentKind.MapChunk => FormattableString.Invariant($"map/{Id:D}/chunk/{ChunkCoord.X},{ChunkCoord.Y}"),
             DocumentKind.Rules => "rules",
-            DocumentKind.Localization => FormattableString.Invariant(
-                $"localization/{Locale}/{Key.Value}"),
+            DocumentKind.Localization => FormattableString.Invariant($"localization/{Locale}/{Key.Value}"),
             DocumentKind.UiDocument => FormattableString.Invariant($"ui/{Id:D}"),
             DocumentKind.Asset => FormattableString.Invariant($"asset/{Id:D}"),
             _ => "none",

@@ -1,10 +1,8 @@
-using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Rules;
-using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Services;
 
 namespace CryBits.Editor.Tests;
@@ -42,10 +40,13 @@ public sealed class LootTableProjectFolderTests : IDisposable
         var snapshot = EditorProjects.Open(_game).Snapshot;
         var slime = snapshot.Definitions.Npcs.Items.Single(static npc => npc.Name.Value == "npc.slime.name");
 
-        var tallies = LootTest.Run(10_000, 1, (ref DeterministicRandom random, ICollection<LootResult> results) =>
-            LootRoller.Roll(slime, snapshot.Definitions.LootTables, ref random, 1000, null, results));
+        var tallies = LootTest.Run(10_000, 1, (ref random, results) =>
+            LootRoller.Roll(slime, snapshot.Definitions.LootTables, ref random, 1000, null, results)
+        );
 
-        var gold = tallies.Single(tally => snapshot.Definitions.Items.Items.Single(item => item.Id == tally.Item).Name.Value == "item.gold.name");
+        var gold = tallies.Single(tally =>
+            snapshot.Definitions.Items.Items.Single(item => item.Id == tally.Item).Name.Value == "item.gold.name"
+        );
         Assert.Equal(10_000, gold.Uses);
     }
 

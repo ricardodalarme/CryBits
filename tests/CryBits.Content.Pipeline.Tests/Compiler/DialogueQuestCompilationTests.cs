@@ -57,8 +57,7 @@ public sealed class DialogueQuestCompilationTests
         Assert.Equal(QuestId, Assert.Single(thanks.Choices).FinishesQuest?.Value);
 
         Assert.Equal(2, definitionsRead.Get<QuestDefinition>().Count);
-        var quest = definitionsRead.Get<QuestDefinition>().Get(
-            new CryBits.Core.Ids.ContentId<QuestDefinition>(QuestId));
+        var quest = definitionsRead.Get<QuestDefinition>().Get(new Core.Ids.ContentId<QuestDefinition>(QuestId));
         Assert.Equal(QuestId, quest.Id.Value);
         Assert.Equal("quest.test.name", quest.Name.Value);
         Assert.Equal("quest.test.description", quest.Description?.Value);
@@ -66,17 +65,18 @@ public sealed class DialogueQuestCompilationTests
         Assert.Equal(OtherQuestId, quest.Requires?.Value);
         Assert.Equal(2, quest.Objectives.Length);
         Assert.Equal(
-            new QuestObjective(new CryBits.Core.Ids.ContentId<NpcDefinition>(CompilerTestWorkspace.NpcId), null, 2),
-            quest.Objectives[0]);
+            new QuestObjective(new Core.Ids.ContentId<NpcDefinition>(CompilerTestWorkspace.NpcId), null, 2),
+            quest.Objectives[0]
+        );
         Assert.Equal(
-            new QuestObjective(null, new CryBits.Core.Ids.ContentId<ItemDefinition>(CompilerTestWorkspace.ItemId), 1),
-            quest.Objectives[1]);
+            new QuestObjective(null, new Core.Ids.ContentId<ItemDefinition>(CompilerTestWorkspace.ItemId), 1),
+            quest.Objectives[1]
+        );
         Assert.Equal(30, quest.Experience);
         Assert.Equal(
-            new ItemStackDefinition(
-                new CryBits.Core.Ids.ContentId<ItemDefinition>(CompilerTestWorkspace.ItemId),
-                1),
-            Assert.Single(quest.Rewards));
+            new ItemStackDefinition(new Core.Ids.ContentId<ItemDefinition>(CompilerTestWorkspace.ItemId), 1),
+            Assert.Single(quest.Rewards)
+        );
 
         var npc = Assert.Single(definitionsRead.Npcs.Items);
         Assert.Equal(DialogueId, npc.Conversation?.Value);
@@ -89,7 +89,8 @@ public sealed class DialogueQuestCompilationTests
         using var workspace = CompilerTestWorkspace.Create(static files =>
         {
             var definitions = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.DefinitionsPath])!.AsObject();
-            definitions["dialogues"] = JsonNode.Parse($$"""
+            definitions["dialogues"] = JsonNode.Parse(
+                $$"""
                 [
                   {
                     "id": "{{DialogueId}}",
@@ -104,16 +105,17 @@ public sealed class DialogueQuestCompilationTests
                     ]
                   }
                 ]
-                """)!;
+                """
+            )!;
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
         });
 
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        var diagnostic = Assert.Single(
-            result.Diagnostics,
-            static candidate => candidate.Code == CompileDiagnosticCodes.InvalidId);
+        var diagnostic = Assert.Single(result.Diagnostics, static candidate =>
+            candidate.Code == CompileDiagnosticCodes.InvalidId
+        );
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
         Assert.Contains("definitions/core.json", diagnostic.Source, StringComparison.Ordinal);
         Assert.Contains("dialogues[0]", diagnostic.Source, StringComparison.Ordinal);
@@ -129,7 +131,8 @@ public sealed class DialogueQuestCompilationTests
         using var workspace = CompilerTestWorkspace.Create(static files =>
         {
             var definitions = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.DefinitionsPath])!.AsObject();
-            definitions["quests"] = JsonNode.Parse($$"""
+            definitions["quests"] = JsonNode.Parse(
+                $$"""
                 [
                   {
                     "id": "{{QuestId}}",
@@ -139,16 +142,17 @@ public sealed class DialogueQuestCompilationTests
                     ]
                   }
                 ]
-                """)!;
+                """
+            )!;
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
         });
 
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        var diagnostic = Assert.Single(
-            result.Diagnostics,
-            static candidate => candidate.Code == CompileDiagnosticCodes.InvalidId);
+        var diagnostic = Assert.Single(result.Diagnostics, static candidate =>
+            candidate.Code == CompileDiagnosticCodes.InvalidId
+        );
         Assert.Contains("definitions/core.json", diagnostic.Source, StringComparison.Ordinal);
         Assert.Contains("quests[0]", diagnostic.Source, StringComparison.Ordinal);
         Assert.Contains("objectives[0]", diagnostic.Source, StringComparison.Ordinal);
@@ -170,12 +174,10 @@ public sealed class DialogueQuestCompilationTests
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        var diagnostic = Assert.Single(
-            result.Diagnostics,
-            static candidate => candidate.Code == "content.reference.missing-dialogue");
-        Assert.Equal(
-            FormattableString.Invariant($"npc/{CompilerTestWorkspace.NpcId:D}"),
-            diagnostic.Source);
+        var diagnostic = Assert.Single(result.Diagnostics, static candidate =>
+            candidate.Code == "content.reference.missing-dialogue"
+        );
+        Assert.Equal(FormattableString.Invariant($"npc/{CompilerTestWorkspace.NpcId:D}"), diagnostic.Source);
         Assert.Contains("conversation", diagnostic.Message, StringComparison.Ordinal);
         Assert.Contains(missing.ToString("D"), diagnostic.Message, StringComparison.Ordinal);
     }
@@ -188,7 +190,8 @@ public sealed class DialogueQuestCompilationTests
         using var workspace = CompilerTestWorkspace.Create(files =>
         {
             var definitions = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.DefinitionsPath])!.AsObject();
-            definitions["dialogues"] = JsonNode.Parse($$"""
+            definitions["dialogues"] = JsonNode.Parse(
+                $$"""
                 [
                   {
                     "id": "{{DialogueId}}",
@@ -207,29 +210,28 @@ public sealed class DialogueQuestCompilationTests
                     ]
                   }
                 ]
-                """)!;
+                """
+            )!;
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
         });
 
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        var diagnostics = result.Diagnostics
-            .Where(static candidate => candidate.Code == "content.reference.missing-quest")
+        var diagnostics = result
+            .Diagnostics.Where(static candidate => candidate.Code == "content.reference.missing-quest")
             .ToArray();
         Assert.Equal(2, diagnostics.Length);
         Assert.All(diagnostics, diagnostic =>
         {
-            Assert.Equal(
-                FormattableString.Invariant($"dialogue/{DialogueId:D}"),
-                diagnostic.Source);
+            Assert.Equal(FormattableString.Invariant($"dialogue/{DialogueId:D}"), diagnostic.Source);
         });
-        Assert.Contains(
-            diagnostics,
-            static diagnostic => diagnostic.Message.Contains("startsQuest", StringComparison.Ordinal));
-        Assert.Contains(
-            diagnostics,
-            static diagnostic => diagnostic.Message.Contains("finishesQuest", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, static diagnostic =>
+            diagnostic.Message.Contains("startsQuest", StringComparison.Ordinal)
+        );
+        Assert.Contains(diagnostics, static diagnostic =>
+            diagnostic.Message.Contains("finishesQuest", StringComparison.Ordinal)
+        );
     }
 
     /// <summary>A quest that names a missing prerequisite, objective target, or reward is reported.</summary>
@@ -240,7 +242,8 @@ public sealed class DialogueQuestCompilationTests
         using var workspace = CompilerTestWorkspace.Create(files =>
         {
             var definitions = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.DefinitionsPath])!.AsObject();
-            definitions["quests"] = JsonNode.Parse($$"""
+            definitions["quests"] = JsonNode.Parse(
+                $$"""
                 [
                   {
                     "id": "{{QuestId}}",
@@ -253,7 +256,8 @@ public sealed class DialogueQuestCompilationTests
                     "rewards": [ { "item": "{{missing}}", "amount": 1 } ]
                   }
                 ]
-                """)!;
+                """
+            )!;
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
         });
 
@@ -261,30 +265,29 @@ public sealed class DialogueQuestCompilationTests
 
         Assert.False(result.Success);
         var questSource = FormattableString.Invariant($"quest/{QuestId:D}");
-        Assert.Contains(
-            result.Diagnostics,
-            diagnostic => diagnostic.Code == "content.reference.missing-npc"
-                && diagnostic.Source == questSource
-                && diagnostic.Message.Contains("kill", StringComparison.Ordinal));
-        Assert.Contains(
-            result.Diagnostics,
-            diagnostic => diagnostic.Code == "content.reference.missing-item"
-                && diagnostic.Source == questSource
-                && diagnostic.Message.Contains("item", StringComparison.Ordinal));
-        Assert.Contains(
-            result.Diagnostics,
-            diagnostic => diagnostic.Code == "content.reference.missing-item"
-                && diagnostic.Source == questSource
-                && diagnostic.Message.Contains("rewards", StringComparison.Ordinal));
-        Assert.Contains(
-            result.Diagnostics,
-            diagnostic => diagnostic.Code == "content.reference.missing-quest"
-                && diagnostic.Source == questSource
-                && diagnostic.Message.Contains("requires", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, diagnostic =>
+            diagnostic.Code == "content.reference.missing-npc"
+            && diagnostic.Source == questSource
+            && diagnostic.Message.Contains("kill", StringComparison.Ordinal)
+        );
+        Assert.Contains(result.Diagnostics, diagnostic =>
+            diagnostic.Code == "content.reference.missing-item"
+            && diagnostic.Source == questSource
+            && diagnostic.Message.Contains("item", StringComparison.Ordinal)
+        );
+        Assert.Contains(result.Diagnostics, diagnostic =>
+            diagnostic.Code == "content.reference.missing-item"
+            && diagnostic.Source == questSource
+            && diagnostic.Message.Contains("rewards", StringComparison.Ordinal)
+        );
+        Assert.Contains(result.Diagnostics, diagnostic =>
+            diagnostic.Code == "content.reference.missing-quest"
+            && diagnostic.Source == questSource
+            && diagnostic.Message.Contains("requires", StringComparison.Ordinal)
+        );
     }
 
-    private static string ValidDialogue() =>
-        $$"""
+    private static string ValidDialogue() => $$"""
         [
           {
             "id": "{{DialogueId}}",
@@ -324,8 +327,7 @@ public sealed class DialogueQuestCompilationTests
         ]
         """;
 
-    private static string ValidQuests() =>
-        $$"""
+    private static string ValidQuests() => $$"""
         [
           {
             "id": "{{OtherQuestId}}",

@@ -64,15 +64,21 @@ public sealed record ServerBackupOptions
                 }
 
                 var key = part[..separator].Trim();
-                if (!key.Equals("Data Source", StringComparison.OrdinalIgnoreCase)
+                if (
+                    !key.Equals("Data Source", StringComparison.OrdinalIgnoreCase)
                     && !key.Equals("DataSource", StringComparison.OrdinalIgnoreCase)
-                    && !key.Equals("Filename", StringComparison.OrdinalIgnoreCase))
+                    && !key.Equals("Filename", StringComparison.OrdinalIgnoreCase)
+                )
                 {
                     continue;
                 }
 
                 var value = part[(separator + 1)..].Trim().Trim('"');
-                if (value.Length > 0 && value != ":memory:" && !value.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+                if (
+                    value.Length > 0
+                    && value != ":memory:"
+                    && !value.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
+                )
                 {
                     var full = Path.GetFullPath(value);
                     var directory = Path.GetDirectoryName(full);
@@ -91,5 +97,6 @@ public sealed record ServerBackupOptions
     public override string ToString() =>
         string.Create(
             CultureInfo.InvariantCulture,
-            $"enabled={Enabled}, intervalHours={IntervalHours}, keep={Keep}, password=***");
+            $"enabled={Enabled}, intervalHours={IntervalHours}, keep={Keep}, password=***"
+        );
 }

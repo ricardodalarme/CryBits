@@ -1,6 +1,6 @@
-using CryBits.Gameplay.Shared.Party;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Party;
 
 namespace CryBits.Gameplay.Server.Party;
 
@@ -32,4 +32,5 @@ public readonly record struct PartyChangeFact(
     PartyId Party,
     EntityKey Leader,
     PartyChangeKind Kind,
-    Tick Tick);
+    Tick Tick
+);

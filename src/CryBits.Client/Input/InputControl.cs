@@ -298,17 +298,18 @@ public static class InputControlExtensions
     /// <summary>Returns whether a control is a signed direction or a trigger read from an analog axis.</summary>
     /// <param name="control">The control to test.</param>
     /// <returns><see langword="true"/> for a stick direction or a trigger.</returns>
-    public static bool IsAxis(this InputControl control) => control is
-        InputControl.GamepadLeftStickUp or
-        InputControl.GamepadLeftStickDown or
-        InputControl.GamepadLeftStickLeft or
-        InputControl.GamepadLeftStickRight or
-        InputControl.GamepadRightStickUp or
-        InputControl.GamepadRightStickDown or
-        InputControl.GamepadRightStickLeft or
-        InputControl.GamepadRightStickRight or
-        InputControl.GamepadTriggerLeft or
-        InputControl.GamepadTriggerRight;
+    public static bool IsAxis(this InputControl control) =>
+        control
+            is InputControl.GamepadLeftStickUp
+                or InputControl.GamepadLeftStickDown
+                or InputControl.GamepadLeftStickLeft
+                or InputControl.GamepadLeftStickRight
+                or InputControl.GamepadRightStickUp
+                or InputControl.GamepadRightStickDown
+                or InputControl.GamepadRightStickLeft
+                or InputControl.GamepadRightStickRight
+                or InputControl.GamepadTriggerLeft
+                or InputControl.GamepadTriggerRight;
 
     /// <summary>Returns whether a control is derived from the wheel delta rather than a button bit.</summary>
     /// <param name="control">The control to test.</param>
@@ -319,8 +320,7 @@ public static class InputControlExtensions
     /// <summary>Converts a control to the name a binding file uses.</summary>
     /// <param name="control">The control to format.</param>
     /// <returns>The enum name, which is the canonical binding name.</returns>
-    public static string ToBindingName(this InputControl control) =>
-        control.ToString();
+    public static string ToBindingName(this InputControl control) => control.ToString();
 
     /// <summary>Parses a binding-file control name.</summary>
     /// <param name="name">The name to parse.</param>
@@ -340,7 +340,7 @@ public static class InputControlExtensions
             return false;
         }
 
-        string trimmed = name.Trim();
+        var trimmed = name.Trim();
 
         if (char.IsAsciiDigit(trimmed[0]) || trimmed[0] is '-' or '+')
         {
@@ -383,7 +383,7 @@ public static class InputControlExtensions
 
         // Exact member-name matching: Enum.TryParse would also accept numeric values and combined
         // comma-separated names, which a binding file must never smuggle into one control.
-        foreach (InputControl candidate in Enum.GetValues<InputControl>())
+        foreach (var candidate in Enum.GetValues<InputControl>())
         {
             if (string.Equals(candidate.ToString(), trimmed, StringComparison.OrdinalIgnoreCase))
             {

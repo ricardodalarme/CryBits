@@ -1,5 +1,3 @@
-using System.ComponentModel;
-
 namespace CryBits.Editor.Panels.Properties;
 
 /// <summary>

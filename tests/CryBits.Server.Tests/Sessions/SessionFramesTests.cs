@@ -17,9 +17,24 @@ public sealed class SessionFramesTests
         var frames = new SessionFrames(transport);
         var payload = new byte[] { 1, 2, 3 };
 
-        await frames.SendAsync(MessageIds.ProtocolError, MessageChannel.Control, payload, TestContext.Current.CancellationToken);
-        await frames.SendAsync(MessageIds.ProtocolError, MessageChannel.Control, payload, TestContext.Current.CancellationToken);
-        await frames.SendAsync(MessageIds.ProtocolError, MessageChannel.Snapshots, payload, TestContext.Current.CancellationToken);
+        await frames.SendAsync(
+            MessageIds.ProtocolError,
+            MessageChannel.Control,
+            payload,
+            TestContext.Current.CancellationToken
+        );
+        await frames.SendAsync(
+            MessageIds.ProtocolError,
+            MessageChannel.Control,
+            payload,
+            TestContext.Current.CancellationToken
+        );
+        await frames.SendAsync(
+            MessageIds.ProtocolError,
+            MessageChannel.Snapshots,
+            payload,
+            TestContext.Current.CancellationToken
+        );
 
         var controlFirst = Decode(transport.Sent[0].Payload);
         var controlSecond = Decode(transport.Sent[1].Payload);
@@ -42,10 +57,15 @@ public sealed class SessionFramesTests
 
         var payload = new ArrayBufferWriter<byte>(64);
         Assert.True(MessageRegistry.TryWrite(MessageIds.ServerHello, hello, payload));
-        await frames.SendAsync(MessageIds.ServerHello, MessageChannel.Control, payload.WrittenMemory, TestContext.Current.CancellationToken);
+        await frames.SendAsync(
+            MessageIds.ServerHello,
+            MessageChannel.Control,
+            payload.WrittenMemory,
+            TestContext.Current.CancellationToken
+        );
 
         var decoded = Decode(transport.Sent[0].Payload);
-        Assert.True(MessageRegistry.TryRead(MessageIds.ServerHello, decoded.Payload.ToArray(), out object? read));
+        Assert.True(MessageRegistry.TryRead(MessageIds.ServerHello, decoded.Payload.ToArray(), out var read));
         var response = (ServerHello)read!;
 
         Assert.Equal(MessageIds.ServerHello, decoded.Header.MessageId);

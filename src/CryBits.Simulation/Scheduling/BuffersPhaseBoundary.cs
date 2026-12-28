@@ -1,7 +1,5 @@
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Scheduling;
-
 using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Simulation.Scheduling;
 
@@ -61,7 +59,6 @@ namespace CryBits.Simulation.Scheduling;
 public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
 {
     private readonly World _world;
-    private readonly IPhaseEventSink? _phaseEvents;
 
     /// <summary>Initializes the boundary of one world.</summary>
     /// <param name="world">
@@ -78,7 +75,7 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
         ArgumentNullException.ThrowIfNull(world);
 
         _world = world;
-        _phaseEvents = phaseEvents;
+        PhaseEvents = phaseEvents;
         Commands = new CommandBuffer();
         Events = new EventBuffer();
         Structural = new StructuralCommandBuffer();
@@ -94,7 +91,7 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
     public StructuralCommandBuffer Structural { get; }
 
     /// <summary>The whole-tick event sink, or <see langword="null"/> when none is attached.</summary>
-    public IPhaseEventSink? PhaseEvents => _phaseEvents;
+    public IPhaseEventSink? PhaseEvents { get; }
 
     /// <summary>Starts a tick for the buffers.</summary>
     /// <remarks>
@@ -117,7 +114,7 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
     public void BeginTick()
     {
         Structural.ClearRejections();
-        _phaseEvents?.Reset();
+        PhaseEvents?.Reset();
     }
 
     /// <summary>Opens the phase event generation and applies the structural commands released for the phase.</summary>
@@ -127,7 +124,7 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
         if (phase == SystemPhase.Ingress)
         {
             Structural.ClearRejections();
-            _phaseEvents?.Reset();
+            PhaseEvents?.Reset();
         }
 
         Events.BeginPhase();
@@ -146,20 +143,24 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
         if (!ReferenceEquals(context.World, _world))
         {
             throw new InvalidOperationException(
-                "The phase boundary and the tick context must own the same world; structural commands are applied to the boundary's world.");
+                "The phase boundary and the tick context must own the same world; structural commands are applied to the boundary's world."
+            );
         }
 
-        if (!ReferenceEquals(context.Commands, Commands)
+        if (
+            !ReferenceEquals(context.Commands, Commands)
             || !ReferenceEquals(context.Events, Events)
-            || !ReferenceEquals(context.Structural, Structural))
+            || !ReferenceEquals(context.Structural, Structural)
+        )
         {
             throw new InvalidOperationException(
-                "The phase boundary and the tick context must own the same buffers; a context built for another boundary would apply and stage into the wrong buffers.");
+                "The phase boundary and the tick context must own the same buffers; a context built for another boundary would apply and stage into the wrong buffers."
+            );
         }
 
         Structural.Apply(_world);
         Events.EndPhase();
-        _phaseEvents?.Capture(Events);
+        PhaseEvents?.Capture(Events);
     }
 
     /// <summary>
@@ -183,6 +184,6 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
         Commands.Clear();
         Structural.Clear();
         Events.Reset();
-        _phaseEvents?.Reset();
+        PhaseEvents?.Reset();
     }
 }

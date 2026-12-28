@@ -61,10 +61,10 @@ public sealed class CategoryFilter(ScreenContext context)
         }
     }
 
-    private IReadOnlyList<CryBits.Core.Ids.ContentId<ItemCategoryDefinition>> VisibleCategoryFilters()
+    private List<ContentId<ItemCategoryDefinition>> VisibleCategoryFilters()
     {
         var all = context.Content.Definitions.ItemCategories.Items;
-        var list = new List<CryBits.Core.Ids.ContentId<ItemCategoryDefinition>>(all.Count);
+        var list = new List<ContentId<ItemCategoryDefinition>>(all.Count);
         foreach (var definition in all)
         {
             if (definition.ShowAsFilter)

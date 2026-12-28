@@ -1,5 +1,5 @@
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Content.Catalogs;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Gameplay.Server.Vitals;
 
@@ -12,9 +12,7 @@ public static class CustomVitalsRules
     /// <param name="content">The pinned content snapshot that owns the vital catalog.</param>
     /// <param name="saved">Saved current values by vital key, or <see langword="null"/> when none were saved.</param>
     /// <returns>The pools in catalog order, clamped into each definition's range.</returns>
-    public static CustomVitals CreateFromContent(
-        ContentSnapshot content,
-        IReadOnlyDictionary<string, int>? saved)
+    public static CustomVitals CreateFromContent(ContentSnapshot content, IReadOnlyDictionary<string, int>? saved)
     {
         ArgumentNullException.ThrowIfNull(content);
 
@@ -25,9 +23,10 @@ public static class CustomVitalsRules
         {
             var definition = all[index];
             var maximum = Math.Max(0, definition.Maximum);
-            var current = saved is not null && saved.TryGetValue(definition.Key, out var stored)
-                ? stored
-                : definition.StartingAmount;
+            var current =
+                saved is not null && saved.TryGetValue(definition.Key, out var stored)
+                    ? stored
+                    : definition.StartingAmount;
             current = Math.Clamp(current, 0, maximum);
             pools = pools.With(index, current, maximum);
         }
@@ -89,8 +88,7 @@ public static class CustomVitalsRules
     /// <summary>Builds a saved-value lookup by vital key.</summary>
     /// <param name="states">The saved current values.</param>
     /// <returns>The lookup used when spawning a character.</returns>
-    public static Dictionary<string, int> ToLookup(
-        IReadOnlyList<(string Key, int Value)> states)
+    public static Dictionary<string, int> ToLookup(IReadOnlyList<(string Key, int Value)> states)
     {
         var lookup = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var index = 0; index < states.Count; index++)

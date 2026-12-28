@@ -54,40 +54,35 @@ public sealed record CharacterRecord(
     long Version,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    DateTimeOffset? LastSeenAt)
+    DateTimeOffset? LastSeenAt
+)
 {
-    private readonly Guid _id = ModelValidation.RequireId(Id, nameof(Id));
-    private readonly Guid _accountId = ModelValidation.RequireId(AccountId, nameof(AccountId));
-    private readonly string _nameNormalized = ModelValidation.RequireText(NameNormalized, nameof(NameNormalized));
-    private readonly CharacterState _state = State ?? throw new ArgumentNullException(nameof(State));
     private readonly string _nameDisplay = ValidateDisplayName(NameDisplay, State);
     private readonly ContentId<ClassDefinition> _classId = RequireClassId(ClassId, State);
-    private readonly ContentRevision _contentRevision = RequireContentRevision(ContentRevision);
-    private readonly long _version = ValidateVersion(Version);
 
     /// <summary>The character identity.</summary>
     /// <exception cref="ArgumentException">The identity is empty.</exception>
     public Guid Id
     {
-        get => _id;
-        init => _id = ModelValidation.RequireId(value, nameof(Id));
-    }
+        get;
+        init => field = ModelValidation.RequireId(value, nameof(Id));
+    } = ModelValidation.RequireId(Id, nameof(Id));
 
     /// <summary>The owning account.</summary>
     /// <exception cref="ArgumentException">The identity is empty.</exception>
     public Guid AccountId
     {
-        get => _accountId;
-        init => _accountId = ModelValidation.RequireId(value, nameof(AccountId));
-    }
+        get;
+        init => field = ModelValidation.RequireId(value, nameof(AccountId));
+    } = ModelValidation.RequireId(AccountId, nameof(AccountId));
 
     /// <summary>The unique, normalized character name.</summary>
     /// <exception cref="ArgumentException">The value is blank.</exception>
     public string NameNormalized
     {
-        get => _nameNormalized;
-        init => _nameNormalized = ModelValidation.RequireText(value, nameof(NameNormalized));
-    }
+        get;
+        init => field = ModelValidation.RequireText(value, nameof(NameNormalized));
+    } = ModelValidation.RequireText(NameNormalized, nameof(NameNormalized));
 
     /// <summary>The character name spelling shown in game.</summary>
     /// <exception cref="ArgumentException">
@@ -99,11 +94,12 @@ public sealed record CharacterRecord(
         init
         {
             var name = ModelValidation.RequireText(value, nameof(NameDisplay));
-            if (_state is not null && !string.Equals(_state.DisplayName, name, StringComparison.Ordinal))
+            if (State is not null && !string.Equals(State.DisplayName, name, StringComparison.Ordinal))
             {
                 throw new ArgumentException(
                     "The row display name must match the state document display name.",
-                    nameof(NameDisplay));
+                    nameof(NameDisplay)
+                );
             }
 
             _nameDisplay = name;
@@ -120,11 +116,9 @@ public sealed record CharacterRecord(
         init
         {
             var classId = RequireClassId(value);
-            if (_state is not null && _state.ClassId != classId)
+            if (State is not null && State.ClassId != classId)
             {
-                throw new ArgumentException(
-                    "The row class must match the state document class.",
-                    nameof(ClassId));
+                throw new ArgumentException("The row class must match the state document class.", nameof(ClassId));
             }
 
             _classId = classId;
@@ -139,48 +133,42 @@ public sealed record CharacterRecord(
     /// <exception cref="ArgumentNullException">The document is <see langword="null"/>.</exception>
     public CharacterState State
     {
-        get => _state;
+        get;
         init
         {
             var state = value ?? throw new ArgumentNullException(nameof(State));
-            _state = state;
+            field = state;
             _classId = state.ClassId;
             _nameDisplay = state.DisplayName;
         }
-    }
+    } = State ?? throw new ArgumentNullException(nameof(State));
 
     /// <summary>The content revision the state was written against.</summary>
     /// <exception cref="ArgumentException">The revision is empty.</exception>
     public ContentRevision ContentRevision
     {
-        get => _contentRevision;
-        init => _contentRevision = RequireContentRevision(value);
-    }
+        get;
+        init => field = RequireContentRevision(value);
+    } = RequireContentRevision(ContentRevision);
 
     /// <summary>The optimistic concurrency token.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
     public long Version
     {
-        get => _version;
-        init => _version = ValidateVersion(value);
-    }
+        get;
+        init => field = ValidateVersion(value);
+    } = ValidateVersion(Version);
 
     private static ContentId<ClassDefinition> RequireClassId(ContentId<ClassDefinition> value) =>
-        value.IsEmpty
-            ? throw new ArgumentException("A durable character must name a class.", nameof(ClassId))
-            : value;
+        value.IsEmpty ? throw new ArgumentException("A durable character must name a class.", nameof(ClassId)) : value;
 
-    private static ContentId<ClassDefinition> RequireClassId(
-        ContentId<ClassDefinition> value,
-        CharacterState state)
+    private static ContentId<ClassDefinition> RequireClassId(ContentId<ClassDefinition> value, CharacterState state)
     {
         ArgumentNullException.ThrowIfNull(state);
         var classId = RequireClassId(value);
         return state.ClassId == classId
             ? classId
-            : throw new ArgumentException(
-                "The row class must match the state document class.",
-                nameof(ClassId));
+            : throw new ArgumentException("The row class must match the state document class.", nameof(ClassId));
     }
 
     private static string ValidateDisplayName(string value, CharacterState state)
@@ -191,12 +179,16 @@ public sealed record CharacterRecord(
             ? name
             : throw new ArgumentException(
                 "The row display name must match the state document display name.",
-                nameof(NameDisplay));
+                nameof(NameDisplay)
+            );
     }
 
     private static ContentRevision RequireContentRevision(ContentRevision value) =>
         value.IsEmpty
-            ? throw new ArgumentException("A durable character must record a content revision.", nameof(ContentRevision))
+            ? throw new ArgumentException(
+                "A durable character must record a content revision.",
+                nameof(ContentRevision)
+            )
             : value;
 
     private static long ValidateVersion(long value) =>
@@ -225,7 +217,8 @@ public sealed record CharacterRecord(
         CharacterState state,
         ContentRevision contentRevision,
         DateTimeOffset updatedAt,
-        DateTimeOffset? lastSeenAt)
+        DateTimeOffset? lastSeenAt
+    )
     {
         ArgumentNullException.ThrowIfNull(state);
 

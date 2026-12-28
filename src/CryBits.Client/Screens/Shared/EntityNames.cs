@@ -19,7 +19,7 @@ public sealed class EntityNames(ReplicaWorld world, Func<ContentSnapshot> conten
     /// <param name="key">Who.</param>
     public string Of(EntityKey key)
     {
-        if (!world.TryGet(key, out ReplicaEntity? entity))
+        if (!world.TryGet(key, out var entity))
         {
             return texts.Local("ui.common.someone", "Someone");
         }

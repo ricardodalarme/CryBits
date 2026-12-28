@@ -12,7 +12,6 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Vitals;
@@ -46,16 +45,19 @@ public sealed class CharacterSaveSystemTests
                 1,
                 0,
                 0,
-                Done: true));
+                Done: true
+            )
+        );
         var handle = DomainTestKit.AddPlayer(world, 1, inventory, equipment, hotbar);
         Overwrite(world, handle, quests);
 
         var tile = new TilePosition(3, 4);
         var position = new Position(DomainTestKit.Map, tile.ToWorldCenter(), Direction.Left);
         var profile = new PlayerProfile(
-            CryBits.Core.Collections.FixedString64.From("Snapshot"),
+            Core.Collections.FixedString64.From("Snapshot"),
             InventoryTestKit.HeroClass,
-            AccessLevel: 2);
+            AccessLevel: 2
+        );
         var appearance = new Appearance(new AssetId(Guid.Parse("55555555-6666-4777-8888-999999999999")), 3, 1, 2, 3);
         var vitals = new VitalPools(42, 11, 100, 50);
         var progression = new ProgressionState(1234, 5, 6, 1, 2, 3, 4, 5);
@@ -81,8 +83,10 @@ public sealed class CharacterSaveSystemTests
         Assert.Equal(equipment, save.Equipment);
         Assert.Equal(
             ["rpg.appearance", "rpg.hotbar", "rpg.progression", "rpg.quest_log", "rpg.vitals"],
-            save.Sections.Select(section => section.Name).Intersect(
-                ["rpg.appearance", "rpg.hotbar", "rpg.progression", "rpg.quest_log", "rpg.vitals"]).Order(StringComparer.Ordinal));
+            save.Sections.Select(section => section.Name)
+                .Intersect(["rpg.appearance", "rpg.hotbar", "rpg.progression", "rpg.quest_log", "rpg.vitals"])
+                .Order(StringComparer.Ordinal)
+        );
 
         // Every section reads back as the component it came from.
         var restored = DomainTestKit.AddPlayer(world, 2);
@@ -379,7 +383,8 @@ public sealed class CharacterSaveSystemTests
         var system = new CharacterSaveSystem(
             sink,
             options: new CharacterSaveOptions(saveCadenceTicks: 100),
-            diagnostics: diagnostics);
+            diagnostics: diagnostics
+        );
         var zone = CoreSystemTestKit.Zone;
         var original = DomainTestKit.AddPlayer(world, 1);
         var originalKey = world.Entities.Key(original);
@@ -422,9 +427,7 @@ public sealed class CharacterSaveSystemTests
         var content = DomainTestKit.Content();
         var world = DomainTestKit.NewWorld(content);
         var sink = new RecordingSaveSink();
-        var system = new CharacterSaveSystem(
-            sink,
-            options: new CharacterSaveOptions(saveCadenceTicks: 2));
+        var system = new CharacterSaveSystem(sink, options: new CharacterSaveOptions(saveCadenceTicks: 2));
         var handle = DomainTestKit.AddPlayer(world, 1, DomainTestKit.Inventory((InventoryTestKit.Gold, 1)));
 
         var first = DomainTestKit.Context(world, content, 1);
@@ -454,9 +457,7 @@ public sealed class CharacterSaveSystemTests
         var content = DomainTestKit.Content();
         var world = DomainTestKit.NewWorld(content);
         var sink = new RecordingSaveSink();
-        var system = new CharacterSaveSystem(
-            sink,
-            options: new CharacterSaveOptions(saveCadenceTicks: 3));
+        var system = new CharacterSaveSystem(sink, options: new CharacterSaveOptions(saveCadenceTicks: 3));
         DomainTestKit.AddPlayer(world, 1);
 
         foreach (var tick in new long[] { 1, 2, 3, 4 })
@@ -471,7 +472,7 @@ public sealed class CharacterSaveSystemTests
     }
 
     /// <summary>Extracts one save from an identical fixture world.</summary>
-    private static CharacterSave Extract(CryBits.Content.Catalogs.ContentSnapshot content)
+    private static CharacterSave Extract(Content.Catalogs.ContentSnapshot content)
     {
         var world = DomainTestKit.NewWorld(content);
         var sink = new RecordingSaveSink();

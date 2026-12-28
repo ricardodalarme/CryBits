@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -10,9 +12,6 @@ using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
-using System.Collections.ObjectModel;
-using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Content.Pipeline.Session;
 
@@ -32,9 +31,6 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
     private readonly Dictionary<DocumentPath, object?> _overlay = [];
     private readonly List<Change> _done = [];
     private readonly List<Change> _undone = [];
-    private ContentSnapshot _base;
-    private DocumentSet? _baseDocuments;
-    private ContentRevision _draftRevision;
     private ReadOnlyCollection<DocumentPath>? _dirty;
     private WorkspaceDiff? _diff;
     private ContentSnapshot? _draft;
@@ -53,10 +49,10 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
     public ProjectSession(ContentSnapshot content, IContentStore? store = null, ContentVocabulary? effects = null)
     {
         ArgumentNullException.ThrowIfNull(content);
-        _base = content;
+        BaseSnapshot = content;
         _store = store;
         _effects = effects ?? ContentVocabulary.BuiltIn;
-        _draftRevision = content.Revision.IsEmpty ? ContentRevision.New() : content.Revision;
+        DraftRevision = content.Revision.IsEmpty ? ContentRevision.New() : content.Revision;
     }
 
     /// <summary>Opens a session on a game folder.</summary>
@@ -92,13 +88,13 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
     }
 
     /// <inheritdoc />
-    public ContentRevision BaseRevision => _base.Revision;
+    public ContentRevision BaseRevision => BaseSnapshot.Revision;
 
     /// <summary>What was opened or last saved.</summary>
-    public ContentSnapshot BaseSnapshot => _base;
+    public ContentSnapshot BaseSnapshot { get; private set; }
 
     /// <inheritdoc />
-    public ContentRevision DraftRevision => _draftRevision;
+    public ContentRevision DraftRevision { get; private set; }
 
     /// <inheritdoc />
     public bool HasChanges => _overlay.Count > 0;
@@ -128,10 +124,7 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
         {
             lock (_gate)
             {
-                return
-                [
-                    .. _overlay.Values.OfType<UiDocument>().OrderBy(static document => document.Id),
-                ];
+                return [.. _overlay.Values.OfType<UiDocument>().OrderBy(static document => document.Id)];
             }
         }
     }
@@ -146,7 +139,8 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
         ThrowIfDisposed();
         lock (_gate)
         {
-            var group = _forcedDepth > 0 ? _forcedGroup
+            var group =
+                _forcedDepth > 0 ? _forcedGroup
                 : coalesceWithPrevious && ContinuesStroke() && CanCoalesce(_done[^1].Edit, edit) ? _openGroup
                 : ++_groups;
             if (Stage(edit, group))
@@ -171,7 +165,8 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
         ThrowIfDisposed();
         lock (_gate)
         {
-            var group = _forcedDepth > 0 ? _forcedGroup
+            var group =
+                _forcedDepth > 0 ? _forcedGroup
                 : coalesceWithPrevious && ContinuesStroke() ? _openGroup
                 : ++_groups;
             var count = _done.Count;
@@ -254,7 +249,7 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
         ThrowIfDisposed();
         lock (_gate)
         {
-            return _draft ??= Materialize(_base, _overlay, _draftRevision);
+            return _draft ??= Materialize(BaseSnapshot, _overlay, DraftRevision);
         }
     }
 
@@ -340,7 +335,8 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
                 return Blocked(validation);
             }
 
-            var draft = await Task.Run(() => Materialize(input.Base, input.Overlay, input.Revision), ct).ConfigureAwait(true);
+            var draft = await Task.Run(() => Materialize(input.Base, input.Overlay, input.Revision), ct)
+                .ConfigureAwait(true);
             if (await Task.Run(() => Write(draft), ct).ConfigureAwait(true) is { } failure)
             {
                 return failure;
@@ -366,8 +362,8 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
         ThrowIfDisposed();
         lock (_gate)
         {
-            _base = _base.WithAssets(assets);
-            _baseDocuments = null;
+            BaseSnapshot = BaseSnapshot.WithAssets(assets);
+            BaseDocuments = null;
             Touch();
         }
 
@@ -383,7 +379,13 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
         ThrowIfDisposed();
         lock (_gate)
         {
-            if (!WorkspaceDiagnosticTargets.TryResolve(diagnostic.Source, _base.Localization.FallbackLocale, out path))
+            if (
+                !WorkspaceDiagnosticTargets.TryResolve(
+                    diagnostic.Source,
+                    BaseSnapshot.Localization.FallbackLocale,
+                    out path
+                )
+            )
             {
                 return false;
             }
@@ -399,7 +401,12 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
 
     bool IWorkspaceEditContext.TryGetDocument(DocumentPath path, out object? value) => TryRead(path, out value);
 
-    private DocumentSet BaseDocuments => _baseDocuments ??= DocumentSet.FromSnapshot(_base);
+    [AllowNull]
+    private DocumentSet BaseDocuments
+    {
+        get => field ??= DocumentSet.FromSnapshot(BaseSnapshot);
+        set;
+    }
 
     private bool TryRead(DocumentPath path, out object? value) =>
         (_overlay.TryGetValue(path, out value) || BaseDocuments.TryGetValue(path, out value)) && value is not null;
@@ -417,7 +424,8 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
         if (after is not null && before is not null && after.GetType() != before.GetType())
         {
             throw new InvalidOperationException(
-                FormattableString.Invariant($"The edit for '{edit.Path}' changed the document type."));
+                FormattableString.Invariant($"The edit for '{edit.Path}' changed the document type.")
+            );
         }
 
         if (DocumentFingerprint.Same(edit.Path, before, after))
@@ -445,8 +453,11 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
             first--;
         }
 
-        if (first < _done.Count - 1 && (first == 0 || _done[first - 1].Group != group) &&
-            DocumentFingerprint.Same(path, _done[first].Before, _done[^1].After))
+        if (
+            first < _done.Count - 1
+            && (first == 0 || _done[first - 1].Group != group)
+            && DocumentFingerprint.Same(path, _done[first].Before, _done[^1].After)
+        )
         {
             _done.RemoveRange(first, _done.Count - first);
             _openGroup = 0;
@@ -522,14 +533,15 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
     {
         lock (_gate)
         {
-            return new Input(_base, new Dictionary<DocumentPath, object?>(_overlay), _draftRevision, _version);
+            return new Input(BaseSnapshot, [with(_overlay)], DraftRevision, _version);
         }
     }
 
     private static ContentSnapshot Materialize(
         ContentSnapshot content,
         Dictionary<DocumentPath, object?> overlay,
-        ContentRevision revision) =>
+        ContentRevision revision
+    ) =>
         overlay.Count > 0 ? ContentMaterializer.Materialize(content, overlay, revision)
         : revision == content.Revision ? content
         : content.WithRevision(revision);
@@ -538,7 +550,8 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
     {
         ct.ThrowIfCancellationRequested();
         var result = WorkspaceValidationResult.FromReport(
-            ContentValidator.Validate(Materialize(input.Base, input.Overlay, input.Revision), _effects));
+            ContentValidator.Validate(Materialize(input.Base, input.Overlay, input.Revision), _effects)
+        );
         ct.ThrowIfCancellationRequested();
         return result;
     }
@@ -577,9 +590,9 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
                 return false;
             }
 
-            _draftRevision = ContentRevision.New();
-            _base = written.WithRevision(_draftRevision);
-            _baseDocuments = null;
+            DraftRevision = ContentRevision.New();
+            BaseSnapshot = written.WithRevision(DraftRevision);
+            BaseDocuments = null;
             _overlay.Clear();
             _openGroup = 0;
             Touch();
@@ -589,15 +602,17 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
 
     private static SaveResult NothingToSave() => new(SaveOutcome.NothingToSave, [], "There is nothing to save.");
 
-    private static SaveResult Blocked(WorkspaceValidationResult validation) => new(
-        SaveOutcome.ValidationBlocked,
-        validation.Diagnostics,
-        FormattableString.Invariant($"Not saved: {validation.ErrorCount} validation error(s)."));
+    private static SaveResult Blocked(WorkspaceValidationResult validation) =>
+        new(
+            SaveOutcome.ValidationBlocked,
+            validation.Diagnostics,
+            FormattableString.Invariant($"Not saved: {validation.ErrorCount} validation error(s).")
+        );
 
     private string ResolveLocalizationLocale(LocalizationKey key, string fallbackLocale)
     {
         var locales = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var locale in _base.Localization.SortedLocales)
+        foreach (var locale in BaseSnapshot.Localization.SortedLocales)
         {
             locales.Add(locale);
         }
@@ -629,11 +644,11 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
     }
 
     private static bool CanCoalesce(WorkspaceEdit previous, WorkspaceEdit edit) =>
-        previous is SetTileEdit before &&
-        edit is SetTileEdit next &&
-        before.Path == next.Path &&
-        before.Layer == next.Layer &&
-        before.LocalIndex - next.LocalIndex is 1 or -1;
+        previous is SetTileEdit before
+        && edit is SetTileEdit next
+        && before.Path == next.Path
+        && before.Layer == next.Layer
+        && before.LocalIndex - next.LocalIndex is 1 or -1;
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -643,7 +658,8 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
         ContentSnapshot Base,
         Dictionary<DocumentPath, object?> Overlay,
         ContentRevision Revision,
-        int Version);
+        int Version
+    );
 
     private sealed class UndoGroup(ProjectSession session) : IDisposable
     {

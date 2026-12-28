@@ -30,6 +30,7 @@ namespace CryBits.Persistence.Models;
 /// token is cleared when it is consumed, so a used token no longer verifies.
 /// </para>
 /// </remarks>
+#pragma warning disable IDE1006 // Constructor parameter names are the persisted JSON and EF field names.
 public sealed record AccountRecord
 {
     private const int MaxRecoveryCodeHashLength = 256;
@@ -48,7 +49,6 @@ public sealed record AccountRecord
     private readonly string? _passwordResetTokenHash;
     private readonly string? _passwordResetTokenScheme;
     private readonly DateTimeOffset? _passwordResetTokenExpiresAt;
-    private readonly DateTimeOffset? _muteExpiresAt;
 
     /// <summary>Creates an account record.</summary>
     /// <param name="Id">The account identity.</param>
@@ -85,7 +85,8 @@ public sealed record AccountRecord
         string? PasswordResetTokenHash = null,
         string? PasswordResetTokenScheme = null,
         DateTimeOffset? PasswordResetTokenExpiresAt = null,
-        DateTimeOffset? MuteExpiresAt = null)
+        DateTimeOffset? MuteExpiresAt = null
+    )
     {
         _id = ModelValidation.RequireId(Id, nameof(Id));
         _usernameNormalized = ModelValidation.RequireText(UsernameNormalized, nameof(UsernameNormalized));
@@ -96,26 +97,27 @@ public sealed record AccountRecord
         _recoveryCodeHash = ModelValidation.OptionalText(
             RecoveryCodeHash,
             nameof(RecoveryCodeHash),
-            MaxRecoveryCodeHashLength);
+            MaxRecoveryCodeHashLength
+        );
         _recoveryCodeScheme = ModelValidation.OptionalText(
             RecoveryCodeScheme,
             nameof(RecoveryCodeScheme),
-            MaxRecoveryCodeSchemeLength);
+            MaxRecoveryCodeSchemeLength
+        );
         ValidateRecoveryPair(_recoveryCodeHash, _recoveryCodeScheme);
         _passwordResetTokenHash = ModelValidation.OptionalText(
             PasswordResetTokenHash,
             nameof(PasswordResetTokenHash),
-            MaxPasswordResetTokenHashLength);
+            MaxPasswordResetTokenHashLength
+        );
         _passwordResetTokenScheme = ModelValidation.OptionalText(
             PasswordResetTokenScheme,
             nameof(PasswordResetTokenScheme),
-            MaxPasswordResetTokenSchemeLength);
+            MaxPasswordResetTokenSchemeLength
+        );
         _passwordResetTokenExpiresAt = PasswordResetTokenExpiresAt;
-        _muteExpiresAt = MuteExpiresAt;
-        ValidatePasswordResetToken(
-            _passwordResetTokenHash,
-            _passwordResetTokenScheme,
-            _passwordResetTokenExpiresAt);
+        this.MuteExpiresAt = MuteExpiresAt;
+        ValidatePasswordResetToken(_passwordResetTokenHash, _passwordResetTokenScheme, _passwordResetTokenExpiresAt);
         this.Access = Access;
         this.Status = Status;
         this.CreatedAt = CreatedAt;
@@ -189,10 +191,7 @@ public sealed record AccountRecord
         get => _recoveryCodeHash;
         init
         {
-            var validated = ModelValidation.OptionalText(
-                value,
-                nameof(RecoveryCodeHash),
-                MaxRecoveryCodeHashLength);
+            var validated = ModelValidation.OptionalText(value, nameof(RecoveryCodeHash), MaxRecoveryCodeHashLength);
             ValidateRecoveryPair(validated, _recoveryCodeScheme);
             _recoveryCodeHash = validated;
         }
@@ -208,7 +207,8 @@ public sealed record AccountRecord
             var validated = ModelValidation.OptionalText(
                 value,
                 nameof(RecoveryCodeScheme),
-                MaxRecoveryCodeSchemeLength);
+                MaxRecoveryCodeSchemeLength
+            );
             ValidateRecoveryPair(_recoveryCodeHash, validated);
             _recoveryCodeScheme = validated;
         }
@@ -224,7 +224,8 @@ public sealed record AccountRecord
             var validated = ModelValidation.OptionalText(
                 value,
                 nameof(PasswordResetTokenHash),
-                MaxPasswordResetTokenHashLength);
+                MaxPasswordResetTokenHashLength
+            );
             ValidatePasswordResetToken(validated, _passwordResetTokenScheme, _passwordResetTokenExpiresAt);
             _passwordResetTokenHash = validated;
         }
@@ -240,7 +241,8 @@ public sealed record AccountRecord
             var validated = ModelValidation.OptionalText(
                 value,
                 nameof(PasswordResetTokenScheme),
-                MaxPasswordResetTokenSchemeLength);
+                MaxPasswordResetTokenSchemeLength
+            );
             ValidatePasswordResetToken(_passwordResetTokenHash, validated, _passwordResetTokenExpiresAt);
             _passwordResetTokenScheme = validated;
         }
@@ -259,11 +261,7 @@ public sealed record AccountRecord
     }
 
     /// <summary>When the account's mute ends, or <see langword="null"/> for a permanent or absent mute.</summary>
-    public DateTimeOffset? MuteExpiresAt
-    {
-        get => _muteExpiresAt;
-        init => _muteExpiresAt = value;
-    }
+    public DateTimeOffset? MuteExpiresAt { get; init; }
 
     /// <summary>
     /// Returns a copy with a new recovery-code hash/scheme pair, or with the pair cleared.
@@ -294,7 +292,8 @@ public sealed record AccountRecord
             _passwordResetTokenHash,
             _passwordResetTokenScheme,
             _passwordResetTokenExpiresAt,
-            _muteExpiresAt);
+            MuteExpiresAt
+        );
 
     /// <summary>Returns a copy with the recovery code cleared.</summary>
     /// <returns>A new account record without recovery-code material.</returns>
@@ -323,7 +322,8 @@ public sealed record AccountRecord
             _passwordResetTokenHash,
             _passwordResetTokenScheme,
             _passwordResetTokenExpiresAt,
-            _muteExpiresAt);
+            MuteExpiresAt
+        );
 
     /// <summary>Returns a copy with a new single-use password reset token, or with the token cleared.</summary>
     /// <param name="tokenHash">The new token hash, or <see langword="null"/> to clear the token.</param>
@@ -331,10 +331,7 @@ public sealed record AccountRecord
     /// <param name="expiresAt">When the token expires, or <see langword="null"/> to clear the token.</param>
     /// <returns>A new account record with the token fields applied together.</returns>
     /// <exception cref="ArgumentException">The token fields are inconsistent, blank or over the column length.</exception>
-    public AccountRecord WithPasswordResetToken(
-        string? tokenHash,
-        string? tokenScheme,
-        DateTimeOffset? expiresAt) =>
+    public AccountRecord WithPasswordResetToken(string? tokenHash, string? tokenScheme, DateTimeOffset? expiresAt) =>
         new(
             Id,
             UsernameNormalized,
@@ -351,12 +348,14 @@ public sealed record AccountRecord
             tokenHash,
             tokenScheme,
             expiresAt,
-            _muteExpiresAt);
+            MuteExpiresAt
+        );
 
     /// <summary>Returns a copy with the password reset token cleared.</summary>
     /// <returns>A new account record without reset-token material.</returns>
     public AccountRecord WithoutPasswordResetToken() => WithPasswordResetToken(null, null, null);
 
+#pragma warning disable IDE0051 // The compiler calls PrintMembers from ToString; it redacts credential material.
     /// <summary>Writes the non-sensitive account shape, redacting credential material.</summary>
     /// <param name="builder">The record text builder.</param>
     /// <returns>Always <see langword="true"/> so the base record prints its suffix.</returns>
@@ -380,16 +379,18 @@ public sealed record AccountRecord
         builder.Append(UpdatedAt);
         builder.Append(", MuteExpiresAt = ");
         builder.Append(MuteExpiresAt);
-        builder.Append(", PasswordHash = ***, PasswordScheme = ***, RecoveryCodeHash = ***, RecoveryCodeScheme = ***, PasswordResetTokenHash = ***, PasswordResetTokenScheme = ***, PasswordResetTokenExpiresAt = ***");
+        builder.Append(
+            ", PasswordHash = ***, PasswordScheme = ***, RecoveryCodeHash = ***, RecoveryCodeScheme = ***, PasswordResetTokenHash = ***, PasswordResetTokenScheme = ***, PasswordResetTokenExpiresAt = ***"
+        );
         return true;
     }
+#pragma warning restore IDE0051
 
     private static void ValidateRecoveryPair(string? hash, string? scheme)
     {
         if ((hash is null) != (scheme is null))
         {
-            throw new ArgumentException(
-                "RecoveryCodeHash and RecoveryCodeScheme must both be set or both be absent.");
+            throw new ArgumentException("RecoveryCodeHash and RecoveryCodeScheme must both be set or both be absent.");
         }
     }
 
@@ -398,13 +399,15 @@ public sealed record AccountRecord
         if ((hash is null) != (scheme is null))
         {
             throw new ArgumentException(
-                "PasswordResetTokenHash and PasswordResetTokenScheme must both be set or both be absent.");
+                "PasswordResetTokenHash and PasswordResetTokenScheme must both be set or both be absent."
+            );
         }
 
         if ((hash is null) != (expiresAt is null))
         {
             throw new ArgumentException(
-                "PasswordResetTokenExpiresAt must be set when and only when a password reset token is stored.");
+                "PasswordResetTokenExpiresAt must be set when and only when a password reset token is stored."
+            );
         }
     }
 
@@ -413,3 +416,4 @@ public sealed record AccountRecord
             ? throw new ArgumentOutOfRangeException(nameof(Version), value, "The version must not be negative.")
             : value;
 }
+#pragma warning restore IDE1006

@@ -1,9 +1,8 @@
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Reflection;
 using System.Text.Json;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Content.Catalogs;
 
@@ -92,7 +91,7 @@ public abstract class ContentType
     public static ContentType Of(Type recordType)
     {
         ArgumentNullException.ThrowIfNull(recordType);
-        foreach (ContentType type in BuiltIn)
+        foreach (var type in BuiltIn)
         {
             if (type.RecordType == recordType)
             {
@@ -176,22 +175,29 @@ public abstract class ContentType
         where T : Definition<T> => new(typeof(T).GetCustomAttribute<DefinitionAttribute>(), builtIn: true);
 
     private static ContentType Create(Type recordType, bool builtIn) =>
-        (ContentType)Activator.CreateInstance(
-            typeof(Typed<>).MakeGenericType(recordType),
-            recordType.GetCustomAttribute<DefinitionAttribute>(inherit: false),
-            builtIn)!;
+        (ContentType)
+            Activator.CreateInstance(
+                typeof(Typed<>).MakeGenericType(recordType),
+                recordType.GetCustomAttribute<DefinitionAttribute>(inherit: false),
+                builtIn
+            )!;
 
     // "mygame.ore_node" reads as "Ore node": the prefix only keeps modules apart.
     private static string TitleOf(Type recordType, string? name)
     {
-        string words = name is null
-            ? (recordType.Name.EndsWith("Definition", StringComparison.Ordinal) ? recordType.Name[..^"Definition".Length] : recordType.Name)
-            : name[(name.LastIndexOf('.') + 1)..];
+        var words = name is null
+            ? (
+                recordType.Name.EndsWith("Definition", StringComparison.Ordinal)
+                    ? recordType.Name[..^"Definition".Length]
+                    : recordType.Name
+            )
+            : name[(name.LastIndexOf('.', StringComparison.Ordinal) + 1)..];
         words = words.Replace('_', ' ');
         return words.Length == 0 ? words : char.ToUpperInvariant(words[0]) + words[1..];
     }
 
-    private sealed class Typed<T>(DefinitionAttribute? attribute, bool builtIn) : ContentType(typeof(T), attribute, builtIn)
+    private sealed class Typed<T>(DefinitionAttribute? attribute, bool builtIn)
+        : ContentType(typeof(T), attribute, builtIn)
         where T : Definition<T>
     {
         public override IDefinitionCatalog EmptyCatalog => DefinitionCatalog<T>.Empty;
@@ -204,8 +210,16 @@ public abstract class ContentType
         internal override void Write(Utf8JsonWriter writer, DefinitionSet set, JsonSerializerOptions options) =>
             JsonSerializer.Serialize(writer, set.Get<T>().Items, options);
 
-        internal override DefinitionSet Read(ref Utf8JsonReader reader, DefinitionSet set, JsonSerializerOptions options) =>
-            set.WithCatalog(new DefinitionCatalog<T>(
-                JsonSerializer.Deserialize<T[]>(ref reader, options) ?? throw new JsonException($"'{ListName}' is null.")));
+        internal override DefinitionSet Read(
+            ref Utf8JsonReader reader,
+            DefinitionSet set,
+            JsonSerializerOptions options
+        ) =>
+            set.WithCatalog(
+                new DefinitionCatalog<T>(
+                    JsonSerializer.Deserialize<T[]>(ref reader, options)
+                        ?? throw new JsonException($"'{ListName}' is null.")
+                )
+            );
     }
 }

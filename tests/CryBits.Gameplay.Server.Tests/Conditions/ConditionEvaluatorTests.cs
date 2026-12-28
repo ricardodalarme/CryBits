@@ -1,4 +1,4 @@
-using CryBits.Gameplay.Shared.Inventory;
+using System.Text.Json;
 using CryBits.Content.Definitions;
 using CryBits.Content.Serialization;
 using CryBits.Core.Determinism;
@@ -7,7 +7,7 @@ using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 using CryBits.Gameplay.Server.Variables;
-using System.Text.Json;
+using CryBits.Gameplay.Shared.Inventory;
 
 namespace CryBits.Gameplay.Server.Tests.Conditions;
 
@@ -17,16 +17,11 @@ public sealed class ConditionEvaluatorTests
     public void Condition_json_round_trips_nested_groups_and_describes_plain_english()
     {
         var keyId = new ContentId<ItemDefinition>(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
-        var group = new AllCondition(
-        [
+        var group = new AllCondition([
             new LevelCondition(10, ComparisonOperator.GreaterOrEqual),
             new HasItemCondition(keyId, 1),
             new VariableCondition("is_night", VariableScope.World, ComparisonOperator.Equal, 1),
-            new AnyCondition(
-            [
-                new FormulaCondition("strength * 2 >= 20"),
-                new ChanceCondition(75),
-            ]),
+            new AnyCondition([new FormulaCondition("strength * 2 >= 20"), new ChanceCondition(75)]),
         ])
         {
             FailureMessage = "Requires level 10, the key, and night.",
@@ -54,11 +49,16 @@ public sealed class ConditionEvaluatorTests
         variables.SetNumber(VariableScope.Character, playerKey.Value, "tokens", 5);
         variables.SetNumber(VariableScope.World, Guid.Empty, "required_tokens", 10);
 
-        var nightAndKey = new AllCondition(
-        [
+        var nightAndKey = new AllCondition([
             new VariableCondition("is_night", VariableScope.World, ComparisonOperator.Equal, 1),
             new HasItemCondition(InventoryTestKit.Gold, 1) { FailureMessage = "You need a potion key." },
-            new VariableCondition("tokens", VariableScope.Character, ComparisonOperator.GreaterOrEqual, OtherKey: "required_tokens", OtherScope: VariableScope.World),
+            new VariableCondition(
+                "tokens",
+                VariableScope.Character,
+                ComparisonOperator.GreaterOrEqual,
+                OtherKey: "required_tokens",
+                OtherScope: VariableScope.World
+            ),
         ]);
 
         var ctx = new ConditionContext(zone.World, zone.Content, player, variables: variables);
@@ -125,6 +125,7 @@ public sealed class ConditionEvaluatorTests
     private sealed record CustomFlagCondition(bool Allowed) : Condition
     {
         public override string Type => "mygame.custom_flag";
+
         public override string Describe() => Allowed ? "Allowed" : "Denied";
     }
 

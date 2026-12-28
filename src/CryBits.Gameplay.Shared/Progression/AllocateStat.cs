@@ -1,5 +1,5 @@
-using CryBits.Contracts.Common;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Progression;
@@ -24,7 +24,8 @@ public readonly partial record struct AllocateStat(AttributeKind Attribute, stri
         {
             throw new CommandValidationException(
                 CommandRejectionReason.InvalidState,
-                $"A content stat key must be 1 to {MaxStatKeyLength} characters long.");
+                $"A content stat key must be 1 to {MaxStatKeyLength} characters long."
+            );
         }
     }
 }

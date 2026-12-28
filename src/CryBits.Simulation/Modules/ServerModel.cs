@@ -1,5 +1,5 @@
-using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
+using CryBits.Contracts.Modules;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 
@@ -16,8 +16,11 @@ public sealed class ServerModel
         GameModel game,
         ImmutableArray<SystemRegistration> systems,
         Dictionary<Type, IServerRegistry> registries,
-        ImmutableArray<Action<IEventDeliveryVisitor>> deliveries) =>
+        ImmutableArray<Action<IEventDeliveryVisitor>> deliveries
+    )
+    {
         (Game, _systems, _registries, _deliveries) = (game, systems, registries, deliveries);
+    }
 
     /// <summary>Visits the events that have their own audience rules.</summary>
     public void VisitDeliveries(IEventDeliveryVisitor visitor)
@@ -71,25 +74,30 @@ public sealed class ServerModel
     /// </summary>
     /// <param name="services">What systems registered with a service factory are built from.</param>
     public SystemDescriptor[] CreateDescriptors(IServiceProvider? services = null) =>
-    [
-        .. _systems.Select(s =>
-        {
-            ISystem instance = s.NeedsServices
-                ? s.Create(services ?? throw new ModuleException(
-                    $"{s.Module}: {s.Type.Name} needs zone services and none were given."))
-                : s.Create(null!);
-            return instance is IDescribedSystem described
-                ? described.CreateDescriptor(enforceWrites: true, s.Name, s.Stage, s.After)
-                : SystemDescriptor.FromInstance(instance, s.Name, s.Stage, enforceWrites: true, s.After);
-        }),
-    ];
+        [
+            .. _systems.Select(s =>
+            {
+                var instance = s.NeedsServices
+                    ? s.Create(
+                        services
+                            ?? throw new ModuleException(
+                                $"{s.Module}: {s.Type.Name} needs zone services and none were given."
+                            )
+                    )
+                    : s.Create(null!);
+                return instance is IDescribedSystem described
+                    ? described.CreateDescriptor(enforceWrites: true, s.Name, s.Stage, s.After)
+                    : SystemDescriptor.FromInstance(instance, s.Name, s.Stage, enforceWrites: true, s.After);
+            }),
+        ];
 
     /// <summary>The systems of one zone, ordered and checked.</summary>
     /// <exception cref="ModuleException">The systems cannot be ordered.</exception>
     public SystemGraph CreateSystems(
         World world,
         IServiceProvider? services = null,
-        ISystemPhaseBoundary? boundary = null)
+        ISystemPhaseBoundary? boundary = null
+    )
     {
         ArgumentNullException.ThrowIfNull(world);
         try
@@ -98,14 +106,16 @@ public sealed class ServerModel
         }
         catch (SystemGraphException error)
         {
-            var modules = _systems.Where(s => error.Participants.Contains(s.Type))
-                .Select(s => s.Module).Distinct().Order(StringComparer.Ordinal);
+            var modules = _systems
+                .Where(s => error.Participants.Contains(s.Type))
+                .Select(s => s.Module)
+                .Distinct()
+                .Order(StringComparer.Ordinal);
             throw new ModuleException($"{string.Join(", ", modules)}: {error.Message}", error);
         }
     }
 
-    private sealed class Registrar(ComponentRegistry registry, System.Collections.Immutable.ImmutableArray<ushort> saved)
-        : IComponentVisitor
+    private sealed class Registrar(ComponentRegistry registry, ImmutableArray<ushort> saved) : IComponentVisitor
     {
         public void Component<T>(string name, ushort number)
             where T : unmanaged => registry.Register<T>(number, IsSaved(number) ? name : null);

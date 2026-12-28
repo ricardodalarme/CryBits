@@ -1,6 +1,6 @@
-using CryBits.Core.Collections;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
+using CryBits.Core.Collections;
 
 namespace CryBits.Gameplay.Shared.Chat;
 
@@ -18,7 +18,9 @@ public readonly partial record struct SendChat(ChatChannel Channel, string Messa
         if (Channel == ChatChannel.System)
         {
             throw new CommandValidationException(
-                CommandRejectionReason.Unauthorized, "The system chat channel is written by the server only.");
+                CommandRejectionReason.Unauthorized,
+                "The system chat channel is written by the server only."
+            );
         }
 
         CommandGuard.Defined(Channel, nameof(Channel));

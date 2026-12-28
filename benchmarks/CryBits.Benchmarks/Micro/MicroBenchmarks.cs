@@ -1,18 +1,14 @@
 using BenchmarkDotNet.Attributes;
 using CryBits.Benchmarks.Load;
-using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Reading;
-using CryBits.Content.Serialization;
-using CryBits.Content.Versioning;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Registration;
 using CryBits.Server.Replication;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Modules;
 
 namespace CryBits.Benchmarks.Micro;
@@ -74,8 +70,7 @@ public class ReplicationBenchmarks
     public void Setup()
     {
         _world = LoadWorld.CreateAsync(new LoadScenario(200, Clustered: true, 0, 0)).GetAwaiter().GetResult();
-        _builder = new SnapshotBuilder(
-            _world.Zone, new SnapshotProjection(RpgServer.CreateDefaultGame().Server()));
+        _builder = new SnapshotBuilder(_world.Zone, new SnapshotProjection(RpgServer.CreateDefaultGame().Server()));
     }
 
     /// <summary>Releases the world.</summary>
@@ -113,13 +108,15 @@ public class MovementBenchmarks
     /// <summary>Moves one body for one tick.</summary>
     /// <returns>The new position.</returns>
     [Benchmark]
-    public MoveResult Move() => FreeMovementKernel.Move(
-        new Pillars(),
-        new TilePosition(3, 3).ToWorldCenter(),
-        _body,
-        Heading.Right,
-        FreeMovementKernel.MaxSpeed,
-        CharacterBody.CornerNudge);
+    public MoveResult Move() =>
+        FreeMovementKernel.Move(
+            new Pillars(),
+            new TilePosition(3, 3).ToWorldCenter(),
+            _body,
+            Heading.Right,
+            FreeMovementKernel.MaxSpeed,
+            CharacterBody.CornerNudge
+        );
 
     private readonly struct Pillars : IWallGrid
     {
@@ -145,10 +142,22 @@ public class ContentBenchmarks
             root = root.Parent;
         }
 
-        var sample = Path.Combine(root?.FullName ?? throw new InvalidOperationException("Run from the repository."), "samples", "StarterGame");
+        var sample = Path.Combine(
+            root?.FullName ?? throw new InvalidOperationException("Run from the repository."),
+            "samples",
+            "StarterGame"
+        );
         var output = Path.Combine(Path.GetTempPath(), "crybits-bench", "content.cbz");
-        var compiled = ContentCompiler.Compile(new ContentCompileRequest(
-            sample, Path.Combine(sample, "assets"), ContentRevision.New(), ContentSchemaVersion.Current, Strict: true, output));
+        var compiled = ContentCompiler.Compile(
+            new ContentCompileRequest(
+                sample,
+                Path.Combine(sample, "assets"),
+                ContentRevision.New(),
+                ContentSchemaVersion.Current,
+                Strict: true,
+                output
+            )
+        );
         if (!compiled.Success)
         {
             throw new InvalidOperationException("The sample game did not compile.");

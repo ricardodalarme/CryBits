@@ -31,7 +31,6 @@ public sealed class ChatLog(Action changed)
     private readonly List<Entry> _lines = [];
     private readonly HashSet<ChatTab> _unread = [];
     private ChatTab _tab;
-    private string _notice = string.Empty;
     private long _noticeUntil;
 
     private readonly record struct Entry(ChatTab Tab, string Text, LookTint Color, Guid[] Items);
@@ -94,7 +93,7 @@ public sealed class ChatLog(Action changed)
 
         _unread.Clear();
         _tab = ChatTab.All;
-        _notice = string.Empty;
+        Notice = string.Empty;
         _noticeUntil = 0;
         changed();
     }
@@ -116,7 +115,10 @@ public sealed class ChatLog(Action changed)
             }
             else
             {
-                text.Append(CultureInfo.InvariantCulture, $"[Red={entry.Color.R}][Green={entry.Color.G}][Blue={entry.Color.B}]")
+                text.Append(
+                        CultureInfo.InvariantCulture,
+                        $"[Red={entry.Color.R}][Green={entry.Color.G}][Blue={entry.Color.B}]"
+                    )
                     .Append(entry.Text)
                     .Append("[/Blue][/Green][/Red]");
             }
@@ -126,7 +128,8 @@ public sealed class ChatLog(Action changed)
     }
 
     /// <summary>The items the lines on screen link to, newest first, each once.</summary>
-    public IEnumerable<Guid> Linked() => Shown().AsEnumerable().Reverse().SelectMany(static entry => entry.Items).Distinct();
+    public IEnumerable<Guid> Linked() =>
+        Shown().AsEnumerable().Reverse().SelectMany(static entry => entry.Items).Distinct();
 
     private List<Entry> Shown()
     {
@@ -162,13 +165,17 @@ public sealed class ChatLog(Action changed)
     /// <param name="seconds">How long it stays.</param>
     public void Announce(string text, double seconds = 3)
     {
-        _notice = text;
+        Notice = text;
         changed();
         _noticeUntil = Environment.TickCount64 + (long)(seconds * 1000);
     }
 
     /// <summary>The notice on screen, or empty.</summary>
-    public string Notice => Environment.TickCount64 < _noticeUntil ? _notice : string.Empty;
+    public string Notice
+    {
+        get => Environment.TickCount64 < _noticeUntil ? field : string.Empty;
+        private set;
+    } = string.Empty;
 
     // Says once that the notice ran out, so the screen is redrawn without it.
     internal bool Expire()
@@ -179,7 +186,7 @@ public sealed class ChatLog(Action changed)
         }
 
         _noticeUntil = 0;
-        _notice = string.Empty;
+        Notice = string.Empty;
         return true;
     }
 }

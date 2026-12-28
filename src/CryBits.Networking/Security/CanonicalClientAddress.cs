@@ -104,7 +104,7 @@ public readonly record struct CanonicalClientAddress
         }
 
         // Strip an optional "[v6]:port" or "v4:port" suffix and IPv6 brackets.
-        ReadOnlySpan<char> span = text.AsSpan().Trim();
+        var span = text.AsSpan().Trim();
         if (span.Length >= 2 && span[0] == '[')
         {
             var close = span.IndexOf(']');
@@ -113,7 +113,7 @@ public readonly record struct CanonicalClientAddress
                 span = span[1..close];
             }
         }
-        else if (span.Count(':') == 1 && IPAddress.TryParse(span, out _) == false)
+        else if (span.Count(':') == 1 && !IPAddress.TryParse(span, out _))
         {
             var colon = span.LastIndexOf(':');
             if (colon > 0)
@@ -151,7 +151,7 @@ public readonly record struct CanonicalClientAddress
                 return false;
             }
 
-            ulong value = ((ulong)source[1] << 24) | ((ulong)source[2] << 16) | ((ulong)source[3] << 8) | source[4];
+            var value = ((ulong)source[1] << 24) | ((ulong)source[2] << 16) | ((ulong)source[3] << 8) | source[4];
             address = new CanonicalClientAddress(IpV4Family, value);
             return true;
         }
@@ -212,7 +212,12 @@ public readonly record struct CanonicalClientAddress
     {
         if (Family == IpV4Family)
         {
-            return new IPAddress([(byte)(Prefix >> 24), (byte)(Prefix >> 16), (byte)(Prefix >> 8), (byte)Prefix]).ToString();
+            return new IPAddress([
+                (byte)(Prefix >> 24),
+                (byte)(Prefix >> 16),
+                (byte)(Prefix >> 8),
+                (byte)Prefix,
+            ]).ToString();
         }
 
         Span<byte> bytes = stackalloc byte[16];
@@ -231,6 +236,5 @@ public readonly record struct CanonicalClientAddress
     /// <summary>Canonicalizes an address string for limit keys, or returns it unchanged when it is not an IP.</summary>
     /// <param name="address">The peer address text, or <see langword="null"/>.</param>
     /// <returns>The canonical key, or <paramref name="address"/> when it is not a parseable address.</returns>
-    public static string? KeyOf(string? address) =>
-        TryParse(address, out var canonical) ? canonical.ToKey() : address;
+    public static string? KeyOf(string? address) => TryParse(address, out var canonical) ? canonical.ToKey() : address;
 }

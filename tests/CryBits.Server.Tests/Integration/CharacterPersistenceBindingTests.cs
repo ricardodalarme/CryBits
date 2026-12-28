@@ -19,8 +19,9 @@ public sealed class CharacterPersistenceBindingTests
         var persistence = new TickCharacterPersistence(
             worker,
             new TickRate(30),
-            new TickPersistenceOptions { Capacity = 16, DebounceSeconds = 1 });
-        CharacterRecord record = TestData.Character() with { Version = 0 };
+            new TickPersistenceOptions { Capacity = 16, DebounceSeconds = 1 }
+        );
+        var record = TestData.Character() with { Version = 0 };
         var key = new EntityKey(record.Id);
         persistence.BeginTick(new Tick(10));
 
@@ -29,14 +30,12 @@ public sealed class CharacterPersistenceBindingTests
         Assert.False(persistence.Roster.EnsureCharacterBound(key, record));
 
         var spawn = TestSpawns.Spawn(record, key);
+        Assert.True(persistence.RequestSave(new SessionCharacter(spawn), CharacterSavePriority.Disconnect));
         Assert.True(
-            persistence.RequestSave(
-                new CryBits.Server.Accounts.SessionCharacter(spawn),
-                CharacterSavePriority.Disconnect));
-        Assert.True(
-            await persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            await persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)
+        );
 
-        CharacterRecord saved = Assert.Single(worker.Written);
+        var saved = Assert.Single(worker.Written);
         Assert.Equal(record.State.PlayedTicks + 15, saved.State.PlayedTicks);
         Assert.Equal(record.Version, saved.Version);
     }
@@ -67,7 +66,8 @@ public sealed class CharacterPersistenceBindingTests
             string changeType,
             string changeJson,
             Guid changeId,
-        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default) => false;
+            System.Collections.Immutable.ImmutableArray<ItemHistoryRecord> history = default
+        ) => false;
 
         public bool IsJointSavePending(Guid changeId) => false;
 

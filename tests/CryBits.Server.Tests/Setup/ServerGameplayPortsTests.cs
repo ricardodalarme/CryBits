@@ -30,7 +30,7 @@ public sealed class ServerGameplayPortsTests
         Assert.Equal(1, journal.DroppedCount);
 
         // The drain is the outbox owner's job (W7-H); nothing is lost by draining.
-        TradeJournalEntry[] drained = journal.Drain();
+        var drained = journal.Drain();
 
         Assert.Equal(2, drained.Length);
         Assert.Equal(0, journal.PendingCount);
@@ -38,11 +38,6 @@ public sealed class ServerGameplayPortsTests
     }
 
     /// <summary>Creates one journal entry for a fake commit.</summary>
-    private static TradeJournalEntry Entry(long tick) => new(
-        default,
-        new Tick(tick),
-        First,
-        Second,
-        InventoryState.Empty,
-        InventoryState.Empty);
+    private static TradeJournalEntry Entry(long tick) =>
+        new(default, new Tick(tick), First, Second, InventoryState.Empty, InventoryState.Empty);
 }

@@ -1,28 +1,19 @@
+using System.Buffers.Binary;
 using CryBits.Client.Replication;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
-using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.GroundItems;
-using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 using CryBits.Server.Replication;
-using System.Buffers;
-using System.Buffers.Binary;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -44,11 +35,14 @@ public sealed class ComponentBodyCodecTests
     public void Position_GoldenBytes()
     {
         // x, y and facing: the snapshot header names the map and the client works out the tile.
-        byte[] body = WireSets.Body(ReplicationTestKit.Place(3, 4));
+        var body = WireSets.Body(ReplicationTestKit.Place(3, 4));
 
         Assert.Equal(9, body.Length);
         Assert.Equal(WorldPosition.FromTile(new TilePosition(3, 4)).X, BinaryPrimitives.ReadInt32LittleEndian(body));
-        Assert.Equal(WorldPosition.FromTile(new TilePosition(3, 4)).Y, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(4)));
+        Assert.Equal(
+            WorldPosition.FromTile(new TilePosition(3, 4)).Y,
+            BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(4))
+        );
         Assert.Equal((byte)Direction.Down, body[8]);
     }
 
@@ -57,7 +51,7 @@ public sealed class ComponentBodyCodecTests
     {
         // u8 heading, u8 pace, u8 moving, as the client reader expects.
         var movement = new MovementState(17, MovementMode.Run, 64, true);
-        byte[] body = WireSets.Body(movement);
+        var body = WireSets.Body(movement);
 
         byte[] expected = [17, 0x01, 0x01];
 
@@ -67,9 +61,8 @@ public sealed class ComponentBodyCodecTests
     [Fact]
     public void Appearance_GoldenBytes()
     {
-        var look = new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.LookDefinition>(
-            Guid.Parse("77777777-7777-7777-7777-777777777777"));
-        byte[] body = WireSets.Body(new Appearance(Sprite, 7, 1, 2, 3, look));
+        var look = new ContentId<LookDefinition>(Guid.Parse("77777777-7777-7777-7777-777777777777"));
+        var body = WireSets.Body(new Appearance(Sprite, 7, 1, 2, 3, look));
 
         Assert.Equal(39, body.Length);
         Assert.Equal(Sprite.Value.ToByteArray(), body.AsSpan(0, 16).ToArray());
@@ -83,8 +76,8 @@ public sealed class ComponentBodyCodecTests
     [Fact]
     public void Inventory_GoldenBytes()
     {
-        InventoryState inventory = InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5));
-        byte[] body = WireSets.Body(inventory);
+        var inventory = InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5));
+        var body = WireSets.Body(inventory);
 
         // Kind 0 is a whole bag, then the slots up to the last used one.
         Assert.Equal(2 + 20, body.Length);
@@ -110,15 +103,16 @@ public sealed class ComponentBodyCodecTests
             NextPulseTick: 70,
             PulseIntervalTicks: 30,
             PulsesLeft: 2,
-            AreaTargets.Allies);
+            AreaTargets.Allies
+        );
 
-        byte[] body = WireSets.Body(view);
+        var body = WireSets.Body(view);
         Assert.True(WireSets.TryRead(body, out AreaView decoded));
         Assert.Equal(view, decoded);
 
         var writer = new SnapshotComponentSetWriter();
         writer.Write(view);
-        ReplicaComponentSet set = ReplicaComponentReader.Default.Read(writer.ToMemory().Span);
+        var set = ReplicaComponentReader.Default.Read(writer.ToMemory().Span);
         Assert.Equal(view, Assert.NotNull(set.Find<AreaView>()));
     }
 
@@ -127,7 +121,7 @@ public sealed class ComponentBodyCodecTests
     {
         var first = new EntityKey(Guid.Parse("a2200003-0000-4000-8000-000000000001"));
         var second = new EntityKey(Guid.Parse("a2200003-0000-4000-8000-000000000002"));
-        AreaFriends friends = AreaFriends.Empty.With(first).With(second);
+        var friends = AreaFriends.Empty.With(first).With(second);
 
         Assert.Single(WireSets.Body(AreaFriends.Empty));
         Assert.Equal(1 + (2 * 16), WireSets.Body(friends).Length);
@@ -136,11 +130,13 @@ public sealed class ComponentBodyCodecTests
         Assert.Equal(first, decoded.Areas[0]);
         Assert.Equal(second, decoded.Areas[1]);
 
-        AreaFriends kept = friends;
+        var kept = friends;
         Assert.False(ClientWire<AreaFriends>.Instance.TryRead([], ref kept));
         Assert.Equal(friends, kept);
         Assert.False(ClientWire<AreaFriends>.Instance.TryRead([2], ref kept));
-        Assert.False(ClientWire<AreaFriends>.Instance.TryRead([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ref kept));
+        Assert.False(
+            ClientWire<AreaFriends>.Instance.TryRead([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ref kept)
+        );
     }
 
     [Fact]
@@ -150,9 +146,12 @@ public sealed class ComponentBodyCodecTests
         Assert.Equal(new TilePosition(9, 11), position.Tile);
         Assert.Equal(Direction.Down, position.Facing);
 
-        Assert.True(WireSets.TryRead(
-            WireSets.Body(new MovementState(33, MovementMode.Run, 64, true)),
-            out MovementState movement));
+        Assert.True(
+            WireSets.TryRead(
+                WireSets.Body(new MovementState(33, MovementMode.Run, 64, true)),
+                out MovementState movement
+            )
+        );
         Assert.Equal(33, movement.Heading);
         Assert.Equal(MovementMode.Run, movement.Mode);
         Assert.True(movement.Moving);
@@ -163,18 +162,18 @@ public sealed class ComponentBodyCodecTests
             1,
             2,
             3,
-            new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.LookDefinition>(
-                Guid.Parse("77777777-7777-7777-7777-777777777777")));
+            new ContentId<LookDefinition>(Guid.Parse("77777777-7777-7777-7777-777777777777"))
+        );
         Assert.True(WireSets.TryRead(WireSets.Body(worn), out Appearance appearance));
         Assert.Equal(worn, appearance);
 
-        InventoryState inventory = InventoryState.Empty
-            .WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5))
+        var inventory = InventoryState
+            .Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5))
             .WithSlot(29, new ItemStack(ReplicationTestKit.ItemId, 6));
         Assert.True(WireSets.TryRead(WireSets.Body(inventory), out InventoryState decodedInventory));
         Assert.Equal(inventory, decodedInventory);
 
-        EquipmentState equipment = EquipmentState.Empty.With((EquipmentSlot)2, new ItemStack(ReplicationTestKit.ItemId, 1));
+        var equipment = EquipmentState.Empty.With((EquipmentSlot)2, new ItemStack(ReplicationTestKit.ItemId, 1));
         Assert.True(WireSets.TryRead(WireSets.Body(equipment), out EquipmentState decodedEquipment));
         Assert.Equal(equipment, decodedEquipment);
 
@@ -208,7 +207,7 @@ public sealed class ComponentBodyCodecTests
         tooMany[1] = InventoryState.Capacity + 1;
         Assert.False(WireSets.TryRead<InventoryState>(tooMany, out _));
 
-        InventoryState full = InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 1));
+        var full = InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 1));
         Assert.True(WireSets.TryRead(WireSets.Body(full), out InventoryState decoded));
         Assert.Equal(full, decoded);
     }
@@ -225,10 +224,13 @@ public sealed class ComponentBodyCodecTests
         Assert.Equal(2, writer.Count);
         Assert.Equal((2 * 4) + 9 + 13, writer.Length);
 
-        byte[] set = writer.ToMemory().ToArray();
+        var set = writer.ToMemory().ToArray();
         Assert.Equal(SnapshotComponentId.Position, BinaryPrimitives.ReadUInt16LittleEndian(set));
         Assert.Equal(9, BinaryPrimitives.ReadUInt16LittleEndian(set.AsSpan(2)));
-        Assert.Equal(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), BinaryPrimitives.ReadUInt16LittleEndian(set.AsSpan(4 + 9)));
+        Assert.Equal(
+            Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>(),
+            BinaryPrimitives.ReadUInt16LittleEndian(set.AsSpan(4 + 9))
+        );
 
         writer.Reset();
         Assert.True(writer.Written.IsEmpty);
@@ -245,26 +247,26 @@ public sealed class ComponentBodyCodecTests
         writer.Write(new Appearance(Sprite, 3, 1, 2, 3));
         writer.Write(InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5)));
 
-        ReplicaComponentSet set = ReplicaComponentReader.Default.Read(writer.ToMemory().Span);
+        var set = ReplicaComponentReader.Default.Read(writer.ToMemory().Span);
 
-        Position position = Assert.NotNull(set.Find<Position>());
+        var position = Assert.NotNull(set.Find<Position>());
         Assert.Equal(new TilePosition(6, 7), position.Tile);
         Assert.Equal(ReplicationTestKit.Place(6, 7).World, position.World);
         Assert.Equal(Direction.Down, position.Facing);
 
-        MovementState movement = Assert.NotNull(set.Find<MovementState>());
+        var movement = Assert.NotNull(set.Find<MovementState>());
         Assert.Equal((byte)1, movement.Heading);
         Assert.Equal(MovementMode.Walk, movement.Mode);
         Assert.True(movement.Moving);
 
-        Appearance appearance = Assert.NotNull(set.Find<Appearance>());
+        var appearance = Assert.NotNull(set.Find<Appearance>());
         Assert.Equal(Sprite, appearance.Sprite);
         Assert.Equal(3, appearance.Palette);
         Assert.Equal(1, appearance.Gender);
         Assert.Equal(2, appearance.Hair);
         Assert.Equal(3, appearance.Body);
 
-        InventoryState bag = Assert.NotNull(set.Find<InventoryState>());
+        var bag = Assert.NotNull(set.Find<InventoryState>());
         Assert.Equal(new ItemStack(ReplicationTestKit.ItemId, 5), bag.GetSlot(0));
     }
 
@@ -279,39 +281,39 @@ public sealed class ComponentBodyCodecTests
         writer.Write(default(Appearance));
         writer.Write(InventoryState.Empty);
 
-        ReplicaComponentSet set = ReplicaComponentReader.Default.Read(writer.ToMemory().Span);
+        var set = ReplicaComponentReader.Default.Read(writer.ToMemory().Span);
 
         Assert.True(set.Has<Position>());
-        Assert.True(set.Has<MovementState>());        Assert.True(set.Has<Appearance>());
+        Assert.True(set.Has<MovementState>());
+        Assert.True(set.Has<Appearance>());
         Assert.True(set.Has<InventoryState>());
     }
 
     [Fact]
     public void Inventory_delta_sends_only_changed_slots_and_is_smaller_than_full_snapshot()
     {
-        InventoryState baseline = InventoryState.Empty
-            .WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5))
+        var baseline = InventoryState
+            .Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5))
             .WithSlot(4, new ItemStack(ReplicationTestKit.ItemId, 2));
-        InventoryState updated = baseline
-            .WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 6));
-        InventoryState cleared = baseline.WithSlot(4, default);
+        var updated = baseline.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 6));
+        var cleared = baseline.WithSlot(4, default);
 
-        byte[] full = WireSets.Body(updated);
-        byte[] singleChange = WireSets.Changes(baseline, updated);
-        byte[] singleClear = WireSets.Changes(baseline, cleared);
+        var full = WireSets.Body(updated);
+        var singleChange = WireSets.Changes(baseline, updated);
+        var singleClear = WireSets.Changes(baseline, cleared);
 
         Assert.True(singleChange.Length < full.Length);
         Assert.Equal(2 + 1 + 16 + 4, singleChange.Length);
         Assert.Equal(2 + 1, singleClear.Length);
 
-        Assert.True(WireSets.TryReadOver(singleChange, baseline, out InventoryState decodedUpdated));
+        Assert.True(WireSets.TryReadOver(singleChange, baseline, out var decodedUpdated));
         Assert.Equal(updated, decodedUpdated);
 
-        Assert.True(WireSets.TryReadOver(singleClear, baseline, out InventoryState decodedCleared));
+        Assert.True(WireSets.TryReadOver(singleClear, baseline, out var decodedCleared));
         Assert.Equal(cleared, decodedCleared);
 
         // A whole bag replaces whatever is held.
-        Assert.True(WireSets.TryReadOver(full, baseline, out InventoryState decodedFull));
+        Assert.True(WireSets.TryReadOver(full, baseline, out var decodedFull));
         Assert.Equal(updated, decodedFull);
 
         // Truncated changes are rejected.
@@ -331,33 +333,34 @@ public sealed class ComponentBodyCodecTests
         var replicaWorld = new ReplicaWorld();
 
         // Tick 1 (keyframe): full inventory is sent to the owner.
-        SnapshotBuildResult keyframe = harness.Tick();
+        var keyframe = harness.Tick();
         harness.Ack(keyframe.SnapshotSequence);
-        SnapshotReadResult decodedKeyframe = ReplicationHarness.Decode(keyframe);
+        var decodedKeyframe = ReplicationHarness.Decode(keyframe);
         Assert.True(decodedKeyframe.Success);
         replicaWorld.Apply(mapper.Map(in decodedKeyframe));
 
-        EntitySpawnSnapshot ownerSpawn = decodedKeyframe.Spawns
-            .Single(record => record.Key == harness.Zone.World.Entities.Key(harness.LocalPlayer));
-        ReplicaEntity ownerReplica = replicaWorld.Entities.Single(entity => entity.Key == ownerSpawn.Key);
+        var ownerSpawn = decodedKeyframe.Spawns.Single(record =>
+            record.Key == harness.Zone.World.Entities.Key(harness.LocalPlayer)
+        );
+        var ownerReplica = replicaWorld.Entities.Single(entity => entity.Key == ownerSpawn.Key);
         Assert.NotNull(ownerReplica.Inventory);
         Assert.Equal(InventoryState.Capacity, ownerReplica.Inventory!.Slots.Length);
 
         // Tick 2 (delta): mutate 1 inventory slot and verify the wire update carries only that slot
         // and merges cleanly onto the replica's existing inventory view.
-        SnapshotBuildResult delta = harness.Tick(zone =>
+        var delta = harness.Tick(zone =>
         {
             using var write = zone.World.Write<InventoryState>(harness.LocalPlayer);
             write.Value = write.Value.WithSlot(2, new ItemStack(ReplicationTestKit.ItemId, 7));
         });
-        SnapshotReadResult decodedDelta = ReplicationHarness.Decode(delta);
+        var decodedDelta = ReplicationHarness.Decode(delta);
         Assert.True(decodedDelta.Success);
-        EntityUpdateSnapshot ownerUpdate = Assert.Single(decodedDelta.Updates, u => u.Id == ownerSpawn.Id);
+        var ownerUpdate = Assert.Single(decodedDelta.Updates, u => u.Id == ownerSpawn.Id);
         // A 4 byte entry header, the kind, the count, the slot, the item and the amount.
         Assert.Equal(4 + 2 + 1 + 16 + 4, ownerUpdate.Components.Length);
 
-        ReplicaSnapshot mappedDelta = mapper.Map(in decodedDelta);
-        ReplicaUpdate mappedOwnerUpdate = Assert.Single(mappedDelta.Updates, u => u.Id == ownerSpawn.Id);
+        var mappedDelta = mapper.Map(in decodedDelta);
+        var mappedOwnerUpdate = Assert.Single(mappedDelta.Updates, u => u.Id == ownerSpawn.Id);
         Assert.True(mappedOwnerUpdate.Components.Has<InventoryState>());
 
         replicaWorld.Apply(mappedDelta);
@@ -375,33 +378,33 @@ public sealed class ComponentBodyCodecTests
         var clientDroppingS1 = new ReplicaWorld();
 
         // Keyframe (inv0): slot 1 is empty; both clients receive and ack it.
-        SnapshotBuildResult keyframe = harness.Tick();
+        var keyframe = harness.Tick();
         harness.Ack(keyframe.SnapshotSequence);
-        SnapshotReadResult decodedKeyframe = ReplicationHarness.Decode(keyframe);
-        ReplicaSnapshot mappedKeyframe = mapper.Map(in decodedKeyframe);
+        var decodedKeyframe = ReplicationHarness.Decode(keyframe);
+        var mappedKeyframe = mapper.Map(in decodedKeyframe);
         clientReceivingBoth.Apply(mappedKeyframe);
         clientDroppingS1.Apply(mappedKeyframe);
 
         var ownerKey = harness.Zone.World.Entities.Key(harness.LocalPlayer);
 
         // Tick 1 (S1, inv1): set slot 1 to ItemId x5, do NOT ack S1 yet (in-flight RTT).
-        SnapshotBuildResult s1 = harness.Tick(zone =>
+        var s1 = harness.Tick(zone =>
         {
             using var write = zone.World.Write<InventoryState>(harness.LocalPlayer);
             write.Value = write.Value.WithSlot(1, new ItemStack(ReplicationTestKit.ItemId, 5));
         });
-        SnapshotReadResult decodedS1 = ReplicationHarness.Decode(s1);
+        var decodedS1 = ReplicationHarness.Decode(s1);
         clientReceivingBoth.Apply(mapper.Map(in decodedS1));
         Assert.Equal(5, clientReceivingBoth.Entities.Single(e => e.Key == ownerKey).Inventory!.Slots[1].Amount);
 
         // Tick 2 (S2, inv2): clear slot 1 back to Empty (matches inv0!) while S1 is still unacked.
-        SnapshotBuildResult s2 = harness.Tick(zone =>
+        var s2 = harness.Tick(zone =>
         {
             using var write = zone.World.Write<InventoryState>(harness.LocalPlayer);
             write.Value = write.Value.WithSlot(1, ItemStack.Empty);
         });
-        SnapshotReadResult decodedS2 = ReplicationHarness.Decode(s2);
-        ReplicaSnapshot mappedS2 = mapper.Map(in decodedS2);
+        var decodedS2 = ReplicationHarness.Decode(s2);
+        var mappedS2 = mapper.Map(in decodedS2);
 
         // Client 1 received S1 and now applies S2 -> must clear slot 1 (no ghost item).
         clientReceivingBoth.Apply(mappedS2);
@@ -418,35 +421,30 @@ public sealed class ComponentBodyCodecTests
     [Fact]
     public void Owner_only_components_never_reach_other_players()
     {
-        ushort[] ownerOnly =
-        [
-            SnapshotComponentId.Inventory,
-            SnapshotComponentId.Progression,
-        ];
+        ushort[] ownerOnly = [SnapshotComponentId.Inventory, SnapshotComponentId.Progression];
 
-        foreach (ushort id in ownerOnly)
+        foreach (var id in ownerOnly)
         {
-            Assert.Contains(id, CryBits.Gameplay.Shared.Registration.RpgShared.Model.OwnerComponents);
-            Assert.DoesNotContain(id, CryBits.Gameplay.Shared.Registration.RpgShared.Model.PublicComponents);
+            Assert.Contains(id, Gameplay.Shared.Registration.RpgShared.Model.OwnerComponents);
+            Assert.DoesNotContain(id, Gameplay.Shared.Registration.RpgShared.Model.PublicComponents);
         }
 
         // Prove end-to-end through SnapshotBuilder that another player never receives owner-only components
         // on spawn or on subsequent updates after mutating inventory, hotbar, and progression.
         var harness = new ReplicationHarness();
-        EntityHandle other = ReplicationTestKit.NewPlayer(harness.Zone, 10, 11, "Other");
+        var other = ReplicationTestKit.NewPlayer(harness.Zone, 10, 11, "Other");
         var otherKey = harness.Zone.World.Entities.Key(other);
 
-        SnapshotBuildResult spawnSnapshot = harness.Tick();
+        var spawnSnapshot = harness.Tick();
         harness.Ack(spawnSnapshot.SnapshotSequence);
-        EntitySpawnSnapshot otherSpawn = ReplicationHarness.Decode(spawnSnapshot).Spawns
-            .Single(record => record.Key == otherKey);
-        foreach (ushort id in ownerOnly)
+        var otherSpawn = ReplicationHarness.Decode(spawnSnapshot).Spawns.Single(record => record.Key == otherKey);
+        foreach (var id in ownerOnly)
         {
             Assert.DoesNotContain(id, ReadComponentIds(otherSpawn.Components.Span));
         }
 
         // Mutate owner-only components on the other player and confirm no update leaks them.
-        SnapshotBuildResult updateSnapshot = harness.Tick(zone =>
+        var updateSnapshot = harness.Tick(zone =>
         {
             using (var write = zone.World.Write<InventoryState>(other))
             {
@@ -463,9 +461,10 @@ public sealed class ComponentBodyCodecTests
                 write.Value = ReplicationTestKit.Place(10, 12);
             }
         });
-        EntityUpdateSnapshot otherUpdate = ReplicationHarness.Decode(updateSnapshot).Updates
-            .Single(record => record.Id == otherSpawn.Id);
-        foreach (ushort id in ownerOnly)
+        var otherUpdate = ReplicationHarness
+            .Decode(updateSnapshot)
+            .Updates.Single(record => record.Id == otherSpawn.Id);
+        foreach (var id in ownerOnly)
         {
             Assert.DoesNotContain(id, ReadComponentIds(otherUpdate.Components.Span));
         }
@@ -474,21 +473,14 @@ public sealed class ComponentBodyCodecTests
     private static ushort[] ReadComponentIds(ReadOnlySpan<byte> components)
     {
         var ids = new List<ushort>();
-        int offset = 0;
+        var offset = 0;
         while (offset + 4 <= components.Length)
         {
-            ids.Add(BinaryPrimitives.ReadUInt16LittleEndian(components.Slice(offset)));
-            ushort length = BinaryPrimitives.ReadUInt16LittleEndian(components.Slice(offset + 2));
+            ids.Add(BinaryPrimitives.ReadUInt16LittleEndian(components[offset..]));
+            var length = BinaryPrimitives.ReadUInt16LittleEndian(components[(offset + 2)..]);
             offset += 4 + length;
         }
 
-        return ids.ToArray();
-    }
-
-    private static byte[] Write(Action<IBufferWriter<byte>> write)
-    {
-        var buffer = new ArrayBufferWriter<byte>();
-        write(buffer);
-        return buffer.WrittenSpan.ToArray();
+        return [.. ids];
     }
 }

@@ -1,166 +1,266 @@
-# editorconfig.org
 root = true
 
-# C# files
-[*.cs]
+#### Every file ####
 
-#### Core EditorConfig Options ####
-
-# Indentation and spacing
-indent_size = 4
-indent_style = space
-tab_width = 4
-
-# New line preferences
+[*]
+charset = utf-8
 end_of_line = lf
+indent_style = space
+indent_size = 4
 insert_final_newline = true
+trim_trailing_whitespace = true
 
-#### .NET Coding Conventions ####
+[*.{csproj,props,targets,slnx,config,xml,axaml,json,yml,yaml}]
+indent_size = 2
 
-# Organize usings
+[*.md]
+trim_trailing_whitespace = false
+
+#### C#: options say which style, severities below say how strictly ####
+
+[*.cs]
+max_line_length = 120
+
+# Files: one flat namespace that matches the folder, System usings first.
+csharp_style_namespace_declarations = file_scoped
+dotnet_style_namespace_match_folder = true
+csharp_using_directive_placement = outside_namespace
+dotnet_sort_system_directives_first = true
 dotnet_separate_import_directive_groups = false
-dotnet_sort_system_directives_first = false
-file_header_template = unset
 
-# this. and Me. preferences
+# Types: `var` everywhere.
+csharp_style_var_for_built_in_types = true
+csharp_style_var_when_type_is_apparent = true
+csharp_style_var_elsewhere = true
+csharp_style_implicit_object_creation_when_type_is_apparent = true
+dotnet_style_predefined_type_for_locals_parameters_members = true
+dotnet_style_predefined_type_for_member_access = true
+
+# Members
+dotnet_style_require_accessibility_modifiers = for_non_interface_members
+csharp_preferred_modifier_order = public,private,protected,internal,file,static,extern,new,virtual,abstract,sealed,override,readonly,unsafe,required,volatile,async
 dotnet_style_qualification_for_event = false
 dotnet_style_qualification_for_field = false
 dotnet_style_qualification_for_method = false
 dotnet_style_qualification_for_property = false
+csharp_style_prefer_primary_constructors = true
+csharp_style_prefer_simple_property_accessors = true
+dotnet_style_prefer_auto_properties = true
+csharp_style_expression_bodied_accessors = true
+csharp_style_expression_bodied_constructors = false
+csharp_style_expression_bodied_indexers = true
+csharp_style_expression_bodied_lambdas = true
+csharp_style_expression_bodied_local_functions = when_on_single_line
+csharp_style_expression_bodied_methods = when_on_single_line
+csharp_style_expression_bodied_operators = when_on_single_line
+csharp_style_expression_bodied_properties = true
 
-# Parentheses preferences
+# Immutable and static wherever possible
+dotnet_style_readonly_field = true
+csharp_style_prefer_readonly_struct = true
+csharp_style_prefer_readonly_struct_member = true
+csharp_prefer_static_local_function = true
+csharp_prefer_static_anonymous_function = true
+csharp_prefer_system_threading_lock = true
+
+# Expressions
+dotnet_style_prefer_collection_expression = when_types_exactly_match
+dotnet_style_collection_initializer = true
+dotnet_style_object_initializer = true
+dotnet_style_coalesce_expression = true
+dotnet_style_null_propagation = true
+dotnet_style_prefer_compound_assignment = true
+dotnet_style_prefer_is_null_check_over_reference_equality_method = true
+dotnet_style_prefer_simplified_boolean_expressions = true
+dotnet_style_prefer_simplified_interpolation = true
+dotnet_style_explicit_tuple_names = true
+dotnet_prefer_system_hash_code = true
+csharp_prefer_simple_default_expression = true
+csharp_style_prefer_index_operator = true
+csharp_style_prefer_range_operator = true
+csharp_style_prefer_tuple_swap = true
+csharp_style_prefer_utf8_string_literals = true
+csharp_style_prefer_unbound_generic_type_in_nameof = true
+csharp_style_prefer_implicitly_typed_lambda_expression = true
+csharp_style_prefer_method_group_conversion = true
+csharp_style_prefer_local_over_anonymous_function = true
+csharp_style_inlined_variable_declaration = true
+csharp_style_throw_expression = true
+csharp_style_conditional_delegate_call = true
+csharp_style_unused_value_assignment_preference = discard_variable
+dotnet_code_quality_unused_parameters = non_public
+
+# Pattern matching and flow
+csharp_prefer_braces = true
+csharp_prefer_simple_using_statement = true
+csharp_style_prefer_pattern_matching = true
+csharp_style_prefer_not_pattern = true
+csharp_style_prefer_switch_expression = true
+csharp_style_prefer_extended_property_pattern = true
+csharp_style_pattern_matching_over_as_with_null_check = true
+csharp_style_pattern_matching_over_is_with_cast_check = true
+csharp_style_prefer_labeled_jump_statements = true
+
+# Parentheses where precedence is easy to misread
 dotnet_style_parentheses_in_arithmetic_binary_operators = always_for_clarity
 dotnet_style_parentheses_in_other_binary_operators = always_for_clarity
-dotnet_style_parentheses_in_other_operators = never_if_unnecessary
 dotnet_style_parentheses_in_relational_binary_operators = always_for_clarity
+dotnet_style_parentheses_in_other_operators = never_if_unnecessary
 
-# New line preferences
-dotnet_style_allow_multiple_blank_lines_experimental = true
-dotnet_style_allow_statement_immediately_after_block_experimental = true
+# Layout (every formatting option not listed keeps its default, which is the .NET style)
+csharp_preserve_single_line_statements = false
+dotnet_style_operator_placement_when_wrapping = beginning_of_line
+dotnet_style_allow_multiple_blank_lines_experimental = false
+dotnet_style_allow_statement_immediately_after_block_experimental = false
+csharp_style_allow_blank_lines_between_consecutive_braces_experimental = false
+csharp_style_allow_embedded_statements_on_same_line_experimental = false
+csharp_style_allow_blank_line_after_colon_in_constructor_initializer_experimental = false
+csharp_style_allow_blank_line_after_token_in_arrow_expression_clause_experimental = false
+csharp_style_allow_blank_line_after_token_in_conditional_expression_experimental = false
 
-# 'using' directive preferences
-csharp_using_directive_placement = outside_namespace
+#### Names ####
 
-# New line preferences
-csharp_style_allow_blank_line_after_colon_in_constructor_initializer_experimental = true
-csharp_style_allow_blank_line_after_token_in_arrow_expression_clause_experimental = true
-csharp_style_allow_blank_line_after_token_in_conditional_expression_experimental = true
-csharp_style_allow_blank_lines_between_consecutive_braces_experimental = true
-csharp_style_allow_embedded_statements_on_same_line_experimental = true
+dotnet_naming_style.pascal.capitalization = pascal_case
+dotnet_naming_style.camel.capitalization = camel_case
+dotnet_naming_style.underscore_camel.capitalization = camel_case
+dotnet_naming_style.underscore_camel.required_prefix = _
+dotnet_naming_style.interface.capitalization = pascal_case
+dotnet_naming_style.interface.required_prefix = I
+dotnet_naming_style.type_parameter.capitalization = pascal_case
+dotnet_naming_style.type_parameter.required_prefix = T
 
-#### C# Formatting Rules ####
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_symbols.type_parameters.applicable_kinds = type_parameter
+dotnet_naming_symbols.constants.applicable_kinds = field, local
+dotnet_naming_symbols.constants.required_modifiers = const
+dotnet_naming_symbols.static_fields.applicable_kinds = field
+dotnet_naming_symbols.static_fields.required_modifiers = static
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_symbols.locals.applicable_kinds = parameter, local
+dotnet_naming_symbols.members.applicable_kinds = namespace, class, struct, enum, delegate, property, method, event, field, local_function
 
-# New line preferences
-csharp_new_line_before_catch = true
-csharp_new_line_before_else = true
-csharp_new_line_before_finally = true
-csharp_new_line_before_members_in_anonymous_types = true
-csharp_new_line_before_members_in_object_initializers = true
-csharp_new_line_before_open_brace = all
-csharp_new_line_between_query_expression_clauses = true
+# The first rule that matches a name wins.
+dotnet_naming_rule.interfaces.symbols = interfaces
+dotnet_naming_rule.interfaces.style = interface
+dotnet_naming_rule.interfaces.severity = warning
+dotnet_naming_rule.type_parameters.symbols = type_parameters
+dotnet_naming_rule.type_parameters.style = type_parameter
+dotnet_naming_rule.type_parameters.severity = warning
+dotnet_naming_rule.constants.symbols = constants
+dotnet_naming_rule.constants.style = pascal
+dotnet_naming_rule.constants.severity = warning
+# No s_ prefix: mutable static state is forbidden, so a static field reads like a constant.
+dotnet_naming_rule.static_fields.symbols = static_fields
+dotnet_naming_rule.static_fields.style = pascal
+dotnet_naming_rule.static_fields.severity = warning
+dotnet_naming_rule.private_fields.symbols = private_fields
+dotnet_naming_rule.private_fields.style = underscore_camel
+dotnet_naming_rule.private_fields.severity = warning
+dotnet_naming_rule.locals.symbols = locals
+dotnet_naming_rule.locals.style = camel
+dotnet_naming_rule.locals.severity = warning
+dotnet_naming_rule.members.symbols = members
+dotnet_naming_rule.members.style = pascal
+dotnet_naming_rule.members.severity = warning
 
-# Indentation preferences
-csharp_indent_block_contents = true
-csharp_indent_braces = false
-csharp_indent_case_contents = true
-csharp_indent_case_contents_when_block = true
-csharp_indent_labels = one_less_than_current
-csharp_indent_switch_labels = true
+#### Severities: a warning fails the build ####
 
-# Space preferences
-csharp_space_after_cast = false
-csharp_space_after_colon_in_inheritance_clause = true
-csharp_space_after_comma = true
-csharp_space_after_dot = false
-csharp_space_after_keywords_in_control_flow_statements = true
-csharp_space_after_semicolon_in_for_statement = true
-csharp_space_around_binary_operators = before_and_after
-csharp_space_around_declaration_statements = false
-csharp_space_before_colon_in_inheritance_clause = true
-csharp_space_before_comma = false
-csharp_space_before_dot = false
-csharp_space_before_open_square_brackets = false
-csharp_space_before_semicolon_in_for_statement = false
-csharp_space_between_empty_square_brackets = false
-csharp_space_between_method_call_empty_parameter_list_parentheses = false
-csharp_space_between_method_call_name_and_opening_parenthesis = false
-csharp_space_between_method_call_parameter_list_parentheses = false
-csharp_space_between_method_declaration_empty_parameter_list_parentheses = false
-csharp_space_between_method_declaration_name_and_open_parenthesis = false
-csharp_space_between_method_declaration_parameter_list_parentheses = false
-csharp_space_between_parentheses = false
-csharp_space_between_square_brackets = false
+# Every style rule fails the build unless it is relaxed below.
+dotnet_analyzer_diagnostic.category-Style.severity = warning
 
-# Wrapping preferences
-csharp_preserve_single_line_blocks = true
-csharp_preserve_single_line_statements = true
+# IDE0370 reports required null-forgiving suppressions as unnecessary (CS8625 after removal).
+dotnet_diagnostic.IDE0370.severity = none
 
-# Naming styles
+# CSharpier owns the layout.
+dotnet_diagnostic.IDE0055.severity = none
+dotnet_diagnostic.IDE2000.severity = none
+dotnet_diagnostic.IDE2002.severity = none
+dotnet_diagnostic.IDE2004.severity = none
+dotnet_diagnostic.IDE2005.severity = none
+dotnet_diagnostic.IDE2006.severity = none
+# CSharpier keeps an empty block as { } on one line; dotnet format expands it.
+dotnet_diagnostic.IDE2001.severity = none
+# CSharpier removes the blank line after a block before a following statement.
+dotnet_diagnostic.IDE2003.severity = none
 
-dotnet_naming_style.pascal_case.required_prefix = 
-dotnet_naming_style.pascal_case.required_suffix = 
-dotnet_naming_style.pascal_case.word_separator = 
-dotnet_naming_style.pascal_case.capitalization = pascal_case
+# A matter of judgement: shown in the editor only.
+dotnet_diagnostic.IDE0010.severity = suggestion
+dotnet_diagnostic.IDE0022.severity = suggestion
+dotnet_diagnostic.IDE0042.severity = suggestion
+dotnet_diagnostic.IDE0045.severity = suggestion
+dotnet_diagnostic.IDE0046.severity = suggestion
+dotnet_diagnostic.IDE0048.severity = suggestion
+dotnet_diagnostic.IDE0061.severity = suggestion
+dotnet_diagnostic.IDE0066.severity = suggestion
+dotnet_diagnostic.IDE0072.severity = suggestion
+dotnet_diagnostic.IDE0290.severity = suggestion
+dotnet_diagnostic.IDE0320.severity = suggestion
+# Not useful here: discarding every ignored result, anonymous types to tuples, file headers,
+# top-level programs either way, and Copilot.
+dotnet_diagnostic.IDE0050.severity = none
+dotnet_diagnostic.IDE0058.severity = none
+dotnet_diagnostic.IDE0073.severity = none
+dotnet_diagnostic.IDE0210.severity = none
+dotnet_diagnostic.IDE0211.severity = none
+dotnet_diagnostic.IDE3000.severity = none
 
-dotnet_naming_style.begins_with_i.required_prefix = I
-dotnet_naming_style.begins_with_i.required_suffix = 
-dotnet_naming_style.begins_with_i.word_separator = 
-dotnet_naming_style.begins_with_i.capitalization = pascal_case
+# The build also runs AnalysisLevel latest-recommended. These are added to it:
+# public types expose ImmutableArray, not List or arrays,
+dotnet_diagnostic.CA1002.severity = warning
+dotnet_diagnostic.CA1819.severity = warning
+# owned disposables are disposed, async code does not block,
+dotnet_diagnostic.CA2213.severity = warning
+dotnet_diagnostic.CA1849.severity = warning
+# and text comparisons say how they compare.
+dotnet_diagnostic.CA1307.severity = warning
 
-#### Code analysis ####
-
-# The build runs the SDK's recommended rules as errors. The ones below do not suit this code.
-[*.cs]
-# Names that clash with a keyword or type of another language, or end in a word such as Queue.
+# These are taken from it, because they do not suit this code:
+# names that clash with other languages, or end in a word such as Queue,
 dotnet_diagnostic.CA1711.severity = none
 dotnet_diagnostic.CA1716.severity = none
 dotnet_diagnostic.CA1720.severity = none
-# Static members on generic types: ContentId<T>.New() and Result<T>.Ok() are the intended calls.
+# ContentId<T>.New() and Result<T>.Ok(), ids that sort but are never "less than", equality of books,
 dotnet_diagnostic.CA1000.severity = none
-# Ids sort for a stable order, and one is never "less than" another. Equals is enough for books.
 dotnet_diagnostic.CA1036.severity = none
 dotnet_diagnostic.CA2231.severity = none
-# Logging here is not on a hot path.
+# logging that is not on a hot path,
 dotnet_diagnostic.CA1848.severity = none
 dotnet_diagnostic.CA1873.severity = none
-# Searches of names the player reads follow the player's language.
+# searches in the player's language, database queries, strings that already say how they are marshalled,
 dotnet_diagnostic.CA1309.severity = none
-# Wrong inside a database query, which must stay translatable to SQL.
 dotnet_diagnostic.CA1862.severity = none
-# Wants a character set even when each string says how it is marshalled.
 dotnet_diagnostic.CA2101.severity = none
-# Good hints, not worth failing a build.
-dotnet_diagnostic.CA1001.severity = suggestion
-dotnet_diagnostic.CA1068.severity = suggestion
-dotnet_diagnostic.CA1725.severity = suggestion
+# and explicit defaults, small arrays in place, and errors that name a property.
 dotnet_diagnostic.CA1805.severity = suggestion
-dotnet_diagnostic.CA1822.severity = suggestion
-dotnet_diagnostic.CA1826.severity = suggestion
-dotnet_diagnostic.CA1859.severity = suggestion
 dotnet_diagnostic.CA1861.severity = suggestion
 dotnet_diagnostic.CA2208.severity = suggestion
-dotnet_diagnostic.CA2254.severity = suggestion
+# Outside hot paths, clear code comes before fast code.
+dotnet_diagnostic.CA1826.severity = suggestion
 
-# Test names read as sentences, and test servers have test certificates. Culture, spare allocations and
-# loosely handled tasks do not matter there.
+#### Code that can run every tick, frame or packet ####
+
+[src/{CryBits.Simulation,CryBits.Gameplay.Server,CryBits.Gameplay.Shared,CryBits.Contracts,CryBits.Networking,CryBits.Rendering,CryBits.Client}/**.cs]
+dotnet_diagnostic.CA1826.severity = warning
+dotnet_diagnostic.CA1859.severity = warning
+
+#### Tests and benchmarks: names read as sentences, clarity beats speed ####
+
 [{tests,benchmarks}/**.cs]
+dotnet_naming_rule.members.severity = none
 dotnet_diagnostic.CA1305.severity = none
-dotnet_diagnostic.CA1510.severity = none
+dotnet_diagnostic.CA1307.severity = none
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA1806.severity = none
 dotnet_diagnostic.CA1827.severity = none
 dotnet_diagnostic.CA1829.severity = none
 dotnet_diagnostic.CA1832.severity = none
+dotnet_diagnostic.CA1849.severity = none
 dotnet_diagnostic.CA1861.severity = none
 dotnet_diagnostic.CA2012.severity = none
 dotnet_diagnostic.CA2016.severity = none
 dotnet_diagnostic.CA2263.severity = none
 dotnet_diagnostic.CA5359.severity = none
-
-# Written by the Entity Framework tool.
-[src/CryBits.Persistence/EntityFrameworkCore/Migrations/**.cs]
-dotnet_diagnostic.CA1707.severity = none
-dotnet_diagnostic.CA1861.severity = none
 
 # Rules that found real mistakes in product code. Tests hand objects around too freely for them.
 [src/**.cs]
@@ -168,3 +268,12 @@ dotnet_diagnostic.CA1861.severity = none
 dotnet_diagnostic.CA2012.severity = error
 # Pass the cancellation token on, or say CancellationToken.None.
 dotnet_diagnostic.CA2016.severity = error
+
+#### Written by the Entity Framework tool ####
+
+[src/CryBits.Persistence/EntityFrameworkCore/Migrations/**.cs]
+dotnet_analyzer_diagnostic.category-Style.severity = none
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1861.severity = none
+
+

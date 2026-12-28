@@ -1,5 +1,5 @@
-using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Shared.Dialogues;
@@ -12,7 +12,12 @@ namespace CryBits.Gameplay.Shared.Dialogues;
 /// Seeds the chance conditions of the choices, so a choice that was offered is still allowed when answered.
 /// </param>
 [Component("rpg.dialogue_session")]
-public readonly record struct DialogueSession(EntityHandle Speaker, ContentId<DialogueDefinition> Dialogue, int Node, uint Roll = 0) : IPlaceBound<DialogueSession>
+public readonly record struct DialogueSession(
+    EntityHandle Speaker,
+    ContentId<DialogueDefinition> Dialogue,
+    int Node,
+    uint Roll = 0
+) : IPlaceBound<DialogueSession>
 {
     /// <inheritdoc />
     public static DialogueSession AtNewPlace(DialogueSession value) => value with { Speaker = EntityHandle.None };

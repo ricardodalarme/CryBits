@@ -1,23 +1,22 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Server.Movement;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Quests;
-using CryBits.Gameplay.Server.Shops;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Shops;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Conditions;
 
@@ -27,15 +26,22 @@ namespace CryBits.Gameplay.Server.Tests.Conditions;
 /// </summary>
 public sealed class SharedConditionGateTests
 {
-    private static readonly ContentId<ItemDefinition> KeyItemId = new(Guid.Parse("aaaa0000-0000-4000-8000-000000000001"));
-    private static readonly ContentId<ItemDefinition> GoldItemId = new(Guid.Parse("aaaa0000-0000-4000-8000-000000000002"));
-    private static readonly ContentId<ItemDefinition> GoodsItemId = new(Guid.Parse("aaaa0000-0000-4000-8000-000000000003"));
+    private static readonly ContentId<ItemDefinition> KeyItemId = new(
+        Guid.Parse("aaaa0000-0000-4000-8000-000000000001")
+    );
+    private static readonly ContentId<ItemDefinition> GoldItemId = new(
+        Guid.Parse("aaaa0000-0000-4000-8000-000000000002")
+    );
+    private static readonly ContentId<ItemDefinition> GoodsItemId = new(
+        Guid.Parse("aaaa0000-0000-4000-8000-000000000003")
+    );
     private static readonly ContentId<ShopDefinition> ShopId = new(Guid.Parse("bbbb0000-0000-4000-8000-000000000001"));
-    private static readonly ContentId<QuestDefinition> QuestId = new(Guid.Parse("cccc0000-0000-4000-8000-000000000001"));
+    private static readonly ContentId<QuestDefinition> QuestId = new(
+        Guid.Parse("cccc0000-0000-4000-8000-000000000001")
+    );
     private static readonly MapId DestMapId = new(Guid.Parse("dddd0000-0000-4000-8000-000000000002"));
 
-    private static readonly Condition KeyAndNightGate = new AllCondition(
-    [
+    private static readonly Condition KeyAndNightGate = new AllCondition([
         new HasItemCondition(KeyItemId, 1),
         new VariableCondition("is_night", VariableScope.World, ComparisonOperator.GreaterOrEqual, 1),
     ]);
@@ -44,8 +50,9 @@ public sealed class SharedConditionGateTests
     [Fact]
     public void Warp_and_map_area_enforce_shared_conditions()
     {
-        var baseContent = CoreSystemTestKit.NewContent(CoreSystemTestKit.Rules(
-            movement: new CryBits.Content.Rules.MovementRules(1024, 1024, 3, 2)));
+        var baseContent = CoreSystemTestKit.NewContent(
+            CoreSystemTestKit.Rules(movement: new Content.Rules.MovementRules(1024, 1024, 3, 2))
+        );
         var sourceMap = baseContent.Maps.Items[0];
         var destDef = sourceMap.Definition with
         {
@@ -62,7 +69,8 @@ public sealed class SharedConditionGateTests
                 new WarpEdge(
                     new TilePosition(3, 2),
                     new WarpTarget(DestMapId, new TilePosition(5, 5), Direction.Down),
-                    [KeyAndNightGate]),
+                    [KeyAndNightGate]
+                ),
             ],
         };
         var gatedSource = new MapContent(gatedSourceDef, sourceMap.Chunks);
@@ -110,10 +118,11 @@ public sealed class SharedConditionGateTests
             withSystems: true,
             additional:
             [
-                new CryBits.Gameplay.Server.Inventory.InventorySystem(),
-                new CryBits.Gameplay.Server.Equipment.EquipmentSystem(),
+                new Inventory.InventorySystem(),
+                new Equipment.EquipmentSystem(),
                 new ShopSystem(variables: variables, parties: parties),
-            ]);
+            ]
+        );
 
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
         var keeper = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(3, 2));
@@ -121,7 +130,9 @@ public sealed class SharedConditionGateTests
         zone.World.Add(player, InventoryState.Empty.WithSlot(0, new ItemStack(GoldItemId, 50)));
 
         // Without key + night -> shop refuses entry.
-        Assert.False(ShopSystem.TryOpen(zone.World, content, player, keeper, out _, variables: variables, parties: parties));
+        Assert.False(
+            ShopSystem.TryOpen(zone.World, content, player, keeper, out _, variables: variables, parties: parties)
+        );
 
         // Grant key + set night -> shop opens!
         using (var inv = zone.World.Write<InventoryState>(player))
@@ -130,7 +141,9 @@ public sealed class SharedConditionGateTests
         }
 
         variables.SetSwitch(VariableScope.World, Guid.Empty, "is_night", true);
-        Assert.True(ShopSystem.TryOpen(zone.World, content, player, keeper, out _, variables: variables, parties: parties));
+        Assert.True(
+            ShopSystem.TryOpen(zone.World, content, player, keeper, out _, variables: variables, parties: parties)
+        );
 
         // Buy requires var.vip >= 1 -> rejected before setting var.vip.
         zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(ShopId, GoodsItemId, 1)));
@@ -251,7 +264,8 @@ public sealed class SharedConditionGateTests
             new DefinitionCatalog<ItemDefinition>([keyItem, goldItem, goodsItem]),
             new DefinitionCatalog<NpcDefinition>([npc]),
             new DefinitionCatalog<ShopDefinition>([shop]),
-            baseContent.Definitions.Tilesets)
+            baseContent.Definitions.Tilesets
+        )
         {
             Quests = new DefinitionCatalog<QuestDefinition>([quest]),
         };
@@ -263,6 +277,7 @@ public sealed class SharedConditionGateTests
             new MapCatalog(maps),
             baseContent.Assets,
             baseContent.Rules,
-            baseContent.Localization);
+            baseContent.Localization
+        );
     }
 }

@@ -40,9 +40,7 @@ public sealed class InterestPolicyTests
         _ = manager.RegisterZone(zone);
         var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, EntityHandle.None);
 
-        manager.SetPolicy(new InterestPolicy(
-            radiusChunks: 2,
-            party: new PartyVisibilityPolicy(true, 0)));
+        manager.SetPolicy(new InterestPolicy(radiusChunks: 2, party: new PartyVisibilityPolicy(true, 0)));
         _ = InterestTestKit.Query(manager, Session);
 
         Assert.Equal(0, observer.PartyChunkCount);
@@ -53,8 +51,9 @@ public sealed class InterestPolicyTests
     [Fact]
     public void An_oversized_radius_is_rejected()
     {
-        _ = Assert.Throws<ArgumentOutOfRangeException>(
-            () => new InterestPolicy(radiusChunks: InterestPolicy.MaxRadiusChunks + 1));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new InterestPolicy(radiusChunks: InterestPolicy.MaxRadiusChunks + 1)
+        );
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new InterestPolicy(radiusChunks: -1));
     }
 
@@ -62,8 +61,9 @@ public sealed class InterestPolicyTests
     [Fact]
     public void An_oversized_party_extension_is_rejected()
     {
-        _ = Assert.Throws<ArgumentOutOfRangeException>(
-            () => new PartyVisibilityPolicy(true, PartyVisibilityPolicy.MaxExtensionChunks + 1));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new PartyVisibilityPolicy(true, PartyVisibilityPolicy.MaxExtensionChunks + 1)
+        );
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new PartyVisibilityPolicy(true, -1));
     }
 
@@ -71,10 +71,12 @@ public sealed class InterestPolicyTests
     [Fact]
     public void Negative_budgets_are_rejected()
     {
-        _ = Assert.Throws<ArgumentOutOfRangeException>(
-            () => new InterestPolicy(budget: new SnapshotBandwidthPolicy(-1, 0)));
-        _ = Assert.Throws<ArgumentOutOfRangeException>(
-            () => new InterestPolicy(budget: new SnapshotBandwidthPolicy(10, -1)));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new InterestPolicy(budget: new SnapshotBandwidthPolicy(-1, 0))
+        );
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new InterestPolicy(budget: new SnapshotBandwidthPolicy(10, -1))
+        );
     }
 
     /// <summary>Chunk math reports overflow instead of wrapping.</summary>
@@ -84,10 +86,12 @@ public sealed class InterestPolicyTests
         var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
         var interest = new ZoneInterest(zone);
 
-        _ = Assert.Throws<OverflowException>(
-            () => interest.ComputeVisibleChunks(InterestTestKit.Place(10, 10), int.MaxValue, Span<ChunkCoord>.Empty));
-        _ = Assert.Throws<ArgumentOutOfRangeException>(
-            () => interest.ComputeVisibleChunks(InterestTestKit.Place(10, 10), -1, Span<ChunkCoord>.Empty));
+        _ = Assert.Throws<OverflowException>(() =>
+            interest.ComputeVisibleChunks(InterestTestKit.Place(10, 10), int.MaxValue, [])
+        );
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            interest.ComputeVisibleChunks(InterestTestKit.Place(10, 10), -1, [])
+        );
     }
 
     /// <summary>The alias budget is fixed at registration and never follows a policy.</summary>
@@ -116,8 +120,9 @@ public sealed class InterestPolicyTests
         var manager = new InterestManager();
         _ = manager.RegisterZone(zone);
 
-        _ = Assert.Throws<ArgumentOutOfRangeException>(
-            () => manager.RegisterObserver(Session, zone.Id, EntityHandle.None, InterestTestKit.Place(10, 10), 0));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            manager.RegisterObserver(Session, zone.Id, EntityHandle.None, InterestTestKit.Place(10, 10), 0)
+        );
     }
 
     /// <summary>Policies compare by value and do not carry the alias budget.</summary>
@@ -128,9 +133,11 @@ public sealed class InterestPolicyTests
         Assert.NotEqual(new InterestPolicy(radiusChunks: 1), new InterestPolicy(radiusChunks: 2));
         Assert.Equal(
             new InterestPolicy(party: PartyVisibilityPolicy.Disabled),
-            new InterestPolicy(party: new PartyVisibilityPolicy(false, 5)));
+            new InterestPolicy(party: new PartyVisibilityPolicy(false, 5))
+        );
         Assert.Equal(
             new InterestPolicy(budget: new SnapshotBandwidthPolicy(1, 2)),
-            new InterestPolicy(budget: new SnapshotBandwidthPolicy(1, 2)));
+            new InterestPolicy(budget: new SnapshotBandwidthPolicy(1, 2))
+        );
     }
 }

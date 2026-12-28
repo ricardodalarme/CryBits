@@ -2,7 +2,7 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Channels;
 using CryBits.Networking.Loopback;
 
-namespace CryBits.Networking.Tests;
+namespace CryBits.Networking.Tests.Transport;
 
 public sealed class MetricsTests
 {
@@ -10,14 +10,15 @@ public sealed class MetricsTests
     public async Task PerfectLink_CountsBytesAndPacketsOnBothEnds()
     {
         await using var fixture = await LoopbackFixture.CreateAsync();
-        const int size = 100;
+        const int Size = 100;
 
         for (var index = 0; index < 3; index++)
         {
             await fixture.Client.SendAsync(
-                TestSessions.Payload(index, size),
+                TestSessions.Payload(index, Size),
                 TestSessions.Send(ChannelKind.Bulk),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         fixture.Network.Pump(TimeSpan.Zero);
@@ -28,14 +29,14 @@ public sealed class MetricsTests
         }
 
         var sent = fixture.Client.Metrics;
-        Assert.Equal(3 * size, sent.BytesSent);
+        Assert.Equal(3 * Size, sent.BytesSent);
         Assert.Equal(3, sent.PacketsSent);
         Assert.Equal(0, sent.BytesReceived);
         Assert.Equal(0, sent.PacketsReceived);
         Assert.Equal(0, sent.PacketsLost);
 
         var received = fixture.Server.Metrics;
-        Assert.Equal(3 * size, received.BytesReceived);
+        Assert.Equal(3 * Size, received.BytesReceived);
         Assert.Equal(3, received.PacketsReceived);
         Assert.Equal(0, received.PacketsLost);
     }
@@ -43,11 +44,7 @@ public sealed class MetricsTests
     [Fact]
     public async Task Loss_IsCountedAsPacketsThatNeverReachedTheApplication()
     {
-        var options = new LoopbackNetworkOptions
-        {
-            LossPermille = 1000,
-            FaultSeed = 21,
-        };
+        var options = new LoopbackNetworkOptions { LossPermille = 1000, FaultSeed = 21 };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
 
@@ -56,7 +53,8 @@ public sealed class MetricsTests
             await fixture.Client.SendAsync(
                 TestSessions.Payload(index),
                 TestSessions.Send(ChannelKind.Snapshots, DeliveryMode.Unreliable),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         fixture.Network.Pump(TimeSpan.Zero);
@@ -69,17 +67,15 @@ public sealed class MetricsTests
     [Fact]
     public async Task RoundTrip_IsMeasuredFromTheVirtualLatency()
     {
-        var options = new LoopbackNetworkOptions
-        {
-            Latency = TimeSpan.FromMilliseconds(10),
-        };
+        var options = new LoopbackNetworkOptions { Latency = TimeSpan.FromMilliseconds(10) };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
 
         await fixture.Client.SendAsync(
             TestSessions.Payload(1),
             TestSessions.Send(ChannelKind.Control),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         fixture.Network.Pump(TimeSpan.FromMilliseconds(10));
         await TestSessions.ReceiveAsync(fixture.Server);
@@ -107,7 +103,8 @@ public sealed class MetricsTests
             await fixture.Client.SendAsync(
                 TestSessions.Payload(index),
                 TestSessions.Send(ChannelKind.Commands, DeliveryMode.ReliableUnordered),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         for (var pump = 0; pump < 10; pump++)
@@ -149,7 +146,8 @@ public sealed class MetricsTests
             await fixture.Client.SendAsync(
                 TestSessions.Payload(index),
                 TestSessions.Send(ChannelKind.Commands, DeliveryMode.ReliableUnordered),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         for (var pump = 0; pump < 60; pump++)

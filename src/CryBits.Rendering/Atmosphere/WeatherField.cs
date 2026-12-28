@@ -33,16 +33,19 @@ public static class WeatherField
         int pixel,
         WeatherDefinition weather,
         double seconds,
-        float amount)
+        float amount
+    )
     {
         ArgumentNullException.ThrowIfNull(into);
         ArgumentNullException.ThrowIfNull(weather);
         ArgumentOutOfRangeException.ThrowIfLessThan(pixel, 1);
 
-        var area = ((long)view.Width / pixel) * (view.Height / pixel);
-        var count = (int)Math.Min(
-            WeatherDefinition.MaxParticles,
-            Math.Clamp(weather.Particles, 0, WeatherDefinition.MaxParticles) * area / ReferenceArea);
+        var area = (long)view.Width / pixel * (view.Height / pixel);
+        var count = (int)
+            Math.Min(
+                WeatherDefinition.MaxParticles,
+                Math.Clamp(weather.Particles, 0, WeatherDefinition.MaxParticles) * area / ReferenceArea
+            );
         count = (int)(count * Math.Clamp(amount, 0f, 1f));
         if (count == 0 || view.IsEmpty)
         {
@@ -63,8 +66,14 @@ public static class WeatherField
             var seed = Scramble((uint)index);
             // Each particle is a little faster or slower, so they do not fall as one sheet.
             var speed = 0.8 + ((seed >> 24) / 640.0);
-            var x = Wrap((long)(seed % 65521) * spanX / 65521 + (long)(seconds * weather.Wind * speed * pixel) - left, spanX) + left;
-            var y = Wrap((long)(Scramble(seed) % 65521) * spanY / 65521 + (long)(seconds * weather.FallSpeed * speed * pixel) - top, spanY) + top;
+            var x =
+                Wrap(seed % 65521 * spanX / 65521 + (long)(seconds * weather.Wind * speed * pixel) - left, spanX)
+                + left;
+            var y =
+                Wrap(
+                    Scramble(seed) % 65521 * spanY / 65521 + (long)(seconds * weather.FallSpeed * speed * pixel) - top,
+                    spanY
+                ) + top;
             if (weather.Sway > 0)
             {
                 x += (long)(Math.Sin((seconds * 1.7) + (seed % 628 / 100.0)) * weather.Sway) * pixel;
@@ -74,14 +83,17 @@ public static class WeatherField
             var py = Snap(y, pixel);
             if (weather.Picture is { } picture)
             {
-                into.Add(new DrawSprite(
-                    picture,
-                    new RectF(px, py, width, length),
-                    null,
-                    SceneLayers.Weather,
-                    0,
-                    color,
-                    SpriteFlip.None));
+                into.Add(
+                    new DrawSprite(
+                        picture,
+                        new RectF(px, py, width, length),
+                        null,
+                        SceneLayers.Weather,
+                        0,
+                        color,
+                        SpriteFlip.None
+                    )
+                );
             }
             else if (length > width && weather.Wind != 0 && weather.FallSpeed != 0)
             {
@@ -90,11 +102,14 @@ public static class WeatherField
                 var slant = Snap((long)piece * weather.Wind / weather.FallSpeed, pixel);
                 for (var part = 0; part < 3; part++)
                 {
-                    into.Add(new DrawQuad(
-                        new RectF(px + (part * slant), py + (part * piece), width, piece),
-                        color,
-                        SceneLayers.Weather,
-                        0));
+                    into.Add(
+                        new DrawQuad(
+                            new RectF(px + (part * slant), py + (part * piece), width, piece),
+                            color,
+                            SceneLayers.Weather,
+                            0
+                        )
+                    );
                 }
             }
             else
@@ -126,7 +141,8 @@ public static class WeatherField
         int width,
         int height,
         float opacity,
-        double seconds)
+        double seconds
+    )
     {
         ArgumentNullException.ThrowIfNull(into);
 
@@ -147,14 +163,17 @@ public static class WeatherField
         {
             for (var x = startX; x < view.Right; x += tileWidth)
             {
-                into.Add(new DrawSprite(
-                    picture,
-                    new RectF(x, y, tileWidth, tileHeight),
-                    null,
-                    SceneLayers.Weather,
-                    1,
-                    new Rgba(255, 255, 255, alpha),
-                    SpriteFlip.None));
+                into.Add(
+                    new DrawSprite(
+                        picture,
+                        new RectF(x, y, tileWidth, tileHeight),
+                        null,
+                        SceneLayers.Weather,
+                        1,
+                        new Rgba(255, 255, 255, alpha),
+                        SpriteFlip.None
+                    )
+                );
             }
         }
     }
@@ -197,7 +216,14 @@ public static class WeatherField
         };
     }
 
-    private static void AddSplashes(DrawListBuilder into, WorldBounds view, int pixel, Rgba color, int count, double seconds)
+    private static void AddSplashes(
+        DrawListBuilder into,
+        WorldBounds view,
+        int pixel,
+        Rgba color,
+        int count,
+        double seconds
+    )
     {
         for (var index = 0; index < count; index++)
         {
@@ -205,8 +231,8 @@ public static class WeatherField
             var time = (seconds * 4) + (Scramble((uint)index + 7919u) % 1000 / 1000.0);
             var life = time - Math.Floor(time);
             var seed = Scramble((uint)index * 31u + (uint)(long)time);
-            var x = Snap(view.X + ((long)(seed % 65521) * view.Width / 65521), pixel);
-            var y = Snap(view.Y + ((long)(Scramble(seed) % 65521) * view.Height / 65521), pixel);
+            var x = Snap(view.X + (seed % 65521 * view.Width / 65521), pixel);
+            var y = Snap(view.Y + (Scramble(seed) % 65521 * view.Height / 65521), pixel);
             var spread = (1 + (int)(life * 3)) * pixel;
             var faded = color.WithAlpha((byte)(color.A * (1 - life)));
             into.Add(new DrawQuad(new RectF(x - spread, y, pixel, pixel), faded, SceneLayers.Weather, 0));

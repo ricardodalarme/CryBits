@@ -80,7 +80,8 @@ public sealed record LocalizationCatalog
         Entries.TryGetValue(key, out var value)
             ? value
             : throw new KeyNotFoundException(
-                FormattableString.Invariant($"Locale '{Locale}' does not define the key '{key}'."));
+                FormattableString.Invariant($"Locale '{Locale}' does not define the key '{key}'.")
+            );
 
     /// <summary>Attempts to get the text of a key in this locale.</summary>
     /// <param name="key">The key to resolve.</param>

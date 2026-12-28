@@ -1,6 +1,6 @@
+using System.Runtime.InteropServices;
 using CryBits.Gameplay.Shared.Party;
 using CryBits.Simulation.Modules;
-using System.Runtime.InteropServices;
 
 namespace CryBits.Gameplay.Server.Party;
 
@@ -12,7 +12,7 @@ public sealed class PartyServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .SendEvent<PartyChangedEvent>(static (in PartyChangedEvent f, IEventViewer viewer) => true)
+            .SendEvent(static (in PartyChangedEvent f, IEventViewer viewer) => true)
             .SendEvent<PartyRosterEvent, PartyRosterNotice>(ShowRoster);
     }
 
@@ -31,7 +31,11 @@ public sealed class PartyServer : IServerModule
         }
 
         notice = new PartyRosterNotice(
-            fact.Party, fact.Leader, ImmutableCollectionsMarshal.AsImmutableArray(lines), fact.Tick);
+            fact.Party,
+            fact.Leader,
+            ImmutableCollectionsMarshal.AsImmutableArray(lines),
+            fact.Tick
+        );
         return member;
     }
 }

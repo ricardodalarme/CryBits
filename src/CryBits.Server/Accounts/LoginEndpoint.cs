@@ -1,5 +1,10 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 using CryBits.Contracts.Modules;
-using CryBits.Core.Hashing;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
@@ -11,12 +16,6 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Setup;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using System.Globalization;
-using System.Net;
-using System.Net.Security;
-using System.Net.Sockets;
-using System.Security.Authentication;
-using System.Security.Cryptography.X509Certificates;
 
 namespace CryBits.Server.Accounts;
 
@@ -63,7 +62,9 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
     private readonly IBanService? _bans;
     private readonly GameModel? _game;
     private readonly TimeProvider _timeProvider;
+#pragma warning disable IDE0052 // Injected server clock is not read; suspected wiring bug, kept for a separate ticket.
     private readonly IServerClock _clock;
+#pragma warning restore IDE0052
     private readonly ILogger<LoginEndpoint> _logger;
     private readonly SemaphoreSlim _connectionBudget;
     private readonly AttemptLimiter _connectionsPerAddress;
@@ -90,7 +91,8 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         GameModel? game,
         TimeProvider timeProvider,
         IServerClock clock,
-        ILogger<LoginEndpoint>? logger = null)
+        ILogger<LoginEndpoint>? logger = null
+    )
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _authority = authority ?? throw new ArgumentNullException(nameof(authority));
@@ -103,21 +105,24 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _logger = logger ?? NullLogger<LoginEndpoint>.Instance;
 
-        ServerNetworkOptions network = options.Network;
+        var network = options.Network;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(network.MaxConcurrentLoginConnectionsPerAddress);
         _connectionBudget = new SemaphoreSlim(network.MaxConcurrentLoginConnections);
         _connectionsPerAddress = new AttemptLimiter(
             network.MaxLoginConnectionsPerAddressPerMinute,
             TimeSpan.FromMinutes(1),
-            timeProvider);
+            timeProvider
+        );
         _tokensPerAccount = new AttemptLimiter(
             network.MaxTokenIssuancesPerAccountPerMinute,
             TimeSpan.FromMinutes(1),
-            timeProvider);
+            timeProvider
+        );
         _tokensPerAddress = new AttemptLimiter(
             network.MaxTokenIssuancesPerAddressPerMinute,
             TimeSpan.FromMinutes(1),
-            timeProvider);
+            timeProvider
+        );
     }
 
     /// <inheritdoc />
@@ -130,16 +135,17 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
     public async ValueTask StartAsync(TransportAddress publicGameEndpoint, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        ServerNetworkOptions network = _options.Network;
+        var network = _options.Network;
         _publicGameEndpoint = publicGameEndpoint;
 
         _certificate = LoginCertificateProvider.Resolve(
             network,
             LoginCertificateProvider.IsLoopbackHost(network.ListenHost),
             _timeProvider,
-            _logger);
+            _logger
+        );
 
-        IPAddress address = ResolveBindAddress(network.EffectiveLoginHost);
+        var address = ResolveBindAddress(network.EffectiveLoginHost);
         _listener = new TcpListener(address, network.LoginPort);
         try
         {
@@ -147,6 +153,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         }
         catch (SocketException exception)
         {
+            _listener.Dispose();
             _listener = null;
             _certificate?.Dispose();
             _certificate = null;
@@ -163,6 +170,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
     public async Task StopAsync(CancellationToken ct = default)
     {
         Task? loop;
+        TcpListener? listener;
         lock (_gate)
         {
             if (_listener is null && _acceptLoop is null)
@@ -172,10 +180,12 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
 
             loop = _acceptLoop;
             _acceptLoop = null;
-            _lifetime.Cancel();
-            _listener?.Stop();
+            listener = _listener;
             _listener = null;
         }
+
+        await _lifetime.CancelAsync().ConfigureAwait(false);
+        listener?.Dispose();
 
         if (loop is not null)
         {
@@ -208,9 +218,10 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
 
     private void LogClientCommand(TransportAddress game)
     {
-        string command = string.Create(
+        var command = string.Create(
             CultureInfo.InvariantCulture,
-            $"CryBits.Client --game <game folder> --server {game.Host}:{game.Port}");
+            $"CryBits.Client --game <game folder> --server {game.Host}:{game.Port}"
+        );
         if (LocalAddress!.Value.Port != 7778)
         {
             command += " --login-port " + LocalAddress.Value.Port.ToString(CultureInfo.InvariantCulture);
@@ -230,7 +241,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
 
     private static IPAddress ResolveBindAddress(string host)
     {
-        if (IPAddress.TryParse(host, out IPAddress? literal))
+        if (IPAddress.TryParse(host, out var literal))
         {
             return literal;
         }
@@ -240,7 +251,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
             return IPAddress.Loopback;
         }
 
-        IPAddress[] resolved = Dns.GetHostAddresses(host);
+        var resolved = Dns.GetHostAddresses(host);
         return resolved.Length > 0
             ? resolved[0]
             : throw new InvalidOperationException($"The login host '{host}' does not resolve.");
@@ -248,7 +259,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
 
     private async Task AcceptLoopAsync(CancellationToken ct)
     {
-        TcpListener? listener = _listener;
+        var listener = _listener;
         if (listener is null)
         {
             return;
@@ -279,15 +290,14 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
                 continue;
             }
 
-            IPEndPoint? remote = client.Client.RemoteEndPoint as IPEndPoint;
-            if (remote is null)
+            if (client.Client.RemoteEndPoint is not IPEndPoint remote)
             {
                 client.Dispose();
                 continue;
             }
 
-            CanonicalClientAddress canonical = CanonicalClientAddress.From(remote.Address);
-            string addressKey = canonical.ToKey();
+            var canonical = CanonicalClientAddress.From(remote.Address);
+            var addressKey = canonical.ToKey();
             if (!_connectionsPerAddress.TryTake(addressKey))
             {
                 client.Dispose();
@@ -316,7 +326,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
     {
         lock (_openByAddress)
         {
-            _openByAddress.TryGetValue(addressKey, out int open);
+            _openByAddress.TryGetValue(addressKey, out var open);
             if (open >= _options.Network.MaxConcurrentLoginConnectionsPerAddress)
             {
                 return false;
@@ -346,9 +356,10 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         TcpClient client,
         CanonicalClientAddress canonicalAddress,
         string addressKey,
-        CancellationToken lifetime)
+        CancellationToken lifetime
+    )
     {
-        string category = "accepted";
+        var category = "accepted";
         try
         {
             using (client)
@@ -369,17 +380,16 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
                 await ssl.AuthenticateAsServerAsync(tls, handshakeDeadline.Token).ConfigureAwait(false);
                 if (!LoginTlsProtocol.IsAcceptable(ssl.SslProtocol))
                 {
-                    throw new AuthenticationException("The login connection did not negotiate the required TLS protocol.");
+                    throw new AuthenticationException(
+                        "The login connection did not negotiate the required TLS protocol."
+                    );
                 }
 
                 using var requestDeadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
                 requestDeadline.CancelAfter(TimeSpan.FromSeconds(_options.Network.LoginRequestTimeoutSeconds));
                 var connection = new LoginFrameConnection(ssl);
-                category = await ProcessConnectionAsync(
-                    connection,
-                    canonicalAddress,
-                    addressKey,
-                    requestDeadline.Token).ConfigureAwait(false);
+                category = await ProcessConnectionAsync(connection, canonicalAddress, addressKey, requestDeadline.Token)
+                    .ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
@@ -413,44 +423,70 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         LoginFrameConnection connection,
         CanonicalClientAddress canonicalAddress,
         string addressKey,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        LoginFrameConnection.InboundFrame? helloFrame = await connection.ReadAsync(ct).ConfigureAwait(false);
-        if (helloFrame is not { } helloEnvelope || helloEnvelope.MessageId != MessageIds.LoginHello
-            || helloEnvelope.Payload is not LoginHello hello)
+        var helloFrame = await connection.ReadAsync(ct).ConfigureAwait(false);
+        if (
+            helloFrame is not { } helloEnvelope
+            || helloEnvelope.MessageId != MessageIds.LoginHello
+            || helloEnvelope.Payload is not LoginHello hello
+        )
         {
-            await TrySendProtocolErrorAsync(connection, ProtocolErrorCode.InvalidState, "The login connection must begin with LoginHello.", ct)
+            await TrySendProtocolErrorAsync(
+                    connection,
+                    ProtocolErrorCode.InvalidState,
+                    "The login connection must begin with LoginHello.",
+                    ct
+                )
                 .ConfigureAwait(false);
             return "protocol";
         }
 
-        ContentHash expectedContract = NetworkContract.HashFor(_game ?? RpgShared.Model);
+        var expectedContract = NetworkContract.HashFor(_game ?? RpgShared.Model);
         if (hello.Version.Major != ProtocolVersion.Current.Major)
         {
-            await TrySendProtocolErrorAsync(connection, ProtocolErrorCode.VersionMismatch, "The protocol version is not supported.", ct)
+            await TrySendProtocolErrorAsync(
+                    connection,
+                    ProtocolErrorCode.VersionMismatch,
+                    "The protocol version is not supported.",
+                    ct
+                )
                 .ConfigureAwait(false);
             return "version";
         }
 
         if (hello.ContractHash != expectedContract)
         {
-            await TrySendProtocolErrorAsync(connection, ProtocolErrorCode.SchemaMismatch, "The client was built from another contract.", ct)
+            await TrySendProtocolErrorAsync(
+                    connection,
+                    ProtocolErrorCode.SchemaMismatch,
+                    "The client was built from another contract.",
+                    ct
+                )
                 .ConfigureAwait(false);
             return "contract";
         }
 
         return hello.Purpose switch
         {
-            LoginPurpose.SignIn => await ProcessSignInAsync(connection, canonicalAddress, addressKey, ct).ConfigureAwait(false),
-            LoginPurpose.AccountAction => await ProcessAccountActionAsync(connection, canonicalAddress, addressKey, ct).ConfigureAwait(false),
+            LoginPurpose.SignIn => await ProcessSignInAsync(connection, canonicalAddress, addressKey, ct)
+                .ConfigureAwait(false),
+            LoginPurpose.AccountAction => await ProcessAccountActionAsync(connection, canonicalAddress, addressKey, ct)
+                .ConfigureAwait(false),
             LoginPurpose.Recovery => await ProcessRecoveryAsync(connection, addressKey, ct).ConfigureAwait(false),
             _ => await RefusePurposeAsync(connection, ct).ConfigureAwait(false),
         };
     }
 
-    private async Task<string> RefusePurposeAsync(LoginFrameConnection connection, CancellationToken ct)
+    private static async Task<string> RefusePurposeAsync(LoginFrameConnection connection, CancellationToken ct)
     {
-        await TrySendProtocolErrorAsync(connection, ProtocolErrorCode.InvalidState, "The login purpose is not supported.", ct)
+        await TrySendProtocolErrorAsync(
+                connection,
+                ProtocolErrorCode.InvalidState,
+                "The login purpose is not supported.",
+                ct
+            )
             .ConfigureAwait(false);
         return "purpose";
     }
@@ -459,12 +495,22 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         LoginFrameConnection connection,
         CanonicalClientAddress canonicalAddress,
         string addressKey,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        LoginFrameConnection.InboundFrame? frame = await connection.ReadAsync(ct).ConfigureAwait(false);
-        if (frame is not { } request || request.MessageId != MessageIds.Authenticate || request.Payload is not Authenticate authenticate)
+        var frame = await connection.ReadAsync(ct).ConfigureAwait(false);
+        if (
+            frame is not { } request
+            || request.MessageId != MessageIds.Authenticate
+            || request.Payload is not Authenticate authenticate
+        )
         {
-            await TrySendProtocolErrorAsync(connection, ProtocolErrorCode.InvalidState, "Sign-in expects Authenticate.", ct)
+            await TrySendProtocolErrorAsync(
+                    connection,
+                    ProtocolErrorCode.InvalidState,
+                    "Sign-in expects Authenticate.",
+                    ct
+                )
                 .ConfigureAwait(false);
             return "unexpected-message";
         }
@@ -480,9 +526,13 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         }
 
         var account = authenticated.Value.Account;
-        if (_bans is not null
-            && (await _bans.IsAddressBannedAsync(addressKey, ct).ConfigureAwait(false)
-                || await _bans.IsAccountBannedAsync(account.Id, ct).ConfigureAwait(false)))
+        if (
+            _bans is not null
+            && (
+                await _bans.IsAddressBannedAsync(addressKey, ct).ConfigureAwait(false)
+                || await _bans.IsAccountBannedAsync(account.Id, ct).ConfigureAwait(false)
+            )
+        )
         {
             await WriteLoginFailureAsync(connection, AccountError.InvalidCredentials, authenticate.ClientNonce, ct)
                 .ConfigureAwait(false);
@@ -496,7 +546,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
             return "inactive";
         }
 
-        string accountKey = account.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture);
+        var accountKey = account.Id.ToString("N", CultureInfo.InvariantCulture);
         if (!_tokensPerAccount.TryTake(accountKey) || !_tokensPerAddress.TryTake(addressKey))
         {
             await WriteLoginFailureAsync(connection, AccountError.TooManyAttempts, authenticate.ClientNonce, ct)
@@ -504,9 +554,9 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
             return "quota";
         }
 
-        long nowUtcMs = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
-        using IssuedConnectToken issued = _authority.Issue(account.Id, account.Version, canonicalAddress, nowUtcMs);
-        TransportAddress game = _publicGameEndpoint!.Value;
+        var nowUtcMs = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+        using var issued = _authority.Issue(account.Id, account.Version, canonicalAddress, nowUtcMs);
+        var game = _publicGameEndpoint!.Value;
         var result = new LoginResult(
             0,
             account.Id,
@@ -515,16 +565,18 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
             issued.ClientToServerRootKey,
             issued.ServerToClientRootKey,
             game.Host,
-            (ushort)game.Port);
+            (ushort)game.Port
+        );
         await connection.WriteAsync(MessageIds.LoginResult, result, ct).ConfigureAwait(false);
         return "completed";
     }
 
-    private async Task WriteLoginFailureAsync(
+    private static async Task WriteLoginFailureAsync(
         LoginFrameConnection connection,
         AccountError error,
         Guid clientNonce,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var failure = new LoginResult(
             (ushort)error,
@@ -534,22 +586,32 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
             ReadOnlyMemory<byte>.Empty,
             ReadOnlyMemory<byte>.Empty,
             string.Empty,
-            0);
+            0
+        );
         await connection.WriteAsync(MessageIds.LoginResult, failure, ct).ConfigureAwait(false);
     }
 
+#pragma warning disable IDE0060 // Canonical address is not used on this path; suspected missing binding, kept for a separate ticket.
     private async Task<string> ProcessAccountActionAsync(
         LoginFrameConnection connection,
         CanonicalClientAddress canonicalAddress,
         string addressKey,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        LoginFrameConnection.InboundFrame? frame = await connection.ReadAsync(ct).ConfigureAwait(false);
-        if (frame is not { } request
+        var frame = await connection.ReadAsync(ct).ConfigureAwait(false);
+        if (
+            frame is not { } request
             || request.MessageId != MessageIds.AccountActionAuthenticate
-            || request.Payload is not AccountActionAuthenticate authenticate)
+            || request.Payload is not AccountActionAuthenticate authenticate
+        )
         {
-            await TrySendProtocolErrorAsync(connection, ProtocolErrorCode.InvalidState, "An account action expects AccountActionAuthenticate.", ct)
+            await TrySendProtocolErrorAsync(
+                    connection,
+                    ProtocolErrorCode.InvalidState,
+                    "An account action expects AccountActionAuthenticate.",
+                    ct
+                )
                 .ConfigureAwait(false);
             return "unexpected-message";
         }
@@ -559,32 +621,54 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
             .ConfigureAwait(false);
         if (authenticated.IsFailure)
         {
-            await connection.WriteAsync(
-                MessageIds.AccountActionAuthenticated,
-                new AccountActionAuthenticated((ushort)AccountError.InvalidCredentials, Guid.Empty, authenticate.ClientNonce),
-                ct).ConfigureAwait(false);
+            await connection
+                .WriteAsync(
+                    MessageIds.AccountActionAuthenticated,
+                    new AccountActionAuthenticated(
+                        (ushort)AccountError.InvalidCredentials,
+                        Guid.Empty,
+                        authenticate.ClientNonce
+                    ),
+                    ct
+                )
+                .ConfigureAwait(false);
             return "auth-refused";
         }
 
         var account = authenticated.Value.Account;
-        if ((_bans is not null
-                && (await _bans.IsAddressBannedAsync(addressKey, ct).ConfigureAwait(false)
-                    || await _bans.IsAccountBannedAsync(account.Id, ct).ConfigureAwait(false)))
-            || !AccountStatusPolicy.IsActive(account.Status))
+        if (
+            (
+                _bans is not null
+                && (
+                    await _bans.IsAddressBannedAsync(addressKey, ct).ConfigureAwait(false)
+                    || await _bans.IsAccountBannedAsync(account.Id, ct).ConfigureAwait(false)
+                )
+            ) || !AccountStatusPolicy.IsActive(account.Status)
+        )
         {
-            await connection.WriteAsync(
-                MessageIds.AccountActionAuthenticated,
-                new AccountActionAuthenticated((ushort)AccountError.InvalidCredentials, Guid.Empty, authenticate.ClientNonce),
-                ct).ConfigureAwait(false);
+            await connection
+                .WriteAsync(
+                    MessageIds.AccountActionAuthenticated,
+                    new AccountActionAuthenticated(
+                        (ushort)AccountError.InvalidCredentials,
+                        Guid.Empty,
+                        authenticate.ClientNonce
+                    ),
+                    ct
+                )
+                .ConfigureAwait(false);
             return "refused";
         }
 
-        await connection.WriteAsync(
-            MessageIds.AccountActionAuthenticated,
-            new AccountActionAuthenticated(0, account.Id, authenticate.ClientNonce),
-            ct).ConfigureAwait(false);
+        await connection
+            .WriteAsync(
+                MessageIds.AccountActionAuthenticated,
+                new AccountActionAuthenticated(0, account.Id, authenticate.ClientNonce),
+                ct
+            )
+            .ConfigureAwait(false);
 
-        LoginFrameConnection.InboundFrame? actionFrame = await connection.ReadAsync(ct).ConfigureAwait(false);
+        var actionFrame = await connection.ReadAsync(ct).ConfigureAwait(false);
         AccountError outcome;
         if (actionFrame is { MessageId: MessageIds.ChangePassword, Payload: ChangePassword change })
         {
@@ -596,23 +680,29 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         }
         else
         {
-            await TrySendProtocolErrorAsync(connection, ProtocolErrorCode.InvalidState, "An account action expects ChangePassword or DeleteAccount.", ct)
+            await TrySendProtocolErrorAsync(
+                    connection,
+                    ProtocolErrorCode.InvalidState,
+                    "An account action expects ChangePassword or DeleteAccount.",
+                    ct
+                )
                 .ConfigureAwait(false);
             return "unexpected-message";
         }
 
-        await connection.WriteAsync(
-            MessageIds.AccountActionResult,
-            new AccountActionResult((ushort)outcome),
-            ct).ConfigureAwait(false);
+        await connection
+            .WriteAsync(MessageIds.AccountActionResult, new AccountActionResult((ushort)outcome), ct)
+            .ConfigureAwait(false);
         return "completed";
     }
+#pragma warning restore IDE0060
 
     private async Task<AccountError> ChangePasswordAsync(
         Guid accountId,
         ChangePassword change,
         string addressKey,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (_recovery is null)
         {
@@ -629,7 +719,8 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         Guid accountId,
         DeleteAccount delete,
         string addressKey,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (_recovery is null)
         {
@@ -645,9 +736,10 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
     private async Task<string> ProcessRecoveryAsync(
         LoginFrameConnection connection,
         string addressKey,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        LoginFrameConnection.InboundFrame? frame = await connection.ReadAsync(ct).ConfigureAwait(false);
+        var frame = await connection.ReadAsync(ct).ConfigureAwait(false);
         if (frame is not { } request)
         {
             return "completed";
@@ -672,7 +764,12 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
                 break;
 
             default:
-                await TrySendProtocolErrorAsync(connection, ProtocolErrorCode.InvalidState, "The message is not a recovery message.", ct)
+                await TrySendProtocolErrorAsync(
+                        connection,
+                        ProtocolErrorCode.InvalidState,
+                        "The message is not a recovery message.",
+                        ct
+                    )
                     .ConfigureAwait(false);
                 return "unexpected-message";
         }
@@ -684,24 +781,29 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         LoginFrameConnection connection,
         Register register,
         string addressKey,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        RegistrationResult result = _registration is null
+        var result = _registration is null
             ? RegistrationResult.Failed(AccountError.RegistrationClosed)
             : await _registration
                 .RegisterAsync(register.Username, register.Password, addressKey, ct)
                 .ConfigureAwait(false);
-        await connection.WriteAsync(
-            MessageIds.RegisterResult,
-            new RegisterResult((ushort)result.Error, result.RecoveryCode ?? string.Empty),
-            ct).ConfigureAwait(false);
+        await connection
+            .WriteAsync(
+                MessageIds.RegisterResult,
+                new RegisterResult((ushort)result.Error, result.RecoveryCode ?? string.Empty),
+                ct
+            )
+            .ConfigureAwait(false);
     }
 
     private async Task WritePasswordResetRequestedAsync(
         LoginFrameConnection connection,
         RequestPasswordReset request,
         string addressKey,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (_recovery is null)
         {
@@ -710,46 +812,49 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         }
 
         var result = await _recovery
-            .RequestPasswordResetAsync(
-                request.Username,
-                request.RecoveryCode,
-                addressKey,
-                ct)
+            .RequestPasswordResetAsync(request.Username, request.RecoveryCode, addressKey, ct)
             .ConfigureAwait(false);
         if (result.IsFailure)
         {
-            await WritePasswordResetFailureAsync(
-                connection,
-                RecoveryErrorMapping.ToAccountError(result.Error),
-                ct).ConfigureAwait(false);
+            await WritePasswordResetFailureAsync(connection, RecoveryErrorMapping.ToAccountError(result.Error), ct)
+                .ConfigureAwait(false);
             return;
         }
 
-        await connection.WriteAsync(
-            MessageIds.PasswordResetRequested,
-            new PasswordResetRequested(
-                (ushort)AccountError.None,
-                result.Value.ResetToken,
-                result.Value.NewRecoveryCode),
-            ct).ConfigureAwait(false);
+        await connection
+            .WriteAsync(
+                MessageIds.PasswordResetRequested,
+                new PasswordResetRequested(
+                    (ushort)AccountError.None,
+                    result.Value.ResetToken,
+                    result.Value.NewRecoveryCode
+                ),
+                ct
+            )
+            .ConfigureAwait(false);
     }
 
     private static Task WritePasswordResetFailureAsync(
         LoginFrameConnection connection,
         AccountError error,
-        CancellationToken ct) =>
-        connection.WriteAsync(
-            MessageIds.PasswordResetRequested,
-            new PasswordResetRequested((ushort)error, string.Empty, string.Empty),
-            ct).AsTask();
+        CancellationToken ct
+    ) =>
+        connection
+            .WriteAsync(
+                MessageIds.PasswordResetRequested,
+                new PasswordResetRequested((ushort)error, string.Empty, string.Empty),
+                ct
+            )
+            .AsTask();
 
     private async Task WriteRecoveryAccountResultAsync(
         LoginFrameConnection connection,
         ResetPassword reset,
         string addressKey,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        AccountError error = AccountError.Internal;
+        var error = AccountError.Internal;
         if (_recovery is not null)
         {
             var result = await _recovery
@@ -758,19 +863,19 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
             error = result.IsSuccess ? AccountError.None : RecoveryErrorMapping.ToAccountError(result.Error);
         }
 
-        await connection.WriteAsync(
-            MessageIds.AccountActionResult,
-            new AccountActionResult((ushort)error),
-            ct).ConfigureAwait(false);
+        await connection
+            .WriteAsync(MessageIds.AccountActionResult, new AccountActionResult((ushort)error), ct)
+            .ConfigureAwait(false);
     }
 
     private async Task WriteRecoveryDeleteResultAsync(
         LoginFrameConnection connection,
         DeleteAccountWithToken delete,
         string addressKey,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        AccountError error = AccountError.Internal;
+        var error = AccountError.Internal;
         if (_recovery is not null)
         {
             var result = await _recovery
@@ -779,24 +884,23 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
             error = result.IsSuccess ? AccountError.None : RecoveryErrorMapping.ToAccountError(result.Error);
         }
 
-        await connection.WriteAsync(
-            MessageIds.AccountActionResult,
-            new AccountActionResult((ushort)error),
-            ct).ConfigureAwait(false);
+        await connection
+            .WriteAsync(MessageIds.AccountActionResult, new AccountActionResult((ushort)error), ct)
+            .ConfigureAwait(false);
     }
 
     private static async Task TrySendProtocolErrorAsync(
         LoginFrameConnection connection,
         ProtocolErrorCode code,
         string detail,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         try
         {
-            await connection.WriteAsync(
-                MessageIds.ProtocolError,
-                new ProtocolError((ushort)code, detail),
-                ct).ConfigureAwait(false);
+            await connection
+                .WriteAsync(MessageIds.ProtocolError, new ProtocolError((ushort)code, detail), ct)
+                .ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

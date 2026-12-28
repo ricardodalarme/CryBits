@@ -21,7 +21,10 @@ public readonly record struct LocalizationKey : IComparable<LocalizationKey>
 
     /// <summary>Creates a key from its text.</summary>
     /// <param name="value">The key text, such as <c>item.potion.name</c>. <see langword="null"/> means no text.</param>
-    public LocalizationKey(string? value) => _value = value;
+    public LocalizationKey(string? value)
+    {
+        _value = value;
+    }
 
     /// <summary>The empty key. Equal to <c>default</c> and to <c>new LocalizationKey(string.Empty)</c>.</summary>
     public static readonly LocalizationKey Empty = default;

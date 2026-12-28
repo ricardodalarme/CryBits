@@ -1,6 +1,6 @@
-using CryBits.Content.Pipeline.Diagnostics;
 using System.Buffers;
 using System.Text.Json;
+using CryBits.Content.Pipeline.Diagnostics;
 
 namespace CryBits.Content.Pipeline.Authoring;
 
@@ -38,7 +38,8 @@ internal static class UiDocumentLoader
         string path,
         string relativePath,
         HashSet<int> codepoints,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(path);
@@ -58,7 +59,8 @@ internal static class UiDocumentLoader
                 CompileDiagnosticCodes.ReadFailed,
                 "The UI document cannot be read.",
                 source,
-                "Check the file permissions and recompile.");
+                "Check the file permissions and recompile."
+            );
             return null;
         }
 
@@ -76,9 +78,11 @@ internal static class UiDocumentLoader
                 line is null || position is null
                     ? "The UI document is not valid JSON."
                     : FormattableString.Invariant(
-                        $"The UI document is not valid JSON at line {line + 1}, byte {position + 1}."),
+                        $"The UI document is not valid JSON at line {line + 1}, byte {position + 1}."
+                    ),
                 source,
-                "Correct the JSON syntax and recompile.");
+                "Correct the JSON syntax and recompile."
+            );
             return null;
         }
 
@@ -90,20 +94,24 @@ internal static class UiDocumentLoader
                     CompileDiagnosticCodes.InvalidUiDocument,
                     "A UI document must be a JSON object.",
                     source,
-                    "Wrap the document in an object with an 'id' property.");
+                    "Wrap the document in an object with an 'id' property."
+                );
                 return null;
             }
 
-            if (!document.RootElement.TryGetProperty("id", out var idElement)
+            if (
+                !document.RootElement.TryGetProperty("id", out var idElement)
                 || idElement.ValueKind != JsonValueKind.String
                 || !Guid.TryParseExact(idElement.GetString(), "D", out var id)
-                || id == Guid.Empty)
+                || id == Guid.Empty
+            )
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.InvalidUiDocument,
                     "A UI document must carry a canonical non-empty 'id' UUID.",
                     source,
-                    "Add an 'id' property in the lowercase 8-4-4-4-12 form.");
+                    "Add an 'id' property in the lowercase 8-4-4-4-12 form."
+                );
                 return null;
             }
 

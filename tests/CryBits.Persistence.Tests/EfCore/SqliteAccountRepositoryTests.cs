@@ -1,6 +1,7 @@
-using CryBits.Persistence.Models;
-
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
+
+using CryBits.Persistence.Models;
+using CryBits.Persistence.Tests.Models;
 
 namespace CryBits.Persistence.Tests.EfCore;
 
@@ -35,8 +36,7 @@ public sealed class SqliteAccountRepositoryTests
         await using var store = database.CreateStore();
         Assert.True((await store.Accounts.CreateAsync(TestData.Account())).IsSuccess);
 
-        var duplicate = await store.Accounts.CreateAsync(
-            TestData.Account(id: TestData.OtherAccountId));
+        var duplicate = await store.Accounts.CreateAsync(TestData.Account(id: TestData.OtherAccountId));
 
         Assert.True(duplicate.IsFailure);
         Assert.Equal(PersistenceErrors.Duplicate, duplicate.Error.Code);
@@ -49,7 +49,8 @@ public sealed class SqliteAccountRepositoryTests
         await using var store = database.CreateStore();
         var account = TestData.Account(
             recoveryCodeHash: "$argon2id$v=19$m=8,t=1,p=1$c2FsdA$aGFzaA",
-            recoveryCodeScheme: "argon2id");
+            recoveryCodeScheme: "argon2id"
+        );
         var created = await store.Accounts.CreateAsync(account);
         Assert.True(created.IsSuccess, Failure(created));
 
@@ -64,7 +65,8 @@ public sealed class SqliteAccountRepositoryTests
                 RecoveryCodeHash = "$argon2id$v=19$m=8,t=1,p=1$c2FsdA$bmV3",
                 UpdatedAt = TestData.Updated,
             },
-            loaded.Value.Version);
+            loaded.Value.Version
+        );
         Assert.True(updated.IsSuccess, Failure(updated));
         Assert.Equal("$argon2id$v=19$m=8,t=1,p=1$c2FsdA$bmV3", updated.Value.RecoveryCodeHash);
     }
@@ -78,7 +80,8 @@ public sealed class SqliteAccountRepositoryTests
         var account = TestData.Account(
             passwordResetTokenHash: "$argon2id$v=19$m=8,t=1,p=1$c2FsdA$aGFzaA",
             passwordResetTokenScheme: "argon2id",
-            passwordResetTokenExpiresAt: expires);
+            passwordResetTokenExpiresAt: expires
+        );
         var created = await store.Accounts.CreateAsync(account);
         Assert.True(created.IsSuccess, Failure(created));
 
@@ -89,10 +92,9 @@ public sealed class SqliteAccountRepositoryTests
         Assert.Equal(expires, loaded.Value.PasswordResetTokenExpiresAt);
 
         var updated = await store.Accounts.UpdateAsync(
-            loaded.Value
-                .WithoutPasswordResetToken()
-                .WithPassword("hash:changed", "argon2id", TestData.Updated),
-            loaded.Value.Version);
+            loaded.Value.WithoutPasswordResetToken().WithPassword("hash:changed", "argon2id", TestData.Updated),
+            loaded.Value.Version
+        );
         Assert.True(updated.IsSuccess, Failure(updated));
         Assert.Null(updated.Value.PasswordResetTokenHash);
         Assert.Null(updated.Value.PasswordResetTokenScheme);
@@ -138,9 +140,17 @@ public sealed class SqliteAccountRepositoryTests
         await using var database = await SqliteTestDatabase.CreateAsync();
         await using var store = database.CreateStore();
         Assert.True((await store.Accounts.CreateAsync(TestData.Account())).IsSuccess);
-        Assert.True((await store.Accounts.UpdateAsync(
-            TestData.Account() with { UpdatedAt = TestData.Updated },
-            expectedVersion: 0)).IsSuccess);
+        Assert.True(
+            (
+                await store.Accounts.UpdateAsync(
+                    TestData.Account() with
+                    {
+                        UpdatedAt = TestData.Updated,
+                    },
+                    expectedVersion: 0
+                )
+            ).IsSuccess
+        );
 
         var stale = await store.Accounts.DeleteAsync(TestData.AccountId, expectedVersion: 0);
 
@@ -157,11 +167,7 @@ public sealed class SqliteAccountRepositoryTests
         var created = await store.Accounts.CreateAsync(TestData.Account());
         Assert.True(created.IsSuccess);
 
-        var updated = created.Value with
-        {
-            PasswordHash = "hash:changed",
-            UpdatedAt = TestData.Updated,
-        };
+        var updated = created.Value with { PasswordHash = "hash:changed", UpdatedAt = TestData.Updated };
         var result = await store.Accounts.UpdateAsync(updated, created.Value.Version);
 
         Assert.True(result.IsSuccess, Failure(result));
@@ -182,13 +188,23 @@ public sealed class SqliteAccountRepositoryTests
         Assert.True(created.IsSuccess);
 
         var winner = await store.Accounts.UpdateAsync(
-            created.Value with { PasswordHash = "hash:winner", UpdatedAt = TestData.Updated },
-            expectedVersion: 0);
+            created.Value with
+            {
+                PasswordHash = "hash:winner",
+                UpdatedAt = TestData.Updated,
+            },
+            expectedVersion: 0
+        );
         Assert.True(winner.IsSuccess);
 
         var loser = await store.Accounts.UpdateAsync(
-            created.Value with { PasswordHash = "hash:loser", UpdatedAt = TestData.Updated.AddMinutes(1) },
-            expectedVersion: 0);
+            created.Value with
+            {
+                PasswordHash = "hash:loser",
+                UpdatedAt = TestData.Updated.AddMinutes(1),
+            },
+            expectedVersion: 0
+        );
 
         Assert.True(loser.IsFailure);
         Assert.Equal(PersistenceErrors.Conflict, loser.Error.Code);
@@ -215,7 +231,8 @@ public sealed class SqliteAccountRepositoryTests
         Assert.Equal(PersistenceErrors.InvalidState, byName.Error.Code);
 
         await database.ExecuteSqlAsync(
-            $"UPDATE accounts SET RecoveryCodeScheme = 'argon2id', RecoveryCodeHash = '{new string('h', 257)}'");
+            $"UPDATE accounts SET RecoveryCodeScheme = 'argon2id', RecoveryCodeHash = '{new string('h', 257)}'"
+        );
         var overlong = await store.Accounts.GetAsync(account.Id);
         Assert.True(overlong.IsFailure);
         Assert.Equal(PersistenceErrors.InvalidState, overlong.Error.Code);
@@ -253,13 +270,23 @@ public sealed class SqliteAccountRepositoryTests
         await using var database = await SqliteTestDatabase.CreateAsync();
         await using var store = database.CreateStore();
         Assert.True((await store.Accounts.CreateAsync(TestData.Account())).IsSuccess);
-        Assert.True((await store.Accounts.CreateAsync(
-            TestData.Account(id: TestData.OtherAccountId, usernameNormalized: "bob", usernameDisplay: "Bob"))).IsSuccess);
+        Assert.True(
+            (
+                await store.Accounts.CreateAsync(
+                    TestData.Account(id: TestData.OtherAccountId, usernameNormalized: "bob", usernameDisplay: "Bob")
+                )
+            ).IsSuccess
+        );
 
         var stored = await store.Accounts.GetAsync(TestData.OtherAccountId);
         var result = await store.Accounts.UpdateAsync(
-            stored.Value with { UsernameNormalized = "alice", UpdatedAt = TestData.Updated },
-            stored.Value.Version);
+            stored.Value with
+            {
+                UsernameNormalized = "alice",
+                UpdatedAt = TestData.Updated,
+            },
+            stored.Value.Version
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal(PersistenceErrors.Duplicate, result.Error.Code);
@@ -273,10 +300,10 @@ public sealed class SqliteAccountRepositoryTests
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            async () => await store.Accounts.GetAsync(TestData.AccountId, cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await store.Accounts.GetAsync(TestData.AccountId, cancelled.Token)
+        );
     }
 
-    private static string? Failure<T>(CryBits.Core.Results.Result<T> result) =>
-        result.IsFailure ? result.Error.Message : null;
+    private static string? Failure<T>(Core.Results.Result<T> result) => result.IsFailure ? result.Error.Message : null;
 }

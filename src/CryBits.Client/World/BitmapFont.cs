@@ -32,17 +32,25 @@ public static class BitmapFont
             else if (fields[0] == "page")
             {
                 var start = line.IndexOf("file=\"", StringComparison.Ordinal) + 6;
-                file = line[start..line.LastIndexOf('"')];
+                file = line[start..line.LastIndexOf('"', StringComparison.Ordinal)];
             }
             else if (fields[0] == "char")
             {
-                glyphs.Add(new FontGlyph(
-                    Number(fields, "id"),
-                    page,
-                    new RectF(Number(fields, "x"), Number(fields, "y"), Number(fields, "width"), Number(fields, "height")),
-                    Number(fields, "xoffset"),
-                    Number(fields, "yoffset"),
-                    Number(fields, "xadvance")));
+                glyphs.Add(
+                    new FontGlyph(
+                        Number(fields, "id"),
+                        page,
+                        new RectF(
+                            Number(fields, "x"),
+                            Number(fields, "y"),
+                            Number(fields, "width"),
+                            Number(fields, "height")
+                        ),
+                        Number(fields, "xoffset"),
+                        Number(fields, "yoffset"),
+                        Number(fields, "xadvance")
+                    )
+                );
             }
         }
 

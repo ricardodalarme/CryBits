@@ -1,16 +1,10 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Tests;
 using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
-using CryBits.Content.Maps;
-using CryBits.Content.Tests.Validation;
-using CryBits.Content.Validation;
-using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Content.Tests.Validation;
+using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
 
 namespace CryBits.Content.Pipeline.Tests.Workspace;
 
@@ -37,15 +31,31 @@ public sealed class WorkspaceValidationTests
         var dialogueId = ValidationTestData.DialogueId.Value;
         var questId = ValidationTestData.QuestId.Value;
 
-        Assert.True(workspace.TryResolveDiagnostic(
-            new Diagnostic(ValidationCodes.InvalidDialogue, DiagnosticSeverity.Error, "bad dialogue", $"dialogue/{dialogueId:D}"),
-            out var dialoguePath));
+        Assert.True(
+            workspace.TryResolveDiagnostic(
+                new Diagnostic(
+                    ValidationCodes.InvalidDialogue,
+                    DiagnosticSeverity.Error,
+                    "bad dialogue",
+                    $"dialogue/{dialogueId:D}"
+                ),
+                out var dialoguePath
+            )
+        );
         Assert.Equal(DocumentPath.Definition(ValidationTestData.DialogueId), dialoguePath);
         Assert.Equal(ContentType.Of<DialogueDefinition>(), dialoguePath.Type);
 
-        Assert.True(workspace.TryResolveDiagnostic(
-            new Diagnostic(ValidationCodes.InvalidQuest, DiagnosticSeverity.Error, "bad quest", $"quest/{questId:D}"),
-            out var questPath));
+        Assert.True(
+            workspace.TryResolveDiagnostic(
+                new Diagnostic(
+                    ValidationCodes.InvalidQuest,
+                    DiagnosticSeverity.Error,
+                    "bad quest",
+                    $"quest/{questId:D}"
+                ),
+                out var questPath
+            )
+        );
         Assert.Equal(DocumentPath.Definition(ValidationTestData.QuestId), questPath);
         Assert.Equal(ContentType.Of<QuestDefinition>(), questPath.Type);
     }
@@ -55,16 +65,12 @@ public sealed class WorkspaceValidationTests
     public void Invalid_content_returns_diagnostics()
     {
         var workspace = WorkspaceTestData.Open();
-        workspace.Apply(
-            new AddDefinitionEdit<ItemDefinition>(
-                WorkspaceTestData.NewItem(WorkspaceTestData.MissingKey)));
+        workspace.Apply(new AddDefinitionEdit<ItemDefinition>(WorkspaceTestData.NewItem(WorkspaceTestData.MissingKey)));
 
         var report = workspace.Validate(TestContext.Current.CancellationToken);
 
         Assert.True(report.HasErrors);
-        Assert.Contains(
-            report.Diagnostics,
-            diagnostic => diagnostic.Code == ValidationCodes.MissingKey);
+        Assert.Contains(report.Diagnostics, diagnostic => diagnostic.Code == ValidationCodes.MissingKey);
         Assert.True(workspace.HasChanges);
     }
 
@@ -79,18 +85,19 @@ public sealed class WorkspaceValidationTests
                 WorkspaceTestData.ChunkCoord,
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.PaletteTile(5)));
+                WorkspaceTestData.PaletteTile(5)
+            )
+        );
 
         var first = workspace.Validate(TestContext.Current.CancellationToken);
         var second = workspace.Validate(TestContext.Current.CancellationToken);
 
-        Assert.Contains(
-            first.Diagnostics,
-            diagnostic => diagnostic.Code == ValidationCodes.InvalidPaletteIndex);
+        Assert.Contains(first.Diagnostics, diagnostic => diagnostic.Code == ValidationCodes.InvalidPaletteIndex);
         Assert.Equal(first.Diagnostics.Length, second.Diagnostics.Length);
         Assert.Equal(
             first.Diagnostics.Select(static diagnostic => diagnostic.Source).ToArray(),
-            second.Diagnostics.Select(static diagnostic => diagnostic.Source).ToArray());
+            second.Diagnostics.Select(static diagnostic => diagnostic.Source).ToArray()
+        );
     }
 
     /// <summary>A cancelled token stops validation before it starts.</summary>
@@ -111,10 +118,7 @@ public sealed class WorkspaceValidationTests
     public void Diagnostics_resolve_to_documents()
     {
         var workspace = WorkspaceTestData.Open();
-        var item = workspace.BaseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId) with
-        {
-            MaxStack = 0,
-        };
+        var item = workspace.BaseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId) with { MaxStack = 0 };
         workspace.Apply(new UpdateDefinitionEdit<ItemDefinition>(ValidationTestData.ItemId, item));
         workspace.Apply(
             new SetTileEdit(
@@ -122,34 +126,30 @@ public sealed class WorkspaceValidationTests
                 WorkspaceTestData.ChunkCoord,
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.PaletteTile(5)));
-        workspace.Apply(
-            new AddDefinitionEdit<ItemDefinition>(
-                WorkspaceTestData.NewItem(WorkspaceTestData.MissingKey)));
+                WorkspaceTestData.PaletteTile(5)
+            )
+        );
+        workspace.Apply(new AddDefinitionEdit<ItemDefinition>(WorkspaceTestData.NewItem(WorkspaceTestData.MissingKey)));
 
         var report = workspace.Validate(TestContext.Current.CancellationToken);
 
-        var itemDiagnostic = Assert.Single(
-            report.Diagnostics,
-            diagnostic => diagnostic.Code == ValidationCodes.InvalidMaxStack);
+        var itemDiagnostic = Assert.Single(report.Diagnostics, diagnostic =>
+            diagnostic.Code == ValidationCodes.InvalidMaxStack
+        );
         Assert.True(workspace.TryResolveDiagnostic(itemDiagnostic, out var itemPath));
         Assert.Equal(DocumentPath.Definition(ValidationTestData.ItemId), itemPath);
 
-        var chunkDiagnostic = Assert.Single(
-            report.Diagnostics,
-            diagnostic => diagnostic.Code == ValidationCodes.InvalidPaletteIndex);
+        var chunkDiagnostic = Assert.Single(report.Diagnostics, diagnostic =>
+            diagnostic.Code == ValidationCodes.InvalidPaletteIndex
+        );
         Assert.True(workspace.TryResolveDiagnostic(chunkDiagnostic, out var chunkPath));
-        Assert.Equal(
-            DocumentPath.Chunk(WorkspaceTestData.FirstMapId, WorkspaceTestData.ChunkCoord),
-            chunkPath);
+        Assert.Equal(DocumentPath.Chunk(WorkspaceTestData.FirstMapId, WorkspaceTestData.ChunkCoord), chunkPath);
 
-        var keyDiagnostic = Assert.Single(
-            report.Diagnostics,
-            diagnostic => diagnostic.Code == ValidationCodes.MissingKey);
+        var keyDiagnostic = Assert.Single(report.Diagnostics, diagnostic =>
+            diagnostic.Code == ValidationCodes.MissingKey
+        );
         Assert.True(workspace.TryResolveDiagnostic(keyDiagnostic, out var localizationPath));
-        Assert.Equal(
-            DocumentPath.Localization("en", WorkspaceTestData.MissingKey),
-            localizationPath);
+        Assert.Equal(DocumentPath.Localization("en", WorkspaceTestData.MissingKey), localizationPath);
     }
 
     /// <summary>A diagnostic with no addressable source is not resolved.</summary>
@@ -161,11 +161,15 @@ public sealed class WorkspaceValidationTests
         Assert.False(
             workspace.TryResolveDiagnostic(
                 new Diagnostic("content.asset.invalid-descriptor", DiagnosticSeverity.Error, "bad", "asset/abc"),
-                out _));
+                out _
+            )
+        );
         Assert.False(
             workspace.TryResolveDiagnostic(
                 new Diagnostic("content.unknown", DiagnosticSeverity.Error, "bad", null),
-                out _));
+                out _
+            )
+        );
     }
 
     /// <summary>Validation reads the draft without changing the workspace state.</summary>
@@ -179,7 +183,9 @@ public sealed class WorkspaceValidationTests
                 WorkspaceTestData.ChunkCoord,
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.PaletteTile(5)));
+                WorkspaceTestData.PaletteTile(5)
+            )
+        );
 
         var dirty = workspace.DirtyDocuments.ToArray();
         _ = workspace.Validate(TestContext.Current.CancellationToken);

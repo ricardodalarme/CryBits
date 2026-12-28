@@ -30,8 +30,12 @@ public interface ITransportClient : IAsyncDisposable
     ValueTask<ISessionChannel> ConnectSecureAsync(
         TransportAddress address,
         ConnectTokenCredential credential,
-        CancellationToken ct) =>
-        throw new TransportException(new TransportError(
-            TransportErrorCode.Unsupported,
-            "This transport does not support encrypted connect-token sessions."));
+        CancellationToken ct
+    ) =>
+        throw new TransportException(
+            new TransportError(
+                TransportErrorCode.Unsupported,
+                "This transport does not support encrypted connect-token sessions."
+            )
+        );
 }

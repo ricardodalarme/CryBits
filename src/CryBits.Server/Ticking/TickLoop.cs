@@ -1,8 +1,8 @@
 using CryBits.Core.Time;
-using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Server.Accounts;
 using CryBits.Server.Admin;
 using CryBits.Server.Operations;
@@ -76,7 +76,6 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     private readonly ISessionManager _sessions;
     private readonly ContentHost _content;
     private readonly IZoneLayout _layout;
-    private readonly InterestManager _interest;
     private readonly TickCharacterPersistence _persistence;
     private readonly ServerMetrics _metrics;
     private readonly ServerOptions _options;
@@ -171,7 +170,8 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         DeletedCharacters? deletedCharacters = null,
         OnlinePlayers? online = null,
         StaffProfileRefreshQueue? staffProfiles = null,
-        ModerationCache? moderation = null)
+        ModerationCache? moderation = null
+    )
     {
         _moderation = moderation;
         _online = online;
@@ -207,40 +207,101 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
 
         _sessions = sessions;
         _content = content;
-        _interest = interest;
+        Interest = interest;
         _recorder = recorder;
         _states = states;
         _gameDay = gameDay;
-        Func<Tick> lastTick = () => LastTick;
+        Tick GetLastTick() => LastTick;
 
-        var sends = new OutboundSends(metrics, logger, lastTick);
+        var sends = new OutboundSends(metrics, logger, GetLastTick);
         _tickSessions = new TickSessions(sessions);
         Observers = new ObserverDirectory();
         var router = new EventRouter(sessions, content, _tickSessions, Observers, sends, metrics, moduleEvents);
         _partyReplication = new PartyReplication(world, Observers, parties, router, logger);
         _mapGuide = new MapGuide(world, content, variables, parties, Observers, sends);
         Replicator = new Replicator(
-            _tickSessions, Observers, interest, persistence, parties, _partyReplication, _mapGuide,
-            tuning.FlowPolicy ?? SnapshotClientFlowPolicy.Default, game, _options, aliases, metrics, sends, logger);
+            _tickSessions,
+            Observers,
+            interest,
+            persistence,
+            parties,
+            _partyReplication,
+            _mapGuide,
+            tuning.FlowPolicy ?? SnapshotClientFlowPolicy.Default,
+            game,
+            _options,
+            aliases,
+            metrics,
+            sends,
+            logger
+        );
         Directory = new ZoneDirectory(
-            world, content, layout, interest, persistence, snapshots, Replicator, moduleEvents, _options,
-            eventBatch, logger);
+            world,
+            content,
+            layout,
+            interest,
+            persistence,
+            snapshots,
+            Replicator,
+            moduleEvents,
+            _options,
+            eventBatch,
+            logger
+        );
         var locations = new CharacterLocations();
         Copies = new MapCopySet(
-            sessions, world, content, layout, Directory, locations, parties, _options, sends, logger);
+            sessions,
+            world,
+            content,
+            layout,
+            Directory,
+            locations,
+            parties,
+            _options,
+            sends,
+            logger
+        );
         var travel = new ZoneTravelRules(rate);
         var transit = new ZoneTransit(travel, Copies.OpenCopies, world.FindZone);
         var transfers = new ZoneTransfers(
-            sessions, world, content, locations, Copies, Replicator, router, travel, transit, logger);
-        var teleporter = new AdminTeleporter(
-            sessions, world, content, adminTeleports, locations, travel, logger);
+            sessions,
+            world,
+            content,
+            locations,
+            Copies,
+            Replicator,
+            router,
+            travel,
+            transit,
+            logger
+        );
+        var teleporter = new AdminTeleporter(sessions, world, content, adminTeleports, locations, travel, logger);
         var profileRefresher = staffProfiles is null
             ? null
             : new StaffProfileRefresher(sessions, world, content, staffProfiles, logger);
         Placement = new PlayerPlacement(
-            sessions, world, content, spawnRequests, spawner,
-            claims, persistence, presence, recorder, Directory, Copies, locations, transfers, teleporter, Observers,
-            Replicator, router, _options, lastTick, logger, profileRefresher);
+            sessions,
+            world,
+            content,
+            spawnRequests,
+            spawner,
+            claims,
+            persistence,
+            presence,
+            recorder,
+            Directory,
+            Copies,
+            locations,
+            transfers,
+            teleporter,
+            Observers,
+            Replicator,
+            router,
+            _options,
+            GetLastTick,
+            logger,
+            profileRefresher
+        );
         _logger = logger;
         _layout = layout;
 
@@ -254,7 +315,8 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
             tuning.Ingress,
             logger: loggerFactory.CreateLogger<ServerIngress>(),
             keyframes: Replicator,
-            protocolErrors: router);
+            protocolErrors: router
+        );
 
         _pipeline = new ServerTickPipeline(
             ingress,
@@ -267,17 +329,13 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
             Replicator,
             router,
             spawnStep: Placement,
-            shared: states.Undoable)
+            shared: states.Undoable
+        )
         {
             ClockOffset = _options.ClockOffset,
         };
 
-        _driver = new ServerTickDriver(
-            this,
-            rate,
-            clock,
-            tickMetrics,
-            loggerFactory.CreateLogger<ServerTickDriver>());
+        _driver = new ServerTickDriver(this, rate, clock, tickMetrics, loggerFactory.CreateLogger<ServerTickDriver>());
     }
 
     /// <inheritdoc />
@@ -293,8 +351,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     public bool IsPaused => _driver.IsPaused;
 
     /// <inheritdoc />
-    public Task PauseAsync(CancellationToken cancellationToken = default) =>
-        _driver.PauseAsync(cancellationToken);
+    public Task PauseAsync(CancellationToken cancellationToken = default) => _driver.PauseAsync(cancellationToken);
 
     /// <inheritdoc />
     public void Resume() => _driver.Resume();
@@ -310,7 +367,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     public int ObserverCount => Observers.Count;
 
     /// <summary>The interest manager the tick and the command decoder share.</summary>
-    public InterestManager Interest => _interest;
+    public InterestManager Interest { get; }
 
     /// <summary>The hash a recording holds for the current zones and saved states.</summary>
     /// <returns>The hash.</returns>
@@ -322,7 +379,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     public void RestoreRecordedStates(IEnumerable<RecordingEvent> events)
     {
         ArgumentNullException.ThrowIfNull(events);
-        foreach (RecordedState state in events.OfType<RecordedState>())
+        foreach (var state in events.OfType<RecordedState>())
         {
             if (!_states.TryRead(state.Key, state.Data))
             {
@@ -370,7 +427,8 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         if (Volatile.Read(ref _stopped) != 0)
         {
             throw new InvalidOperationException(
-                "The tick host is single-use: it was stopped, and its zones and builders belong to the world runtime it already released. Compose a fresh host to restart the server.");
+                "The tick host is single-use: it was stopped, and its zones and builders belong to the world runtime it already released. Compose a fresh host to restart the server."
+            );
         }
 
         if (Interlocked.Exchange(ref _started, 1) != 0)
@@ -385,7 +443,8 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         _logger.LogInformation(
             "The authoritative tick started at {Rate} Hz over {ZoneCount} configured zone(s).",
             _options.TickRate,
-            _layout.Zones.Count);
+            _layout.Zones.Count
+        );
 
         return Task.CompletedTask;
     }
@@ -413,7 +472,10 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
 
         Volatile.Write(ref _stopped, 1);
         Volatile.Write(ref _running, 0);
-        _lifetime?.Cancel();
+        if (_lifetime is { } lifetime)
+        {
+            await lifetime.CancelAsync().ConfigureAwait(false);
+        }
 
         var loop = _loop;
         _loop = null;
@@ -520,9 +582,11 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         _online.Clear();
         foreach (var entry in Observers.Values)
         {
-            if (_world.FindZone(entry.Zone) is { } zone
+            if (
+                _world.FindZone(entry.Zone) is { } zone
                 && zone.World.Entities.IsAlive(entry.LocalPlayer)
-                && zone.World.Has<PlayerProfile>(entry.LocalPlayer))
+                && zone.World.Has<PlayerProfile>(entry.LocalPlayer)
+            )
             {
                 _online.Add(entry.CharacterKey, zone.World.Read<PlayerProfile>(entry.LocalPlayer).Name);
             }
@@ -547,13 +611,15 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
 
         _logger.LogInformation(
             "Content changed to revision {Revision}; every session was disconnected.",
-            _content.ContentRevision.Value);
+            _content.ContentRevision.Value
+        );
     }
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         await StopAsync(CancellationToken.None).ConfigureAwait(false);
+        await _driver.DisposeAsync().ConfigureAwait(false);
         await ReleaseSessionsAsync(CancellationToken.None).ConfigureAwait(false);
         Replicator.Clear();
     }

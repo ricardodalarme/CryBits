@@ -1,7 +1,7 @@
+using System.Collections.Immutable;
 using CryBits.Content.Maps;
 using CryBits.Core.Math;
 using CryBits.Rendering.DrawLists;
-using System.Collections.Immutable;
 
 namespace CryBits.Rendering.Atmosphere;
 
@@ -33,7 +33,7 @@ public readonly record struct LightSource(int X, int Y, int Radius, Rgba Color, 
         ArgumentNullException.ThrowIfNull(map);
 
         var lights = ImmutableArray.CreateBuilder<LightSource>();
-        foreach (MapChunk chunk in map.Chunks.Values)
+        foreach (var chunk in map.Chunks.Values)
         {
             var origin = chunk.Coord.ToTileRect();
             foreach (var (index, attribute) in chunk.Attributes)
@@ -45,12 +45,15 @@ public readonly record struct LightSource(int X, int Y, int Radius, Rgba Color, 
 
                 var x = origin.X + (index % ChunkCoord.SizeInTiles);
                 var y = origin.Y + (index / ChunkCoord.SizeInTiles);
-                lights.Add(new LightSource(
-                    (x * WorldUnits.PerTile) + (WorldUnits.PerTile / 2),
-                    (y * WorldUnits.PerTile) + (WorldUnits.PerTile / 2),
-                    attribute.Light * WorldUnits.PerTile,
-                    attribute.LightColor is { } tint ? new Rgba(tint.R, tint.G, tint.B, 255) : Warm,
-                    attribute.LightFlickers));
+                lights.Add(
+                    new LightSource(
+                        (x * WorldUnits.PerTile) + (WorldUnits.PerTile / 2),
+                        (y * WorldUnits.PerTile) + (WorldUnits.PerTile / 2),
+                        attribute.Light * WorldUnits.PerTile,
+                        attribute.LightColor is { } tint ? new Rgba(tint.R, tint.G, tint.B, 255) : Warm,
+                        attribute.LightFlickers
+                    )
+                );
             }
         }
 

@@ -1,9 +1,9 @@
-using CryBits.Gameplay.Shared.Maps;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Core;
 
@@ -68,7 +68,9 @@ public sealed class VitalsRegenSystemTests
                 new ZoneId(Guid.Parse("99999999-8888-4777-8666-555555555555")),
                 CoreSystemTestKit.WarpMap,
                 new TilePosition(5, 5),
-                TransferState.Requested));
+                TransferState.Requested
+            )
+        );
 
         zone.RunPhase(SystemPhase.Simulation, 30);
 
@@ -102,9 +104,7 @@ public sealed class VitalsRegenSystemTests
     /// <summary>Builds a zone with only the vital rules under test and a fast movement rule.</summary>
     private static CoreZone Zone(VitalsRules vitals)
     {
-        var rules = CoreSystemTestKit.Rules(
-            movement: new MovementRules(1024, 1024, 3, 2),
-            vitals: vitals);
+        var rules = CoreSystemTestKit.Rules(movement: new MovementRules(1024, 1024, 3, 2), vitals: vitals);
         return CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(rules));
     }
 }

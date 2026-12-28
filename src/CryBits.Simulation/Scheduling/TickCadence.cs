@@ -1,5 +1,5 @@
-using CryBits.Core.Time;
 using System.Globalization;
+using CryBits.Core.Time;
 
 namespace CryBits.Simulation.Scheduling;
 
@@ -24,7 +24,10 @@ namespace CryBits.Simulation.Scheduling;
 /// </remarks>
 public readonly record struct TickCadence
 {
-    private TickCadence(int interval) => Interval = interval;
+    private TickCadence(int interval)
+    {
+        Interval = interval;
+    }
 
     /// <summary>Gets the cadence that runs the system on every tick.</summary>
     public static TickCadence EveryTick => new(1);
@@ -58,7 +61,8 @@ public readonly record struct TickCadence
         if (Interval < 1)
         {
             throw new InvalidOperationException(
-                "The cadence is not initialized; use TickCadence.EveryTick or TickCadence.EveryN.");
+                "The cadence is not initialized; use TickCadence.EveryTick or TickCadence.EveryN."
+            );
         }
 
         return tick.Value % Interval == 0;
@@ -66,10 +70,11 @@ public readonly record struct TickCadence
 
     /// <inheritdoc />
     /// <remarks>The text is formatted with the invariant culture.</remarks>
-    public override string ToString() => Interval switch
-    {
-        0 => "uninitialized",
-        1 => "every-tick",
-        _ => string.Create(CultureInfo.InvariantCulture, $"every:{Interval}"),
-    };
+    public override string ToString() =>
+        Interval switch
+        {
+            0 => "uninitialized",
+            1 => "every-tick",
+            _ => string.Create(CultureInfo.InvariantCulture, $"every:{Interval}"),
+        };
 }

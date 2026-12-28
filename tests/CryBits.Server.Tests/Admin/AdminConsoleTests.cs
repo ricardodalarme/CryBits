@@ -1,6 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Server.Admin;
 using CryBits.Server.App;
-using CryBits.Server.Tests.Sessions;
 
 namespace CryBits.Server.Tests.Admin;
 
@@ -11,7 +11,8 @@ public sealed class AdminConsoleTests
     public void Parser_splits_quoted_arguments_and_reports_unclosed_quotes()
     {
         Assert.True(
-            AdminConsoleParser.TryParse("announce \"Server restart in 5 minutes\"", out var command, out var error));
+            AdminConsoleParser.TryParse("announce \"Server restart in 5 minutes\"", out var command, out var error)
+        );
         Assert.Null(error);
         Assert.Equal("announce", command.Name);
         Assert.Equal(HostAdminAuthorization.HostRequester, command.RequestedBy);
@@ -42,13 +43,8 @@ public sealed class AdminConsoleTests
     [Fact]
     public async Task Console_command_is_audited_as_a_host_action()
     {
-        var store = (FakePersistenceStoreFactory)new FakePersistenceStoreFactory(
-            new FakeAccountRepository(),
-            new FakeCharacterRepository());
-        var admin = new AdminService(
-            new FakeSessionManager(),
-            new RecordingWorldRuntime(),
-            store: store);
+        var store = new FakePersistenceStoreFactory(new FakeAccountRepository(), new FakeCharacterRepository());
+        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
         var output = new StringWriter();
         var console = new ServerConsole(admin, new StringReader("status\n"), output);
 
@@ -65,7 +61,7 @@ public sealed class AdminConsoleTests
     [Fact]
     public async Task Stopping_does_not_wait_for_a_read_that_blocks_the_thread()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime());
         using var input = new BlockingReader();
         var console = new ServerConsole(admin, input, new StringWriter());
@@ -78,6 +74,11 @@ public sealed class AdminConsoleTests
 
     private sealed class BlockingReader : TextReader
     {
+        [SuppressMessage(
+            "Usage",
+            "CA2213:Disposable fields should be disposed",
+            Justification = "An abandoned read still waits on it; the event is left to the collector."
+        )]
         private readonly ManualResetEventSlim _closed = new();
 
         public override string? ReadLine()

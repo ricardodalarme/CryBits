@@ -1,7 +1,7 @@
+using System.Text.Json.Nodes;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Components;
-using System.Text.Json.Nodes;
 
 namespace CryBits.Gameplay.Shared.Progression;
 
@@ -37,7 +37,8 @@ public readonly record struct ProgressionState(
     int Intelligence,
     int Agility,
     int Will,
-    StatValues CustomStats = default) : ISavedForm<ProgressionState>
+    StatValues CustomStats = default
+) : ISavedForm<ProgressionState>
 {
     /// <inheritdoc />
     public static string Save(in ProgressionState value, in SaveScope scope)
@@ -109,6 +110,7 @@ public readonly record struct ProgressionState(
             SavedJson.Number<int>(saved, "intelligence"),
             SavedJson.Number<int>(saved, "agility"),
             SavedJson.Number<int>(saved, "will"),
-            custom);
+            custom
+        );
     }
 }

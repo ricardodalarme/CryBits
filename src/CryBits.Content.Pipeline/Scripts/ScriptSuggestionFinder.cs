@@ -87,9 +87,7 @@ internal static class ScriptSuggestionFinder
         var candidates = new List<string>();
         foreach (var symbol in model.LookupSymbols(position))
         {
-            if (symbol is not INamespaceSymbol
-                && !symbol.IsImplicitlyDeclared
-                && !string.IsNullOrEmpty(symbol.Name))
+            if (symbol is not INamespaceSymbol && !symbol.IsImplicitlyDeclared && !string.IsNullOrEmpty(symbol.Name))
             {
                 candidates.Add(symbol.Name);
             }
@@ -109,9 +107,11 @@ internal static class ScriptSuggestionFinder
         var candidates = new List<string>();
         foreach (var symbol in model.LookupSymbols(position))
         {
-            if ((symbol is INamedTypeSymbol or INamespaceSymbol)
+            if (
+                (symbol is INamedTypeSymbol or INamespaceSymbol)
                 && !symbol.IsImplicitlyDeclared
-                && !string.IsNullOrEmpty(symbol.Name))
+                && !string.IsNullOrEmpty(symbol.Name)
+            )
             {
                 candidates.Add(symbol.Name);
             }
@@ -151,9 +151,10 @@ internal static class ScriptSuggestionFinder
                 continue;
             }
 
-            if (distance < bestDistance
-                || (distance == bestDistance
-                    && (best is null || string.CompareOrdinal(candidate, best) < 0)))
+            if (
+                distance < bestDistance
+                || (distance == bestDistance && (best is null || string.CompareOrdinal(candidate, best) < 0))
+            )
             {
                 best = candidate;
                 bestDistance = distance;
@@ -194,7 +195,8 @@ internal static class ScriptSuggestionFinder
                 var cost = leftChar == rightChar ? 0 : 1;
                 current[column] = Math.Min(
                     Math.Min(current[column - 1] + 1, previous[column] + 1),
-                    previous[column - 1] + cost);
+                    previous[column - 1] + cost
+                );
             }
 
             (previous, current) = (current, previous);

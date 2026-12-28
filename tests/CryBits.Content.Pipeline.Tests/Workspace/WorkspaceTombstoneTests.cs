@@ -1,11 +1,8 @@
-using CryBits.Content.Tests;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
-using CryBits.Content.Tests.Validation;
-using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
-using CryBits.Core.Math;
+using CryBits.Content.Tests.Validation;
 
 namespace CryBits.Content.Pipeline.Tests.Workspace;
 
@@ -25,9 +22,13 @@ public sealed class WorkspaceTombstoneTests
                 WorkspaceTestData.ChunkCoord,
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.Tile()));
+                WorkspaceTestData.Tile()
+            )
+        );
 
-        var chunk = workspace.BuildDraftSnapshot().Maps.Get(WorkspaceTestData.FirstMapId)
+        var chunk = workspace
+            .BuildDraftSnapshot()
+            .Maps.Get(WorkspaceTestData.FirstMapId)
             .GetChunk(WorkspaceTestData.ChunkCoord);
 
         Assert.Equal(WorkspaceTestData.Tile(), chunk.Ground[0]);
@@ -42,15 +43,18 @@ public sealed class WorkspaceTombstoneTests
         var chunk = new MapChunk(
             WorkspaceTestData.ChunkCoord,
             revision: 1,
-            CryBits.Core.Hashing.ContentHash.Empty,
+            Core.Hashing.ContentHash.Empty,
             TileLayer.Empty,
             TileLayer.Empty,
-            CollisionMask.Empty.WithBlocked(0, 0, blocked: true));
+            CollisionMask.Empty.WithBlocked(0, 0, blocked: true)
+        );
 
         workspace.Apply(new RemoveChunkEdit(WorkspaceTestData.FirstMapId, WorkspaceTestData.ChunkCoord));
         workspace.Apply(new AddChunkEdit(WorkspaceTestData.FirstMapId, chunk));
 
-        var draft = workspace.BuildDraftSnapshot().Maps.Get(WorkspaceTestData.FirstMapId)
+        var draft = workspace
+            .BuildDraftSnapshot()
+            .Maps.Get(WorkspaceTestData.FirstMapId)
             .GetChunk(WorkspaceTestData.ChunkCoord);
 
         Assert.True(draft.Collision.IsBlocked(0, 0));
@@ -61,20 +65,12 @@ public sealed class WorkspaceTombstoneTests
     public void Removed_definition_can_be_added_again()
     {
         var workspace = WorkspaceTestData.Open();
-        var replacement = ValidationTestData.CreateItem() with
-        {
-            Name = ValidationTestData.ItemNameKey,
-            MaxStack = 7,
-        };
+        var replacement = ValidationTestData.CreateItem() with { Name = ValidationTestData.ItemNameKey, MaxStack = 7 };
 
         workspace.Apply(new RemoveDefinitionEdit<ItemDefinition>(ValidationTestData.ItemId));
         workspace.Apply(new AddDefinitionEdit<ItemDefinition>(replacement));
 
-        Assert.Equal(
-            7,
-            workspace.BuildDraftSnapshot().Definitions.Items
-                .Get(ValidationTestData.ItemId)
-                .MaxStack);
+        Assert.Equal(7, workspace.BuildDraftSnapshot().Definitions.Items.Get(ValidationTestData.ItemId).MaxStack);
     }
 
     /// <summary>A second chunk removal is rejected and leaves the workspace untouched.</summary>
@@ -86,9 +82,9 @@ public sealed class WorkspaceTombstoneTests
 
         var dirty = workspace.DirtyDocuments.ToArray();
 
-        Assert.Throws<ArgumentException>(
-            () => workspace.Apply(
-                new RemoveChunkEdit(WorkspaceTestData.FirstMapId, WorkspaceTestData.ChunkCoord)));
+        Assert.Throws<ArgumentException>(() =>
+            workspace.Apply(new RemoveChunkEdit(WorkspaceTestData.FirstMapId, WorkspaceTestData.ChunkCoord))
+        );
 
         Assert.Equal(dirty, workspace.DirtyDocuments);
         Assert.True(workspace.CanUndo);
@@ -104,8 +100,9 @@ public sealed class WorkspaceTombstoneTests
 
         var dirty = workspace.DirtyDocuments.ToArray();
 
-        Assert.Throws<ArgumentException>(
-            () => workspace.Apply(new RemoveDefinitionEdit<ItemDefinition>(ValidationTestData.ItemId)));
+        Assert.Throws<ArgumentException>(() =>
+            workspace.Apply(new RemoveDefinitionEdit<ItemDefinition>(ValidationTestData.ItemId))
+        );
 
         Assert.Equal(dirty, workspace.DirtyDocuments);
         Assert.True(workspace.CanUndo);
@@ -118,16 +115,19 @@ public sealed class WorkspaceTombstoneTests
         var workspace = WorkspaceTestData.Open();
 
         Assert.Throws<ArgumentNullException>(() => workspace.Apply(null!));
-        Assert.Throws<ArgumentNullException>(
-            () => workspace.Apply(new AddDefinitionEdit<ItemDefinition>(null!)));
-        Assert.Throws<ArgumentNullException>(
-            () => workspace.Apply(new UpdateDefinitionEdit<ItemDefinition>(ValidationTestData.ItemId, null!)));
-        Assert.Throws<ArgumentNullException>(
-            () => workspace.Apply(new AddChunkEdit(WorkspaceTestData.FirstMapId, null!)));
-        Assert.Throws<ArgumentNullException>(
-            () => workspace.Apply(new AddNpcPlacementEdit(WorkspaceTestData.FirstMapId, null!)));
-        Assert.Throws<ArgumentNullException>(
-            () => workspace.Apply(new SetUiDocumentEdit(WorkspaceTestData.UiDocumentId, null!)));
+        Assert.Throws<ArgumentNullException>(() => workspace.Apply(new AddDefinitionEdit<ItemDefinition>(null!)));
+        Assert.Throws<ArgumentNullException>(() =>
+            workspace.Apply(new UpdateDefinitionEdit<ItemDefinition>(ValidationTestData.ItemId, null!))
+        );
+        Assert.Throws<ArgumentNullException>(() =>
+            workspace.Apply(new AddChunkEdit(WorkspaceTestData.FirstMapId, null!))
+        );
+        Assert.Throws<ArgumentNullException>(() =>
+            workspace.Apply(new AddNpcPlacementEdit(WorkspaceTestData.FirstMapId, null!))
+        );
+        Assert.Throws<ArgumentNullException>(() =>
+            workspace.Apply(new SetUiDocumentEdit(WorkspaceTestData.UiDocumentId, null!))
+        );
 
         Assert.False(workspace.HasChanges);
         Assert.False(workspace.CanUndo);

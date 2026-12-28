@@ -21,7 +21,10 @@ public readonly partial record struct CraftRecipe(ContentId<RecipeDefinition> Re
         CommandGuard.Amount(Count, nameof(Count));
         if (Count > MaxCount)
         {
-            throw new CommandValidationException(CommandRejectionReason.OutOfRange, $"{nameof(Count)} must be at most {MaxCount}.");
+            throw new CommandValidationException(
+                CommandRejectionReason.OutOfRange,
+                $"{nameof(Count)} must be at most {MaxCount}."
+            );
         }
     }
 }

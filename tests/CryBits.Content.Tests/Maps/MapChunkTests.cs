@@ -1,7 +1,7 @@
+using System.Collections.Immutable;
 using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Tests.Maps;
 
@@ -34,8 +34,8 @@ public sealed class MapChunkTests
     [Fact]
     public void Attributes_are_sparse()
     {
-        var attributes = ImmutableDictionary<int, TileAttribute>.Empty
-            .Add(0, new TileAttribute { Blocked = true })
+        var attributes = ImmutableDictionary<int, TileAttribute>
+            .Empty.Add(0, new TileAttribute { Blocked = true })
             .Add(TileGeometry.TilesPerChunk - 1, new TileAttribute { Light = 2, Trigger = "map.corner" });
 
         var chunk = MapTestData.CreateChunk(new ChunkCoord(0, 0), attributes);
@@ -52,7 +52,11 @@ public sealed class MapChunkTests
     {
         var chunk = MapTestData.CreateChunk(
             new ChunkCoord(0, 0),
-            ImmutableDictionary<int, TileAttribute>.Empty.Add(TileGeometry.LocalIndex(3, 4), new TileAttribute { Blocked = true }));
+            ImmutableDictionary<int, TileAttribute>.Empty.Add(
+                TileGeometry.LocalIndex(3, 4),
+                new TileAttribute { Blocked = true }
+            )
+        );
 
         Assert.True(chunk.TryGetAttribute(TileGeometry.LocalIndex(3, 4), out var present));
         Assert.True(present.Blocked);
@@ -99,12 +103,15 @@ public sealed class MapChunkTests
     {
         var hash = ContentHash.FromUtf8("chunk");
 
-        Assert.Throws<ArgumentNullException>(
-            () => new MapChunk(new ChunkCoord(0, 0), 1, hash, null!, TileLayer.Empty, CollisionMask.Empty));
-        Assert.Throws<ArgumentNullException>(
-            () => new MapChunk(new ChunkCoord(0, 0), 1, hash, TileLayer.Empty, null!, CollisionMask.Empty));
-        Assert.Throws<ArgumentNullException>(
-            () => new MapChunk(new ChunkCoord(0, 0), 1, hash, TileLayer.Empty, TileLayer.Empty, null!));
+        Assert.Throws<ArgumentNullException>(() =>
+            new MapChunk(new ChunkCoord(0, 0), 1, hash, null!, TileLayer.Empty, CollisionMask.Empty)
+        );
+        Assert.Throws<ArgumentNullException>(() =>
+            new MapChunk(new ChunkCoord(0, 0), 1, hash, TileLayer.Empty, null!, CollisionMask.Empty)
+        );
+        Assert.Throws<ArgumentNullException>(() =>
+            new MapChunk(new ChunkCoord(0, 0), 1, hash, TileLayer.Empty, TileLayer.Empty, null!)
+        );
     }
 
     /// <summary>A null attribute table means "no attributes" rather than an error.</summary>
@@ -122,13 +129,13 @@ public sealed class MapChunkTests
     [Fact]
     public void Attributes_are_exposed_in_ascending_order()
     {
-        var ascending = ImmutableDictionary<int, TileAttribute>.Empty
-            .Add(TileGeometry.LocalIndex(0, 0), new TileAttribute { Blocked = true })
+        var ascending = ImmutableDictionary<int, TileAttribute>
+            .Empty.Add(TileGeometry.LocalIndex(0, 0), new TileAttribute { Blocked = true })
             .Add(TileGeometry.LocalIndex(5, 7), new TileAttribute { Light = 3 })
             .Add(TileGeometry.LocalIndex(31, 31), new TileAttribute { Trigger = "map.exit" });
 
-        var descending = ImmutableDictionary<int, TileAttribute>.Empty
-            .Add(TileGeometry.LocalIndex(31, 31), new TileAttribute { Trigger = "map.exit" })
+        var descending = ImmutableDictionary<int, TileAttribute>
+            .Empty.Add(TileGeometry.LocalIndex(31, 31), new TileAttribute { Trigger = "map.exit" })
             .Add(TileGeometry.LocalIndex(5, 7), new TileAttribute { Light = 3 })
             .Add(TileGeometry.LocalIndex(0, 0), new TileAttribute { Blocked = true });
 
@@ -138,10 +145,11 @@ public sealed class MapChunkTests
         int[] expectedKeys = [0, TileGeometry.LocalIndex(5, 7), TileGeometry.LocalIndex(31, 31)];
         Assert.Equal(expectedKeys, first.AttributeKeys);
         Assert.Equal(expectedKeys, second.AttributeKeys);
+        Assert.Equal(first.SortedAttributes.Select(pair => pair.Key), second.SortedAttributes.Select(pair => pair.Key));
         Assert.Equal(
-            first.SortedAttributes.Select(pair => pair.Key),
-            second.SortedAttributes.Select(pair => pair.Key));
-        Assert.Equal(first.SortedAttributes.Select(pair => pair.Value), second.SortedAttributes.Select(pair => pair.Value));
+            first.SortedAttributes.Select(pair => pair.Value),
+            second.SortedAttributes.Select(pair => pair.Value)
+        );
         Assert.Equal(first.AttributeKeys, first.SortedAttributes.Select(pair => pair.Key));
     }
 
@@ -168,24 +176,28 @@ public sealed class MapChunkTests
             ContentHash.FromUtf8("blocked"),
             TileLayer.Empty,
             TileLayer.Empty,
-            CollisionMask.Empty.WithBlocked(0, 0, true));
+            CollisionMask.Empty.WithBlocked(0, 0, true)
+        );
         var withAttribute = MapTestData.CreateChunk(
             new ChunkCoord(0, 0),
-            ImmutableDictionary<int, TileAttribute>.Empty.Add(0, new TileAttribute { Blocked = true }));
+            ImmutableDictionary<int, TileAttribute>.Empty.Add(0, new TileAttribute { Blocked = true })
+        );
         var withGround = new MapChunk(
             new ChunkCoord(0, 0),
             1,
             ContentHash.FromUtf8("ground"),
             CreateUniformLayer(1),
             TileLayer.Empty,
-            CollisionMask.Empty);
+            CollisionMask.Empty
+        );
         var withFringe = new MapChunk(
             new ChunkCoord(0, 0),
             1,
             ContentHash.FromUtf8("fringe"),
             TileLayer.Empty,
             CreateUniformLayer(1),
-            CollisionMask.Empty);
+            CollisionMask.Empty
+        );
 
         Assert.False(blocked.IsEmpty);
         Assert.False(withAttribute.IsEmpty);
@@ -198,8 +210,9 @@ public sealed class MapChunkTests
     /// <returns>A complete tile layer.</returns>
     private static TileLayer CreateUniformLayer(ushort assetIndex) =>
         new(
-            ImmutableArray.CreateRange(Enumerable.Repeat(assetIndex, TileLayer.Length)),
-            ImmutableArray.CreateRange(Enumerable.Repeat((ushort)0, TileLayer.Length)),
-            ImmutableArray.CreateRange(Enumerable.Repeat((ushort)0, TileLayer.Length)),
-            ImmutableArray.CreateRange(Enumerable.Repeat(TileFlags.None, TileLayer.Length)));
+            [.. Enumerable.Repeat(assetIndex, TileLayer.Length)],
+            [.. Enumerable.Repeat((ushort)0, TileLayer.Length)],
+            [.. Enumerable.Repeat((ushort)0, TileLayer.Length)],
+            [.. Enumerable.Repeat(TileFlags.None, TileLayer.Length)]
+        );
 }

@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Text;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -12,9 +15,6 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence.Models;
-using System.Collections.Immutable;
-using System.Globalization;
-using System.Text;
 using ModuleSaveSection = CryBits.Persistence.Models.ModuleSaveSection;
 
 namespace CryBits.Benchmarks;
@@ -23,7 +23,9 @@ namespace CryBits.Benchmarks;
 internal static class BenchmarkContent
 {
     /// <summary>The class every benchmark character follows.</summary>
-    internal static readonly ContentId<ClassDefinition> ClassId = new(Guid.Parse("b0000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<ClassDefinition> ClassId = new(
+        Guid.Parse("b0000000-0000-4000-8000-000000000001")
+    );
 
     /// <summary>The item used by the benchmark worlds.</summary>
     internal static readonly ContentId<ItemDefinition> ItemId = new(Guid.Parse("b0000000-0000-4000-8000-000000000002"));
@@ -56,8 +58,7 @@ internal static class BenchmarkContent
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(chunksPerSide, 1);
 
-        var classes = new DefinitionCatalog<ClassDefinition>(
-        [
+        var classes = new DefinitionCatalog<ClassDefinition>([
             new ClassDefinition
             {
                 Id = ClassId,
@@ -72,8 +73,7 @@ internal static class BenchmarkContent
             },
         ]);
 
-        var items = new DefinitionCatalog<ItemDefinition>(
-        [
+        var items = new DefinitionCatalog<ItemDefinition>([
             new ItemDefinition
             {
                 Id = ItemId,
@@ -86,8 +86,7 @@ internal static class BenchmarkContent
             },
         ]);
 
-        var npcs = new DefinitionCatalog<NpcDefinition>(
-        [
+        var npcs = new DefinitionCatalog<NpcDefinition>([
             new NpcDefinition
             {
                 Id = NpcId,
@@ -116,7 +115,9 @@ internal static class BenchmarkContent
                         ContentHash.FromUtf8(string.Create(CultureInfo.InvariantCulture, $"bench.chunk.{x}.{y}")),
                         TileLayer.Empty,
                         TileLayer.Empty,
-                        CollisionMask.Empty));
+                        CollisionMask.Empty
+                    )
+                );
             }
         }
 
@@ -125,7 +126,12 @@ internal static class BenchmarkContent
             Id = MapId,
             Zone = ZoneId,
             Name = new LocalizationKey("map.bench.name"),
-            Bounds = new TileRect(0, 0, chunksPerSide * TileGeometry.ChunkSizeInTiles, chunksPerSide * TileGeometry.ChunkSizeInTiles),
+            Bounds = new TileRect(
+                0,
+                0,
+                chunksPerSide * TileGeometry.ChunkSizeInTiles,
+                chunksPerSide * TileGeometry.ChunkSizeInTiles
+            ),
             Environment = MapEnvironment.Default,
             Revision = 1,
         };
@@ -138,11 +144,13 @@ internal static class BenchmarkContent
                 items,
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
-                DefinitionCatalog<TilesetDefinition>.Empty),
+                DefinitionCatalog<TilesetDefinition>.Empty
+            ),
             new MapCatalog([new MapContent(definition, chunks.ToImmutable())]),
             AssetCatalog.Empty,
             GameRules.Default,
-            LocalizationSet.Empty);
+            LocalizationSet.Empty
+        );
     }
 
     /// <summary>Creates the deterministic durable record of one benchmark character.</summary>
@@ -167,15 +175,19 @@ internal static class BenchmarkContent
             ClassId,
             name,
             1,
-            ImmutableArray<InventorySlotState>.Empty,
-            ImmutableArray<EquipmentSlotState>.Empty,
+            [],
+            [],
             0,
             Timestamp,
             [
                 new ModuleSaveSection(
-                    "rpg.vitals", 1, Encoding.UTF8.GetString(new ModuleData().Write(in vitals, Tick.Zero))),
+                    "rpg.vitals",
+                    1,
+                    Encoding.UTF8.GetString(new ModuleData().Write(in vitals, Tick.Zero))
+                ),
                 new ModuleSaveSection("rpg.progression", 1, ProgressionState.Save(in progression, in scope)),
-            ]);
+            ]
+        );
 
         return new CharacterRecord(
             characterId,
@@ -188,7 +200,8 @@ internal static class BenchmarkContent
             0,
             Timestamp,
             Timestamp,
-            Timestamp);
+            Timestamp
+        );
     }
 
     /// <summary>Creates a non-empty deterministic GUID for a benchmark identity.</summary>

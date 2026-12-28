@@ -15,11 +15,7 @@ namespace CryBits.Rendering.Scenes;
 /// <param name="Camera">The camera the commands were culled and transformed for.</param>
 /// <param name="Revision">The content revision the map data came from.</param>
 /// <param name="VisibleChunkCount">How many map chunks contributed static geometry.</param>
-public sealed record SceneFrame(
-    DrawList DrawList,
-    CameraView Camera,
-    ContentRevision Revision,
-    int VisibleChunkCount)
+public sealed record SceneFrame(DrawList DrawList, CameraView Camera, ContentRevision Revision, int VisibleChunkCount)
 {
     /// <summary>The number of commands in the frame.</summary>
     public int CommandCount => DrawList.Count;

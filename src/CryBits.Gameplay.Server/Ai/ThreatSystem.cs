@@ -1,10 +1,10 @@
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Movement;
+using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Summons;
-using CryBits.Contracts.Movement;
-using CryBits.Content.Definitions;
-using CryBits.Gameplay.Server.Vitals;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Ai;
@@ -16,7 +16,8 @@ namespace CryBits.Gameplay.Server.Ai;
     Reads = [typeof(NpcState), typeof(Position), typeof(NpcMind), typeof(PlayerProfile), typeof(SummonState)],
     Writes = [typeof(NpcMind)],
     RunsAfter = ["rpg.npc_respawn"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class ThreatSystem : ISystem
 {
     /// <inheritdoc />
@@ -30,12 +31,14 @@ public sealed class ThreatSystem : ISystem
         var world = context.World;
         foreach (var hit in events.Read<DamageDealtEvent>())
         {
-            if (hit.Outcome == HitOutcome.Heal
+            if (
+                hit.Outcome == HitOutcome.Heal
                 || hit.Attacker == hit.Victim
                 || hit.Attacker.IsNone
                 || !world.Entities.IsAlive(hit.Attacker)
                 || !world.Entities.IsAlive(hit.Victim)
-                || !world.Has<NpcMind>(hit.Victim))
+                || !world.Has<NpcMind>(hit.Victim)
+            )
             {
                 continue;
             }
@@ -49,12 +52,17 @@ public sealed class ThreatSystem : ISystem
             var amount = (int)Math.Min((long)hit.Amount + hit.ShieldAbsorbed, int.MaxValue);
             var credited = hit.Credit ?? FightRules.Credit(world, hit.Attacker);
             var next = mind.Angered(hit.Attacker, amount);
-            if (amount > 0
+            if (
+                amount > 0
                 && world.Entities.IsAlive(credited)
                 && world.Has<PlayerProfile>(credited)
                 && world.Has<NpcState>(hit.Victim)
-                && context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(hit.Victim).Definition, out var definition)
-                && definition.Boss)
+                && context.Content.Definitions.Npcs.TryGet(
+                    world.Read<NpcState>(hit.Victim).Definition,
+                    out var definition
+                )
+                && definition.Boss
+            )
             {
                 next = next.Remembering(world.Entities.Key(credited));
             }

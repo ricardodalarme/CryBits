@@ -53,11 +53,7 @@ public sealed class MonoGameRenderer
     /// <param name="graphics">The device state reset at each frame boundary.</param>
     /// <param name="fonts">The baked font atlases of the active content revision.</param>
     /// <exception cref="ArgumentNullException">A dependency is <see langword="null"/>.</exception>
-    public MonoGameRenderer(
-        ISpriteBatch batch,
-        ITextureCache textures,
-        IGraphicsState graphics,
-        FontAtlasCatalog fonts)
+    public MonoGameRenderer(ISpriteBatch batch, ITextureCache textures, IGraphicsState graphics, FontAtlasCatalog fonts)
     {
         ArgumentNullException.ThrowIfNull(batch);
         ArgumentNullException.ThrowIfNull(textures);
@@ -125,7 +121,7 @@ public sealed class MonoGameRenderer
 
         try
         {
-            foreach (DrawCommand command in drawList.Items)
+            foreach (var command in drawList.Items)
             {
                 switch (command)
                 {
@@ -149,7 +145,8 @@ public sealed class MonoGameRenderer
                         break;
                     default:
                         throw new NotSupportedException(
-                            FormattableString.Invariant($"Unsupported draw command '{command.GetType().Name}'."));
+                            FormattableString.Invariant($"Unsupported draw command '{command.GetType().Name}'.")
+                        );
                 }
             }
         }
@@ -164,7 +161,7 @@ public sealed class MonoGameRenderer
     /// <returns>The batch transform.</returns>
     public static Matrix TransformOf(CameraView camera)
     {
-        float scale = camera.Scale;
+        var scale = camera.Scale;
         return Matrix.CreateScale(scale, scale, 1f)
             * Matrix.CreateTranslation(-camera.OriginX * scale, -camera.OriginY * scale, 0f);
     }
@@ -176,13 +173,20 @@ public sealed class MonoGameRenderer
             return;
         }
 
-        ITextureHandle? texture = _textures.Get(sprite.Asset);
+        var texture = _textures.Get(sprite.Asset);
         if (texture is null)
         {
             return;
         }
 
-        _batch.Draw(texture, sprite.Destination, sprite.Source, Blended(sprite.Tint, sprite.Additive), sprite.Flip, sprite.Rotation);
+        _batch.Draw(
+            texture,
+            sprite.Destination,
+            sprite.Source,
+            Blended(sprite.Tint, sprite.Additive),
+            sprite.Flip,
+            sprite.Rotation
+        );
     }
 
     // Premultiplied colour with no alpha adds to what is behind, so glows need no second batch.
@@ -193,11 +197,8 @@ public sealed class MonoGameRenderer
     }
 
     // Draw lists carry straight alpha and the batch blends premultiplied colour.
-    private static Rgba Premultiplied(Rgba color) => new(
-        (byte)(color.R * color.A / 255),
-        (byte)(color.G * color.A / 255),
-        (byte)(color.B * color.A / 255),
-        color.A);
+    private static Rgba Premultiplied(Rgba color) =>
+        new((byte)(color.R * color.A / 255), (byte)(color.G * color.A / 255), (byte)(color.B * color.A / 255), color.A);
 
     private void DrawQuadCommand(DrawQuad quad)
     {
@@ -211,19 +212,22 @@ public sealed class MonoGameRenderer
 
     private void DrawTextCommand(DrawText text)
     {
-        if (!_fonts.TryGet(text.Font, out FontAtlas? atlas))
+        if (!_fonts.TryGet(text.Font, out var atlas))
         {
             return;
         }
 
-        foreach (DrawSprite glyph in TextLayout.Layout(
-            atlas,
-            text.Text,
-            text.Position,
-            text.Color,
-            text.Layer,
-            text.YSort,
-            text.Align))
+        foreach (
+            var glyph in TextLayout.Layout(
+                atlas,
+                text.Text,
+                text.Position,
+                text.Color,
+                text.Layer,
+                text.YSort,
+                text.Align
+            )
+        )
         {
             DrawSpriteCommand(glyph);
         }
@@ -231,21 +235,24 @@ public sealed class MonoGameRenderer
 
     private void DrawNineSliceCommand(DrawNineSlice slice)
     {
-        ITextureHandle? texture = _textures.Get(slice.Asset);
+        var texture = _textures.Get(slice.Asset);
         if (texture is null)
         {
             return;
         }
 
-        foreach (DrawSprite part in NineSlice.Expand(
-            slice.Asset,
-            slice.Destination,
-            slice.Border,
-            slice.Tint,
-            slice.Layer,
-            slice.YSort,
-            texture.Width,
-            texture.Height))
+        foreach (
+            var part in NineSlice.Expand(
+                slice.Asset,
+                slice.Destination,
+                slice.Border,
+                slice.Tint,
+                slice.Layer,
+                slice.YSort,
+                texture.Width,
+                texture.Height
+            )
+        )
         {
             _batch.Draw(texture, part.Destination, part.Source, Premultiplied(part.Tint), part.Flip);
         }

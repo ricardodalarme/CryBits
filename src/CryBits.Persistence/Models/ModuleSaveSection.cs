@@ -18,18 +18,21 @@ public sealed record ModuleSaveSection(string Name, int Version, string Data)
 
     /// <summary>The section name, never blank.</summary>
     /// <exception cref="ArgumentException">The value is empty or whitespace.</exception>
-    public string Name { get; init; } = string.IsNullOrWhiteSpace(Name)
-        ? throw new ArgumentException("A module save section must have a name.", nameof(Name))
-        : Name;
+    public string Name { get; init; } =
+        string.IsNullOrWhiteSpace(Name)
+            ? throw new ArgumentException("A module save section must have a name.", nameof(Name))
+            : Name;
 
     /// <summary>The section format version, at least <see cref="FirstVersion"/>.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is below <see cref="FirstVersion"/>.</exception>
-    public int Version { get; init; } = Version < FirstVersion
-        ? throw new ArgumentOutOfRangeException(
-            nameof(Version),
-            Version,
-            $"A module save section version must be at least {FirstVersion}.")
-        : Version;
+    public int Version { get; init; } =
+        Version < FirstVersion
+            ? throw new ArgumentOutOfRangeException(
+                nameof(Version),
+                Version,
+                $"A module save section version must be at least {FirstVersion}."
+            )
+            : Version;
 
     /// <summary>The serialized section payload, never <see langword="null"/>.</summary>
     /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>

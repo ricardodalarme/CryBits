@@ -2,7 +2,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Replication;
-using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -24,13 +23,7 @@ public sealed class ChunkInterestTests
         var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
         var manager = new InterestManager();
         _ = manager.RegisterZone(zone);
-        var observer = InterestTestKit.Observe(
-            manager,
-            zone,
-            Session,
-            10,
-            10,
-            EntityHandle.None);
+        var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, EntityHandle.None);
 
         var results = new List<EntityHandle>();
         Assert.Equal(0, manager.Query(Session, results));
@@ -149,24 +142,12 @@ public sealed class ChunkInterestTests
         var firstZone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
         var firstManager = new InterestManager();
         _ = firstManager.RegisterZone(firstZone);
-        var firstObserver = InterestTestKit.Observe(
-            firstManager,
-            firstZone,
-            Session,
-            10,
-            10,
-            EntityHandle.None);
+        var firstObserver = InterestTestKit.Observe(firstManager, firstZone, Session, 10, 10, EntityHandle.None);
 
         var secondZone = InterestTestKit.NewZone(InterestTestKit.ZoneBId);
         var secondManager = new InterestManager();
         _ = secondManager.RegisterZone(secondZone);
-        var secondObserver = InterestTestKit.Observe(
-            secondManager,
-            secondZone,
-            Session,
-            10,
-            10,
-            EntityHandle.None);
+        var secondObserver = InterestTestKit.Observe(secondManager, secondZone, Session, 10, 10, EntityHandle.None);
 
         var handles = new List<EntityHandle>();
         var positions = new[] { (5, 5), (-59, 5), (101, 5), (37, 5) };

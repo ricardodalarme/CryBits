@@ -1,17 +1,14 @@
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Gathering;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Professions;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Inventory;
@@ -225,7 +222,9 @@ public sealed class GatheringTests
     }
 
     private static int Rocks(InventoryZone zone, EntityHandle player) =>
-        zone.World.Read<InventoryState>(player).Slots.ToArray()
+        zone
+            .World.Read<InventoryState>(player)
+            .Slots.ToArray()
             .Sum(static stack => stack.Item == InventoryTestKit.Rock ? stack.Amount : 0);
 
     private static CommandRejectionReason Refusal(InventoryZone zone) =>

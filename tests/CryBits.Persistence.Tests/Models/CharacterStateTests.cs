@@ -31,22 +31,32 @@ public sealed class CharacterStateTests
     [Fact]
     public void Module_sections_are_validated_and_sorted()
     {
-        var state = TestData.State(sections:
-        [
-            new ModuleSaveSection("mygame.zeta", 2, "{}"),
-            new ModuleSaveSection("mygame.alpha", 1, "{\"level\":1}"),
-        ]);
+        var state = TestData.State(
+            sections:
+            [
+                new ModuleSaveSection("mygame.zeta", 2, "{}"),
+                new ModuleSaveSection(
+                    "mygame.alpha",
+                    1, /*lang=json,strict*/
+                    "{\"level\":1}"
+                ),
+            ]
+        );
 
         Assert.Equal(2, state.Sections.Length);
         Assert.Equal("mygame.alpha", state.Sections[0].Name);
         Assert.Equal("mygame.zeta", state.Sections[1].Name);
         Assert.Equal(2, state.Sections[1].Version);
 
-        Assert.Throws<ArgumentException>(() => TestData.State(sections:
-        [
-            new ModuleSaveSection("mygame.alpha", 1, "{}"),
-            new ModuleSaveSection("mygame.alpha", 1, "{}"),
-        ]));
+        Assert.Throws<ArgumentException>(() =>
+            TestData.State(
+                sections:
+                [
+                    new ModuleSaveSection("mygame.alpha", 1, "{}"),
+                    new ModuleSaveSection("mygame.alpha", 1, "{}"),
+                ]
+            )
+        );
         Assert.Throws<ArgumentException>(() => new ModuleSaveSection(" ", 1, "{}"));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ModuleSaveSection("mygame.alpha", 0, "{}"));
         Assert.Throws<ArgumentNullException>(() => new ModuleSaveSection("mygame.alpha", 1, null!));
@@ -64,13 +74,17 @@ public sealed class CharacterStateTests
         Assert.False(new InventorySlotState(0, ContentId<ItemDefinition>.Empty, 1).IsValid);
 
         Assert.Throws<ArgumentException>(() =>
-            TestData.State(inventory: [new InventorySlotState(InventorySlotState.Capacity, TestData.ItemId, 1)]));
+            TestData.State(inventory: [new InventorySlotState(InventorySlotState.Capacity, TestData.ItemId, 1)])
+        );
         Assert.Throws<ArgumentException>(() =>
-            TestData.State(inventory:
-            [
-                new InventorySlotState(0, TestData.ItemId, 1),
-                new InventorySlotState(0, TestData.ItemId, 2),
-            ]));
+            TestData.State(
+                inventory:
+                [
+                    new InventorySlotState(0, TestData.ItemId, 1),
+                    new InventorySlotState(0, TestData.ItemId, 2),
+                ]
+            )
+        );
     }
 
     /// <summary>Equipment slots must be defined and unique.</summary>
@@ -82,13 +96,17 @@ public sealed class CharacterStateTests
         Assert.False(new EquipmentSlotState((EquipmentSlot)EquipmentSlotState.Capacity, TestData.ItemId).IsValid);
 
         Assert.Throws<ArgumentException>(() =>
-            TestData.State(equipment:
-            [
-                new EquipmentSlotState(EquipmentSlot.Weapon, TestData.ItemId),
-                new EquipmentSlotState(EquipmentSlot.Weapon, TestData.ItemId),
-            ]));
+            TestData.State(
+                equipment:
+                [
+                    new EquipmentSlotState(EquipmentSlot.Weapon, TestData.ItemId),
+                    new EquipmentSlotState(EquipmentSlot.Weapon, TestData.ItemId),
+                ]
+            )
+        );
         Assert.Throws<ArgumentException>(() =>
-            TestData.State(equipment: [new EquipmentSlotState((EquipmentSlot)99, TestData.ItemId)]));
+            TestData.State(equipment: [new EquipmentSlotState((EquipmentSlot)99, TestData.ItemId)])
+        );
     }
 
     /// <summary>The class and display name are required document data.</summary>
@@ -98,7 +116,8 @@ public sealed class CharacterStateTests
         Assert.Throws<ArgumentException>(() => TestData.State() with { ClassId = ContentId<ClassDefinition>.Empty });
         Assert.Throws<ArgumentException>(() => TestData.State(displayName: " "));
         Assert.Throws<ArgumentException>(() =>
-            TestData.State(displayName: new string('a', CharacterState.MaxDisplayNameLength + 1)));
+            TestData.State(displayName: new string('a', CharacterState.MaxDisplayNameLength + 1))
+        );
         Assert.Throws<ArgumentException>(() => TestData.State() with { DisplayName = "" });
     }
 
@@ -124,10 +143,7 @@ public sealed class CharacterStateTests
         Assert.NotEqual(first, second);
         Assert.True(first.ContentEquals(second));
 
-        var changed = second with
-        {
-            Inventory = [new InventorySlotState(0, TestData.ItemId, 6)],
-        };
+        var changed = second with { Inventory = [new InventorySlotState(0, TestData.ItemId, 6)] };
 
         Assert.False(first.ContentEquals(changed));
         Assert.False(first.ContentEquals(null));

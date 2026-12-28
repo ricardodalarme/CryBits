@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -10,24 +12,34 @@ using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Animations;
 using CryBits.Rendering.Animation;
 using SkiaSharp;
-using System.Globalization;
 
 namespace CryBits.Editor.Rendering;
 
 /// <summary>Draws a whole sheet, zoomed, with the pictures of one animation outlined.</summary>
+[SuppressMessage(
+    "Design",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Disposes its image when detached from the visual tree."
+)]
 public sealed class SheetPictureControl : Control
 {
     /// <summary>The image file.</summary>
-    public static readonly StyledProperty<string?> ImagePathProperty =
-        AvaloniaProperty.Register<SheetPictureControl, string?>(nameof(ImagePath));
+    public static readonly StyledProperty<string?> ImagePathProperty = AvaloniaProperty.Register<
+        SheetPictureControl,
+        string?
+    >(nameof(ImagePath));
 
     /// <summary>The cut sheet.</summary>
-    public static readonly StyledProperty<AssetDescriptor?> AssetProperty =
-        AvaloniaProperty.Register<SheetPictureControl, AssetDescriptor?>(nameof(Asset));
+    public static readonly StyledProperty<AssetDescriptor?> AssetProperty = AvaloniaProperty.Register<
+        SheetPictureControl,
+        AssetDescriptor?
+    >(nameof(Asset));
 
     /// <summary>The animation whose pictures are outlined.</summary>
-    public static readonly StyledProperty<string?> AnimationProperty =
-        AvaloniaProperty.Register<SheetPictureControl, string?>(nameof(Animation));
+    public static readonly StyledProperty<string?> AnimationProperty = AvaloniaProperty.Register<
+        SheetPictureControl,
+        string?
+    >(nameof(Animation));
 
     private readonly SheetImage _image = new();
 
@@ -84,10 +96,15 @@ public sealed class SheetPictureControl : Control
         {
             context.DrawRectangle(
                 new Pen(Brushes.White, 2),
-                new Rect(_cursor.X * zoom, _cursor.Y * zoom, cell.Width * zoom, cell.Height * zoom));
+                new Rect(_cursor.X * zoom, _cursor.Y * zoom, cell.Width * zoom, cell.Height * zoom)
+            );
         }
 
-        if (Asset is not { SpriteSheet: { } sheet } asset || Animation is null || !sheet.TryGetAnimation(Animation, out var clip))
+        if (
+            Asset is not { SpriteSheet: { } sheet } asset
+            || Animation is null
+            || !sheet.TryGetAnimation(Animation, out var clip)
+        )
         {
             return;
         }
@@ -96,7 +113,10 @@ public sealed class SheetPictureControl : Control
         foreach (var index in clip!.FrameIndices.Distinct())
         {
             var frame = asset.Frames[index];
-            context.DrawRectangle(pen, new Rect(frame.X * zoom, frame.Y * zoom, frame.Width * zoom, frame.Height * zoom));
+            context.DrawRectangle(
+                pen,
+                new Rect(frame.X * zoom, frame.Y * zoom, frame.Width * zoom, frame.Height * zoom)
+            );
         }
     }
 
@@ -143,7 +163,8 @@ public sealed class SheetPictureControl : Control
             var y = Math.Max(grid.Top, _cursor.Y + down);
             _cursor = new PixelPoint(
                 x + cell.Width <= asset.Width ? x : _cursor.X,
-                y + cell.Height <= asset.Height ? y : _cursor.Y);
+                y + cell.Height <= asset.Height ? y : _cursor.Y
+            );
             InvalidateVisual();
         }
         else
@@ -161,7 +182,8 @@ public sealed class SheetPictureControl : Control
             var grid = SheetPatterns.Grid(asset.Frames);
             _cursor = new PixelPoint(
                 grid.Left + (Math.Max(0, at.X - grid.Left) / grid.Across * grid.Across),
-                grid.Top + (Math.Max(0, at.Y - grid.Top) / grid.Down * grid.Down));
+                grid.Top + (Math.Max(0, at.Y - grid.Top) / grid.Down * grid.Down)
+            );
             InvalidateVisual();
         }
 
@@ -184,25 +206,37 @@ public sealed class SheetPictureControl : Control
 }
 
 /// <summary>One picture, large, with a point on it that a click or the arrow keys move.</summary>
+[SuppressMessage(
+    "Design",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Disposes its image when detached from the visual tree."
+)]
 public sealed class AnchorControl : Control
 {
     private const double Box = 192;
 
     /// <summary>The image file.</summary>
-    public static readonly StyledProperty<string?> ImagePathProperty =
-        AvaloniaProperty.Register<AnchorControl, string?>(nameof(ImagePath));
+    public static readonly StyledProperty<string?> ImagePathProperty = AvaloniaProperty.Register<
+        AnchorControl,
+        string?
+    >(nameof(ImagePath));
 
     /// <summary>The picture.</summary>
-    public static readonly StyledProperty<AnimationFrame?> PictureProperty =
-        AvaloniaProperty.Register<AnchorControl, AnimationFrame?>(nameof(Picture));
+    public static readonly StyledProperty<AnimationFrame?> PictureProperty = AvaloniaProperty.Register<
+        AnchorControl,
+        AnimationFrame?
+    >(nameof(Picture));
 
     /// <summary>The point, in pixels of the picture.</summary>
-    public static readonly StyledProperty<(int X, int Y)?> PointProperty =
-        AvaloniaProperty.Register<AnchorControl, (int X, int Y)?>(nameof(Point));
+    public static readonly StyledProperty<(int X, int Y)?> PointProperty = AvaloniaProperty.Register<
+        AnchorControl,
+        (int X, int Y)?
+    >(nameof(Point));
 
     /// <summary>Whether the point is set on this picture; a guessed one is drawn hollow.</summary>
-    public static readonly StyledProperty<bool> OwnPointProperty =
-        AvaloniaProperty.Register<AnchorControl, bool>(nameof(OwnPoint));
+    public static readonly StyledProperty<bool> OwnPointProperty = AvaloniaProperty.Register<AnchorControl, bool>(
+        nameof(OwnPoint)
+    );
 
     private readonly SheetImage _image = new();
 
@@ -312,7 +346,8 @@ public sealed class AnchorControl : Control
         _image.Dispose();
     }
 
-    private static double Zoom(AnimationFrame frame) => Math.Max(1, Math.Floor(Box / Math.Max(frame.Width, frame.Height)));
+    private static double Zoom(AnimationFrame frame) =>
+        Math.Max(1, Math.Floor(Box / Math.Max(frame.Width, frame.Height)));
 }
 
 /// <summary>Plays one animation in every direction, side by side.</summary>
@@ -323,30 +358,45 @@ public sealed class SheetPreviewControl : Control
     private const double LabelHeight = 20;
 
     /// <summary>The sheets to draw, the body and what it wears.</summary>
-    public static readonly StyledProperty<IReadOnlyList<PreviewLayer>?> LayersProperty =
-        AvaloniaProperty.Register<SheetPreviewControl, IReadOnlyList<PreviewLayer>?>(nameof(Layers));
+    public static readonly StyledProperty<IReadOnlyList<PreviewLayer>?> LayersProperty = AvaloniaProperty.Register<
+        SheetPreviewControl,
+        IReadOnlyList<PreviewLayer>?
+    >(nameof(Layers));
 
     /// <summary>The sheet whose directions and animation lead.</summary>
-    public static readonly StyledProperty<AssetDescriptor?> AssetProperty =
-        AvaloniaProperty.Register<SheetPreviewControl, AssetDescriptor?>(nameof(Asset));
+    public static readonly StyledProperty<AssetDescriptor?> AssetProperty = AvaloniaProperty.Register<
+        SheetPreviewControl,
+        AssetDescriptor?
+    >(nameof(Asset));
 
     /// <summary>The animation to play.</summary>
-    public static readonly StyledProperty<string?> AnimationProperty =
-        AvaloniaProperty.Register<SheetPreviewControl, string?>(nameof(Animation));
+    public static readonly StyledProperty<string?> AnimationProperty = AvaloniaProperty.Register<
+        SheetPreviewControl,
+        string?
+    >(nameof(Animation));
 
     /// <summary>The clock, in game ticks.</summary>
-    public static readonly StyledProperty<long> TickProperty =
-        AvaloniaProperty.Register<SheetPreviewControl, long>(nameof(Tick));
+    public static readonly StyledProperty<long> TickProperty = AvaloniaProperty.Register<SheetPreviewControl, long>(
+        nameof(Tick)
+    );
 
     /// <summary>Whether the step before shows lightly behind the current one.</summary>
-    public static readonly StyledProperty<bool> ShowPreviousProperty =
-        AvaloniaProperty.Register<SheetPreviewControl, bool>(nameof(ShowPrevious));
+    public static readonly StyledProperty<bool> ShowPreviousProperty = AvaloniaProperty.Register<
+        SheetPreviewControl,
+        bool
+    >(nameof(ShowPrevious));
 
     private readonly Dictionary<(string Path, LookTint Tint), Bitmap?> _images = [];
 
     static SheetPreviewControl()
     {
-        AffectsRender<SheetPreviewControl>(LayersProperty, AssetProperty, AnimationProperty, TickProperty, ShowPreviousProperty);
+        AffectsRender<SheetPreviewControl>(
+            LayersProperty,
+            AssetProperty,
+            AnimationProperty,
+            TickProperty,
+            ShowPreviousProperty
+        );
         AffectsMeasure<SheetPreviewControl>(AssetProperty);
     }
 
@@ -405,10 +455,12 @@ public sealed class SheetPreviewControl : Control
     /// <inheritdoc />
     public override void Render(DrawingContext context)
     {
-        if (Asset is not { SpriteSheet: { } sheet } body
+        if (
+            Asset is not { SpriteSheet: { } sheet } body
             || Layers is not { } layers
             || Animation is null
-            || !sheet.TryGetAnimation(Animation, out var clip))
+            || !sheet.TryGetAnimation(Animation, out var clip)
+        )
         {
             return;
         }
@@ -424,11 +476,15 @@ public sealed class SheetPreviewControl : Control
             context.FillRectangle(Brushes.DimGray, cell);
             var corner = new Point(cell.Center.X - (size.Width * zoom / 2), cell.Center.Y - (size.Height * zoom / 2));
             using (context.PushClip(cell))
-            using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+            using (
+                context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None })
+            )
             {
-                foreach (var placed in LayerPreview.Place(
-                    body, layers, Animation, direction,
-                    (asset, played, row) => CharacterAnimationPlayer.PictureAt(asset, played, row, elapsed)))
+                foreach (
+                    var placed in LayerPreview.Place(body, layers, Animation, direction, (asset, played, row) =>
+                        CharacterAnimationPlayer.PictureAt(asset, played, row, elapsed)
+                    )
+                )
                 {
                     if (ImageOf(placed.Layer) is not { } image)
                     {
@@ -437,7 +493,8 @@ public sealed class SheetPreviewControl : Control
 
                     var to = new Rect(
                         corner + new Point(placed.X * zoom, placed.Y * zoom),
-                        new Size(placed.Frame.Width * zoom, placed.Frame.Height * zoom));
+                        new Size(placed.Frame.Width * zoom, placed.Frame.Height * zoom)
+                    );
                     if (ShowPrevious && placed.Before is { } before)
                     {
                         using (context.PushOpacity(0.35))
@@ -456,7 +513,8 @@ public sealed class SheetPreviewControl : Control
                 FlowDirection.LeftToRight,
                 Typeface.Default,
                 12,
-                foreground);
+                foreground
+            );
             context.DrawText(label, new Point(cell.Center.X - (label.Width / 2), cell.Bottom + 2));
         }
     }
@@ -489,9 +547,7 @@ public sealed class SheetPreviewControl : Control
     private static void Draw(DrawingContext context, Bitmap image, AnimationFrame frame, Rect to)
     {
         // Flipped around the middle of where it lands.
-        using (context.PushTransform(frame.Mirrored
-            ? new Matrix(-1, 0, 0, 1, to.Left + to.Right, 0)
-            : Matrix.Identity))
+        using (context.PushTransform(frame.Mirrored ? new Matrix(-1, 0, 0, 1, to.Left + to.Right, 0) : Matrix.Identity))
         {
             context.DrawImage(image, new Rect(frame.X, frame.Y, frame.Width, frame.Height), to);
         }
@@ -533,7 +589,10 @@ public sealed class SheetPreviewControl : Control
         }
 
         using var surface = SKSurface.Create(new SKImageInfo(source.Width, source.Height));
-        using var filter = SKColorFilter.CreateBlendMode(new SKColor(tint.R, tint.G, tint.B, tint.A), SKBlendMode.Modulate);
+        using var filter = SKColorFilter.CreateBlendMode(
+            new SKColor(tint.R, tint.G, tint.B, tint.A),
+            SKBlendMode.Modulate
+        );
         using var paint = new SKPaint { ColorFilter = filter };
         surface.Canvas.DrawBitmap(source, 0, 0, paint);
         using var picture = surface.Snapshot();
@@ -542,16 +601,29 @@ public sealed class SheetPreviewControl : Control
         return new Bitmap(stream);
     }
 
-    private static string Facing(SpriteSheetDirections directions, int direction) => directions switch
-    {
-        SpriteSheetDirections.One => "Every direction",
-        SpriteSheetDirections.Four => direction switch { 0 => "Up", 1 => "Right", 2 => "Down", _ => "Left" },
-        _ => direction switch
+    private static string Facing(SpriteSheetDirections directions, int direction) =>
+        directions switch
         {
-            0 => "Up", 1 => "Up right", 2 => "Right", 3 => "Down right",
-            4 => "Down", 5 => "Down left", 6 => "Left", _ => "Up left",
-        },
-    };
+            SpriteSheetDirections.One => "Every direction",
+            SpriteSheetDirections.Four => direction switch
+            {
+                0 => "Up",
+                1 => "Right",
+                2 => "Down",
+                _ => "Left",
+            },
+            _ => direction switch
+            {
+                0 => "Up",
+                1 => "Up right",
+                2 => "Right",
+                3 => "Down right",
+                4 => "Down",
+                5 => "Down left",
+                6 => "Left",
+                _ => "Up left",
+            },
+        };
 }
 
 /// <summary>One decoded image, read again when the file name changes.</summary>

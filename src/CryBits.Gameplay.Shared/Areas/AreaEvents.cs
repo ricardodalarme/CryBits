@@ -37,7 +37,8 @@ public readonly partial record struct AreaSpawnedEvent(
     WorldPosition At,
     Direction Facing,
     int Floor,
-    Tick Tick);
+    Tick Tick
+);
 
 /// <summary>A fact: an area triggered its enter, stay or leave effects for one target.</summary>
 /// <param name="Area">The zone-local handle of the area entity.</param>
@@ -53,4 +54,5 @@ public readonly partial record struct AreaEffectEvent(
     EntityHandle Target,
     ContentId<AreaDefinition> Definition,
     AreaEffectPhase Phase,
-    Tick Tick);
+    Tick Tick
+);

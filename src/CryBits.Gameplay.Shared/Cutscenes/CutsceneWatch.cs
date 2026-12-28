@@ -15,7 +15,11 @@ namespace CryBits.Gameplay.Shared.Cutscenes;
 /// <param name="Map">The map it plays on; leaving it ends the scene.</param>
 [Component("rpg.cutscene", SeenBy = Audience.Owner, EveryPlayer = true)]
 public readonly record struct CutsceneWatch(
-    ContentId<CutsceneDefinition> Cutscene, EntityKey Starter, Tick Started, MapId Map)
+    ContentId<CutsceneDefinition> Cutscene,
+    EntityKey Starter,
+    Tick Started,
+    MapId Map
+)
 {
     /// <summary>Whether a scene is playing.</summary>
     public bool IsWatching => !Cutscene.IsEmpty;

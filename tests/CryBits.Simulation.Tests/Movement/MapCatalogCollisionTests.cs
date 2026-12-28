@@ -1,10 +1,9 @@
 using CryBits.Content.Maps;
+using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Movement.Collision;
-using CryBits.Contracts.Movement;
 
-namespace CryBits.Simulation.Tests.Motion;
+namespace CryBits.Simulation.Tests.Movement;
 
 /// <summary>Verifies the published-content collision adapter.</summary>
 public sealed class MapCatalogCollisionTests
@@ -33,7 +32,8 @@ public sealed class MapCatalogCollisionTests
     {
         var blocked = new TilePosition(1, 2);
         var collision = new MapCatalogCollision(
-            TestMapCatalog.Create(new TileRect(0, 0, 4, 4), tile => tile == blocked));
+            TestMapCatalog.Create(new TileRect(0, 0, 4, 4), tile => tile == blocked)
+        );
 
         Assert.True(collision.IsBlocked(TestMapCatalog.MapId, blocked));
         Assert.False(collision.IsBlocked(TestMapCatalog.MapId, new TilePosition(2, 2)));
@@ -45,9 +45,10 @@ public sealed class MapCatalogCollisionTests
     {
         var blocked = new TilePosition(3, 0);
         var collision = new MapCatalogCollision(
-            TestMapCatalog.Create(
-                new TileRect(0, 0, 4, 4),
-                attributes: tile => tile == blocked ? new TileAttribute { Blocked = true } : null));
+            TestMapCatalog.Create(new TileRect(0, 0, 4, 4), attributes: tile =>
+                tile == blocked ? new TileAttribute { Blocked = true } : null
+            )
+        );
 
         Assert.True(collision.IsBlocked(TestMapCatalog.MapId, blocked));
         Assert.False(collision.IsBlocked(TestMapCatalog.MapId, new TilePosition(3, 1)));
@@ -58,9 +59,8 @@ public sealed class MapCatalogCollisionTests
     public void Missing_chunks_are_blocked()
     {
         var collision = new MapCatalogCollision(
-            TestMapCatalog.Create(
-                new TileRect(0, 0, 64, 64),
-                publishChunk: coord => coord == new ChunkCoord(0, 0)));
+            TestMapCatalog.Create(new TileRect(0, 0, 64, 64), publishChunk: coord => coord == new ChunkCoord(0, 0))
+        );
 
         Assert.False(collision.IsBlocked(TestMapCatalog.MapId, new TilePosition(1, 1)));
         Assert.True(collision.IsBlocked(TestMapCatalog.MapId, new TilePosition(40, 40)));
@@ -75,7 +75,9 @@ public sealed class MapCatalogCollisionTests
             TestMapCatalog.Create(
                 new TileRect(0, 0, 4, 4),
                 groundAsset: tile => tile == new TilePosition(1, 1) ? (ushort)0 : (ushort)7,
-                paletteLength: 1));
+                paletteLength: 1
+            )
+        );
 
         Assert.False(collision.IsBlocked(TestMapCatalog.MapId, new TilePosition(1, 1)));
         Assert.True(collision.IsBlocked(TestMapCatalog.MapId, new TilePosition(2, 1)));
@@ -88,9 +90,10 @@ public sealed class MapCatalogCollisionTests
         var warpTile = new TilePosition(2, 0);
         var warp = new WarpTarget(TestMapCatalog.OtherMapId, new TilePosition(9, 9), Direction.Left);
         var collision = new MapCatalogCollision(
-            TestMapCatalog.Create(
-                new TileRect(0, 0, 4, 4),
-                attributes: tile => tile == warpTile ? new TileAttribute { Warp = warp } : null));
+            TestMapCatalog.Create(new TileRect(0, 0, 4, 4), attributes: tile =>
+                tile == warpTile ? new TileAttribute { Warp = warp } : null
+            )
+        );
 
         Assert.Equal(warp, collision.GetWarp(TestMapCatalog.MapId, warpTile));
         Assert.Null(collision.GetWarp(TestMapCatalog.MapId, new TilePosition(1, 0)));
@@ -103,7 +106,8 @@ public sealed class MapCatalogCollisionTests
     public void IsBlocked_does_not_allocate()
     {
         var collision = new MapCatalogCollision(
-            TestMapCatalog.Create(new TileRect(0, 0, 64, 64), tile => tile.X % 5 == 0));
+            TestMapCatalog.Create(new TileRect(0, 0, 64, 64), tile => tile.X % 5 == 0)
+        );
         var tile = new TilePosition(1, 1);
 
         // Warm through tiered compilation and lazy statics before measuring.

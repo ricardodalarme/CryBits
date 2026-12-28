@@ -1,3 +1,4 @@
+using System.Globalization;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
@@ -7,7 +8,6 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Spells;
 using Microsoft.Xna.Framework.Input;
-using System.Globalization;
 
 namespace CryBits.Client.Spells;
 
@@ -45,9 +45,11 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
         bindings.GridDrops[ItemGridNames.Spells] = drop => _grids.Apply(drop);
         bindings.Values["spells.title"] = () => Context.Texts.Local("ui.spells.title", "Spells");
         bindings.Values["spells.detail"] = Detail;
-        bindings.Values["spells.hint"] = () => Context.Texts.Local(
-            "ui.spells.hint",
-            "Click to choose, click again to cast. A number puts it on the hotbar.");
+        bindings.Values["spells.hint"] = () =>
+            Context.Texts.Local(
+                "ui.spells.hint",
+                "Click to choose, click again to cast. A number puts it on the hotbar."
+            );
         bindings.Values["hud.spells_button"] = () => Context.Texts.Local("ui.hud.spells_button", "Spells (B)");
         bindings.Values["hud.spells_cast"] = () => Context.Texts.Local("ui.spells.cast", "Cast");
         bindings.Values["hud.spells_bind"] = () => Context.Texts.Local("ui.spells.bind", "To hotbar");
@@ -152,16 +154,20 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
             }
         }
 
-        Context.Log.Add(Context.Texts.Local("ui.spells.hotbar_full", "The hotbar is full. Press a number to replace one."));
+        Context.Log.Add(
+            Context.Texts.Local("ui.spells.hotbar_full", "The hotbar is full. Press a number to replace one.")
+        );
     }
 
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {
-        if (raised is not SpellRaised
+        if (
+            raised is not SpellRaised
             || raised.Subject != Context.Player.Key
             || !Guid.TryParse(raised.Message, out var value)
-            || _spells.Spell(new ContentId<SpellDefinition>(value)) is not { } spell)
+            || _spells.Spell(new ContentId<SpellDefinition>(value)) is not { } spell
+        )
         {
             return;
         }
@@ -180,7 +186,7 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
         }
     }
 
-    private IReadOnlyList<ListEntry> Rows()
+    private List<ListEntry> Rows()
     {
         var listed = _spells.Listed();
         var rows = new List<ListEntry>(listed.Count);
@@ -188,25 +194,31 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
         {
             var seconds = _spells.CooldownSeconds(id);
             var chosen = id == Selected;
-            rows.Add(new ListEntry(
-                Context.Texts.Text(spell.Name),
-                () =>
-                {
-                    if (Selected == id)
+            rows.Add(
+                new ListEntry(
+                    Context.Texts.Text(spell.Name),
+                    () =>
                     {
-                        _spells.Cast(id);
-                    }
-                    else
-                    {
-                        _selected = at;
-                        Context.Changed();
-                    }
-                },
-                new ItemSlot(
-                    spell.Icon.IsEmpty ? null : spell.Icon,
-                    seconds > 0 ? string.Create(CultureInfo.InvariantCulture, $"{seconds}s") : chosen ? ">" : string.Empty,
-                    Context.Texts.Text(spell.Name) + "\n" + _spells.Describe(id, spell),
-                    Accent: chosen ? new LookTint(255, 215, 90, 255) : null)));
+                        if (Selected == id)
+                        {
+                            _spells.Cast(id);
+                        }
+                        else
+                        {
+                            _selected = at;
+                            Context.Changed();
+                        }
+                    },
+                    new ItemSlot(
+                        spell.Icon.IsEmpty ? null : spell.Icon,
+                        seconds > 0 ? string.Create(CultureInfo.InvariantCulture, $"{seconds}s")
+                            : chosen ? ">"
+                            : string.Empty,
+                        Context.Texts.Text(spell.Name) + "\n" + _spells.Describe(id, spell),
+                        Accent: chosen ? new LookTint(255, 215, 90, 255) : null
+                    )
+                )
+            );
         }
 
         return rows;

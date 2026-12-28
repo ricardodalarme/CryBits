@@ -1,10 +1,10 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Effects;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Requests;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Effects;
 
@@ -94,23 +94,25 @@ public sealed class DelayedRepeatingEffectTests
 
     private static CoreZone CreateZone()
     {
-        var content = CoreSystemTestKit.NewContent(CoreSystemTestKit.Rules(
-            vitals: new CryBits.Content.Rules.VitalsRules(0, 0, 0)));
+        var content = CoreSystemTestKit.NewContent(
+            CoreSystemTestKit.Rules(vitals: new Content.Rules.VitalsRules(0, 0, 0))
+        );
         return new CoreZone(
             content,
             withSystems: true,
             additional:
             [
-                new CryBits.Gameplay.Server.Inventory.InventorySystem(),
-                new CryBits.Gameplay.Server.Equipment.EquipmentSystem(),
-                new CryBits.Gameplay.Server.Shops.ShopSystem(),
-                new CryBits.Gameplay.Server.Dialogues.DialogueSystem(),
+                new Inventory.InventorySystem(),
+                new Equipment.EquipmentSystem(),
+                new Shops.ShopSystem(),
+                new Dialogues.DialogueSystem(),
                 new EffectSystem(),
-                new CryBits.Gameplay.Server.Chat.ChatSystem(),
-            ]);
+                new Chat.ChatSystem(),
+            ]
+        );
     }
 
-    private static void SetHp(CoreZone zone, CryBits.Core.Ids.EntityHandle entity, int hp, int maxHp)
+    private static void SetHp(CoreZone zone, Core.Ids.EntityHandle entity, int hp, int maxHp)
     {
         using var write = zone.World.Write<VitalPools>(entity);
         write.Value = new VitalPools(hp, 50, maxHp, 50);

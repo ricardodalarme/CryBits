@@ -5,7 +5,7 @@ namespace CryBits.Rendering.DrawLists;
 /// </summary>
 /// <remarks>
 /// <see cref="Right"/> and <see cref="Bottom"/> are exclusive edges, matching
-/// <see cref="CryBits.Core.Math.TileRect"/>. A rectangle with a non-positive width or height covers no
+/// <see cref="Core.Math.TileRect"/>. A rectangle with a non-positive width or height covers no
 /// area and is skipped by a backend.
 /// </remarks>
 /// <param name="X">The left edge.</param>
@@ -37,18 +37,17 @@ public readonly record struct RectF(float X, float Y, float Width, float Height)
     /// <summary>Returns whether two rectangles share at least one point.</summary>
     /// <param name="other">The rectangle to test against.</param>
     /// <returns><see langword="true"/> when the rectangles overlap.</returns>
-    public bool Intersects(RectF other) =>
-        X < other.Right && other.X < Right && Y < other.Bottom && other.Y < Bottom;
+    public bool Intersects(RectF other) => X < other.Right && other.X < Right && Y < other.Bottom && other.Y < Bottom;
 
     /// <summary>Returns the overlap of two rectangles.</summary>
     /// <param name="other">The rectangle to intersect with.</param>
     /// <returns>The overlap, or <see cref="Empty"/> when the rectangles do not intersect.</returns>
     public RectF Intersect(RectF other)
     {
-        float left = MathF.Max(X, other.X);
-        float top = MathF.Max(Y, other.Y);
-        float right = MathF.Min(Right, other.Right);
-        float bottom = MathF.Min(Bottom, other.Bottom);
+        var left = MathF.Max(X, other.X);
+        var top = MathF.Max(Y, other.Y);
+        var right = MathF.Min(Right, other.Right);
+        var bottom = MathF.Min(Bottom, other.Bottom);
         return right <= left || bottom <= top ? Empty : new RectF(left, top, right - left, bottom - top);
     }
 

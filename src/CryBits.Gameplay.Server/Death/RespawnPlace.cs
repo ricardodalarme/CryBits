@@ -28,8 +28,10 @@ public static class RespawnPlace
     public static bool TryGet(VariableStore variables, EntityKey character, out MapId map, out TilePosition tile)
     {
         ArgumentNullException.ThrowIfNull(variables);
-        if (!Guid.TryParse(variables.GetText(VariableScope.Character, character.Value, MapKey), out var id)
-            || id == Guid.Empty)
+        if (
+            !Guid.TryParse(variables.GetText(VariableScope.Character, character.Value, MapKey), out var id)
+            || id == Guid.Empty
+        )
         {
             map = default;
             tile = default;
@@ -39,7 +41,8 @@ public static class RespawnPlace
         map = new MapId(id);
         tile = new TilePosition(
             (int)variables.GetCharacterNumber(character, XKey),
-            (int)variables.GetCharacterNumber(character, YKey));
+            (int)variables.GetCharacterNumber(character, YKey)
+        );
         return true;
     }
 

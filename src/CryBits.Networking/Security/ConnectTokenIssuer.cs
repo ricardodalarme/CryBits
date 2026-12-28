@@ -18,7 +18,8 @@ public sealed class IssuedConnectToken : IDisposable
         ulong expiresAtUtcMs,
         Guid tokenId,
         byte[] clientToServerRootKey,
-        byte[] serverToClientRootKey)
+        byte[] serverToClientRootKey
+    )
     {
         Token = token;
         ExpiresAtUtcMs = expiresAtUtcMs;
@@ -85,7 +86,6 @@ public sealed class ConnectTokenIssuer
 
     private readonly ConnectTokenKeyRing _keys;
     private readonly ISecureRandomSource _random;
-    private readonly long _lifetimeMilliseconds;
 
     /// <summary>Creates an issuer.</summary>
     /// <param name="keys">The process token key ring.</param>
@@ -96,24 +96,25 @@ public sealed class ConnectTokenIssuer
     public ConnectTokenIssuer(
         ConnectTokenKeyRing keys,
         ISecureRandomSource? random = null,
-        long lifetimeMilliseconds = ConnectTokenKeyRing.DefaultMaxLifetimeMilliseconds)
+        long lifetimeMilliseconds = ConnectTokenKeyRing.DefaultMaxLifetimeMilliseconds
+    )
     {
         _keys = keys ?? throw new ArgumentNullException(nameof(keys));
         _random = random ?? SystemSecureRandomSource.Instance;
-        if (lifetimeMilliseconds < MinLifetimeSeconds * 1000L
-            || lifetimeMilliseconds > MaxLifetimeSeconds * 1000L)
+        if (lifetimeMilliseconds is < (MinLifetimeSeconds * 1000L) or > (MaxLifetimeSeconds * 1000L))
         {
             throw new ArgumentOutOfRangeException(
                 nameof(lifetimeMilliseconds),
                 lifetimeMilliseconds,
-                $"The connect-token lifetime must be between {MinLifetimeSeconds} and {MaxLifetimeSeconds} seconds.");
+                $"The connect-token lifetime must be between {MinLifetimeSeconds} and {MaxLifetimeSeconds} seconds."
+            );
         }
 
-        _lifetimeMilliseconds = lifetimeMilliseconds;
+        LifetimeMilliseconds = lifetimeMilliseconds;
     }
 
     /// <summary>The configured token lifetime in milliseconds.</summary>
-    public long LifetimeMilliseconds => _lifetimeMilliseconds;
+    public long LifetimeMilliseconds { get; }
 
     /// <summary>Issues a token for an authenticated account and canonical bound client address.</summary>
     /// <param name="accountId">The authenticated account.</param>
@@ -126,14 +127,15 @@ public sealed class ConnectTokenIssuer
         Guid accountId,
         long credentialVersion,
         CanonicalClientAddress boundClientAddress,
-        long issuedAtUtcMs)
+        long issuedAtUtcMs
+    )
     {
         if (accountId == Guid.Empty)
         {
             throw new ArgumentException("A connect token names an account.", nameof(accountId));
         }
 
-        ulong expiresAt = unchecked((ulong)issuedAtUtcMs + (ulong)_lifetimeMilliseconds);
+        var expiresAt = unchecked((ulong)issuedAtUtcMs + (ulong)LifetimeMilliseconds);
         var nonce = new byte[ConnectTokenCodec.NonceSize];
         _random.Fill(nonce);
         var tokenIdBytes = new byte[16];
@@ -145,7 +147,7 @@ public sealed class ConnectTokenIssuer
         _random.Fill(serverToClientRootKey);
 
         Span<byte> keyBytes = stackalloc byte[32];
-        if (!_keys.TryCopyCurrent(out byte keyId, keyBytes))
+        if (!_keys.TryCopyCurrent(out var keyId, keyBytes))
         {
             throw new InvalidOperationException("The token key ring has no current key.");
         }
@@ -163,19 +165,15 @@ public sealed class ConnectTokenIssuer
                 credentialVersion,
                 boundClientAddress,
                 clientToServerRootKey,
-                serverToClientRootKey);
+                serverToClientRootKey
+            );
         }
         finally
         {
             CryptographicOperations.ZeroMemory(keyBytes);
         }
 
-        return new IssuedConnectToken(
-            token,
-            expiresAt,
-            tokenId,
-            clientToServerRootKey,
-            serverToClientRootKey);
+        return new IssuedConnectToken(token, expiresAt, tokenId, clientToServerRootKey, serverToClientRootKey);
     }
 
     /// <summary>Random salts and nonces for tests and transport handshakes.</summary>

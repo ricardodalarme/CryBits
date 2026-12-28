@@ -1,18 +1,17 @@
 using CryBits.Client.Chat;
-using CryBits.Client.Screens.Shared;
 using CryBits.Client.Combat;
-using CryBits.Client.Inventory;
-using CryBits.Gameplay.Shared.Chat;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Core.Ids;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
-using CryBits.Content.Rules;
+using CryBits.Client.Inventory;
+using CryBits.Client.Screens.Shared;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Content.Rules;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Combat;
-using Gum.Forms.Controls;
+using CryBits.Gameplay.Shared.Vitals;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
 namespace CryBits.Client.Screens.Hud;
@@ -36,7 +35,7 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
     /// <inheritdoc />
     public override bool ReadCapturedKeys(ScreenKeys keys)
     {
-        TextBox chat = keys.Ui.TextBox("ChatBox");
+        var chat = keys.Ui.TextBox("ChatBox");
         // The box outlives the character: what was left unsent in it is not the next one's.
         if (_typing != Context.Game)
         {
@@ -80,15 +79,29 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                 var plain = (HitOutcome)raised.Detail is HitOutcome.Normal or HitOutcome.Critical;
                 if (raised.Subject == self && raised.Target != self)
                 {
-                    Context.Log.Add(plain
-                        ? Context.Texts.Format("ui.chat.hit_dealt", "You hit {0} for {1}.", Context.Names.Of(raised.Target), raised.Amount)
-                        : HitText.Of(Context, raised));
+                    Context.Log.Add(
+                        plain
+                            ? Context.Texts.Format(
+                                "ui.chat.hit_dealt",
+                                "You hit {0} for {1}.",
+                                Context.Names.Of(raised.Target),
+                                raised.Amount
+                            )
+                            : HitText.Of(Context, raised)
+                    );
                 }
                 else if (raised.Target == self)
                 {
-                    Context.Log.Add(plain
-                        ? Context.Texts.Format("ui.chat.hit_taken", "{0} hits you for {1}.", Context.Names.Of(raised.Subject), raised.Amount)
-                        : HitText.Of(Context, raised));
+                    Context.Log.Add(
+                        plain
+                            ? Context.Texts.Format(
+                                "ui.chat.hit_taken",
+                                "{0} hits you for {1}.",
+                                Context.Names.Of(raised.Subject),
+                                raised.Amount
+                            )
+                            : HitText.Of(Context, raised)
+                    );
                 }
 
                 break;
@@ -105,7 +118,10 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
     private void Heard(in ClientEvent raised)
     {
         var message = ChatFormat.Words(
-            Context, raised.Message ?? string.Empty, filtered: raised.Channel != ChatChannel.System);
+            Context,
+            raised.Message ?? string.Empty,
+            filtered: raised.Channel != ChatChannel.System
+        );
         if (raised.Channel == ChatChannel.System)
         {
             Context.Log.Add(message);
@@ -120,7 +136,13 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                 tab,
                 line,
                 raised.Channel == ChatChannel.Private ? ChatFormat.PrivateColor : channel?.Color ?? LookTint.White,
-                [.. ChatText.Parts(raised.Message ?? string.Empty).Select(static part => part.Item).Where(static item => item != Guid.Empty)]);
+                [
+                    .. ChatText
+                        .Parts(raised.Message ?? string.Empty)
+                        .Select(static part => part.Item)
+                        .Where(static item => item != Guid.Empty),
+                ]
+            );
             if (raised.Channel == ChatChannel.Private)
             {
                 var chat = Context.Game.Chat;
@@ -136,8 +158,11 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                 }
             }
 
-            if (!mine && Context.Player.Name.Length > 0
-                && message.Contains(Context.Player.Name, StringComparison.OrdinalIgnoreCase))
+            if (
+                !mine
+                && Context.Player.Name.Length > 0
+                && message.Contains(Context.Player.Name, StringComparison.OrdinalIgnoreCase)
+            )
             {
                 Context.Log.Announce(Context.Texts.Format("ui.chat.named", "{0} mentioned you", raised.FromName));
             }
@@ -160,26 +185,33 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
     private string DeathNotice()
     {
         var defeated = Context.Texts.Local("ui.chat.defeated", "You were defeated.");
-        if (Context.Self?.Profile is not { } profile
-            || !Context.Content.Definitions.Classes.TryGet(profile.Class, out var characterClass))
+        if (
+            Context.Self?.Profile is not { } profile
+            || !Context.Content.Definitions.Classes.TryGet(profile.Class, out var characterClass)
+        )
         {
             return defeated;
         }
 
-        var map = Context.Content.Maps.TryGet(Context.World.CurrentMap, out MapContent? found) ? found.Definition : null;
+        var map = Context.Content.Maps.TryGet(Context.World.CurrentMap, out var found) ? found.Definition : null;
         var percent = DeathPenalty.Percent(
-            Context.Content.Rules.Death, map, Context.Self.Progression?.Level ?? Context.Player.Level);
-        var cost = percent > 0
-            ? Context.Texts.Format("ui.death.cost", "You lose {0}% of this level's experience.", percent)
-            : Context.Texts.Local("ui.death.free", "You lose no experience here.");
+            Context.Content.Rules.Death,
+            map,
+            Context.Self.Progression?.Level ?? Context.Player.Level
+        );
+        var cost =
+            percent > 0
+                ? Context.Texts.Format("ui.death.cost", "You lose {0}% of this level's experience.", percent)
+                : Context.Texts.Local("ui.death.free", "You lose no experience here.");
         var place = DeathPenalty.ReturnPlace(map, characterClass);
-        return Context.Content.Maps.TryGet(place.Map, out MapContent? back)
+        return Context.Content.Maps.TryGet(place.Map, out var back)
             ? Context.Texts.Format(
                 "ui.death.return",
                 "{0}\n{1}\nYou wake up in {2}.",
                 defeated,
                 cost,
-                Context.Texts.Text(back.Definition.Name))
+                Context.Texts.Text(back.Definition.Name)
+            )
             : defeated + "\n" + cost;
     }
 
@@ -188,11 +220,12 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
     /// clock; empty before placement.
     /// </summary>
     public string MapName() =>
-        !Context.World.CurrentMap.IsEmpty && Context.Content.Maps.TryGet(Context.World.CurrentMap, out MapContent? map)
+        !Context.World.CurrentMap.IsEmpty && Context.Content.Maps.TryGet(Context.World.CurrentMap, out var map)
             ? _minute is { } minute
                 ? string.Create(
                     System.Globalization.CultureInfo.InvariantCulture,
-                    $"{Context.Texts.Text(map.Definition.Name)}  {minute / 60:00}:{minute % 60:00}")
+                    $"{Context.Texts.Text(map.Definition.Name)}  {minute / 60:00}:{minute % 60:00}"
+                )
                 : Context.Texts.Text(map.Definition.Name)
             : string.Empty;
 
@@ -207,12 +240,14 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
 
         if (minute is { } now && _minute is { } before)
         {
-            bool night = Context.Content.Rules.Clock.IsNight(now);
+            var night = Context.Content.Rules.Clock.IsNight(now);
             if (night != Context.Content.Rules.Clock.IsNight(before))
             {
-                Context.Log.Add(night
-                    ? Context.Texts.Local("ui.clock.night", "Night falls.")
-                    : Context.Texts.Local("ui.clock.day", "Day breaks."));
+                Context.Log.Add(
+                    night
+                        ? Context.Texts.Local("ui.clock.night", "Night falls.")
+                        : Context.Texts.Local("ui.clock.day", "Day breaks.")
+                );
             }
         }
 
@@ -230,7 +265,8 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         }
 
         var definition = map.Definition;
-        var danger = SafePlaces.AllowsFighting(definition, Context.Content.Rules.FairPlay)
+        var danger =
+            SafePlaces.AllowsFighting(definition, Context.Content.Rules.FairPlay)
             && !SafePlaces.Contains(definition, self.Position.World);
 
         if (danger == _inDanger)
@@ -247,60 +283,75 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
     }
 
     /// <inheritdoc />
-    public override void Bind(InterfaceBindings b)
+    public override void Bind(InterfaceBindings bindings)
     {
-        b.Values["player.title"] = () => Context.Texts.Format(
-            "ui.hud.player_title",
-            "{0}   level {1}",
-            Context.Player.Name,
-            Context.Self?.Progression?.Level ?? Context.Player.Level);
-        b.Values["player.health"] = () => Context.Self is { } p
-            ? Context.Texts.Format("ui.hud.health", "Health {0}/{1}", p.Vitals.Hp, p.Vitals.MaxHp)
-            : Context.Texts.Local("ui.hud.health_label", "Health");
-        b.Values["player.mana"] = () => Context.Self is { } p
-            ? Context.Texts.Format("ui.hud.mana", "Mana {0}/{1}", p.Vitals.Mp, p.Vitals.MaxMp)
-            : Context.Texts.Local("ui.hud.mana_label", "Mana");
-        b.Percents["player.health_percent"] = () => Context.Self is { } p ? Percent(p.Vitals.Hp, p.Vitals.MaxHp) : 0;
-        b.Percents["player.mana_percent"] = () => Context.Self is { } p ? Percent(p.Vitals.Mp, p.Vitals.MaxMp) : 0;
-        b.Values["chat.log"] = Context.Log.Text;
-        b.Lists["chat.tabs"] = TabRows;
-        b.Lists["chat.links"] = LinkRows;
+        bindings.Values["player.title"] = () =>
+            Context.Texts.Format(
+                "ui.hud.player_title",
+                "{0}   level {1}",
+                Context.Player.Name,
+                Context.Self?.Progression?.Level ?? Context.Player.Level
+            );
+        bindings.Values["player.health"] = () =>
+            Context.Self is { } p
+                ? Context.Texts.Format("ui.hud.health", "Health {0}/{1}", p.Vitals.Hp, p.Vitals.MaxHp)
+                : Context.Texts.Local("ui.hud.health_label", "Health");
+        bindings.Values["player.mana"] = () =>
+            Context.Self is { } p
+                ? Context.Texts.Format("ui.hud.mana", "Mana {0}/{1}", p.Vitals.Mp, p.Vitals.MaxMp)
+                : Context.Texts.Local("ui.hud.mana_label", "Mana");
+        bindings.Percents["player.health_percent"] = () =>
+            Context.Self is { } p ? Percent(p.Vitals.Hp, p.Vitals.MaxHp) : 0;
+        bindings.Percents["player.mana_percent"] = () =>
+            Context.Self is { } p ? Percent(p.Vitals.Mp, p.Vitals.MaxMp) : 0;
+        bindings.Values["chat.log"] = Context.Log.Text;
+        bindings.Lists["chat.tabs"] = TabRows;
+        bindings.Lists["chat.links"] = LinkRows;
 
-        b.Values["map.name"] = MapName;
-        b.Values["game.hint"] = () => string.Empty;
-        b.Values["game.notice"] = () => Context.Log.Notice;
-        b.Values["hud.chat_placeholder"] = () =>
+        bindings.Values["map.name"] = MapName;
+        bindings.Values["game.hint"] = () => string.Empty;
+        bindings.Values["game.notice"] = () => Context.Log.Notice;
+        bindings.Values["hud.chat_placeholder"] = () =>
             Context.Texts.Local("ui.hud.chat_placeholder", "Press Enter to chat");
-        b.Values["hud.help"] = () => Context.Texts.Local(
-            "ui.hud.help",
-            "WASD move · Shift run · Space attack · F take · E talk");
-        b.Lists["player.vitals"] = VitalRows;
-        b.Flags["player.in_combat"] = () => Combat.InCombat;
-        b.Values["player.combat_seconds"] = () => Combat.SecondsLeft is > 0 and var left
-            ? Context.Texts.Format("ui.fight.in_combat", "In combat ({0}s)", left)
-            : _inDanger ? Context.Texts.Local("ui.fight.danger_zone", "Danger zone") : string.Empty;
+        bindings.Values["hud.help"] = () =>
+            Context.Texts.Local("ui.hud.help", "WASD move · Shift run · Space attack · F take · E talk");
+        bindings.Lists["player.vitals"] = VitalRows;
+        bindings.Flags["player.in_combat"] = () => Combat.InCombat;
+        bindings.Values["player.combat_seconds"] = () =>
+            Combat.SecondsLeft is > 0 and var left
+                ? Context.Texts.Format("ui.fight.in_combat", "In combat ({0}s)", left)
+            : _inDanger ? Context.Texts.Local("ui.fight.danger_zone", "Danger zone")
+            : string.Empty;
     }
 
     private IReadOnlyList<ListEntry> TabRows() =>
-    [
-        .. Enum.GetValues<ChatTab>().Select(tab => new ListEntry(
-            // The mark is a sign, not a colour.
-            (Context.Log.Tab == tab ? ">" : Context.Log.IsUnread(tab) ? "*" : string.Empty)
-                + Context.Texts.Local("ui.chat.tab." + tab.ToString().ToLowerInvariant(), tab.ToString()),
-            () => Context.Log.Tab = tab)),
-    ];
+        [
+            .. Enum.GetValues<ChatTab>()
+                .Select(tab => new ListEntry(
+                    // The mark is a sign, not a colour.
+                    (
+                        Context.Log.Tab == tab ? ">"
+                        : Context.Log.IsUnread(tab) ? "*"
+                        : string.Empty
+                    ) + Context.Texts.Local("ui.chat.tab." + tab.ToString().ToLowerInvariant(), tab.ToString()),
+                    () => Context.Log.Tab = tab
+                )),
+        ];
 
-    private IReadOnlyList<ListEntry> LinkRows()
+    private List<ListEntry> LinkRows()
     {
         var rows = new List<ListEntry>();
         foreach (var id in Context.Log.Linked().Take(3))
         {
             if (Context.Content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(id), out var item))
             {
-                rows.Add(new ListEntry(
-                    Context.Texts.Text(item.Name),
-                    static () => { },
-                    Hint: ItemText.Describe(Context, item, string.Empty).TrimEnd()));
+                rows.Add(
+                    new ListEntry(
+                        Context.Texts.Text(item.Name),
+                        static () => { },
+                        Hint: ItemText.Describe(Context, item, string.Empty).TrimEnd()
+                    )
+                );
             }
         }
 
@@ -312,23 +363,17 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
 
     /// <inheritdoc />
     public override Func<string>? DynamicValue(string name) =>
-        TryParseVitalName(name, "value", out var key)
-            ? () => VitalText(key)
-            : null;
+        TryParseVitalName(name, "value", out var key) ? () => VitalText(key) : null;
 
     /// <inheritdoc />
     public override Func<double>? DynamicPercent(string name) =>
-        TryParseVitalName(name, "percent", out var key)
-            ? () => VitalPercent(key)
-            : null;
+        TryParseVitalName(name, "percent", out var key) ? () => VitalPercent(key) : null;
 
     /// <inheritdoc />
     public override Func<bool>? DynamicFlag(string name) =>
-        TryParseVitalName(name, "visible", out var key)
-            ? () => TryVital(key, out _, out _)
-            : null;
+        TryParseVitalName(name, "visible", out var key) ? () => TryVital(key, out _, out _) : null;
 
-    private IReadOnlyList<ListEntry> VitalRows()
+    private List<ListEntry> VitalRows()
     {
         var all = Context.Content.Definitions.Vitals.All;
         var count = Math.Min(all.Length, CustomVitals.Capacity);
@@ -336,10 +381,9 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         for (var index = 0; index < count; index++)
         {
             var key = all[index].Key;
-            rows.Add(new ListEntry(
-                VitalText(key),
-                static () => { },
-                Bar: new ListBar(VitalPercent(key), all[index].Color)));
+            rows.Add(
+                new ListEntry(VitalText(key), static () => { }, Bar: new ListBar(VitalPercent(key), all[index].Color))
+            );
         }
 
         return rows;
@@ -354,12 +398,22 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
 
         var current = Context.Self?.CustomVitals.Current(index) ?? 0;
         var maximum = Context.Self?.CustomVitals.Maximum(index) ?? definition.Maximum;
-        return Context.Texts.Format("ui.hud.vital", "{0} {1}/{2}", Context.Texts.Text(definition.Name), current, maximum);
+        return Context.Texts.Format(
+            "ui.hud.vital",
+            "{0} {1}/{2}",
+            Context.Texts.Text(definition.Name),
+            current,
+            maximum
+        );
     }
 
     private double VitalPercent(string key)
     {
-        if (!TryVital(key, out var definition, out var index) || definition is null || Context.Self?.CustomVitals is not { } pools)
+        if (
+            !TryVital(key, out var definition, out var index)
+            || definition is null
+            || Context.Self?.CustomVitals is not { } pools
+        )
         {
             return 0;
         }
@@ -395,8 +449,7 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
     private static bool TryParseVitalName(string name, string suffix, out string key)
     {
         const string Prefix = "vital.";
-        if (name.StartsWith(Prefix, StringComparison.Ordinal)
-            && name.EndsWith("." + suffix, StringComparison.Ordinal))
+        if (name.StartsWith(Prefix, StringComparison.Ordinal) && name.EndsWith("." + suffix, StringComparison.Ordinal))
         {
             key = name[Prefix.Length..^(suffix.Length + 1)];
             if (key.Length is > 0 and <= 32)

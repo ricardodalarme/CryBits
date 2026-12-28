@@ -1,5 +1,5 @@
-using CryBits.Networking.Abstractions;
 using System.Diagnostics;
+using CryBits.Networking.Abstractions;
 
 namespace CryBits.Networking.Channels;
 
@@ -95,7 +95,8 @@ internal sealed class ChannelInboundBuffer
         if (!TryReserve(sequence))
         {
             throw new InvalidOperationException(
-                $"The {Channel} receive window is full; the sender must check {nameof(FreeSlots)}.");
+                $"The {Channel} receive window is full; the sender must check {nameof(FreeSlots)}."
+            );
         }
     }
 
@@ -148,9 +149,11 @@ internal sealed class ChannelInboundBuffer
         {
             if (!_assemblies.TryGetValue(fragment.Sequence, out var assembly))
             {
-                if (_assemblies.Count >= _capacity ||
-                    fragment.TotalLength > MaxAssemblyLength ||
-                    _assemblyBytes + fragment.TotalLength > MaxAssemblyBytes)
+                if (
+                    _assemblies.Count >= _capacity
+                    || fragment.TotalLength > MaxAssemblyLength
+                    || _assemblyBytes + fragment.TotalLength > MaxAssemblyBytes
+                )
                 {
                     return Reject(fragment.Sequence, reliable, InboundAcceptResult.Malformed);
                 }
@@ -184,10 +187,12 @@ internal sealed class ChannelInboundBuffer
 
         Debug.Assert(
             _messages.Count + _reserved.Count <= _capacity,
-            "The receive window accepted more than its capacity.");
+            "The receive window accepted more than its capacity."
+        );
         Debug.Assert(
             _messages.Count + _ordered.Count <= _capacity,
-            "The receive queue and the reorder map exceed the receive window.");
+            "The receive queue and the reorder map exceed the receive window."
+        );
 
         return result;
     }

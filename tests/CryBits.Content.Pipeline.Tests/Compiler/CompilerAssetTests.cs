@@ -1,6 +1,4 @@
-using CryBits.Content.Tests;
 using CryBits.Content.Assets;
-using CryBits.Content.Pipeline.Assets;
 using CryBits.Core.Ids;
 
 namespace CryBits.Content.Pipeline.Tests.Compiler;
@@ -18,20 +16,20 @@ public sealed class CompilerAssetTests
     [Fact]
     public void Compile_decodes_a_jpeg_texture()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files =>
-            {
-                files.Assets["textures/photo.jpg"] = WorkspaceFiles.JpegTexture(24, 18, 30, 90, 150);
-                AppendAsset(
-                    files,
-                    $$"""
-                    {
-                      "id": "{{JpegAssetId}}",
-                      "kind": "texture",
-                      "path": "textures/photo.jpg"
-                    }
-                    """);
-            });
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+        {
+            files.Assets["textures/photo.jpg"] = WorkspaceFiles.JpegTexture(24, 18, 30, 90, 150);
+            AppendAsset(
+                files,
+                $$"""
+                {
+                  "id": "{{JpegAssetId}}",
+                  "kind": "texture",
+                  "path": "textures/photo.jpg"
+                }
+                """
+            );
+        });
 
         var (bytes, result) = workspace.CompileToBytes();
         var assets = CompilerTestWorkspace.ReadAssets(bytes, result.SchemaHash);
@@ -46,29 +44,30 @@ public sealed class CompilerAssetTests
     [Fact]
     public void Compile_packs_a_multi_page_texture_atlas()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files =>
-            {
-                files.Assets["textures/large.png"] = WorkspaceFiles.Texture(640, 640, 10, 20, 30);
-                AppendAsset(
-                    files,
-                    $$"""
-                    {
-                      "id": "{{LargeTextureAId}}",
-                      "kind": "texture",
-                      "path": "textures/large.png"
-                    }
-                    """);
-                AppendAsset(
-                    files,
-                    $$"""
-                    {
-                      "id": "{{LargeTextureBId}}",
-                      "kind": "texture",
-                      "path": "textures/large.png"
-                    }
-                    """);
-            });
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+        {
+            files.Assets["textures/large.png"] = WorkspaceFiles.Texture(640, 640, 10, 20, 30);
+            AppendAsset(
+                files,
+                $$"""
+                {
+                  "id": "{{LargeTextureAId}}",
+                  "kind": "texture",
+                  "path": "textures/large.png"
+                }
+                """
+            );
+            AppendAsset(
+                files,
+                $$"""
+                {
+                  "id": "{{LargeTextureBId}}",
+                  "kind": "texture",
+                  "path": "textures/large.png"
+                }
+                """
+            );
+        });
 
         var (bytes, result) = workspace.CompileToBytes();
         var assets = CompilerTestWorkspace.ReadAssets(bytes, result.SchemaHash);
@@ -91,21 +90,21 @@ public sealed class CompilerAssetTests
     [Fact]
     public void Compile_builds_two_fonts()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files =>
-            {
-                files.Assets["fonts/alt.ttf"] = MinimalFontBuilder.Create();
-                AppendAsset(
-                    files,
-                    $$"""
-                    {
-                      "id": "{{SecondFontAssetId}}",
-                      "kind": "font",
-                      "path": "fonts/alt.ttf",
-                      "font": { "sizes": [32] }
-                    }
-                    """);
-            });
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+        {
+            files.Assets["fonts/alt.ttf"] = MinimalFontBuilder.Create();
+            AppendAsset(
+                files,
+                $$"""
+                {
+                  "id": "{{SecondFontAssetId}}",
+                  "kind": "font",
+                  "path": "fonts/alt.ttf",
+                  "font": { "sizes": [32] }
+                }
+                """
+            );
+        });
 
         var (bytes, result) = workspace.CompileToBytes();
         var assets = CompilerTestWorkspace.ReadAssets(bytes, result.SchemaHash);
@@ -118,27 +117,27 @@ public sealed class CompilerAssetTests
     [Fact]
     public void Compile_spills_a_font_atlas_onto_multiple_pages()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files =>
-            {
-                files.Assets["fonts/large.ttf"] = MinimalFontBuilder.Create();
-                AppendAsset(
-                    files,
-                    $$"""
-                    {
-                      "id": "{{SpillFontAssetId}}",
-                      "kind": "font",
-                      "path": "fonts/large.ttf",
-                      "font": { "sizes": [300] }
-                    }
-                    """);
-            });
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+        {
+            files.Assets["fonts/large.ttf"] = MinimalFontBuilder.Create();
+            AppendAsset(
+                files,
+                $$"""
+                {
+                  "id": "{{SpillFontAssetId}}",
+                  "kind": "font",
+                  "path": "fonts/large.ttf",
+                  "font": { "sizes": [300] }
+                }
+                """
+            );
+        });
 
         var (bytes, result) = workspace.CompileToBytes();
         var assets = CompilerTestWorkspace.ReadAssets(bytes, result.SchemaHash);
         var font = assets.GetFont(new AssetId(SpillFontAssetId));
-        var pages = font.Sizes[0].Glyphs
-            .Where(static glyph => glyph.Width > 0 && glyph.Height > 0)
+        var pages = font.Sizes[0]
+            .Glyphs.Where(static glyph => glyph.Width > 0 && glyph.Height > 0)
             .Select(static glyph => glyph.Page)
             .Distinct()
             .ToArray();
@@ -146,7 +145,9 @@ public sealed class CompilerAssetTests
         Assert.True(pages.Length > 1, $"The font uses {pages.Length} page(s).");
         foreach (var page in pages)
         {
-            Assert.Contains(assets.Pages, candidate => candidate.Index == page && candidate.Format == AtlasPageFormat.Alpha8);
+            Assert.Contains(assets.Pages, candidate =>
+                candidate.Index == page && candidate.Format == AtlasPageFormat.Alpha8
+            );
         }
     }
 
@@ -160,11 +161,9 @@ public sealed class CompilerAssetTests
         var font = assets.GetFont(new AssetId(CompilerTestWorkspace.FontAssetId));
 
         Assert.All(font.Sizes, static size => Assert.NotEmpty(size.Kerning));
-        Assert.Contains(
-            font.Sizes[0].Kerning,
-            static pair => pair.LeftCodepoint == 0x41
-                && pair.RightCodepoint == 0x56
-                && pair.Adjustment != 0);
+        Assert.Contains(font.Sizes[0].Kerning, static pair =>
+            pair.LeftCodepoint == 0x41 && pair.RightCodepoint == 0x56 && pair.Adjustment != 0
+        );
     }
 
     /// <summary>Every non-empty glyph references an existing page and stays inside it.</summary>
@@ -199,14 +198,10 @@ public sealed class CompilerAssetTests
 
     private static void AppendAsset(WorkspaceFiles files, string entry)
     {
-        const string marker = "\n  ]\n}";
+        const string Marker = "\n  ]\n}";
         var manifest = files.Authoring["assets.json"];
-        var index = manifest.LastIndexOf(marker, StringComparison.Ordinal);
+        var index = manifest.LastIndexOf(Marker, StringComparison.Ordinal);
         Assert.True(index >= 0, "The fixture asset manifest changed shape.");
-        files.Authoring["assets.json"] = string.Concat(
-            manifest.AsSpan(0, index),
-            ",\n    ",
-            entry,
-            marker);
+        files.Authoring["assets.json"] = string.Concat(manifest.AsSpan(0, index), ",\n    ", entry, Marker);
     }
 }

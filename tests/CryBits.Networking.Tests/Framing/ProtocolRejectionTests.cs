@@ -21,7 +21,7 @@ public sealed class ProtocolRejectionTests
     {
         var error = new FrameError(frameCode, "detail");
 
-        ProtocolRejection rejection = ProtocolRejection.FromFrame(error);
+        var rejection = ProtocolRejection.FromFrame(error);
 
         Assert.Equal(expected, rejection.Code);
         Assert.Equal("detail", rejection.Detail);
@@ -47,7 +47,7 @@ public sealed class ProtocolRejectionTests
     [InlineData(60000, ProtocolErrorCode.Internal)]
     public void FromMessage_MapsWireCodeBoundaries(ushort wire, ProtocolErrorCode expected)
     {
-        ProtocolRejection rejection = ProtocolRejection.FromMessage(new ProtocolError(wire, "peer detail"));
+        var rejection = ProtocolRejection.FromMessage(new ProtocolError(wire, "peer detail"));
 
         Assert.Equal(expected, rejection.Code);
 
@@ -63,20 +63,21 @@ public sealed class ProtocolRejectionTests
     [InlineData(60000)]
     public void FromMessage_UnknownOrAbsentCode_KeepsTheRawWireValue(ushort wire)
     {
-        ProtocolRejection rejection = ProtocolRejection.FromMessage(new ProtocolError(wire, "peer detail"));
+        var rejection = ProtocolRejection.FromMessage(new ProtocolError(wire, "peer detail"));
 
         Assert.Equal(ProtocolErrorCode.Internal, rejection.Code);
         Assert.Contains(
             wire.ToString(System.Globalization.CultureInfo.InvariantCulture),
             rejection.Detail,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains("peer detail", rejection.Detail, StringComparison.Ordinal);
     }
 
     [Fact]
     public void FromMessage_NullDetail_BecomesEmpty()
     {
-        ProtocolRejection rejection = ProtocolRejection.FromMessage(new ProtocolError(1, null!));
+        var rejection = ProtocolRejection.FromMessage(new ProtocolError(1, null!));
 
         Assert.Equal(ProtocolErrorCode.BadFrame, rejection.Code);
         Assert.Equal(string.Empty, rejection.Detail);
@@ -86,24 +87,25 @@ public sealed class ProtocolRejectionTests
     [Fact]
     public void FromMessage_BoundsAndSanitizesPeerDetail()
     {
-        string hostile = new string('x', ProtocolRejection.MaxPeerDetailLength * 4)
-            + "\r\n\u0000\u0007tail";
+        var hostile = new string('x', ProtocolRejection.MaxPeerDetailLength * 4) + "\r\n\u0000\u0007tail";
 
-        ProtocolRejection rejection = ProtocolRejection.FromMessage(new ProtocolError(1, hostile));
+        var rejection = ProtocolRejection.FromMessage(new ProtocolError(1, hostile));
 
         Assert.True(
             rejection.Detail.Length <= ProtocolRejection.MaxPeerDetailLength + 3,
-            "detail length was " + rejection.Detail.Length);
+            "detail length was " + rejection.Detail.Length
+        );
         Assert.DoesNotContain('\r', rejection.Detail);
         Assert.DoesNotContain('\n', rejection.Detail);
         Assert.DoesNotContain('\u0000', rejection.Detail);
         Assert.DoesNotContain('\u0007', rejection.Detail);
         Assert.EndsWith("...", rejection.Detail, StringComparison.Ordinal);
 
-        string text = rejection.ToString();
+        var text = rejection.ToString();
         Assert.True(
             text.Length <= ProtocolRejection.MaxPeerDetailLength + 4 + 16,
-            "formatted length was " + text.Length);
+            "formatted length was " + text.Length
+        );
         Assert.DoesNotContain('\n', text);
         Assert.DoesNotContain('\u0000', text);
     }
@@ -111,8 +113,7 @@ public sealed class ProtocolRejectionTests
     [Fact]
     public void FromMessage_ControlCharactersAreReplacedNotDropped()
     {
-        ProtocolRejection rejection = ProtocolRejection.FromMessage(
-            new ProtocolError(1, "line1\nline2\tend"));
+        var rejection = ProtocolRejection.FromMessage(new ProtocolError(1, "line1\nline2\tend"));
 
         Assert.Equal("line1?line2?end", rejection.Detail);
     }
@@ -122,9 +123,10 @@ public sealed class ProtocolRejectionTests
     {
         var rejection = new ProtocolRejection(
             ProtocolErrorCode.BadFrame,
-            new string('y', ProtocolRejection.MaxPeerDetailLength + 500));
+            new string('y', ProtocolRejection.MaxPeerDetailLength + 500)
+        );
 
-        string text = rejection.ToString();
+        var text = rejection.ToString();
 
         Assert.True(text.Length <= ProtocolRejection.MaxPeerDetailLength + 4 + 16);
         Assert.StartsWith("BadFrame: ", text, StringComparison.Ordinal);

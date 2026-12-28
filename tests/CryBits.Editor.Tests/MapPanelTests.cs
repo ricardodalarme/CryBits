@@ -1,11 +1,7 @@
-using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
-using CryBits.Core.Ids;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Maps;
-using CryBits.Editor.Services;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -28,7 +24,7 @@ public sealed class MapPanelTests
 
         var definition = Map(session).Definition;
         Assert.Equal(MapFightRule.Free, definition.FightRule);
-        Assert.Equal((MapCopies.Party, (int?)90), (definition.Copy.Kind, definition.Copy.ResetSeconds));
+        Assert.Equal((MapCopies.Party, 90), (definition.Copy.Kind, definition.Copy.ResetSeconds));
         Assert.True(module.Rules.HasCopies);
         Assert.Equal(25, definition.Death.ExperiencePercent);
         Assert.Equal(MapTestData.SecondMapId, definition.Death.Respawn!.Value.Map);
@@ -94,7 +90,12 @@ public sealed class MapPanelTests
         Assert.Empty(module.Inspector.Selection!.Npc!.Others);
 
         var from = new TilePosition(2, 2);
-        Assert.True(module.Placements.AddWarp(from, new WarpTarget(MapTestData.SecondMapId, new TilePosition(1, 1), Direction.Down)));
+        Assert.True(
+            module.Placements.AddWarp(
+                from,
+                new WarpTarget(MapTestData.SecondMapId, new TilePosition(1, 1), Direction.Down)
+            )
+        );
         module.Inspector.SelectTile(from);
         module.Spot.RemoveSelectedWarpCommand.Execute(null);
         Assert.False(module.Spot.HasWarpSelection);

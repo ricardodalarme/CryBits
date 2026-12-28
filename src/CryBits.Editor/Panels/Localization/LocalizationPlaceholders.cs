@@ -25,7 +25,7 @@ public static class LocalizationPlaceholders
         var found = new SortedSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < text.Length; index++)
         {
-            char character = text[index];
+            var character = text[index];
             if (character == '{')
             {
                 if (index + 1 < text.Length && text[index + 1] == '{')
@@ -34,15 +34,15 @@ public static class LocalizationPlaceholders
                     continue;
                 }
 
-                int close = text.IndexOf('}', index + 1);
+                var close = text.IndexOf('}', index + 1, StringComparison.Ordinal);
                 if (close <= index + 1)
                 {
                     continue;
                 }
 
-                ReadOnlySpan<char> inner = text.AsSpan(index + 1, close - index - 1);
+                var inner = text.AsSpan(index + 1, close - index - 1);
                 var valid = true;
-                foreach (char part in inner)
+                foreach (var part in inner)
                 {
                     if (!char.IsAsciiLetterOrDigit(part) && part is not ('_' or '-' or '.'))
                     {
@@ -77,10 +77,11 @@ public static class LocalizationPlaceholders
         string? fallbackText,
         string? translationText,
         out ImmutableArray<string> missing,
-        out ImmutableArray<string> extra)
+        out ImmutableArray<string> extra
+    )
     {
-        ImmutableArray<string> expected = Extract(fallbackText);
-        ImmutableArray<string> actual = Extract(translationText);
+        var expected = Extract(fallbackText);
+        var actual = Extract(translationText);
 
         missing = [.. expected.Where(placeholder => !actual.Contains(placeholder, StringComparer.Ordinal))];
         extra = [.. actual.Where(placeholder => !expected.Contains(placeholder, StringComparer.Ordinal))];

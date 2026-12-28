@@ -1,5 +1,3 @@
-using CryBits.Core.Ids;
-
 namespace CryBits.Networking.Snapshots;
 
 /// <summary>
@@ -17,4 +15,5 @@ public readonly record struct SnapshotReadResult(
     IReadOnlyList<EntitySpawnSnapshot> Spawns,
     IReadOnlyList<EntityUpdateSnapshot> Updates,
     IReadOnlyList<EntityDespawnSnapshot> Despawns,
-    SnapshotError? Error);
+    SnapshotError? Error
+);

@@ -21,7 +21,8 @@ public sealed record EditorControl(
     int Y = 0,
     int Width = 0,
     int Height = 0,
-    bool? Checked = null);
+    bool? Checked = null
+);
 
 /// <summary>The editor state shown above the controls.</summary>
 /// <param name="Project">The open project folder, or <see langword="null"/>.</param>
@@ -48,7 +49,8 @@ public sealed record EditorState(
     int Warnings,
     bool Busy,
     bool Validating,
-    IReadOnlyList<string> Diagnostics);
+    IReadOnlyList<string> Diagnostics
+);
 
 /// <summary>What one snapshot of the editor contains.</summary>
 /// <param name="State">The editor state.</param>

@@ -1,15 +1,14 @@
 using System.Reflection;
 using System.Reflection.Emit;
-using CryBits.Gameplay.Server.Effects;
-using CryBits.Gameplay.Shared.Registration;
+using CryBits.Client.Input;
+using CryBits.Client.Modules;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using CryBits.Client.Input;
-using CryBits.Client.Modules;
-using CryBits.Client.Session;
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Versioning;
 using Mining.Client;
 using Mining.Shared;
@@ -44,9 +43,7 @@ public sealed class ClientModuleTests
 
         public EntityKey KeyOf(EntityHandle entity) => EntityKey.Empty;
 
-        public void Publish(CryBits.Client.Events.ClientEvent raised)
-        {
-        }
+        public void Publish(Client.Events.ClientEvent raised) { }
 
         public string Text(LocalizationKey key) => "Mined {0} (+{1} experience, mining level {2}).";
 
@@ -98,23 +95,20 @@ public sealed class ClientModuleTests
         Assert.False(binding.TryRun(new InputContext(target, EntityKind.Npc, null), sink));
         Assert.Null(sink.Sent);
         Assert.False(
-            binding.TryRun(new InputContext(target, EntityKind.Npc, new ContentId<NpcDefinition>(Guid.NewGuid())), sink));
+            binding.TryRun(new InputContext(target, EntityKind.Npc, new ContentId<NpcDefinition>(Guid.NewGuid())), sink)
+        );
         Assert.Null(sink.Sent);
-        Assert.True(
-            binding.TryRun(new InputContext(target, EntityKind.Npc, MiningContent.NodeDefinition), sink));
+        Assert.True(binding.TryRun(new InputContext(target, EntityKind.Npc, MiningContent.NodeDefinition), sink));
         Assert.Equal(new Mine(target), sink.Sent);
     }
 
     [Fact]
     public void The_mining_client_handles_its_event()
     {
-        var host = new ClientModuleHost(
-            new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().Build());
+        var host = new ClientModuleHost(new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().Build());
         var sink = new EventSink();
 
-        Assert.True(host.TryHandleEvent(
-            new Mined(2, 25, 25, new ContentId<OreDefinition>(Guid.NewGuid())),
-            sink));
+        Assert.True(host.TryHandleEvent(new Mined(2, 25, 25, new ContentId<OreDefinition>(Guid.NewGuid())), sink));
 
         Assert.Contains("Mined copper ore", Assert.Single(sink.Lines), StringComparison.Ordinal);
     }
@@ -122,9 +116,8 @@ public sealed class ClientModuleTests
     [Fact]
     public void A_module_command_sent_before_the_session_is_live_is_counted_as_a_failure()
     {
-        var host = new ClientModuleHost(
-            new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().Build());
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), host);
+        var host = new ClientModuleHost(new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().Build());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions(), host);
 
         ((ICommandSink)session.Commands).Send(new Mine(EntityHandle.None));
 
@@ -140,19 +133,15 @@ public sealed class ClientModuleTests
             var modules = folder.CreateSubdirectory(ModuleFolder.Name);
             foreach (var name in new[] { "Mining.Shared.dll", "Mining.Client.dll", "Mining.Server.dll" })
             {
-                File.Copy(
-                    Path.Combine(AppContext.BaseDirectory, name),
-                    Path.Combine(modules.FullName, name));
+                File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(modules.FullName, name));
             }
 
-            ClientModuleHost host = ClientModuleHost.Load(folder.FullName);
+            var host = ClientModuleHost.Load(folder.FullName);
 
             Assert.True(host.Model.Components.Contains(typeof(MiningSkill)));
             Assert.True(host.Model.Commands.Contains(typeof(Mine)));
             Assert.Single(host.Client.Bindings, binding => binding.Key == InputControl.E);
-            Assert.Contains(
-                host.Warnings,
-                warning => warning.Contains("Mining.Server.dll", StringComparison.Ordinal));
+            Assert.Contains(host.Warnings, warning => warning.Contains("Mining.Server.dll", StringComparison.Ordinal));
         }
         finally
         {
@@ -167,12 +156,12 @@ public sealed class ClientModuleTests
         try
         {
             var probe = new PersistedAssemblyBuilder(new AssemblyName("Probe.Server"), typeof(object).Assembly);
-            TypeBuilder type = probe.DefineDynamicModule("Probe.Server").DefineType("Probe.Uses", TypeAttributes.Public);
+            var type = probe.DefineDynamicModule("Probe.Server").DefineType("Probe.Uses", TypeAttributes.Public);
             type.DefineField("Effects", typeof(EffectsServer), FieldAttributes.Public);
             type.CreateType();
             probe.Save(Path.Combine(folder.CreateSubdirectory(ModuleFolder.Name).FullName, "Probe.Server.dll"));
 
-            ClientModuleHost host = ClientModuleHost.Load(folder.FullName);
+            var host = ClientModuleHost.Load(folder.FullName);
 
             Assert.Contains(host.Warnings, warning => warning.Contains("Probe.Server.dll", StringComparison.Ordinal));
         }
@@ -188,7 +177,7 @@ public sealed class ClientModuleTests
         var folder = Directory.CreateTempSubdirectory("crybits-client-no-modules");
         try
         {
-            ClientModuleHost host = ClientModuleHost.Load(folder.FullName);
+            var host = ClientModuleHost.Load(folder.FullName);
 
             Assert.Empty(host.Client.Bindings);
             Assert.Equal(NetworkContract.HashFor(RpgShared.Model), NetworkContract.HashFor(host.Model));
@@ -221,13 +210,14 @@ public sealed class ClientModuleTests
         Assert.Equal(new Mine(target), sink.Sent);
 
         // Entity visual draws through DrawListBuilder without replica internals.
-        var drawList = new CryBits.Rendering.DrawLists.DrawListBuilder();
+        var drawList = new Rendering.DrawLists.DrawListBuilder();
         var visualCtx = new EntityVisualContext(
             EntityKey.New(),
             EntityKind.Player,
-            new CryBits.Core.Math.WorldPosition(100, 200),
-            CryBits.Core.Math.Direction.Down,
-            drawList);
+            new Core.Math.WorldPosition(100, 200),
+            Core.Math.Direction.Down,
+            drawList
+        );
         Assert.Equal(1, host.Bridge.DrawEntityVisuals(source, in visualCtx));
         Assert.Single(drawList.Build().Commands);
 
@@ -240,7 +230,8 @@ public sealed class ClientModuleTests
     public void Duplicate_visual_names_fail_naming_both_modules()
     {
         var vEx = Assert.Throws<ModuleException>(() =>
-            new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().AddClient<DuplicateVisualModule>().Build());
+            new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().AddClient<DuplicateVisualModule>().Build()
+        );
         Assert.Contains("MiningClient", vEx.Message, StringComparison.Ordinal);
         Assert.Contains("DuplicateVisualModule", vEx.Message, StringComparison.Ordinal);
     }

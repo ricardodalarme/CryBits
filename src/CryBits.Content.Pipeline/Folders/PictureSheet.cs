@@ -1,7 +1,7 @@
-using CryBits.Content.Assets;
-using SkiaSharp;
 using System.Collections.Immutable;
 using System.Globalization;
+using CryBits.Content.Assets;
+using SkiaSharp;
 
 namespace CryBits.Content.Pipeline.Folders;
 
@@ -14,11 +14,12 @@ namespace CryBits.Content.Pipeline.Folders;
 /// <param name="Notes">What was made up for pictures that were not given.</param>
 public sealed record PictureSheet(
     string Name,
-    byte[] Png,
+    ImmutableArray<byte> Png,
     int Width,
     int Height,
     SheetCut Cut,
-    IReadOnlyList<string> Notes)
+    IReadOnlyList<string> Notes
+)
 {
     private const int MaxSide = 4096;
 
@@ -26,13 +27,26 @@ public sealed record PictureSheet(
 
     private static readonly Dictionary<string, string> Words = new(StringComparer.Ordinal)
     {
-        ["idle"] = "idle", ["stand"] = "idle", ["walk"] = "walk", ["run"] = "run", ["attack"] = "attack",
-        ["cast"] = "cast", ["hurt"] = "hurt", ["death"] = "death", ["die"] = "death", ["dead"] = "death",
+        ["idle"] = "idle",
+        ["stand"] = "idle",
+        ["walk"] = "walk",
+        ["run"] = "run",
+        ["attack"] = "attack",
+        ["cast"] = "cast",
+        ["hurt"] = "hurt",
+        ["death"] = "death",
+        ["die"] = "death",
+        ["dead"] = "death",
     };
 
     private static readonly Dictionary<string, string> Sides = new(StringComparer.Ordinal)
     {
-        ["up"] = "up", ["back"] = "up", ["right"] = "right", ["down"] = "down", ["front"] = "down", ["left"] = "left",
+        ["up"] = "up",
+        ["back"] = "up",
+        ["right"] = "right",
+        ["down"] = "down",
+        ["front"] = "down",
+        ["left"] = "left",
     };
 
     /// <summary>
@@ -52,25 +66,36 @@ public sealed record PictureSheet(
         var names = files.Select(static file => Tokens(Path.GetFileNameWithoutExtension(file))).ToArray();
         // Words every name starts with are the character's name, unless they say what the pictures show.
         var shared = 0;
-        while (files.Count > 1 && names.All(name => name.Length > shared && name[shared] == names[0][shared])
-            && !Words.ContainsKey(names[0][shared]) && !Sides.ContainsKey(names[0][shared])
-            && !int.TryParse(names[0][shared], out _))
+        while (
+            files.Count > 1
+            && names.All(name => name.Length > shared && name[shared] == names[0][shared])
+            && !Words.ContainsKey(names[0][shared])
+            && !Sides.ContainsKey(names[0][shared])
+            && !int.TryParse(names[0][shared], out _)
+        )
         {
             shared++;
         }
 
-        var pictures = files.Select((file, index) =>
-        {
-            var words = names[index][shared..];
-            var side = words.LastOrDefault(Sides.ContainsKey);
-            var animation = words.LastOrDefault(Words.ContainsKey) is { } known
-                ? Words[known]
-                : words.FirstOrDefault(static word => !Sides.ContainsKey(word) && !int.TryParse(word, out _)) ?? "walk";
-            var number = words.Reverse()
-                .Select(static word => int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : -1)
-                .FirstOrDefault(static n => n >= 0);
-            return (File: file, Animation: animation, Side: side is null ? null : Sides[side], Number: number);
-        })
+        var pictures = files
+            .Select(
+                (file, index) =>
+                {
+                    var words = names[index][shared..];
+                    var side = words.LastOrDefault(Sides.ContainsKey);
+                    var animation = words.LastOrDefault(Words.ContainsKey) is { } known
+                        ? Words[known]
+                        : words.FirstOrDefault(static word => !Sides.ContainsKey(word) && !int.TryParse(word, out _))
+                            ?? "walk";
+                    var number = words
+                        .Reverse()
+                        .Select(static word =>
+                            int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : -1
+                        )
+                        .FirstOrDefault(static n => n >= 0);
+                    return (File: file, Animation: animation, Side: side is null ? null : Sides[side], Number: number);
+                }
+            )
             .OrderBy(static picture => picture.Number)
             .ThenBy(static picture => picture.File, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -89,7 +114,8 @@ public sealed record PictureSheet(
         if (width > MaxSide || height > MaxSide)
         {
             throw new ProjectFolderException(
-                $"Together the pictures make a {width}x{height} sheet, larger than {MaxSide}x{MaxSide}. Use fewer or smaller pictures.");
+                $"Together the pictures make a {width}x{height} sheet, larger than {MaxSide}x{MaxSide}. Use fewer or smaller pictures."
+            );
         }
 
         var images = new List<SKBitmap>();
@@ -100,7 +126,9 @@ public sealed record PictureSheet(
                 images.Add(SKBitmap.Decode(picture.File) ?? throw Unreadable(picture.File));
             }
 
-            using var surface = SKSurface.Create(new SKImageInfo((int)width, (int)height, SKColorType.Rgba8888, SKAlphaType.Premul));
+            using var surface = SKSurface.Create(
+                new SKImageInfo((int)width, (int)height, SKColorType.Rgba8888, SKAlphaType.Premul)
+            );
             surface.Canvas.Clear(SKColors.Transparent);
             var frames = new AnimationFrame[images.Count];
             for (var index = 0; index < images.Count; index++)
@@ -117,23 +145,39 @@ public sealed record PictureSheet(
 
             var notes = new List<string>();
             var sides = pictures.Any(static picture => picture.Side is not null) ? Directions : ["down"];
-            var clips = pictures.Select(static picture => picture.Animation).Distinct()
-                .Select(animation => Clip(animation, sides, frames, [.. pictures.Select(static p => (p.Animation, p.Side))], notes))
+            var clips = pictures
+                .Select(static picture => picture.Animation)
+                .Distinct()
+                .Select(animation =>
+                    Clip(animation, sides, frames, [.. pictures.Select(static p => (p.Animation, p.Side))], notes)
+                )
                 .ToList();
             if (!clips.Exists(static clip => clip.Name == SpriteSheetDefinition.IdleAnimationName))
             {
                 var from = clips.Find(static clip => clip.Name == "walk") ?? clips[0];
-                clips.Insert(0, new SheetClip(
-                    SpriteSheetDefinition.IdleAnimationName,
-                    true,
-                    [.. from.Directions.Select(static steps => (IReadOnlyList<AnimationFrame>)[steps[0]])]));
+                clips.Insert(
+                    0,
+                    new SheetClip(
+                        SpriteSheetDefinition.IdleAnimationName,
+                        true,
+                        [.. from.Directions.Select(static steps => (IReadOnlyList<AnimationFrame>)[steps[0]])]
+                    )
+                );
                 notes.Add($"Standing uses the first picture of {from.Name}.");
             }
 
-            var name = shared > 0
-                ? string.Join('-', names[0][..shared])
-                : Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(files[0]))) is { Length: > 0 } folder ? folder : "character";
-            return new PictureSheet(name, data.ToArray(), (int)width, (int)height, SheetPatterns.Build(clips), notes);
+            var name =
+                shared > 0 ? string.Join('-', names[0][..shared])
+                : Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(files[0]))) is { Length: > 0 } folder ? folder
+                : "character";
+            return new PictureSheet(
+                name,
+                [.. data.ToArray()],
+                (int)width,
+                (int)height,
+                SheetPatterns.Build(clips),
+                notes
+            );
         }
         finally
         {
@@ -152,34 +196,45 @@ public sealed record PictureSheet(
         IReadOnlyList<string> sides,
         AnimationFrame[] frames,
         (string Animation, string? Side)[] pictures,
-        List<string> notes)
+        List<string> notes
+    )
     {
         List<AnimationFrame> Given(string side) =>
-        [
-            .. Enumerable.Range(0, pictures.Length)
-                .Where(index => pictures[index].Animation == animation && (pictures[index].Side ?? side) == side)
-                .Select(index => frames[index]),
-        ];
+            [
+                .. Enumerable
+                    .Range(0, pictures.Length)
+                    .Where(index => pictures[index].Animation == animation && (pictures[index].Side ?? side) == side)
+                    .Select(index => frames[index]),
+            ];
 
         var given = sides.ToDictionary(static side => side, Given);
-        var directions = sides.Select(side =>
-        {
-            if (given[side].Count > 0)
+        var directions = sides
+            .Select(side =>
             {
-                return given[side];
-            }
+                if (given[side].Count > 0)
+                {
+                    return given[side];
+                }
 
-            var other = side switch { "left" => "right", "right" => "left", _ => null };
-            if (other is not null && given.GetValueOrDefault(other) is { Count: > 0 } mirror)
-            {
-                notes.Add($"{animation} {side} is {other}, mirrored.");
-                return [.. mirror.Select(static frame => frame with { Mirrored = true })];
-            }
+                var other = side switch
+                {
+                    "left" => "right",
+                    "right" => "left",
+                    _ => null,
+                };
+                if (other is not null && given.GetValueOrDefault(other) is { Count: > 0 } mirror)
+                {
+                    notes.Add($"{animation} {side} is {other}, mirrored.");
+                    return [.. mirror.Select(static frame => frame with { Mirrored = true })];
+                }
 
-            var (from, steps) = given.OrderByDescending(static pair => pair.Key == "down").First(static pair => pair.Value.Count > 0);
-            notes.Add($"{animation} {side} has no pictures and shows {from}.");
-            return steps;
-        }).ToArray();
+                var (from, steps) = given
+                    .OrderByDescending(static pair => pair.Key == "down")
+                    .First(static pair => pair.Value.Count > 0);
+                notes.Add($"{animation} {side} has no pictures and shows {from}.");
+                return steps;
+            })
+            .ToArray();
 
         // Every direction needs the same number of steps: a shorter one holds its last picture.
         var count = directions.Max(static steps => steps.Count);
@@ -191,8 +246,12 @@ public sealed record PictureSheet(
         return new SheetClip(
             animation,
             animation is not ("attack" or "cast" or "hurt" or "death"),
-            [.. directions.Select(steps => (IReadOnlyList<AnimationFrame>)
-                [.. steps, .. Enumerable.Repeat(steps[^1], count - steps.Count)])]);
+            [
+                .. directions.Select(steps =>
+                    (IReadOnlyList<AnimationFrame>)[.. steps, .. Enumerable.Repeat(steps[^1], count - steps.Count)]
+                ),
+            ]
+        );
     }
 
     // "Hero_walkDown-02" reads as hero, walk, down, 02.
@@ -203,9 +262,13 @@ public sealed record PictureSheet(
         for (var index = 0; index <= name.Length; index++)
         {
             var end = index == name.Length || !char.IsLetterOrDigit(name[index]);
-            var turns = !end && index > start
-                && (char.IsDigit(name[index]) != char.IsDigit(name[index - 1])
-                    || (char.IsUpper(name[index]) && char.IsLower(name[index - 1])));
+            var turns =
+                !end
+                && index > start
+                && (
+                    char.IsDigit(name[index]) != char.IsDigit(name[index - 1])
+                    || (char.IsUpper(name[index]) && char.IsLower(name[index - 1]))
+                );
             if (end || turns)
             {
                 if (index > start)

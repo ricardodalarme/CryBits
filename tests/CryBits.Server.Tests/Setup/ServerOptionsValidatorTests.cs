@@ -142,7 +142,11 @@ public sealed class ServerOptionsValidatorTests
     {
         var result = _validator.Validate(
             null,
-            Valid() with { Network = new ServerNetworkOptions { ListenPort = 70_000 } });
+            Valid() with
+            {
+                Network = new ServerNetworkOptions { ListenPort = 70_000 },
+            }
+        );
 
         Assert.False(result.Succeeded);
         Assert.Contains("ListenPort", result.FailureMessage, StringComparison.Ordinal);
@@ -153,7 +157,11 @@ public sealed class ServerOptionsValidatorTests
     {
         var result = _validator.Validate(
             null,
-            Valid() with { Persistence = new ServerPersistenceOptions { SnapshotQueueCapacity = -1 } });
+            Valid() with
+            {
+                Persistence = new ServerPersistenceOptions { SnapshotQueueCapacity = -1 },
+            }
+        );
 
         Assert.False(result.Succeeded);
         Assert.Contains("SnapshotQueueCapacity", result.FailureMessage, StringComparison.Ordinal);
@@ -166,9 +174,9 @@ public sealed class ServerOptionsValidatorTests
         {
             PasswordHashing = new PasswordHashingOptions
             {
-                MemorySizeKb = CryBits.Server.Accounts.Argon2Parameters.MaxDecodedMemorySizeKb + 1,
-                Iterations = CryBits.Server.Accounts.Argon2Parameters.MaxDecodedIterations + 1,
-                Parallelism = CryBits.Server.Accounts.Argon2Parameters.MaxDecodedParallelism + 1,
+                MemorySizeKb = Argon2Parameters.MaxDecodedMemorySizeKb + 1,
+                Iterations = Argon2Parameters.MaxDecodedIterations + 1,
+                Parallelism = Argon2Parameters.MaxDecodedParallelism + 1,
             },
         };
 
@@ -198,7 +206,11 @@ public sealed class ServerOptionsValidatorTests
     {
         var result = _validator.Validate(
             null,
-            Valid() with { ZoneIds = [Guid.Parse("11111111-1111-1111-1111-111111111111").ToString(), zone] });
+            Valid() with
+            {
+                ZoneIds = [Guid.Parse("11111111-1111-1111-1111-111111111111").ToString(), zone],
+            }
+        );
 
         Assert.False(result.Succeeded);
         Assert.Contains("ZoneIds[1]", result.FailureMessage, StringComparison.Ordinal);
@@ -230,7 +242,8 @@ public sealed class ServerOptionsValidatorTests
                     Guid.Parse("11111111-1111-1111-1111-111111111111").ToString(),
                     Guid.Parse("22222222-2222-2222-2222-222222222222").ToString(),
                 ],
-            });
+            }
+        );
 
         Assert.True(result.Succeeded, result.FailureMessage);
     }
@@ -253,9 +266,10 @@ public sealed class ServerOptionsValidatorTests
         Assert.True(_validator.Validate(null, Valid() with { OpenRegistration = false }).Succeeded);
     }
 
-    private static ServerOptions Valid() => new()
-    {
-        ConnectionString = "Host=localhost;Database=crybits",
-        Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Postgres },
-    };
+    private static ServerOptions Valid() =>
+        new()
+        {
+            ConnectionString = "Host=localhost;Database=crybits",
+            Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Postgres },
+        };
 }

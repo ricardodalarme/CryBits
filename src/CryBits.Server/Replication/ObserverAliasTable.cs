@@ -40,7 +40,6 @@ public sealed class ObserverAliasTable
     private readonly Dictionary<EntityHandle, WireEntityId> _byHandle;
     private readonly Dictionary<EntityKey, WireEntityId> _byKey;
     private readonly List<WireEntityId> _live = [];
-    private int _next;
 
     /// <summary>Creates an empty alias table.</summary>
     /// <param name="capacity">The lifetime number of aliases the table may issue.</param>
@@ -50,9 +49,9 @@ public sealed class ObserverAliasTable
         ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
 
         Capacity = capacity;
-        _byAlias = new Dictionary<uint, Binding>(capacity);
-        _byHandle = new Dictionary<EntityHandle, WireEntityId>(capacity);
-        _byKey = new Dictionary<EntityKey, WireEntityId>(capacity);
+        _byAlias = [with(capacity)];
+        _byHandle = [with(capacity)];
+        _byKey = [with(capacity)];
     }
 
     /// <summary>The lifetime number of aliases this table may issue.</summary>
@@ -62,14 +61,14 @@ public sealed class ObserverAliasTable
     public int Count => _byAlias.Count;
 
     /// <summary>The number of aliases issued so far, live or retired.</summary>
-    public int Issued => _next;
+    public int Issued { get; private set; }
 
     /// <summary>The number of aliases that can still be issued.</summary>
     /// <remarks>
     /// A released alias is retired, never returned to this count: capacity is spent for the lifetime
     /// of the table.
     /// </remarks>
-    public int Remaining => Capacity - _next;
+    public int Remaining => Capacity - Issued;
 
     /// <summary>The live aliases, ascending by numeric value.</summary>
     public IReadOnlyCollection<WireEntityId> LiveAliases => _live;
@@ -101,8 +100,7 @@ public sealed class ObserverAliasTable
         {
             if (_byAlias[existing.Value].Key != key)
             {
-                throw new AliasCollisionException(
-                    $"The handle {handle} is already bound to a different entity key.");
+                throw new AliasCollisionException($"The handle {handle} is already bound to a different entity key.");
             }
 
             alias = existing;
@@ -112,17 +110,18 @@ public sealed class ObserverAliasTable
         if (_byKey.TryGetValue(key, out var bound))
         {
             throw new AliasCollisionException(
-                $"The entity key is already bound to the live alias {bound}; a key is never rebound.");
+                $"The entity key is already bound to the live alias {bound}; a key is never rebound."
+            );
         }
 
-        if (_next >= Capacity)
+        if (Issued >= Capacity)
         {
             alias = WireEntityId.None;
             return false;
         }
 
         // Aliases start at 1: commands send 0 for "no target".
-        var value = (uint)++_next;
+        var value = (uint)++Issued;
         alias = new WireEntityId(value);
         _byAlias.Add(value, new Binding(handle, key));
         _byHandle.Add(handle, alias);
@@ -141,16 +140,13 @@ public sealed class ObserverAliasTable
     /// </exception>
     /// <exception cref="AliasCollisionException">The handle or the key is already bound.</exception>
     public WireEntityId Assign(EntityHandle handle, EntityKey key) =>
-        TryAssign(handle, key, out var alias)
-            ? alias
-            : throw new AliasCapacityExceededException(Capacity);
+        TryAssign(handle, key, out var alias) ? alias : throw new AliasCapacityExceededException(Capacity);
 
     /// <summary>Gets the alias bound to a handle.</summary>
     /// <param name="handle">The entity handle.</param>
     /// <param name="alias">The bound alias when the handle is bound.</param>
     /// <returns><see langword="true"/> when the handle is bound.</returns>
-    public bool TryGetAlias(EntityHandle handle, out WireEntityId alias) =>
-        _byHandle.TryGetValue(handle, out alias);
+    public bool TryGetAlias(EntityHandle handle, out WireEntityId alias) => _byHandle.TryGetValue(handle, out alias);
 
     /// <summary>Gets the handle bound to an alias.</summary>
     /// <param name="alias">The session-scoped alias.</param>
@@ -192,9 +188,7 @@ public sealed class ObserverAliasTable
     /// <returns>The bound handle.</returns>
     /// <exception cref="UnknownAliasException">The alias is not bound to a live entity.</exception>
     public EntityHandle Resolve(WireEntityId alias) =>
-        _byAlias.TryGetValue(alias.Value, out var binding)
-            ? binding.Handle
-            : throw new UnknownAliasException(alias);
+        _byAlias.TryGetValue(alias.Value, out var binding) ? binding.Handle : throw new UnknownAliasException(alias);
 
     /// <summary>Releases the alias bound to a handle and retires the alias for the session.</summary>
     /// <param name="handle">The entity handle.</param>

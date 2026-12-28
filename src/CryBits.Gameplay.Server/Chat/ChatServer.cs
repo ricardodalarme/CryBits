@@ -11,8 +11,7 @@ public sealed class ChatServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server
-            .SendEvent<ChatMessageEvent, ChatLine>(ShowChat);
+        server.SendEvent<ChatMessageEvent, ChatLine>(ShowChat);
     }
 
     // A line for one player never turns into a broadcast. A party or trade line is one fact for each member.
@@ -27,7 +26,8 @@ public sealed class ChatServer : IServerModule
             fact.Command.ToString(),
             fact.From,
             fact.FromName.ToString(),
-            fact.ToName.ToString());
+            fact.ToName.ToString()
+        );
         var own = !fact.Sender.IsNone && fact.Sender == viewer.Player;
         return fact.Channel switch
         {

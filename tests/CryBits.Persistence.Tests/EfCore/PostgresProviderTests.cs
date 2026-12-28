@@ -1,11 +1,12 @@
 using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
+#pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
+
+using CryBits.Persistence.Tests.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-
-#pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
 
 namespace CryBits.Persistence.Tests.EfCore;
 
@@ -50,14 +51,12 @@ public sealed class PostgresProviderTests
         await using var database = await PostgresTestDatabase.CreateAsync();
         await using (var context = database.CreateContext())
         {
-            await context.Database.ExecuteSqlRawAsync(
-                "DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+            await context.Database.ExecuteSqlRawAsync("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
         }
 
         await using (var context = database.CreateContext())
         {
-            await context.GetService<IMigrator>()
-                .MigrateAsync("20261223000113_AddAccountEmailAndResetToken");
+            await context.GetService<IMigrator>().MigrateAsync("20261223000113_AddAccountEmailAndResetToken");
         }
 
         var account = TestData.Account();
@@ -74,9 +73,10 @@ public sealed class PostgresProviderTests
 
         await using (var context = database.CreateContext())
         {
-            var tables = await context.Database
-                .SqlQueryRaw<string>(
-                    "SELECT table_name AS \"Value\" FROM information_schema.tables WHERE table_schema = 'public'")
+            var tables = await context
+                .Database.SqlQueryRaw<string>(
+                    "SELECT table_name AS \"Value\" FROM information_schema.tables WHERE table_schema = 'public'"
+                )
                 .ToListAsync();
             Assert.Contains("bans", tables);
             Assert.Contains("admin_audit", tables);
@@ -94,7 +94,8 @@ public sealed class PostgresProviderTests
                 account.Id.ToString("D"),
                 "migrated",
                 "host",
-                TestData.Created);
+                TestData.Created
+            );
             Assert.True((await store.Bans.CreateAsync(ban)).IsSuccess);
             var audit = new AdminAuditRecord(
                 Guid.NewGuid(),
@@ -105,7 +106,8 @@ public sealed class PostgresProviderTests
                 "ban",
                 "alice",
                 "succeeded",
-                string.Empty);
+                string.Empty
+            );
             Assert.True((await store.AdminAudit.RecordAsync(audit)).IsSuccess);
         }
     }
@@ -116,8 +118,8 @@ public sealed class PostgresProviderTests
         await using var database = await PostgresTestDatabase.CreateAsync();
         await using var context = database.CreateContext();
 
-        var columns = await context.Database
-            .SqlQueryRaw<string>(
+        var columns = await context
+            .Database.SqlQueryRaw<string>(
                 """
                 SELECT column_name || ':' || data_type || ':' || is_nullable || ':' ||
                        coalesce(character_maximum_length::text, '') AS "Value"
@@ -125,12 +127,14 @@ public sealed class PostgresProviderTests
                 WHERE table_name = 'accounts'
                   AND column_name IN ('RecoveryCodeHash', 'RecoveryCodeScheme')
                 ORDER BY column_name
-                """)
+                """
+            )
             .ToListAsync();
 
         Assert.Equal(
             ["RecoveryCodeHash:character varying:YES:256", "RecoveryCodeScheme:character varying:YES:64"],
-            columns);
+            columns
+        );
     }
 
     [Fact]
@@ -139,8 +143,8 @@ public sealed class PostgresProviderTests
         await using var database = await PostgresTestDatabase.CreateAsync();
         await using var context = database.CreateContext();
 
-        var columns = await context.Database
-            .SqlQueryRaw<string>(
+        var columns = await context
+            .Database.SqlQueryRaw<string>(
                 """
                 SELECT column_name || ':' || data_type || ':' || is_nullable || ':' ||
                        coalesce(character_maximum_length::text, '') AS "Value"
@@ -152,7 +156,8 @@ public sealed class PostgresProviderTests
                       'PasswordResetTokenHash',
                       'PasswordResetTokenScheme')
                 ORDER BY column_name
-                """)
+                """
+            )
             .ToListAsync();
 
         Assert.Equal(
@@ -161,9 +166,9 @@ public sealed class PostgresProviderTests
                 "PasswordResetTokenHash:character varying:YES:256",
                 "PasswordResetTokenScheme:character varying:YES:64",
             ],
-            columns);
+            columns
+        );
     }
-
 
     [Fact]
     public async Task Bans_and_admin_audit_round_trip_across_store_scopes()
@@ -175,7 +180,8 @@ public sealed class PostgresProviderTests
             TestData.AccountId.ToString("D"),
             "postgres reason",
             "host",
-            TestData.Created);
+            TestData.Created
+        );
         var audit = new AdminAuditRecord(
             Guid.Parse("eeeeeeee-0000-4000-8000-000000000001"),
             TestData.Updated,
@@ -185,7 +191,8 @@ public sealed class PostgresProviderTests
             "kick",
             "alice",
             "denied",
-            "admin.unauthorized");
+            "admin.unauthorized"
+        );
 
         await using (var store = database.CreateStore())
         {
@@ -194,21 +201,22 @@ public sealed class PostgresProviderTests
             Assert.True((await store.AdminAudit.RecordAsync(audit)).IsSuccess);
         }
 
-        await using (var restarted = database.CreateStore())
-        {
-            var loaded = await restarted.Bans.GetAsync(BanKind.Account, TestData.AccountId.ToString("D"));
-            Assert.True(loaded.IsSuccess, loaded.IsFailure ? loaded.Error.Message : null);
-            Assert.Equal(ban.Reason, loaded.Value.Reason);
+        await using var restarted = database.CreateStore();
+        var loaded = await restarted.Bans.GetAsync(BanKind.Account, TestData.AccountId.ToString("D"));
+        Assert.True(loaded.IsSuccess, loaded.IsFailure ? loaded.Error.Message : null);
+        Assert.Equal(ban.Reason, loaded.Value.Reason);
 
-            var listed = await restarted.AdminAudit.ListRecentAsync(5);
-            Assert.True(listed.IsSuccess, listed.IsFailure ? listed.Error.Message : null);
-            var entry = Assert.Single(listed.Value);
-            Assert.Equal(audit.Id, entry.Id);
-            Assert.Equal("admin.unauthorized", entry.ErrorCode);
+        var listed = await restarted.AdminAudit.ListRecentAsync(5);
+        Assert.True(listed.IsSuccess, listed.IsFailure ? listed.Error.Message : null);
+        var entry = Assert.Single(listed.Value);
+        Assert.Equal(audit.Id, entry.Id);
+        Assert.Equal("admin.unauthorized", entry.ErrorCode);
 
-            Assert.True((await restarted.Bans.DeleteAsync(BanKind.Account, TestData.AccountId.ToString("D"))).IsSuccess);
-            Assert.Equal(PersistenceErrors.NotFound, (await restarted.Bans.GetAsync(BanKind.Account, TestData.AccountId.ToString("D"))).Error.Code);
-        }
+        Assert.True((await restarted.Bans.DeleteAsync(BanKind.Account, TestData.AccountId.ToString("D"))).IsSuccess);
+        Assert.Equal(
+            PersistenceErrors.NotFound,
+            (await restarted.Bans.GetAsync(BanKind.Account, TestData.AccountId.ToString("D"))).Error.Code
+        );
     }
 
     [Fact]
@@ -223,13 +231,23 @@ public sealed class PostgresProviderTests
         Assert.Equal(PersistenceErrors.Duplicate, duplicate.Error.Code);
 
         var winner = await store.Accounts.UpdateAsync(
-            TestData.Account() with { PasswordHash = "hash:winner", UpdatedAt = TestData.Updated },
-            expectedVersion: 0);
+            TestData.Account() with
+            {
+                PasswordHash = "hash:winner",
+                UpdatedAt = TestData.Updated,
+            },
+            expectedVersion: 0
+        );
         Assert.True(winner.IsSuccess);
 
         var loser = await store.Accounts.UpdateAsync(
-            TestData.Account() with { PasswordHash = "hash:loser", UpdatedAt = TestData.Updated },
-            expectedVersion: 0);
+            TestData.Account() with
+            {
+                PasswordHash = "hash:loser",
+                UpdatedAt = TestData.Updated,
+            },
+            expectedVersion: 0
+        );
         Assert.Equal(PersistenceErrors.Conflict, loser.Error.Code);
 
         var stored = await store.Accounts.GetAsync(TestData.AccountId);
@@ -266,13 +284,14 @@ public sealed class PostgresProviderTests
         await database.SeedAsync(character);
 
         await using var context = database.CreateContext();
-        var columnType = await context.Database
-            .SqlQueryRaw<string>(
+        var columnType = await context
+            .Database.SqlQueryRaw<string>(
                 """
                 SELECT data_type AS "Value"
                 FROM information_schema.columns
                 WHERE table_name = 'characters' AND column_name = 'SectionsJson'
-                """)
+                """
+            )
             .SingleAsync();
         Assert.Equal("jsonb", columnType);
 
@@ -296,20 +315,30 @@ public sealed class PostgresProviderTests
 
         var winner = await first.Characters.UpdateAsync(
             firstView.Value.WithState(
-                firstView.Value.State with { Level = 6 },
+                firstView.Value.State with
+                {
+                    Level = 6,
+                },
                 firstView.Value.ContentRevision,
                 TestData.Updated,
-                null),
-            firstView.Value.Version);
+                null
+            ),
+            firstView.Value.Version
+        );
         Assert.True(winner.IsSuccess);
 
         var loser = await second.Characters.UpdateAsync(
             secondView.Value.WithState(
-                secondView.Value.State with { Level = 7 },
+                secondView.Value.State with
+                {
+                    Level = 7,
+                },
                 secondView.Value.ContentRevision,
                 TestData.Updated,
-                null),
-            secondView.Value.Version);
+                null
+            ),
+            secondView.Value.Version
+        );
         Assert.Equal(PersistenceErrors.Conflict, loser.Error.Code);
 
         var reloaded = await first.Characters.GetAsync(character.Id);
@@ -333,11 +362,9 @@ public sealed class PostgresProviderTests
         // timestamptz keeps microseconds, and the clock on Linux and Windows is finer than that.
         var now = DateTimeOffset.UtcNow.AddMinutes(1);
         var retryAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
-        Assert.True((await store.Outbox.MarkFailedAsync(
-            message.Id,
-            TestData.Updated,
-            "transport down",
-            retryAt)).IsSuccess);
+        Assert.True(
+            (await store.Outbox.MarkFailedAsync(message.Id, TestData.Updated, "transport down", retryAt)).IsSuccess
+        );
 
         await using var context = database.CreateContext();
         var row = await context.OutboxMessages.FindAsync(message.Id);
@@ -363,18 +390,19 @@ public sealed class PostgresProviderTests
     {
         await using var database = await PostgresTestDatabase.CreateAsync();
         await database.SeedAsync(ProviderTestData.Revision(ProviderTestData.RevisionA));
-        await database.SeedAsync(ProviderTestData.Revision(
-            ProviderTestData.RevisionB,
-            createdAt: TestData.Created.AddHours(1)));
+        await database.SeedAsync(
+            ProviderTestData.Revision(ProviderTestData.RevisionB, createdAt: TestData.Created.AddHours(1))
+        );
 
         await using var store = database.CreateStore();
-        Assert.True((await store.ContentRevisions.ActivateAsync(
-            ProviderTestData.RevisionA.Value,
-            TestData.Updated)).IsSuccess);
+        Assert.True(
+            (await store.ContentRevisions.ActivateAsync(ProviderTestData.RevisionA.Value, TestData.Updated)).IsSuccess
+        );
 
         var second = await store.ContentRevisions.ActivateAsync(
             ProviderTestData.RevisionB.Value,
-            TestData.Updated.AddMinutes(1));
+            TestData.Updated.AddMinutes(1)
+        );
         Assert.True(second.IsSuccess, second.IsFailure ? second.Error.Message : null);
 
         var live = await store.ContentRevisions.ListAsync(ContentRevisionStatus.Live);
@@ -384,7 +412,8 @@ public sealed class PostgresProviderTests
         var verify = await EfPersistenceSchema.VerifyLiveRevisionAsync(
             database.CreateContext(),
             ProviderTestData.RevisionB,
-            ProviderTestData.SchemaHash);
+            ProviderTestData.SchemaHash
+        );
         Assert.True(verify.IsSuccess, verify.IsFailure ? verify.Error.Message : null);
     }
 
@@ -401,8 +430,13 @@ public sealed class PostgresProviderTests
         Assert.True((await store.Accounts.GetAsync(TestData.AccountId)).IsSuccess);
 
         var rolledBack = await store.UnitOfWork.BeginTransactionAsync();
-        Assert.True((await store.Accounts.CreateAsync(
-            TestData.Account(id: TestData.OtherAccountId, usernameNormalized: "bob", usernameDisplay: "Bob"))).IsSuccess);
+        Assert.True(
+            (
+                await store.Accounts.CreateAsync(
+                    TestData.Account(id: TestData.OtherAccountId, usernameNormalized: "bob", usernameDisplay: "Bob")
+                )
+            ).IsSuccess
+        );
         Assert.True((await rolledBack.Value.RollbackAsync()).IsSuccess);
         await rolledBack.Value.DisposeAsync();
 
@@ -422,11 +456,16 @@ public sealed class PostgresProviderTests
             var loaded = await first.Characters.GetAsync(character.Id);
             var saved = await first.Characters.UpdateAsync(
                 loaded.Value.WithState(
-                    loaded.Value.State with { Level = 15 },
+                    loaded.Value.State with
+                    {
+                        Level = 15,
+                    },
                     loaded.Value.ContentRevision,
                     TestData.Updated,
-                    TestData.Updated),
-                loaded.Value.Version);
+                    TestData.Updated
+                ),
+                loaded.Value.Version
+            );
             Assert.True(saved.IsSuccess);
         }
 
@@ -449,7 +488,9 @@ public sealed class PostgresProviderTests
                 id: TestData.OtherCharacterId,
                 accountId: account.Id,
                 nameNormalized: "aria",
-                nameDisplay: "Aria"));
+                nameDisplay: "Aria"
+            )
+        );
 
         Assert.Equal(PersistenceErrors.Duplicate, duplicate.Error.Code);
     }

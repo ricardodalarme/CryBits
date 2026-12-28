@@ -1,9 +1,9 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Components;
 using CryBits.Gameplay.Shared.Inventory;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace CryBits.Gameplay.Shared.Equipment;
 
@@ -23,7 +23,10 @@ public readonly struct EquipmentState : IEquatable<EquipmentState>
 
     private readonly EquipmentBuffer _slots;
 
-    private EquipmentState(EquipmentBuffer slots) => _slots = slots;
+    private EquipmentState(EquipmentBuffer slots)
+    {
+        _slots = slots;
+    }
 
     /// <summary>Gets the empty equipment, in which every slot is empty.</summary>
     public static EquipmentState Empty => default;
@@ -127,7 +130,8 @@ public readonly struct EquipmentState : IEquatable<EquipmentState>
         {
             throw new ArgumentException(
                 $"The destination must hold at least {Capacity} slots, but it holds {destination.Length}.",
-                nameof(destination));
+                nameof(destination)
+            );
         }
 
         Slots.CopyTo(destination);
@@ -167,7 +171,8 @@ public readonly struct EquipmentState : IEquatable<EquipmentState>
             throw new ArgumentOutOfRangeException(
                 nameof(slot),
                 slot,
-                $"An equipment slot must be one of the {EquipmentSlotCatalog.BuiltInCapacity} built-in slots.");
+                $"An equipment slot must be one of the {EquipmentSlotCatalog.BuiltInCapacity} built-in slots."
+            );
         }
     }
 
@@ -178,10 +183,12 @@ public readonly struct EquipmentState : IEquatable<EquipmentState>
             throw new ArgumentOutOfRangeException(
                 nameof(index),
                 index,
-                $"An equipment slot index must be smaller than {Capacity}.");
+                $"An equipment slot index must be smaller than {Capacity}."
+            );
         }
     }
 }
+
 /// <summary>The inline six-slot storage behind <see cref="EquipmentState"/>.</summary>
 [InlineArray(EquipmentState.Capacity)]
 internal struct EquipmentBuffer

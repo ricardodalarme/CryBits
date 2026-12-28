@@ -1,10 +1,10 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Components;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using System.Text.Json.Nodes;
 
 namespace CryBits.Gameplay.Shared.Statuses;
 
@@ -33,7 +33,8 @@ public readonly struct StatusInstance : IEquatable<StatusInstance>
         long expiresAtTick,
         long nextPulseTick,
         int shieldRemaining,
-        byte stacks)
+        byte stacks
+    )
     {
         StatusId = statusId;
         Caster = caster;
@@ -117,7 +118,10 @@ public readonly struct ActiveStatuses : IEquatable<ActiveStatuses>, ISavedForm<A
 
     private readonly StatusInstanceBuffer _slots;
 
-    private ActiveStatuses(StatusInstanceBuffer slots) => _slots = slots;
+    private ActiveStatuses(StatusInstanceBuffer slots)
+    {
+        _slots = slots;
+    }
 
     /// <summary>Gets an empty status container.</summary>
     public static ActiveStatuses Empty => default;
@@ -249,7 +253,11 @@ public readonly struct ActiveStatuses : IEquatable<ActiveStatuses>, ISavedForm<A
     {
         if ((uint)index >= Capacity)
         {
-            throw new ArgumentOutOfRangeException(nameof(index), index, $"Status slot index must be in 0..{Capacity - 1}.");
+            throw new ArgumentOutOfRangeException(
+                nameof(index),
+                index,
+                $"Status slot index must be in 0..{Capacity - 1}."
+            );
         }
     }
 
@@ -282,22 +290,28 @@ public readonly struct ActiveStatuses : IEquatable<ActiveStatuses>, ISavedForm<A
         var saved = new JsonArray();
         foreach (var slot in value.Slots)
         {
-            if (slot.IsEmpty
+            if (
+                slot.IsEmpty
                 || !scope.Content.Definitions.Statuses.TryGet(slot.StatusId, out var definition)
-                || (definition.EndTriggers & StatusEndTrigger.Logout) != 0)
+                || (definition.EndTriggers & StatusEndTrigger.Logout) != 0
+            )
             {
                 continue;
             }
 
-            saved.Add((JsonNode)new JsonObject
-            {
-                ["key"] = definition.Key,
-                ["caster"] = slot.Caster.Value,
-                ["remaining"] = slot.ExpiresAtTick > 0 ? Math.Max(1L, slot.ExpiresAtTick - scope.Now.Value) : 0L,
-                ["shield"] = slot.ShieldRemaining,
-                ["stacks"] = slot.Stacks,
-                ["countsOffline"] = definition.CountsOffline,
-            });
+            saved.Add(
+                (JsonNode)
+                    new JsonObject
+                    {
+                        ["key"] = definition.Key,
+                        ["caster"] = slot.Caster.Value,
+                        ["remaining"] =
+                            slot.ExpiresAtTick > 0 ? Math.Max(1L, slot.ExpiresAtTick - scope.Now.Value) : 0L,
+                        ["shield"] = slot.ShieldRemaining,
+                        ["stacks"] = slot.Stacks,
+                        ["countsOffline"] = definition.CountsOffline,
+                    }
+            );
         }
 
         return new JsonObject { ["statuses"] = saved }.ToJsonString();
@@ -356,13 +370,17 @@ public readonly struct ActiveStatuses : IEquatable<ActiveStatuses>, ISavedForm<A
                 expiresAt = After(now, left);
             }
 
-            result = result.WithSlot(slot++, new StatusInstance(
-                definition.Id,
-                new EntityKey(Guid.Parse(SavedJson.Text(saved, "caster"))),
-                expiresAt,
-                definition.PeriodicIntervalTicks > 0 ? After(now, definition.PeriodicIntervalTicks) : 0L,
-                SavedJson.Number<int>(saved, "shield"),
-                (byte)Math.Min(stacks, (byte)StatusDefinition.MaxAllowedStacks)));
+            result = result.WithSlot(
+                slot++,
+                new StatusInstance(
+                    definition.Id,
+                    new EntityKey(Guid.Parse(SavedJson.Text(saved, "caster"))),
+                    expiresAt,
+                    definition.PeriodicIntervalTicks > 0 ? After(now, definition.PeriodicIntervalTicks) : 0L,
+                    SavedJson.Number<int>(saved, "shield"),
+                    Math.Min(stacks, (byte)StatusDefinition.MaxAllowedStacks)
+                )
+            );
         }
 
         return result;

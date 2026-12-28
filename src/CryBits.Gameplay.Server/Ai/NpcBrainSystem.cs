@@ -1,29 +1,29 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Summons;
-using CryBits.Gameplay.Server.Spells;
-using CryBits.Gameplay.Shared.Spells;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Spells;
+using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Summons;
 using CryBits.Gameplay.Server.Vitals;
-using CryBits.Gameplay.Server.Combat;
-using CryBits.Gameplay.Server.Statuses;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Spells;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Summons;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Ai;
 
@@ -58,7 +58,8 @@ namespace CryBits.Gameplay.Server.Ai;
     Writes = [typeof(NpcState), typeof(PathFollow), typeof(NpcMind), typeof(VitalPools)],
     RunsAfter = ["rpg.aggro"],
     RunsBefore = ["rpg.movement"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class NpcBrainSystem : ISystem
 {
     /// <summary>The farthest tile offset a wander goal is chosen at.</summary>
@@ -92,7 +93,6 @@ public sealed class NpcBrainSystem : ISystem
     private MapCatalogCollision? _sight;
     private ContentSnapshot? _collisionContent;
     private readonly IPartyQuery? _parties;
-    private int _searches;
     private long _tick;
 
     /// <summary>Initializes the brain system.</summary>
@@ -108,12 +108,13 @@ public sealed class NpcBrainSystem : ISystem
         if (Heading.Count > System.Numerics.BitOperations.Log2(ulong.MaxValue) + 1)
         {
             throw new InvalidOperationException(
-                "The chase slot mask stores one bit per heading and requires Heading.Count <= 64.");
+                "The chase slot mask stores one bit per heading and requires Heading.Count <= 64."
+            );
         }
     }
 
     /// <summary>Gets the number of path searches the last tick ran.</summary>
-    public int LastSearchCount => _searches;
+    public int LastSearchCount { get; private set; }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -128,27 +129,31 @@ public sealed class NpcBrainSystem : ISystem
             _sight = new MapCatalogCollision(context.Content.Maps);
         }
 
-        _searches = 0;
+        LastSearchCount = 0;
         _tick = context.Tick.Tick.Value;
         _slotMasks.Clear();
 
         foreach (var handle in world.Query<NpcState, Position>())
         {
-            if (!world.Has<MovementState>(handle)
+            if (
+                !world.Has<MovementState>(handle)
                 || !world.Has<PathFollow>(handle)
-                || (world.Has<VitalPools>(handle) && world.Read<VitalPools>(handle).IsDead))
+                || (world.Has<VitalPools>(handle) && world.Read<VitalPools>(handle).IsDead)
+            )
             {
                 continue;
             }
 
             var npc = world.Read<NpcState>(handle);
-            if (npc.RespawnTick != 0
-                || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
+            if (npc.RespawnTick != 0 || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
             {
                 continue;
             }
 
-            var casting = world.Components.TryGet<Casting>(out _) && world.Has<Casting>(handle) && world.Read<Casting>(handle).IsCasting;
+            var casting =
+                world.Components.TryGet<Casting>(out _)
+                && world.Has<Casting>(handle)
+                && world.Read<Casting>(handle).IsCasting;
             var position = world.Read<Position>(handle);
             if (world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(handle))
             {
@@ -161,13 +166,20 @@ public sealed class NpcBrainSystem : ISystem
             if (mind.Returning)
             {
                 Aim(world, handle, npc, EntityHandle.None);
-                GoHome(context, world, handle, position, definition, (context.Tick.Tick.Value + handle.Index) % ReplanInterval == 0);
+                GoHome(
+                    context,
+                    world,
+                    handle,
+                    position,
+                    definition,
+                    (context.Tick.Tick.Value + handle.Index) % ReplanInterval == 0
+                );
                 continue;
             }
 
             var focus = ResolveFocus(world, handle);
             var rules = BehaviorRules.Of(definition);
-            var chosen = Choose(context, world, handle, definition, rules, mind, focus, position, ref random);
+            var chosen = Choose(context, world, handle, rules, mind, focus, position, ref random);
             Remember(world, handle, chosen);
 
             var does = chosen.Rule < 0 ? (BehaviorDo?)null : rules[chosen.Rule].Do;
@@ -225,7 +237,8 @@ public sealed class NpcBrainSystem : ISystem
                     {
                         var goal = new TilePosition(
                             position.Tile.X + random.NextInt32((2 * WanderRadiusTiles) + 1) - WanderRadiusTiles,
-                            position.Tile.Y + random.NextInt32((2 * WanderRadiusTiles) + 1) - WanderRadiusTiles);
+                            position.Tile.Y + random.NextInt32((2 * WanderRadiusTiles) + 1) - WanderRadiusTiles
+                        );
                         Steer(world, handle, position, goal.ToWorldCenter(), definition, due: true);
                     }
 
@@ -253,11 +266,14 @@ public sealed class NpcBrainSystem : ISystem
         EntityHandle handle,
         in NpcState npc,
         NpcDefinition template,
-        in Position position)
+        in Position position
+    )
     {
         var state = world.Read<SummonState>(handle);
-        if (!SummonRules.IsActive(world, handle, state, context.Tick.Tick.Value)
-            || !context.Content.Definitions.Summons.TryGet(state.Definition, out var definition))
+        if (
+            !SummonRules.IsActive(world, handle, state, context.Tick.Tick.Value)
+            || !context.Content.Definitions.Summons.TryGet(state.Definition, out var definition)
+        )
         {
             Aim(world, handle, npc, EntityHandle.None);
             ClearPath(world, handle);
@@ -303,7 +319,8 @@ public sealed class NpcBrainSystem : ISystem
         in SummonState state,
         SummonDefinition definition,
         NpcDefinition template,
-        in Position position)
+        in Position position
+    )
     {
         var owner = state.Owner;
         if (definition.AttacksOwnerTarget)
@@ -331,10 +348,12 @@ public sealed class NpcBrainSystem : ISystem
             var most = 0;
             foreach (var entry in world.Read<NpcMind>(handle).Threat)
             {
-                if (entry.Foe.IsNone
+                if (
+                    entry.Foe.IsNone
                     || !SummonCanAttack(context, world, handle, owner, entry.Foe, position)
                     || (entry.Amount < most)
-                    || (entry.Amount == most && !found.IsNone && entry.Foe.Index >= found.Index))
+                    || (entry.Amount == most && !found.IsNone && entry.Foe.Index >= found.Index)
+                )
                 {
                     continue;
                 }
@@ -358,23 +377,33 @@ public sealed class NpcBrainSystem : ISystem
         var bestDistance = long.MaxValue;
         foreach (var other in world.Query<NpcState, Position>())
         {
-            if (other == handle
+            if (
+                other == handle
                 || world.Read<NpcState>(other).RespawnTick != 0
-                || !Factions.Hostile(context.Content, world, handle, other))
+                || !Factions.Hostile(context.Content, world, handle, other)
+            )
             {
                 continue;
             }
 
             var at = world.Read<Position>(other);
-            if (at.Map != position.Map
+            if (
+                at.Map != position.Map
                 || !Floors.Meet(context.Content.Maps, position, at)
-                || !SummonCanAttack(context, world, handle, owner, other, position))
+                || !SummonCanAttack(context, world, handle, owner, other, position)
+            )
             {
                 continue;
             }
 
-            var distance = Math.Max(Math.Abs((long)position.Tile.X - at.Tile.X), Math.Abs((long)position.Tile.Y - at.Tile.Y));
-            if (distance <= reach && (distance < bestDistance || (distance == bestDistance && other.Index < best.Index)))
+            var distance = Math.Max(
+                Math.Abs((long)position.Tile.X - at.Tile.X),
+                Math.Abs((long)position.Tile.Y - at.Tile.Y)
+            );
+            if (
+                distance <= reach
+                && (distance < bestDistance || (distance == bestDistance && other.Index < best.Index))
+            )
             {
                 (best, bestDistance) = (other, distance);
             }
@@ -389,15 +418,18 @@ public sealed class NpcBrainSystem : ISystem
         EntityHandle handle,
         EntityHandle owner,
         EntityHandle target,
-        in Position position)
+        in Position position
+    )
     {
-        if (target.IsNone
+        if (
+            target.IsNone
             || target == handle
             || target == owner
             || !world.Entities.IsAlive(target)
             || !world.Has<Position>(target)
             || !world.Has<VitalPools>(target)
-            || world.Read<VitalPools>(target).IsDead)
+            || world.Read<VitalPools>(target).IsDead
+        )
         {
             return false;
         }
@@ -420,17 +452,18 @@ public sealed class NpcBrainSystem : ISystem
         in SystemContext context,
         World world,
         EntityHandle handle,
-        NpcDefinition definition,
         ImmutableArray<BehaviorRule> rules,
         in NpcMind mind,
         EntityHandle focus,
         in Position position,
-        ref DeterministicRandom random)
+        ref DeterministicRandom random
+    )
     {
         var tick = context.Tick.Tick.Value;
-        var far = !focus.IsNone && world.Has<Position>(focus) && world.Read<Position>(focus).Map == position.Map
-            ? TileDistance(position.Tile, world.Read<Position>(focus).Tile)
-            : -1;
+        var far =
+            !focus.IsNone && world.Has<Position>(focus) && world.Read<Position>(focus).Map == position.Map
+                ? TileDistance(position.Tile, world.Read<Position>(focus).Tile)
+                : -1;
 
         for (var index = 0; index < rules.Length && index < BehaviorRule.MaxRules; index++)
         {
@@ -449,9 +482,12 @@ public sealed class NpcBrainSystem : ISystem
                 BehaviorWhen.HealthBelow => IsBelow(world, handle, rule.Value),
                 BehaviorWhen.TargetWithin => far >= 0 && far <= rule.Value,
                 BehaviorWhen.TargetBeyond => far > rule.Value,
-                BehaviorWhen.AllyHurt => !(ally = HurtAlly(context.Content, world, handle, position, rule.Value)).IsNone,
+                BehaviorWhen.AllyHurt => !(
+                    ally = HurtAlly(context.Content, world, handle, position, rule.Value)
+                ).IsNone,
                 // Rolled once a second, so the value reads as a chance per second.
-                BehaviorWhen.Chance => (tick + handle.Index) % context.Tick.Rate.Hertz == 0 && random.NextInt32(100) < rule.Value,
+                BehaviorWhen.Chance => (tick + handle.Index) % context.Tick.Rate.Hertz == 0
+                    && random.NextInt32(100) < rule.Value,
                 BehaviorWhen.ByDay => context.Content.Rules.Clock.Runs && !IsNight(context),
                 BehaviorWhen.ByNight => context.Content.Rules.Clock.Runs && IsNight(context),
                 _ => false,
@@ -475,8 +511,11 @@ public sealed class NpcBrainSystem : ISystem
                     continue;
 
                 case BehaviorDo.Summon:
-                    if (!focus.IsNone && rule.Npc is { } helper
-                        && CryBits.Gameplay.Server.Spawning.NpcKit.Helpers(world, helper, position.Map) < rule.Amount)
+                    if (
+                        !focus.IsNone
+                        && rule.Npc is { } helper
+                        && Spawning.NpcKit.Helpers(world, helper, position.Map) < rule.Amount
+                    )
                     {
                         // The spawn system sees the wait that started this tick and brings the helpers.
                         Rest(context, world, handle, rule, index);
@@ -485,7 +524,7 @@ public sealed class NpcBrainSystem : ISystem
                     continue;
 
                 case BehaviorDo.Say:
-                    NpcSpeech.Say(context, world, handle, rule.Text);
+                    NpcSpeech.Say(context, handle, rule.Text);
                     Rest(context, world, handle, rule, index);
                     continue;
 
@@ -502,18 +541,25 @@ public sealed class NpcBrainSystem : ISystem
                         continue;
                     }
 
-                    if (spell.Target == SpellTarget.Self || (rule.Do == BehaviorDo.CastSpell && spell.Target == SpellTarget.Ally))
+                    if (
+                        spell.Target == SpellTarget.Self
+                        || (rule.Do == BehaviorDo.CastSpell && spell.Target == SpellTarget.Ally)
+                    )
                     {
                         target = handle;
                     }
 
-                    if (target.IsNone || !IsReady(world, handle, spell, tick)
-                        || StatusRules.HasRestriction(context.Content, world, handle, StatusRestriction.CannotCast))
+                    if (
+                        target.IsNone
+                        || !IsReady(world, handle, spell, tick)
+                        || StatusRules.HasRestriction(context.Content, world, handle, StatusRestriction.CannotCast)
+                    )
                     {
                         continue;
                     }
 
-                    var reaches = target == handle
+                    var reaches =
+                        target == handle
                         || SpellSystem.CanReach(_sight!, position, world.Read<Position>(target), spell);
                     if (reaches)
                     {
@@ -579,17 +625,25 @@ public sealed class NpcBrainSystem : ISystem
     }
 
     /// <summary>The most hurt NPC near, itself included, whose health is below the percent.</summary>
-    private static EntityHandle HurtAlly(ContentSnapshot content, World world, EntityHandle handle, in Position position, int percent)
+    private static EntityHandle HurtAlly(
+        ContentSnapshot content,
+        World world,
+        EntityHandle handle,
+        in Position position,
+        int percent
+    )
     {
         var found = EntityHandle.None;
         var lowest = long.MaxValue;
         foreach (var other in world.Query<NpcState, Position>())
         {
             var at = world.Read<Position>(other);
-            if (at.Map != position.Map
+            if (
+                at.Map != position.Map
                 || TileDistance(position.Tile, at.Tile) > AllyRadiusTiles
                 || !IsBelow(world, other, percent)
-                || Factions.Hostile(content, world, handle, other))
+                || Factions.Hostile(content, world, handle, other)
+            )
             {
                 continue;
             }
@@ -628,7 +682,8 @@ public sealed class NpcBrainSystem : ISystem
         in Position position,
         EntityHandle focus,
         BehaviorRule rule,
-        int index)
+        int index
+    )
     {
         if (!world.Has<NpcMind>(caller))
         {
@@ -640,12 +695,16 @@ public sealed class NpcBrainSystem : ISystem
         foreach (var other in world.Query<NpcState, Position>())
         {
             var at = world.Read<Position>(other);
-            if (other == caller
-                || (KindOf(world, other) != kind
-                    && (faction.Length == 0 || Factions.Of(context.Content, world, other)?.Faction != faction))
+            if (
+                other == caller
+                || (
+                    KindOf(world, other) != kind
+                    && (faction.Length == 0 || Factions.Of(context.Content, world, other)?.Faction != faction)
+                )
                 || at.Map != position.Map
                 || TileDistance(position.Tile, at.Tile) > rule.Amount
-                || !world.Has<NpcMind>(other))
+                || !world.Has<NpcMind>(other)
+            )
             {
                 continue;
             }
@@ -669,7 +728,7 @@ public sealed class NpcBrainSystem : ISystem
         }
 
         using var write = world.Write<NpcMind>(handle);
-        write.Value = write.Value.Resting(index, CryBits.Gameplay.Server.Spawning.NpcKit.RestUntil(context, rule));
+        write.Value = write.Value.Resting(index, Spawning.NpcKit.RestUntil(context, rule));
     }
 
     private static void Recover(World world, EntityHandle handle)
@@ -724,7 +783,8 @@ public sealed class NpcBrainSystem : ISystem
         EntityHandle focus,
         NpcDefinition definition,
         int tiles,
-        bool due)
+        bool due
+    )
     {
         if (!world.Has<Position>(focus) || world.Read<Position>(focus).Map != position.Map)
         {
@@ -738,7 +798,10 @@ public sealed class NpcBrainSystem : ISystem
         {
             Flee(world, handle, position, focus, definition, due);
         }
-        else if (far > tiles + 1 || !IsStraightClear(new MapWalls(_collision!, position.Map), position.World, target.World))
+        else if (
+            far > tiles + 1
+            || !IsStraightClear(new MapWalls(_collision!, position.Map), position.World, target.World)
+        )
         {
             Chase(world, handle, position, focus, definition, due);
         }
@@ -750,11 +813,18 @@ public sealed class NpcBrainSystem : ISystem
 
     // With a night tile, someone calm and idle walks to wherever the hour puts them.
     private static bool Travels(
-        in SystemContext context, World world, EntityHandle handle, in Position position, BehaviorDo? does) =>
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        in Position position,
+        BehaviorDo? does
+    ) =>
         does is null or BehaviorDo.StandStill or BehaviorDo.Wander
         && NpcHome.Placement(context, world, handle)?.NightPosition is not null
-        && (does != BehaviorDo.Wander
-            || TileDistance(position.Tile, NpcHome.Tile(context, world, handle)) > WanderRadiusTiles);
+        && (
+            does != BehaviorDo.Wander
+            || TileDistance(position.Tile, NpcHome.Tile(context, world, handle)) > WanderRadiusTiles
+        );
 
     private void GoHome(
         in SystemContext context,
@@ -762,7 +832,8 @@ public sealed class NpcBrainSystem : ISystem
         EntityHandle handle,
         in Position position,
         NpcDefinition definition,
-        bool due)
+        bool due
+    )
     {
         if (definition.MovementSpeed <= 0 || !world.Has<Spawn>(handle))
         {
@@ -772,8 +843,10 @@ public sealed class NpcBrainSystem : ISystem
 
         var spawn = world.Read<Spawn>(handle);
         var home = NpcHome.Tile(context, world, handle).ToWorldCenter();
-        if ((!spawn.SpawnMap.IsEmpty && spawn.SpawnMap != position.Map)
-            || position.World.DistanceSquared(home) <= (long)definition.MovementSpeed * definition.MovementSpeed)
+        if (
+            (!spawn.SpawnMap.IsEmpty && spawn.SpawnMap != position.Map)
+            || position.World.DistanceSquared(home) <= (long)definition.MovementSpeed * definition.MovementSpeed
+        )
         {
             ClearPath(world, handle);
             return;
@@ -790,10 +863,12 @@ public sealed class NpcBrainSystem : ISystem
         }
 
         var aggro = world.Read<Aggro>(handle);
-        if (!aggro.HasTarget
+        if (
+            !aggro.HasTarget
             || !world.Entities.IsAlive(aggro.Target)
             || (world.Has<VitalPools>(aggro.Target) && world.Read<VitalPools>(aggro.Target).IsDead)
-            || (world.Has<ZoneTransfer>(aggro.Target) && world.Read<ZoneTransfer>(aggro.Target).HasTarget))
+            || (world.Has<ZoneTransfer>(aggro.Target) && world.Read<ZoneTransfer>(aggro.Target).HasTarget)
+        )
         {
             return EntityHandle.None;
         }
@@ -807,7 +882,8 @@ public sealed class NpcBrainSystem : ISystem
         in Position position,
         EntityHandle focus,
         NpcDefinition definition,
-        bool due)
+        bool due
+    )
     {
         if (focus.IsNone || !world.Has<Position>(focus) || world.Read<Position>(focus).Map != position.Map)
         {
@@ -832,21 +908,19 @@ public sealed class NpcBrainSystem : ISystem
     /// Picks a free, distinct spot around the chase target for this NPC, keeping the order stable by
     /// handle index and avoiding slots already reserved by earlier chasers of the same target.
     /// </summary>
-    private WorldPosition ChooseChaseGoal(
-        EntityHandle handle,
-        EntityHandle focus,
-        MapId map,
-        WorldPosition target)
+    private WorldPosition ChooseChaseGoal(EntityHandle handle, EntityHandle focus, MapId map, WorldPosition target)
     {
         var slotIndex = SlotMaskIndex(focus);
         var used = _slotMasks[slotIndex].Used;
         var baseSlot = (int)(handle.Index % Heading.Count) * 11 % Heading.Count;
         var walls = new MapWalls(_collision!, map);
 
-        var chosen = -1;
-        if (!IsSlotUsed(used, baseSlot)
+        int chosen;
+        if (
+            !IsSlotUsed(used, baseSlot)
             && MinUsedSlotDistance(used, baseSlot) >= ChaseSlotSeparation
-            && FitsSlot(walls, target, baseSlot, out _))
+            && FitsSlot(walls, target, baseSlot, out _)
+        )
         {
             chosen = baseSlot;
         }
@@ -891,8 +965,10 @@ public sealed class NpcBrainSystem : ISystem
                     chosenDistance = distance;
                 }
             }
-            else if (separation > fallbackSeparation
-                || (separation == fallbackSeparation && distance < fallbackDistance))
+            else if (
+                separation > fallbackSeparation
+                || (separation == fallbackSeparation && distance < fallbackDistance)
+            )
             {
                 fallback = slot;
                 fallbackSeparation = separation;
@@ -909,7 +985,8 @@ public sealed class NpcBrainSystem : ISystem
         var (x, y) = new Heading((byte)(slot + 1)).Vector;
         goal = new WorldPosition(
             target.X + (x * ChaseSpacing / Heading.Scale),
-            target.Y + (y * ChaseSpacing / Heading.Scale));
+            target.Y + (y * ChaseSpacing / Heading.Scale)
+        );
         return FreeMovementKernel.Fits(walls, goal, CharacterBody.Box);
     }
 
@@ -971,7 +1048,8 @@ public sealed class NpcBrainSystem : ISystem
         in Position position,
         EntityHandle focus,
         NpcDefinition definition,
-        bool due)
+        bool due
+    )
     {
         if (focus.IsNone || !world.Has<Position>(focus) || world.Read<Position>(focus).Map != position.Map)
         {
@@ -991,8 +1069,10 @@ public sealed class NpcBrainSystem : ISystem
         var down = new TilePosition(0, dy >= 0 ? 1 : -1);
         var (first, second) = Math.Abs(dx) >= Math.Abs(dy) ? (across, down) : (down, across);
 
-        if (TryRetreat(world, handle, position, first, definition)
-            || TryRetreat(world, handle, position, second, definition))
+        if (
+            TryRetreat(world, handle, position, first, definition)
+            || TryRetreat(world, handle, position, second, definition)
+        )
         {
             return;
         }
@@ -1005,7 +1085,8 @@ public sealed class NpcBrainSystem : ISystem
         EntityHandle handle,
         in Position position,
         TilePosition step,
-        NpcDefinition definition)
+        NpcDefinition definition
+    )
     {
         for (var distance = FleeDistanceTiles; distance >= 1; distance--)
         {
@@ -1026,7 +1107,8 @@ public sealed class NpcBrainSystem : ISystem
         in Position position,
         WorldPosition goal,
         NpcDefinition definition,
-        bool due)
+        bool due
+    )
     {
         var walls = new MapWalls(_collision!, position.Map);
         if (IsStraightClear(walls, position.World, goal))
@@ -1039,22 +1121,25 @@ public sealed class NpcBrainSystem : ISystem
         var path = world.Read<PathFollow>(handle);
         var failed = !path.Active && path != PathFollow.Empty;
         var wait = failed ? (_tick + handle.Index) % FailedPlanRetryInterval != 0 : !due && path.Active;
-        if (wait || _searches >= MaxSearchesPerTick)
+        if (wait || LastSearchCount >= MaxSearchesPerTick)
         {
             return;
         }
 
-        _searches++;
+        LastSearchCount++;
         Span<Direction> steps = stackalloc Direction[NpcPathPlanner.Capacity];
-        if (!NpcPathPlanner.TryPlan(
-            _collision!,
-            position.Map,
-            position.Tile,
-            goal.ToTile(),
-            handle,
-            steps,
-            out var length,
-            out var reason))
+        if (
+            !NpcPathPlanner.TryPlan(
+                _collision!,
+                position.Map,
+                position.Tile,
+                goal.ToTile(),
+                handle,
+                steps,
+                out var length,
+                out var reason
+            )
+        )
         {
             NpcDiagnostics.PlanFailed(handle, definition.Id, reason);
             WritePath(world, handle, new PathFollow(goal, Active: false));

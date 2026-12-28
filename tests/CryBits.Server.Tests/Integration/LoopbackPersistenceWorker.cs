@@ -1,6 +1,6 @@
+using System.Threading.Channels;
 using CryBits.Persistence.Models;
 using CryBits.Server.Saving;
-using System.Threading.Channels;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -100,7 +100,8 @@ internal sealed class LoopbackPersistenceWorker : ICharacterPersistenceWorker
         string changeType,
         string changeJson,
         Guid changeId,
-        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default) => false;
+        System.Collections.Immutable.ImmutableArray<ItemHistoryRecord> history = default
+    ) => false;
 
     public bool IsJointSavePending(Guid changeId) => false;
 

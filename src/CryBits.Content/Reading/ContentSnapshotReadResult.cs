@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Bundles;
+using CryBits.Content.Catalogs;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 
@@ -42,7 +42,8 @@ public readonly record struct ContentSnapshotReadError(
     ContentSnapshotReadErrorCode Code,
     string Message,
     ContentSectionId? Section = null,
-    int? Offset = null);
+    int? Offset = null
+);
 
 /// <summary>
 /// The deterministic metadata the compiler records in the bundle metadata section.
@@ -83,7 +84,8 @@ public sealed record ContentBundleMetadata(
     int LocaleCount,
     int UiDocumentCount,
     int ErrorCount,
-    int WarningCount);
+    int WarningCount
+);
 
 /// <summary>
 /// One authored UI document carried by a bundle.
@@ -124,7 +126,8 @@ public readonly record struct ContentSnapshotReadResult(
     ContentHash BundleHash,
     ImmutableArray<ContentUiDocument> UiDocuments,
     ContentBundleMetadata? Metadata,
-    ContentSnapshotReadError? Error)
+    ContentSnapshotReadError? Error
+)
 {
     /// <summary>Builds a successful decode result.</summary>
     /// <param name="snapshot">The decoded snapshot.</param>
@@ -138,16 +141,18 @@ public readonly record struct ContentSnapshotReadResult(
         ContentHash schemaHash,
         ContentHash bundleHash,
         ImmutableArray<ContentUiDocument> uiDocuments,
-        ContentBundleMetadata metadata) =>
+        ContentBundleMetadata metadata
+    ) =>
         new(
             true,
             snapshot,
             snapshot.Revision,
             schemaHash,
             bundleHash,
-            uiDocuments.IsDefault ? ImmutableArray<ContentUiDocument>.Empty : uiDocuments,
+            uiDocuments.IsDefault ? [] : uiDocuments,
             metadata,
-            null);
+            null
+        );
 
     /// <summary>Builds a failed decode result.</summary>
     /// <param name="error">The structured failure.</param>

@@ -1,26 +1,23 @@
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Bank;
-using CryBits.Client.Dialogues;
-using CryBits.Client.Quests;
-using CryBits.Client.Inventory;
-using CryBits.Client.Shops;
-using CryBits.Client.Trade;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Spells;
 using System.Collections.Immutable;
-using CryBits.Client.Events;
-using CryBits.Client.Screens;
-using CryBits.Client.Session;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
-using CryBits.Gameplay.Shared.Events;
-using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Gathering;
-using CryBits.Rendering.Views;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using CryBits.Client.Events;
+using CryBits.Client.Inventory;
+using CryBits.Client.Quests;
+using CryBits.Client.Session;
+using CryBits.Client.Shops;
+using CryBits.Client.Trade;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Bank;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Spells;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Cli.Mcp;
 
@@ -32,9 +29,9 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 {
     private readonly Lock _lock = new();
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
-    private readonly Dictionary<string, Player> _players = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Player> _players = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<EntityKey, string> _names = [];
-    private readonly Dictionary<string, ClientWindow> _windows = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ClientWindow> _windows = [with(StringComparer.OrdinalIgnoreCase)];
     private CancellationTokenSource? _pumping;
     private Task _pump = Task.CompletedTask;
 
@@ -102,7 +99,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
                 return $"No game is running. The next start_game uses seed {seed}.";
             }
 
-            string[] names = _players.Keys.Order(StringComparer.Ordinal).ToArray();
+            string[] names = [.. _players.Keys.Order(StringComparer.Ordinal)];
             if (_pumping is not null)
             {
                 await _pumping.CancelAsync().ConfigureAwait(false);
@@ -111,14 +108,14 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
                 _pumping = null;
             }
 
-            foreach (string window in _windows.Keys.ToArray())
+            foreach (var window in _windows.Keys.ToArray())
             {
                 CloseWindow(window);
             }
 
             Player[] old = [.. _players.Values];
             _players.Clear();
-            foreach (Player player in old)
+            foreach (var player in old)
             {
                 await player.DisposeAsync().ConfigureAwait(false);
             }
@@ -130,9 +127,9 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             _pump = PumpAsync(_pumping.Token);
 
             var rejoined = new List<string>();
-            foreach (string name in names)
+            foreach (var name in names)
             {
-                Player player = await JoinAsync(name, register: false, cancellationToken).ConfigureAwait(false);
+                var player = await JoinAsync(name, register: false, cancellationToken).ConfigureAwait(false);
                 rejoined.Add(With(() => Status(player)));
             }
 
@@ -160,12 +157,12 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
                 _pumping = null;
             }
 
-            foreach (string name in _windows.Keys.ToArray())
+            foreach (var name in _windows.Keys.ToArray())
             {
                 CloseWindow(name);
             }
 
-            foreach (string name in _players.Keys.ToArray())
+            foreach (var name in _players.Keys.ToArray())
             {
                 await LeaveAsync(name).ConfigureAwait(false);
             }
@@ -190,15 +187,16 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     /// <param name="player">The name it was opened with.</param>
     /// <returns>The window.</returns>
     /// <exception cref="InvalidOperationException">No window is open for the name.</exception>
-    public ClientWindow Window(string player) => _windows.TryGetValue(player, out ClientWindow? window)
-        ? window
-        : throw new InvalidOperationException($"No window is open for '{player}'. Call open_window.");
+    public ClientWindow Window(string player) =>
+        _windows.TryGetValue(player, out var window)
+            ? window
+            : throw new InvalidOperationException($"No window is open for '{player}'. Call open_window.");
 
     /// <summary>Closes the window of a name, if one is open.</summary>
     /// <param name="player">The name it was opened with.</param>
     public void CloseWindow(string player)
     {
-        if (_windows.Remove(player, out ClientWindow? window))
+        if (_windows.Remove(player, out var window))
         {
             window.Dispose();
         }
@@ -207,7 +205,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     /// <summary>Brings a player into the world.</summary>
     public async Task<Player> JoinAsync(string name, bool register, CancellationToken cancellationToken)
     {
-        DevServer server = Server;
+        var server = Server;
         if (With(() => _players.ContainsKey(name)))
         {
             throw new InvalidOperationException($"{name} is already playing.");
@@ -220,7 +218,10 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         }
         catch (InvalidOperationException exception)
         {
-            throw new InvalidOperationException($"{name} could not join: {exception.Message}\n{server.Log(15)}", exception);
+            throw new InvalidOperationException(
+                $"{name} could not join: {exception.Message}\n{server.Log(15)}",
+                exception
+            );
         }
 
         lock (_lock)
@@ -231,7 +232,9 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
         if (!await UntilAsync(() => With(() => player.Self is not null), 10, cancellationToken).ConfigureAwait(false))
         {
-            throw new InvalidOperationException($"{name} entered but never received its own character.\n{server.Log(15)}");
+            throw new InvalidOperationException(
+                $"{name} entered but never received its own character.\n{server.Log(15)}"
+            );
         }
 
         return player;
@@ -253,13 +256,18 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     }
 
     /// <summary>Finds a player by character name.</summary>
-    public Player Find(string name) => With(() => _players.TryGetValue(name, out Player? player)
-        ? player
-        : throw new InvalidOperationException($"No player '{name}'. Players: {string.Join(", ", _players.Keys)}."));
+    public Player Find(string name) =>
+        With(() =>
+            _players.TryGetValue(name, out var player)
+                ? player
+                : throw new InvalidOperationException(
+                    $"No player '{name}'. Players: {string.Join(", ", _players.Keys)}."
+                )
+        );
 
     /// <summary>Returns the account name of a joined player, or the value unchanged when it is already an account name.</summary>
-    public string ResolveAccount(string nameOrAccount) => With(() =>
-        _players.TryGetValue(nameOrAccount, out Player? player) ? player.Account : nameOrAccount);
+    public string ResolveAccount(string nameOrAccount) =>
+        With(() => _players.TryGetValue(nameOrAccount, out var player) ? player.Account : nameOrAccount);
 
     /// <summary>The localized name of a staff role, or its key when the game defines no text.</summary>
     public string StaffRoleName(StaffRoleDefinition role) => Text(role.Name);
@@ -279,11 +287,12 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         if (Server.IsPaused)
         {
             throw new InvalidOperationException(
-                "The development server is paused. Use step_ticks or resume before sending commands.");
+                "The development server is paused. Use step_ticks or resume before sending commands."
+            );
         }
 
-        Task<ClientCommandResult> sending = With(send);
-        ClientCommandResult result = await sending.ConfigureAwait(false);
+        var sending = With(send);
+        var result = await sending.ConfigureAwait(false);
         if (!result.Succeeded)
         {
             throw new InvalidOperationException(result.Error);
@@ -316,6 +325,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     }
 
     /// <summary>One line about the player. Call inside <see cref="With{T}"/>.</summary>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public string Status(Player player)
     {
         if (player.Self is not { } self)
@@ -324,16 +334,25 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         }
 
         var text = new StringBuilder();
-        text.Append(CultureInfo.InvariantCulture, $"{player.Name} at {Where(self.Position)} facing {self.Position.Facing}");
+        text.Append(
+            CultureInfo.InvariantCulture,
+            $"{player.Name} at {Where(self.Position)} facing {self.Position.Facing}"
+        );
         if (self.Position.Floor != Floors.Ground)
         {
             text.Append(", up on a bridge");
         }
 
-        text.Append(CultureInfo.InvariantCulture, $", hp {self.Vitals.Hp}/{self.Vitals.MaxHp} mp {self.Vitals.Mp}/{self.Vitals.MaxMp}");
+        text.Append(
+            CultureInfo.InvariantCulture,
+            $", hp {self.Vitals.Hp}/{self.Vitals.MaxHp} mp {self.Vitals.Mp}/{self.Vitals.MaxMp}"
+        );
         if (self.Progression is { } progress)
         {
-            text.Append(CultureInfo.InvariantCulture, $", level {progress.Level} xp {progress.Experience} stat points {progress.StatPoints}");
+            text.Append(
+                CultureInfo.InvariantCulture,
+                $", level {progress.Level} xp {progress.Experience} stat points {progress.StatPoints}"
+            );
         }
 
         if (QuestSummary(player) is { Length: > 0 } quests)
@@ -343,15 +362,19 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
         return text.ToString();
     }
+#pragma warning restore CA1822
 
     /// <summary>The open dialogue and shop as this player's client sees them. Call inside <see cref="With{T}"/>.</summary>
     public string Dialogue(Player player)
     {
         var text = new StringBuilder();
-        ScreenList screens = player.Screens;
+        var screens = player.Screens;
         if (screens.Game.Dialogue.IsOpen)
         {
-            text.AppendLine(CultureInfo.InvariantCulture, $"dialogue: {screens.Game.Dialogue.Speaker}: {screens.Game.Dialogue.Text}");
+            text.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"dialogue: {screens.Game.Dialogue.Speaker}: {screens.Game.Dialogue.Text}"
+            );
             if (screens.Game.Dialogue.SingleLine)
             {
                 text.AppendLine("  (single line; no choices)");
@@ -364,8 +387,11 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             {
                 for (var index = 0; index < screens.Game.Dialogue.Choices.Count; index++)
                 {
-                    DialogueChoiceOption choice = screens.Game.Dialogue.Choices[index];
-                    text.AppendLine(CultureInfo.InvariantCulture, $"  {index + 1}. {choice.Text} (choice {choice.Choice}){(choice.Locked ? " [locked]" : string.Empty)}");
+                    var choice = screens.Game.Dialogue.Choices[index];
+                    text.AppendLine(
+                        CultureInfo.InvariantCulture,
+                        $"  {index + 1}. {choice.Text} (choice {choice.Choice}){(choice.Locked ? " [locked]" : string.Empty)}"
+                    );
                 }
             }
         }
@@ -381,16 +407,27 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
         if (screens.Game.Bank.Current is { } bank)
         {
-            var held = bank.Items.Select(stack => string.Create(CultureInfo.InvariantCulture, $"{ItemName(stack.Item)} x{stack.Amount}"));
-            text.AppendLine(CultureInfo.InvariantCulture, $"bank ({(bank.Place == BankPlace.Shared ? "account" : "mine")}, {bank.BoughtTabs} bought tabs): {bank.Money} money; {(bank.Items.IsEmpty ? "no items" : string.Join(", ", held))}");
+            var held = bank.Items.Select(stack =>
+                string.Create(CultureInfo.InvariantCulture, $"{ItemName(stack.Item)} x{stack.Amount}")
+            );
+            text.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"bank ({(bank.Place == BankPlace.Shared ? "account" : "mine")}, {bank.BoughtTabs} bought tabs): {bank.Money} money; {(bank.Items.IsEmpty ? "no items" : string.Join(", ", held))}"
+            );
         }
 
         if (screens.Game.Crafting.Current is { } station)
         {
-            var name = Content.Definitions.CraftingStations.TryGet(station, out var place) ? Text(place.Name) : "unknown";
-            var recipes = Recipes(player, station).Select(recipe => string.Create(
-                CultureInfo.InvariantCulture,
-                $"{Text(recipe.Name)} (needs {string.Join(", ", recipe.Ingredients.Select(part => $"{MaterialName(part)} x{part.Amount}"))})"));
+            var name = Content.Definitions.CraftingStations.TryGet(station, out var place)
+                ? Text(place.Name)
+                : "unknown";
+            var recipes = Recipes(player, station)
+                .Select(recipe =>
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{Text(recipe.Name)} (needs {string.Join(", ", recipe.Ingredients.Select(part => $"{MaterialName(part)} x{part.Amount}"))})"
+                    )
+                );
             text.AppendLine(CultureInfo.InvariantCulture, $"crafting at {name}: {string.Join("; ", recipes)}");
         }
 
@@ -409,8 +446,10 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             }
         }
 
-        if (player.Screens.Game.Gathering.Job is { IsWorking: true } gathering
-            && Content.Definitions.GatheringSpots.TryGet(gathering.Spot, out var spot))
+        if (
+            player.Screens.Game.Gathering.Job is { IsWorking: true } gathering
+            && Content.Definitions.GatheringSpots.TryGet(gathering.Spot, out var spot)
+        )
         {
             text.AppendLine(CultureInfo.InvariantCulture, $"gathering at {Text(spot.Name)}");
         }
@@ -426,66 +465,85 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         return recipes.FirstOrDefault(recipe => Text(recipe.Name).Equals(name, StringComparison.OrdinalIgnoreCase))
             ?? recipes.FirstOrDefault(recipe => Text(recipe.Name).Contains(name, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException(
-                $"Nothing named '{name}' is made here. Recipes: {string.Join(", ", recipes.Select(recipe => Text(recipe.Name)))}.");
+                $"Nothing named '{name}' is made here. Recipes: {string.Join(", ", recipes.Select(recipe => Text(recipe.Name)))}."
+            );
     }
 
     private IEnumerable<RecipeDefinition> Recipes(Player player, ContentId<CraftingStationDefinition>? station) =>
         Content.Definitions.Recipes.Items.Where(recipe =>
-            (recipe.Station is null || recipe.Station == station) && player.Screens.Game.Crafting.Knows(recipe));
+            (recipe.Station is null || recipe.Station == station) && player.Screens.Game.Crafting.Knows(recipe)
+        );
 
     private string MaterialName(RecipeMaterial material) =>
-        material.Item is { } item
-            ? ItemName(item)
-            : material.Category is { } id && Content.Definitions.ItemCategories.TryGet(id, out var category)
-                ? $"any {Text(category.Name)}"
-                : "unknown";
+        material.Item is { } item ? ItemName(item)
+        : material.Category is { } id && Content.Definitions.ItemCategories.TryGet(id, out var category)
+            ? $"any {Text(category.Name)}"
+        : "unknown";
 
     /// <summary>The open trade window as text, or <c>trade: (none)</c>. Call inside <see cref="With{T}"/>.</summary>
     public string Trade(Player player)
     {
-        ScreenList screens = player.Screens;
-        if (!screens.Game.Trade.IsOpen &&
-            screens.Game.Trade.Partner.IsEmpty &&
-            screens.Game.Trade.Offers.Count == 0 &&
-            screens.Game.Trade.PartnerOffers.Count == 0)
+        var screens = player.Screens;
+        if (
+            !screens.Game.Trade.IsOpen
+            && screens.Game.Trade.Partner.IsEmpty
+            && screens.Game.Trade.Offers.Count == 0
+            && screens.Game.Trade.PartnerOffers.Count == 0
+        )
         {
             return "trade: (none)";
         }
 
-        string partner = screens.Game.Trade.Partner.IsEmpty
-            ? "(none)"
-            : player.World.TryGet(screens.Game.Trade.Partner, out ReplicaEntity? other)
-                ? Label(other)
-                : screens.Game.Trade.Partner.ToString();
+        var partner =
+            screens.Game.Trade.Partner.IsEmpty ? "(none)"
+            : player.World.TryGet(screens.Game.Trade.Partner, out var other) ? Label(other)
+            : screens.Game.Trade.Partner.ToString();
         var text = new StringBuilder();
-        text.AppendLine(CultureInfo.InvariantCulture, $"trade: {(screens.Game.Trade.IsOpen ? "open" : "closed")} with {partner}");
+        text.AppendLine(
+            CultureInfo.InvariantCulture,
+            $"trade: {(screens.Game.Trade.IsOpen ? "open" : "closed")} with {partner}"
+        );
         text.AppendLine(CultureInfo.InvariantCulture, $"  your offers: {TradeOffers(screens.Game.Trade.Offers)}");
-        text.AppendLine(CultureInfo.InvariantCulture, $"  their offers: {TradeOffers(screens.Game.Trade.PartnerOffers)}");
-        text.Append(CultureInfo.InvariantCulture, $"  confirmed: you {screens.Game.Trade.OwnConfirmed}, them {screens.Game.Trade.PartnerConfirmed}");
+        text.AppendLine(
+            CultureInfo.InvariantCulture,
+            $"  their offers: {TradeOffers(screens.Game.Trade.PartnerOffers)}"
+        );
+        text.Append(
+            CultureInfo.InvariantCulture,
+            $"  confirmed: you {screens.Game.Trade.OwnConfirmed}, them {screens.Game.Trade.PartnerConfirmed}"
+        );
         return text.ToString();
     }
 
     private string TradeOffers(IReadOnlyList<TradeOfferLine> offers) =>
         offers.Count == 0
             ? "(none)"
-            : string.Join(", ", offers.Select(offer =>
-                FormattableString.Invariant($"[{offer.InventorySlot}] {ItemName(offer.Item)} x{offer.Amount}")));
+            : string.Join(
+                ", ",
+                offers.Select(offer =>
+                    FormattableString.Invariant($"[{offer.InventorySlot}] {ItemName(offer.Item)} x{offer.Amount}")
+                )
+            );
 
     /// <summary>The player's accepted quests with progress, readiness and rewards. Call inside <see cref="With{T}"/>.</summary>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public string Quests(Player player)
     {
-        IReadOnlyList<QuestLine> lines = player.Screens.Get<QuestsWindow>().Quests();
+        var lines = player.Screens.Get<QuestsWindow>().Quests();
         if (lines.Count == 0)
         {
             return "(none)";
         }
 
         var text = new StringBuilder();
-        foreach (QuestLine quest in lines)
+        foreach (var quest in lines)
         {
-            string status = quest.Done ? "done" : quest.Ready ? "ready to hand in" : "active";
+            var status =
+                quest.Done ? "done"
+                : quest.Ready ? "ready to hand in"
+                : "active";
             text.AppendLine(CultureInfo.InvariantCulture, $"{quest.Name} [{status}]");
-            foreach (QuestObjectiveLine objective in quest.Objectives)
+            foreach (var objective in quest.Objectives)
             {
                 text.AppendLine(CultureInfo.InvariantCulture, $"  {(objective.Met ? "[x]" : "[ ]")} {objective.Text}");
             }
@@ -495,24 +553,32 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
         return text.ToString().TrimEnd();
     }
+#pragma warning restore CA1822
 
     /// <summary>The detailed quest log window text. Call inside <see cref="With{T}"/>.</summary>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public string QuestLog(Player player) => player.Screens.Get<QuestsWindow>().QuestLogText();
 
     /// <summary>The offered choice index that opens a shop in the open dialogue, or <see langword="null"/>.</summary>
     public int? OpenShopChoice(Player player)
     {
-        if (player.DialogueId.IsEmpty
-            || !Content.Definitions.Get<DialogueDefinition>().TryGet(player.DialogueId, out DialogueDefinition? dialogue)
-            || (uint)player.DialogueNode >= (uint)dialogue.Nodes.Length)
+        if (
+            player.DialogueId.IsEmpty
+            || !Content.Definitions.Get<DialogueDefinition>().TryGet(player.DialogueId, out var dialogue)
+            || (uint)player.DialogueNode >= (uint)dialogue.Nodes.Length
+        )
         {
             return null;
         }
 
-        DialogueNode node = dialogue.Nodes[player.DialogueNode];
-        foreach (DialogueChoiceOption choice in player.Screens.Game.Dialogue.Choices)
+        var node = dialogue.Nodes[player.DialogueNode];
+        foreach (var choice in player.Screens.Game.Dialogue.Choices)
         {
-            if (!choice.Locked && (uint)choice.Choice < (uint)node.Choices.Length && node.Choices[choice.Choice].OpensShop)
+            if (
+                !choice.Locked
+                && (uint)choice.Choice < (uint)node.Choices.Length
+                && node.Choices[choice.Choice].OpensShop
+            )
             {
                 return choice.Choice;
             }
@@ -520,26 +586,29 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
         return null;
     }
+#pragma warning restore CA1822
 
     /// <summary>The nearest visible shopkeeper whose shop matches, or else the nearest trader.</summary>
     public ReplicaEntity Shopkeeper(Player player, ContentId<ShopDefinition> shop)
     {
-        ReplicaEntity self = player.Self ?? throw new InvalidOperationException($"{player.Name} is not in the world.");
+        var self = player.Self ?? throw new InvalidOperationException($"{player.Name} is not in the world.");
         ReplicaEntity? exact = null;
         ReplicaEntity? any = null;
         var exactDistance = int.MaxValue;
         var anyDistance = int.MaxValue;
-        foreach (ReplicaEntity entity in player.World.Entities)
+        foreach (var entity in player.World.Entities)
         {
-            if (entity.Kind != EntityKind.Npc
+            if (
+                entity.Kind != EntityKind.Npc
                 || entity.Npc is not { } npc
-                || !Content.Definitions.Npcs.TryGet(npc, out NpcDefinition? definition)
-                || definition.Shop is not { } keeperShop)
+                || !Content.Definitions.Npcs.TryGet(npc, out var definition)
+                || definition.Shop is not { } keeperShop
+            )
             {
                 continue;
             }
 
-            int distance = Distance(entity, self);
+            var distance = Distance(entity, self);
             if (keeperShop == shop && distance < exactDistance)
             {
                 exact = entity;
@@ -556,7 +625,8 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         return exact
             ?? any
             ?? throw new InvalidOperationException(
-                $"No trader is in sight for {player.Name}. Move closer to a shopkeeper first.");
+                $"No trader is in sight for {player.Name}. Move closer to a shopkeeper first."
+            );
     }
 
     /// <summary>Everything the player can see. Call inside <see cref="With{T}"/>.</summary>
@@ -572,31 +642,49 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         text.Append("map: ").AppendLine(Walking.MapName(Content, player.World.CurrentMap));
         if (self.Progression is { } progress)
         {
-            text.AppendLine(CultureInfo.InvariantCulture, $"str {progress.Strength} end {progress.Endurance} int {progress.Intelligence} agi {progress.Agility} wil {progress.Will}");
+            text.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"str {progress.Strength} end {progress.Endurance} int {progress.Intelligence} agi {progress.Agility} wil {progress.Will}"
+            );
         }
 
         text.Append("inventory: ").AppendLine(Slots(self.Inventory));
         var now = (long)player.World.LastServerTick;
-        var spells = string.Join(", ", self.Get<Spellbook>().Known.Select(known =>
-            SpellName(known.Spell) + (known.ReadyAtTick.Value > now ? $" (ready in {known.ReadyAtTick.Value - now} ticks)" : string.Empty)));
+        var spells = string.Join(
+            ", ",
+            self.Get<Spellbook>()
+                .Known.Select(known =>
+                    SpellName(known.Spell)
+                    + (
+                        known.ReadyAtTick.Value > now
+                            ? $" (ready in {known.ReadyAtTick.Value - now} ticks)"
+                            : string.Empty
+                    )
+                )
+        );
         text.Append("spells: ").AppendLine(spells.Length == 0 ? "(none)" : spells);
         text.Append("equipped: ").AppendLine(Slots(self.Equipment));
         text.AppendLine(Dialogue(player));
         text.Append(Events(player));
         text.AppendLine(Trade(player));
         text.AppendLine("quests:");
-        foreach (string line in Quests(player).Split('\n'))
+        foreach (var line in Quests(player).Split('\n'))
         {
             text.Append("  ").AppendLine(line);
         }
 
         text.AppendLine("nearby (tiles away):");
-        foreach (ReplicaEntity entity in player.World.Entities
-            .Where(entity => entity.Key != self.Key)
-            .OrderBy(entity => Distance(entity, self))
-            .Take(25))
+        foreach (
+            var entity in player
+                .World.Entities.Where(entity => entity.Key != self.Key)
+                .OrderBy(entity => Distance(entity, self))
+                .Take(25)
+        )
         {
-            text.Append(CultureInfo.InvariantCulture, $"  #{entity.WireId.Value} {entity.Kind} {Label(entity)} at {Where(entity.Position)} ({Distance(entity, self)})");
+            text.Append(
+                CultureInfo.InvariantCulture,
+                $"  #{entity.WireId.Value} {entity.Kind} {Label(entity)} at {Where(entity.Position)} ({Distance(entity, self)})"
+            );
             if (entity.Kind != EntityKind.GroundItem && entity.Vitals.MaxHp > 0)
             {
                 text.Append(CultureInfo.InvariantCulture, $" hp {entity.Vitals.Hp}/{entity.Vitals.MaxHp}");
@@ -620,14 +708,19 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         var text = new StringBuilder("events (#index name page tile):\n");
         foreach (var seen in self.Events.Seen)
         {
-            if (seen.Placement >= map.Definition.Events.Length
-                || !Content.Definitions.Events.TryGet(map.Definition.Events[seen.Placement].Event, out var definition))
+            if (
+                seen.Placement >= map.Definition.Events.Length
+                || !Content.Definitions.Events.TryGet(map.Definition.Events[seen.Placement].Event, out var definition)
+            )
             {
                 continue;
             }
 
             var at = map.Definition.Events[seen.Placement].Position;
-            text.AppendLine(CultureInfo.InvariantCulture, $"  #{seen.Placement} {EventName(definition)} page {seen.Page + 1} at {at.X},{at.Y}");
+            text.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"  #{seen.Placement} {EventName(definition)} page {seen.Page + 1} at {at.X},{at.Y}"
+            );
         }
 
         return text.ToString();
@@ -643,13 +736,18 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     /// <returns>The entity, or <see langword="null"/> when the player does not see it now.</returns>
     public ReplicaEntity? FindTarget(Player player, string target, EntityKind? kind = null)
     {
-        ReplicaEntity self = player.Self ?? throw new InvalidOperationException($"{player.Name} is not in the world.");
-        return target.StartsWith('#') && uint.TryParse(target.AsSpan(1), CultureInfo.InvariantCulture, out uint id)
+        var self = player.Self ?? throw new InvalidOperationException($"{player.Name} is not in the world.");
+        return
+            target.StartsWith('#', StringComparison.Ordinal)
+            && uint.TryParse(target.AsSpan(1), CultureInfo.InvariantCulture, out var id)
             ? player.World.Entities.FirstOrDefault(entity => entity.WireId.Value == id)
-            : player.World.Entities
-                .Where(entity => entity.Key != self.Key && (kind is null || entity.Kind == kind)
+            : player
+                .World.Entities.Where(entity =>
+                    entity.Key != self.Key
+                    && (kind is null || entity.Kind == kind)
                     && (entity.Vitals.MaxHp <= 0 || entity.Vitals.Hp > 0)
-                    && Label(entity).Contains(target, StringComparison.OrdinalIgnoreCase))
+                    && Label(entity).Contains(target, StringComparison.OrdinalIgnoreCase)
+                )
                 .OrderBy(entity => Distance(entity, self))
                 .FirstOrDefault();
     }
@@ -665,9 +763,12 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
     /// <summary>The item definition whose name contains the text.</summary>
     public ItemDefinition Item(string name) =>
-        Content.Definitions.Items.Items.FirstOrDefault(item => Text(item.Name).Contains(name, StringComparison.OrdinalIgnoreCase))
+        Content.Definitions.Items.Items.FirstOrDefault(item =>
+            Text(item.Name).Contains(name, StringComparison.OrdinalIgnoreCase)
+        )
         ?? throw new InvalidOperationException(
-            $"No item '{name}'. Items: {string.Join(", ", Content.Definitions.Items.Items.Select(item => Text(item.Name)))}.");
+            $"No item '{name}'. Items: {string.Join(", ", Content.Definitions.Items.Items.Select(item => Text(item.Name)))}."
+        );
 
     /// <summary>The shop that offers an item.</summary>
     public ShopDefinition ShopSelling(ItemDefinition item) =>
@@ -691,38 +792,53 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         }
 
         throw new InvalidOperationException(
-            $"{player.Name} does not know '{name}'. Spells: {string.Join(", ", known.Select(spell => SpellName(spell.Spell)))}.");
+            $"{player.Name} does not know '{name}'. Spells: {string.Join(", ", known.Select(spell => SpellName(spell.Spell)))}."
+        );
     }
 
     private string SpellName(ContentId<SpellDefinition> id) =>
-        Content.Definitions.Spells.TryGet(id, out SpellDefinition? spell) ? Text(spell.Name) : "unknown spell";
+        Content.Definitions.Spells.TryGet(id, out var spell) ? Text(spell.Name) : "unknown spell";
 
     /// <summary>The bank a player has open.</summary>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public BankContents OpenBank(Player player) =>
         player.Screens.Game.Bank.Current
         ?? throw new InvalidOperationException($"{player.Name} has no bank open. Talk to a banker first.");
+#pragma warning restore CA1822
 
     /// <summary>A stack in the open bank whose item name contains the text.</summary>
     public BankStack Banked(Player player, string item) =>
-        OpenBank(player).Items.FirstOrDefault(stack => ItemName(stack.Item).Contains(item, StringComparison.OrdinalIgnoreCase)) is { Amount: > 0 } found
+        OpenBank(player)
+            .Items.FirstOrDefault(stack => ItemName(stack.Item).Contains(item, StringComparison.OrdinalIgnoreCase))
+            is { Amount: > 0 } found
             ? found
             : throw new InvalidOperationException($"The bank holds no '{item}'.");
 
     /// <summary>The money in a player's bag.</summary>
     public int Money(Player player) =>
-        (int)Math.Min(
-            int.MaxValue,
-            player.Self?.Inventory?.Slots
-                .Where(slot => !slot.IsEmpty && Content.Definitions.Items.TryGet(slot.Item, out var item) && item.Kind == ItemKind.Currency)
-                .Sum(slot => (long)slot.Amount) ?? 0);
+        (int)
+            Math.Min(
+                int.MaxValue,
+                player
+                    .Self?.Inventory?.Slots.Where(slot =>
+                        !slot.IsEmpty
+                        && Content.Definitions.Items.TryGet(slot.Item, out var item)
+                        && item.Kind == ItemKind.Currency
+                    )
+                    .Sum(slot => (long)slot.Amount)
+                    ?? 0
+            );
 
     /// <summary>The slot of the first inventory item whose name contains the text.</summary>
     public int Slot(Player player, string item)
     {
-        InventoryView? inventory = player.Self?.Inventory;
+        var inventory = player.Self?.Inventory;
         for (var index = 0; inventory is not null && index < inventory.Slots.Length; index++)
         {
-            if (!inventory[index].IsEmpty && ItemName(inventory[index].Item).Contains(item, StringComparison.OrdinalIgnoreCase))
+            if (
+                !inventory[index].IsEmpty
+                && ItemName(inventory[index].Item).Contains(item, StringComparison.OrdinalIgnoreCase)
+            )
             {
                 return index;
             }
@@ -741,27 +857,33 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     private static string Where(PositionView position) =>
         string.Create(CultureInfo.InvariantCulture, $"({position.Tile.X},{position.Tile.Y})");
 
-    private static int Distance(ReplicaEntity first, ReplicaEntity second) => Math.Max(
-        Math.Abs(first.Position.Tile.X - second.Position.Tile.X),
-        Math.Abs(first.Position.Tile.Y - second.Position.Tile.Y));
+    private static int Distance(ReplicaEntity first, ReplicaEntity second) =>
+        Math.Max(
+            Math.Abs(first.Position.Tile.X - second.Position.Tile.X),
+            Math.Abs(first.Position.Tile.Y - second.Position.Tile.Y)
+        );
 
     private string Text(LocalizationKey key) => Content.Localization.Get(key);
 
-    private string Filled(Player player, NoticeCommand notice, ImmutableArray<string> values) => TextCodes.Fill(
-        Text(notice.Text),
-        TextCodes.Of(Content.Localization, TextCodes.Keys(notice)),
-        values.IsDefault ? [] : values).Replace("{name}", player.Name, StringComparison.Ordinal);
+    private string Filled(Player player, NoticeCommand notice, ImmutableArray<string> values) =>
+        TextCodes
+            .Fill(
+                Text(notice.Text),
+                TextCodes.Of(Content.Localization, TextCodes.Keys(notice)),
+                values.IsDefault ? [] : values
+            )
+            .Replace("{name}", player.Name, StringComparison.Ordinal);
 
     private string ItemName(ContentId<ItemDefinition> id) =>
-        Content.Definitions.Items.TryGet(id, out ItemDefinition? item) ? Text(item.Name) : "unknown item";
+        Content.Definitions.Items.TryGet(id, out var item) ? Text(item.Name) : "unknown item";
 
     private string ShopName(ContentId<ShopDefinition> id) =>
-        Content.Definitions.Shops.TryGet(id, out ShopDefinition? shop) ? Text(shop.Name) : "unknown shop";
+        Content.Definitions.Shops.TryGet(id, out var shop) ? Text(shop.Name) : "unknown shop";
 
-    private string QuestSummary(Player player)
+    private static string QuestSummary(Player player)
     {
         var active = new List<string>();
-        foreach (QuestLine quest in player.Screens.Get<QuestsWindow>().Quests())
+        foreach (var quest in player.Screens.Get<QuestsWindow>().Quests())
         {
             if (!quest.Done)
             {
@@ -779,7 +901,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             return $"{ItemName(ground.Item)} x{ground.Amount}";
         }
 
-        if (entity.Npc is { } npc && Content.Definitions.Npcs.TryGet(npc, out NpcDefinition? definition))
+        if (entity.Npc is { } npc && Content.Definitions.Npcs.TryGet(npc, out var definition))
         {
             return Text(definition.Name);
         }
@@ -795,8 +917,8 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             return "(not received)";
         }
 
-        var filled = inventory.Slots
-            .Select((slot, index) => slot.IsEmpty ? null : $"[{index}] {ItemName(slot.Item)} x{slot.Amount}")
+        var filled = inventory
+            .Slots.Select((slot, index) => slot.IsEmpty ? null : $"[{index}] {ItemName(slot.Item)} x{slot.Amount}")
             .Where(static line => line is not null)
             .ToList();
         return filled.Count == 0 ? "(empty)" : string.Join(", ", filled);
@@ -818,27 +940,31 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             _ => $"{attacker} hit {target} for {happened.Amount}",
         };
 
-    private string? Describe(Player player, ClientEvent happened) => happened switch
-    {
-        ChatRaised => $"chat {Who(happened.Subject)}: {happened.Message}",
-        EventCueRaised when happened.Detail == EventCueEvent.CommandListed => CommandListed(happened),
-        EventCueRaised => happened.CueCommand(Content) switch
+    private string? Describe(Player player, ClientEvent happened) =>
+        happened switch
         {
-            NoticeCommand notice => $"notice: {Filled(player, notice, happened.TextValues)}",
-            SoundCommand played => $"sound: {played.Sound.Value:D}",
-            MusicCommand music => music.Music.IsEmpty ? "music: the map's own" : $"music: {music.Music.Value:D}",
+            ChatRaised => $"chat {Who(happened.Subject)}: {happened.Message}",
+            EventCueRaised when happened.Detail == EventCueEvent.CommandListed => CommandListed(happened),
+            EventCueRaised => happened.CueCommand(Content) switch
+            {
+                NoticeCommand notice => $"notice: {Filled(player, notice, happened.TextValues)}",
+                SoundCommand played => $"sound: {played.Sound.Value:D}",
+                MusicCommand music => music.Music.IsEmpty ? "music: the map's own" : $"music: {music.Music.Value:D}",
+                _ => null,
+            },
+            DamageRaised => Hit(happened, Who(happened.Subject), Who(happened.Target)),
+            EntityDiedRaised => $"{Who(happened.Subject)} died (killer: {Who(happened.Target)})",
+            LevelUpRaised => $"{Who(happened.Subject)} reached level {happened.Amount}",
+            ShopRaised =>
+                $"shop: {Who(happened.Subject)} {(happened.Detail != 0 ? "bought" : "sold")} {happened.Amount} {ItemName(happened.Item)} for {happened.Price}",
+            CommandRejectedRaised => $"REJECTED by server: {(CommandRejectionReason)happened.Detail}",
+            // A keyframe spawns everything again, so only the first sight of an item is news.
+            EntitySpawnedRaised
+                when player.World.TryGet(happened.Subject, out var seen)
+                    && seen.GroundItem is not null
+                    && player.SeenDrops.Add(seen.Key) => $"item on the ground: {Label(seen)} at {Where(seen.Position)}",
             _ => null,
-        },
-        DamageRaised => Hit(happened, Who(happened.Subject), Who(happened.Target)),
-        EntityDiedRaised => $"{Who(happened.Subject)} died (killer: {Who(happened.Target)})",
-        LevelUpRaised => $"{Who(happened.Subject)} reached level {happened.Amount}",
-        ShopRaised => $"shop: {Who(happened.Subject)} {(happened.Detail != 0 ? "bought" : "sold")} {happened.Amount} {ItemName(happened.Item)} for {happened.Price}",
-        CommandRejectedRaised => $"REJECTED by server: {(CryBits.Contracts.Common.CommandRejectionReason)happened.Detail}",
-        // A keyframe spawns everything again, so only the first sight of an item is news.
-        EntitySpawnedRaised when player.World.TryGet(happened.Subject, out ReplicaEntity? seen) && seen.GroundItem is not null
-            && player.SeenDrops.Add(seen.Key) => $"item on the ground: {Label(seen)} at {Where(seen.Position)}",
-        _ => null,
-    };
+        };
 
     private string? CommandListed(ClientEvent happened) =>
         Guid.TryParse(happened.Message, out var id)
@@ -864,9 +990,9 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     {
         lock (_lock)
         {
-            foreach (Player player in _players.Values)
+            foreach (var player in _players.Values)
             {
-                foreach (ReplicaEntity entity in player.World.Entities)
+                foreach (var entity in player.World.Entities)
                 {
                     _names[entity.Key] = Label(entity);
                 }

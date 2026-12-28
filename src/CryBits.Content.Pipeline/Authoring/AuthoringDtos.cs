@@ -133,7 +133,8 @@ internal sealed class AudioDto
     ReadCommentHandling = JsonCommentHandling.Skip,
     AllowTrailingCommas = false,
     PropertyNameCaseInsensitive = false,
-    GenerationMode = JsonSourceGenerationMode.Metadata)]
+    GenerationMode = JsonSourceGenerationMode.Metadata
+)]
 [JsonSerializable(typeof(LocalizationDocumentDto))]
 [JsonSerializable(typeof(AssetManifestDocumentDto))]
 internal sealed partial class AuthoringJsonContext : JsonSerializerContext;

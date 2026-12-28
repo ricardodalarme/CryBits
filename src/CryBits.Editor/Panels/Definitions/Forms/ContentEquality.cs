@@ -33,8 +33,15 @@ internal static class ContentEquality
         }
 
         var type = left.GetType();
-        if (type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal) ||
-            type == typeof(Guid) || type == typeof(DateTime) || type == typeof(TimeSpan))
+        if (
+            type.IsPrimitive
+            || type.IsEnum
+            || type == typeof(string)
+            || type == typeof(decimal)
+            || type == typeof(Guid)
+            || type == typeof(DateTime)
+            || type == typeof(TimeSpan)
+        )
         {
             return Equals(left, right);
         }
@@ -79,8 +86,11 @@ internal static class ContentEquality
 
         foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
         {
-            if (property.CanRead && property.GetIndexParameters().Length == 0 &&
-                !AreEqual(property.GetValue(left), property.GetValue(right)))
+            if (
+                property.CanRead
+                && property.GetIndexParameters().Length == 0
+                && !AreEqual(property.GetValue(left), property.GetValue(right))
+            )
             {
                 return false;
             }

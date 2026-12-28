@@ -1,14 +1,8 @@
-using CryBits.Content.Assets;
-using CryBits.Content.Definitions;
-using CryBits.Content.Maps;
-using CryBits.Core.Diagnostics;
-using CryBits.Core.Hashing;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Editor.Panels.Tilesets;
 using System.Buffers.Binary;
 using System.Text;
-using Xunit;
+using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
+using CryBits.Editor.Panels.Tilesets;
 
 namespace CryBits.Editor.Tests;
 
@@ -33,9 +27,10 @@ public sealed class AssetImportTests
     [Fact]
     public void Validate_RejectsDuplicateTileIndices()
     {
-        TilesetDefinition tileset = Tileset(
-            [new TilesetTile(1, 0, 0, 32, 32, false, TileFlags.None),
-             new TilesetTile(1, 32, 0, 32, 32, false, TileFlags.None)]);
+        var tileset = Tileset([
+            new TilesetTile(1, 0, 0, 32, 32, false, TileFlags.None),
+            new TilesetTile(1, 32, 0, 32, 32, false, TileFlags.None),
+        ]);
 
         var diagnostics = TilesetAtlasValidator.Validate(tileset, new ImageSize(256, 256));
 
@@ -45,9 +40,10 @@ public sealed class AssetImportTests
     [Fact]
     public void Validate_RejectsOverlappingTiles()
     {
-        TilesetDefinition tileset = Tileset(
-            [new TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None),
-             new TilesetTile(1, 16, 16, 32, 32, false, TileFlags.None)]);
+        var tileset = Tileset([
+            new TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None),
+            new TilesetTile(1, 16, 16, 32, 32, false, TileFlags.None),
+        ]);
 
         var diagnostics = TilesetAtlasValidator.Validate(tileset, new ImageSize(256, 256));
 
@@ -57,8 +53,7 @@ public sealed class AssetImportTests
     [Fact]
     public void Validate_RejectsATileOutsideTheImportedPage()
     {
-        TilesetDefinition tileset = Tileset(
-            [new TilesetTile(0, 224, 224, 64, 64, false, TileFlags.None)]);
+        var tileset = Tileset([new TilesetTile(0, 224, 224, 64, 64, false, TileFlags.None)]);
 
         var diagnostics = TilesetAtlasValidator.Validate(tileset, new ImageSize(256, 256));
 
@@ -132,7 +127,7 @@ public sealed class AssetImportTests
         new()
         {
             Id = EditorTestData.TilesetId,
-            Name = new CryBits.Content.Localization.LocalizationKey("tileset.test.name"),
+            Name = new Content.Localization.LocalizationKey("tileset.test.name"),
             Texture = EditorTestData.TextureId,
             TileWidth = 32,
             TileHeight = 32,

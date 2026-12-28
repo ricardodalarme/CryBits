@@ -1,11 +1,11 @@
-using CryBits.Content.Catalogs;
-using CryBits.Content.Localization;
-using CryBits.Content.Maps;
-using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Tests.Catalogs;
 
@@ -34,7 +34,9 @@ public sealed class ContentWalkTests
 
         // The root's own identity is not a reference.
         var own = rootType.GetProperty("Id")?.GetValue(root);
-        var missed = planted.Where(pair => !found.Contains(pair.Key) && !pair.Key.Equals(own)).Select(static pair => pair.Value);
+        var missed = planted
+            .Where(pair => !found.Contains(pair.Key) && !pair.Key.Equals(own))
+            .Select(static pair => pair.Value);
         Assert.Empty(missed);
     }
 
@@ -66,8 +68,13 @@ public sealed class ContentWalkTests
             return "text";
         }
 
-        if (type.IsPrimitive || type.IsEnum || type.Namespace?.StartsWith("CryBits", StringComparison.Ordinal) != true
-            && !type.IsGenericType && !type.IsArray)
+        if (
+            type.IsPrimitive
+            || type.IsEnum
+            || type.Namespace?.StartsWith("CryBits", StringComparison.Ordinal) != true
+                && !type.IsGenericType
+                && !type.IsArray
+        )
         {
             return type.IsValueType ? Activator.CreateInstance(type) : null;
         }
@@ -81,7 +88,8 @@ public sealed class ContentWalkTests
                 .ToArray();
             var array = Array.CreateInstance(element, items.Length);
             items.CopyTo(array, 0);
-            return typeof(ImmutableCollectionsMarshal).GetMethod(nameof(ImmutableCollectionsMarshal.AsImmutableArray))!
+            return typeof(ImmutableCollectionsMarshal)
+                .GetMethod(nameof(ImmutableCollectionsMarshal.AsImmutableArray))!
                 .MakeGenericMethod(element)
                 .Invoke(null, [array]);
         }
@@ -104,10 +112,17 @@ public sealed class ContentWalkTests
         }
 
         var value = RuntimeHelpers.GetUninitializedObject(type);
-        for (var current = type; current is not null && current != typeof(object) && current != typeof(ValueType); current = current.BaseType)
+        for (
+            var current = type;
+            current is not null && current != typeof(object) && current != typeof(ValueType);
+            current = current.BaseType
+        )
         {
-            foreach (var field in current.GetFields(
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            foreach (
+                var field in current.GetFields(
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly
+                )
+            )
             {
                 field.SetValue(value, Build(field.FieldType, $"{where}.{field.Name}", planted, open));
             }

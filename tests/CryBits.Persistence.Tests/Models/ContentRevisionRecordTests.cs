@@ -87,13 +87,13 @@ public sealed class ContentRevisionRecordTests
     public void Lifecycle_metadata_is_validated()
     {
         Assert.Throws<ArgumentException>(() =>
-            TestData.RevisionRecord(status: ContentRevisionStatus.Draft, promotedAt: TestData.Updated));
+            TestData.RevisionRecord(status: ContentRevisionStatus.Draft, promotedAt: TestData.Updated)
+        );
+        Assert.Throws<ArgumentException>(() => TestData.RevisionRecord(status: ContentRevisionStatus.Live));
         Assert.Throws<ArgumentException>(() =>
-            TestData.RevisionRecord(status: ContentRevisionStatus.Live));
-        Assert.Throws<ArgumentException>(() =>
-            TestData.RevisionRecord(id: TestData.Revision.Value, parentId: TestData.Revision.Value));
-        Assert.Throws<ArgumentException>(() =>
-            TestData.RevisionRecord() with { ParentId = TestData.Revision.Value });
+            TestData.RevisionRecord(id: TestData.Revision.Value, parentId: TestData.Revision.Value)
+        );
+        Assert.Throws<ArgumentException>(() => TestData.RevisionRecord() with { ParentId = TestData.Revision.Value });
     }
 
     /// <summary>Assigning a live status without a timestamp, or a draft with one, is rejected.</summary>
@@ -104,10 +104,8 @@ public sealed class ContentRevisionRecordTests
         var live = TestData.RevisionRecord(status: ContentRevisionStatus.Live, promotedAt: TestData.Updated);
 
         Assert.Throws<ArgumentException>(() => draft with { Status = ContentRevisionStatus.Live });
-        Assert.Throws<ArgumentException>(() =>
-            live with { PromotedAt = null });
-        Assert.Throws<ArgumentException>(() =>
-            live with { Status = ContentRevisionStatus.Draft });
+        Assert.Throws<ArgumentException>(() => live with { PromotedAt = null });
+        Assert.Throws<ArgumentException>(() => live with { Status = ContentRevisionStatus.Draft });
 
         var promotedTogether = draft.WithPromotion(ContentRevisionStatus.Live, TestData.Updated);
         Assert.True(promotedTogether.IsLive);

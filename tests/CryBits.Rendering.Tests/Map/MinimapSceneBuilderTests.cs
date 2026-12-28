@@ -18,35 +18,55 @@ public sealed class MinimapSceneBuilderTests
     public void BuildMapSurface_DrawsMapTilesOrCustomPictureOverride()
     {
         var scenes = new SceneBuilder(new MapSceneBuilder(SceneFixture.Assets), SceneFixture.Assets);
-        MapContent tileMap = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
+        var tileMap = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
 
-        SceneFrame tileFrame = MinimapSceneBuilder.BuildMapSurface(scenes, tileMap, SceneFixture.RevisionA, maxDimensionPixels: 256);
+        var tileFrame = MinimapSceneBuilder.BuildMapSurface(
+            scenes,
+            tileMap,
+            SceneFixture.RevisionA,
+            maxDimensionPixels: 256
+        );
 
         Assert.True(tileFrame.Camera.ViewportWidth > 0 && tileFrame.Camera.ViewportHeight > 0);
         Assert.Contains(tileFrame.DrawList.Items.OfType<DrawSprite>(), sprite => sprite.Asset == SceneFixture.Tileset);
 
         var pictureMap = new MapContent(
-            tileMap.Definition with { Minimap = new MapMinimap(enabled: true, picture: SceneFixture.Item) },
-            tileMap.Chunks);
+            tileMap.Definition with
+            {
+                Minimap = new MapMinimap(enabled: true, picture: SceneFixture.Item),
+            },
+            tileMap.Chunks
+        );
 
-        SceneFrame pictureFrame = MinimapSceneBuilder.BuildMapSurface(scenes, pictureMap, SceneFixture.RevisionA, maxDimensionPixels: 256);
+        var pictureFrame = MinimapSceneBuilder.BuildMapSurface(
+            scenes,
+            pictureMap,
+            SceneFixture.RevisionA,
+            maxDimensionPixels: 256
+        );
 
-        DrawSprite single = Assert.Single(pictureFrame.DrawList.Items.OfType<DrawSprite>());
+        var single = Assert.Single(pictureFrame.DrawList.Items.OfType<DrawSprite>());
         Assert.Equal(SceneFixture.Item, single.Asset);
     }
 
     [Fact]
     public void CollectExits_MergesAdjacentWarpTilesLeadingToSameMap_AndKeepsDistinctDestinationsSeparate()
     {
-        MapContent baseMap = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
-        MapDefinition definition = baseMap.Definition with
+        var baseMap = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
+        var definition = baseMap.Definition with
         {
             Warps =
             [
                 new WarpEdge(new TilePosition(9, 21), new WarpTarget(HouseMap, new TilePosition(5, 8), Direction.Up)),
                 new WarpEdge(new TilePosition(10, 21), new WarpTarget(HouseMap, new TilePosition(6, 8), Direction.Up)),
-                new WarpEdge(new TilePosition(39, 14), new WarpTarget(WildsMap, new TilePosition(2, 14), Direction.Right)),
-                new WarpEdge(new TilePosition(39, 15), new WarpTarget(WildsMap, new TilePosition(2, 15), Direction.Right)),
+                new WarpEdge(
+                    new TilePosition(39, 14),
+                    new WarpTarget(WildsMap, new TilePosition(2, 14), Direction.Right)
+                ),
+                new WarpEdge(
+                    new TilePosition(39, 15),
+                    new WarpTarget(WildsMap, new TilePosition(2, 15), Direction.Right)
+                ),
             ],
             Areas =
             [
@@ -56,7 +76,8 @@ public sealed class MinimapSceneBuilderTests
                     new WorldRect(4096, 4096, 2048, 2048),
                     "Cave Mouth",
                     null,
-                    new WarpTarget(HouseMap, new TilePosition(1, 1), Direction.Down)),
+                    new WarpTarget(HouseMap, new TilePosition(1, 1), Direction.Down)
+                ),
             ],
         };
 
@@ -75,7 +96,10 @@ public sealed class MinimapSceneBuilderTests
     [InlineData(20, 1, 20, 14)]
     [InlineData(59, 39, 46, 26)]
     public void The_view_stops_at_the_maps_edges(int x, int y, int focusX, int focusY) =>
-        Assert.Equal(Tile(focusX, focusY), MinimapSceneBuilder.Focus(new TileRect(0, 0, 60, 40), Tile(x, y), 2, round: false));
+        Assert.Equal(
+            Tile(focusX, focusY),
+            MinimapSceneBuilder.Focus(new TileRect(0, 0, 60, 40), Tile(x, y), 2, round: false)
+        );
 
     [Fact]
     public void A_map_smaller_than_the_view_is_centred() =>
@@ -84,10 +108,10 @@ public sealed class MinimapSceneBuilderTests
     [Fact]
     public void A_round_view_keeps_the_player_inside_the_circle_at_a_corner()
     {
-        WorldPosition player = Tile(0, 0);
-        WorldPosition focus = MinimapSceneBuilder.Focus(new TileRect(0, 0, 60, 40), player, 2, round: true);
+        var player = Tile(0, 0);
+        var focus = MinimapSceneBuilder.Focus(new TileRect(0, 0, 60, 40), player, 2, round: true);
 
-        PointF at = MinimapSceneBuilder.WorldToView(player, focus, 100, 2);
+        var at = MinimapSceneBuilder.WorldToView(player, focus, 100, 2);
 
         Assert.InRange(MathF.Sqrt(MathF.Pow(at.X - 50, 2) + MathF.Pow(at.Y - 50, 2)), 44f, 46f);
     }
@@ -99,24 +123,45 @@ public sealed class MinimapSceneBuilderTests
     {
         var player = new WorldPosition(20 * WorldUnits.PerTile, 20 * WorldUnits.PerTile);
         // Place an exit in the corner of the square viewport so it sits inside the square but outside the circle.
-        int halfSpan = (MinimapSceneBuilder.VisibleSpanTiles(2) * WorldUnits.PerTile) / 2 - (2 * WorldUnits.PerTile);
-        MinimapExit[] cornerExit =
-        [
-            new(new WorldPosition(player.X + halfSpan, player.Y + halfSpan), WildsMap),
-        ];
+        var halfSpan = MinimapSceneBuilder.VisibleSpanTiles(2) * WorldUnits.PerTile / 2 - (2 * WorldUnits.PerTile);
+        MinimapExit[] cornerExit = [new(new WorldPosition(player.X + halfSpan, player.Y + halfSpan), WildsMap)];
 
         var squareList = new DrawListBuilder();
-        MinimapSceneBuilder.AppendMarkers(squareList, player, Direction.Up, cornerExit, viewPixels: 152, zoom: 2, round: false);
+        MinimapSceneBuilder.AppendMarkers(
+            squareList,
+            player,
+            Direction.Up,
+            cornerExit,
+            viewPixels: 152,
+            zoom: 2,
+            round: false
+        );
 
         var roundList = new DrawListBuilder();
-        MinimapSceneBuilder.AppendMarkers(roundList, player, Direction.Up, cornerExit, viewPixels: 152, zoom: 2, round: true);
+        MinimapSceneBuilder.AppendMarkers(
+            roundList,
+            player,
+            Direction.Up,
+            cornerExit,
+            viewPixels: 152,
+            zoom: 2,
+            round: true
+        );
 
         Assert.True(squareList.Count > roundList.Count);
 
         var facingDown = new DrawListBuilder();
-        MinimapSceneBuilder.AppendMarkers(facingDown, player, Direction.Down, [], viewPixels: 152, zoom: 2, round: false);
-        DrawQuad upTip = roundList.Build().Items.OfType<DrawQuad>().Last();
-        DrawQuad downTip = facingDown.Build().Items.OfType<DrawQuad>().Last();
+        MinimapSceneBuilder.AppendMarkers(
+            facingDown,
+            player,
+            Direction.Down,
+            [],
+            viewPixels: 152,
+            zoom: 2,
+            round: false
+        );
+        var upTip = roundList.Build().Items.OfType<DrawQuad>().Last();
+        var downTip = facingDown.Build().Items.OfType<DrawQuad>().Last();
         Assert.True(upTip.Destination.Y < downTip.Destination.Y);
     }
 
@@ -125,7 +170,7 @@ public sealed class MinimapSceneBuilderTests
     {
         var player = new WorldPosition(20_000, 20_000);
         var shapes = new HashSet<string>(StringComparer.Ordinal);
-        foreach (MinimapMarkKind kind in Enum.GetValues<MinimapMarkKind>())
+        foreach (var kind in Enum.GetValues<MinimapMarkKind>())
         {
             var here = Quads(new MinimapMark(kind, player), round: false);
             shapes.Add(string.Join(';', here.Select(static quad => quad.Destination.ToString())));

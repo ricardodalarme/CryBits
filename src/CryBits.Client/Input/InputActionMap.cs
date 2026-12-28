@@ -39,9 +39,7 @@ public sealed class InputActionMap
     /// <param name="deadzone">The analog deadzone in 0..1.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="deadzone"/> is outside 0..1.</exception>
     public InputActionMap(float deadzone = DefaultDeadzone)
-        : this(new Dictionary<InputAction, InputBinding[]>(), deadzone)
-    {
-    }
+        : this([], deadzone) { }
 
     private InputActionMap(Dictionary<InputAction, InputBinding[]> bindings, float deadzone)
     {
@@ -54,7 +52,7 @@ public sealed class InputActionMap
         Deadzone = deadzone;
 
         var actions = new List<InputAction>(bindings.Count);
-        foreach (InputAction action in bindings.Keys)
+        foreach (var action in bindings.Keys)
         {
             actions.Add(action);
         }
@@ -77,8 +75,7 @@ public sealed class InputActionMap
     public IReadOnlyList<InputAction> BoundActions { get; }
 
     /// <summary>The text of the default game bindings.</summary>
-    public static string DefaultBindings =>
-        """
+    public static string DefaultBindings => """
         # CryBits default bindings. Edit or replace this file to rebind.
         deadzone = 0.2
 
@@ -127,7 +124,7 @@ public sealed class InputActionMap
     /// <param name="action">The action to query.</param>
     /// <returns>The bindings in declaration order, or an empty span when the action is unbound.</returns>
     public ReadOnlySpan<InputBinding> this[InputAction action] =>
-        _bindings.TryGetValue(action, out InputBinding[]? bindings) ? bindings : NoBindings;
+        _bindings.TryGetValue(action, out var bindings) ? bindings : NoBindings;
 
     /// <summary>Returns whether an action has at least one binding.</summary>
     /// <param name="action">The action to query.</param>
@@ -139,7 +136,7 @@ public sealed class InputActionMap
     /// <returns><see langword="true"/> when any bound control is active.</returns>
     public bool IsActive(InputAction action, in InputSample sample)
     {
-        foreach (InputBinding binding in this[action])
+        foreach (var binding in this[action])
         {
             if (sample.IsActive(binding.Control, Deadzone))
             {
@@ -157,7 +154,17 @@ public sealed class InputActionMap
     public InputActionMap WithNewDefaults()
     {
         var map = this;
-        foreach (var action in (ReadOnlySpan<InputAction>)[InputAction.TargetAlly, InputAction.TargetClear, InputAction.Emotes, InputAction.Profile, InputAction.LinkItem, InputAction.Crafting])
+        foreach (
+            var action in (ReadOnlySpan<InputAction>)
+                [
+                    InputAction.TargetAlly,
+                    InputAction.TargetClear,
+                    InputAction.Emotes,
+                    InputAction.Profile,
+                    InputAction.LinkItem,
+                    InputAction.Crafting,
+                ]
+        )
         {
             if (!map.IsBound(action))
             {
@@ -198,7 +205,7 @@ public sealed class InputActionMap
         }
 
         var bindings = CopyBindings();
-        InputBinding[] existing = bindings.TryGetValue(action, out InputBinding[]? list) ? list : NoBindings;
+        var existing = bindings.TryGetValue(action, out var list) ? list : NoBindings;
 
         var binding = new InputBinding(control);
         if (Array.IndexOf(existing, binding) >= 0)
@@ -257,14 +264,13 @@ public sealed class InputActionMap
     public string ToText()
     {
         var text = new StringBuilder();
-        text.Append("deadzone = ")
-            .AppendLine(Deadzone.ToString("R", CultureInfo.InvariantCulture));
+        text.Append("deadzone = ").AppendLine(Deadzone.ToString("R", CultureInfo.InvariantCulture));
 
-        foreach (InputAction action in _boundActions)
+        foreach (var action in _boundActions)
         {
             text.Append(action.ToString()).Append(" = ");
 
-            InputBinding[] bindings = _bindings[action];
+            var bindings = _bindings[action];
             for (var i = 0; i < bindings.Length; i++)
             {
                 if (i > 0)
@@ -290,7 +296,7 @@ public sealed class InputActionMap
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        if (!TryParse(text, out InputActionMap? map, out string? error))
+        if (!TryParse(text, out var map, out var error))
         {
             throw new FormatException(error);
         }
@@ -306,7 +312,8 @@ public sealed class InputActionMap
     public static bool TryParse(
         string? text,
         [NotNullWhen(true)] out InputActionMap? map,
-        [NotNullWhen(false)] out string? error)
+        [NotNullWhen(false)] out string? error
+    )
     {
         map = null;
         error = null;
@@ -323,28 +330,30 @@ public sealed class InputActionMap
 
         for (var i = 0; i < lines.Length; i++)
         {
-            string line = lines[i].Trim();
+            var line = lines[i].Trim();
             if (line.Length == 0 || line[0] == '#')
             {
                 continue;
             }
 
-            int separator = line.IndexOf('=', StringComparison.Ordinal);
+            var separator = line.IndexOf('=', StringComparison.Ordinal);
             if (separator <= 0)
             {
                 error = LineError(i, "expected 'action = control, ...'.");
                 return false;
             }
 
-            string name = line[..separator].Trim();
-            string value = line[(separator + 1)..].Trim();
+            var name = line[..separator].Trim();
+            var value = line[(separator + 1)..].Trim();
 
             if (name.Equals("deadzone", StringComparison.OrdinalIgnoreCase))
             {
-                if (!float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed)
+                if (
+                    !float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
                     || !float.IsFinite(parsed)
                     || parsed < 0f
-                    || parsed > 1f)
+                    || parsed > 1f
+                )
                 {
                     error = LineError(i, "the deadzone must be a number in 0..1.");
                     return false;
@@ -355,16 +364,20 @@ public sealed class InputActionMap
             }
 
             // Saved files from when the key screen and the equipment window had shortcuts still name them.
-            if (name.Equals("KeyBindings", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("Equipment", StringComparison.OrdinalIgnoreCase))
+            if (
+                name.Equals("KeyBindings", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("Equipment", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 continue;
             }
 
-            if (name.Length == 0
+            if (
+                name.Length == 0
                 || char.IsAsciiDigit(name[0])
                 || name[0] is '-' or '+'
-                || !TryParseAction(name, out InputAction action))
+                || !TryParseAction(name, out var action)
+            )
             {
                 error = LineError(i, $"'{name}' is not a known action.");
                 return false;
@@ -373,10 +386,10 @@ public sealed class InputActionMap
             var controls = new List<InputBinding>();
             if (value.Length > 0)
             {
-                foreach (string part in value.Split(','))
+                foreach (var part in value.Split(','))
                 {
-                    string controlText = part.Trim();
-                    if (!InputControlExtensions.TryParse(controlText, out InputControl control))
+                    var controlText = part.Trim();
+                    if (!InputControlExtensions.TryParse(controlText, out var control))
                     {
                         error = LineError(i, $"'{controlText}' is not a known control.");
                         return false;
@@ -410,7 +423,7 @@ public sealed class InputActionMap
     private static bool TryParseAction(string name, out InputAction action)
     {
         // Exact member-name matching rejects numeric values and combined comma-separated names.
-        foreach (InputAction candidate in InputActions.All)
+        foreach (var candidate in InputActions.All)
         {
             if (string.Equals(candidate.ToString(), name, StringComparison.OrdinalIgnoreCase))
             {
@@ -426,7 +439,7 @@ public sealed class InputActionMap
     private Dictionary<InputAction, InputBinding[]> CopyBindings()
     {
         var copy = new Dictionary<InputAction, InputBinding[]>(_bindings.Count);
-        foreach (KeyValuePair<InputAction, InputBinding[]> pair in _bindings)
+        foreach (var pair in _bindings)
         {
             copy.Add(pair.Key, [.. pair.Value]);
         }

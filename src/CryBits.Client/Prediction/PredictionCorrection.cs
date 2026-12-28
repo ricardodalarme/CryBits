@@ -73,9 +73,7 @@ public sealed class PredictionCorrection
     {
         ArgumentOutOfRangeException.ThrowIfNegative(elapsedMilliseconds);
 
-        ElapsedMilliseconds = (int)Math.Min(
-            (long)DurationMilliseconds,
-            (long)ElapsedMilliseconds + elapsedMilliseconds);
+        ElapsedMilliseconds = (int)Math.Min(DurationMilliseconds, (long)ElapsedMilliseconds + elapsedMilliseconds);
 
         return IsComplete;
     }
@@ -95,4 +93,5 @@ public readonly record struct PredictionReconcileResult(
     int DroppedCommands,
     int ReplayedCommands,
     bool CorrectionStarted,
-    long DeltaUnits);
+    long DeltaUnits
+);

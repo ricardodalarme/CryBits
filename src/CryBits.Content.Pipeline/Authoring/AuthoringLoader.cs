@@ -1,13 +1,11 @@
-using CryBits.Content.Assets;
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Pipeline.Folders;
-using CryBits.Content.Pipeline.Assets;
-using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Content.Pipeline.Assets;
+using CryBits.Content.Pipeline.Diagnostics;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Rules;
-using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Authoring;
 
@@ -32,7 +30,8 @@ internal sealed record LoadedAuthoring(
     ImmutableArray<int> TextCodepoints,
     ImmutableArray<UiDocumentLoader.UiDocument> UiDocuments,
     ImmutableArray<UiProjectLoader.UiFile> UiFiles,
-    ImmutableArray<AssetRequest> Assets);
+    ImmutableArray<AssetRequest> Assets
+);
 
 /// <summary>
 /// Reads the authoring workspace into immutable content fragments.
@@ -77,7 +76,8 @@ internal static class AuthoringLoader
         string assetRoot,
         CompileDiagnosticBag diagnostics,
         ContentVocabulary? effects = null,
-        IReadOnlyList<string>? overlays = null)
+        IReadOnlyList<string>? overlays = null
+    )
     {
         ArgumentNullException.ThrowIfNull(authoringRoot);
         ArgumentNullException.ThrowIfNull(assetRoot);
@@ -90,7 +90,8 @@ internal static class AuthoringLoader
                 CompileDiagnosticCodes.MissingRoot,
                 "The authoring root does not exist.",
                 CompileSources.Document("."),
-                "Point the request at the directory that holds rules.json and the authoring folders.");
+                "Point the request at the directory that holds rules.json and the authoring folders."
+            );
             return null;
         }
 
@@ -110,30 +111,23 @@ internal static class AuthoringLoader
         foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, MapsDirectory, diagnostics))
         {
             var relative = AuthoringPaths.Relative(authoringRoot, file);
-            if (AuthoringJson.ReadBytes(file, relative, diagnostics) is { } bytes
-                && MapFile.Read(bytes, relative, diagnostics, registry) is { } map)
+            if (
+                AuthoringJson.ReadBytes(file, relative, diagnostics) is { } bytes
+                && MapFile.Read(bytes, relative, diagnostics, registry) is { } map
+            )
             {
                 maps.Add(map);
             }
         }
 
-        var localization = LoadLocalization(
-            contentRoots,
-            rules.FallbackLocale,
-            diagnostics,
-            out var textCodepoints);
+        var localization = LoadLocalization(contentRoots, rules.FallbackLocale, diagnostics, out var textCodepoints);
 
         var uiDocuments = new List<UiDocumentLoader.UiDocument>();
         var uiIds = new HashSet<Guid>();
         foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, UiDirectory, diagnostics))
         {
             var relative = AuthoringPaths.Relative(authoringRoot, file);
-            var document = UiDocumentLoader.Load(
-                authoringRoot,
-                file,
-                relative,
-                textCodepoints,
-                diagnostics);
+            var document = UiDocumentLoader.Load(authoringRoot, file, relative, textCodepoints, diagnostics);
             if (document is not { } loaded)
             {
                 continue;
@@ -145,7 +139,8 @@ internal static class AuthoringLoader
                     CompileDiagnosticCodes.DuplicateId,
                     FormattableString.Invariant($"The UI document identity '{loaded.Id:D}' is used twice."),
                     CompileSources.Document(relative),
-                    "Give every UI document a unique identity.");
+                    "Give every UI document a unique identity."
+                );
                 continue;
             }
 
@@ -168,13 +163,12 @@ internal static class AuthoringLoader
             ImmutableArray.Create(orderedCodepoints),
             [.. uiDocuments],
             uiFiles,
-            AssetManifestLoader.Load(authoringRoot, assetRoot, diagnostics));
+            AssetManifestLoader.Load(authoringRoot, assetRoot, diagnostics)
+        );
     }
 
     /// <summary>Reads the rules document.</summary>
-    private static RulesDocument.Content LoadRules(
-        string authoringRoot,
-        CompileDiagnosticBag diagnostics)
+    private static RulesDocument.Content LoadRules(string authoringRoot, CompileDiagnosticBag diagnostics)
     {
         var path = Path.Combine(authoringRoot, RulesFileName);
         if (!File.Exists(path))
@@ -183,7 +177,8 @@ internal static class AuthoringLoader
                 CompileDiagnosticCodes.MissingFile,
                 "The authoring root has no rules.json document.",
                 CompileSources.Document(RulesFileName),
-                "Add rules.json with the movement, combat, vitals, progression, loot, and shop tunables.");
+                "Add rules.json with the movement, combat, vitals, progression, loot, and shop tunables."
+            );
             return RulesDocument.Default;
         }
 
@@ -197,7 +192,8 @@ internal static class AuthoringLoader
                 CompileDiagnosticCodes.ReadFailed,
                 "The document cannot be read.",
                 CompileSources.Document(RulesFileName),
-                "Check the file permissions and recompile.");
+                "Check the file permissions and recompile."
+            );
             return RulesDocument.Default;
         }
     }
@@ -207,7 +203,8 @@ internal static class AuthoringLoader
         string[] roots,
         string fallbackLocale,
         CompileDiagnosticBag diagnostics,
-        out HashSet<int> textCodepoints)
+        out HashSet<int> textCodepoints
+    )
     {
         var documents = new List<(string Path, LocalizationDocumentDto Document)>();
         foreach (var root in roots)
@@ -219,7 +216,8 @@ internal static class AuthoringLoader
                     file,
                     relative,
                     AuthoringJsonContext.Default.LocalizationDocumentDto,
-                    diagnostics);
+                    diagnostics
+                );
                 if (document is not null)
                 {
                     documents.Add((relative, document));

@@ -1,22 +1,19 @@
-using CryBits.Content.Serialization;
-using CryBits.Content.Assets;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Reading;
-using CryBits.Content.Localization;
-using CryBits.Content.Maps;
-using CryBits.Content.Rules;
-using CryBits.Content.Pipeline.Tools;
-using CryBits.Content.Pipeline.Workspace.Documents;
-using CryBits.Content.Pipeline.Workspace.Publishing;
-using CryBits.Core.Diagnostics;
-using CryBits.Core.Hashing;
-using CryBits.Core.Ids;
-using SkiaSharp;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Workspace.Publishing;
+using CryBits.Content.Reading;
+using CryBits.Content.Rules;
+using CryBits.Core.Diagnostics;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
+using SkiaSharp;
 
 namespace CryBits.Content.Pipeline.Folders;
 
@@ -44,8 +41,7 @@ public sealed class ProjectFolder
         AllowTrailingCommas = true,
     };
 
-    private Dictionary<string, ContentHash> _seen;
-    private readonly ContentVocabulary _effects;
+    private readonly Dictionary<string, ContentHash> _seen;
 
     // Which file each module definition was read from. Saving never guesses again.
     private readonly Dictionary<(Type Type, Guid Id), string> _moduleFiles;
@@ -55,13 +51,14 @@ public sealed class ProjectFolder
         ContentSnapshot snapshot,
         Dictionary<string, ContentHash> seen,
         ContentVocabulary effects,
-        Dictionary<(Type Type, Guid Id), string> moduleFiles)
+        Dictionary<(Type Type, Guid Id), string> moduleFiles
+    )
     {
         _moduleFiles = moduleFiles;
         Path = path;
         Snapshot = snapshot;
         _seen = seen;
-        _effects = effects;
+        Effects = effects;
     }
 
     /// <summary>The absolute folder path.</summary>
@@ -71,7 +68,7 @@ public sealed class ProjectFolder
     public ContentSnapshot Snapshot { get; private set; }
 
     /// <summary>The effect registry used to compile, read, validate, and write this project.</summary>
-    public ContentVocabulary Effects => _effects;
+    public ContentVocabulary Effects { get; }
 
     /// <summary>Opens a project folder.</summary>
     /// <param name="path">The project folder path.</param>
@@ -82,8 +79,7 @@ public sealed class ProjectFolder
     /// <param name="path">The project folder path.</param>
     /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
     /// <exception cref="ProjectFolderException">The folder has problems that stop it from loading.</exception>
-    public static ProjectFolder Open(string path, ContentVocabulary? effects) =>
-        Open(path, effects, null);
+    public static ProjectFolder Open(string path, ContentVocabulary? effects) => Open(path, effects, null);
 
     /// <summary>Opens a project folder with an effect registry and the definition types its modules add.</summary>
     /// <param name="path">The project folder path.</param>
@@ -95,7 +91,8 @@ public sealed class ProjectFolder
     public static ProjectFolder Open(
         string path,
         ContentVocabulary? effects,
-        IReadOnlyList<Type>? moduleDefinitionTypes)
+        IReadOnlyList<Type>? moduleDefinitionTypes
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var registry = effects ?? ContentVocabulary.BuiltIn;
@@ -109,7 +106,8 @@ public sealed class ProjectFolder
         {
             ContentPaths.RequireLinksInside(root);
         }
-        catch (Exception exception) when (exception is ContentToolException or IOException or UnauthorizedAccessException)
+        catch (Exception exception)
+            when (exception is ContentToolException or IOException or UnauthorizedAccessException)
         {
             throw new ProjectFolderException(exception.Message, exception);
         }
@@ -122,17 +120,19 @@ public sealed class ProjectFolder
             var result = SourceCompiler.Compile(root, System.IO.Path.Combine(root, "assets"), output, registry);
             if (!result.Success)
             {
-                var problems = result.Diagnostics
-                    .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                var problems = result
+                    .Diagnostics.Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
                     .Select(static diagnostic => $"{diagnostic.Source}: {diagnostic.Message}");
                 throw new ProjectFolderException(
-                    $"The project has problems:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+                    $"The project has problems:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}"
+                );
             }
 
             var read = ContentBundleSnapshotReader.Read(
                 File.ReadAllBytes(output),
                 result.SchemaHash,
-                effects: registry);
+                effects: registry
+            );
             if (!read.Success)
             {
                 throw new ProjectFolderException(read.Error!.Value.Message);
@@ -220,7 +220,9 @@ public sealed class ProjectFolder
         SaveAssets(draft.Assets, documents);
         var maps = ChangedMaps(draft.Maps);
 
-        var changed = documents.Keys.Concat(maps.Keys).Concat(removedModuleFiles)
+        var changed = documents
+            .Keys.Concat(maps.Keys)
+            .Concat(removedModuleFiles)
             // Removing a file that is already gone changes nothing, so it is no conflict.
             .Where(file => !Matches(file) && !(removedModuleFiles.Contains(file) && !File.Exists(Full(file))))
             .Distinct(StringComparer.Ordinal)
@@ -272,7 +274,12 @@ public sealed class ProjectFolder
             _seen.Remove(file);
         }
 
-        foreach (var key in _moduleFiles.Where(pair => removedModuleFiles.Contains(pair.Value)).Select(pair => pair.Key).ToArray())
+        foreach (
+            var key in _moduleFiles
+                .Where(pair => removedModuleFiles.Contains(pair.Value))
+                .Select(pair => pair.Key)
+                .ToArray()
+        )
         {
             _moduleFiles.Remove(key);
         }
@@ -290,21 +297,26 @@ public sealed class ProjectFolder
         string root,
         ContentSnapshot snapshot,
         IReadOnlyList<Type> moduleDefinitionTypes,
-        Dictionary<(Type Type, Guid Id), string> moduleFiles)
+        Dictionary<(Type Type, Guid Id), string> moduleFiles
+    )
     {
         var errors = new List<string>();
         var definitions = snapshot.Definitions;
         var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var type in moduleDefinitionTypes
-                     .Distinct()
-                     .OrderBy(static candidate => candidate.FullName, StringComparer.Ordinal))
+        foreach (
+            var type in moduleDefinitionTypes
+                .Distinct()
+                .OrderBy(static candidate => candidate.FullName, StringComparer.Ordinal)
+        )
         {
             var name = ContentType.Of(type).Name;
             if (!names.Add(name))
             {
                 errors.Add(
                     FormattableString.Invariant(
-                        $"definitions/{name}: more than one module definition type uses this name."));
+                        $"definitions/{name}: more than one module definition type uses this name."
+                    )
+                );
                 continue;
             }
 
@@ -356,7 +368,8 @@ public sealed class ProjectFolder
         if (errors.Count > 0)
         {
             throw new ProjectFolderException(
-                $"The module definitions have problems:{Environment.NewLine}{string.Join(Environment.NewLine, errors)}");
+                $"The module definitions have problems:{Environment.NewLine}{string.Join(Environment.NewLine, errors)}"
+            );
         }
 
         return snapshot.WithDefinitions(definitions);
@@ -366,10 +379,12 @@ public sealed class ProjectFolder
         ContentSnapshot draft,
         Dictionary<string, Document> documents,
         HashSet<string> removed,
-        Dictionary<(Type Type, Guid Id), string> createdFiles)
+        Dictionary<(Type Type, Guid Id), string> createdFiles
+    )
     {
         var types = new HashSet<Type>(
-            Snapshot.Definitions.ModuleCatalogs.Select(static catalog => catalog.DefinitionType));
+            Snapshot.Definitions.ModuleCatalogs.Select(static catalog => catalog.DefinitionType)
+        );
         foreach (var catalog in draft.Definitions.ModuleCatalogs)
         {
             types.Add(catalog.DefinitionType);
@@ -397,9 +412,7 @@ public sealed class ProjectFolder
             {
                 before.TryGetValue(id, out var previous);
                 var afterJson = ModuleDefinitionJson.ToJsonObject(definition);
-                var beforeJson = previous is null
-                    ? new JsonObject()
-                    : ModuleDefinitionJson.ToJsonObject(previous);
+                var beforeJson = previous is null ? [] : ModuleDefinitionJson.ToJsonObject(previous);
                 if (previous is not null && JsonNode.DeepEquals(beforeJson, afterJson))
                 {
                     continue;
@@ -415,15 +428,15 @@ public sealed class ProjectFolder
                 }
 
                 var created = file ?? NewModuleFile(name, id, documents, removed);
-                var newDocument = new Document(null, new JsonObject());
-                newDocument.Merge(new JsonObject(), afterJson, newDocument.Root, []);
+                var newDocument = new Document(null, []);
+                newDocument.Merge([], afterJson, newDocument.Root, []);
                 documents[created] = newDocument;
                 createdFiles[(type, id)] = created;
             }
         }
     }
 
-    private static Dictionary<Guid, object> DefinitionsById(CryBits.Content.Catalogs.IDefinitionCatalog? catalog)
+    private static Dictionary<Guid, object> DefinitionsById(IDefinitionCatalog? catalog)
     {
         var definitions = new Dictionary<Guid, object>();
         if (catalog is null)
@@ -464,12 +477,14 @@ public sealed class ProjectFolder
     {
         try
         {
-            return Parse(file).Any(property =>
-                string.Equals(property.Key, "id", StringComparison.OrdinalIgnoreCase)
-                && property.Value is JsonValue value
-                && value.TryGetValue(out string? text)
-                && Guid.TryParse(text, out var found)
-                && found == id);
+            return Parse(file)
+                .Any(property =>
+                    string.Equals(property.Key, "id", StringComparison.OrdinalIgnoreCase)
+                    && property.Value is JsonValue value
+                    && value.TryGetValue(out string? text)
+                    && Guid.TryParse(text, out var found)
+                    && found == id
+                );
         }
         catch (ProjectFolderException)
         {
@@ -477,17 +492,11 @@ public sealed class ProjectFolder
         }
     }
 
-    private string NewModuleFile(
-        string name,
-        Guid id,
-        Dictionary<string, Document> documents,
-        HashSet<string> removed)
+    private string NewModuleFile(string name, Guid id, Dictionary<string, Document> documents, HashSet<string> removed)
     {
         var stem = FormattableString.Invariant($"definitions/{name}/{id:N}");
         var file = stem + ".json";
-        for (var suffix = 2;
-             File.Exists(Full(file)) || documents.ContainsKey(file) || removed.Contains(file);
-             suffix++)
+        for (var suffix = 2; File.Exists(Full(file)) || documents.ContainsKey(file) || removed.Contains(file); suffix++)
         {
             file = FormattableString.Invariant($"{stem}-{suffix}.json");
         }
@@ -512,7 +521,8 @@ public sealed class ProjectFolder
         if (audio ? extension is not (".wav" or ".ogg") : extension is not (".png" or ".jpg" or ".jpeg"))
         {
             throw new ProjectFolderException(
-                audio ? "A sound must be a .wav or .ogg file." : "An image must be a .png or .jpg file.");
+                audio ? "A sound must be a .wav or .ogg file." : "An image must be a .png or .jpg file."
+            );
         }
 
         var (directory, kind) = use switch
@@ -538,7 +548,8 @@ public sealed class ProjectFolder
 
         var content = File.ReadAllBytes(source);
         var id = StableContentIds.Derive(
-            FormattableString.Invariant($"asset:{path}:{ContentHash.From(content).ToHex()}"));
+            FormattableString.Invariant($"asset:{path}:{ContentHash.From(content).ToHex()}")
+        );
         return AddAsset(id, path, entry, content);
     }
 
@@ -558,19 +569,29 @@ public sealed class ProjectFolder
         }
 
         var id = StableContentIds.Derive(
-            FormattableString.Invariant($"asset:{path}:{ContentHash.From(sheet.Png).ToHex()}"));
+            FormattableString.Invariant($"asset:{path}:{ContentHash.From(sheet.Png.AsSpan()).ToHex()}")
+        );
         var frame = sheet.Cut.Frames[0];
         var (pivotX, pivotY) = SheetPatterns.Pivot(frame.Width, frame.Height, Snapshot.Rules.TileSize);
         var entry = new JsonObject { ["kind"] = "spriteSheet" };
         var asset = new AssetDescriptor(
-            new AssetId(id), AssetKind.SpriteSheet, ContentHash.From(sheet.Png), sheet.Width, sheet.Height,
-            pivotX, pivotY, 0, sheet.Cut.Frames, sheet.Cut.Sheet);
+            new AssetId(id),
+            AssetKind.SpriteSheet,
+            ContentHash.From(sheet.Png.AsSpan()),
+            sheet.Width,
+            sheet.Height,
+            pivotX,
+            pivotY,
+            0,
+            sheet.Cut.Frames,
+            sheet.Cut.Sheet
+        );
         foreach (var (key, value) in SheetJson(asset))
         {
             entry[key] = value!.DeepClone();
         }
 
-        return (AddAsset(id, path, entry, sheet.Png), new AssetId(id), sheet.Notes);
+        return (AddAsset(id, path, entry, [.. sheet.Png]), new AssetId(id), sheet.Notes);
     }
 
     /// <summary>
@@ -589,7 +610,8 @@ public sealed class ProjectFolder
             BlankTileAsset.Id.Value,
             BlankTileAsset.Path,
             new JsonObject { ["kind"] = "texture" },
-            BlankTileAsset.Png());
+            BlankTileAsset.Png()
+        );
     }
 
     /// <summary>
@@ -608,7 +630,8 @@ public sealed class ProjectFolder
         var root = Parse(Manifest);
         var list = root["assets"] as JsonArray ?? [];
         var entry = list.FirstOrDefault(node =>
-            Guid.TryParse((string?)node?["id"], out var candidate) && candidate == id.Value);
+            Guid.TryParse((string?)node?["id"], out var candidate) && candidate == id.Value
+        );
         if (entry is null)
         {
             return Snapshot.Assets;
@@ -688,7 +711,7 @@ public sealed class ProjectFolder
         var (width, height) = (codec.Info.Width, codec.Info.Height);
         var guess = SheetPatterns.Guess(width, height);
         // RPG Maker names a sheet of one character with a leading $.
-        if (guess.Pattern == SheetPatternKind.Walk3x4 && name.TrimStart('!').StartsWith('$'))
+        if (guess.Pattern == SheetPatternKind.Walk3x4 && name.TrimStart('!').StartsWith('$', StringComparison.Ordinal))
         {
             guess = new SheetCutOptions(SheetPatternKind.RpgMakerSingle);
         }
@@ -696,7 +719,8 @@ public sealed class ProjectFolder
         if (guess.Pattern == SheetPatternKind.Strip && width % height != 0)
         {
             throw new ProjectFolderException(
-                $"No character layout divides {width}x{height}. A sheet has 3 or 4 columns and 4 rows of equal pictures, or is one row of square ones.");
+                $"No character layout divides {width}x{height}. A sheet has 3 or 4 columns and 4 rows of equal pictures, or is one row of square ones."
+            );
         }
 
         SheetCut cut;
@@ -710,9 +734,10 @@ public sealed class ProjectFolder
         }
 
         var first = cut.Frames[0];
-        var (pivotX, pivotY) = guess.Pattern == SheetPatternKind.Walk3x4
-            ? (0, 0)
-            : SheetPatterns.Pivot(first.Width, first.Height, Snapshot.Rules.TileSize);
+        var (pivotX, pivotY) =
+            guess.Pattern == SheetPatternKind.Walk3x4
+                ? (0, 0)
+                : SheetPatterns.Pivot(first.Width, first.Height, Snapshot.Rules.TileSize);
         var asset = new AssetDescriptor(
             new AssetId(Guid.NewGuid()),
             AssetKind.SpriteSheet,
@@ -723,7 +748,8 @@ public sealed class ProjectFolder
             pivotY,
             0,
             cut.Frames,
-            guess.Pattern == SheetPatternKind.Walk3x4 ? null : cut.Sheet);
+            guess.Pattern == SheetPatternKind.Walk3x4 ? null : cut.Sheet
+        );
         foreach (var (key, value) in SheetJson(asset))
         {
             entry[key] = value!.DeepClone();
@@ -733,30 +759,37 @@ public sealed class ProjectFolder
     private void RejectUnsupported(ContentSnapshot draft)
     {
         // Cuts, animations and pivot are edited here; adding and removing files is an import.
-        var sameFiles = draft.Assets.Count == Snapshot.Assets.Count && draft.Assets.Items.All(asset =>
-            Snapshot.Assets.TryGet(asset.Id, out var saved)
-            && saved.Kind == asset.Kind
-            && saved.ContentHash == asset.ContentHash
-            && saved.Width == asset.Width
-            && saved.Height == asset.Height);
+        var sameFiles =
+            draft.Assets.Count == Snapshot.Assets.Count
+            && draft.Assets.Items.All(asset =>
+                Snapshot.Assets.TryGet(asset.Id, out var saved)
+                && saved.Kind == asset.Kind
+                && saved.ContentHash == asset.ContentHash
+                && saved.Width == asset.Width
+                && saved.Height == asset.Height
+            );
         if (!sameFiles)
         {
             throw new ProjectFolderException(
-                "Saving changes to images and sounds into a folder is not supported yet. Nothing was written; undo those changes to save the rest.");
+                "Saving changes to images and sounds into a folder is not supported yet. Nothing was written; undo those changes to save the rest."
+            );
         }
     }
 
     /// <summary>The new bytes of every map file that differs, or <see langword="null"/> to delete one.</summary>
     private Dictionary<string, byte[]?> ChangedMaps(MapCatalog draft)
     {
-        var files = Files("maps").ToDictionary(file => Parse(file)["id"]?.GetValue<string>() is { } id && Guid.TryParse(id, out var value) ? value : Guid.Empty);
+        var files = Files("maps")
+            .ToDictionary(file =>
+                Parse(file)["id"]?.GetValue<string>() is { } id && Guid.TryParse(id, out var value) ? value : Guid.Empty
+            );
         var before = Snapshot.Maps.Items.ToDictionary(static map => map.Definition.Id.Value);
         var changed = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
         foreach (var map in draft.Items)
         {
             var id = map.Definition.Id.Value;
-            var bytes = MapFile.Write(map, _effects);
-            if (before.Remove(id, out var old) && bytes.AsSpan().SequenceEqual(MapFile.Write(old, _effects)))
+            var bytes = MapFile.Write(map, Effects);
+            if (before.Remove(id, out var old) && bytes.AsSpan().SequenceEqual(MapFile.Write(old, Effects)))
             {
                 continue;
             }
@@ -799,12 +832,13 @@ public sealed class ProjectFolder
 
             var document = Load(documents, "assets.json");
             var list = document.Root["assets"] as JsonArray ?? [];
-            var index = list.Select(static (node, at) => (node, at)).Where(pair =>
-                Guid.TryParse((string?)pair.node?["id"], out var id) && id == asset.Id.Value)
+            var index = list.Select(static (node, at) => (node, at))
+                .Where(pair => Guid.TryParse((string?)pair.node?["id"], out var id) && id == asset.Id.Value)
                 .Select(static pair => (int?)pair.at)
                 .FirstOrDefault()
                 ?? throw new ProjectFolderException(
-                    "assets.json no longer lists an edited sheet. Open the project again.");
+                    "assets.json no longer lists an edited sheet. Open the project again."
+                );
             document.Merge(before, after, (JsonObject)list[index]!, ["assets", index]);
         }
     }
@@ -825,23 +859,25 @@ public sealed class ProjectFolder
 
         if (!asset.Frames.IsEmpty)
         {
-            json["frames"] = new JsonArray([.. asset.Frames.Select(static frame =>
-            {
-                var written = new JsonObject
+            json["frames"] = new JsonArray([
+                .. asset.Frames.Select(static frame =>
                 {
-                    ["x"] = frame.X,
-                    ["y"] = frame.Y,
-                    ["width"] = frame.Width,
-                    ["height"] = frame.Height,
-                    ["durationTicks"] = frame.DurationTicks,
-                };
-                if (frame.Mirrored)
-                {
-                    written["mirrored"] = true;
-                }
+                    var written = new JsonObject
+                    {
+                        ["x"] = frame.X,
+                        ["y"] = frame.Y,
+                        ["width"] = frame.Width,
+                        ["height"] = frame.Height,
+                        ["durationTicks"] = frame.DurationTicks,
+                    };
+                    if (frame.Mirrored)
+                    {
+                        written["mirrored"] = true;
+                    }
 
-                return (JsonNode)written;
-            })]);
+                    return (JsonNode)written;
+                }),
+            ]);
         }
 
         if (asset.SpriteSheet is { } sheet)
@@ -849,65 +885,71 @@ public sealed class ProjectFolder
             json["sheet"] = new JsonObject
             {
                 ["directions"] = (int)sheet.Directions,
-                ["animations"] = new JsonArray([.. sheet.Animations.Select(static clip =>
-                {
-                    var written = new JsonObject
+                ["animations"] = new JsonArray([
+                    .. sheet.Animations.Select(static clip =>
                     {
-                        ["name"] = clip.Name,
-                        ["frames"] = new JsonArray([.. clip.FrameIndices.Select(static index => (JsonNode)index)]),
-                        ["loop"] = clip.Loop,
-                    };
-                    if (clip.FrameTicks is { } ticks)
-                    {
-                        written["frameTicks"] = ticks;
-                    }
-
-                    if (clip.Next is { } next)
-                    {
-                        written["next"] = next;
-                    }
-
-                    if (clip.Marks.Length > 0)
-                    {
-                        written["marks"] = new JsonArray([.. clip.Marks.Select(static mark =>
+                        var written = new JsonObject
                         {
-                            var entry = new JsonObject
-                            {
-                                ["step"] = mark.Step,
-                                ["kind"] = mark.Kind.ToString().ToLowerInvariant(),
-                            };
-                            if (mark.Reference != Guid.Empty)
-                            {
-                                entry["id"] = mark.Reference.ToString("D");
-                            }
+                            ["name"] = clip.Name,
+                            ["frames"] = new JsonArray([.. clip.FrameIndices.Select(static index => (JsonNode)index)]),
+                            ["loop"] = clip.Loop,
+                        };
+                        if (clip.FrameTicks is { } ticks)
+                        {
+                            written["frameTicks"] = ticks;
+                        }
 
-                            return (JsonNode)entry;
-                        })]);
-                    }
+                        if (clip.Next is { } next)
+                        {
+                            written["next"] = next;
+                        }
 
-                    return (JsonNode)written;
-                })]),
+                        if (clip.Marks.Length > 0)
+                        {
+                            written["marks"] = new JsonArray([
+                                .. clip.Marks.Select(static mark =>
+                                {
+                                    var entry = new JsonObject
+                                    {
+                                        ["step"] = mark.Step,
+                                        ["kind"] = mark.Kind.ToString().ToLowerInvariant(),
+                                    };
+                                    if (mark.Reference != Guid.Empty)
+                                    {
+                                        entry["id"] = mark.Reference.ToString("D");
+                                    }
+
+                                    return (JsonNode)entry;
+                                }),
+                            ]);
+                        }
+
+                        return (JsonNode)written;
+                    }),
+                ]),
             };
 
             if (sheet.Anchors.Length > 0)
             {
-                json["sheet"]!["anchors"] = new JsonArray([.. sheet.Anchors.Select(static anchor =>
-                {
-                    var entry = new JsonObject
+                json["sheet"]!["anchors"] = new JsonArray([
+                    .. sheet.Anchors.Select(static anchor =>
                     {
-                        ["pictureX"] = anchor.PictureX,
-                        ["pictureY"] = anchor.PictureY,
-                        ["point"] = anchor.Point.ToString().ToLowerInvariant(),
-                        ["x"] = anchor.X,
-                        ["y"] = anchor.Y,
-                    };
-                    if (anchor.Mirrored)
-                    {
-                        entry["mirrored"] = true;
-                    }
+                        var entry = new JsonObject
+                        {
+                            ["pictureX"] = anchor.PictureX,
+                            ["pictureY"] = anchor.PictureY,
+                            ["point"] = anchor.Point.ToString().ToLowerInvariant(),
+                            ["x"] = anchor.X,
+                            ["y"] = anchor.Y,
+                        };
+                        if (anchor.Mirrored)
+                        {
+                            entry["mirrored"] = true;
+                        }
 
-                    return (JsonNode)entry;
-                })]);
+                        return (JsonNode)entry;
+                    }),
+                ]);
             }
         }
 
@@ -916,9 +958,10 @@ public sealed class ProjectFolder
 
     private void SaveDefinitions(ContentSnapshot draft, Dictionary<string, Document> documents)
     {
-        var before = DefinitionJson.All(Snapshot.Definitions, _effects);
-        var after = DefinitionJson.All(draft.Definitions, _effects);
-        var changed = before.Keys.Union(after.Keys)
+        var before = DefinitionJson.All(Snapshot.Definitions, Effects);
+        var after = DefinitionJson.All(draft.Definitions, Effects);
+        var changed = before
+            .Keys.Union(after.Keys)
             .Where(key => !JsonNode.DeepEquals(before.GetValueOrDefault(key), after.GetValueOrDefault(key)))
             .ToArray();
         if (changed.Length == 0)
@@ -992,17 +1035,16 @@ public sealed class ProjectFolder
         }
 
         var held = files.Select(file => Parse(file)["entries"] as JsonObject ?? []).ToArray();
-        var keys = before.Select(static entry => entry.Key)
+        var keys = before
+            .Select(static entry => entry.Key)
             .Union(after.Select(static entry => entry.Key))
             .Where(key => !JsonNode.DeepEquals(before[key], after[key]));
-        foreach (var group in keys.GroupBy(key => Math.Max(0, Array.FindIndex(held, entries => entries.ContainsKey(key)))))
+        foreach (
+            var group in keys.GroupBy(key => Math.Max(0, Array.FindIndex(held, entries => entries.ContainsKey(key))))
+        )
         {
             var document = Load(documents, files[group.Key]);
-            document.Merge(
-                Pick(before, group),
-                Pick(after, group),
-                document.Object("entries"),
-                ["entries"]);
+            document.Merge(Pick(before, group), Pick(after, group), document.Object("entries"), ["entries"]);
         }
     }
 
@@ -1077,9 +1119,13 @@ public sealed class ProjectFolder
     {
         var full = Full(directory);
         return Directory.Exists(full)
-            ? [.. Directory.EnumerateFiles(full, "*.json")
-                .Select(file => $"{directory}/{System.IO.Path.GetFileName(file)}")
-                .Order(StringComparer.Ordinal)]
+            ?
+            [
+                .. Directory
+                    .EnumerateFiles(full, "*.json")
+                    .Select(file => $"{directory}/{System.IO.Path.GetFileName(file)}")
+                    .Order(StringComparer.Ordinal),
+            ]
             : [];
     }
 
@@ -1111,11 +1157,13 @@ public sealed class ProjectFolder
             : !_seen.ContainsKey(file);
 
     private static Dictionary<string, ContentHash> Fingerprint(string root) =>
-        Directory.EnumerateFiles(root, "*.json", SearchOption.AllDirectories)
+        Directory
+            .EnumerateFiles(root, "*.json", SearchOption.AllDirectories)
             .ToDictionary(
                 file => System.IO.Path.GetRelativePath(root, file).Replace('\\', '/'),
                 file => ContentHash.From(File.ReadAllBytes(file)),
-                StringComparer.Ordinal);
+                StringComparer.Ordinal
+            );
 
     /// <summary>Replaces a file through a temporary sibling, so a crash leaves the old or the new one.</summary>
     internal static void Write(string target, byte[] bytes)
@@ -1133,8 +1181,7 @@ public sealed class ProjectFolder
         File.Move(temporary, target, overwrite: true);
     }
 
-    internal static byte[] Serialize(JsonNode node) =>
-        Encoding.UTF8.GetBytes(node.ToJsonString(Format) + "\n");
+    internal static byte[] Serialize(JsonNode node) => Encoding.UTF8.GetBytes(node.ToJsonString(Format) + "\n");
 
     /// <summary>One file being saved: its original text, its new tree, and the values that changed.</summary>
     private sealed class Document(byte[]? original, JsonObject root)
@@ -1176,8 +1223,10 @@ public sealed class ProjectFolder
                 }
 
                 var written = IgnoreNameCase
-                    ? target.Select(static p => p.Key)
-                        .FirstOrDefault(key => string.Equals(key, name, StringComparison.OrdinalIgnoreCase)) ?? name
+                    ? target
+                        .Select(static p => p.Key)
+                        .FirstOrDefault(key => string.Equals(key, name, StringComparison.OrdinalIgnoreCase))
+                        ?? name
                     : name;
                 object[] child = [.. path, written];
                 var existing = target[written];
@@ -1185,13 +1234,23 @@ public sealed class ProjectFolder
                 {
                     Merge(oldObject, newObject, fileObject, child);
                 }
-                else if (old is JsonArray oldArray && value is JsonArray newArray && existing is JsonArray fileArray &&
-                    oldArray.Count == newArray.Count && fileArray.Count == newArray.Count &&
-                    newArray.All(static entry => entry is JsonObject))
+                else if (
+                    old is JsonArray oldArray
+                    && value is JsonArray newArray
+                    && existing is JsonArray fileArray
+                    && oldArray.Count == newArray.Count
+                    && fileArray.Count == newArray.Count
+                    && newArray.All(static entry => entry is JsonObject)
+                )
                 {
                     for (var i = 0; i < newArray.Count; i++)
                     {
-                        Merge((JsonObject)oldArray[i]!, (JsonObject)newArray[i]!, (JsonObject)fileArray[i]!, [.. child, i]);
+                        Merge(
+                            (JsonObject)oldArray[i]!,
+                            (JsonObject)newArray[i]!,
+                            (JsonObject)fileArray[i]!,
+                            [.. child, i]
+                        );
                     }
                 }
                 else if (value is null)

@@ -40,8 +40,7 @@ public sealed class MapCatalogTests
     [Fact]
     public void Maps_are_sorted_by_identity()
     {
-        var catalog = new MapCatalog(
-        [
+        var catalog = new MapCatalog([
             MapTestData.CreateContent(MapTestData.ThirdMapId),
             MapTestData.CreateContent(MapTestData.MapId),
             MapTestData.CreateContent(MapTestData.OtherMapId),
@@ -82,8 +81,7 @@ public sealed class MapCatalogTests
     [Fact]
     public void Items_matches_the_sorted_span()
     {
-        var catalog = new MapCatalog(
-        [
+        var catalog = new MapCatalog([
             MapTestData.CreateContent(MapTestData.OtherMapId),
             MapTestData.CreateContent(MapTestData.MapId),
         ]);

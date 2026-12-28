@@ -1,5 +1,5 @@
-using CryBits.Core.Results;
 using System.Collections.Immutable;
+using CryBits.Core.Results;
 
 namespace CryBits.Persistence.Outbox;
 
@@ -39,9 +39,7 @@ public interface IOutboxRepository
     /// <param name="message">The message to append. It must not be processed yet.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
     /// <returns>The stored message, or <c>persistence.duplicate</c> when the identity already exists.</returns>
-    Task<Result<OutboxMessage>> EnqueueAsync(
-        OutboxMessage message,
-        CancellationToken cancellationToken = default);
+    Task<Result<OutboxMessage>> EnqueueAsync(OutboxMessage message, CancellationToken cancellationToken = default);
 
     /// <summary>Reads the oldest pending, non-dead-lettered messages.</summary>
     /// <param name="maxCount">The maximum number of messages to return. Must be positive.</param>
@@ -52,7 +50,8 @@ public interface IOutboxRepository
     /// </returns>
     Task<Result<ImmutableArray<OutboxMessage>>> DequeueBatchAsync(
         int maxCount,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Marks a message as processed.</summary>
     /// <param name="messageId">The message identity.</param>
@@ -65,7 +64,8 @@ public interface IOutboxRepository
     Task<Result> MarkProcessedAsync(
         Guid messageId,
         DateTimeOffset processedAt,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Records a failed delivery attempt with durable retry metadata.</summary>
     /// <param name="messageId">The message identity.</param>
@@ -86,5 +86,6 @@ public interface IOutboxRepository
         DateTimeOffset failedAt,
         string? lastError = null,
         DateTimeOffset? nextAttemptAt = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }

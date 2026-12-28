@@ -23,9 +23,7 @@ public readonly record struct ChunkCoord(int X, int Y)
     /// <param name="tile">The tile position to convert.</param>
     /// <returns>The containing chunk.</returns>
     public static ChunkCoord FromTile(TilePosition tile) =>
-        new(
-            IntegerMath.FloorDiv(tile.X, SizeInTiles),
-            IntegerMath.FloorDiv(tile.Y, SizeInTiles));
+        new(IntegerMath.FloorDiv(tile.X, SizeInTiles), IntegerMath.FloorDiv(tile.Y, SizeInTiles));
 
     /// <summary>Converts this chunk to the tile rectangle it covers.</summary>
     /// <returns>The chunk's tile bounds.</returns>

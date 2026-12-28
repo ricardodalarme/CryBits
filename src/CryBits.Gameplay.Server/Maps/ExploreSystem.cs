@@ -1,7 +1,7 @@
-using CryBits.Gameplay.Shared.Characters;
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Scheduling;
 using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Maps;
 
@@ -10,7 +10,8 @@ namespace CryBits.Gameplay.Server.Maps;
     Name = "rpg.explore",
     Phase = SystemPhase.Persistence,
     Reads = [typeof(Position), typeof(PlayerProfile)],
-    Writes = [])]
+    Writes = []
+)]
 public sealed class ExploreSystem(VariableStore? variables = null) : ISystem
 {
     // Nobody crosses the reach of the uncovered ground in a third of a second.
@@ -20,10 +21,12 @@ public sealed class ExploreSystem(VariableStore? variables = null) : ISystem
     public void Execute(in SystemContext context)
     {
         var world = context.World;
-        if (variables is null
+        if (
+            variables is null
             || context.Tick.Tick.Value % Every != 0
             || !world.Components.TryGet<PlayerProfile>(out _)
-            || !world.Components.TryGet<Position>(out _))
+            || !world.Components.TryGet<Position>(out _)
+        )
         {
             return;
         }
@@ -31,11 +34,18 @@ public sealed class ExploreSystem(VariableStore? variables = null) : ISystem
         foreach (var handle in world.Query<PlayerProfile, Position>())
         {
             var position = world.Read<Position>(handle);
-            if (context.Content.Maps.TryGet(position.Map, out var map)
-                && map.Definition.Minimap is { Enabled: true, Fog: true })
+            if (
+                context.Content.Maps.TryGet(position.Map, out var map)
+                && map.Definition.Minimap is { Enabled: true, Fog: true }
+            )
             {
                 Explored.Reveal(
-                    variables, world.Entities.Key(handle), position.Map, map.Definition.Bounds, position.Tile);
+                    variables,
+                    world.Entities.Key(handle),
+                    position.Map,
+                    map.Definition.Bounds,
+                    position.Tile
+                );
             }
         }
     }

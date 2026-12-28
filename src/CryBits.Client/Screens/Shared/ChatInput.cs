@@ -1,7 +1,4 @@
 using CryBits.Client.Chat;
-using CryBits.Client.Screens;
-using CryBits.Core.Ids;
-using CryBits.Content.Definitions;
 using CryBits.Gameplay.Shared.Chat;
 using Gum.Forms.Controls;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
@@ -22,10 +19,12 @@ public sealed class ChatInput(ScreenContext context) : ScreenPart(context)
     /// <param name="slot">The bag slot.</param>
     public void Link(int slot)
     {
-        if (Context.Self?.Inventory is not { } inventory
+        if (
+            Context.Self?.Inventory is not { } inventory
             || (uint)slot >= (uint)inventory.Slots.Length
             || inventory[slot].IsEmpty
-            || !Context.Content.Definitions.Items.TryGet(inventory[slot].Item, out var item))
+            || !Context.Content.Definitions.Items.TryGet(inventory[slot].Item, out var item)
+        )
         {
             return;
         }
@@ -58,7 +57,8 @@ public sealed class ChatInput(ScreenContext context) : ScreenPart(context)
         {
             var step = keys.Pressed(Keys.Up) ? -1 : 1;
             Memory.Recall = Math.Clamp(Memory.Recall + step, 0, Memory.Sent.Count);
-            var earlier = Memory.Recall < Memory.Sent.Count ? Memory.Sent[Memory.Recall] : (Text: string.Empty, Links: []);
+            var earlier =
+                Memory.Recall < Memory.Sent.Count ? Memory.Sent[Memory.Recall] : (Text: string.Empty, Links: []);
             box.Text = earlier.Text;
             box.CaretIndex = box.Text.Length;
             Memory.Links.Clear();
@@ -97,16 +97,20 @@ public sealed class ChatInput(ScreenContext context) : ScreenPart(context)
         {
             var unfiltered = !Context.Options.Current.UnfilteredChat;
             Context.Options.Apply(Context.Options.Current with { UnfilteredChat = unfiltered });
-            Context.Log.Tell(unfiltered
-                ? Context.Texts.Local("ui.chat.filter_off", "Chat filter off.")
-                : Context.Texts.Local("ui.chat.filter_on", "Chat filter on."));
+            Context.Log.Tell(
+                unfiltered
+                    ? Context.Texts.Local("ui.chat.filter_off", "Chat filter off.")
+                    : Context.Texts.Local("ui.chat.filter_on", "Chat filter on.")
+            );
             return;
         }
 
         var to = string.Empty;
         var trimmed = text.Trim();
-        if (trimmed.Equals("/r", StringComparison.OrdinalIgnoreCase)
-            || trimmed.StartsWith("/r ", StringComparison.OrdinalIgnoreCase))
+        if (
+            trimmed.Equals("/r", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("/r ", StringComparison.OrdinalIgnoreCase)
+        )
         {
             to = Memory.LastWhisperer;
             if (to.Length == 0)
@@ -122,13 +126,15 @@ public sealed class ChatInput(ScreenContext context) : ScreenPart(context)
                 return;
             }
         }
-        else if (!trimmed.StartsWith('/') && Context.Log.Tab == ChatTab.Private)
+        else if (!trimmed.StartsWith('/', StringComparison.Ordinal) && Context.Log.Tab == ChatTab.Private)
         {
             // What is written on the private tab is never said aloud.
             to = Memory.Partner;
             if (to.Length == 0)
             {
-                Context.Log.Tell(Context.Texts.Local("ui.chat.nobody_to_write", "Write to someone first: /w name words."));
+                Context.Log.Tell(
+                    Context.Texts.Local("ui.chat.nobody_to_write", "Write to someone first: /w name words.")
+                );
                 return;
             }
         }
@@ -138,8 +144,10 @@ public sealed class ChatInput(ScreenContext context) : ScreenPart(context)
             text = text.Replace(shown, ChatText.BagLink(slot), StringComparison.Ordinal);
         }
 
-        Context.Requests.Send(() => to.Length > 0
-            ? Context.Session.Commands.SendWhisperAsync(to, text)
-            : Context.Session.Commands.SendChatAsync(text));
+        Context.Requests.Send(() =>
+            to.Length > 0
+                ? Context.Session.Commands.SendWhisperAsync(to, text)
+                : Context.Session.Commands.SendChatAsync(text)
+        );
     }
 }

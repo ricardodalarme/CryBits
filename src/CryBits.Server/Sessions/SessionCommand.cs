@@ -18,7 +18,8 @@ public readonly record struct SessionCommand(
     SessionId SessionId,
     ChannelKind Channel,
     uint Sequence,
-    ReadOnlyMemory<byte> Payload);
+    ReadOnlyMemory<byte> Payload
+);
 
 /// <summary>
 /// The command-ingress write seam a session actor uses.
@@ -128,7 +129,7 @@ public interface ISessionCommandIngress : ISessionCommandSink, ISessionCommandSo
 /// in place rather than dropping them.
 /// </para>
 /// </remarks>
-public sealed class SessionCommandQueue : ISessionCommandIngress
+public sealed class SessionCommandQueue : ISessionCommandIngress, IDisposable
 {
     private readonly Lock _sync = new();
     private readonly LinkedList<SessionCommand> _commands = new();
@@ -202,7 +203,7 @@ public sealed class SessionCommandQueue : ISessionCommandIngress
                 return 0;
             }
 
-            for (var node = _commands.First; node is not null;)
+            for (var node = _commands.First; node is not null; )
             {
                 var next = node.Next;
 
@@ -223,8 +224,7 @@ public sealed class SessionCommandQueue : ISessionCommandIngress
     public bool TryDequeue(out SessionCommand command) => TryDequeueCore(null, out command);
 
     /// <inheritdoc />
-    public bool TryDequeue(SessionId sessionId, out SessionCommand command) =>
-        TryDequeueCore(sessionId, out command);
+    public bool TryDequeue(SessionId sessionId, out SessionCommand command) => TryDequeueCore(sessionId, out command);
 
     /// <inheritdoc />
     public async ValueTask<SessionCommand?> ReadAsync(CancellationToken cancellationToken = default) =>
@@ -233,8 +233,11 @@ public sealed class SessionCommandQueue : ISessionCommandIngress
     /// <inheritdoc />
     public async ValueTask<SessionCommand?> ReadAsync(
         SessionId sessionId,
-        CancellationToken cancellationToken = default) =>
-        await ReadCoreAsync(sessionId, cancellationToken).ConfigureAwait(false);
+        CancellationToken cancellationToken = default
+    ) => await ReadCoreAsync(sessionId, cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public void Dispose() => _available.Dispose();
 
     /// <inheritdoc />
     public void Complete()
@@ -252,14 +255,13 @@ public sealed class SessionCommandQueue : ISessionCommandIngress
         ReleaseSignal();
     }
 
-    private async ValueTask<SessionCommand?> ReadCoreAsync(
-        SessionId? sessionId,
-        CancellationToken cancellationToken)
+    private async ValueTask<SessionCommand?> ReadCoreAsync(SessionId? sessionId, CancellationToken cancellationToken)
     {
         if (Interlocked.Exchange(ref _readerActive, 1) != 0)
         {
             throw new InvalidOperationException(
-                "SessionCommandQueue supports exactly one ingress reader; a second concurrent ReadAsync was rejected.");
+                "SessionCommandQueue supports exactly one ingress reader; a second concurrent ReadAsync was rejected."
+            );
         }
 
         try
@@ -296,9 +298,7 @@ public sealed class SessionCommandQueue : ISessionCommandIngress
     }
 
     private bool TryDequeue(SessionId? sessionId, out SessionCommand command) =>
-        sessionId is { } session
-            ? TryDequeue(session, out command)
-            : TryDequeue(out command);
+        sessionId is { } session ? TryDequeue(session, out command) : TryDequeue(out command);
 
     private bool TryDequeueCore(SessionId? sessionId, out SessionCommand command)
     {

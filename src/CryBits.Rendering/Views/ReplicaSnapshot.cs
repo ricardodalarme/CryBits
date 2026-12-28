@@ -38,7 +38,8 @@ public sealed class ReplicaSnapshot
         bool keyframe,
         IReadOnlyList<ReplicaSpawn> spawns,
         IReadOnlyList<ReplicaUpdate> updates,
-        IReadOnlyList<ReplicaDespawn> despawns)
+        IReadOnlyList<ReplicaDespawn> despawns
+    )
     {
         ArgumentNullException.ThrowIfNull(spawns);
         ArgumentNullException.ThrowIfNull(updates);
@@ -88,7 +89,8 @@ public sealed class ReplicaSnapshot
         ulong serverTick,
         uint snapshotSequence,
         uint baselineSequence,
-        uint ackInputSequence)
+        uint ackInputSequence
+    )
     {
         return new ReplicaSnapshot(
             serverTick,
@@ -98,7 +100,8 @@ public sealed class ReplicaSnapshot
             keyframe: false,
             Array.Empty<ReplicaSpawn>(),
             Array.Empty<ReplicaUpdate>(),
-            Array.Empty<ReplicaDespawn>());
+            Array.Empty<ReplicaDespawn>()
+        );
     }
 }
 
@@ -136,7 +139,8 @@ public readonly record struct ReplicaApplyResult(
     int Updated,
     int Despawned,
     int DroppedSpawns,
-    int IgnoredUpdates)
+    int IgnoredUpdates
+)
 {
     /// <summary>Returns whether the snapshot was applied.</summary>
     public bool Applied => Status == ReplicaApplyStatus.Applied;
@@ -208,9 +212,7 @@ public sealed class SnapshotHistory<T>
 
     /// <summary>Creates a history with the default capacity.</summary>
     internal SnapshotHistory()
-        : this(DefaultCapacity)
-    {
-    }
+        : this(DefaultCapacity) { }
 
     /// <summary>Creates a history with an explicit capacity.</summary>
     /// <param name="capacity">The maximum number of samples to retain; must be at least two.</param>
@@ -220,7 +222,7 @@ public sealed class SnapshotHistory<T>
         ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 2);
 
         Capacity = capacity;
-        _samples = new List<SnapshotSample<T>>(capacity);
+        _samples = [with(capacity)];
         _view = _samples.AsReadOnly();
     }
 
@@ -249,16 +251,12 @@ public sealed class SnapshotHistory<T>
     /// <summary>The oldest retained sample.</summary>
     /// <exception cref="InvalidOperationException">The history is empty.</exception>
     public SnapshotSample<T> Oldest =>
-        _samples.Count != 0
-            ? _samples[0]
-            : throw new InvalidOperationException("The history has no samples.");
+        _samples.Count != 0 ? _samples[0] : throw new InvalidOperationException("The history has no samples.");
 
     /// <summary>The newest retained sample.</summary>
     /// <exception cref="InvalidOperationException">The history is empty.</exception>
     public SnapshotSample<T> Newest =>
-        _samples.Count != 0
-            ? _samples[^1]
-            : throw new InvalidOperationException("The history has no samples.");
+        _samples.Count != 0 ? _samples[^1] : throw new InvalidOperationException("The history has no samples.");
 
     /// <summary>Adds a sample, keeping the history bounded and tick-ordered.</summary>
     /// <param name="tick">The simulation tick of the sample.</param>

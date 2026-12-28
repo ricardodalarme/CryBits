@@ -11,28 +11,18 @@ namespace CryBits.Networking.Tests.Handshake;
 /// </summary>
 public sealed class ChannelPolicyTests
 {
-    public static TheoryData<MessageChannel> Channels => new()
-    {
-        MessageChannel.Control,
-        MessageChannel.Commands,
-        MessageChannel.Bulk,
-        MessageChannel.Snapshots,
-    };
+    public static TheoryData<MessageChannel> Channels =>
+        [MessageChannel.Control, MessageChannel.Commands, MessageChannel.Bulk, MessageChannel.Snapshots];
 
     [Theory]
     [MemberData(nameof(Channels))]
     public void StreamFrame_PreservesTheHeaderChannel(MessageChannel channel)
     {
-        byte[] payload = FrameTestData.Payload(8);
-        FrameHeader header = FrameCodec.CreateHeader(
-            MessageIds.ClientHello,
-            FrameFlags.None,
-            channel,
-            7,
-            payload);
-        byte[] encoded = FrameTestData.EncodeStream(header, payload);
+        var payload = FrameTestData.Payload(8);
+        var header = FrameCodec.CreateHeader(MessageIds.ClientHello, FrameFlags.None, channel, 7, payload);
+        var encoded = FrameTestData.EncodeStream(header, payload);
 
-        FrameReadResult result = FrameCodec.Read(FrameTestData.Sequence(encoded));
+        var result = FrameCodec.Read(FrameTestData.Sequence(encoded));
 
         Assert.True(result.Success, result.Error?.ToString());
         Assert.Equal(channel, result.Header.Channel);
@@ -45,16 +35,11 @@ public sealed class ChannelPolicyTests
     [MemberData(nameof(Channels))]
     public void DatagramFrame_PreservesTheHeaderChannel(MessageChannel channel)
     {
-        byte[] payload = FrameTestData.Payload(8);
-        FrameHeader header = FrameCodec.CreateHeader(
-            MessageIds.ClientHello,
-            FrameFlags.None,
-            channel,
-            9,
-            payload);
-        byte[] encoded = FrameTestData.EncodeDatagram(header, payload);
+        var payload = FrameTestData.Payload(8);
+        var header = FrameCodec.CreateHeader(MessageIds.ClientHello, FrameFlags.None, channel, 9, payload);
+        var encoded = FrameTestData.EncodeDatagram(header, payload);
 
-        FrameReadResult result = FrameCodec.ReadDatagram(FrameTestData.Sequence(encoded));
+        var result = FrameCodec.ReadDatagram(FrameTestData.Sequence(encoded));
 
         Assert.True(result.Success, result.Error?.ToString());
         Assert.Equal(channel, result.Header.Channel);
@@ -76,7 +61,7 @@ public sealed class ChannelPolicyTests
             MessageIds.ProtocolError,
         ];
 
-        foreach (ushort id in handshakeIds)
+        foreach (var id in handshakeIds)
         {
             Assert.Equal(MessageChannel.Control, MessageChannels.Of(id));
         }

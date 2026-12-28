@@ -1,13 +1,12 @@
-using CryBits.Content.Pipeline.Session;
+using System.Collections.Immutable;
+using System.Collections.ObjectModel;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
-using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
-using System.Collections.Immutable;
-using System.Collections.ObjectModel;
 
 namespace CryBits.Editor.Panels.Localization;
 
@@ -24,17 +23,17 @@ public sealed record LocalizationEntryRow(
     bool HasValue,
     string Value,
     bool HasFallback,
-    string FallbackValue)
+    string FallbackValue
+)
 {
     /// <summary>The key text.</summary>
     public string KeyText => Key.Value;
 
     /// <summary>The value in the selected locale, or a note when the row is a gap.</summary>
-    public string DisplayValue => HasValue
-        ? Value
-        : HasFallback
-            ? FormattableString.Invariant($"(fallback) {FallbackValue}")
-            : "(missing)";
+    public string DisplayValue =>
+        HasValue ? Value
+        : HasFallback ? FormattableString.Invariant($"(fallback) {FallbackValue}")
+        : "(missing)";
 
     /// <summary>Whether the selected locale is missing this key.</summary>
     public bool IsMissing => !HasValue;
@@ -66,7 +65,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     private readonly ObservableCollection<string> _locales = [];
 
     // A new table has no entry yet, so the draft does not know it. It stays listed until the session ends.
-    private readonly SortedSet<string> _openedLocales = new(StringComparer.Ordinal);
+    private readonly SortedSet<string> _openedLocales = [with(StringComparer.Ordinal)];
     private readonly ObservableCollection<LocalizationEntryRow> _entries = [];
 
     // Typed but unsaved text, with the stored value it was typed over (null when the locale had none).
@@ -78,14 +77,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     private string _selectedKey = string.Empty;
     private LocalizationEntryRow? _selectedEntry;
     private string _entryValue = string.Empty;
-    private string _newLocaleCode = string.Empty;
-    private string _newKey = string.Empty;
-    private string _newValue = string.Empty;
     private string _previewKey = string.Empty;
-    private string _previewText = string.Empty;
-    private string _previewSource = "—";
-    private bool _previewUsesFallback;
-    private bool _previewMissing;
     private ImmutableArray<Diagnostic> _diagnostics = [];
     private bool _disposed;
 
@@ -94,12 +86,17 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         : base(
             "localization",
             "Localization",
-            "Edit locale tables, validate missing keys and placeholders, and preview fallback resolution.")
+            "Edit locale tables, validate missing keys and placeholders, and preview fallback resolution."
+        )
     {
         AddLocaleCommand = new RelayCommand(AddLocale, () => !_disposed);
         AddEntryCommand = new RelayCommand(AddEntry, () => !_disposed && _session is not null);
-        SaveEntryCommand = new RelayCommand(SaveEntry, () => !_disposed && _session is not null && SelectedEntry is not null);
-        RemoveEntryCommand = new RelayCommand(RemoveEntry, () => !_disposed && _session is not null && SelectedEntry is not null);
+        SaveEntryCommand = new RelayCommand(SaveEntry, () =>
+            !_disposed && _session is not null && SelectedEntry is not null
+        );
+        RemoveEntryCommand = new RelayCommand(RemoveEntry, () =>
+            !_disposed && _session is not null && SelectedEntry is not null
+        );
 
         RebuildLocales();
         RebuildEntries(string.Empty);
@@ -198,23 +195,23 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     /// <summary>The locale code typed for a new table.</summary>
     public string NewLocaleCode
     {
-        get => _newLocaleCode;
-        set => SetProperty(ref _newLocaleCode, value ?? string.Empty);
-    }
+        get;
+        set => SetProperty(ref field, value ?? string.Empty);
+    } = string.Empty;
 
     /// <summary>The key typed in the new-entry form.</summary>
     public string NewKey
     {
-        get => _newKey;
-        set => SetProperty(ref _newKey, value ?? string.Empty);
-    }
+        get;
+        set => SetProperty(ref field, value ?? string.Empty);
+    } = string.Empty;
 
     /// <summary>The value typed in the new-entry form.</summary>
     public string NewValue
     {
-        get => _newValue;
-        set => SetProperty(ref _newValue, value ?? string.Empty);
-    }
+        get;
+        set => SetProperty(ref field, value ?? string.Empty);
+    } = string.Empty;
 
     /// <summary>The key shown by the fallback preview.</summary>
     public string PreviewKey
@@ -232,29 +229,29 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     /// <summary>The resolved fallback preview text.</summary>
     public string PreviewText
     {
-        get => _previewText;
-        private set => SetProperty(ref _previewText, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = string.Empty;
 
     /// <summary>The locale the preview resolved from, or <c>missing</c>.</summary>
     public string PreviewSource
     {
-        get => _previewSource;
-        private set => SetProperty(ref _previewSource, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = "—";
 
     /// <summary>Whether the preview resolved from the fallback locale.</summary>
     public bool PreviewUsesFallback
     {
-        get => _previewUsesFallback;
-        private set => SetProperty(ref _previewUsesFallback, value);
+        get;
+        private set => SetProperty(ref field, value);
     }
 
     /// <summary>Whether neither the selected locale nor the fallback locale defines the preview key.</summary>
     public bool PreviewMissing
     {
-        get => _previewMissing;
-        private set => SetProperty(ref _previewMissing, value);
+        get;
+        private set => SetProperty(ref field, value);
     }
 
     /// <summary>The localization validation diagnostics of the draft.</summary>
@@ -296,11 +293,8 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     /// <summary>Detaches the current session, if any.</summary>
     public void DetachSession()
     {
-        if (_session is not null)
-        {
-            _session.StateChanged -= OnSessionStateChanged;
-            _session = null;
-        }
+        _session?.StateChanged -= OnSessionStateChanged;
+        _session = null;
 
         _draft = ContentSnapshot.Empty;
         _set = LocalizationSet.Empty;
@@ -333,8 +327,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         OnPropertyChanged(nameof(SelectedLocale));
         RebuildEntries(_selectedKey);
         RefreshPreview();
-        Status = FormattableString.Invariant(
-            $"Editing localization {_selectedLocale}/{_selectedKey}.");
+        Status = FormattableString.Invariant($"Editing localization {_selectedLocale}/{_selectedKey}.");
         return true;
     }
 
@@ -342,24 +335,25 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <param name="path">The resolved document path.</param>
     /// <returns><see langword="true"/> when the source names a localization entry.</returns>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public bool TryResolveDiagnostic(Diagnostic diagnostic, out DocumentPath path)
     {
-        string? source = diagnostic.Source;
+        var source = diagnostic.Source;
         if (string.IsNullOrWhiteSpace(source))
         {
             path = default;
             return false;
         }
 
-        const string prefix = "localization/";
-        if (source.StartsWith(prefix, StringComparison.Ordinal))
+        const string Prefix = "localization/";
+        if (source.StartsWith(Prefix, StringComparison.Ordinal))
         {
-            string remainder = source[prefix.Length..];
-            int slash = remainder.IndexOf('/', StringComparison.Ordinal);
+            var remainder = source[Prefix.Length..];
+            var slash = remainder.IndexOf('/', StringComparison.Ordinal);
             if (slash > 0 && slash < remainder.Length - 1)
             {
-                string locale = remainder[..slash];
-                string key = remainder[(slash + 1)..];
+                var locale = remainder[..slash];
+                var key = remainder[(slash + 1)..];
                 path = DocumentPath.Localization(locale, new LocalizationKey(key));
                 return true;
             }
@@ -368,19 +362,21 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         path = default;
         return false;
     }
+#pragma warning restore CA1822
 
     /// <summary>Opens or selects the locale table typed in <see cref="NewLocaleCode"/>.</summary>
     public void AddLocale()
     {
-        if (!LocaleCodes.TryCanonicalize(NewLocaleCode.Trim(), out string code))
+        if (!LocaleCodes.TryCanonicalize(NewLocaleCode.Trim(), out var code))
         {
             Status = "Type a locale code such as en or pt-BR: letters and digits, with parts separated by '-'.";
             return;
         }
 
         // An existing table wins over a second spelling of the same code.
-        string locale = _locales.FirstOrDefault(
-            existing => string.Equals(existing, code, StringComparison.OrdinalIgnoreCase)) ?? code;
+        var locale = _locales.FirstOrDefault(existing =>
+            string.Equals(existing, code, StringComparison.OrdinalIgnoreCase)
+        ) ?? code;
         _selectedLocale = locale;
         _selectedKey = string.Empty;
         NewLocaleCode = string.Empty;
@@ -389,7 +385,8 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         RebuildEntries(string.Empty);
         RefreshPreview();
         Status = FormattableString.Invariant(
-            $"Locale table {locale} selected. Add an entry to stage it in the workspace.");
+            $"Locale table {locale} selected. Add an entry to stage it in the workspace."
+        );
     }
 
     /// <summary>Stages a new entry for the selected locale; an existing key is left unchanged.</summary>
@@ -413,13 +410,14 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         if (_set.ContainsInLocale(key, locale))
         {
             Status = FormattableString.Invariant(
-                $"The locale {locale} already has {keyText}. Select it in the list and use Save entry to change it.");
+                $"The locale {locale} already has {keyText}. Select it in the list and use Save entry to change it."
+            );
             return;
         }
 
         _selectedLocale = locale;
         _selectedKey = keyText;
-        string value = NewValue ?? string.Empty;
+        var value = NewValue ?? string.Empty;
         if (!ApplyEdit(new SetLocalizationEdit(locale, key, value)))
         {
             return;
@@ -449,7 +447,8 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         if (!row.HasValue && string.IsNullOrWhiteSpace(EntryValue))
         {
             Status = FormattableString.Invariant(
-                $"Type a translation for {row.Key.Value} first; an empty one would hide the fallback text.");
+                $"Type a translation for {row.Key.Value} first; an empty one would hide the fallback text."
+            );
             return;
         }
 
@@ -481,7 +480,8 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         if (!_set.ContainsInLocale(row.Key, locale))
         {
             Status = FormattableString.Invariant(
-                $"The locale {locale} does not define {row.Key.Value}; nothing to remove.");
+                $"The locale {locale} does not define {row.Key.Value}; nothing to remove."
+            );
             return;
         }
 
@@ -548,9 +548,8 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
 
     private void ReloadFromSession()
     {
-        _draft = _session is not null && _session.TryGetDraftSnapshot(out var snapshot)
-            ? snapshot
-            : ContentSnapshot.Empty;
+        _draft =
+            _session is not null && _session.TryGetDraftSnapshot(out var snapshot) ? snapshot : ContentSnapshot.Empty;
         _set = _draft.Localization;
         if (string.IsNullOrWhiteSpace(_selectedLocale))
         {
@@ -568,7 +567,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     private void RebuildLocales()
     {
         var locales = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (string locale in _set.SortedLocales)
+        foreach (var locale in _set.SortedLocales)
         {
             locales.Add(locale);
         }
@@ -592,7 +591,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         }
 
         var position = 0;
-        foreach (string locale in locales)
+        foreach (var locale in locales)
         {
             if (position == _locales.Count || !string.Equals(_locales[position], locale, StringComparison.Ordinal))
             {
@@ -608,36 +607,29 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     private void RebuildEntries(string selectedKey)
     {
         var keys = new SortedSet<LocalizationKey>();
-        foreach (string locale in _set.SortedLocales)
+        foreach (var locale in _set.SortedLocales)
         {
-            foreach (LocalizationKey key in _set.Locales[locale].SortedKeys)
+            foreach (var key in _set.Locales[locale].SortedKeys)
             {
                 keys.Add(key);
             }
         }
 
-        string localeCode = string.IsNullOrWhiteSpace(_selectedLocale) ? _set.FallbackLocale : _selectedLocale;
-        _set.Locales.TryGetValue(localeCode, out LocalizationCatalog? selectedCatalog);
-        _set.Locales.TryGetValue(_set.FallbackLocale, out LocalizationCatalog? fallbackCatalog);
+        var localeCode = string.IsNullOrWhiteSpace(_selectedLocale) ? _set.FallbackLocale : _selectedLocale;
+        _set.Locales.TryGetValue(localeCode, out var selectedCatalog);
+        _set.Locales.TryGetValue(_set.FallbackLocale, out var fallbackCatalog);
 
         _entries.Clear();
-        foreach (LocalizationKey key in keys)
+        foreach (var key in keys)
         {
             var hasValue = selectedCatalog is not null && selectedCatalog.TryGet(key, out _);
-            string value = hasValue ? selectedCatalog!.Get(key) : string.Empty;
+            var value = hasValue ? selectedCatalog!.Get(key) : string.Empty;
             var hasFallback = fallbackCatalog is not null && fallbackCatalog.TryGet(key, out _);
-            string fallbackValue = hasFallback ? fallbackCatalog!.Get(key) : string.Empty;
-            _entries.Add(new LocalizationEntryRow(
-                key,
-                localeCode,
-                hasValue,
-                value,
-                hasFallback,
-                fallbackValue));
+            var fallbackValue = hasFallback ? fallbackCatalog!.Get(key) : string.Empty;
+            _entries.Add(new LocalizationEntryRow(key, localeCode, hasValue, value, hasFallback, fallbackValue));
         }
 
-        LocalizationEntryRow? match =
-            _entries.FirstOrDefault(row => string.Equals(row.Key.Value, selectedKey, StringComparison.Ordinal))
+        var match = _entries.FirstOrDefault(row => string.Equals(row.Key.Value, selectedKey, StringComparison.Ordinal))
             ?? _entries.FirstOrDefault();
         _selectedEntry = match;
         if (match is not null)
@@ -671,7 +663,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         }
 
         var key = new LocalizationKey(_previewKey);
-        string locale = string.IsNullOrWhiteSpace(_selectedLocale) ? _set.FallbackLocale : _selectedLocale;
+        var locale = string.IsNullOrWhiteSpace(_selectedLocale) ? _set.FallbackLocale : _selectedLocale;
         if (_set.ContainsInLocale(key, locale))
         {
             PreviewText = _set.Locales[locale].Get(key);
@@ -681,8 +673,10 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
             return;
         }
 
-        if (!string.Equals(locale, _set.FallbackLocale, StringComparison.Ordinal) &&
-            _set.ContainsInLocale(key, _set.FallbackLocale))
+        if (
+            !string.Equals(locale, _set.FallbackLocale, StringComparison.Ordinal)
+            && _set.ContainsInLocale(key, _set.FallbackLocale)
+        )
         {
             PreviewText = _set.Locales[_set.FallbackLocale].Get(key);
             PreviewSource = _set.FallbackLocale;
@@ -700,31 +694,35 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     private void RefreshValidation()
     {
         var diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
-        string fallback = _set.FallbackLocale;
+        var fallback = _set.FallbackLocale;
         var keys = new SortedSet<LocalizationKey>();
-        foreach (string locale in _set.SortedLocales)
+        foreach (var locale in _set.SortedLocales)
         {
-            foreach (LocalizationKey key in _set.Locales[locale].SortedKeys)
+            foreach (var key in _set.Locales[locale].SortedKeys)
             {
                 keys.Add(key);
             }
         }
 
-        foreach (LocalizationKey key in keys)
+        foreach (var key in keys)
         {
             if (!_set.ContainsInLocale(key, fallback))
             {
-                diagnostics.Add(new Diagnostic(
-                    LocalizationDiagnosticCodes.MissingFallbackKey,
-                    DiagnosticSeverity.Error,
-                    FormattableString.Invariant(
-                        $"The fallback locale '{fallback}' does not define the key '{key.Value}'."),
-                    Source(fallback, key)));
+                diagnostics.Add(
+                    new Diagnostic(
+                        LocalizationDiagnosticCodes.MissingFallbackKey,
+                        DiagnosticSeverity.Error,
+                        FormattableString.Invariant(
+                            $"The fallback locale '{fallback}' does not define the key '{key.Value}'."
+                        ),
+                        Source(fallback, key)
+                    )
+                );
                 continue;
             }
 
-            string fallbackText = _set.Locales[fallback].Get(key);
-            foreach (string locale in _set.SortedLocales)
+            var fallbackText = _set.Locales[fallback].Get(key);
+            foreach (var locale in _set.SortedLocales)
             {
                 if (string.Equals(locale, fallback, StringComparison.Ordinal))
                 {
@@ -733,16 +731,20 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
 
                 if (!_set.ContainsInLocale(key, locale))
                 {
-                    diagnostics.Add(new Diagnostic(
-                        LocalizationDiagnosticCodes.MissingTranslation,
-                        DiagnosticSeverity.Warning,
-                        FormattableString.Invariant(
-                            $"The locale '{locale}' does not translate the key '{key.Value}'."),
-                        Source(locale, key)));
+                    diagnostics.Add(
+                        new Diagnostic(
+                            LocalizationDiagnosticCodes.MissingTranslation,
+                            DiagnosticSeverity.Warning,
+                            FormattableString.Invariant(
+                                $"The locale '{locale}' does not translate the key '{key.Value}'."
+                            ),
+                            Source(locale, key)
+                        )
+                    );
                     continue;
                 }
 
-                string translation = _set.Locales[locale].Get(key);
+                var translation = _set.Locales[locale].Get(key);
                 if (!LocalizationPlaceholders.Mismatch(fallbackText, translation, out var missing, out var extra))
                 {
                     continue;
@@ -759,12 +761,16 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
                     differences.Add("unexpected " + string.Join(", ", extra));
                 }
 
-                diagnostics.Add(new Diagnostic(
-                    LocalizationDiagnosticCodes.PlaceholderMismatch,
-                    DiagnosticSeverity.Error,
-                    FormattableString.Invariant(
-                        $"The translation for '{key.Value}' in '{locale}' differs from '{fallback}' placeholders: {string.Join("; ", differences)}."),
-                    Source(locale, key)));
+                diagnostics.Add(
+                    new Diagnostic(
+                        LocalizationDiagnosticCodes.PlaceholderMismatch,
+                        DiagnosticSeverity.Error,
+                        FormattableString.Invariant(
+                            $"The translation for '{key.Value}' in '{locale}' differs from '{fallback}' placeholders: {string.Join("; ", differences)}."
+                        ),
+                        Source(locale, key)
+                    )
+                );
             }
         }
 

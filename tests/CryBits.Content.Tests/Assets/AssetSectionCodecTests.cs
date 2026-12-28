@@ -1,9 +1,7 @@
 using System.Buffers.Binary;
-using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Tests.Definitions;
 using CryBits.Core.Hashing;
-using CryBits.Core.Ids;
 
 namespace CryBits.Content.Tests.Assets;
 
@@ -111,7 +109,8 @@ public sealed class AssetSectionCodecTests
     {
         var sheet = new SpriteSheetDefinition(
             SpriteSheetDirections.One,
-            [new SpriteSheetAnimation("idle", [0, 1, 2, 3], loop: true, frameTicks: 7)]);
+            [new SpriteSheetAnimation("idle", [0, 1, 2, 3], loop: true, frameTicks: 7)]
+        );
         var bytes = AssetSectionCodec.Write(Section(sheet));
         Assert.Equal(1, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(SheetOffset + 2)));
         return bytes;
@@ -137,10 +136,8 @@ public sealed class AssetSectionCodecTests
             0,
             0,
             [.. frames],
-            sheet);
-        return new AssetSection(
-            [new CompiledAsset(id, descriptor, new TextureRect(0, 0, 32, 32), null, [])],
-            [],
-            []);
+            sheet
+        );
+        return new AssetSection([new CompiledAsset(id, descriptor, new TextureRect(0, 0, 32, 32), null, [])], [], []);
     }
 }

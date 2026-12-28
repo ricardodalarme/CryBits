@@ -12,15 +12,14 @@ namespace CryBits.Client.Inventory;
 public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
 {
     private readonly HashSet<ContentId<RecipeDefinition>> _locked = [];
-    private ContentId<CraftingStationDefinition>? _station;
 
     /// <summary>The open crafting place, or <see langword="null"/> when none is open.</summary>
     public ContentId<CraftingStationDefinition>? Current
     {
-        get => _station;
+        get;
         private set
         {
-            _station = value;
+            field = value;
             Context.Changed();
         }
     }
@@ -62,7 +61,9 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
             Current = null;
         }
 
-        _ = Context.Requests.Run(async () => await Context.Session.Commands.SendModuleCommandAsync(new CloseCrafting()));
+        _ = Context.Requests.Run(async () =>
+            await Context.Session.Commands.SendModuleCommandAsync(new CloseCrafting())
+        );
     }
 
     /// <summary>Stops what is being made.</summary>
@@ -81,13 +82,22 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
         {
             case ProfessionLevelRaised
                 when Context.Content.Definitions.Professions.TryGet(raised.ProfessionId, out var profession):
-                Context.Log.Add(Context.Texts.Format(
-                    "ui.profession.up", "{0} is now level {1}.", Context.Texts.Text(profession.Name), raised.Amount));
+                Context.Log.Add(
+                    Context.Texts.Format(
+                        "ui.profession.up",
+                        "{0} is now level {1}.",
+                        Context.Texts.Text(profession.Name),
+                        raised.Amount
+                    )
+                );
                 Context.Changed();
                 break;
             case RecipeLearnedRaised when Context.Content.Definitions.Recipes.TryGet(raised.RecipeId, out var taught):
                 var lesson = Context.Texts.Format(
-                    "ui.crafting.learned", "You learned how to make {0}.", Context.Texts.Text(taught.Name));
+                    "ui.crafting.learned",
+                    "You learned how to make {0}.",
+                    Context.Texts.Text(taught.Name)
+                );
                 Context.Log.Add(lesson);
                 Context.Log.Announce(lesson);
                 Check();
@@ -108,11 +118,15 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
                 Current = null;
                 break;
             case CraftedRaised when Context.Content.Definitions.Recipes.TryGet(raised.RecipeId, out var recipe):
-                Context.Log.Add(Context.Texts.Format("ui.crafting.made", "You made {0}.", Context.Texts.Text(recipe.Name)));
+                Context.Log.Add(
+                    Context.Texts.Format("ui.crafting.made", "You made {0}.", Context.Texts.Text(recipe.Name))
+                );
                 Check();
                 break;
             case CraftFailedRaised when Context.Content.Definitions.Recipes.TryGet(raised.RecipeId, out var recipe):
-                Context.Log.Add(Context.Texts.Format("ui.crafting.failed", "{0} did not work.", Context.Texts.Text(recipe.Name)));
+                Context.Log.Add(
+                    Context.Texts.Format("ui.crafting.failed", "{0} did not work.", Context.Texts.Text(recipe.Name))
+                );
                 break;
         }
     }

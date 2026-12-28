@@ -32,14 +32,63 @@ public sealed class ItemHistoryWriterTests
             journal,
             EfPersistenceStoreFactory.FromOptions(workspace.Options),
             new FakeTimeProvider(new DateTimeOffset(2026, 12, 23, 5, 0, 0, TimeSpan.Zero)),
-            coalesceTicks: 5);
+            coalesceTicks: 5
+        );
 
-        Assert.True(journal.TryRecord(Fact(ItemHistoryKind.Created, ItemHistoryReason.Shop, false, CharacterA, default, Item, 1, 0, 1, 10)));
-        Assert.True(journal.TryRecord(Fact(ItemHistoryKind.Moved, ItemHistoryReason.Trade, false, CharacterA, CharacterB, Item, 1, 1, 0, 11, reference: 7)));
-        Assert.True(journal.TryRecord(Fact(ItemHistoryKind.Moved, ItemHistoryReason.Trade, false, CharacterB, CharacterA, Item, 1, 0, 1, 11, reference: 7)));
-        Assert.True(journal.TryRecord(Fact(ItemHistoryKind.Created, ItemHistoryReason.Shop, true, CharacterA, default, Money, 5, 0, 5, 20)));
-        Assert.True(journal.TryRecord(Fact(ItemHistoryKind.Destroyed, ItemHistoryReason.Use, true, CharacterA, default, Money, 2, 5, 3, 21)));
-        Assert.True(journal.TryRecord(Fact(ItemHistoryKind.Destroyed, ItemHistoryReason.Use, true, CharacterA, default, Money, 1, 3, 2, 23)));
+        Assert.True(
+            journal.TryRecord(
+                Fact(ItemHistoryKind.Created, ItemHistoryReason.Shop, false, CharacterA, default, Item, 1, 0, 1, 10)
+            )
+        );
+        Assert.True(
+            journal.TryRecord(
+                Fact(
+                    ItemHistoryKind.Moved,
+                    ItemHistoryReason.Trade,
+                    false,
+                    CharacterA,
+                    CharacterB,
+                    Item,
+                    1,
+                    1,
+                    0,
+                    11,
+                    reference: 7
+                )
+            )
+        );
+        Assert.True(
+            journal.TryRecord(
+                Fact(
+                    ItemHistoryKind.Moved,
+                    ItemHistoryReason.Trade,
+                    false,
+                    CharacterB,
+                    CharacterA,
+                    Item,
+                    1,
+                    0,
+                    1,
+                    11,
+                    reference: 7
+                )
+            )
+        );
+        Assert.True(
+            journal.TryRecord(
+                Fact(ItemHistoryKind.Created, ItemHistoryReason.Shop, true, CharacterA, default, Money, 5, 0, 5, 20)
+            )
+        );
+        Assert.True(
+            journal.TryRecord(
+                Fact(ItemHistoryKind.Destroyed, ItemHistoryReason.Use, true, CharacterA, default, Money, 2, 5, 3, 21)
+            )
+        );
+        Assert.True(
+            journal.TryRecord(
+                Fact(ItemHistoryKind.Destroyed, ItemHistoryReason.Use, true, CharacterA, default, Money, 1, 3, 2, 23)
+            )
+        );
 
         // Queueing never touches the database; the ledger is empty until the writer drains.
         Assert.Equal(6, journal.Count);
@@ -64,8 +113,12 @@ public sealed class ItemHistoryWriterTests
         Assert.Equal(2, moved.Length);
         Assert.All(moved, row => Assert.Equal(created.TraceId, row.TraceId));
         Assert.All(moved, row => Assert.Equal(writer.TradeReferenceOf(7), row.Reference));
-        Assert.Contains(moved, row => row.CharacterId == CharacterA.Value && row.After == 0 && row.OtherCharacterId == CharacterB.Value);
-        Assert.Contains(moved, row => row.CharacterId == CharacterB.Value && row.After == 1 && row.OtherCharacterId == CharacterA.Value);
+        Assert.Contains(moved, row =>
+            row.CharacterId == CharacterA.Value && row.After == 0 && row.OtherCharacterId == CharacterB.Value
+        );
+        Assert.Contains(moved, row =>
+            row.CharacterId == CharacterB.Value && row.After == 1 && row.OtherCharacterId == CharacterA.Value
+        );
 
         var destroyed = rows.Value.Single(row => row.ItemId == Money && row.Kind == ItemHistoryKind.Destroyed);
         Assert.Equal(3, destroyed.Amount);
@@ -100,10 +153,15 @@ public sealed class ItemHistoryWriterTests
         var writer = new ItemHistoryWriter(
             journal,
             EfPersistenceStoreFactory.FromOptions(workspace.Options),
-            TimeProvider.System);
+            TimeProvider.System
+        );
 
         await writer.StartAsync(TestContext.Current.CancellationToken);
-        Assert.True(journal.TryRecord(Fact(ItemHistoryKind.Created, ItemHistoryReason.Quest, false, CharacterA, default, Item, 2, 0, 2, 30)));
+        Assert.True(
+            journal.TryRecord(
+                Fact(ItemHistoryKind.Created, ItemHistoryReason.Quest, false, CharacterA, default, Item, 2, 0, 2, 30)
+            )
+        );
         await writer.StopAsync(TestContext.Current.CancellationToken);
 
         await using var store = EfPersistenceStore.CreateSqlite(workspace.Connection);
@@ -120,10 +178,29 @@ public sealed class ItemHistoryWriterTests
         using var workspace = new Workspace();
         await MigrateAsync(workspace.Options);
         var journal = new ServerItemHistoryJournal();
-        var writer = new ItemHistoryWriter(journal, EfPersistenceStoreFactory.FromOptions(workspace.Options), coalesceTicks: 0);
+        var writer = new ItemHistoryWriter(
+            journal,
+            EfPersistenceStoreFactory.FromOptions(workspace.Options),
+            coalesceTicks: 0
+        );
         for (var tick = 1; tick <= 1500; tick++)
         {
-            Assert.True(journal.TryRecord(Fact(ItemHistoryKind.Created, ItemHistoryReason.Quest, false, CharacterA, default, Item, 1, 0, 1, tick)));
+            Assert.True(
+                journal.TryRecord(
+                    Fact(
+                        ItemHistoryKind.Created,
+                        ItemHistoryReason.Quest,
+                        false,
+                        CharacterA,
+                        default,
+                        Item,
+                        1,
+                        0,
+                        1,
+                        tick
+                    )
+                )
+            );
         }
 
         await writer.StopAsync(TestContext.Current.CancellationToken);
@@ -142,7 +219,11 @@ public sealed class ItemHistoryWriterTests
         var stores = new FailingOnceStores(EfPersistenceStoreFactory.FromOptions(workspace.Options));
         var writer = new ItemHistoryWriter(journal, stores);
         await writer.SeedAsync(TestContext.Current.CancellationToken);
-        Assert.True(journal.TryRecord(Fact(ItemHistoryKind.Created, ItemHistoryReason.Quest, false, CharacterA, default, Item, 2, 0, 2, 30)));
+        Assert.True(
+            journal.TryRecord(
+                Fact(ItemHistoryKind.Created, ItemHistoryReason.Quest, false, CharacterA, default, Item, 2, 0, 2, 30)
+            )
+        );
 
         stores.FailNext = true;
         await Assert.ThrowsAsync<IOException>(() => writer.DrainOnceAsync(TestContext.Current.CancellationToken));
@@ -177,7 +258,8 @@ public sealed class ItemHistoryWriterTests
         int before,
         int after,
         long tick,
-        ulong reference = 0) =>
+        ulong reference = 0
+    ) =>
         new(
             kind,
             reason,
@@ -190,7 +272,8 @@ public sealed class ItemHistoryWriterTests
             isMoney,
             new Tick(tick),
             reference,
-            EntityKey.Empty);
+            EntityKey.Empty
+        );
 
     private static async Task MigrateAsync(ServerOptions options)
     {

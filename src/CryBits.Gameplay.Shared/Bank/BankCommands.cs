@@ -11,8 +11,14 @@ namespace CryBits.Gameplay.Shared.Bank;
 /// <param name="Amount">How many.</param>
 /// <param name="Tab">The tab to try first when the server chooses the square.</param>
 [Command("rpg.bank_move")]
-public readonly partial record struct MoveBankItem(BankPlace From, int FromSlot, BankPlace To, int ToSlot, int Amount, int Tab)
-    : ICheckedCommand
+public readonly partial record struct MoveBankItem(
+    BankPlace From,
+    int FromSlot,
+    BankPlace To,
+    int ToSlot,
+    int Amount,
+    int Tab
+) : ICheckedCommand
 {
     /// <summary>The square that means "wherever it fits".</summary>
     public const int AnySlot = -1;

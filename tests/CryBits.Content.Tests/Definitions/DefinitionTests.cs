@@ -1,13 +1,13 @@
+using System.Collections;
+using System.Collections.Immutable;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections;
-using System.Collections.Immutable;
-using System.Reflection;
-using System.Runtime.CompilerServices;
 
 namespace CryBits.Content.Tests.Definitions;
 
@@ -35,9 +35,7 @@ public sealed class DefinitionTests
                 continue;
             }
 
-            Assert.Contains(
-                typeof(IsExternalInit),
-                setter.ReturnParameter.GetRequiredCustomModifiers());
+            Assert.Contains(typeof(IsExternalInit), setter.ReturnParameter.GetRequiredCustomModifiers());
         }
 
         Assert.Empty(definitionType.GetFields(BindingFlags.Public | BindingFlags.Instance));
@@ -256,11 +254,7 @@ public sealed class DefinitionTests
     [Fact]
     public void With_default_array_normalizes_to_empty()
     {
-        var item = DefinitionTestData.CreateItem() with
-        {
-            Modifiers = default,
-            Effects = default,
-        };
+        var item = DefinitionTestData.CreateItem() with { Modifiers = default, Effects = default };
 
         Assert.False(item.Modifiers.IsDefault);
         Assert.Empty(item.Modifiers);
@@ -315,17 +309,15 @@ public sealed class DefinitionTests
         var collections = definitionType
             .GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(property =>
-                property.PropertyType != typeof(string) &&
-                typeof(IEnumerable).IsAssignableFrom(property.PropertyType))
+                property.PropertyType != typeof(string) && typeof(IEnumerable).IsAssignableFrom(property.PropertyType)
+            )
             .ToArray();
 
         Assert.NotEmpty(collections);
         foreach (var property in collections)
         {
             Assert.True(property.PropertyType.IsGenericType, property.Name);
-            Assert.Equal(
-                typeof(ImmutableArray<>),
-                property.PropertyType.GetGenericTypeDefinition());
+            Assert.Equal(typeof(ImmutableArray<>), property.PropertyType.GetGenericTypeDefinition());
         }
     }
 
@@ -361,11 +353,7 @@ public sealed class DefinitionTests
     [Fact]
     public void Parity_fields_are_optional_and_validated()
     {
-        var npc = DefinitionTestData.CreateNpc() with
-        {
-            Dialogue = null,
-            ExperienceReward = 0,
-        };
+        var npc = DefinitionTestData.CreateNpc() with { Dialogue = null, ExperienceReward = 0 };
         Assert.Null(npc.Dialogue);
         Assert.Equal(0, npc.ExperienceReward);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -398,10 +386,7 @@ public sealed class DefinitionTests
         };
         Assert.True(duplicate.HasDuplicateTileIndices());
 
-        var single = unique with
-        {
-            Tiles = [new TilesetTile(4, 0, 0, 32, 32, false, TileFlags.None)],
-        };
+        var single = unique with { Tiles = [new TilesetTile(4, 0, 0, 32, 32, false, TileFlags.None)] };
         Assert.False(single.HasDuplicateTileIndices());
 
         var empty = unique with { Tiles = default };

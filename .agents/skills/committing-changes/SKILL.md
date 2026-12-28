@@ -38,6 +38,7 @@ Refs: E14-01
 ## Before each commit
 
 ```bash
+dotnet csharpier format .   # CSharpier owns layout; .editorconfig owns style
 git status --short          # know every file
 git diff --staged           # read it
 ```

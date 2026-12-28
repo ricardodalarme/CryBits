@@ -4,7 +4,6 @@ using CryBits.Content.Localization;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
-using Xunit;
 
 namespace CryBits.Content.Tests.Validation;
 
@@ -12,16 +11,18 @@ namespace CryBits.Content.Tests.Validation;
 public sealed class ConditionValidationTests
 {
     public static TheoryData<Condition> Broken() =>
-    [
-        new VariableCondition(null!),
-        new VariableCondition("Not A Key"),
-        new VariableCondition("gold", OtherKey: ""),
-        new HasItemCondition(ValidationTestData.ItemId, 0),
-        new FreeBagSlotsCondition(0),
-        new ChanceCondition(101),
-        new AllCondition([.. Enumerable.Repeat<Condition>(new ChanceCondition(5), ConditionLimits.MaxConditionsPerList + 1)]),
-        Nested(ConditionLimits.MaxDepth + 1),
-    ];
+        [
+            new VariableCondition(null!),
+            new VariableCondition("Not A Key"),
+            new VariableCondition("gold", OtherKey: ""),
+            new HasItemCondition(ValidationTestData.ItemId, 0),
+            new FreeBagSlotsCondition(0),
+            new ChanceCondition(101),
+            new AllCondition([
+                .. Enumerable.Repeat<Condition>(new ChanceCondition(5), ConditionLimits.MaxConditionsPerList + 1),
+            ]),
+            Nested(ConditionLimits.MaxDepth + 1),
+        ];
 
     [Theory]
     [MemberData(nameof(Broken))]
@@ -35,7 +36,8 @@ public sealed class ConditionValidationTests
             report,
             ValidationCodes.InvalidCondition,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}")
+        );
     }
 
     [Fact]
@@ -48,11 +50,16 @@ public sealed class ConditionValidationTests
             Entries = [new LootTableEntry { Conditions = [new ChanceCondition(101)] }],
         };
         var snapshot = ValidationTestData.CreateSnapshot();
-        snapshot = snapshot.WithDefinitions(snapshot.Definitions with { LootTables = new DefinitionCatalog<LootTableDefinition>([table]) });
+        snapshot = snapshot.WithDefinitions(
+            snapshot.Definitions with
+            {
+                LootTables = new DefinitionCatalog<LootTableDefinition>([table]),
+            }
+        );
 
-        Assert.Contains(
-            ContentValidator.Validate(snapshot).Diagnostics,
-            static diagnostic => diagnostic.Code == ValidationCodes.InvalidCondition);
+        Assert.Contains(ContentValidator.Validate(snapshot).Diagnostics, static diagnostic =>
+            diagnostic.Code == ValidationCodes.InvalidCondition
+        );
     }
 
     [Fact]
@@ -62,7 +69,10 @@ public sealed class ConditionValidationTests
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
 
-        Assert.True(report.IsValid, string.Join("; ", report.Diagnostics.Select(static diagnostic => diagnostic.Message)));
+        Assert.True(
+            report.IsValid,
+            string.Join("; ", report.Diagnostics.Select(static diagnostic => diagnostic.Message))
+        );
     }
 
     private static Condition Nested(int depth) =>

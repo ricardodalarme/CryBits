@@ -1,7 +1,7 @@
-using Konscious.Security.Cryptography;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Konscious.Security.Cryptography;
 
 namespace CryBits.Server.Accounts;
 
@@ -23,7 +23,8 @@ public readonly record struct Argon2Parameters(
     int Iterations = 3,
     int Parallelism = 4,
     int HashLength = 32,
-    int MaxConcurrentHashes = 4)
+    int MaxConcurrentHashes = 4
+)
 {
     /// <summary>The minimum accepted salt length, in bytes.</summary>
     public const int MinSaltLength = 16;
@@ -102,7 +103,8 @@ public interface IPasswordHasher
     Task<PasswordVerificationResult> VerifyAsync(
         string encodedHash,
         string password,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Performs a derivation with no observable outcome.</summary>
     /// <param name="password">The candidate password.</param>
@@ -121,7 +123,7 @@ public interface IPasswordHasher
 /// The salt is generated with <see cref="RandomNumberGenerator"/> and the comparison is constant-time.
 /// This type is only used at the authentication boundary, never in the simulation.
 /// </remarks>
-public sealed class Argon2IdPasswordHasher : IPasswordHasher
+public sealed class Argon2IdPasswordHasher : IPasswordHasher, IDisposable
 {
     /// <summary>The stable scheme name.</summary>
     public const string SchemeName = "argon2id";
@@ -141,6 +143,9 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
     }
 
     /// <inheritdoc />
+    public void Dispose() => _concurrency.Dispose();
+
+    /// <inheritdoc />
     public string Scheme => SchemeName;
 
     /// <inheritdoc />
@@ -158,7 +163,8 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
     public async Task<PasswordVerificationResult> VerifyAsync(
         string encodedHash,
         string password,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (string.IsNullOrWhiteSpace(encodedHash) || string.IsNullOrEmpty(password))
         {
@@ -185,14 +191,13 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
             return PasswordVerificationResult.Failed;
         }
 
-        var outdated = stored.MemorySizeKb != _parameters.MemorySizeKb
+        var outdated =
+            stored.MemorySizeKb != _parameters.MemorySizeKb
             || stored.Iterations != _parameters.Iterations
             || stored.Parallelism != _parameters.Parallelism
             || stored.HashLength != _parameters.HashLength;
 
-        return outdated
-            ? PasswordVerificationResult.SuccessNeedsRehash
-            : PasswordVerificationResult.Success;
+        return outdated ? PasswordVerificationResult.SuccessNeedsRehash : PasswordVerificationResult.Success;
     }
 
     /// <inheritdoc />
@@ -212,7 +217,8 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
         string password,
         byte[] salt,
         Argon2Parameters parameters,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await _concurrency.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -238,13 +244,10 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
     private static string Encode(Argon2Parameters parameters, byte[] salt, byte[] hash) =>
         string.Create(
             CultureInfo.InvariantCulture,
-            $"${SchemeName}$v=19$m={parameters.MemorySizeKb},t={parameters.Iterations},p={parameters.Parallelism}${ToBase64(salt)}${ToBase64(hash)}");
+            $"${SchemeName}$v=19$m={parameters.MemorySizeKb},t={parameters.Iterations},p={parameters.Parallelism}${ToBase64(salt)}${ToBase64(hash)}"
+        );
 
-    private static bool TryDecode(
-        string encoded,
-        out Argon2Parameters parameters,
-        out byte[] salt,
-        out byte[] hash)
+    private static bool TryDecode(string encoded, out Argon2Parameters parameters, out byte[] salt, out byte[] hash)
     {
         parameters = default;
         salt = [];
@@ -257,10 +260,12 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
         }
 
         var cost = parts[3].Split(',');
-        if (cost.Length != 3
+        if (
+            cost.Length != 3
             || !TryParseCost(cost[0], "m=", out var memory)
             || !TryParseCost(cost[1], "t=", out var iterations)
-            || !TryParseCost(cost[2], "p=", out var parallelism))
+            || !TryParseCost(cost[2], "p=", out var parallelism)
+        )
         {
             return false;
         }

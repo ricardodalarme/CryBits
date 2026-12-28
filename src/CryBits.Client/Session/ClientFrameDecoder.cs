@@ -17,8 +17,7 @@ public sealed class ClientFrameDecoder
     internal bool TryRead<T>(ClientInboundFrame frame, out T message)
         where T : struct
     {
-        if (MessageRegistry.TryRead(frame.MessageId, frame.Payload.Span, out object? decoded)
-            && decoded is T typed)
+        if (MessageRegistry.TryRead(frame.MessageId, frame.Payload.Span, out var decoded) && decoded is T typed)
         {
             message = typed;
             return true;

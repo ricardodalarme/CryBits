@@ -53,9 +53,7 @@ public sealed class ClientPreferences
             return null;
         }
 
-        return Current.Windows.TryGet(window, PlayerKeyText(), width, height, out WindowPosition position)
-            ? position
-            : null;
+        return Current.Windows.TryGet(window, PlayerKeyText(), width, height, out var position) ? position : null;
     }
 
     /// <summary>Remembers one window position for the current player and size and saves the options.</summary>
@@ -66,23 +64,20 @@ public sealed class ClientPreferences
     /// <param name="y">The new vertical position.</param>
     public void RememberWindowPosition(string window, int width, int height, float x, float y)
     {
-        if (string.IsNullOrWhiteSpace(window)
-            || width <= 0
-            || height <= 0
-            || !float.IsFinite(x)
-            || !float.IsFinite(y))
+        if (string.IsNullOrWhiteSpace(window) || width <= 0 || height <= 0 || !float.IsFinite(x) || !float.IsFinite(y))
         {
             return;
         }
 
-        Save(Current with
-        {
-            Windows = Current.Windows.With(window, PlayerKeyText(), width, height, new WindowPosition(x, y)),
-        });
+        Save(
+            Current with
+            {
+                Windows = Current.Windows.With(window, PlayerKeyText(), width, height, new WindowPosition(x, y)),
+            }
+        );
     }
 
-    private string PlayerKeyText() =>
-        _player.Key.IsEmpty ? string.Empty : _player.Key.Value.ToString("D");
+    private string PlayerKeyText() => _player.Key.IsEmpty ? string.Empty : _player.Key.Value.ToString("D");
 
     private void Save(ClientOptions options)
     {

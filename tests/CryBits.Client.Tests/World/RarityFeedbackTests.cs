@@ -4,9 +4,8 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
-using Xunit;
 
-namespace CryBits.Client.Tests.WorldFeatures;
+namespace CryBits.Client.Tests.World;
 
 /// <summary>Covers rarity drop sound and ground light resolution.</summary>
 public sealed class RarityFeedbackTests
@@ -18,8 +17,7 @@ public sealed class RarityFeedbackTests
         var sound = new AssetId(Guid.Parse("f7777777-7777-4777-8777-777777777777"));
         var definitions = snapshot.Definitions with
         {
-            Rarities = new DefinitionCatalog<RarityDefinition>(
-            [
+            Rarities = new DefinitionCatalog<RarityDefinition>([
                 new RarityDefinition
                 {
                     Id = ClientContentFixture.RareRarity,

@@ -10,8 +10,7 @@ public sealed class DeathServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server
-            .SendEvent<EntityDiedEvent, EntityDiedEvent>(ShowDeath);
+        server.SendEvent<EntityDiedEvent, EntityDiedEvent>(ShowDeath);
     }
 
     private static bool ShowDeath(in EntityDiedEvent fact, IEventViewer viewer, out EntityDiedEvent shown)

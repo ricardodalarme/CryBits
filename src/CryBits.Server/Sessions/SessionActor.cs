@@ -1,3 +1,4 @@
+using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
@@ -10,7 +11,6 @@ using CryBits.Server.Setup;
 using CryBits.Server.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using System.Buffers;
 
 namespace CryBits.Server.Sessions;
 
@@ -55,16 +55,9 @@ public enum SessionProcessResult
 public sealed class SessionActor : IAsyncDisposable
 {
     private readonly IServerClock _clock;
-
-    private readonly ISessionFrames _frames;
-
     private readonly ISessionCommandSink _commands;
 
     private readonly ILogger<SessionActor> _logger;
-
-    private readonly ServerMetrics? _metrics;
-
-    private readonly ISessionTransport? _snapshots;
 
     private readonly ISessionHandshake? _handshake;
 
@@ -79,11 +72,7 @@ public sealed class SessionActor : IAsyncDisposable
     private readonly SemaphoreSlim _processGate = new(1, 1);
 
     private readonly SemaphoreSlim _readGate = new(1, 1);
-
-    private readonly ObserverState _observer = new();
     private readonly Lock _mapGate = new();
-    private MapId _currentMap;
-
     private int _clientHelloReceived;
 
     private int _abortReason;
@@ -145,7 +134,8 @@ public sealed class SessionActor : IAsyncDisposable
         AccountSessionGate? accountGate = null,
         string? remoteAddress = null,
         IAdminService? adminCommands = null,
-        ServerIngressOptions? ingressOptions = null)
+        ServerIngressOptions? ingressOptions = null
+    )
     {
         if (id.IsEmpty)
         {
@@ -154,26 +144,54 @@ public sealed class SessionActor : IAsyncDisposable
 
         Id = id;
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
-        _frames = frames ?? throw new ArgumentNullException(nameof(frames));
+        Frames = frames ?? throw new ArgumentNullException(nameof(frames));
         ArgumentNullException.ThrowIfNull(drainSteps);
         _commands = commands ?? throw new ArgumentNullException(nameof(commands));
         ArgumentNullException.ThrowIfNull(entryGate);
         _logger = logger ?? NullLogger<SessionActor>.Instance;
-        _metrics = metrics;
-        _snapshots = snapshots;
+        Snapshots = snapshots;
         _handshake = handshake;
         RemoteAddress = remoteAddress;
         _inbox = new SessionInbox(inboxCapacity);
         _machine = new SessionStateMachine(timeouts ?? throw new ArgumentNullException(nameof(timeouts)));
-        _closer = new SessionCloser(
-            id, clock, frames, _logger, metrics, handshake, _inbox, _machine,
-            reason => Disconnected?.Invoke(this, reason));
+        _closer = new SessionCloser(id, clock, frames, _logger, metrics, handshake, _inbox, _machine, reason =>
+            Disconnected?.Invoke(this, reason)
+        );
         _entry = new SessionEntry(
-            id, clock, frames, entryGate, _logger, handshake, spawnRequests, accountGate, _machine, _closer, _observer);
+            id,
+            clock,
+            frames,
+            entryGate,
+            _logger,
+            handshake,
+            spawnRequests,
+            accountGate,
+            _machine,
+            _closer,
+            Observer
+        );
         _drain = new SessionDrain(
-            id, clock, drainSteps, _logger, _inbox, _machine, _closer, _entry, _observer, _processGate, _readGate);
+            id,
+            clock,
+            drainSteps,
+            _logger,
+            _inbox,
+            _machine,
+            _closer,
+            _entry,
+            Observer,
+            _processGate,
+            _readGate
+        );
         _admin = new SessionAdminChannel(
-            id, clock, frames, _logger, metrics, adminCommands, ingressOptions ?? new ServerIngressOptions());
+            id,
+            clock,
+            frames,
+            _logger,
+            metrics,
+            adminCommands,
+            ingressOptions ?? new ServerIngressOptions()
+        );
     }
 
     /// <summary>The session identity.</summary>
@@ -186,7 +204,7 @@ public sealed class SessionActor : IAsyncDisposable
     public SessionState State => _machine.State;
 
     /// <summary>The observer state, including aliases and acknowledged sequences.</summary>
-    public ObserverState Observer => _observer;
+    public ObserverState Observer { get; } = new();
 
     /// <summary>The authenticated account, or <see cref="Guid.Empty"/> before login.</summary>
     public Guid AccountId => _entry.AccountId;
@@ -219,9 +237,10 @@ public sealed class SessionActor : IAsyncDisposable
         {
             lock (_mapGate)
             {
-                return _currentMap;
+                return field;
             }
         }
+        private set;
     }
 
     /// <summary>Records the map the replication step read for this session at a tick boundary.</summary>
@@ -230,7 +249,7 @@ public sealed class SessionActor : IAsyncDisposable
     {
         lock (_mapGate)
         {
-            _currentMap = map;
+            CurrentMap = map;
         }
     }
 
@@ -264,7 +283,7 @@ public sealed class SessionActor : IAsyncDisposable
     public bool IsFaulted => Volatile.Read(ref _faulted) != 0;
 
     /// <summary>The framed outbound seam W7-D/E may resolve through the session manager.</summary>
-    public ISessionFrames Frames => _frames;
+    public ISessionFrames Frames { get; }
 
     /// <summary>
     /// The unframed snapshot-channel seam, or <see langword="null"/> when the host replicates nothing.
@@ -274,7 +293,7 @@ public sealed class SessionActor : IAsyncDisposable
     /// <see cref="Frames"/>. The transport keeps at most one pending snapshot per session, which is what
     /// lets the tick queue a payload without ever waiting for the client.
     /// </remarks>
-    public ISessionTransport? Snapshots => _snapshots;
+    public ISessionTransport? Snapshots { get; }
 
     /// <summary>Records that the owner loop faulted while processing this session.</summary>
     /// <remarks>Called by <see cref="SessionManager"/> before it aborts and drains the session.</remarks>
@@ -322,23 +341,26 @@ public sealed class SessionActor : IAsyncDisposable
     /// <exception cref="ArgumentNullException"><paramref name="spawn"/> is <see langword="null"/>.</exception>
     public async ValueTask<bool> AttachCharacterAsync(
         CharacterSpawnRequest spawn,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(spawn);
 
         await _processGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (State is not (SessionState.LoadingContent or SessionState.EnteringZone)
+            if (
+                State is not (SessionState.LoadingContent or SessionState.EnteringZone)
                 || _drain.HasRun
-                || _entry.Character is not null)
+                || _entry.Character is not null
+            )
             {
                 return false;
             }
 
             _entry.CharacterId = spawn.CharacterId;
             _entry.Character = new SessionCharacter(spawn);
-            _observer.EnterZone(spawn.State.Zone);
+            Observer.EnterZone(spawn.State.Zone);
             return true;
         }
         finally
@@ -359,8 +381,9 @@ public sealed class SessionActor : IAsyncDisposable
     /// wrote, so position, vitals, and inventory are the state the player left, not selection-time state.
     /// </remarks>
     public async ValueTask<bool> ProjectCharacterStateAsync(
-        CryBits.Persistence.Models.CharacterState state,
-        CancellationToken cancellationToken = default)
+        Persistence.Models.CharacterState state,
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(state);
 
@@ -378,7 +401,11 @@ public sealed class SessionActor : IAsyncDisposable
                 Spawn = current.Spawn with
                 {
                     Record = current.Record.WithState(
-                        state, current.Record.ContentRevision, current.Record.UpdatedAt, state.LastSeenAt),
+                        state,
+                        current.Record.ContentRevision,
+                        current.Record.UpdatedAt,
+                        state.LastSeenAt
+                    ),
                 },
             };
             return true;
@@ -397,12 +424,12 @@ public sealed class SessionActor : IAsyncDisposable
         var message = await ReadMessageAsync(wait: true, cancellationToken).ConfigureAwait(false);
         if (message is null)
         {
-            await RunPendingDrainAsync(cancellationToken).ConfigureAwait(false);
+            await RunPendingDrainAsync().ConfigureAwait(false);
             return State == SessionState.Closed ? SessionProcessResult.Closed : SessionProcessResult.Empty;
         }
 
         var result = await ProcessOneAsync(message, cancellationToken).ConfigureAwait(false);
-        await RunPendingDrainAsync(cancellationToken).ConfigureAwait(false);
+        await RunPendingDrainAsync().ConfigureAwait(false);
         return State == SessionState.Closed ? SessionProcessResult.Closed : result;
     }
 
@@ -448,8 +475,10 @@ public sealed class SessionActor : IAsyncDisposable
             await _processGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                if (AbortReason == SessionCloseReason.None
-                    && State is not (SessionState.Draining or SessionState.Closed))
+                if (
+                    AbortReason == SessionCloseReason.None
+                    && State is not (SessionState.Draining or SessionState.Closed)
+                )
                 {
                     await ProcessAsync(message, cancellationToken).ConfigureAwait(false);
                     processed++;
@@ -460,14 +489,14 @@ public sealed class SessionActor : IAsyncDisposable
                 _processGate.Release();
             }
 
-            await RunPendingDrainAsync(cancellationToken).ConfigureAwait(false);
+            await RunPendingDrainAsync().ConfigureAwait(false);
             if (State == SessionState.Closed)
             {
                 return processed;
             }
         }
 
-        await RunPendingDrainAsync(cancellationToken).ConfigureAwait(false);
+        await RunPendingDrainAsync().ConfigureAwait(false);
         return processed;
     }
 
@@ -490,7 +519,7 @@ public sealed class SessionActor : IAsyncDisposable
             {
                 if (State != SessionState.Closed && AbortReason == SessionCloseReason.None)
                 {
-                    SessionHandshakeOutcome outcome = _handshake.CheckDeadline(_clock.NowMilliseconds);
+                    var outcome = _handshake.CheckDeadline(_clock.NowMilliseconds);
                     if (outcome is not SessionHandshakeOutcome.None)
                     {
                         await _entry.ApplyHandshakeOutcomeAsync(outcome, cancellationToken).ConfigureAwait(false);
@@ -505,7 +534,7 @@ public sealed class SessionActor : IAsyncDisposable
 
             if (handled)
             {
-                await RunPendingDrainAsync(cancellationToken).ConfigureAwait(false);
+                await RunPendingDrainAsync().ConfigureAwait(false);
                 return;
             }
 
@@ -580,13 +609,13 @@ public sealed class SessionActor : IAsyncDisposable
 
     private async ValueTask<SessionProcessResult> ProcessOneAsync(
         SessionMessage message,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await _processGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (State is SessionState.Draining or SessionState.Closed
-                || AbortReason != SessionCloseReason.None)
+            if (State is SessionState.Draining or SessionState.Closed || AbortReason != SessionCloseReason.None)
             {
                 return State == SessionState.Closed ? SessionProcessResult.Closed : SessionProcessResult.Empty;
             }
@@ -611,12 +640,14 @@ public sealed class SessionActor : IAsyncDisposable
             case SessionMessage.ClientHelloReceived:
                 if (Interlocked.Exchange(ref _clientHelloReceived, 1) != 0)
                 {
-                    await _closer.CloseLocalAsync(
+                    await _closer
+                        .CloseLocalAsync(
                             SessionCloseReason.ProtocolViolation,
                             sendProtocolError: true,
                             ProtocolErrorCode.InvalidState,
                             "The client opened the handshake more than once.",
-                            cancellationToken)
+                            cancellationToken
+                        )
                         .ConfigureAwait(false);
                     break;
                 }
@@ -635,17 +666,21 @@ public sealed class SessionActor : IAsyncDisposable
             case SessionMessage.AuthenticationSucceeded succeeded:
                 if (!_entry.TryPublishIdentity(succeeded.AccountId, succeeded.CredentialVersion, succeeded.AccessLevel))
                 {
-                    await _closer.CloseLocalAsync(
+                    await _closer
+                        .CloseLocalAsync(
                             SessionCloseReason.AccountSecurityChanged,
                             sendProtocolError: false,
                             ProtocolErrorCode.None,
                             string.Empty,
-                            cancellationToken)
+                            cancellationToken
+                        )
                         .ConfigureAwait(false);
                     break;
                 }
 
-                await _closer.ApplyAsync(SessionTrigger.AuthenticationSucceeded, cancellationToken).ConfigureAwait(false);
+                await _closer
+                    .ApplyAsync(SessionTrigger.AuthenticationSucceeded, cancellationToken)
+                    .ConfigureAwait(false);
                 break;
 
             case SessionMessage.AuthenticationFailed:
@@ -653,7 +688,9 @@ public sealed class SessionActor : IAsyncDisposable
                 break;
 
             case SessionMessage.CharacterSelectionStarted:
-                await _closer.ApplyAsync(SessionTrigger.CharacterSelectionStarted, cancellationToken).ConfigureAwait(false);
+                await _closer
+                    .ApplyAsync(SessionTrigger.CharacterSelectionStarted, cancellationToken)
+                    .ConfigureAwait(false);
                 break;
 
             case SessionMessage.CharacterSelected selected:
@@ -707,12 +744,14 @@ public sealed class SessionActor : IAsyncDisposable
                 break;
 
             default:
-                await _closer.CloseLocalAsync(
+                await _closer
+                    .CloseLocalAsync(
                         SessionCloseReason.ProtocolViolation,
                         sendProtocolError: true,
                         ProtocolErrorCode.InvalidState,
                         "The session received an unhandled message type.",
-                        cancellationToken)
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
                 break;
         }
@@ -729,26 +768,25 @@ public sealed class SessionActor : IAsyncDisposable
     {
         // Sequences restart per zone, so an acknowledgement still in flight from the zone the character just
         // left must not become the baseline of the new one. The zone check and the update are one atomic step.
-        _ = _observer.TryAcknowledge(
-            acknowledged.SnapshotSequence,
-            acknowledged.InputSequence,
-            acknowledged.Zone);
+        _ = Observer.TryAcknowledge(acknowledged.SnapshotSequence, acknowledged.InputSequence, acknowledged.Zone);
     }
 
     private async ValueTask HandleCommandAsync(
         SessionMessage.CommandPayload payload,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (_handshake is not null && ShouldRouteToHandshake(payload))
         {
-            SessionHandshakeOutcome outcome = await _handshake
+            var outcome = await _handshake
                 .ReceiveAsync(payload.Channel, payload.Payload, cancellationToken)
                 .ConfigureAwait(false);
             await _entry.ApplyHandshakeOutcomeAsync(outcome, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        if (State == SessionState.Active
+        if (
+            State == SessionState.Active
             && payload.Channel == ChannelKind.Control
             && await _admin
                 .TryHandleAsync(
@@ -756,8 +794,10 @@ public sealed class SessionActor : IAsyncDisposable
                     AccountId,
                     AccessLevel,
                     () => _machine.Touch(_clock.NowMilliseconds),
-                    cancellationToken)
-                .ConfigureAwait(false))
+                    cancellationToken
+                )
+                .ConfigureAwait(false)
+        )
         {
             return;
         }
@@ -772,14 +812,17 @@ public sealed class SessionActor : IAsyncDisposable
             _logger.LogWarning(
                 "Session {SessionId} sent a command in state {State}; closing as a local invariant failure.",
                 Id,
-                State);
+                State
+            );
 
-            await _closer.CloseLocalAsync(
+            await _closer
+                .CloseLocalAsync(
                     SessionCloseReason.NotReady,
                     sendProtocolError: false,
                     ProtocolErrorCode.InvalidState,
                     "",
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             return;
         }
@@ -789,14 +832,13 @@ public sealed class SessionActor : IAsyncDisposable
         var command = new SessionCommand(
             Id,
             payload.Channel,
-            unchecked((uint)Interlocked.Increment(ref _commandSequence) - 1),
-            payload.Payload);
+            unchecked(Interlocked.Increment(ref _commandSequence) - 1),
+            payload.Payload
+        );
 
         if (!_commands.TryEnqueue(command))
         {
-            _logger.LogWarning(
-                "Command ingress refused a command from session {SessionId}; draining as overload.",
-                Id);
+            _logger.LogWarning("Command ingress refused a command from session {SessionId}; draining as overload.", Id);
 
             // Overload is not a protocol violation: drain so the character snapshot and party leave
             // still run before the transport closes.
@@ -806,12 +848,15 @@ public sealed class SessionActor : IAsyncDisposable
 
     private bool ShouldRouteToHandshake(SessionMessage.CommandPayload payload)
     {
-        if (State is SessionState.Connecting
-            or SessionState.Authenticating
-            or SessionState.Authenticated
-            or SessionState.SelectingCharacter
-            or SessionState.LoadingContent
-            or SessionState.EnteringZone)
+        if (
+            State
+            is SessionState.Connecting
+                or SessionState.Authenticating
+                or SessionState.Authenticated
+                or SessionState.SelectingCharacter
+                or SessionState.LoadingContent
+                or SessionState.EnteringZone
+        )
         {
             return true;
         }
@@ -838,35 +883,37 @@ public sealed class SessionActor : IAsyncDisposable
             return false;
         }
 
-        return frame.Header.MessageId is MessageIds.ClientHello
-            or MessageIds.ServerHello
-            or MessageIds.Authenticate
-            or MessageIds.LoginHello
-            or MessageIds.LoginResult
-            or MessageIds.AccountActionAuthenticate
-            or MessageIds.AccountActionAuthenticated
-            or MessageIds.AuthResult
-            or MessageIds.SelectCharacter
-            or MessageIds.ContentManifest
-            or MessageIds.ZoneReady
-            or MessageIds.ProtocolError
-            or MessageIds.RequestPasswordReset
-            or MessageIds.ResetPassword
-            or MessageIds.ChangePassword
-            or MessageIds.DeleteAccount
-            or MessageIds.DeleteAccountWithToken;
+        return frame.Header.MessageId
+            is MessageIds.ClientHello
+                or MessageIds.ServerHello
+                or MessageIds.Authenticate
+                or MessageIds.LoginHello
+                or MessageIds.LoginResult
+                or MessageIds.AccountActionAuthenticate
+                or MessageIds.AccountActionAuthenticated
+                or MessageIds.AuthResult
+                or MessageIds.SelectCharacter
+                or MessageIds.ContentManifest
+                or MessageIds.ZoneReady
+                or MessageIds.ProtocolError
+                or MessageIds.RequestPasswordReset
+                or MessageIds.ResetPassword
+                or MessageIds.ChangePassword
+                or MessageIds.DeleteAccount
+                or MessageIds.DeleteAccountWithToken;
     }
 
-    private void HandlePeerProtocolError(CryBits.Networking.Messages.ProtocolError message)
+    private void HandlePeerProtocolError(ProtocolError message)
     {
         var rejection = ProtocolRejection.FromMessage(message);
         _logger.LogWarning(
             "Session {SessionId} was closed by a peer protocol error with code {Code}.",
             Id,
-            (ushort)rejection.Code);
+            (ushort)rejection.Code
+        );
     }
 
-    private async ValueTask RunPendingDrainAsync(CancellationToken cancellationToken)
+    private async ValueTask RunPendingDrainAsync()
     {
         var pending = _closer.TakePendingDrain();
 

@@ -1,7 +1,7 @@
 using CryBits.Networking.Abstractions;
 using LiteNetLib;
 
-namespace CryBits.Networking.Tests;
+namespace CryBits.Networking.Tests.Transport;
 
 /// <summary>Peers that connect to a listener and never start the token handshake, as a hostile one would.</summary>
 internal sealed class RawPeers : IDisposable
@@ -29,12 +29,11 @@ internal sealed class RawPeers : IDisposable
 
     public int Disconnected => Volatile.Read(ref _disconnected);
 
-    public void Send(byte[] payload) =>
-        _peers[0].Send(payload, (byte)ChannelKind.Bulk, DeliveryMethod.ReliableOrdered);
+    public void Send(byte[] payload) => _peers[0].Send(payload, (byte)ChannelKind.Bulk, DeliveryMethod.ReliableOrdered);
 
     public void Dispose()
     {
-        foreach (NetManager manager in _managers)
+        foreach (var manager in _managers)
         {
             manager.Stop();
         }

@@ -1,9 +1,9 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
-using System.Globalization;
 
 namespace CryBits.Editor.Panels.Properties;
 
@@ -24,7 +24,8 @@ public sealed class DefinitionListControl : UserControl
     public DefinitionListControl(
         string displayName,
         IReadOnlyList<PropertyGridListColumn> columns,
-        PropertyGridListValue? value)
+        PropertyGridListValue? value
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
         ArgumentNullException.ThrowIfNull(columns);
@@ -40,11 +41,7 @@ public sealed class DefinitionListControl : UserControl
         AutomationProperties.SetName(add, FormattableString.Invariant($"Add {displayName}"));
         add.Click += (_, _) => AddRow();
 
-        _root = new StackPanel
-        {
-            Spacing = 4,
-            Children = { _rows, add },
-        };
+        _root = new StackPanel { Spacing = 4, Children = { _rows, add } };
         Content = _root;
         AutomationProperties.SetName(this, displayName);
         SetValue(value);
@@ -88,7 +85,7 @@ public sealed class DefinitionListControl : UserControl
         var grid = new Grid
         {
             ColumnSpacing = 4,
-            ColumnDefinitions = new ColumnDefinitions(string.Join(',', _columns.Select(static _ => "*")) + ",Auto"),
+            ColumnDefinitions = [with(string.Join(',', _columns.Select(static _ => "*")) + ",Auto")],
         };
 
         for (var columnIndex = 0; columnIndex < _columns.Count; columnIndex++)
@@ -106,7 +103,7 @@ public sealed class DefinitionListControl : UserControl
         return grid;
     }
 
-    private Control BuildCard(int index, PropertyGridListRow row)
+    private Border BuildCard(int index, PropertyGridListRow row)
     {
         var fields = new WrapPanel { Orientation = Orientation.Horizontal };
         var kind = row.Values.Length > 0 ? row.Values[0] : null;
@@ -128,8 +125,8 @@ public sealed class DefinitionListControl : UserControl
                     new TextBlock { Text = column.DisplayName, FontSize = 11 },
                     BuildCell(index, columnIndex, column, value),
                 },
+                Width = column.NestedColumns is null ? 170 : double.NaN,
             };
-            cell.Width = column.NestedColumns is null ? 170 : double.NaN;
             fields.Children.Add(cell);
         }
 
@@ -154,29 +151,17 @@ public sealed class DefinitionListControl : UserControl
             VerticalAlignment = VerticalAlignment.Center,
         };
 
-        var up = new Button
-        {
-            Content = "↑",
-            IsEnabled = index > 0,
-        };
+        var up = new Button { Content = "↑", IsEnabled = index > 0 };
         AutomationProperties.SetName(up, FormattableString.Invariant($"Move {_displayName} row {index + 1} up"));
         up.Click += (_, _) => MoveRow(index, -1);
         actions.Children.Add(up);
 
-        var down = new Button
-        {
-            Content = "↓",
-            IsEnabled = index < _value.Rows.Count - 1,
-        };
+        var down = new Button { Content = "↓", IsEnabled = index < _value.Rows.Count - 1 };
         AutomationProperties.SetName(down, FormattableString.Invariant($"Move {_displayName} row {index + 1} down"));
         down.Click += (_, _) => MoveRow(index, 1);
         actions.Children.Add(down);
 
-        var remove = new Button
-        {
-            Content = "✕",
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        var remove = new Button { Content = "✕", VerticalAlignment = VerticalAlignment.Center };
         var removeName = FormattableString.Invariant($"Remove {_displayName} row {index + 1}");
         AutomationProperties.SetName(remove, removeName);
         remove.Click += (_, _) => RemoveRow(index);
@@ -186,8 +171,7 @@ public sealed class DefinitionListControl : UserControl
 
     private Control BuildCell(int rowIndex, int columnIndex, PropertyGridListColumn column, object? value)
     {
-        var automationName = FormattableString.Invariant(
-            $"{_displayName} row {rowIndex + 1} {column.DisplayName}");
+        var automationName = FormattableString.Invariant($"{_displayName} row {rowIndex + 1} {column.DisplayName}");
 
         if (column.NestedColumns is { Count: > 0 } nestedColumns)
         {
@@ -200,13 +184,8 @@ public sealed class DefinitionListControl : UserControl
         if (column.Choices is { } choices)
         {
             var current = value as ReferenceChoice ?? ReferenceChoice.None;
-            var picker = new ReferencePickerControl(
-                automationName,
-                choices,
-                column.CanClear,
-                current);
-            picker.ChoiceCommitted += (_, choice) =>
-                UpdateCell(rowIndex, columnIndex, choice ?? ReferenceChoice.None);
+            var picker = new ReferencePickerControl(automationName, choices, column.CanClear, current);
+            picker.ChoiceCommitted += (_, choice) => UpdateCell(rowIndex, columnIndex, choice ?? ReferenceChoice.None);
             return picker;
         }
 
@@ -266,9 +245,7 @@ public sealed class DefinitionListControl : UserControl
                 numeric.Maximum = Math.Min(numeric.Maximum, (decimal)Math.Clamp(maximum, -1e28, 1e28));
             }
 
-            numeric.Value = value is null
-                ? 0
-                : Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+            numeric.Value = value is null ? 0 : Convert.ToDecimal(value, CultureInfo.InvariantCulture);
             AutomationProperties.SetName(numeric, automationName);
             numeric.LostFocus += (_, _) => CommitNumber();
             numeric.KeyDown += (_, e) =>
@@ -371,9 +348,7 @@ public sealed class DefinitionListControl : UserControl
             return;
         }
 
-        var rows = _value.Rows
-            .Select(static row => new PropertyGridListRow([.. row.Values]))
-            .ToList();
+        var rows = _value.Rows.Select(static row => new PropertyGridListRow([.. row.Values])).ToList();
         (rows[index], rows[target]) = (rows[target], rows[index]);
         Commit(new PropertyGridListValue(rows));
     }
@@ -385,9 +360,7 @@ public sealed class DefinitionListControl : UserControl
             return;
         }
 
-        var rows = _value.Rows
-            .Select(static row => new PropertyGridListRow([.. row.Values]))
-            .ToList();
+        var rows = _value.Rows.Select(static row => new PropertyGridListRow([.. row.Values])).ToList();
         rows[rowIndex].Values[columnIndex] = value;
         Commit(new PropertyGridListValue(rows));
     }

@@ -1,37 +1,36 @@
-using CryBits.Gameplay.Server.Registration;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.GroundItems;
-using CryBits.Gameplay.Shared.Hotbar;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Server.GroundItems;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Variables;
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Buffers;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.Inventory;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Server.Tests.Systems.Ai;
+using CryBits.Gameplay.Server.Tests.Systems.Core;
+using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Tests.Systems.Ai;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using System.Collections.Immutable;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Formulas;
-using CryBits.Gameplay.Server.Inventory;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.GroundItems;
 
@@ -41,24 +40,19 @@ namespace CryBits.Gameplay.Server.Tests.Systems.GroundItems;
 internal static class GroundItemTestKit
 {
     /// <summary>A stackable material with a five-item stack cap.</summary>
-    internal static readonly ContentId<ItemDefinition> Rock =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000006"));
+    internal static readonly ContentId<ItemDefinition> Rock = new(Guid.Parse("10000000-0000-4000-8000-000000000006"));
 
     /// <summary>A stackable consumable.</summary>
-    internal static readonly ContentId<ItemDefinition> Elixir =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000002"));
+    internal static readonly ContentId<ItemDefinition> Elixir = new(Guid.Parse("10000000-0000-4000-8000-000000000002"));
 
     /// <summary>The single currency item.</summary>
-    internal static readonly ContentId<ItemDefinition> Gold =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<ItemDefinition> Gold = new(Guid.Parse("10000000-0000-4000-8000-000000000001"));
 
     /// <summary>The NPC identity the loot fixtures use.</summary>
-    internal static readonly ContentId<NpcDefinition> Looter =
-        new(Guid.Parse("30000000-0000-4000-8000-000000000010"));
+    internal static readonly ContentId<NpcDefinition> Looter = new(Guid.Parse("30000000-0000-4000-8000-000000000010"));
 
     /// <summary>The shop the fixture player can open.</summary>
-    internal static readonly ContentId<ShopDefinition> Market =
-        new(Guid.Parse("20000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<ShopDefinition> Market = new(Guid.Parse("20000000-0000-4000-8000-000000000001"));
 
     /// <summary>Creates a content snapshot with the fixture items and one lootable NPC.</summary>
     /// <param name="drops">The NPC loot table, or <see langword="null"/> for none.</param>
@@ -76,10 +70,10 @@ internal static class GroundItemTestKit
         int movementSpeed = 0,
         int aggroRangeTiles = 0,
         FairPlayRules? fairPlay = null,
-        bool boss = false)
+        bool boss = false
+    )
     {
-        var classes = new DefinitionCatalog<ClassDefinition>(
-        [
+        var classes = new DefinitionCatalog<ClassDefinition>([
             new ClassDefinition
             {
                 Id = CoreSystemTestKit.ClassId,
@@ -94,8 +88,7 @@ internal static class GroundItemTestKit
             },
         ]);
 
-        var items = new DefinitionCatalog<ItemDefinition>(
-        [
+        var items = new DefinitionCatalog<ItemDefinition>([
             new ItemDefinition
             {
                 Id = Gold,
@@ -128,8 +121,7 @@ internal static class GroundItemTestKit
             },
         ]);
 
-        var npcs = new DefinitionCatalog<NpcDefinition>(
-        [
+        var npcs = new DefinitionCatalog<NpcDefinition>([
             new NpcDefinition
             {
                 Id = Looter,
@@ -153,7 +145,8 @@ internal static class GroundItemTestKit
             new VitalsRules(0, 0, 0),
             GameRules.Default.Progression,
             new LootRules(lootMultiplierPerMille),
-            GameRules.Default.Shops)
+            GameRules.Default.Shops
+        )
         {
             FairPlay = fairPlay ?? FairPlayRules.Default,
         };
@@ -166,11 +159,13 @@ internal static class GroundItemTestKit
                 items,
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
-                DefinitionCatalog<TilesetDefinition>.Empty),
+                DefinitionCatalog<TilesetDefinition>.Empty
+            ),
             AiTestKit.NewMapCatalog(),
             AssetCatalog.Empty,
             rules,
-            LocalizationSet.Empty);
+            LocalizationSet.Empty
+        );
     }
 
     /// <summary>Builds an inventory whose slots hold the supplied stacks from slot zero.</summary>
@@ -224,7 +219,8 @@ internal sealed class GroundZone
         IItemCustodyJournal? custody = null,
         IPartyQuery? parties = null,
         VariableStore? variables = null,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         Content = content;
         World = GroundItemTestKit.NewWorld();
@@ -233,7 +229,8 @@ internal sealed class GroundZone
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
 
         var descriptor = SystemDescriptor.FromInstance(
-            new GroundItemSystem(reservations, despawnTicks, custody, parties: parties, variables: variables, day: day));
+            new GroundItemSystem(reservations, despawnTicks, custody, parties: parties, variables: variables, day: day)
+        );
         Graph = SystemGraph.Build(World.Components, [descriptor], Boundary);
     }
 
@@ -261,7 +258,8 @@ internal sealed class GroundZone
         TilePosition tile,
         InventoryState? inventory = null,
         ShopSession? session = null,
-        int hp = 100)
+        int hp = 100
+    )
     {
         var handle = World.Create(AiTestKit.Key(key));
         var position = new Position(AiTestKit.Map, tile.ToWorldCenter(), Direction.Down);
@@ -273,7 +271,7 @@ internal sealed class GroundZone
         World.Add(handle, inventory ?? InventoryState.Empty);
         World.Add(handle, EquipmentState.Empty);
         World.Add(handle, HotbarState.Empty);
-        World.Add(handle, session ?? default(ShopSession));
+        World.Add(handle, session ?? default);
         World.Add(handle, new AttackState(EntityHandle.None, 0, 1));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
@@ -305,7 +303,8 @@ internal sealed class GroundZone
         TilePosition tile,
         ContentId<ItemDefinition> item,
         int amount,
-        long despawnTick = 0)
+        long despawnTick = 0
+    )
     {
         var handle = World.Create(AiTestKit.Key(key));
         var position = new Position(AiTestKit.Map, tile.ToWorldCenter(), Direction.Down);
@@ -359,14 +358,11 @@ internal sealed class GroundZone
         new(
             World,
             Content,
-            new TickContext(
-                new Tick(tick),
-                new TickRate(30),
-                CoreSystemTestKit.Revision,
-                CoreSystemTestKit.WorldSeed),
+            new TickContext(new Tick(tick), new TickRate(30), CoreSystemTestKit.Revision, CoreSystemTestKit.WorldSeed),
             Spatial,
             Random,
             Boundary.Commands,
             Boundary.Events,
-            Boundary.Structural);
+            Boundary.Structural
+        );
 }

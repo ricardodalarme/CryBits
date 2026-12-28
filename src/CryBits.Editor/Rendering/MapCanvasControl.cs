@@ -2,8 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
-using CryBits.Rendering.DrawLists;
 using CryBits.Editor.Skia;
+using CryBits.Rendering.DrawLists;
 
 namespace CryBits.Editor.Rendering;
 
@@ -25,8 +25,10 @@ namespace CryBits.Editor.Rendering;
 public sealed class MapCanvasControl : Control
 {
     /// <summary>The editor canvas source the control renders and drives.</summary>
-    public static readonly StyledProperty<IMapCanvasSource?> SourceProperty =
-        AvaloniaProperty.Register<MapCanvasControl, IMapCanvasSource?>(nameof(Source));
+    public static readonly StyledProperty<IMapCanvasSource?> SourceProperty = AvaloniaProperty.Register<
+        MapCanvasControl,
+        IMapCanvasSource?
+    >(nameof(Source));
 
     private IMapCanvasSource? _subscribed;
     private bool _attached;
@@ -92,14 +94,14 @@ public sealed class MapCanvasControl : Control
             return;
         }
 
-        int width = (int)Math.Floor(Bounds.Width);
-        int height = (int)Math.Floor(Bounds.Height);
+        var width = (int)Math.Floor(Bounds.Width);
+        var height = (int)Math.Floor(Bounds.Height);
         if (width < 1 || height < 1)
         {
             return;
         }
 
-        MapCanvasFrame? frame = source.BuildFrame(width, height);
+        var frame = source.BuildFrame(width, height);
         if (frame is null)
         {
             return;
@@ -109,11 +111,9 @@ public sealed class MapCanvasControl : Control
         // revision's uploads.
         source.Renderer.Activate(frame.Revision);
 
-        context.Custom(new SkiaMapDrawOperation(
-            source.Renderer,
-            frame.DrawList,
-            frame.Camera,
-            new RectI(0, 0, width, height)));
+        context.Custom(
+            new SkiaMapDrawOperation(source.Renderer, frame.DrawList, frame.Camera, new RectI(0, 0, width, height))
+        );
     }
 
     /// <inheritdoc />
@@ -126,10 +126,10 @@ public sealed class MapCanvasControl : Control
             return;
         }
 
-        PointerPoint point = e.GetCurrentPoint(this);
-        Point position = point.Position;
-        int x = (int)Math.Floor(position.X);
-        int y = (int)Math.Floor(position.Y);
+        var point = e.GetCurrentPoint(this);
+        var position = point.Position;
+        var x = (int)Math.Floor(position.X);
+        var y = (int)Math.Floor(position.Y);
 
         if (point.Properties.IsLeftButtonPressed)
         {
@@ -160,13 +160,13 @@ public sealed class MapCanvasControl : Control
             return;
         }
 
-        PointerPoint point = e.GetCurrentPoint(this);
-        Point position = point.Position;
+        var point = e.GetCurrentPoint(this);
+        var position = point.Position;
 
         if (_panning)
         {
-            int deltaX = (int)Math.Round(position.X - _panOrigin.X);
-            int deltaY = (int)Math.Round(position.Y - _panOrigin.Y);
+            var deltaX = (int)Math.Round(position.X - _panOrigin.X);
+            var deltaY = (int)Math.Round(position.Y - _panOrigin.Y);
             if (deltaX != 0 || deltaY != 0)
             {
                 source.PanByScreen(deltaX, deltaY);
@@ -179,10 +179,7 @@ public sealed class MapCanvasControl : Control
 
         if (_toolStroke && point.Properties.IsLeftButtonPressed)
         {
-            source.ApplyToolAt(
-                (int)Math.Floor(position.X),
-                (int)Math.Floor(position.Y),
-                beginStroke: false);
+            source.ApplyToolAt((int)Math.Floor(position.X), (int)Math.Floor(position.Y), beginStroke: false);
             e.Handled = true;
         }
     }
@@ -222,11 +219,8 @@ public sealed class MapCanvasControl : Control
             return;
         }
 
-        Point position = e.GetPosition(this);
-        source.ZoomAt(
-            (int)Math.Floor(position.X),
-            (int)Math.Floor(position.Y),
-            e.Delta.Y > 0 ? 1 : -1);
+        var position = e.GetPosition(this);
+        source.ZoomAt((int)Math.Floor(position.X), (int)Math.Floor(position.Y), e.Delta.Y > 0 ? 1 : -1);
         e.Handled = true;
     }
 

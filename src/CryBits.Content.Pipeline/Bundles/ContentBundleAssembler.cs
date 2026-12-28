@@ -1,14 +1,12 @@
-using CryBits.Content.Reading;
-using CryBits.Content.Serialization;
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
+using CryBits.Content.Bundles;
 using CryBits.Content.Definitions;
-using CryBits.Content.Pipeline.Assets;
 using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Pipeline.Validation;
-using CryBits.Content.Bundles;
+using CryBits.Content.Reading;
+using CryBits.Content.Serialization;
 using CryBits.Core.Hashing;
-using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Bundles;
 
@@ -48,7 +46,8 @@ internal static class ContentBundleAssembler
         ContentHash schemaHash,
         int errorCount,
         int warningCount,
-        ContentVocabulary? effects = null)
+        ContentVocabulary? effects = null
+    )
     {
         ArgumentNullException.ThrowIfNull(compilation);
         ArgumentNullException.ThrowIfNull(assets);
@@ -71,7 +70,8 @@ internal static class ContentBundleAssembler
             snapshot.Localization.SortedLocales.Length,
             authoring.UiDocuments.Length,
             errorCount,
-            warningCount);
+            warningCount
+        );
 
         var assetPayload = AssetSectionCodec.Write(assets);
         if (assetPayload.Length > ContentBundleFormat.MaxSectionPayloadLength)
@@ -82,69 +82,66 @@ internal static class ContentBundleAssembler
             throw new BundleSectionTooLargeException(
                 "assets",
                 assetPayload.Length,
-                ContentBundleFormat.MaxSectionPayloadLength);
+                ContentBundleFormat.MaxSectionPayloadLength
+            );
         }
 
         var sections = ImmutableArray.CreateBuilder<ContentSection>(8);
         ContentSection[] required =
         [
-            new ContentSection(
-                ContentSectionId.Assets,
-                1,
-                assetPayload,
-                false),
+            new ContentSection(ContentSectionId.Assets, 1, assetPayload, false),
             new ContentSection(
                 ContentSectionId.Definitions,
                 2,
-                ContentSectionWriters.WriteDefinitions(
-                    snapshot.Definitions,
-                    effects ?? ContentVocabulary.BuiltIn),
-                false),
+                ContentSectionWriters.WriteDefinitions(snapshot.Definitions, effects ?? ContentVocabulary.BuiltIn),
+                false
+            ),
             new ContentSection(
                 ContentSectionId.Maps,
                 1,
                 MapSection.Write(snapshot.Maps, effects ?? ContentVocabulary.BuiltIn),
-                false),
-            new ContentSection(
-                ContentSectionId.Rules,
-                1,
-                ContentSectionWriters.WriteRules(snapshot.Rules),
-                false),
+                false
+            ),
+            new ContentSection(ContentSectionId.Rules, 1, ContentSectionWriters.WriteRules(snapshot.Rules), false),
             new ContentSection(
                 ContentSectionId.Localization,
                 1,
                 ContentSectionWriters.WriteLocalization(snapshot.Localization),
-                false),
+                false
+            ),
             new ContentSection(
                 ContentSectionId.UiDocuments,
                 1,
                 ContentSectionWriters.WriteUiDocuments(authoring.UiDocuments),
-                false),
-            new ContentSection(
-                ContentSectionId.Metadata,
-                1,
-                ContentSectionWriters.WriteMetadata(metadata),
-                false),
+                false
+            ),
+            new ContentSection(ContentSectionId.Metadata, 1, ContentSectionWriters.WriteMetadata(metadata), false),
         ];
         sections.AddRange(required);
         if (!authoring.UiFiles.IsEmpty)
         {
-            sections.Add(new ContentSection(
-                ContentSectionId.UiFiles,
-                1,
-                ContentSectionWriters.WriteUiFiles(authoring.UiFiles),
-                false));
+            sections.Add(
+                new ContentSection(
+                    ContentSectionId.UiFiles,
+                    1,
+                    ContentSectionWriters.WriteUiFiles(authoring.UiFiles),
+                    false
+                )
+            );
         }
 
         // Written whenever modules add definition types, even with no file of them, so a game folder's
         // leftover definition files are never read instead.
         if (snapshot.Definitions.ModuleDocuments is { } documents)
         {
-            sections.Add(new ContentSection(
-                ContentSectionId.ModuleDefinitions,
-                1,
-                ContentSectionWriters.WriteModuleDefinitions(documents),
-                false));
+            sections.Add(
+                new ContentSection(
+                    ContentSectionId.ModuleDefinitions,
+                    1,
+                    ContentSectionWriters.WriteModuleDefinitions(documents),
+                    false
+                )
+            );
         }
 
         var bundle = new ContentBundle(snapshot.Revision, schemaHash, sections.ToImmutable());

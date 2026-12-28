@@ -14,7 +14,8 @@ public sealed record CharacterSpawnRequest(
     CharacterRecord Record,
     EntityKey Key,
     byte AccessLevel,
-    Guid StaffRoleId = default)
+    Guid StaffRoleId = default
+)
 {
     /// <summary>The character identity.</summary>
     public Guid CharacterId => Record.Id;

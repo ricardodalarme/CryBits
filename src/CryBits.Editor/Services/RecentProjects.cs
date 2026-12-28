@@ -26,7 +26,7 @@ internal static class RecentProjects
         {
             try
             {
-                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 File.WriteAllLines(file, next);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

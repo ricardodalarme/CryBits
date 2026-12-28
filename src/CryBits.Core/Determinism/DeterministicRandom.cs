@@ -20,7 +20,7 @@ namespace CryBits.Core.Determinism;
 /// work that must not disturb the parent, but the two copies never share progress.
 /// </para>
 /// <para>
-/// The type never touches <see cref="System.Random"/>, the wall clock, or object hash codes, so a
+/// The type never touches <see cref="Random"/>, the wall clock, or object hash codes, so a
 /// given seed produces the same sequence on every operating system and runtime.
 /// </para>
 /// </remarks>
@@ -61,7 +61,8 @@ public struct DeterministicRandom
     /// </remarks>
     public readonly DeterministicRandom Fork(ulong streamId)
     {
-        var fingerprint = _s0
+        var fingerprint =
+            _s0
             ^ BitOperations.RotateLeft(_s1, 13)
             ^ BitOperations.RotateLeft(_s2, 29)
             ^ BitOperations.RotateLeft(_s3, 47);
@@ -109,9 +110,9 @@ public struct DeterministicRandom
             throw new ArgumentOutOfRangeException(
                 nameof(maxExclusive),
                 maxExclusive,
-                "The exclusive upper bound must be positive.");
+                "The exclusive upper bound must be positive."
+            );
         }
-
         unchecked
         {
             var bound = (uint)maxExclusive;
@@ -146,9 +147,9 @@ public struct DeterministicRandom
             throw new ArgumentOutOfRangeException(
                 nameof(maxExclusive),
                 maxExclusive,
-                "The exclusive upper bound must be greater than the inclusive lower bound.");
+                "The exclusive upper bound must be greater than the inclusive lower bound."
+            );
         }
-
         unchecked
         {
             var range = (ulong)(maxExclusive - minInclusive);
@@ -158,8 +159,7 @@ public struct DeterministicRandom
             do
             {
                 candidate = NextUInt64();
-            }
-            while (candidate < threshold);
+            } while (candidate < threshold);
 
             return (long)((ulong)minInclusive + (candidate % range));
         }
@@ -189,7 +189,8 @@ public struct DeterministicRandom
             throw new ArgumentOutOfRangeException(
                 nameof(denominator),
                 denominator,
-                "The denominator must be positive.");
+                "The denominator must be positive."
+            );
         }
 
         if (numerator < 0 || numerator > denominator)
@@ -197,7 +198,8 @@ public struct DeterministicRandom
             throw new ArgumentOutOfRangeException(
                 nameof(numerator),
                 numerator,
-                "The numerator must be between zero and the denominator.");
+                "The numerator must be between zero and the denominator."
+            );
         }
 
         return NextInt32(denominator) < numerator;

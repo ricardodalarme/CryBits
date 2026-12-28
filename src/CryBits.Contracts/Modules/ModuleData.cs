@@ -1,10 +1,10 @@
-using CryBits.Core.Time;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using CryBits.Core.Time;
 
 namespace CryBits.Contracts.Modules;
 
@@ -23,13 +23,16 @@ public sealed class ModuleData
     private readonly JsonSerializerOptions _options;
 
     /// <summary>Creates a reader and writer.</summary>
-    public ModuleData() => _options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+    public ModuleData()
     {
-        IncludeFields = true,
-        IgnoreReadOnlyProperties = true,
-        Converters = { _ticks, new InlineArrayConverter(), new JsonStringEnumConverter() },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { SetIncludedReadOnlyFields } },
-    };
+        _options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            IncludeFields = true,
+            IgnoreReadOnlyProperties = true,
+            Converters = { _ticks, new InlineArrayConverter(), new JsonStringEnumConverter() },
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { SetIncludedReadOnlyFields } },
+        };
+    }
 
     /// <summary>The component as JSON.</summary>
     /// <param name="value">The component.</param>
@@ -59,8 +62,7 @@ public sealed class ModuleData
             value = JsonSerializer.Deserialize<T>(json, _options);
             return true;
         }
-        catch (Exception exception) when (
-            exception is JsonException or NotSupportedException or ArgumentException)
+        catch (Exception exception) when (exception is JsonException or NotSupportedException or ArgumentException)
         {
             value = default;
             return false;
@@ -72,9 +74,11 @@ public sealed class ModuleData
     {
         foreach (var property in type.Properties)
         {
-            if (property.Set is null
+            if (
+                property.Set is null
                 && property.AttributeProvider is FieldInfo { IsInitOnly: true } field
-                && field.IsDefined(typeof(JsonIncludeAttribute), inherit: false))
+                && field.IsDefined(typeof(JsonIncludeAttribute), inherit: false)
+            )
             {
                 property.Set = field.SetValue;
             }
@@ -107,10 +111,14 @@ public sealed class ModuleData
 
         public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
         {
-            var element = typeToConvert.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)[0];
-            return (JsonConverter)Activator.CreateInstance(
-                typeof(Converter<,>).MakeGenericType(typeToConvert, element.FieldType),
-                typeToConvert.GetCustomAttribute<InlineArrayAttribute>()!.Length)!;
+            var element = typeToConvert.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)[
+                0
+            ];
+            return (JsonConverter)
+                Activator.CreateInstance(
+                    typeof(Converter<,>).MakeGenericType(typeToConvert, element.FieldType),
+                    typeToConvert.GetCustomAttribute<InlineArrayAttribute>()!.Length
+                )!;
         }
 
         private sealed class Converter<TList, TElement>(int length) : JsonConverter<TList>

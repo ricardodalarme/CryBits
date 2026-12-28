@@ -72,12 +72,7 @@ public sealed class ServerTokenConnection : IDisposable
     public SecureSessionChannel CreateChannel(ISessionChannel inner, SecureChannelOptions? options = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return new SecureSessionChannel(
-            inner,
-            _serverPacketKey,
-            _clientPacketKey,
-            Claims,
-            options);
+        return new SecureSessionChannel(inner, _serverPacketKey, _clientPacketKey, Claims, options);
     }
 
     /// <summary>Zeroes the packet keys.</summary>
@@ -123,8 +118,6 @@ public sealed class ServerTokenHandshake : IDisposable
     private Guid _accountId;
     private long _credentialVersion;
     private CanonicalClientAddress _boundAddress;
-    private bool _pending;
-    private bool _accepted;
     private bool _disposed;
 
     /// <summary>Creates a handshake for one inbound secure session.</summary>
@@ -137,10 +130,10 @@ public sealed class ServerTokenHandshake : IDisposable
     }
 
     /// <summary>Whether a pending token owner exists and a response is expected.</summary>
-    public bool IsPending => _pending;
+    public bool IsPending { get; private set; }
 
     /// <summary>Whether the token was consumed and the handshake accepted.</summary>
-    public bool IsAccepted => _accepted;
+    public bool IsAccepted { get; private set; }
 
     /// <summary>The accepted token's verified claims, when accepted.</summary>
     public SecureSessionClaims? Claims { get; private set; }
@@ -159,24 +152,27 @@ public sealed class ServerTokenHandshake : IDisposable
         string endpointKey,
         long nowUtcMs,
         long monotonicMs,
-        out byte[]? challenge)
+        out byte[]? challenge
+    )
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         challenge = null;
 
-        if (_accepted)
+        if (IsAccepted)
         {
             // A consumed token admits nothing; a late request is ignored silently.
             return ServerTokenHandshakeStatus.Ignored;
         }
 
-        if (_pending)
+        if (IsPending)
         {
-            if (_requestBytes is not null
+            if (
+                _requestBytes is not null
                 && CryptographicOperations.FixedTimeEquals(_requestBytes, request)
-                && _ownerEndpoint == endpointKey)
+                && _ownerEndpoint == endpointKey
+            )
             {
-                challenge = _challengeBytes!.ToArray();
+                challenge = [.. _challengeBytes!];
                 return ServerTokenHandshakeStatus.RetransmitChallenge;
             }
 
@@ -188,11 +184,10 @@ public sealed class ServerTokenHandshake : IDisposable
             return ServerTokenHandshakeStatus.Ignored;
         }
 
-        byte[] clientSalt = request[^8..].ToArray();
-        byte[] token = request[..^8].ToArray();
+        var clientSalt = request[^8..].ToArray();
+        var token = request[..^8].ToArray();
 
-        if (!_authority.TryOpen(token, monotonicMs, out ConnectTokenContents? contents, out ConnectTokenHeader header)
-            || contents is null)
+        if (!_authority.TryOpen(token, monotonicMs, out var contents, out var header) || contents is null)
         {
             return ServerTokenHandshakeStatus.Ignored;
         }
@@ -204,12 +199,12 @@ public sealed class ServerTokenHandshake : IDisposable
                 return ServerTokenHandshakeStatus.Ignored;
             }
 
-            Guid tokenId = header.TokenId;
-            byte[] rootC2s = contents.ClientToServerRootKey.ToArray();
-            byte[] rootS2c = contents.ServerToClientRootKey.ToArray();
+            var tokenId = header.TokenId;
+            var rootC2s = contents.ClientToServerRootKey.ToArray();
+            var rootS2c = contents.ServerToClientRootKey.ToArray();
             try
             {
-                TokenRequestAdmission admission = _authority.History.BeginOrRetransmit(
+                var admission = _authority.History.BeginOrRetransmit(
                     header.TokenId,
                     contents.AccountId,
                     header.ExpiresAtUtcMs,
@@ -228,13 +223,16 @@ public sealed class ServerTokenHandshake : IDisposable
                             _handshakeClientToServer,
                             _handshakeServerToClient,
                             _packetClientToServer,
-                            _packetServerToClient);
+                            _packetServerToClient
+                        );
                         return TokenHandshakeRecords.CreateChallenge(
                             _handshakeServerToClient,
                             tokenId.ToByteArray(),
-                            _serverNonce);
+                            _serverNonce
+                        );
                     },
-                    out byte[] historyChallenge);
+                    out var historyChallenge
+                );
 
                 switch (admission)
                 {
@@ -251,12 +249,12 @@ public sealed class ServerTokenHandshake : IDisposable
                         _requestBytes = request.ToArray();
                         _challengeBytes = historyChallenge;
                         _ownerEndpoint = endpointKey;
-                        _pending = true;
-                        challenge = historyChallenge.ToArray();
+                        IsPending = true;
+                        challenge = [.. historyChallenge];
                         return ServerTokenHandshakeStatus.ChallengeSent;
 
                     case TokenRequestAdmission.Retransmit:
-                        challenge = historyChallenge.ToArray();
+                        challenge = [.. historyChallenge];
                         return ServerTokenHandshakeStatus.RetransmitChallenge;
 
                     default:
@@ -287,53 +285,55 @@ public sealed class ServerTokenHandshake : IDisposable
         string endpointKey,
         long nowUtcMs,
         long monotonicMs,
-        out ServerTokenConnection? connection)
+        out ServerTokenConnection? connection
+    )
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         connection = null;
 
-        if (_accepted)
+        if (IsAccepted)
         {
-            return _acceptedResponse is not null
-                && CryptographicOperations.FixedTimeEquals(_acceptedResponse, response)
+            return _acceptedResponse is not null && CryptographicOperations.FixedTimeEquals(_acceptedResponse, response)
                 ? ServerTokenHandshakeStatus.DuplicateResponse
                 : ServerTokenHandshakeStatus.Rejected;
         }
 
-        if (!_pending
+        if (
+            !IsPending
             || !TokenHandshakeRecords.TryReadHeader(
                 response,
-                out byte type,
-                out ulong sequence,
-                out Guid tokenId,
-                out byte[] serverNonce)
+                out var type,
+                out var sequence,
+                out var tokenId,
+                out var serverNonce
+            )
             || type != TokenHandshakeRecords.ResponseType
             || sequence != 0
             || tokenId != _tokenId
-            || !serverNonce.AsSpan().SequenceEqual(_serverNonce))
+            || !serverNonce.AsSpan().SequenceEqual(_serverNonce)
+        )
         {
             return ServerTokenHandshakeStatus.Ignored;
         }
 
-        if (!TokenHandshakeRecords.TryOpen(
+        if (
+            !TokenHandshakeRecords.TryOpen(
                 response,
                 _handshakeClientToServer,
                 TokenHandshakeRecords.ResponseType,
                 0,
-                _tokenId))
+                _tokenId
+            )
+        )
         {
             return ServerTokenHandshakeStatus.Ignored;
         }
 
-        TokenConsumeResult consumed = _authority.History.TryConsume(
-            _tokenId,
-            endpointKey,
-            _clientSalt!,
-            nowUtcMs,
-            monotonicMs);
+        var consumed = _authority.History.TryConsume(_tokenId, endpointKey, _clientSalt, nowUtcMs, monotonicMs);
         if (consumed != TokenConsumeResult.Consumed)
         {
-            return consumed == TokenConsumeResult.AlreadyConsumed
+            return
+                consumed == TokenConsumeResult.AlreadyConsumed
                 && _authority.History.IsExactAcceptedResponse(_tokenId, response)
                 ? ServerTokenHandshakeStatus.DuplicateResponse
                 : ServerTokenHandshakeStatus.Ignored;
@@ -342,13 +342,10 @@ public sealed class ServerTokenHandshake : IDisposable
         _authority.History.RememberAcceptedResponse(_tokenId, response);
         _acceptedResponse = response.ToArray();
         Claims = new SecureSessionClaims(_accountId, _credentialVersion, _tokenId, _boundAddress);
-        _accepted = true;
-        _pending = false;
+        IsAccepted = true;
+        IsPending = false;
 
-        connection = new ServerTokenConnection(
-            _packetClientToServer.ToArray(),
-            _packetServerToClient.ToArray(),
-            Claims.Value);
+        connection = new ServerTokenConnection([.. _packetClientToServer], [.. _packetServerToClient], Claims.Value);
         ZeroSecrets(keepResponse: true);
         return ServerTokenHandshakeStatus.Accepted;
     }

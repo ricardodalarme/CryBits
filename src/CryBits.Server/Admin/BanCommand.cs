@@ -20,7 +20,8 @@ internal sealed class BanCommand : AdminCommandHandler
         AdminPlayers players,
         IBanService? bans,
         TimeProvider timeProvider,
-        ContentHost? content = null)
+        ContentHost? content = null
+    )
     {
         _sessions = sessions;
         _players = players;
@@ -36,9 +37,7 @@ internal sealed class BanCommand : AdminCommandHandler
     public override Task<Result<AdminResult>> RunAsync(AdminCommand command, CancellationToken cancellationToken) =>
         BanAsync(command, cancellationToken);
 
-    private async Task<Result<AdminResult>> BanAsync(
-        AdminCommand command,
-        CancellationToken cancellationToken)
+    private async Task<Result<AdminResult>> BanAsync(AdminCommand command, CancellationToken cancellationToken)
     {
         var content = _content?.Snapshot;
         string Localize(string key, string fallback) => AdminRefusals.Localized(content, key, fallback);
@@ -47,13 +46,14 @@ internal sealed class BanCommand : AdminCommandHandler
         {
             return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError(
-                    Localize("admin.ban.usage", "Usage: ban <account|character|address> [30m|12h|3d] [reason].")));
+                    Localize("admin.ban.usage", "Usage: ban <account|character|address> [30m|12h|3d] [reason].")
+                )
+            );
         }
 
         if (_bans is null)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.UnavailableError("Ban persistence is not configured."));
+            return Result<AdminResult>.Fail(AdminErrors.UnavailableError("Ban persistence is not configured."));
         }
 
         var rawTarget = command.Arguments[0].Trim();
@@ -83,9 +83,7 @@ internal sealed class BanCommand : AdminCommandHandler
         }
         else
         {
-            expiresAt = requested is { } asked
-                ? _timeProvider.GetUtcNow() + asked
-                : null;
+            expiresAt = requested is { } asked ? _timeProvider.GetUtcNow() + asked : null;
         }
 
         var resolved = await _players.ResolveBanTargetAsync(rawTarget, cancellationToken).ConfigureAwait(false);
@@ -94,7 +92,9 @@ internal sealed class BanCommand : AdminCommandHandler
             return Result<AdminResult>.Fail(resolved.Error);
         }
 
-        var scoped = await _players.CheckMapScopeAsync(command, resolved.Value, cancellationToken).ConfigureAwait(false);
+        var scoped = await _players
+            .CheckMapScopeAsync(command, resolved.Value, cancellationToken)
+            .ConfigureAwait(false);
         if (scoped.IsFailure)
         {
             return Result<AdminResult>.Fail(scoped.Error);
@@ -106,11 +106,16 @@ internal sealed class BanCommand : AdminCommandHandler
             return Result<AdminResult>.Fail(ranked.Error);
         }
 
-        var reason = command.Arguments.Count > index
-            ? string.Join(' ', command.Arguments.Skip(index)).Trim()
-            : null;
+        var reason = command.Arguments.Count > index ? string.Join(' ', command.Arguments.Skip(index)).Trim() : null;
         var stored = await _bans
-            .BanUntilAsync(resolved.Value.Kind, resolved.Value.Key, reason, command.RequestedBy, expiresAt, cancellationToken)
+            .BanUntilAsync(
+                resolved.Value.Kind,
+                resolved.Value.Key,
+                reason,
+                command.RequestedBy,
+                expiresAt,
+                cancellationToken
+            )
             .ConfigureAwait(false);
         if (stored.IsFailure)
         {
@@ -141,7 +146,8 @@ internal sealed class BanCommand : AdminCommandHandler
             : string.Empty;
         var message = Localize(
                 "admin.ban.done",
-                "Banned {kind} '{target}'{until} and disconnected {disconnected} session(s).{reason}")
+                "Banned {kind} '{target}'{until} and disconnected {disconnected} session(s).{reason}"
+            )
             .Replace("{kind}", resolved.Value.Kind.ToString().ToLowerInvariant(), StringComparison.Ordinal)
             .Replace("{target}", resolved.Value.Key, StringComparison.Ordinal)
             .Replace("{until}", until, StringComparison.Ordinal)
@@ -182,10 +188,7 @@ internal sealed class BanCommand : AdminCommandHandler
             {
                 BanKind.Account => actor.AccountId == accountId,
                 BanKind.Character => actor.CharacterId == characterId,
-                BanKind.Address => string.Equals(
-                    actor.RemoteAddress,
-                    target.Key,
-                    StringComparison.OrdinalIgnoreCase),
+                BanKind.Address => string.Equals(actor.RemoteAddress, target.Key, StringComparison.OrdinalIgnoreCase),
                 _ => false,
             };
             if (!matches)

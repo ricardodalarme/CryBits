@@ -1,9 +1,9 @@
-using CryBits.Content.Maps;
-using CryBits.Content.Pipeline.Workspace.Documents;
-using CryBits.Core.Hashing;
 using System.Collections;
 using System.Globalization;
 using System.Text;
+using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Core.Hashing;
 
 namespace CryBits.Content.Pipeline.Workspace.Diffs;
 
@@ -82,7 +82,11 @@ internal static class DocumentFingerprint
                 builder.Append("null");
                 return;
             case string text:
-                builder.Append("str:").Append(text.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(text);
+                builder
+                    .Append("str:")
+                    .Append(text.Length.ToString(CultureInfo.InvariantCulture))
+                    .Append(':')
+                    .Append(text);
                 return;
             case ContentHash hash:
                 builder.Append("hash:").Append(hash.ToHex());
@@ -100,10 +104,15 @@ internal static class DocumentFingerprint
                 builder.Append("num:").Append(Convert.ToString(value, CultureInfo.InvariantCulture));
                 return;
             case Enum enumeration:
-                builder.Append("enum:")
+                builder
+                    .Append("enum:")
                     .Append(enumeration.GetType().FullName)
                     .Append(':')
-                    .Append(Convert.ToInt64(enumeration, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture));
+                    .Append(
+                        Convert
+                            .ToInt64(enumeration, CultureInfo.InvariantCulture)
+                            .ToString(CultureInfo.InvariantCulture)
+                    );
                 return;
             case IDictionary dictionary:
                 WriteDictionary(builder, dictionary, depth);
@@ -154,17 +163,17 @@ internal static class DocumentFingerprint
 
     private static void WriteObject(StringBuilder builder, object value, int depth)
     {
-        builder.Append("obj:")
-            .Append(value.GetType().FullName)
-            .Append('{');
+        builder.Append("obj:").Append(value.GetType().FullName).Append('{');
 
-        var properties = value.GetType()
+        var properties = value
+            .GetType()
             .GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
             .Where(static property =>
-                property.GetIndexParameters().Length == 0 &&
-                property.GetMethod is { IsStatic: false } &&
-                !property.PropertyType.IsByRefLike &&
-                !property.PropertyType.IsByRef)
+                property.GetIndexParameters().Length == 0
+                && property.GetMethod is { IsStatic: false }
+                && !property.PropertyType.IsByRefLike
+                && !property.PropertyType.IsByRef
+            )
             .OrderBy(static property => property.Name, StringComparer.Ordinal)
             .ToArray();
 

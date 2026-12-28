@@ -1,17 +1,17 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Persistence.EntityFrameworkCore;
-using CryBits.Persistence.History;
+using CryBits.Persistence.EntityFrameworkCore.History;
 using CryBits.Persistence.Models;
 using CryBits.Server.Setup;
 using Spectre.Console;
 using Spectre.Console.Cli;
-using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace CryBits.Cli.Commands;
 
@@ -145,7 +145,11 @@ public sealed class HistoryFollowCommand : AsyncCommand<HistoryFollowSettings>
     }
 
     /// <inheritdoc />
-    public override async Task<int> ExecuteAsync(CommandContext context, HistoryFollowSettings settings, CancellationToken ct)
+    public override async Task<int> ExecuteAsync(
+        CommandContext context,
+        HistoryFollowSettings settings,
+        CancellationToken cancellationToken
+    )
     {
         if (!HistoryCli.TryProvider(settings, out var provider, out var error))
         {
@@ -154,7 +158,7 @@ public sealed class HistoryFollowCommand : AsyncCommand<HistoryFollowSettings>
         }
 
         var result = await new HistoryService()
-            .FollowAsync(settings.Database, provider, settings.Key, ct)
+            .FollowAsync(settings.Database, provider, settings.Key, cancellationToken)
             .ConfigureAwait(false);
         if (result.IsFailure)
         {
@@ -199,17 +203,23 @@ public sealed class HistoryDayCommand : AsyncCommand<HistoryDaySettings>
     }
 
     /// <inheritdoc />
-    public override async Task<int> ExecuteAsync(CommandContext context, HistoryDaySettings settings, CancellationToken ct)
+    public override async Task<int> ExecuteAsync(
+        CommandContext context,
+        HistoryDaySettings settings,
+        CancellationToken cancellationToken
+    )
     {
-        if (!HistoryCli.TryProvider(settings, out var provider, out var error)
-            || !HistoryCli.TryDay(settings.Date, out var day, out error))
+        if (
+            !HistoryCli.TryProvider(settings, out var provider, out var error)
+            || !HistoryCli.TryDay(settings.Date, out var day, out error)
+        )
         {
             _console.WriteLine("error[history.invalid_request]: " + error);
             return 1;
         }
 
         var result = await new HistoryService()
-            .CharacterDayAsync(settings.Database, provider, settings.Character, day, ct)
+            .CharacterDayAsync(settings.Database, provider, settings.Character, day, cancellationToken)
             .ConfigureAwait(false);
         if (result.IsFailure)
         {
@@ -254,10 +264,16 @@ public sealed class HistoryReportCommand : AsyncCommand<HistoryReportSettings>
     }
 
     /// <inheritdoc />
-    public override async Task<int> ExecuteAsync(CommandContext context, HistoryReportSettings settings, CancellationToken ct)
+    public override async Task<int> ExecuteAsync(
+        CommandContext context,
+        HistoryReportSettings settings,
+        CancellationToken cancellationToken
+    )
     {
-        if (!HistoryCli.TryProvider(settings, out var provider, out var error)
-            || !HistoryCli.TryDay(settings.Date, out var day, out error))
+        if (
+            !HistoryCli.TryProvider(settings, out var provider, out var error)
+            || !HistoryCli.TryDay(settings.Date, out var day, out error)
+        )
         {
             _console.WriteLine("error[history.invalid_request]: " + error);
             return 1;
@@ -274,7 +290,8 @@ public sealed class HistoryReportCommand : AsyncCommand<HistoryReportSettings>
                     DailyMoneyVolume = settings.DailyMoney,
                     OneWayTransferMinimum = settings.OneWayMin,
                 },
-                ct)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         if (result.IsFailure)
         {
@@ -327,8 +344,11 @@ public sealed class HistoryGiveCommand : AsyncCommand<HistoryGiveSettings>
     }
 
     /// <inheritdoc />
-    public override Task<int> ExecuteAsync(CommandContext context, HistoryGiveSettings settings, CancellationToken ct) =>
-        HistoryCli.RunItemRepairAsync(_console, settings, give: true, ct);
+    public override Task<int> ExecuteAsync(
+        CommandContext context,
+        HistoryGiveSettings settings,
+        CancellationToken cancellationToken
+    ) => HistoryCli.RunItemRepairAsync(_console, settings, give: true, cancellationToken);
 }
 
 /// <summary>Takes items or money from a character as a recorded repair.</summary>
@@ -346,8 +366,11 @@ public sealed class HistoryTakeCommand : AsyncCommand<HistoryTakeSettings>
     }
 
     /// <inheritdoc />
-    public override Task<int> ExecuteAsync(CommandContext context, HistoryTakeSettings settings, CancellationToken ct) =>
-        HistoryCli.RunItemRepairAsync(_console, settings, give: false, ct);
+    public override Task<int> ExecuteAsync(
+        CommandContext context,
+        HistoryTakeSettings settings,
+        CancellationToken cancellationToken
+    ) => HistoryCli.RunItemRepairAsync(_console, settings, give: false, cancellationToken);
 }
 
 /// <summary>Previews or applies the reversal of one trade.</summary>
@@ -365,7 +388,11 @@ public sealed class HistoryUndoTradeCommand : AsyncCommand<HistoryUndoTradeSetti
     }
 
     /// <inheritdoc />
-    public override async Task<int> ExecuteAsync(CommandContext context, HistoryUndoTradeSettings settings, CancellationToken ct)
+    public override async Task<int> ExecuteAsync(
+        CommandContext context,
+        HistoryUndoTradeSettings settings,
+        CancellationToken cancellationToken
+    )
     {
         if (!HistoryCli.TryProvider(settings, out var provider, out var error))
         {
@@ -374,7 +401,14 @@ public sealed class HistoryUndoTradeCommand : AsyncCommand<HistoryUndoTradeSetti
         }
 
         var result = await new HistoryService()
-            .UndoTradeAsync(settings.Database, provider, settings.Reference, settings.Force, settings.Requester, ct)
+            .UndoTradeAsync(
+                settings.Database,
+                provider,
+                settings.Reference,
+                settings.Force,
+                settings.Requester,
+                cancellationToken
+            )
             .ConfigureAwait(false);
         if (result.IsFailure)
         {
@@ -393,7 +427,8 @@ public sealed class HistoryUndoTradeCommand : AsyncCommand<HistoryUndoTradeSetti
         {
             lines.Add(
                 $"  {move.FromName} -> {move.ToName}: {move.ItemId:D} x{move.Amount.ToString(CultureInfo.InvariantCulture)}"
-                + (move.IsMoney ? " (money)" : string.Empty));
+                    + (move.IsMoney ? " (money)" : string.Empty)
+            );
         }
 
         if (!result.Value.Applied)
@@ -421,12 +456,20 @@ public sealed class HistoryPruneCommand : AsyncCommand<HistoryPruneSettings>
     }
 
     /// <inheritdoc />
-    public override async Task<int> ExecuteAsync(CommandContext context, HistoryPruneSettings settings, CancellationToken ct)
+    public override async Task<int> ExecuteAsync(
+        CommandContext context,
+        HistoryPruneSettings settings,
+        CancellationToken cancellationToken
+    )
     {
-        if (!HistoryCli.TryProvider(settings, out var provider, out var error)
-            || !DateOnly.TryParse(settings.Before, CultureInfo.InvariantCulture, DateTimeStyles.None, out var before))
+        if (
+            !HistoryCli.TryProvider(settings, out var provider, out var error)
+            || !DateOnly.TryParse(settings.Before, CultureInfo.InvariantCulture, DateTimeStyles.None, out var before)
+        )
         {
-            _console.WriteLine("error[history.invalid_request]: " + (error.Length > 0 ? error : "Give --before yyyy-MM-dd."));
+            _console.WriteLine(
+                "error[history.invalid_request]: " + (error.Length > 0 ? error : "Give --before yyyy-MM-dd.")
+            );
             return 1;
         }
 
@@ -444,7 +487,7 @@ public sealed class HistoryPruneCommand : AsyncCommand<HistoryPruneSettings>
 
         var cutoff = new DateTimeOffset(before.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
         var result = await new HistoryService()
-            .PruneAsync(settings.Database, provider, cutoff, kind, ct)
+            .PruneAsync(settings.Database, provider, cutoff, kind, cancellationToken)
             .ConfigureAwait(false);
         if (result.IsFailure)
         {
@@ -454,13 +497,15 @@ public sealed class HistoryPruneCommand : AsyncCommand<HistoryPruneSettings>
 
         if (settings.Json)
         {
-            _console.WriteLine(JsonSerializer.Serialize(
-                new { success = true, removed = result.Value },
-                HistoryCli.JsonOptions));
+            _console.WriteLine(
+                JsonSerializer.Serialize(new { success = true, removed = result.Value }, HistoryCli.JsonOptions)
+            );
             return 0;
         }
 
-        _console.WriteLine($"pruned {result.Value.ToString(CultureInfo.InvariantCulture)} row(s) before {before:yyyy-MM-dd}");
+        _console.WriteLine(
+            $"pruned {result.Value.ToString(CultureInfo.InvariantCulture)} row(s) before {before:yyyy-MM-dd}"
+        );
         return 0;
     }
 }
@@ -474,7 +519,11 @@ internal static class HistoryCli
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public static bool TryProvider(HistoryConnectionSettings settings, out PersistenceProvider provider, out string error)
+    public static bool TryProvider(
+        HistoryConnectionSettings settings,
+        out PersistenceProvider provider,
+        out string error
+    )
     {
         if (!BackupCommand.TryResolveProvider(settings.Provider, settings.Database, out provider, out error))
         {
@@ -511,7 +560,8 @@ internal static class HistoryCli
         var money = row.IsMoney ? " money" : string.Empty;
         var trade = row.Reference > 0 ? $" trade {row.Reference}" : string.Empty;
         return FormattableString.Invariant(
-            $"#{row.Tick} {row.OccurredAt:u} trace {row.TraceId:D} entry {row.Id:D} {row.Kind}/{row.Reason} char {character}{other} item {row.ItemId:D} x{row.Amount} before {row.Before} after {row.After}{money}{trade}");
+            $"#{row.Tick} {row.OccurredAt:u} trace {row.TraceId:D} entry {row.Id:D} {row.Kind}/{row.Reason} char {character}{other} item {row.ItemId:D} x{row.Amount} before {row.Before} after {row.After}{money}{trade}"
+        );
     }
 
     private static string NameOrId(IReadOnlyDictionary<Guid, string>? names, Guid id) =>
@@ -542,7 +592,8 @@ internal static class HistoryCli
             error = string.Empty;
             return true;
         }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (Exception exception)
+            when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             error = exception.Message;
             return false;
@@ -553,7 +604,8 @@ internal static class HistoryCli
         IAnsiConsole console,
         HistoryItemSettings settings,
         bool give,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!TryProvider(settings, out var provider, out var error))
         {
@@ -576,8 +628,31 @@ internal static class HistoryCli
 
         var service = new HistoryService();
         var result = give
-            ? await service.GiveAsync(settings.Database, provider, settings.Character, itemId, settings.Amount, settings.Money, settings.Requester, maxStack, ct).ConfigureAwait(false)
-            : await service.TakeAsync(settings.Database, provider, settings.Character, itemId, settings.Amount, settings.Money, settings.Requester, ct).ConfigureAwait(false);
+            ? await service
+                .GiveAsync(
+                    settings.Database,
+                    provider,
+                    settings.Character,
+                    itemId,
+                    settings.Amount,
+                    settings.Money,
+                    settings.Requester,
+                    maxStack,
+                    ct
+                )
+                .ConfigureAwait(false)
+            : await service
+                .TakeAsync(
+                    settings.Database,
+                    provider,
+                    settings.Character,
+                    itemId,
+                    settings.Amount,
+                    settings.Money,
+                    settings.Requester,
+                    ct
+                )
+                .ConfigureAwait(false);
         if (result.IsFailure)
         {
             console.WriteLine($"error[{result.Error.Code}]: {result.Error.Message}");
@@ -593,7 +668,8 @@ internal static class HistoryCli
         var value = result.Value;
         console.WriteLine(
             $"{(give ? "gave" : "took")} {value.Amount.ToString(CultureInfo.InvariantCulture)} of {value.ItemId:D} "
-            + $"{(give ? "to" : "from")} {value.CharacterName} ({value.CharacterId:D}); balance {value.Before.ToString(CultureInfo.InvariantCulture)} -> {value.After.ToString(CultureInfo.InvariantCulture)}");
+                + $"{(give ? "to" : "from")} {value.CharacterName} ({value.CharacterId:D}); balance {value.Before.ToString(CultureInfo.InvariantCulture)} -> {value.After.ToString(CultureInfo.InvariantCulture)}"
+        );
         return 0;
     }
 }

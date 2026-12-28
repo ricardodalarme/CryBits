@@ -24,14 +24,14 @@ public sealed class SinglePlayerTests
     [Fact]
     public async Task The_client_starts_a_real_server_and_a_player_moves_in_the_production_world()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        string root = Directory.CreateTempSubdirectory("crybits-single-player-").FullName;
+        var ct = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory("crybits-single-player-").FullName;
         try
         {
-            string game = Path.Combine(root, "game");
+            var game = Path.Combine(root, "game");
             Directory.CreateDirectory(game);
             BuildStarterGame(game);
-            string database = Path.Combine(root, "save.db");
+            var database = Path.Combine(root, "save.db");
             var options = new LaunchOptions
             {
                 Game = game,
@@ -40,23 +40,21 @@ public sealed class SinglePlayerTests
                 ServerProgram = LocalServer.ResolveProgram(null),
             };
 
-            await using LocalServer server = LocalServer.Start(options, ct);
+            await using var server = LocalServer.Start(options, ct);
 
             Assert.True(server.IsRunning);
             Assert.True(File.Exists(database));
             Assert.True(server.Port > 0);
 
-            ClientCompositionOptions defaults = HostTestKit.OnlineOptions();
-            ClientCompositionOptions clientOptions = defaults with
-            {
-                Connection = server.Connect(new ClientConnectionOptions()),
-            };
+            var defaults = HostTestKit.OnlineOptions();
+            var clientOptions = defaults with { Connection = server.Connect(new ClientConnectionOptions()) };
             var cache = new ContentCache();
-            await using LiveClientSession client = HostTestKit.Session(
+            await using var client = HostTestKit.Session(
                 clientOptions,
                 new UdpClientConnectionFactory(clientOptions.Connection),
                 new GameLoader(Path.Combine(game, GameContent.BundleName), cache),
-                cache);
+                cache
+            );
 
             Assert.True((await client.Accounts.RegisterAsync("hero", "password-1", ct)).Succeeded);
             Assert.True((await client.Accounts.LoginAsync("hero", "password-1", ct)).Succeeded);
@@ -73,12 +71,16 @@ public sealed class SinglePlayerTests
             }
 
             // The production movement system moves the character on the server and replicates the new tile.
-            TilePosition start = Self(client).Position.Tile;
+            var start = Self(client).Position.Tile;
             using var moving = CancellationTokenSource.CreateLinkedTokenSource(ct);
             moving.CancelAfter(TimeSpan.FromSeconds(10));
             while (Self(client).Position.Tile == start)
             {
-                await client.Commands.SendMoveAsync(CryBits.Contracts.Movement.Free.Heading.FromVector(0, 1024 * 4), run: false, moving.Token);
+                await client.Commands.SendMoveAsync(
+                    Contracts.Movement.Free.Heading.FromVector(0, 1024 * 4),
+                    run: false,
+                    moving.Token
+                );
                 await Task.Delay(33, moving.Token);
                 client.Pump();
             }
@@ -92,20 +94,18 @@ public sealed class SinglePlayerTests
             {
                 Directory.Delete(root, recursive: true);
             }
-            catch (IOException)
-            {
-            }
+            catch (IOException) { }
         }
     }
 
     [Fact]
     public async Task The_client_graph_starts_and_stops_its_own_local_server()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        string root = Directory.CreateTempSubdirectory("crybits-single-player-").FullName;
+        var ct = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory("crybits-single-player-").FullName;
         try
         {
-            string game = Path.Combine(root, "game");
+            var game = Path.Combine(root, "game");
             Directory.CreateDirectory(game);
             BuildStarterGame(game);
             var options = new LaunchOptions
@@ -115,8 +115,8 @@ public sealed class SinglePlayerTests
                 Database = Path.Combine(root, "save.db"),
             };
 
-            DesktopClient desktop = DesktopClient.Create(options, ct);
-            LocalServer? server = desktop.LocalServer;
+            var desktop = DesktopClient.Create(options, ct);
+            var server = desktop.LocalServer;
             Assert.NotNull(server);
             Assert.True(server!.IsRunning);
             Assert.True(server.Port > 0);
@@ -138,23 +138,21 @@ public sealed class SinglePlayerTests
             {
                 Directory.Delete(root, recursive: true);
             }
-            catch (IOException)
-            {
-            }
+            catch (IOException) { }
         }
     }
 
     [Fact]
     public async Task Starting_a_second_single_player_server_on_the_same_save_is_refused_with_a_clear_message()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        string root = Directory.CreateTempSubdirectory("crybits-single-player-lock-").FullName;
+        var ct = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory("crybits-single-player-lock-").FullName;
         try
         {
-            string game = Path.Combine(root, "game");
+            var game = Path.Combine(root, "game");
             Directory.CreateDirectory(game);
             BuildStarterGame(game);
-            string database = Path.Combine(root, "save.db");
+            var database = Path.Combine(root, "save.db");
             var options = new LaunchOptions
             {
                 Game = game,
@@ -163,10 +161,10 @@ public sealed class SinglePlayerTests
                 ServerProgram = LocalServer.ResolveProgram(null),
             };
 
-            await using LocalServer first = LocalServer.Start(options, ct);
+            await using var first = LocalServer.Start(options, ct);
             Assert.True(first.IsRunning);
 
-            InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => LocalServer.Start(options, ct));
+            var error = Assert.Throws<InvalidOperationException>(() => LocalServer.Start(options, ct));
             Assert.Contains("already using", error.Message, StringComparison.OrdinalIgnoreCase);
             Assert.Contains(database, error.Message, StringComparison.Ordinal);
         }
@@ -176,23 +174,21 @@ public sealed class SinglePlayerTests
             {
                 Directory.Delete(root, recursive: true);
             }
-            catch (IOException)
-            {
-            }
+            catch (IOException) { }
         }
     }
 
     [Fact]
     public async Task Closing_the_client_and_local_server_immediately_keeps_the_saved_position()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        string root = Directory.CreateTempSubdirectory("crybits-single-player-save-").FullName;
+        var ct = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory("crybits-single-player-save-").FullName;
         try
         {
-            string game = Path.Combine(root, "game");
+            var game = Path.Combine(root, "game");
             Directory.CreateDirectory(game);
             BuildStarterGame(game);
-            string database = Path.Combine(root, "save.db");
+            var database = Path.Combine(root, "save.db");
             var options = new LaunchOptions
             {
                 Game = game,
@@ -201,8 +197,8 @@ public sealed class SinglePlayerTests
             };
 
             TilePosition moved;
-            LocalServer server = LocalServer.Start(options, ct);
-            LiveClientSession client = Connect(server, game);
+            var server = LocalServer.Start(options, ct);
+            var client = Connect(server, game);
             AssertOk(await client.Accounts.RegisterAsync("hero", "password-1", ct));
             AssertOk(await client.Accounts.LoginAsync("hero", "password-1", ct));
             AssertOk(await client.Characters.CreateCharacterAsync("Alice", ct));
@@ -217,13 +213,14 @@ public sealed class SinglePlayerTests
                     await Task.Delay(25, deadline.Token);
                 }
 
-                TilePosition start = Self(client).Position.Tile;
+                var start = Self(client).Position.Tile;
                 while (Self(client).Position.Tile == start)
                 {
                     await client.Commands.SendMoveAsync(
-                        CryBits.Contracts.Movement.Free.Heading.FromVector(0, 1024 * 4),
+                        Contracts.Movement.Free.Heading.FromVector(0, 1024 * 4),
                         run: false,
-                        deadline.Token);
+                        deadline.Token
+                    );
                     await Task.Delay(33, deadline.Token);
                     client.Pump();
                 }
@@ -236,8 +233,8 @@ public sealed class SinglePlayerTests
             await client.DisposeAsync();
             await server.DisposeAsync();
 
-            await using LocalServer reopened = LocalServer.Start(options, ct);
-            LiveClientSession returned = Connect(reopened, game);
+            await using var reopened = LocalServer.Start(options, ct);
+            var returned = Connect(reopened, game);
             await using (returned)
             {
                 AssertOk(await returned.Accounts.LoginAsync("hero", "password-1", ct));
@@ -261,25 +258,21 @@ public sealed class SinglePlayerTests
             {
                 Directory.Delete(root, recursive: true);
             }
-            catch (IOException)
-            {
-            }
+            catch (IOException) { }
         }
     }
 
     private static LiveClientSession Connect(LocalServer server, string game)
     {
-        ClientCompositionOptions defaults = HostTestKit.OnlineOptions();
-        ClientCompositionOptions clientOptions = defaults with
-        {
-            Connection = server.Connect(new ClientConnectionOptions()),
-        };
+        var defaults = HostTestKit.OnlineOptions();
+        var clientOptions = defaults with { Connection = server.Connect(new ClientConnectionOptions()) };
         var cache = new ContentCache();
         return HostTestKit.Session(
             clientOptions,
             new UdpClientConnectionFactory(clientOptions.Connection),
             new GameLoader(Path.Combine(game, GameContent.BundleName), cache),
-            cache);
+            cache
+        );
     }
 
     private static void AssertOk(ClientCommandResult result) => Assert.True(result.Succeeded, result.Error);
@@ -287,25 +280,29 @@ public sealed class SinglePlayerTests
     [Fact]
     public void The_product_has_one_gameplay_zone_layout()
     {
-        Type[] layouts = [.. typeof(CryBits.Server.Setup.ProductionServerZoneLayout).Assembly
-            .GetTypes()
-            .Where(type => typeof(CryBits.Simulation.Game.IZoneLayout).IsAssignableFrom(type)
-                && type is { IsClass: true, IsAbstract: false })];
+        Type[] layouts =
+        [
+            .. typeof(ProductionServerZoneLayout)
+                .Assembly.GetTypes()
+                .Where(type =>
+                    typeof(IZoneLayout).IsAssignableFrom(type) && type is { IsClass: true, IsAbstract: false }
+                ),
+        ];
 
-        Assert.Equal([typeof(CryBits.Server.Setup.ProductionServerZoneLayout)], layouts);
+        Assert.Equal([typeof(ProductionServerZoneLayout)], layouts);
     }
 
     private static ReplicaEntity Self(LiveClientSession client)
     {
-        Assert.True(client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out ReplicaEntity? self));
+        Assert.True(client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out var self));
         return self;
     }
 
     private static ReplicaEntity? Nearest(LiveClientSession client, EntityKind kind)
     {
-        ReplicaEntity self = Self(client);
-        return client.Runtime.Synchronizer.World.Entities
-            .Where(entity => entity.Kind == kind && entity.Vitals.Hp > 0)
+        var self = Self(client);
+        return client
+            .Runtime.Synchronizer.World.Entities.Where(entity => entity.Kind == kind && entity.Vitals.Hp > 0)
             .OrderBy(entity => self.Position.World.DistanceSquared(entity.Position.World))
             .FirstOrDefault();
     }
@@ -319,14 +316,17 @@ public sealed class SinglePlayerTests
         }
 
         Assert.NotNull(root);
-        string source = Path.Combine(root.FullName, "samples", "StarterGame");
-        ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
-            source,
-            Path.Combine(source, "assets"),
-            ContentRevision.New(),
-            ContentSchemaVersion.Current,
-            Strict: true,
-            Path.Combine(output, GameContent.BundleName)));
+        var source = Path.Combine(root.FullName, "samples", "StarterGame");
+        var result = ContentCompiler.Compile(
+            new ContentCompileRequest(
+                source,
+                Path.Combine(source, "assets"),
+                ContentRevision.New(),
+                ContentSchemaVersion.Current,
+                Strict: true,
+                Path.Combine(output, GameContent.BundleName)
+            )
+        );
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
     }
 
@@ -334,13 +334,14 @@ public sealed class SinglePlayerTests
     {
         public async Task<ContentSnapshotLoadResult> LoadAsync(ContentRevision revision, CancellationToken ct = default)
         {
-            byte[] bundle = await File.ReadAllBytesAsync(bundlePath, ct);
-            ContentHash hash = ContentHash.From(bundle);
+            var bundle = await File.ReadAllBytesAsync(bundlePath, ct);
+            var hash = ContentHash.From(bundle);
             Assert.True(cache.Store(revision, hash, bundle).Success);
             var decoded = ContentBundleSnapshotReader.Read(
                 bundle,
                 ContentSchemaIdentity.Compute(ContentSchemaVersion.Current),
-                revision);
+                revision
+            );
             Assert.True(decoded.Success, decoded.Error?.Message);
             return ContentSnapshotLoadResult.Ok(decoded.Snapshot!, hash);
         }

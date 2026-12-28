@@ -9,9 +9,6 @@ public sealed class CombatModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game
-            .AddCommand<Attack>()
-            .AddEvent<DamageDealtEvent>()
-            .AddEvent<SwungEvent>();
+        game.AddCommand<Attack>().AddEvent<DamageDealtEvent>().AddEvent<SwungEvent>();
     }
 }

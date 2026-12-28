@@ -1,5 +1,5 @@
-using CryBits.Core.Ids;
 using System.Collections.Immutable;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Definitions;
 
@@ -7,9 +7,11 @@ namespace CryBits.Content.Definitions;
 /// A reusable list of rewards that NPCs share. Entries with a weight form a pool that is picked
 /// <see cref="Rolls"/> times; every other entry is rolled on its own.
 /// </summary>
-[FormType(TextKey = "loot",
+[FormType(
+    TextKey = "loot",
     NameHelp = "The name of the table, shown only in the editor.",
-    Groups = ["General", "Entries"])]
+    Groups = ["General", "Entries"]
+)]
 [Definition("loot-table", List = "lootTables", Title = "Loot")]
 public sealed record LootTableDefinition : Definition<LootTableDefinition>
 {
@@ -22,8 +24,6 @@ public sealed record LootTableDefinition : Definition<LootTableDefinition>
     /// <summary>How deep tables can be placed inside tables.</summary>
     public const int MaxDepth = 8;
 
-    private readonly ImmutableArray<LootTableEntry> _entries = [];
-
     /// <summary>How many times the weighted entries are picked.</summary>
     [Form("Picks", "How many times one entry is picked from those that have a weight.", Group = "General", Min = 0)]
     public int Rolls { get; init; } = 1;
@@ -33,12 +33,16 @@ public sealed record LootTableDefinition : Definition<LootTableDefinition>
     public bool NoRepeats { get; init; }
 
     /// <summary>The rewards of the table.</summary>
-    [Form("Entries", "An entry with a weight is one choice among the picks. Without a weight it rolls on its own with its chance. No item and no table means nothing.", Group = "Entries")]
+    [Form(
+        "Entries",
+        "An entry with a weight is one choice among the picks. Without a weight it rolls on its own with its chance. No item and no table means nothing.",
+        Group = "Entries"
+    )]
     public ImmutableArray<LootTableEntry> Entries
     {
-        get => _entries;
-        init => _entries = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 }
 
 /// <summary>
@@ -46,8 +50,6 @@ public sealed record LootTableDefinition : Definition<LootTableDefinition>
 /// </summary>
 public sealed record LootTableEntry
 {
-    private readonly ImmutableArray<Condition> _conditions = [];
-
     /// <summary>The item dropped, or <see langword="null"/>.</summary>
     [Form("Item")]
     public ContentId<ItemDefinition>? Item { get; init; }
@@ -76,7 +78,7 @@ public sealed record LootTableEntry
     [Form("Only when")]
     public ImmutableArray<Condition> Conditions
     {
-        get => _conditions;
-        init => _conditions = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 }

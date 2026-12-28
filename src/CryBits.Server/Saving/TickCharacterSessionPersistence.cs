@@ -1,5 +1,5 @@
 using CryBits.Core.Results;
-using CryBits.Persistence;
+using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
 
 namespace CryBits.Server.Saving;
@@ -26,13 +26,13 @@ public sealed class TickCharacterSessionPersistence : ICharacterSessionPersisten
     /// <summary>Creates the adapter.</summary>
     /// <param name="persistence">The tick persistence boundary.</param>
     /// <exception cref="ArgumentNullException"><paramref name="persistence"/> is <see langword="null"/>.</exception>
-    public TickCharacterSessionPersistence(TickCharacterPersistence persistence) =>
+    public TickCharacterSessionPersistence(TickCharacterPersistence persistence)
+    {
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
+    }
 
     /// <inheritdoc />
-    public ValueTask<Result> EnqueueAsync(
-        SessionCharacter snapshot,
-        CancellationToken cancellationToken = default)
+    public ValueTask<Result> EnqueueAsync(SessionCharacter snapshot, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         cancellationToken.ThrowIfCancellationRequested();
@@ -45,6 +45,9 @@ public sealed class TickCharacterSessionPersistence : ICharacterSessionPersisten
         return ValueTask.FromResult(
             Result.Fail(
                 PersistenceErrors.UnavailableError(
-                    "The character persistence boundary refused the disconnect snapshot.")));
+                    "The character persistence boundary refused the disconnect snapshot."
+                )
+            )
+        );
     }
 }

@@ -50,7 +50,8 @@ public sealed class MapCopyDirectory
         Func<ZoneId, ZoneState?> zones,
         IMapCopyGroups? groups,
         TickRate rate,
-        int maxCopies)
+        int maxCopies
+    )
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(layout);

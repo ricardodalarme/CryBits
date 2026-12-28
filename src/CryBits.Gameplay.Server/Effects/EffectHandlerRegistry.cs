@@ -1,5 +1,5 @@
-using CryBits.Content.Definitions;
 using System.Collections.Immutable;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Gameplay.Server.Effects;
 
@@ -29,8 +29,6 @@ internal abstract class EffectHandler
 /// </remarks>
 public sealed class EffectHandlerRegistry
 {
-    private static readonly EffectHandlerRegistry BuiltInRegistry = CreateBuiltIn();
-
     private readonly Dictionary<Type, EffectHandler> _handlers;
     private readonly ImmutableArray<Type> _reads;
     private readonly ImmutableArray<Type> _writes;
@@ -38,7 +36,8 @@ public sealed class EffectHandlerRegistry
     private EffectHandlerRegistry(
         Dictionary<Type, EffectHandler> handlers,
         ImmutableArray<Type> reads,
-        ImmutableArray<Type> writes)
+        ImmutableArray<Type> writes
+    )
     {
         _handlers = handlers;
         _reads = reads;
@@ -46,7 +45,7 @@ public sealed class EffectHandlerRegistry
     }
 
     /// <summary>The registry with every built-in effect handler.</summary>
-    public static EffectHandlerRegistry BuiltIn => BuiltInRegistry;
+    public static EffectHandlerRegistry BuiltIn { get; } = CreateBuiltIn();
 
     /// <summary>The number of registered handlers.</summary>
     public int Count => _handlers.Count;
@@ -81,7 +80,8 @@ public sealed class EffectHandlerRegistry
     public EffectHandlerRegistry Register<TEffect>(
         IEffectHandler<TEffect> handler,
         IReadOnlyList<Type>? reads = null,
-        IReadOnlyList<Type>? writes = null)
+        IReadOnlyList<Type>? writes = null
+    )
         where TEffect : Effect
     {
         ArgumentNullException.ThrowIfNull(handler);
@@ -90,7 +90,8 @@ public sealed class EffectHandlerRegistry
         {
             throw new ArgumentException(
                 $"The effect type {typeof(TEffect).Name} already has a handler.",
-                nameof(handler));
+                nameof(handler)
+            );
         }
 
         var handlers = new Dictionary<Type, EffectHandler>(_handlers)
@@ -100,13 +101,15 @@ public sealed class EffectHandlerRegistry
         return new EffectHandlerRegistry(
             handlers,
             Merge(_reads, reads, nameof(reads)),
-            Merge(_writes, writes, nameof(writes)));
+            Merge(_writes, writes, nameof(writes))
+        );
     }
 
     private static ImmutableArray<Type> Merge(
         ImmutableArray<Type> existing,
         IReadOnlyList<Type>? added,
-        string parameterName)
+        string parameterName
+    )
     {
         if (added is null || added.Count == 0)
         {
@@ -117,7 +120,10 @@ public sealed class EffectHandlerRegistry
         for (var index = 0; index < added.Count; index++)
         {
             var type = added[index]
-                ?? throw new ArgumentException($"The {parameterName} declaration at index {index} is null.", parameterName);
+                ?? throw new ArgumentException(
+                    $"The {parameterName} declaration at index {index} is null.",
+                    parameterName
+                );
             if (!types.Contains(type))
             {
                 types.Add(type);
@@ -128,44 +134,51 @@ public sealed class EffectHandlerRegistry
         return [.. types];
     }
 
-    internal bool TryGet(Type effectType, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out EffectHandler handler) =>
-        _handlers.TryGetValue(effectType, out handler);
+    internal bool TryGet(
+        Type effectType,
+        [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out EffectHandler handler
+    ) => _handlers.TryGetValue(effectType, out handler);
 
     private static EffectHandlerRegistry CreateBuiltIn() =>
-        new(new Dictionary<Type, EffectHandler>
-        {
-            [typeof(LearnSpellEffect)] = new TypedHandler<LearnSpellEffect>(new LearnSpellEffectHandler()),
-            [typeof(LearnRecipeEffect)] = new TypedHandler<LearnRecipeEffect>(new LearnRecipeEffectHandler()),
-            [typeof(DashEffect)] = new TypedHandler<DashEffect>(new DashEffectHandler()),
-            [typeof(DamageEffect)] = new TypedHandler<DamageEffect>(new DamageEffectHandler()),
-            [typeof(HealEffect)] = new TypedHandler<HealEffect>(new HealEffectHandler()),
-            [typeof(ChangeVitalEffect)] = new TypedHandler<ChangeVitalEffect>(new ChangeVitalEffectHandler()),
-            [typeof(GiveItemEffect)] = new TypedHandler<GiveItemEffect>(new GiveItemEffectHandler()),
-            [typeof(TakeItemEffect)] = new TypedHandler<TakeItemEffect>(new TakeItemEffectHandler()),
-            [typeof(GiveExperienceEffect)] = new TypedHandler<GiveExperienceEffect>(new GiveExperienceEffectHandler()),
-            [typeof(WarpEffect)] = new TypedHandler<WarpEffect>(new WarpEffectHandler()),
-            [typeof(SetRespawnEffect)] = new TypedHandler<SetRespawnEffect>(new SetRespawnEffectHandler()),
-            [typeof(ApplyStatusEffect)] = new TypedHandler<ApplyStatusEffect>(new ApplyStatusEffectHandler()),
-            [typeof(RemoveStatusEffect)] = new TypedHandler<RemoveStatusEffect>(new RemoveStatusEffectHandler()),
-            [typeof(SetVariableEffect)] = new TypedHandler<SetVariableEffect>(new SetVariableEffectHandler()),
-            [typeof(FullRestoreEffect)] = new TypedHandler<FullRestoreEffect>(new FullRestoreEffectHandler()),
-            [typeof(DrainEffect)] = new TypedHandler<DrainEffect>(new DrainEffectHandler()),
-            [typeof(ReviveEffect)] = new TypedHandler<ReviveEffect>(new ReviveEffectHandler()),
-            [typeof(GiveStatPointsEffect)] = new TypedHandler<GiveStatPointsEffect>(new GiveStatPointsEffectHandler()),
-            [typeof(ChangeClassEffect)] = new TypedHandler<ChangeClassEffect>(new ChangeClassEffectHandler()),
-            [typeof(PlayVisualEffect)] = new TypedHandler<PlayVisualEffect>(new PlayVisualEffectHandler()),
-            [typeof(ResetStatsEffect)] = new TypedHandler<ResetStatsEffect>(new ResetStatsEffectHandler()),
-            [typeof(SummonEffect)] = new TypedHandler<SummonEffect>(new SummonEffectHandler()),
-        },
-        [],
-        []);
+        new(
+            new Dictionary<Type, EffectHandler>
+            {
+                [typeof(LearnSpellEffect)] = new TypedHandler<LearnSpellEffect>(new LearnSpellEffectHandler()),
+                [typeof(LearnRecipeEffect)] = new TypedHandler<LearnRecipeEffect>(new LearnRecipeEffectHandler()),
+                [typeof(DashEffect)] = new TypedHandler<DashEffect>(new DashEffectHandler()),
+                [typeof(DamageEffect)] = new TypedHandler<DamageEffect>(new DamageEffectHandler()),
+                [typeof(HealEffect)] = new TypedHandler<HealEffect>(new HealEffectHandler()),
+                [typeof(ChangeVitalEffect)] = new TypedHandler<ChangeVitalEffect>(new ChangeVitalEffectHandler()),
+                [typeof(GiveItemEffect)] = new TypedHandler<GiveItemEffect>(new GiveItemEffectHandler()),
+                [typeof(TakeItemEffect)] = new TypedHandler<TakeItemEffect>(new TakeItemEffectHandler()),
+                [typeof(GiveExperienceEffect)] = new TypedHandler<GiveExperienceEffect>(
+                    new GiveExperienceEffectHandler()
+                ),
+                [typeof(WarpEffect)] = new TypedHandler<WarpEffect>(new WarpEffectHandler()),
+                [typeof(SetRespawnEffect)] = new TypedHandler<SetRespawnEffect>(new SetRespawnEffectHandler()),
+                [typeof(ApplyStatusEffect)] = new TypedHandler<ApplyStatusEffect>(new ApplyStatusEffectHandler()),
+                [typeof(RemoveStatusEffect)] = new TypedHandler<RemoveStatusEffect>(new RemoveStatusEffectHandler()),
+                [typeof(SetVariableEffect)] = new TypedHandler<SetVariableEffect>(new SetVariableEffectHandler()),
+                [typeof(FullRestoreEffect)] = new TypedHandler<FullRestoreEffect>(new FullRestoreEffectHandler()),
+                [typeof(DrainEffect)] = new TypedHandler<DrainEffect>(new DrainEffectHandler()),
+                [typeof(ReviveEffect)] = new TypedHandler<ReviveEffect>(new ReviveEffectHandler()),
+                [typeof(GiveStatPointsEffect)] = new TypedHandler<GiveStatPointsEffect>(
+                    new GiveStatPointsEffectHandler()
+                ),
+                [typeof(ChangeClassEffect)] = new TypedHandler<ChangeClassEffect>(new ChangeClassEffectHandler()),
+                [typeof(PlayVisualEffect)] = new TypedHandler<PlayVisualEffect>(new PlayVisualEffectHandler()),
+                [typeof(ResetStatsEffect)] = new TypedHandler<ResetStatsEffect>(new ResetStatsEffectHandler()),
+                [typeof(SummonEffect)] = new TypedHandler<SummonEffect>(new SummonEffectHandler()),
+            },
+            [],
+            []
+        );
 
     private sealed class TypedHandler<TEffect>(IEffectHandler<TEffect> inner) : EffectHandler
         where TEffect : Effect
     {
         internal override Type EffectType => typeof(TEffect);
 
-        internal override bool Apply(EffectContext context, Effect effect) =>
-            inner.Apply(context, (TEffect)effect);
+        internal override bool Apply(EffectContext context, Effect effect) => inner.Apply(context, (TEffect)effect);
     }
 }

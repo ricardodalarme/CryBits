@@ -1,15 +1,13 @@
-using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Rendering;
-using CryBits.Editor.Services;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -25,8 +23,7 @@ public sealed class TilesetEditorTests
         using var session = CreateSession(out _);
         using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
-        module.SelectedTileset = module.Tilesets.Single(
-            entry => entry.Id == EditorTestData.TilesetId.Value);
+        module.SelectedTileset = module.Tilesets.Single(entry => entry.Id == EditorTestData.TilesetId.Value);
 
         Assert.Equal(new ImageSize(256, 256), module.PageSize);
         module.TileWidth = 32;
@@ -39,10 +36,10 @@ public sealed class TilesetEditorTests
 
         module.ApplyGrid();
 
-        DocumentChange change = Assert.Single(session.Diff().Changes);
+        var change = Assert.Single(session.Diff().Changes);
         Assert.Equal(ChangeKind.Modified, change.Kind);
         Assert.Equal(EditorTestData.TilesetId.Value, change.Path.Id);
-        Assert.True(session.TryGetDraftSnapshot(out ContentSnapshot? draft));
+        Assert.True(session.TryGetDraftSnapshot(out var draft));
         var tileset = draft!.Definitions.Tilesets.Get(EditorTestData.TilesetId);
         Assert.Equal(64, tileset.Tiles.Length);
         Assert.Equal(32, tileset.TileWidth);
@@ -52,20 +49,11 @@ public sealed class TilesetEditorTests
     [Fact]
     public void SelectingANonVisualAsset_ClearsThePageAndDisablesGridGeneration()
     {
-        ContentSnapshot snapshot = EditorTestData.DefinitionBase();
+        var snapshot = EditorTestData.DefinitionBase();
         var soundId = new AssetId(Guid.Parse("99999999-0000-0000-0000-0000000000aa"));
-        var assets = new AssetCatalog(
-        [
+        var assets = new AssetCatalog([
             .. snapshot.Assets.Items,
-            new AssetDescriptor(
-                soundId,
-                AssetKind.Sound,
-                ContentHash.FromUtf8("sound"),
-                0,
-                0,
-                0,
-                0,
-                0),
+            new AssetDescriptor(soundId, AssetKind.Sound, ContentHash.FromUtf8("sound"), 0, 0, 0, 0, 0),
         ]);
         var withSound = new ContentSnapshot(
             snapshot.Revision,
@@ -74,7 +62,8 @@ public sealed class TilesetEditorTests
             snapshot.Maps,
             assets,
             snapshot.Rules,
-            snapshot.Localization);
+            snapshot.Localization
+        );
         var gateway = new FakeContentStore { BaseSnapshot = withSound };
         using var session = new ProjectSession(withSound, gateway);
         using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
@@ -94,8 +83,7 @@ public sealed class TilesetEditorTests
         using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
 
-        bool selected = module.Select(
-            DocumentPath.Definition(EditorTestData.TilesetId));
+        var selected = module.Select(DocumentPath.Definition(EditorTestData.TilesetId));
 
         Assert.True(selected);
         Assert.Equal(EditorTestData.TilesetId.Value, module.SelectedTileset!.Id);
@@ -118,14 +106,14 @@ public sealed class TilesetEditorTests
     [Fact]
     public void ApplyGrid_RefusesOverlappingTiles()
     {
-        ContentSnapshot snapshot = EditorTestData.DefinitionBase();
+        var snapshot = EditorTestData.DefinitionBase();
         var tileset = snapshot.Definitions.Tilesets.Get(EditorTestData.TilesetId);
         var overlapping = tileset with
         {
             Tiles =
             [
-                new CryBits.Content.Definitions.TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None),
-                new CryBits.Content.Definitions.TilesetTile(1, 16, 16, 32, 32, false, TileFlags.None),
+                new Content.Definitions.TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None),
+                new Content.Definitions.TilesetTile(1, 16, 16, 32, 32, false, TileFlags.None),
             ],
         };
         var definitions = new DefinitionSet(
@@ -133,7 +121,8 @@ public sealed class TilesetEditorTests
             snapshot.Definitions.Items,
             snapshot.Definitions.Npcs,
             snapshot.Definitions.Shops,
-            new DefinitionCatalog<CryBits.Content.Definitions.TilesetDefinition>([overlapping]));
+            new DefinitionCatalog<Content.Definitions.TilesetDefinition>([overlapping])
+        );
         var broken = new ContentSnapshot(
             snapshot.Revision,
             snapshot.SchemaVersion,
@@ -141,14 +130,14 @@ public sealed class TilesetEditorTests
             snapshot.Maps,
             snapshot.Assets,
             snapshot.Rules,
-            snapshot.Localization);
+            snapshot.Localization
+        );
 
         var gateway = new FakeContentStore { BaseSnapshot = broken };
         using var session = new ProjectSession(broken, gateway);
         using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
-        module.SelectedTileset = module.Tilesets.Single(
-            entry => entry.Id == EditorTestData.TilesetId.Value);
+        module.SelectedTileset = module.Tilesets.Single(entry => entry.Id == EditorTestData.TilesetId.Value);
 
         module.ApplyGrid();
 
@@ -159,14 +148,14 @@ public sealed class TilesetEditorTests
     [Fact]
     public void ApplyGrid_RefusesDuplicateTileIndices()
     {
-        ContentSnapshot snapshot = EditorTestData.DefinitionBase();
+        var snapshot = EditorTestData.DefinitionBase();
         var tileset = snapshot.Definitions.Tilesets.Get(EditorTestData.TilesetId);
         var duplicate = tileset with
         {
             Tiles =
             [
-                new CryBits.Content.Definitions.TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None),
-                new CryBits.Content.Definitions.TilesetTile(0, 32, 0, 32, 32, false, TileFlags.None),
+                new Content.Definitions.TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None),
+                new Content.Definitions.TilesetTile(0, 32, 0, 32, 32, false, TileFlags.None),
             ],
         };
         var definitions = new DefinitionSet(
@@ -174,7 +163,8 @@ public sealed class TilesetEditorTests
             snapshot.Definitions.Items,
             snapshot.Definitions.Npcs,
             snapshot.Definitions.Shops,
-            new DefinitionCatalog<CryBits.Content.Definitions.TilesetDefinition>([duplicate]));
+            new DefinitionCatalog<Content.Definitions.TilesetDefinition>([duplicate])
+        );
         var broken = new ContentSnapshot(
             snapshot.Revision,
             snapshot.SchemaVersion,
@@ -182,28 +172,27 @@ public sealed class TilesetEditorTests
             snapshot.Maps,
             snapshot.Assets,
             snapshot.Rules,
-            snapshot.Localization);
+            snapshot.Localization
+        );
 
         var gateway = new FakeContentStore { BaseSnapshot = broken };
         using var session = new ProjectSession(broken, gateway);
         using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
-        module.SelectedTileset = module.Tilesets.Single(
-            entry => entry.Id == EditorTestData.TilesetId.Value);
+        module.SelectedTileset = module.Tilesets.Single(entry => entry.Id == EditorTestData.TilesetId.Value);
 
         module.ApplyGrid();
 
         Assert.False(session.HasChanges);
         Assert.Contains("not staged", module.Status, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(
-            module.EditorDiagnostics,
-            diagnostic => diagnostic.Code == TilesetAtlasValidator.DuplicateTileIndex);
+        Assert.Contains(module.EditorDiagnostics, diagnostic =>
+            diagnostic.Code == TilesetAtlasValidator.DuplicateTileIndex
+        );
     }
 
-    private static ProjectSession CreateSession(
-        out FakeContentStore gateway)
+    private static ProjectSession CreateSession(out FakeContentStore gateway)
     {
-        ContentSnapshot snapshot = EditorTestData.DefinitionBase();
+        var snapshot = EditorTestData.DefinitionBase();
         gateway = new FakeContentStore { BaseSnapshot = snapshot };
         return new ProjectSession(snapshot, gateway);
     }

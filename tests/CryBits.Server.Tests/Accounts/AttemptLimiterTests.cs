@@ -1,5 +1,4 @@
 using CryBits.Server.Accounts;
-using Xunit;
 
 namespace CryBits.Server.Tests.Accounts;
 

@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using CryBits.Content.Bundles;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -30,23 +29,36 @@ internal static class GoldenBundle
 
     /// <summary>The base64 form of the expected bundle bytes.</summary>
     internal const string Base64 =
-        "Q0JORAEAAAArg9yE/taYuWRiIOKKcxM4GYN2LgXyf324PMjXRDtFjgEjRWeJq83vASNFZ4mrze8EAAAAQAAAAAEAAQABAAAA" +
-        "IAEAAAAAAAAiAAAAiBMAAEyXe/BhnzauLi9K73MV2hXNLQ8Ip3HVBrCu4oYKWNOfAgABAAEAAABCAQAAAAAAAA8AAAAGAAAA" +
-        "3VbeQTeVHZySaBsDQW7BX4hrRIKifjpRfTLwhSRMvl0HAAIAAAAAAFEBAAAAAAAAAAAAAAAAAADjsMRCmPwcFJr79MiZb7kk" +
-        "J65B5GSbk0yklZkbeFK4VZIQCQAAAAAAUQEAAAAAAAAOAAAADgAAADTM593vN9BlV30hiCsyTA1wGQ+nhetGqkrptbAW3ZLc" +
-        "KLUv/WCIEsUAAIAAAQIDBAUGBwgJCgsMDQ4PAQDqZvq5BCi1L/0gBjEAAGdvbGRlbmZ1dHVyZS1zZWN0aW9ueN9oKRjS0pYP" +
-        "pSBK9B6mAkEu+HEbMJZ+YrQDaezCdrhDQk5E";
+        "Q0JORAEAAAArg9yE/taYuWRiIOKKcxM4GYN2LgXyf324PMjXRDtFjgEjRWeJq83vASNFZ4mrze8EAAAAQAAAAAEAAQABAAAA"
+        + "IAEAAAAAAAAiAAAAiBMAAEyXe/BhnzauLi9K73MV2hXNLQ8Ip3HVBrCu4oYKWNOfAgABAAEAAABCAQAAAAAAAA8AAAAGAAAA"
+        + "3VbeQTeVHZySaBsDQW7BX4hrRIKifjpRfTLwhSRMvl0HAAIAAAAAAFEBAAAAAAAAAAAAAAAAAADjsMRCmPwcFJr79MiZb7kk"
+        + "J65B5GSbk0yklZkbeFK4VZIQCQAAAAAAUQEAAAAAAAAOAAAADgAAADTM593vN9BlV30hiCsyTA1wGQ+nhetGqkrptbAW3ZLc"
+        + "KLUv/WCIEsUAAIAAAQIDBAUGBwgJCgsMDQ4PAQDqZvq5BCi1L/0gBjEAAGdvbGRlbmZ1dHVyZS1zZWN0aW9ueN9oKRjS0pYP"
+        + "pSBK9B6mAkEu+HEbMJZ+YrQDaezCdrhDQk5E";
 
     internal static readonly ContentHash SchemaHash = ContentHash.FromUtf8("crybits.golden.schema.v1");
 
-    internal static readonly ContentRevision Revision =
-        new(Guid.Parse("01234567-89ab-cdef-0123-456789abcdef"));
+    internal static readonly ContentRevision Revision = new(Guid.Parse("01234567-89ab-cdef-0123-456789abcdef"));
 
     /// <summary>The canonical RFC 9562 big-endian bytes of <see cref="Revision"/>.</summary>
     internal static readonly byte[] RevisionBytes =
     [
-        0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF,
-        0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF,
+        0x01,
+        0x23,
+        0x45,
+        0x67,
+        0x89,
+        0xAB,
+        0xCD,
+        0xEF,
+        0x01,
+        0x23,
+        0x45,
+        0x67,
+        0x89,
+        0xAB,
+        0xCD,
+        0xEF,
     ];
 
     /// <summary>The unknown section payload, which must survive a read unchanged.</summary>
@@ -60,9 +72,11 @@ internal static class GoldenBundle
         new(
             Revision,
             SchemaHash,
-            ImmutableArray.Create(
+            [
                 new ContentSection(ContentSectionId.Metadata, 2, ReadOnlyMemory<byte>.Empty, false),
                 new ContentSection(ContentSectionId.Definitions, 1, "golden"u8.ToArray(), true),
                 new ContentSection((ContentSectionId)UnknownSectionId, 9, UnknownSectionPayload, false),
-                new ContentSection(ContentSectionId.Assets, 1, BundleTestData.Pattern(5000), false)));
+                new ContentSection(ContentSectionId.Assets, 1, BundleTestData.Pattern(5000), false),
+            ]
+        );
 }

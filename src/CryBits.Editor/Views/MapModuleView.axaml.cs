@@ -33,9 +33,11 @@ public sealed partial class MapModuleView : UserControl
 
     private void OnToolClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MapEditorViewModel map ||
-            sender is not ToggleButton { Tag: string name } toggle ||
-            !Enum.TryParse(name, ignoreCase: false, out MapToolKind tool))
+        if (
+            DataContext is not MapEditorViewModel map
+            || sender is not ToggleButton { Tag: string name } toggle
+            || !Enum.TryParse(name, ignoreCase: false, out MapToolKind tool)
+        )
         {
             return;
         }

@@ -1,7 +1,7 @@
-using CryBits.Gameplay.Shared.Components;
-using CryBits.Gameplay.Shared.Progression;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using CryBits.Gameplay.Shared.Components;
+using CryBits.Gameplay.Shared.Progression;
 
 namespace CryBits.Gameplay.Shared.Characters;
 
@@ -20,7 +20,10 @@ public readonly struct StatValues : IEquatable<StatValues>
 
     private readonly StatValueBuffer _values;
 
-    private StatValues(StatValueBuffer values) => _values = values;
+    private StatValues(StatValueBuffer values)
+    {
+        _values = values;
+    }
 
     /// <summary>Gets the all-zero values.</summary>
     public static StatValues Zero => default;
@@ -93,7 +96,8 @@ public readonly struct StatValues : IEquatable<StatValues>
             throw new ArgumentOutOfRangeException(
                 nameof(index),
                 index,
-                $"A stat index must be smaller than {Capacity}.");
+                $"A stat index must be smaller than {Capacity}."
+            );
         }
     }
 }

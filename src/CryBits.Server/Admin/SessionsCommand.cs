@@ -27,5 +27,6 @@ internal sealed class SessionsCommand : AdminCommandHandler
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["count"] = _sessions.Count.ToString(CultureInfo.InvariantCulture),
-            });
+            }
+        );
 }

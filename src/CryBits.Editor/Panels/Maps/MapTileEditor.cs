@@ -1,9 +1,9 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Editor.Panels.Maps;
 
@@ -77,23 +77,30 @@ public sealed class MapTileEditor
             definition.Id,
             tile,
             _layer(),
-            new MapTile(checked((ushort)slot), checked((ushort)_brush.SourceX), checked((ushort)_brush.SourceY), _brush.Flags));
+            new MapTile(
+                checked((ushort)slot),
+                checked((ushort)_brush.SourceX),
+                checked((ushort)_brush.SourceY),
+                _brush.Flags
+            )
+        );
 
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>(10);
         if (entry.Index < 0)
         {
             // The first tile of a tileset also lists its image in the map.
-            edits.Add(new SetMapEdit(
-                definition.Id,
-                definition with { AssetPalette = definition.AssetPalette.Add(entry.Asset) }));
+            edits.Add(
+                new SetMapEdit(
+                    definition.Id,
+                    definition with
+                    {
+                        AssetPalette = definition.AssetPalette.Add(entry.Asset),
+                    }
+                )
+            );
         }
 
-        AddOverwrittenAutotileEdits(
-            edits,
-            definition,
-            tile,
-            FindAutotileForTile(definition, tile),
-            newCells: null);
+        AddOverwrittenAutotileEdits(edits, definition, tile, FindAutotileForTile(definition, tile), newCells: null);
         edits.Add(paint);
 
         return edits.Count == 1
@@ -114,14 +121,14 @@ public sealed class MapTileEditor
             return null;
         }
 
-        foreach (TilesetDefinition tileset in _draft.Definitions.Tilesets.Items)
+        foreach (var tileset in _draft.Definitions.Tilesets.Items)
         {
             if (tileset.Texture != entry.Asset)
             {
                 continue;
             }
 
-            foreach (AutotileDefinition autotile in tileset.Autotiles)
+            foreach (var autotile in tileset.Autotiles)
             {
                 if (ContainsSourceCell(tileset, autotile, _brush.SourceX, _brush.SourceY))
                 {
@@ -141,7 +148,8 @@ public sealed class MapTileEditor
         TilePosition tile,
         MapPaletteEntry entry,
         (TilesetDefinition Tileset, AutotileDefinition Autotile) rule,
-        bool continueStroke)
+        bool continueStroke
+    )
     {
         if (_draft.Map is null)
         {
@@ -165,9 +173,15 @@ public sealed class MapTileEditor
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>();
         if (entry.Index < 0)
         {
-            edits.Add(new SetMapEdit(
-                definition.Id,
-                definition with { AssetPalette = definition.AssetPalette.Add(entry.Asset) }));
+            edits.Add(
+                new SetMapEdit(
+                    definition.Id,
+                    definition with
+                    {
+                        AssetPalette = definition.AssetPalette.Add(entry.Asset),
+                    }
+                )
+            );
         }
 
         bool IsMember(TilePosition position)
@@ -181,7 +195,7 @@ public sealed class MapTileEditor
         }
 
         var affected = new List<TilePosition>(9) { tile };
-        foreach ((int dx, int dy) in NeighborOffsets)
+        foreach ((var dx, var dy) in NeighborOffsets)
         {
             var neighbour = new TilePosition(tile.X + dx, tile.Y + dy);
             if (neighbour != tile && definition.Contains(neighbour) && IsMember(neighbour))
@@ -191,10 +205,11 @@ public sealed class MapTileEditor
         }
 
         var oldRule = FindAutotileForTile(definition, tile);
-        var sameRule = oldRule is { } existing &&
-            existing.Slot == slot &&
-            existing.Tileset.Id == tileset.Id &&
-            existing.Autotile == autotile;
+        var sameRule =
+            oldRule is { } existing
+            && existing.Slot == slot
+            && existing.Tileset.Id == tileset.Id
+            && existing.Autotile == autotile;
         if (!sameRule)
         {
             AddOverwrittenAutotileEdits(edits, definition, tile, oldRule, affected);
@@ -213,7 +228,8 @@ public sealed class MapTileEditor
         MapDefinition definition,
         TilePosition tile,
         (TilesetDefinition Tileset, AutotileDefinition Autotile, int Slot)? oldRule,
-        IReadOnlyCollection<TilePosition>? newCells)
+        IReadOnlyCollection<TilePosition>? newCells
+    )
     {
         if (oldRule is not { } rule)
         {
@@ -229,20 +245,19 @@ public sealed class MapTileEditor
         var replaced = new HashSet<TilePosition> { tile };
         if (newCells is not null)
         {
-            foreach (TilePosition cell in newCells)
+            foreach (var cell in newCells)
             {
                 replaced.Add(cell);
             }
         }
 
         bool WasOldMember(TilePosition position) =>
-            !replaced.Contains(position) &&
-            IsAutotileMember(definition, position, oldSlot, oldPatternCells);
+            !replaced.Contains(position) && IsAutotileMember(definition, position, oldSlot, oldPatternCells);
 
         var changed = new HashSet<TilePosition> { tile };
         if (newCells is not null)
         {
-            foreach (TilePosition cell in newCells)
+            foreach (var cell in newCells)
             {
                 if (cell != tile && IsAutotileMember(definition, cell, oldSlot, oldPatternCells))
                 {
@@ -252,9 +267,9 @@ public sealed class MapTileEditor
         }
 
         var affected = new HashSet<TilePosition>();
-        foreach (TilePosition cell in changed)
+        foreach (var cell in changed)
         {
-            foreach ((int dx, int dy) in NeighborOffsets)
+            foreach ((var dx, var dy) in NeighborOffsets)
             {
                 var neighbour = new TilePosition(cell.X + dx, cell.Y + dy);
                 if (definition.Contains(neighbour) && WasOldMember(neighbour))
@@ -269,10 +284,7 @@ public sealed class MapTileEditor
             return;
         }
 
-        var ordered = affected
-            .OrderBy(static position => position.Y)
-            .ThenBy(static position => position.X)
-            .ToList();
+        var ordered = affected.OrderBy(static position => position.Y).ThenBy(static position => position.X).ToList();
         AddAutotileEdits(edits, definition, ordered, oldSlot, autotile, oldPatternTiles, WasOldMember);
     }
 
@@ -283,17 +295,20 @@ public sealed class MapTileEditor
         int slot,
         AutotileDefinition autotile,
         Dictionary<int, TilesetTile> patternTiles,
-        Func<TilePosition, bool> isMember)
+        Func<TilePosition, bool> isMember
+    )
     {
-        foreach (TilePosition position in positions)
+        foreach (var position in positions)
         {
-            var mask = AutotileRules.NeighborMask((dx, dy) =>
-            {
-                var neighbour = new TilePosition(position.X + dx, position.Y + dy);
-                return neighbour != position && isMember(neighbour);
-            });
+            var mask = AutotileRules.NeighborMask(
+                (dx, dy) =>
+                {
+                    var neighbour = new TilePosition(position.X + dx, position.Y + dy);
+                    return neighbour != position && isMember(neighbour);
+                }
+            );
             var tileIndex = autotile.ResolveTileIndex(mask);
-            if (!patternTiles.TryGetValue(tileIndex, out TilesetTile resolved))
+            if (!patternTiles.TryGetValue(tileIndex, out var resolved))
             {
                 continue;
             }
@@ -302,27 +317,29 @@ public sealed class MapTileEditor
                 checked((ushort)slot),
                 checked((ushort)resolved.SourceX),
                 checked((ushort)resolved.SourceY),
-                TileFlags.Autotile);
+                TileFlags.Autotile
+            );
             edits.Add(MapEditFactory.Paint(definition.Id, position, _layer(), value));
         }
     }
 
-    private bool TryBuildPattern(
+    private static bool TryBuildPattern(
         TilesetDefinition tileset,
         AutotileDefinition autotile,
         out Dictionary<int, TilesetTile> patternTiles,
-        out HashSet<(int X, int Y)> patternCells)
+        out HashSet<(int X, int Y)> patternCells
+    )
     {
         patternTiles = [];
         patternCells = [];
-        foreach (TilesetTile pattern in tileset.Tiles)
+        foreach (var pattern in tileset.Tiles)
         {
             patternTiles.TryAdd(pattern.Index, pattern);
         }
 
         foreach (var index in autotile.Tiles)
         {
-            if (patternTiles.TryGetValue(index, out TilesetTile pattern))
+            if (patternTiles.TryGetValue(index, out var pattern))
             {
                 patternCells.Add((pattern.SourceX, pattern.SourceY));
             }
@@ -335,7 +352,8 @@ public sealed class MapTileEditor
         MapDefinition definition,
         TilePosition position,
         int slot,
-        HashSet<(int X, int Y)> patternCells)
+        HashSet<(int X, int Y)> patternCells
+    )
     {
         if (!definition.Contains(position) || ReadTile(_draft.Map!, position, _layer()) is not { } current)
         {
@@ -349,24 +367,27 @@ public sealed class MapTileEditor
 
     private (TilesetDefinition Tileset, AutotileDefinition Autotile, int Slot)? FindAutotileForTile(
         MapDefinition definition,
-        TilePosition position)
+        TilePosition position
+    )
     {
-        if (ReadTile(_draft.Map!, position, _layer()) is not { } tile ||
-            (tile.Flags & TileFlags.Autotile) == 0 ||
-            tile.AssetIndex >= definition.AssetPalette.Length)
+        if (
+            ReadTile(_draft.Map!, position, _layer()) is not { } tile
+            || (tile.Flags & TileFlags.Autotile) == 0
+            || tile.AssetIndex >= definition.AssetPalette.Length
+        )
         {
             return null;
         }
 
         var asset = definition.AssetPalette[tile.AssetIndex];
-        foreach (TilesetDefinition tileset in _draft.Definitions.Tilesets.Items)
+        foreach (var tileset in _draft.Definitions.Tilesets.Items)
         {
             if (tileset.Texture != asset)
             {
                 continue;
             }
 
-            foreach (AutotileDefinition autotile in tileset.Autotiles)
+            foreach (var autotile in tileset.Autotiles)
             {
                 if (ContainsSourceCell(tileset, autotile, tile.SourceX, tile.SourceY))
                 {
@@ -395,9 +416,10 @@ public sealed class MapTileEditor
         TilesetDefinition tileset,
         AutotileDefinition autotile,
         int sourceX,
-        int sourceY)
+        int sourceY
+    )
     {
-        foreach (TilesetTile tile in tileset.Tiles)
+        foreach (var tile in tileset.Tiles)
         {
             if (tile.SourceX != sourceX || tile.SourceY != sourceY)
             {
@@ -418,13 +440,13 @@ public sealed class MapTileEditor
 
     private static MapTile? ReadTile(MapContent map, TilePosition position, MapTileLayer layer)
     {
-        ChunkCoord coord = TileGeometry.ChunkOf(position);
-        if (!map.TryGetChunk(coord, out MapChunk? chunk))
+        var coord = TileGeometry.ChunkOf(position);
+        if (!map.TryGetChunk(coord, out var chunk))
         {
             return null;
         }
 
-        TileLayer tiles = layer == MapTileLayer.Ground ? chunk.Ground : chunk.Fringe;
+        var tiles = layer == MapTileLayer.Ground ? chunk.Ground : chunk.Fringe;
         if (tiles.IsEmpty)
         {
             return null;
@@ -450,12 +472,7 @@ public sealed class MapTileEditor
         var definition = _draft.Map.Definition;
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>(10);
         edits.Add(edit);
-        AddOverwrittenAutotileEdits(
-            edits,
-            definition,
-            tile,
-            FindAutotileForTile(definition, tile),
-            newCells: null);
+        AddOverwrittenAutotileEdits(edits, definition, tile, FindAutotileForTile(definition, tile), newCells: null);
         return edits.Count > 1
             ? _draft.ApplySequence(edits.ToImmutable(), continueStroke)
             : _draft.Apply(edit, continueStroke);
@@ -468,7 +485,7 @@ public sealed class MapTileEditor
             return false;
         }
 
-        bool blocked = MapSelection.Read(_draft.Map, tile, _layer()).Blocked;
+        var blocked = MapSelection.Read(_draft.Map, tile, _layer()).Blocked;
         return _draft.Apply(MapEditFactory.SetCollision(_draft.Map.Definition.Id, tile, !blocked), coalesce: false);
     }
 }

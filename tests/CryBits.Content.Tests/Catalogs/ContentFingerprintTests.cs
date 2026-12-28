@@ -35,14 +35,16 @@ public sealed class ContentFingerprintTests
         Assert.Contains(
             type.FullName + "{",
             ContentFingerprint.Describe(typeof(ContentSnapshot)),
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
 
     [Fact]
     public void Every_subtype_of_a_content_base_type_is_covered()
     {
-        string shape = ContentFingerprint.Describe(typeof(ContentSnapshot));
+        var shape = ContentFingerprint.Describe(typeof(ContentSnapshot));
         Type[] bases = [typeof(Effect), typeof(Condition), typeof(EventCommand)];
-        var missing = typeof(ContentSnapshot).Assembly.GetTypes()
+        var missing = typeof(ContentSnapshot)
+            .Assembly.GetTypes()
             .Where(type => bases.Any(root => root.IsAssignableFrom(type)))
             .Where(type => !shape.Contains(type.FullName + "{", StringComparison.Ordinal))
             .ToList();

@@ -26,8 +26,7 @@ public static class LoginTlsProtocol
                 return null;
             }
 
-            return new CipherSuitesPolicy(
-            [
+            return new CipherSuitesPolicy([
                 TlsCipherSuite.TLS_AES_256_GCM_SHA384,
                 TlsCipherSuite.TLS_AES_128_GCM_SHA256,
                 TlsCipherSuite.TLS_CHACHA20_POLY1305_SHA256,
@@ -44,6 +43,5 @@ public static class LoginTlsProtocol
     /// <summary>Returns whether a negotiated protocol is TLS 1.2 or 1.3.</summary>
     /// <param name="protocol">The negotiated protocol.</param>
     /// <returns><see langword="true"/> for an allowed protocol.</returns>
-    public static bool IsAcceptable(SslProtocols protocol) =>
-        protocol is SslProtocols.Tls12 or SslProtocols.Tls13;
+    public static bool IsAcceptable(SslProtocols protocol) => protocol is SslProtocols.Tls12 or SslProtocols.Tls13;
 }

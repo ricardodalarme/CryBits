@@ -1,5 +1,5 @@
-using CryBits.Core.Math;
 using System.Globalization;
+using CryBits.Core.Math;
 
 namespace CryBits.Core.Tests.Math;
 

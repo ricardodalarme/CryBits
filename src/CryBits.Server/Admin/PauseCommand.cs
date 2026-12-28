@@ -8,22 +8,22 @@ namespace CryBits.Server.Admin;
 internal sealed class PauseCommand : TickCommandHandler
 {
     public PauseCommand(ITickControl? tickControl, bool development)
-        : base(tickControl, development)
-    {
-    }
+        : base(tickControl, development) { }
 
     public override string Name => "pause";
 
     protected override async Task<Result<AdminResult>> RunAsync(
-        ITickControl tick, AdminCommand command, CancellationToken cancellationToken)
+        ITickControl tick,
+        AdminCommand command,
+        CancellationToken cancellationToken
+    )
     {
         await tick.PauseAsync(cancellationToken).ConfigureAwait(false);
         return Result<AdminResult>.Ok(
             new AdminResult(
                 "Development server paused.",
-                new Dictionary<string, string>
-                {
-                    ["tick"] = tick.LastTick.Value.ToString(CultureInfo.InvariantCulture),
-                }));
+                new Dictionary<string, string> { ["tick"] = tick.LastTick.Value.ToString(CultureInfo.InvariantCulture) }
+            )
+        );
     }
 }

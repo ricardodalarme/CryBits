@@ -9,11 +9,7 @@ namespace CryBits.Server.Ticking;
 /// <param name="Deferred">The snapshots still waiting for their debounce deadline or a free save slot.</param>
 /// <param name="Rejected">The snapshots the boundary refused and will retry.</param>
 /// <param name="Degraded">Whether the boundary is unhealthy: a save was rejected or a flush failed.</param>
-public readonly record struct PersistencePumpResult(
-    int Enqueued,
-    int Deferred,
-    int Rejected,
-    bool Degraded);
+public readonly record struct PersistencePumpResult(int Enqueued, int Deferred, int Rejected, bool Degraded);
 
 /// <summary>
 /// The tick's durable boundary: extract, debounce, and enqueue character snapshots.

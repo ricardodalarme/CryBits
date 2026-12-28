@@ -54,9 +54,5 @@ public readonly record struct Rgba(byte R, byte G, byte B, byte A)
     /// the identity, and a transparent tint makes the result transparent.
     /// </remarks>
     public Rgba Multiply(Rgba other) =>
-        new(
-            (byte)((R * other.R) / 255),
-            (byte)((G * other.G) / 255),
-            (byte)((B * other.B) / 255),
-            (byte)((A * other.A) / 255));
+        new((byte)(R * other.R / 255), (byte)(G * other.G / 255), (byte)(B * other.B / 255), (byte)(A * other.A / 255));
 }

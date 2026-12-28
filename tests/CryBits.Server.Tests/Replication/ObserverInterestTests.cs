@@ -19,8 +19,7 @@ public sealed class ObserverInterestTests
     public void The_bandwidth_budget_follows_the_policy_and_slow_client_state()
     {
         var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
-        var manager = new InterestManager(new InterestPolicy(
-            budget: new SnapshotBandwidthPolicy(1000, 200)));
+        var manager = new InterestManager(new InterestPolicy(budget: new SnapshotBandwidthPolicy(1000, 200)));
         _ = manager.RegisterZone(zone);
         var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, EntityHandle.None);
 

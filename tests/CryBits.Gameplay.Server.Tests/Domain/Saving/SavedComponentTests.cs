@@ -1,9 +1,6 @@
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Server.Saving;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
-using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 using CryBits.Simulation.Ecs;
-using Xunit;
 
 namespace CryBits.Gameplay.Server.Tests.Domain.Saving;
 
@@ -55,15 +52,35 @@ public sealed class SavedComponentTests
     {
         var world = new World();
         world.Components.Register<SavedSkill>(240, "test.saved");
-        var handle = world.Create(new CryBits.Core.Ids.EntityKey(Guid.Parse("12121212-1212-4212-8212-121212121212")));
+        var handle = world.Create(new Core.Ids.EntityKey(Guid.Parse("12121212-1212-4212-8212-121212121212")));
 
-        var scope = new SaveScope(CryBits.Content.Catalogs.ContentSnapshot.Empty, CryBits.Core.Time.Tick.Zero);
-        Assert.False(world.Components.TryRestoreSaved(
-            world, handle, in scope, new ModuleSaveSection("test.removed", 1, "{\"level\":9}")));
+        var scope = new SaveScope(Content.Catalogs.ContentSnapshot.Empty, Core.Time.Tick.Zero);
+        Assert.False(
+            world.Components.TryRestoreSaved(
+                world,
+                handle,
+                in scope,
+                new ModuleSaveSection(
+                    "test.removed",
+                    1, /*lang=json,strict*/
+                    "{\"level\":9}"
+                )
+            )
+        );
         Assert.False(world.Has<SavedSkill>(handle));
 
-        Assert.True(world.Components.TryRestoreSaved(
-            world, handle, in scope, new ModuleSaveSection("test.saved", 1, "{\"level\":4,\"experience\":80}")));
+        Assert.True(
+            world.Components.TryRestoreSaved(
+                world,
+                handle,
+                in scope,
+                new ModuleSaveSection(
+                    "test.saved",
+                    1, /*lang=json,strict*/
+                    "{\"level\":4,\"experience\":80}"
+                )
+            )
+        );
         Assert.Equal(new SavedSkill(4, 80), world.Read<SavedSkill>(handle));
     }
 }

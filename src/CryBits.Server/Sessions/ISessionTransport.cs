@@ -21,7 +21,8 @@ public interface ISessionTransport
         ReadOnlyMemory<byte> payload,
         ChannelKind channel,
         DeliveryMode delivery,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>
     /// Whether <see cref="ChannelKind.Snapshots"/> can carry unreliable snapshot payloads on this
@@ -62,13 +63,11 @@ public sealed class SessionChannelTransport : ISessionTransport
         ReadOnlyMemory<byte> payload,
         ChannelKind channel,
         DeliveryMode delivery,
-        CancellationToken cancellationToken = default) =>
-        _channel.SendAsync(payload, new SendOptions(channel, delivery), cancellationToken);
+        CancellationToken cancellationToken = default
+    ) => _channel.SendAsync(payload, new SendOptions(channel, delivery), cancellationToken);
 
     /// <inheritdoc />
-    public async ValueTask CloseAsync(
-        SessionCloseReason reason,
-        CancellationToken cancellationToken = default)
+    public async ValueTask CloseAsync(SessionCloseReason reason, CancellationToken cancellationToken = default)
     {
         try
         {

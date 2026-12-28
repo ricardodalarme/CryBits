@@ -1,8 +1,7 @@
-using CryBits.Core.Ids;
 using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.World;
 
@@ -14,17 +13,20 @@ internal sealed partial class WorldView
 
     private void AddProjectiles(DrawListBuilder overlays)
     {
-        foreach (ShownShot flying in _lasting.Shots)
+        foreach (var flying in _lasting.Shots)
         {
             var shot = flying.Shot;
             var weapon = _lasting.Weapon(shot);
-            var sprite = _content.Definitions.Spells.TryGet(new ContentId<SpellDefinition>(shot.Source), out SpellDefinition? spell)
+            var sprite = _content.Definitions.Spells.TryGet(new ContentId<SpellDefinition>(shot.Source), out var spell)
                 ? spell.ProjectileSprite
                 : weapon?.ProjectileSprite ?? default;
 
             // A shot with an effect and no picture is the effect alone.
-            if (sprite.IsEmpty && _lasting.ShotVisual(shot) is { } trail
-                && _content.Definitions.VisualEffects.TryGet(trail, out _))
+            if (
+                sprite.IsEmpty
+                && _lasting.ShotVisual(shot) is { } trail
+                && _content.Definitions.VisualEffects.TryGet(trail, out _)
+            )
             {
                 continue;
             }

@@ -30,8 +30,9 @@ public sealed class ChangeSet
     private BitSet256[] _masks;
     private bool[] _dirty;
     private int[] _dirtyIndices;
+#pragma warning disable IDE0032 // Public get-only properties must stay read-only in reflection.
     private int _dirtyCount;
-
+#pragma warning restore IDE0032
     private StructuralChange[] _structuralChanges;
     private int _structuralCount;
 
@@ -51,8 +52,7 @@ public sealed class ChangeSet
     public ReadOnlySpan<int> DirtyIndices => _dirtyIndices.AsSpan(0, _dirtyCount);
 
     /// <summary>The structural changes recorded in this tick, in recording order.</summary>
-    public ReadOnlySpan<StructuralChange> StructuralChanges =>
-        _structuralChanges.AsSpan(0, _structuralCount);
+    public ReadOnlySpan<StructuralChange> StructuralChanges => _structuralChanges.AsSpan(0, _structuralCount);
 
     /// <summary>Gets the mask of component ids written for an entity index.</summary>
     /// <param name="entityIndex">The entity slot index.</param>
@@ -77,15 +77,20 @@ public sealed class ChangeSet
     {
         if (entityIndex < 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(entityIndex), entityIndex, "The entity index must not be negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(entityIndex),
+                entityIndex,
+                "The entity index must not be negative."
+            );
         }
 
-        if (componentId == 0 || componentId >= BitSet256.Capacity)
+        if (componentId is 0 or >= BitSet256.Capacity)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(componentId),
                 componentId,
-                $"The component id must be between 1 and {BitSet256.Capacity - 1}.");
+                $"The component id must be between 1 and {BitSet256.Capacity - 1}."
+            );
         }
 
         EnsureCapacity(entityIndex + 1);
@@ -111,7 +116,11 @@ public sealed class ChangeSet
     {
         if (entityIndex < 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(entityIndex), entityIndex, "The entity index must not be negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(entityIndex),
+                entityIndex,
+                "The entity index must not be negative."
+            );
         }
 
         if ((uint)entityIndex >= (uint)_dirty.Length || !_dirty[entityIndex])
@@ -142,9 +151,10 @@ public sealed class ChangeSet
     {
         if (_structuralCount == _structuralChanges.Length)
         {
-            var capacity = _structuralChanges.Length == 0
-                ? MinimumCapacity
-                : (int)Math.Min((long)_structuralChanges.Length * 2, Array.MaxLength);
+            var capacity =
+                _structuralChanges.Length == 0
+                    ? MinimumCapacity
+                    : (int)Math.Min((long)_structuralChanges.Length * 2, Array.MaxLength);
             Array.Resize(ref _structuralChanges, capacity);
         }
 
@@ -168,7 +178,8 @@ public sealed class ChangeSet
             throw new ArgumentOutOfRangeException(
                 nameof(count),
                 count,
-                $"The change set records {_structuralCount} structural changes; cannot truncate to {count}.");
+                $"The change set records {_structuralCount} structural changes; cannot truncate to {count}."
+            );
         }
 
         if (count == _structuralCount)
@@ -203,7 +214,11 @@ public sealed class ChangeSet
     {
         if (entityCapacity < 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(entityCapacity), entityCapacity, "The capacity must not be negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(entityCapacity),
+                entityCapacity,
+                "The capacity must not be negative."
+            );
         }
 
         if (entityCapacity <= _masks.Length)

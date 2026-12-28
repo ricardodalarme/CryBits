@@ -19,4 +19,5 @@ public readonly record struct FrameHeader(
     FrameFlags Flags,
     MessageChannel Channel,
     uint Sequence,
-    uint Crc32C);
+    uint Crc32C
+);

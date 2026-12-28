@@ -1,8 +1,8 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace CryBits.Gameplay.Shared.Areas;
 
@@ -37,7 +37,8 @@ public readonly record struct AreaState(
     long WarningUntilTick,
     long NextPulseTick,
     int PulsesLeft,
-    long CreatedTick);
+    long CreatedTick
+);
 
 /// <summary>
 /// The ground areas a character is currently inside, used by the server to tell entering from leaving.
@@ -53,7 +54,9 @@ public readonly struct AreaContact : IEquatable<AreaContact>, IPlaceBound<AreaCo
     public const int Capacity = 64;
 
     private readonly AreaHandleBuffer _areas;
+#pragma warning disable IDE0032 // _count must keep its field position in the component layout.
     private readonly int _count;
+#pragma warning restore IDE0032
 
     private AreaContact(AreaHandleBuffer areas, int count)
     {
@@ -153,7 +156,7 @@ public readonly struct AreaContact : IEquatable<AreaContact>, IPlaceBound<AreaCo
     /// <inheritdoc />
     public override int GetHashCode()
     {
-        ulong hash = (ulong)_count;
+        var hash = (ulong)_count;
         var areas = Areas;
         for (var index = 0; index < areas.Length; index++)
         {

@@ -1,7 +1,7 @@
-using CryBits.Client.Game;
-using CryBits.Client.Input;
 using System.Globalization;
 using System.Text;
+using CryBits.Client.Game;
+using CryBits.Client.Input;
 
 namespace CryBits.Client.Settings;
 
@@ -36,7 +36,7 @@ public sealed class ClientOptionsStore
     /// <returns>The path of the client options file.</returns>
     public static string DefaultPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (string.IsNullOrEmpty(root))
         {
             root = AppContext.BaseDirectory;
@@ -70,13 +70,13 @@ public sealed class ClientOptionsStore
     public void Save(ClientOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        string? folder = System.IO.Path.GetDirectoryName(Path);
+        var folder = System.IO.Path.GetDirectoryName(Path);
         if (!string.IsNullOrEmpty(folder))
         {
             Directory.CreateDirectory(folder);
         }
 
-        string temporary = Path + ".tmp";
+        var temporary = Path + ".tmp";
         File.WriteAllText(temporary, ToText(options));
         File.Move(temporary, Path, overwrite: true);
     }
@@ -88,7 +88,7 @@ public sealed class ClientOptionsStore
     public static string ToText(ClientOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        ClientOptions normalized = options.Normalized();
+        var normalized = options.Normalized();
         var text = new StringBuilder();
         text.AppendLine("# CryBits client options. Edit or delete this file to reset.");
         text.Append("volume = ").AppendLine(normalized.MasterVolume.ToString("R", CultureInfo.InvariantCulture));
@@ -102,17 +102,15 @@ public sealed class ClientOptionsStore
         text.Append("less_effects = ").AppendLine(normalized.LessEffects ? "true" : "false");
         text.Append("no_screen_shake = ").AppendLine(normalized.NoScreenShake ? "true" : "false");
         text.Append("hide_small_numbers = ").AppendLine(normalized.HideSmallNumbers ? "true" : "false");
-        text.Append("interface_scale = ").AppendLine(
-            normalized.InterfaceScale.ToString(CultureInfo.InvariantCulture));
-        text.Append("minimap_zoom = ").AppendLine(
-            normalized.MinimapZoom.ToString(CultureInfo.InvariantCulture));
+        text.Append("interface_scale = ").AppendLine(normalized.InterfaceScale.ToString(CultureInfo.InvariantCulture));
+        text.Append("minimap_zoom = ").AppendLine(normalized.MinimapZoom.ToString(CultureInfo.InvariantCulture));
         text.Append("minimap_round = ").AppendLine(normalized.MinimapRound ? "true" : "false");
         text.AppendLine();
         text.AppendLine(BindingsSection);
         text.Append(normalized.Bindings.ToText());
         text.AppendLine();
         text.AppendLine(WindowsSection);
-        foreach (WindowLayoutEntry entry in normalized.Windows.Entries())
+        foreach (var entry in normalized.Windows.Entries())
         {
             text.AppendLine(WindowLayoutText.Format(entry));
         }
@@ -127,33 +125,33 @@ public sealed class ClientOptionsStore
     public static ClientOptions Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        float master = ClientOptions.DefaultMasterVolume;
-        float music = ClientOptions.DefaultMusicVolume;
-        float sound = ClientOptions.DefaultSoundVolume;
-        bool mute = false;
-        float ambient = ClientOptions.DefaultAmbientVolume;
-        bool reduceFlashing = false;
-        bool lessWeather = false;
-        bool lessEffects = false;
-        bool unfiltered = false;
-        bool noScreenShake = false;
-        bool hideSmallNumbers = false;
-        int interfaceScale = Display.MinimumInterfaceScale;
-        int minimapZoom = ClientOptions.DefaultMinimapZoom;
-        bool minimapRound = false;
+        var master = ClientOptions.DefaultMasterVolume;
+        var music = ClientOptions.DefaultMusicVolume;
+        var sound = ClientOptions.DefaultSoundVolume;
+        var mute = false;
+        var ambient = ClientOptions.DefaultAmbientVolume;
+        var reduceFlashing = false;
+        var lessWeather = false;
+        var lessEffects = false;
+        var unfiltered = false;
+        var noScreenShake = false;
+        var hideSmallNumbers = false;
+        var interfaceScale = Display.MinimumInterfaceScale;
+        var minimapZoom = ClientOptions.DefaultMinimapZoom;
+        var minimapRound = false;
         var bindingLines = new List<string>();
-        WindowLayout windows = WindowLayout.Empty;
+        var windows = WindowLayout.Empty;
         var section = string.Empty;
 
-        foreach (string raw in text.Split('\n'))
+        foreach (var raw in text.Split('\n'))
         {
-            string line = raw.Trim();
+            var line = raw.Trim();
             if (line.Length == 0 || line[0] == '#')
             {
                 continue;
             }
 
-            if (line.StartsWith('[') && line.EndsWith(']'))
+            if (line.StartsWith('[', StringComparison.Ordinal) && line.EndsWith(']', StringComparison.Ordinal))
             {
                 section = line.ToLowerInvariant();
                 continue;
@@ -167,27 +165,28 @@ public sealed class ClientOptionsStore
 
             if (section == "[windows]")
             {
-                if (WindowLayoutText.TryParse(line, out WindowLayoutEntry entry))
+                if (WindowLayoutText.TryParse(line, out var entry))
                 {
                     windows = windows.With(
                         entry.Key.Window,
                         entry.Key.Player,
                         entry.Key.Width,
                         entry.Key.Height,
-                        entry.Position);
+                        entry.Position
+                    );
                 }
 
                 continue;
             }
 
-            int separator = line.IndexOf('=', StringComparison.Ordinal);
+            var separator = line.IndexOf('=', StringComparison.Ordinal);
             if (separator <= 0)
             {
                 continue;
             }
 
-            string name = line[..separator].Trim().ToLowerInvariant();
-            string value = line[(separator + 1)..].Trim();
+            var name = line[..separator].Trim().ToLowerInvariant();
+            var value = line[(separator + 1)..].Trim();
             switch (name)
             {
                 case "volume":
@@ -200,54 +199,66 @@ public sealed class ClientOptionsStore
                     sound = ParseVolume(value, sound);
                     break;
                 case "ambient":
-                    ambient = float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedAmbient)
+                    ambient = float.TryParse(
+                        value,
+                        NumberStyles.Float,
+                        CultureInfo.InvariantCulture,
+                        out var parsedAmbient
+                    )
                         ? parsedAmbient
                         : ambient;
                     break;
                 case "reduce_flashing":
-                    reduceFlashing = bool.TryParse(value, out bool parsedFlashing) ? parsedFlashing : reduceFlashing;
+                    reduceFlashing = bool.TryParse(value, out var parsedFlashing) ? parsedFlashing : reduceFlashing;
                     break;
                 case "less_weather":
-                    lessWeather = bool.TryParse(value, out bool parsedLess) ? parsedLess : lessWeather;
+                    lessWeather = bool.TryParse(value, out var parsedLess) ? parsedLess : lessWeather;
                     break;
                 case "unfiltered_chat":
-                    unfiltered = bool.TryParse(value, out bool parsedUnfiltered) ? parsedUnfiltered : unfiltered;
+                    unfiltered = bool.TryParse(value, out var parsedUnfiltered) ? parsedUnfiltered : unfiltered;
                     break;
                 case "less_effects":
-                    lessEffects = bool.TryParse(value, out bool parsedEffects) ? parsedEffects : lessEffects;
+                    lessEffects = bool.TryParse(value, out var parsedEffects) ? parsedEffects : lessEffects;
                     break;
                 case "no_screen_shake":
-                    noScreenShake = bool.TryParse(value, out bool parsedShake) ? parsedShake : noScreenShake;
+                    noScreenShake = bool.TryParse(value, out var parsedShake) ? parsedShake : noScreenShake;
                     break;
                 case "hide_small_numbers":
-                    hideSmallNumbers = bool.TryParse(value, out bool parsedSmall) ? parsedSmall : hideSmallNumbers;
+                    hideSmallNumbers = bool.TryParse(value, out var parsedSmall) ? parsedSmall : hideSmallNumbers;
                     break;
                 case "mute":
-                    mute = bool.TryParse(value, out bool parsedMute) ? parsedMute : mute;
+                    mute = bool.TryParse(value, out var parsedMute) ? parsedMute : mute;
                     break;
                 case "interface_scale":
-                    if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int scale))
+                    if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var scale))
                     {
-                        interfaceScale = Math.Clamp(scale, Display.MinimumInterfaceScale, Display.MaximumInterfaceScale);
+                        interfaceScale = Math.Clamp(
+                            scale,
+                            Display.MinimumInterfaceScale,
+                            Display.MaximumInterfaceScale
+                        );
                     }
 
                     break;
                 case "minimap_zoom":
-                    if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int zoom))
+                    if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var zoom))
                     {
-                        minimapZoom = Math.Clamp(zoom, ClientOptions.MinimumMinimapZoom, ClientOptions.MaximumMinimapZoom);
+                        minimapZoom = Math.Clamp(
+                            zoom,
+                            ClientOptions.MinimumMinimapZoom,
+                            ClientOptions.MaximumMinimapZoom
+                        );
                     }
 
                     break;
                 case "minimap_round":
-                    minimapRound = bool.TryParse(value, out bool parsedRound) ? parsedRound : minimapRound;
+                    minimapRound = bool.TryParse(value, out var parsedRound) ? parsedRound : minimapRound;
                     break;
             }
         }
 
-        InputActionMap bindings = InputActionMap.Default;
-        if (bindingLines.Count > 0
-            && InputActionMap.TryParse(string.Join('\n', bindingLines), out InputActionMap? parsed, out _))
+        var bindings = InputActionMap.Default;
+        if (bindingLines.Count > 0 && InputActionMap.TryParse(string.Join('\n', bindingLines), out var parsed, out _))
         {
             bindings = parsed.WithNewDefaults();
         }
@@ -274,7 +285,8 @@ public sealed class ClientOptionsStore
     }
 
     private static float ParseVolume(string value, float fallback) =>
-        float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) && float.IsFinite(parsed)
+        float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+        && float.IsFinite(parsed)
             ? Math.Clamp(parsed, 0f, 1f)
             : fallback;
 }

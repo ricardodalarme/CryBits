@@ -1,6 +1,5 @@
-using CryBits.Client.Progression;
 using CryBits.Client.Interface;
-using CryBits.Client.Screens.Shared;
+using CryBits.Client.Progression;
 using CryBits.Content.Definitions;
 
 namespace CryBits.Client.Screens.Menus;
@@ -23,19 +22,32 @@ public sealed class ClassPicker(ScreenContext context) : ScreenPart(context)
     /// <inheritdoc />
     public override void Bind(InterfaceBindings bindings)
     {
-        ScreenTexts texts = Context.Texts;
-        bindings.Lists["client.classes"] = () => [.. Classes.Select((c, index) => new ListEntry(
-            $"{(index == _class ? "> " : string.Empty)}{texts.Text(c.Name)}",
-            () => Choose(index, 0)))];
+        var texts = Context.Texts;
+        bindings.Lists["client.classes"] = () =>
+            [
+                .. Classes.Select(
+                    (c, index) =>
+                        new ListEntry($"{(index == _class ? "> " : string.Empty)}{texts.Text(c.Name)}", () =>
+                            Choose(index, 0)
+                        )
+                ),
+            ];
         bindings.Lists["client.looks"] = () =>
             Class is not { Looks.Length: > 0 } chosen
                 ? [new ListEntry(texts.Local("ui.characters.no_look", "Default look"), () => { })]
-                : [.. chosen.Looks.Select((look, index) => new ListEntry(
-                    $"{(index == _look ? "> " : string.Empty)}{texts.Text(look.Name)}",
-                    () => Choose(_class, index)))];
-        bindings.Values["client.class_info"] = () => Class is { } chosen
-            ? new ClassSummary(Context.Content, texts.Local, texts.Text).Describe(chosen)
-            : string.Empty;
+                :
+                [
+                    .. chosen.Looks.Select(
+                        (look, index) =>
+                            new ListEntry($"{(index == _look ? "> " : string.Empty)}{texts.Text(look.Name)}", () =>
+                                Choose(_class, index)
+                            )
+                    ),
+                ];
+        bindings.Values["client.class_info"] = () =>
+            Class is { } chosen
+                ? new ClassSummary(Context.Content, texts.Local, texts.Text).Describe(chosen)
+                : string.Empty;
     }
 
     private void Choose(int characterClass, int look)

@@ -1,35 +1,35 @@
-using CryBits.Gameplay.Shared.Summons;
-using CryBits.Core.Time;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Rules;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Collections;
+using CryBits.Core.Determinism;
+using CryBits.Core.History;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Inventory;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Spawning;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
-using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Death;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Server.History;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Core.History;
-using CryBits.Core.Collections;
-using CryBits.Content.Localization;
-using CryBits.Content.Definitions;
-using CryBits.Content.Rules;
-using CryBits.Gameplay.Server.Conditions;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Core.Determinism;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Summons;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Gameplay.Server.Formulas;
-using CryBits.Gameplay.Server.Inventory;
-using CryBits.Gameplay.Server.Spawning;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.GroundItems;
 
@@ -58,7 +58,7 @@ namespace CryBits.Gameplay.Server.GroundItems;
 /// </para>
 /// <para>
 /// Loot uses the named <see cref="RandomStream.Loot"/> stream: the per-mille chance is scaled by
-/// <see cref="CryBits.Content.Rules.LootRules.GlobalChanceMultiplierPerMille"/>, and the amount is drawn
+/// <see cref="LootRules.GlobalChanceMultiplierPerMille"/>, and the amount is drawn
 /// inclusively between the authored minimum and maximum, so no result is off by one and no roll is shared
 /// with another subsystem.
 /// </para>
@@ -86,7 +86,8 @@ namespace CryBits.Gameplay.Server.GroundItems;
         typeof(SummonState),
     ],
     Writes = [typeof(InventoryState), typeof(GroundItem), typeof(Position)],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class GroundItemSystem : ISystem
 {
     /// <summary>The default lifetime of a ground stack in ticks: five minutes at 30 Hz.</summary>
@@ -109,6 +110,7 @@ public sealed class GroundItemSystem : ISystem
     private readonly List<EntityHandle> _removing = [];
     private readonly Dictionary<EntityKey, OwnedDrop> _owners = [];
     private readonly HashSet<EntityKey> _loot = [];
+
     // Boss loot is one player's alone, not the party's.
     private readonly HashSet<EntityKey> _personal = [];
     private readonly List<EntityHandle> _helpers = [];
@@ -138,7 +140,8 @@ public sealed class GroundItemSystem : ISystem
         IItemHistoryJournal? history = null,
         IPartyQuery? parties = null,
         VariableStore? variables = null,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         _reservations = reservations;
         _despawnTicks = despawnTicks;
@@ -183,7 +186,8 @@ public sealed class GroundItemSystem : ISystem
         World world,
         in PlayerCommand<DropItem> command,
         long tick,
-        ref int spawnIndex)
+        ref int spawnIndex
+    )
     {
         if (!TryGetActor(world, command.Actor, out var reason))
         {
@@ -197,15 +201,20 @@ public sealed class GroundItemSystem : ISystem
             return;
         }
 
-        if (world.Has<PlayerProfile>(command.Actor)
-            && StaffCharacterFlags.HasCannotTradeOrDrop(world.Read<PlayerProfile>(command.Actor).StaffFlags))
+        if (
+            world.Has<PlayerProfile>(command.Actor)
+            && StaffCharacterFlags.HasCannotTradeOrDrop(world.Read<PlayerProfile>(command.Actor).StaffFlags)
+        )
         {
-            context.Events?.Emit(new CommandRejectedEvent(
-                command.Actor,
-                command.Sequence,
-                CommandRejectionReason.Custom,
-                context.Tick.Tick,
-                RefusalText.From("ui.refusal.staff_no_drop")));
+            context.Events?.Emit(
+                new CommandRejectedEvent(
+                    command.Actor,
+                    command.Sequence,
+                    CommandRejectionReason.Custom,
+                    context.Tick.Tick,
+                    RefusalText.From("ui.refusal.staff_no_drop")
+                )
+            );
             return;
         }
 
@@ -232,14 +241,22 @@ public sealed class GroundItemSystem : ISystem
         var owner = world.Entities.Key(command.Actor);
         var reserved = InventoryOperations.IsReserved(_reservations, owner, command.Command.InventorySlot);
 
-        if (InventoryOperations.TryRemoveAt(inventory, command.Command.InventorySlot, command.Command.Amount, reserved, out var updated)
-            != InventoryFailure.None)
+        if (
+            InventoryOperations.TryRemoveAt(
+                inventory,
+                command.Command.InventorySlot,
+                command.Command.Amount,
+                reserved,
+                out var updated
+            ) != InventoryFailure.None
+        )
         {
             Reject(
                 context,
                 command.Actor,
                 command.Sequence,
-                reserved ? CommandRejectionReason.ReservationConflict : CommandRejectionReason.InvalidState);
+                reserved ? CommandRejectionReason.ReservationConflict : CommandRejectionReason.InvalidState
+            );
             return;
         }
 
@@ -256,7 +273,8 @@ public sealed class GroundItemSystem : ISystem
                 stack.Item,
                 command.Command.Amount,
                 context.Tick.Tick,
-                updated)
+                updated
+            )
             {
                 OwnerEquipment = world.Has<EquipmentState>(command.Actor)
                     ? world.Read<EquipmentState>(command.Actor)
@@ -278,9 +296,8 @@ public sealed class GroundItemSystem : ISystem
 
         var dropOwnerSeconds = context.Content.Rules.FairPlay.DropOwnerSeconds;
         var dropOwner = dropOwnerSeconds > 0 ? owner : default;
-        var dropOwnedUntil = dropOwnerSeconds > 0
-            ? DelayTicks(tick, (long)dropOwnerSeconds * context.Tick.Rate.Hertz)
-            : 0;
+        var dropOwnedUntil =
+            dropOwnerSeconds > 0 ? DelayTicks(tick, (long)dropOwnerSeconds * context.Tick.Rate.Hertz) : 0;
         var ground = Spawn(
             context,
             world,
@@ -293,7 +310,8 @@ public sealed class GroundItemSystem : ISystem
             tick,
             dropOwner,
             dropOwnedUntil,
-            ref spawnIndex);
+            ref spawnIndex
+        );
         _owners[groundKey] = new OwnedDrop(owner, command.Actor);
         ItemHistoryFacts.Record(
             in context,
@@ -305,17 +323,14 @@ public sealed class GroundItemSystem : ISystem
             command.Command.Amount,
             ItemHistoryFacts.Total(inventory, stack.Item),
             ItemHistoryFacts.Total(updated, stack.Item),
-            groundKey: groundKey);
+            groundKey: groundKey
+        );
 
         context.Events?.Emit(new ItemDroppedEvent(command.Actor, ground, context.Tick.Tick));
     }
 
     /// <summary>Moves a ground stack into the actor's inventory, or leaves both sides unchanged.</summary>
-    private void Pickup(
-        in SystemContext context,
-        World world,
-        in PlayerCommand<PickUpItem> command,
-        long tick)
+    private void Pickup(in SystemContext context, World world, in PlayerCommand<PickUpItem> command, long tick)
     {
         if (!TryGetActor(world, command.Actor, out var reason))
         {
@@ -329,9 +344,11 @@ public sealed class GroundItemSystem : ISystem
             return;
         }
 
-        if (!world.Entities.IsAlive(command.Command.GroundItem)
+        if (
+            !world.Entities.IsAlive(command.Command.GroundItem)
             || !world.Has<GroundItem>(command.Command.GroundItem)
-            || !world.Has<Position>(command.Command.GroundItem))
+            || !world.Has<Position>(command.Command.GroundItem)
+        )
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.UnknownTarget);
             return;
@@ -341,9 +358,11 @@ public sealed class GroundItemSystem : ISystem
         var actorPosition = world.Read<Position>(command.Actor);
         var groundPosition = world.Read<Position>(command.Command.GroundItem);
 
-        if (actorPosition.Map != groundPosition.Map
+        if (
+            actorPosition.Map != groundPosition.Map
             || !Floors.Meet(context.Content.Maps, actorPosition, groundPosition)
-            || ChebyshevDistance(actorPosition.Tile, groundPosition.Tile) > PickupRangeTiles)
+            || ChebyshevDistance(actorPosition.Tile, groundPosition.Tile) > PickupRangeTiles
+        )
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRangeTarget);
             return;
@@ -380,7 +399,8 @@ public sealed class GroundItemSystem : ISystem
             ground.Amount,
             _reservations,
             owner,
-            out var updated);
+            out var updated
+        );
 
         if (failure != InventoryFailure.None)
         {
@@ -390,22 +410,19 @@ public sealed class GroundItemSystem : ISystem
 
         if (_custody is not null)
         {
-            var pickup = new ItemPickupCustody(
-                context.Random.Zone,
-                groundKey,
-                owner,
-                context.Tick.Tick,
-                updated)
+            var pickup = new ItemPickupCustody(context.Random.Zone, groundKey, owner, context.Tick.Tick, updated)
             {
                 ActorEquipment = world.Has<EquipmentState>(command.Actor)
                     ? world.Read<EquipmentState>(command.Actor)
                     : null,
             };
 
-            if (_owners.TryGetValue(groundKey, out var owned)
+            if (
+                _owners.TryGetValue(groundKey, out var owned)
                 && world.Entities.IsAlive(owned.Handle)
                 && world.Entities.Key(owned.Handle).Equals(owned.Key)
-                && world.Has<InventoryState>(owned.Handle))
+                && world.Has<InventoryState>(owned.Handle)
+            )
             {
                 pickup = pickup with
                 {
@@ -445,7 +462,8 @@ public sealed class GroundItemSystem : ISystem
                 ItemHistoryFacts.Total(beforeInventory, ground.Item),
                 ItemHistoryFacts.Total(updated, ground.Item),
                 other: dropOwner.Key,
-                groundKey: groundKey);
+                groundKey: groundKey
+            );
         }
         else
         {
@@ -459,7 +477,8 @@ public sealed class GroundItemSystem : ISystem
                 ground.Amount,
                 ItemHistoryFacts.Total(beforeInventory, ground.Item),
                 ItemHistoryFacts.Total(updated, ground.Item),
-                groundKey: groundKey);
+                groundKey: groundKey
+            );
         }
 
         DestroyStage(context, world, item);
@@ -487,12 +506,14 @@ public sealed class GroundItemSystem : ISystem
         for (var index = 0; index < deaths.Length; index++)
         {
             var death = deaths[index];
-            if (!world.Entities.IsAlive(death.Entity)
+            if (
+                !world.Entities.IsAlive(death.Entity)
                 || !world.Has<NpcState>(death.Entity)
                 || !world.Has<Position>(death.Entity)
                 || !world.Has<VitalPools>(death.Entity)
                 || !world.Read<VitalPools>(death.Entity).IsDead
-                || IsDuplicateDeath(deaths, index, death.Entity))
+                || IsDuplicateDeath(deaths, index, death.Entity)
+            )
             {
                 continue;
             }
@@ -504,10 +525,12 @@ public sealed class GroundItemSystem : ISystem
             }
 
             var npc = world.Read<NpcState>(death.Entity);
-            if (npc.SpawnIndex == NpcKit.HelperSpawnIndex
+            if (
+                npc.SpawnIndex == NpcKit.HelperSpawnIndex
                 || npc.SpawnIndex == SummonState.SpawnIndex
                 || (world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(death.Entity))
-                || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
+                || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition)
+            )
             {
                 continue;
             }
@@ -516,10 +539,12 @@ public sealed class GroundItemSystem : ISystem
             var lootOwner = default(EntityKey);
             var lootOwnedUntil = 0L;
             var lootOwnerSeconds = context.Content.Rules.FairPlay.LootOwnerSeconds;
-            if (lootOwnerSeconds > 0
+            if (
+                lootOwnerSeconds > 0
                 && death.Killer is { } killer
                 && world.Entities.IsAlive(killer)
-                && world.Has<PlayerProfile>(killer))
+                && world.Has<PlayerProfile>(killer)
+            )
             {
                 lootOwner = world.Entities.Key(killer);
                 lootOwnedUntil = DelayTicks(tick, (long)lootOwnerSeconds * context.Tick.Rate.Hertz);
@@ -536,9 +561,23 @@ public sealed class GroundItemSystem : ISystem
                     }
 
                     // An empty roll does not use up the day.
-                    if (DropLoot(context, world, definition, ref random, multiplier, helper, index, position, tick,
-                            world.Entities.Key(helper), personal: true, ownedUntil: 0, ref spawnIndex)
-                        && !definition.LootEveryKill)
+                    if (
+                        DropLoot(
+                            context,
+                            world,
+                            definition,
+                            ref random,
+                            multiplier,
+                            helper,
+                            index,
+                            position,
+                            tick,
+                            world.Entities.Key(helper),
+                            personal: true,
+                            ownedUntil: 0,
+                            ref spawnIndex
+                        ) && !definition.LootEveryKill
+                    )
                     {
                         MarkPaid(world, helper, definition);
                     }
@@ -547,8 +586,21 @@ public sealed class GroundItemSystem : ISystem
                 continue;
             }
 
-            DropLoot(context, world, definition, ref random, multiplier, death.Killer, index, position, tick, lootOwner,
-                personal: false, lootOwnedUntil, ref spawnIndex);
+            DropLoot(
+                context,
+                world,
+                definition,
+                ref random,
+                multiplier,
+                death.Killer,
+                index,
+                position,
+                tick,
+                lootOwner,
+                personal: false,
+                lootOwnedUntil,
+                ref spawnIndex
+            );
         }
     }
 
@@ -566,7 +618,8 @@ public sealed class GroundItemSystem : ISystem
         EntityKey owner,
         bool personal,
         long ownedUntil,
-        ref int spawnIndex)
+        ref int spawnIndex
+    )
     {
         _rolled.Clear();
         var content = context.Content;
@@ -579,20 +632,26 @@ public sealed class GroundItemSystem : ISystem
             content.Definitions.LootTables,
             ref random,
             multiplier,
-            conditions => !player.IsNone
-                && ConditionEvaluator.EvaluateAll(
-                    new ConditionContext(
-                        world,
-                        content,
-                        player,
-                        variables: _variables,
-                        parties: _parties,
-                        // Each entry rolls its own chance; one generator passed by value would repeat.
-                        random: chances.Fork(++draws),
-                        tick: timing,
-                        day: _day),
-                    conditions).Passed,
-            _rolled);
+            conditions =>
+                !player.IsNone
+                && ConditionEvaluator
+                    .EvaluateAll(
+                        new ConditionContext(
+                            world,
+                            content,
+                            player,
+                            variables: _variables,
+                            parties: _parties,
+                            // Each entry rolls its own chance; one generator passed by value would repeat.
+                            random: chances.Fork(++draws),
+                            tick: timing,
+                            day: _day
+                        ),
+                        conditions
+                    )
+                    .Passed,
+            _rolled
+        );
 
         var dropped = false;
         foreach (var drop in _rolled)
@@ -617,7 +676,8 @@ public sealed class GroundItemSystem : ISystem
                 owner,
                 // Personal loot stays its player's for as long as it lies there.
                 personal ? (despawn > 0 ? despawn : long.MaxValue) : ownedUntil,
-                ref spawnIndex);
+                ref spawnIndex
+            );
             _loot.Add(lootKey);
             if (personal)
             {
@@ -649,11 +709,15 @@ public sealed class GroundItemSystem : ISystem
         World world,
         EntityHandle boss,
         EntityHandle player,
-        NpcDefinition definition)
+        NpcDefinition definition
+    )
     {
         var owner = world.Entities.Key(player);
-        if (_variables is null || _day is null
-            || _variables.GetNumber(VariableScope.Character, owner.Value, PaidKey(definition)) != _day.Today)
+        if (
+            _variables is null
+            || _day is null
+            || _variables.GetNumber(VariableScope.Character, owner.Value, PaidKey(definition)) != _day.Today
+        )
         {
             return false;
         }
@@ -661,8 +725,9 @@ public sealed class GroundItemSystem : ISystem
         var text = context.Content.Localization.TryGet(new LocalizationKey("rpg.boss.paid"), out var said)
             ? said
             : "You already got this boss's loot today.";
-        context.Events?.Emit(new ChatMessageEvent(
-            boss, ChatChannel.System, FixedString256.From(text), context.Tick.Tick, owner));
+        context.Events?.Emit(
+            new ChatMessageEvent(boss, ChatChannel.System, FixedString256.From(text), context.Tick.Tick, owner)
+        );
         return true;
     }
 
@@ -670,7 +735,12 @@ public sealed class GroundItemSystem : ISystem
     {
         if (_variables is not null && _day is not null)
         {
-            _variables.SetNumber(VariableScope.Character, world.Entities.Key(player).Value, PaidKey(definition), _day.Today);
+            _variables.SetNumber(
+                VariableScope.Character,
+                world.Entities.Key(player).Value,
+                PaidKey(definition),
+                _day.Today
+            );
         }
     }
 
@@ -706,10 +776,12 @@ public sealed class GroundItemSystem : ISystem
 
         void Add(EntityHandle player)
         {
-            if (!_helpers.Contains(player)
+            if (
+                !_helpers.Contains(player)
                 && world.Has<PlayerProfile>(player)
                 && world.Has<Position>(player)
-                && world.Read<Position>(player).Map == map)
+                && world.Read<Position>(player).Map == map
+            )
             {
                 _helpers.Add(player);
             }
@@ -769,7 +841,8 @@ public sealed class GroundItemSystem : ISystem
         long tick,
         EntityKey owner,
         long ownedUntilTick,
-        ref int spawnIndex)
+        ref int spawnIndex
+    )
     {
         EnforceCap(context, world);
         spawnIndex++;
@@ -788,9 +861,11 @@ public sealed class GroundItemSystem : ISystem
     private EntityHandle OwnOnSameTile(World world, EntityHandle actor, EntityHandle wanted, long tick)
     {
         var key = world.Entities.Key(actor);
-        if (!_personal.Contains(world.Entities.Key(wanted))
+        if (
+            !_personal.Contains(world.Entities.Key(wanted))
             || world.Read<GroundItem>(wanted).Owner.Equals(key)
-            || !world.Read<GroundItem>(wanted).HasOwnerAt(tick))
+            || !world.Read<GroundItem>(wanted).HasOwnerAt(tick)
+        )
         {
             return wanted;
         }
@@ -799,12 +874,14 @@ public sealed class GroundItemSystem : ISystem
         foreach (var other in world.Query<GroundItem, Position>())
         {
             var position = world.Read<Position>(other);
-            if (position.Map == at.Map
+            if (
+                position.Map == at.Map
                 && position.Tile == at.Tile
                 && position.Floor == at.Floor
                 && world.Read<GroundItem>(other).Owner.Equals(key)
                 && _personal.Contains(world.Entities.Key(other))
-                && !IsStaged(other))
+                && !IsStaged(other)
+            )
             {
                 return other;
             }
@@ -888,11 +965,18 @@ public sealed class GroundItemSystem : ISystem
                 var value = (long)price * Math.Max(item.Amount, 0);
                 var despawn = item.DespawnTick > 0 ? item.DespawnTick : long.MaxValue;
 
-                if (victim.IsNone
+                if (
+                    victim.IsNone
                     || held > victimHeld
                     || (held == victimHeld && value < victimValue)
                     || (held == victimHeld && value == victimValue && despawn < victimDespawn)
-                    || (held == victimHeld && value == victimValue && despawn == victimDespawn && handle.Index < victim.Index))
+                    || (
+                        held == victimHeld
+                        && value == victimValue
+                        && despawn == victimDespawn
+                        && handle.Index < victim.Index
+                    )
+                )
                 {
                     victim = handle;
                     victimHeld = held;
@@ -923,14 +1007,16 @@ public sealed class GroundItemSystem : ISystem
             context.Tick.WorldSeed,
             context.Random.Zone,
             context.Tick.Tick,
-            spawnIndex);
+            spawnIndex
+        );
 
     /// <summary>Computes the inclusive despawn tick, or zero for a stack that never expires.</summary>
     private long DespawnTick(in SystemContext context, long tick)
     {
-        long lifetime = _despawnTicks == DefaultDespawnTicks
-            ? (long)context.Content.Rules.FairPlay.GroundSeconds * context.Tick.Rate.Hertz
-            : _despawnTicks;
+        var lifetime =
+            _despawnTicks == DefaultDespawnTicks
+                ? (long)context.Content.Rules.FairPlay.GroundSeconds * context.Tick.Rate.Hertz
+                : _despawnTicks;
         if (lifetime <= 0)
         {
             return 0;
@@ -1010,15 +1096,16 @@ public sealed class GroundItemSystem : ISystem
     }
 
     /// <summary>Maps an inventory failure onto the stable client reason.</summary>
-    private static CommandRejectionReason MapFailure(InventoryFailure failure) => failure switch
-    {
-        InventoryFailure.InventoryFull => CommandRejectionReason.InventoryFull,
-        InventoryFailure.ReservationConflict => CommandRejectionReason.ReservationConflict,
-        InventoryFailure.NotEnoughItems => CommandRejectionReason.InvalidState,
-        InventoryFailure.UnknownItem => CommandRejectionReason.InvalidState,
-        InventoryFailure.InvalidAmount => CommandRejectionReason.OutOfRange,
-        _ => CommandRejectionReason.InvalidState,
-    };
+    private static CommandRejectionReason MapFailure(InventoryFailure failure) =>
+        failure switch
+        {
+            InventoryFailure.InventoryFull => CommandRejectionReason.InventoryFull,
+            InventoryFailure.ReservationConflict => CommandRejectionReason.ReservationConflict,
+            InventoryFailure.NotEnoughItems => CommandRejectionReason.InvalidState,
+            InventoryFailure.UnknownItem => CommandRejectionReason.InvalidState,
+            InventoryFailure.InvalidAmount => CommandRejectionReason.OutOfRange,
+            _ => CommandRejectionReason.InvalidState,
+        };
 
     /// <summary>Computes the Chebyshev tile distance without overflowing.</summary>
     private static long ChebyshevDistance(TilePosition left, TilePosition right)
@@ -1036,6 +1123,6 @@ public sealed class GroundItemSystem : ISystem
         in SystemContext context,
         EntityHandle actor,
         uint sequence,
-        CommandRejectionReason reason) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 }

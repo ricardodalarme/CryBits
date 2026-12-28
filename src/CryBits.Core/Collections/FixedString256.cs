@@ -68,9 +68,7 @@ public readonly struct FixedString256 : IEquatable<FixedString256>
     {
         if (!TryCopyTo(destination))
         {
-            throw new ArgumentException(
-                $"The destination must be at least {_length} bytes long.",
-                nameof(destination));
+            throw new ArgumentException($"The destination must be at least {_length} bytes long.", nameof(destination));
         }
     }
 

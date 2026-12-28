@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using CryBits.Client.Maps;
 using CryBits.Client.MonoGame;
 using CryBits.Content.Maps;
@@ -10,8 +12,6 @@ using CryBits.Rendering.Map;
 using CryBits.Rendering.Scenes;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using System.Collections.Immutable;
-using System.Runtime.InteropServices;
 
 namespace CryBits.Client.World;
 
@@ -24,7 +24,8 @@ internal sealed class MinimapRenderer(
     GraphicsDevice device,
     SceneBuilder scenes,
     MonoGameRenderer renderer,
-    SpriteBatch batch) : IDisposable
+    SpriteBatch batch
+) : IDisposable
 {
     private static readonly Color VoidColor = new(18, 20, 30, 242);
     private static readonly Color BorderColor = new(104, 116, 156, 255);
@@ -73,15 +74,16 @@ internal sealed class MinimapRenderer(
         bool round,
         int interfaceScale,
         IReadOnlyList<MinimapMark> marks,
-        MapMarkBook book)
+        MapMarkBook book
+    )
     {
         if (!map.Definition.Minimap.Enabled)
         {
             return null;
         }
 
-        int scale = Math.Clamp(interfaceScale, 1, 3);
-        int viewPixels = MinimapWindow.SurfaceSize * scale;
+        var scale = Math.Clamp(interfaceScale, 1, 3);
+        var viewPixels = MinimapWindow.SurfaceSize * scale;
         EnsureBakedMap(map, revision);
         EnsureViewResources(viewPixels, scale);
 
@@ -95,17 +97,14 @@ internal sealed class MinimapRenderer(
         device.Clear(VoidColor);
 
         // Draw the zoomed window of the cached map texture.
-        WorldPosition focus = MinimapSceneBuilder.Focus(map.Definition.Bounds, playerPosition, zoom, round);
-        RectF mapDest = MinimapSceneBuilder.MapDestinationInView(
-            map.Definition.Bounds,
-            focus,
-            viewPixels,
-            zoom);
+        var focus = MinimapSceneBuilder.Focus(map.Definition.Bounds, playerPosition, zoom, round);
+        var mapDest = MinimapSceneBuilder.MapDestinationInView(map.Definition.Bounds, focus, viewPixels, zoom);
         var destination = new Rectangle(
             (int)MathF.Round(mapDest.X),
             (int)MathF.Round(mapDest.Y),
             Math.Max(1, (int)MathF.Round(mapDest.Width)),
-            Math.Max(1, (int)MathF.Round(mapDest.Height)));
+            Math.Max(1, (int)MathF.Round(mapDest.Height))
+        );
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
         batch.Draw(_bakedMap, destination, Color.White);
         batch.End();
@@ -126,7 +125,8 @@ internal sealed class MinimapRenderer(
             round,
             scale,
             CollectionsMarshal.AsSpan(_placed),
-            focus);
+            focus
+        );
         renderer.Draw(_markers.Build(), pixelCamera);
 
         // Mask corners to premultiplied transparent when round, then draw the border frame.
@@ -162,7 +162,8 @@ internal sealed class MinimapRenderer(
         int interfaceScale,
         IReadOnlyList<MinimapMark> marks,
         WorldPosition? chosen,
-        MapMarkBook book)
+        MapMarkBook book
+    )
     {
         if (!map.Definition.Minimap.Enabled || width <= 0 || height <= 0)
         {
@@ -186,10 +187,11 @@ internal sealed class MinimapRenderer(
                 SurfaceFormat.Color,
                 DepthFormat.None,
                 preferredMultiSampleCount: 0,
-                RenderTargetUsage.PreserveContents);
+                RenderTargetUsage.PreserveContents
+            );
         }
 
-        MapFit fit = MinimapSceneBuilder.Fit(map.Definition.Bounds, width, height);
+        var fit = MinimapSceneBuilder.Fit(map.Definition.Bounds, width, height);
         renderer.BeginFrame();
         device.SetRenderTarget(_wholeTarget);
         device.Clear(VoidColor);
@@ -210,7 +212,8 @@ internal sealed class MinimapRenderer(
             CollectionsMarshal.AsSpan(_shownExits),
             Math.Clamp(interfaceScale, 1, 3),
             CollectionsMarshal.AsSpan(_placed),
-            chosen);
+            chosen
+        );
         renderer.Draw(_markers.Build(), new CameraView(0, 0, 1, 1, width, height));
         renderer.BeginFrame();
         return _wholeTarget;
@@ -232,7 +235,7 @@ internal sealed class MinimapRenderer(
     private void CoverUnexplored(MapDefinition definition, MapMarkBook book, Rectangle map)
     {
         _shownExits.Clear();
-        foreach (MinimapExit exit in _exits)
+        foreach (var exit in _exits)
         {
             if (book.IsSeen(exit.Position))
             {
@@ -245,11 +248,11 @@ internal sealed class MinimapRenderer(
             return;
         }
 
-        TileRect bounds = definition.Bounds;
-        int left = ExploredCells.CellOf(bounds.X);
-        int top = ExploredCells.CellOf(bounds.Y);
-        int columns = ExploredCells.CellOf(bounds.X + Math.Max(1, bounds.Width) - 1) - left + 1;
-        int rows = ExploredCells.CellOf(bounds.Y + Math.Max(1, bounds.Height) - 1) - top + 1;
+        var bounds = definition.Bounds;
+        var left = ExploredCells.CellOf(bounds.X);
+        var top = ExploredCells.CellOf(bounds.Y);
+        var columns = ExploredCells.CellOf(bounds.X + Math.Max(1, bounds.Width) - 1) - left + 1;
+        var rows = ExploredCells.CellOf(bounds.Y + Math.Max(1, bounds.Height) - 1) - top + 1;
         var drawn = (definition.Id, book.FogVersion, bounds);
         if (_fog is null || _fogDrawn != drawn)
         {
@@ -274,11 +277,12 @@ internal sealed class MinimapRenderer(
             _fogDrawn = drawn;
         }
 
-        float perTileAcross = map.Width / (float)Math.Max(1, bounds.Width);
-        float perTileDown = map.Height / (float)Math.Max(1, bounds.Height);
+        var perTileAcross = map.Width / (float)Math.Max(1, bounds.Width);
+        var perTileDown = map.Height / (float)Math.Max(1, bounds.Height);
         var position = new Vector2(
             map.X + (((left * ExploredCells.CellTiles) - bounds.X) * perTileAcross),
-            map.Y + (((top * ExploredCells.CellTiles) - bounds.Y) * perTileDown));
+            map.Y + (((top * ExploredCells.CellTiles) - bounds.Y) * perTileDown)
+        );
         var scale = new Vector2(ExploredCells.CellTiles * perTileAcross, ExploredCells.CellTiles * perTileDown);
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);
         batch.Draw(_fog, position, null, Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
@@ -287,18 +291,20 @@ internal sealed class MinimapRenderer(
 
     private void EnsureBakedMap(MapContent map, ContentRevision revision)
     {
-        MapDefinition definition = map.Definition;
-        if (_bakedMap is not null
+        var definition = map.Definition;
+        if (
+            _bakedMap is not null
             && _bakedMapId == definition.Id
             && _bakedRevision == revision
-            && _bakedPicture == definition.Minimap.Picture)
+            && _bakedPicture == definition.Minimap.Picture
+        )
         {
             return;
         }
 
-        SceneFrame frame = MinimapSceneBuilder.BuildMapSurface(scenes, map, revision);
-        int width = frame.Camera.ViewportWidth;
-        int height = frame.Camera.ViewportHeight;
+        var frame = MinimapSceneBuilder.BuildMapSurface(scenes, map, revision);
+        var width = frame.Camera.ViewportWidth;
+        var height = frame.Camera.ViewportHeight;
         if (_bakedMap is null || _bakedMap.Width != width || _bakedMap.Height != height)
         {
             _bakedMap?.Dispose();
@@ -310,7 +316,8 @@ internal sealed class MinimapRenderer(
                 SurfaceFormat.Color,
                 DepthFormat.None,
                 preferredMultiSampleCount: 0,
-                RenderTargetUsage.PreserveContents);
+                RenderTargetUsage.PreserveContents
+            );
         }
 
         renderer.BeginFrame();
@@ -346,7 +353,8 @@ internal sealed class MinimapRenderer(
             SurfaceFormat.Color,
             DepthFormat.None,
             preferredMultiSampleCount: 0,
-            RenderTargetUsage.PreserveContents);
+            RenderTargetUsage.PreserveContents
+        );
 
         _circleMask = BuildCircleMask(device, viewPixels);
         _circleBorder = BuildCircleBorder(device, viewPixels, scale);
@@ -356,16 +364,16 @@ internal sealed class MinimapRenderer(
     private static Texture2D BuildCircleMask(GraphicsDevice device, int size)
     {
         var pixels = new Color[size * size];
-        float center = (size - 1) * 0.5f;
-        float radius = (size * 0.5f) - 1.5f;
+        var center = (size - 1) * 0.5f;
+        var radius = (size * 0.5f) - 1.5f;
         for (var y = 0; y < size; y++)
         {
-            float dy = y - center;
+            var dy = y - center;
             for (var x = 0; x < size; x++)
             {
-                float dx = x - center;
-                float dist = MathF.Sqrt((dx * dx) + (dy * dy));
-                float alpha = Math.Clamp(radius + 0.5f - dist, 0f, 1f);
+                var dx = x - center;
+                var dist = MathF.Sqrt((dx * dx) + (dy * dy));
+                var alpha = Math.Clamp(radius + 0.5f - dist, 0f, 1f);
                 var byteAlpha = (byte)MathF.Round(alpha * 255f);
                 pixels[(y * size) + x] = new Color(byteAlpha, byteAlpha, byteAlpha, byteAlpha);
             }
@@ -379,23 +387,23 @@ internal sealed class MinimapRenderer(
     private static Texture2D BuildCircleBorder(GraphicsDevice device, int size, int scale)
     {
         var pixels = new Color[size * size];
-        float center = (size - 1) * 0.5f;
-        float outer = (size * 0.5f) - 0.5f;
-        float borderThickness = Math.Max(1.5f, 1.8f * scale);
-        float inner = outer - borderThickness;
-        float shadowInner = inner - Math.Max(1f, scale);
+        var center = (size - 1) * 0.5f;
+        var outer = (size * 0.5f) - 0.5f;
+        var borderThickness = Math.Max(1.5f, 1.8f * scale);
+        var inner = outer - borderThickness;
+        var shadowInner = inner - Math.Max(1f, scale);
 
         for (var y = 0; y < size; y++)
         {
-            float dy = y - center;
+            var dy = y - center;
             for (var x = 0; x < size; x++)
             {
-                float dx = x - center;
-                float dist = MathF.Sqrt((dx * dx) + (dy * dy));
+                var dx = x - center;
+                var dist = MathF.Sqrt((dx * dx) + (dy * dy));
                 if (dist <= outer + 0.5f && dist >= inner - 0.5f)
                 {
-                    float outerCoverage = Math.Clamp(outer + 0.5f - dist, 0f, 1f);
-                    float innerCoverage = Math.Clamp(dist - (inner - 0.5f), 0f, 1f);
+                    var outerCoverage = Math.Clamp(outer + 0.5f - dist, 0f, 1f);
+                    var innerCoverage = Math.Clamp(dist - (inner - 0.5f), 0f, 1f);
                     pixels[(y * size) + x] = Premultiply(BorderColor, outerCoverage * innerCoverage);
                 }
                 else if (dist < inner && dist >= shadowInner)
@@ -413,16 +421,16 @@ internal sealed class MinimapRenderer(
     private static Texture2D BuildSquareBorder(GraphicsDevice device, int size, int scale)
     {
         var pixels = new Color[size * size];
-        int border = Math.Max(1, 2 * scale);
-        int shadow = border + Math.Max(1, scale);
-        Color premultipliedBorder = Premultiply(BorderColor, 1f);
-        Color premultipliedShadow = Premultiply(InnerShadowColor, 1f);
+        var border = Math.Max(1, 2 * scale);
+        var shadow = border + Math.Max(1, scale);
+        var premultipliedBorder = Premultiply(BorderColor, 1f);
+        var premultipliedShadow = Premultiply(InnerShadowColor, 1f);
 
         for (var y = 0; y < size; y++)
         {
             for (var x = 0; x < size; x++)
             {
-                int edge = Math.Min(Math.Min(x, size - 1 - x), Math.Min(y, size - 1 - y));
+                var edge = Math.Min(Math.Min(x, size - 1 - x), Math.Min(y, size - 1 - y));
                 if (edge < border)
                 {
                     pixels[(y * size) + x] = premultipliedBorder;
@@ -441,11 +449,12 @@ internal sealed class MinimapRenderer(
 
     private static Color Premultiply(Color color, float coverage)
     {
-        float a = (color.A / 255f) * Math.Clamp(coverage, 0f, 1f);
+        var a = color.A / 255f * Math.Clamp(coverage, 0f, 1f);
         return new Color(
             (byte)MathF.Round(color.R * a),
             (byte)MathF.Round(color.G * a),
             (byte)MathF.Round(color.B * a),
-            (byte)MathF.Round(255f * a));
+            (byte)MathF.Round(255f * a)
+        );
     }
 }

@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using CryBits.Core.Results;
 
-namespace CryBits.Persistence.Backup;
+namespace CryBits.Persistence.EntityFrameworkCore.Archive;
 
 /// <summary>
 /// Authenticated encryption of a backup payload with a password.
@@ -64,24 +64,24 @@ public static class BackupCrypto
     {
         ArgumentException.ThrowIfNullOrEmpty(password);
 
-        const int headerBytes = 4 + SaltBytes + NonceBytes;
-        if (blob.Length < headerBytes + TagBytes)
+        const int HeaderBytes = 4 + SaltBytes + NonceBytes;
+        if (blob.Length < HeaderBytes + TagBytes)
         {
-            return Result<byte[]>.Fail(
-                BackupErrors.InvalidFormatError("The encrypted backup payload is too short."));
+            return Result<byte[]>.Fail(BackupErrors.InvalidFormatError("The encrypted backup payload is too short."));
         }
 
         var iterations = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(blob);
         if (iterations is < 10_000 or > 10_000_000)
         {
             return Result<byte[]>.Fail(
-                BackupErrors.InvalidFormatError("The encrypted backup header carries an invalid key derivation cost."));
+                BackupErrors.InvalidFormatError("The encrypted backup header carries an invalid key derivation cost.")
+            );
         }
 
         var salt = blob.Slice(4, SaltBytes);
         var nonce = blob.Slice(4 + SaltBytes, NonceBytes);
         var tag = blob.Slice(blob.Length - TagBytes, TagBytes);
-        var ciphertext = blob.Slice(headerBytes, blob.Length - headerBytes - TagBytes);
+        var ciphertext = blob.Slice(HeaderBytes, blob.Length - HeaderBytes - TagBytes);
         var plaintext = new byte[ciphertext.Length];
         var key = DeriveKey(password, salt, iterations);
 
@@ -96,7 +96,9 @@ public static class BackupCrypto
             CryptographicOperations.ZeroMemory(plaintext);
             return Result<byte[]>.Fail(
                 BackupErrors.WrongPasswordError(
-                    "The backup could not be decrypted with the supplied password; the password is wrong or the file was changed."));
+                    "The backup could not be decrypted with the supplied password; the password is wrong or the file was changed."
+                )
+            );
         }
         finally
         {
@@ -110,7 +112,8 @@ public static class BackupCrypto
             salt,
             iterations,
             HashAlgorithmName.SHA256,
-            KeyBytes);
+            KeyBytes
+        );
 
     private static byte[] Header(int iterations, ReadOnlySpan<byte> salt)
     {

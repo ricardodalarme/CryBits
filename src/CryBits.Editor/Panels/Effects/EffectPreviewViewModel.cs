@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Avalonia;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
@@ -36,27 +35,19 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     private readonly Func<(ContentSnapshot? Game, VisualEffectDefinition? Effect)> _read;
     private readonly EditorAssetImageSource _images;
     private readonly FlashGate _gate = new();
-    private SkiaMapRenderer? _renderer;
     private MapSceneBuilder? _maps;
     private AssetCatalog? _mapsOf;
     private ContentSnapshot? _game;
     private VisualEffectDefinition? _effect;
-    private bool _playing = true;
-    private bool _repeat = true;
     private bool _mayFlash;
     private bool _scrubbed;
-    private bool _reduceFlashing;
     private double _time;
-    private int _length = 500;
-    private int _speed = 2;
-    private int _playAs;
-    private int _target;
-    private int _facing;
-    private int _background;
     private int _zoom = 3;
 
     internal EffectPreviewViewModel(
-        Func<(ContentSnapshot? Game, VisualEffectDefinition? Effect)> read, EditorAssetImageSource images)
+        Func<(ContentSnapshot? Game, VisualEffectDefinition? Effect)> read,
+        EditorAssetImageSource images
+    )
     {
         _read = read;
         _images = images;
@@ -72,8 +63,8 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     public event EventHandler? FrameInvalidated;
 
     /// <inheritdoc />
-    public SkiaMapRenderer Renderer => _renderer ??= new SkiaMapRenderer(
-        new SkiaImageCache(_images, new SkiaImageFactory()), FontAtlasCatalog.Empty);
+    public SkiaMapRenderer Renderer =>
+        field ??= new SkiaMapRenderer(new SkiaImageCache(_images, new SkiaImageFactory()), FontAtlasCatalog.Empty);
 
     /// <summary>Plays or stops.</summary>
     public RelayCommand PlayPauseCommand { get; }
@@ -84,15 +75,15 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     /// <summary>Whether it is playing.</summary>
     public bool IsPlaying
     {
-        get => _playing;
+        get;
         private set
         {
-            if (SetProperty(ref _playing, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(PlayText));
             }
         }
-    }
+    } = true;
 
     /// <summary>What the play button says.</summary>
     public string PlayText => IsPlaying ? "Pause" : "Play";
@@ -100,52 +91,52 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     /// <summary>Whether it starts over when it ends.</summary>
     public bool Repeat
     {
-        get => _repeat;
-        set => SetProperty(ref _repeat, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = true;
 
     /// <summary>25, 50 or 100 percent, as a place in the list.</summary>
     public int SpeedIndex
     {
-        get => _speed;
-        set => SetProperty(ref _speed, Math.Clamp(value, 0, 2));
-    }
+        get;
+        set => SetProperty(ref field, Math.Clamp(value, 0, 2));
+    } = 2;
 
     /// <summary>The <see cref="EffectPlayAs"/>, as a place in the list.</summary>
     public int PlayAsIndex
     {
-        get => _playAs;
-        set => Choose(ref _playAs, value, 2);
+        get;
+        set => Choose(ref field, value, 2);
     }
 
     /// <summary>Whether it happens to the other character (0) or to the one doing it (1).</summary>
     public int TargetIndex
     {
-        get => _target;
-        set => Choose(ref _target, value, 1);
+        get;
+        set => Choose(ref field, value, 1);
     }
 
     /// <summary>Right, down, left or up.</summary>
     public int FacingIndex
     {
-        get => _facing;
-        set => Choose(ref _facing, value, 3);
+        get;
+        set => Choose(ref field, value, 3);
     }
 
     /// <summary>The <see cref="EffectBackground"/>, as a place in the list.</summary>
     public int BackgroundIndex
     {
-        get => _background;
-        set => Choose(ref _background, value, 4);
+        get;
+        set => Choose(ref field, value, 4);
     }
 
     /// <summary>Shows it as a player who asked for less flashing sees it.</summary>
     public bool ReduceFlashing
     {
-        get => _reduceFlashing;
+        get;
         set
         {
-            if (SetProperty(ref _reduceFlashing, value))
+            if (SetProperty(ref field, value))
             {
                 Restart();
             }
@@ -156,7 +147,7 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     public double Time
     {
         // Never past the end: a slider cuts that off and writes it back, which would read as a drag.
-        get => Math.Min(_time, _length);
+        get => Math.Min(_time, Length);
         set
         {
             // The slider also writes back what it was just given.
@@ -165,7 +156,7 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
                 return;
             }
 
-            _time = Math.Clamp(value, 0, _length);
+            _time = Math.Clamp(value, 0, Length);
             _scrubbed = true;
             IsPlaying = false;
             OnPropertyChanged();
@@ -175,10 +166,10 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     }
 
     /// <summary>How long one play takes, in milliseconds.</summary>
-    public int Length => _length;
+    public int Length { get; private set; } = 500;
 
     /// <summary>The moment shown and the length, in words.</summary>
-    public string TimeText => FormattableString.Invariant($"{Math.Min(_time, _length):0} of {_length} ms");
+    public string TimeText => FormattableString.Invariant($"{Math.Min(_time, Length):0} of {Length} ms");
 
     /// <summary>Whether there is an effect to show.</summary>
     public bool HasEffect => _effect is not null;
@@ -196,12 +187,20 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     public IReadOnlyList<string> UsedBy { get; private set; } = [];
 
     /// <summary>The options the picture is drawn with.</summary>
-    public EffectSceneOptions Options => new(
-        (EffectPlayAs)_playAs,
-        _target == 1,
-        _facing switch { 1 => Direction.Down, 2 => Direction.Left, 3 => Direction.Up, _ => Direction.Right },
-        (EffectBackground)_background,
-        _reduceFlashing);
+    public EffectSceneOptions Options =>
+        new(
+            (EffectPlayAs)PlayAsIndex,
+            TargetIndex == 1,
+            FacingIndex switch
+            {
+                1 => Direction.Down,
+                2 => Direction.Left,
+                3 => Direction.Up,
+                _ => Direction.Right,
+            },
+            (EffectBackground)BackgroundIndex,
+            ReduceFlashing
+        );
 
     /// <summary>Takes up changes to the effect and moves time on.</summary>
     /// <param name="seconds">Time since the last call.</param>
@@ -228,18 +227,28 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
             return;
         }
 
-        _time += Math.Max(0, seconds) * 1000 * (_speed switch { 0 => 0.25, 1 => 0.5, _ => 1 });
+        _time +=
+            Math.Max(0, seconds)
+            * 1000
+            * (
+                SpeedIndex switch
+                {
+                    0 => 0.25,
+                    1 => 0.5,
+                    _ => 1,
+                }
+            );
         // Flashes are kept more than a second apart, so a flashing effect does not repeat sooner.
-        var period = _effect.FlashOpacity > 0 ? Math.Max(_length + GapMs, 1300) : _length + GapMs;
+        var period = _effect.FlashOpacity > 0 ? Math.Max(Length + GapMs, 1300) : Length + GapMs;
         if (_time >= period && Repeat)
         {
             Restart();
             return;
         }
 
-        if (!Repeat && _time >= _length)
+        if (!Repeat && _time >= Length)
         {
-            _time = _length;
+            _time = Length;
             IsPlaying = false;
         }
 
@@ -264,23 +273,18 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
 
         // Dragging the time line back and forth must not flash at will.
         var options = _scrubbed ? Options with { ReduceFlashing = true } : Options;
-        var (list, camera) = EffectScene.Build(
-            _game, _effect, options, _time, _zoom, width, height, gate, Maps(_game));
-        return new MapCanvasFrame(list, camera, _game.Revision, ImmutableArray<CryBits.Core.Math.ChunkCoord>.Empty);
+        var (list, camera) = EffectScene.Build(_game, _effect, options, _time, _zoom, width, height, gate, Maps(_game));
+        return new MapCanvasFrame(list, camera, _game.Revision, []);
     }
 
     /// <inheritdoc />
-    public void SelectTile(int screenX, int screenY)
-    {
-    }
+    public void SelectTile(int screenX, int screenY) { }
 
     /// <inheritdoc />
     public bool ApplyToolAt(int screenX, int screenY, bool beginStroke) => false;
 
     /// <inheritdoc />
-    public void PanByScreen(int deltaX, int deltaY)
-    {
-    }
+    public void PanByScreen(int deltaX, int deltaY) { }
 
     /// <inheritdoc />
     public void ZoomAt(int screenX, int screenY, int direction)
@@ -299,7 +303,12 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
         return _maps;
     }
 
-    private void Choose(ref int field, int value, int last, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
+    private void Choose(
+        ref int field,
+        int value,
+        int last,
+        [System.Runtime.CompilerServices.CallerMemberName] string? name = null
+    )
     {
         // A list being rebuilt reports no choice for a moment.
         if (value >= 0 && SetProperty(ref field, Math.Min(value, last), name))
@@ -311,7 +320,7 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
 
     private void PlayPause()
     {
-        if (!IsPlaying && _time >= _length)
+        if (!IsPlaying && _time >= Length)
         {
             IsPlaying = true;
             Restart();
@@ -323,8 +332,11 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
         {
             // Playing on from where the time line was dragged asks again before it flashes.
             _scrubbed = false;
-            _mayFlash = _effect is { FlashOpacity: > 0 } effect && _time < effect.FlashMs
-                && !_reduceFlashing && _gate.TryFlash();
+            _mayFlash =
+                _effect is { FlashOpacity: > 0 } effect
+                && _time < effect.FlashMs
+                && !ReduceFlashing
+                && _gate.TryFlash();
         }
     }
 
@@ -332,9 +344,9 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     {
         _time = 0;
         _scrubbed = false;
-        _mayFlash = _effect is { FlashOpacity: > 0 } && !_reduceFlashing && _gate.TryFlash();
+        _mayFlash = _effect is { FlashOpacity: > 0 } && !ReduceFlashing && _gate.TryFlash();
         OnPropertyChanged(nameof(Time));
-        _length = _effect is null ? 500 : EffectScene.LengthMs(_effect, (EffectPlayAs)_playAs);
+        Length = _effect is null ? 500 : EffectScene.LengthMs(_effect, (EffectPlayAs)PlayAsIndex);
         OnPropertyChanged(nameof(Length));
         OnPropertyChanged(nameof(TimeText));
         Invalidate();
@@ -371,7 +383,8 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
             <= 50 => FormattableString.Invariant($"Cost: light ({pieces} pieces)"),
             <= 200 => FormattableString.Invariant($"Cost: normal ({pieces} pieces)"),
             _ => FormattableString.Invariant(
-                $"Cost: heavy ({pieces} pieces). Lower \"How many\" if many play at once."),
+                $"Cost: heavy ({pieces} pieces). Lower \"How many\" if many play at once."
+            ),
         };
     }
 
@@ -387,12 +400,12 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
             yield return "The sound plays in the game, not here.";
         }
 
-        if (effect.LightRadius > 0 && _background != (int)EffectBackground.Night)
+        if (effect.LightRadius > 0 && BackgroundIndex != (int)EffectBackground.Night)
         {
             yield return "Choose Night to see the light.";
         }
 
-        if (_playAs != (int)EffectPlayAs.Once && (effect.ShakePixels > 0 || effect.FlashOpacity > 0))
+        if (PlayAsIndex != (int)EffectPlayAs.Once && (effect.ShakePixels > 0 || effect.FlashOpacity > 0))
         {
             yield return "Something that lasts never shakes or flashes the screen.";
         }
@@ -402,11 +415,15 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     {
         var whole = Math.Max(1, EffectScene.LengthMs(effect, EffectPlayAs.Once));
         var parts = new List<EffectPartBar>();
-        void Add(string name, int start, int length) => parts.Add(new EffectPartBar(
-            name,
-            FormattableString.Invariant($"{start}–{start + length} ms"),
-            new Thickness(TrackWidth * start / whole, 0, 0, 0),
-            Math.Max(2, TrackWidth * length / whole)));
+        void Add(string name, int start, int length) =>
+            parts.Add(
+                new EffectPartBar(
+                    name,
+                    FormattableString.Invariant($"{start}–{start + length} ms"),
+                    new Thickness(TrackWidth * start / whole, 0, 0, 0),
+                    Math.Max(2, TrackWidth * length / whole)
+                )
+            );
 
         for (var index = 0; index < effect.Particles.Length; index++)
         {
@@ -445,8 +462,11 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
 
     private static List<string> UsersOf(ContentSnapshot game, VisualEffectDefinition effect)
     {
-        var names = ContentProject.UsesOfDefinition(game, effect.Id)
-            .Select(use => FormattableString.Invariant($"{char.ToUpperInvariant(use.Kind[0])}{use.Kind[1..]}: {NameOf(game, use)}"))
+        var names = ContentProject
+            .UsesOfDefinition(game, effect.Id)
+            .Select(use =>
+                FormattableString.Invariant($"{char.ToUpperInvariant(use.Kind[0])}{use.Kind[1..]}: {NameOf(game, use)}")
+            )
             .ToList();
         if (effect.Moment != VisualEffectMoment.None)
         {

@@ -1,12 +1,12 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
-using System.Collections.Immutable;
 
-namespace CryBits.Persistence.Tests;
+namespace CryBits.Persistence.Tests.Models;
 
 /// <summary>
 /// Deterministic fixtures shared by the persistence tests.
@@ -35,12 +35,10 @@ internal static class TestData
     public static readonly Guid ThirdCharacterId = Guid.Parse("55555555-5555-5555-5555-555555555555");
 
     /// <summary>The class identity.</summary>
-    public static readonly ContentId<ClassDefinition> ClassId =
-        new(Guid.Parse("77777777-7777-7777-7777-777777777777"));
+    public static readonly ContentId<ClassDefinition> ClassId = new(Guid.Parse("77777777-7777-7777-7777-777777777777"));
 
     /// <summary>The item identity.</summary>
-    public static readonly ContentId<ItemDefinition> ItemId =
-        new(Guid.Parse("88888888-8888-8888-8888-888888888888"));
+    public static readonly ContentId<ItemDefinition> ItemId = new(Guid.Parse("88888888-8888-8888-8888-888888888888"));
 
     /// <summary>The zone identity.</summary>
     public static readonly ZoneId Zone = new(Guid.Parse("99999999-9999-9999-9999-999999999999"));
@@ -49,8 +47,7 @@ internal static class TestData
     public static readonly MapId Map = new(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
 
     /// <summary>The content revision identity.</summary>
-    public static readonly ContentRevision Revision =
-        new(Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"));
+    public static readonly ContentRevision Revision = new(Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"));
 
     /// <summary>The content schema hash.</summary>
     public static readonly ContentHash SchemaHash = ContentHash.FromUtf8("schema-v1");
@@ -78,7 +75,8 @@ internal static class TestData
         string? recoveryCodeScheme = null,
         string? passwordResetTokenHash = null,
         string? passwordResetTokenScheme = null,
-        DateTimeOffset? passwordResetTokenExpiresAt = null) =>
+        DateTimeOffset? passwordResetTokenExpiresAt = null
+    ) =>
         new(
             id ?? AccountId,
             usernameNormalized,
@@ -94,7 +92,8 @@ internal static class TestData
             recoveryCodeScheme,
             passwordResetTokenHash,
             passwordResetTokenScheme,
-            passwordResetTokenExpiresAt);
+            passwordResetTokenExpiresAt
+        );
 
     /// <summary>Creates a valid durable character document.</summary>
     /// <param name="level">The character level.</param>
@@ -108,7 +107,8 @@ internal static class TestData
         ImmutableArray<InventorySlotState> inventory = default,
         ImmutableArray<EquipmentSlotState> equipment = default,
         string displayName = "Aria",
-        ImmutableArray<ModuleSaveSection> sections = default) =>
+        ImmutableArray<ModuleSaveSection> sections = default
+    ) =>
         new(
             Zone,
             Map,
@@ -121,7 +121,8 @@ internal static class TestData
             equipment.IsDefault ? [new EquipmentSlotState(EquipmentSlot.Weapon, ItemId)] : equipment,
             900,
             Created,
-            sections);
+            sections
+        );
 
     /// <summary>Creates a valid character row.</summary>
     /// <param name="state">The document, or <see langword="null"/> for the fixture document.</param>
@@ -139,7 +140,8 @@ internal static class TestData
         string nameDisplay = "Aria",
         Guid? id = null,
         Guid? accountId = null,
-        DateTimeOffset? updatedAt = null)
+        DateTimeOffset? updatedAt = null
+    )
     {
         var document = state ?? State(displayName: nameDisplay);
         return new CharacterRecord(
@@ -153,7 +155,8 @@ internal static class TestData
             version,
             Created,
             updatedAt ?? Created,
-            null);
+            null
+        );
     }
 
     /// <summary>Creates a valid content revision.</summary>
@@ -168,7 +171,8 @@ internal static class TestData
         Guid? parentId = null,
         string status = ContentRevisionStatus.Draft,
         string bundleUri = "store://content/revision-1",
-        DateTimeOffset? promotedAt = null) =>
+        DateTimeOffset? promotedAt = null
+    ) =>
         new(
             id ?? Revision.Value,
             parentId,
@@ -178,7 +182,8 @@ internal static class TestData
             bundleUri,
             AccountId,
             Created,
-            promotedAt);
+            promotedAt
+        );
 
     /// <summary>Creates a pending outbox message.</summary>
     /// <param name="id">The message identity.</param>
@@ -188,12 +193,14 @@ internal static class TestData
     public static OutboxMessage Outbox(
         Guid? id = null,
         DateTimeOffset? occurredAt = null,
-        string type = "trade.committed") =>
+        string type = "trade.committed"
+    ) =>
         new(
             id ?? OtherCharacterId,
-            type,
+            type, /*lang=json,strict*/
             "{\"trade\":1}",
             occurredAt ?? Created,
             null,
-            0);
+            0
+        );
 }

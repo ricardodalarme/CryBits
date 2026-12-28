@@ -1,8 +1,8 @@
+using System.Runtime.CompilerServices;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using System.Runtime.CompilerServices;
 
 namespace CryBits.Gameplay.Shared.Bank;
 
@@ -44,7 +44,8 @@ public readonly partial record struct BankShownEvent(
     int Parts,
     BankStackList Items,
     int Count,
-    Tick Tick)
+    Tick Tick
+)
 {
     /// <summary>The most squares one event carries.</summary>
     public const int MaxStacks = 16;

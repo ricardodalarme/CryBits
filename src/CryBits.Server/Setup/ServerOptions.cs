@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Core.Time;
+
 namespace CryBits.Server.Setup;
 
 /// <summary>
@@ -32,7 +34,7 @@ public sealed record ServerOptions
     public const int MaxInterestRadiusChunks = 32;
 
     /// <summary>The simulation frequency.</summary>
-    public int TickRate { get; init; } = CryBits.Core.Time.TickRate.DefaultHertz;
+    public int TickRate { get; init; } = Core.Time.TickRate.DefaultHertz;
 
     /// <summary>The snapshot frequency, in snapshots per second.</summary>
     /// <remarks>
@@ -42,7 +44,7 @@ public sealed record ServerOptions
     /// 1,100-byte packet budget, per-player snapshot bandwidth is about 10.8 KB/s at 10 Hz, 16.0 KB/s at
     /// 15 Hz, 20.2 KB/s at 20 Hz, and 31.3 KB/s at 30 Hz; every entity updates within six seconds.
     /// </remarks>
-    public int SnapshotRate { get; init; } = CryBits.Core.Time.TickRate.DefaultHertz;
+    public int SnapshotRate { get; init; } = Core.Time.TickRate.DefaultHertz;
 
     /// <summary>The maximum number of concurrent sessions.</summary>
     public int MaxSessions { get; init; } = 1000;
@@ -72,6 +74,11 @@ public sealed record ServerOptions
     /// silently dropped from the layout.
     /// </para>
     /// </remarks>
+    [SuppressMessage(
+        "Performance",
+        "CA1819:Properties should not return arrays",
+        Justification = "Configuration binding fills the array from indexed ZoneIds keys."
+    )]
     public string[] ZoneIds { get; init; } = [];
 
     /// <summary>
@@ -156,12 +163,12 @@ public sealed record ServerOptions
     /// <summary>Builds a validated tick rate from <see cref="TickRate"/>.</summary>
     /// <returns>The tick rate.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
-    public Core.Time.TickRate CreateTickRate() => new(TickRate);
+    public TickRate CreateTickRate() => new(TickRate);
 
     /// <summary>Builds a validated snapshot rate from <see cref="SnapshotRate"/>.</summary>
     /// <returns>The snapshot rate as a tick rate.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
-    public Core.Time.TickRate CreateSnapshotRate() => new(SnapshotRate);
+    public TickRate CreateSnapshotRate() => new(SnapshotRate);
 
     /// <summary>Returns the resolved storage connection string.</summary>
     /// <returns>The persistence connection string, falling back to the top-level value.</returns>

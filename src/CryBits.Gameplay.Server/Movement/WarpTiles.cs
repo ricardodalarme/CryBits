@@ -32,7 +32,8 @@ internal static class WarpTiles
         DeterministicRandom random,
         EntityHandle handle,
         in Position from,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         // Warps lie on the ground: walking over one on a bridge does nothing.
         if (from.Floor != Floors.Ground || !content.Maps.TryGet(from.Map, out var source))
@@ -42,8 +43,7 @@ internal static class WarpTiles
 
         foreach (var warp in source.Definition.Warps)
         {
-            if (warp.From != from.Tile
-                || !content.Maps.TryGet(warp.Target.Map, out var target))
+            if (warp.From != from.Tile || !content.Maps.TryGet(warp.Target.Map, out var target))
             {
                 continue;
             }
@@ -58,7 +58,8 @@ internal static class WarpTiles
                     parties: parties,
                     random: random,
                     tick: tick,
-                    day: day);
+                    day: day
+                );
                 if (!ConditionEvaluator.EvaluateAll(in condCtx, warp.Conditions).Passed)
                 {
                     continue;
@@ -75,7 +76,8 @@ internal static class WarpTiles
                         target.Definition.Zone,
                         warp.Target.Map,
                         warp.Target.Position,
-                        TransferState.Requested);
+                        TransferState.Requested
+                    );
                 }
 
                 return true;

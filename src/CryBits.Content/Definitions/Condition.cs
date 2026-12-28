@@ -109,26 +109,28 @@ public abstract record Condition
     public abstract string Describe();
 
     /// <summary>Evaluates a comparison between two signed 64-bit integers.</summary>
-    public static bool Compare(long left, ComparisonOperator op, long right) => op switch
-    {
-        ComparisonOperator.Equal => left == right,
-        ComparisonOperator.NotEqual => left != right,
-        ComparisonOperator.Less => left < right,
-        ComparisonOperator.LessOrEqual => left <= right,
-        ComparisonOperator.Greater => left > right,
-        ComparisonOperator.GreaterOrEqual => left >= right,
-        _ => false,
-    };
+    public static bool Compare(long left, ComparisonOperator op, long right) =>
+        op switch
+        {
+            ComparisonOperator.Equal => left == right,
+            ComparisonOperator.NotEqual => left != right,
+            ComparisonOperator.Less => left < right,
+            ComparisonOperator.LessOrEqual => left <= right,
+            ComparisonOperator.Greater => left > right,
+            ComparisonOperator.GreaterOrEqual => left >= right,
+            _ => false,
+        };
 
     /// <summary>Returns plain English phrasing for a <see cref="ComparisonOperator"/>.</summary>
-    public static string DescribeOperator(ComparisonOperator op) => op switch
-    {
-        ComparisonOperator.Equal => "is",
-        ComparisonOperator.NotEqual => "is not",
-        ComparisonOperator.Less => "is below",
-        ComparisonOperator.LessOrEqual => "is at most",
-        ComparisonOperator.Greater => "is above",
-        ComparisonOperator.GreaterOrEqual => "is at least",
-        _ => "is",
-    };
+    public static string DescribeOperator(ComparisonOperator op) =>
+        op switch
+        {
+            ComparisonOperator.Equal => "is",
+            ComparisonOperator.NotEqual => "is not",
+            ComparisonOperator.Less => "is below",
+            ComparisonOperator.LessOrEqual => "is at most",
+            ComparisonOperator.Greater => "is above",
+            ComparisonOperator.GreaterOrEqual => "is at least",
+            _ => "is",
+        };
 }

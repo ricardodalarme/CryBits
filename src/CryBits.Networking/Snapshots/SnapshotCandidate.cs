@@ -44,4 +44,5 @@ public readonly record struct SnapshotCandidate(
     SnapshotPriority Priority,
     int CostBytes,
     int WaitedSnapshots = 0,
-    int DistanceChunks = 0);
+    int DistanceChunks = 0
+);

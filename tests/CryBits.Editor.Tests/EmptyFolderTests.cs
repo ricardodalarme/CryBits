@@ -1,11 +1,9 @@
-using CryBits.Content.Catalogs;
-using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.VisualTree;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Math;
 using CryBits.Editor.Composition;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Properties;
@@ -14,7 +12,6 @@ using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
 using CryBits.Editor.Views;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -31,133 +28,145 @@ public sealed class EmptyFolderTests : IDisposable
     }
 
     [Fact]
-    public Task A_small_game_is_built_saved_and_reopened() => AvaloniaTestHost.RunAsync(async () =>
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var dialogs = new FakeEditorDialogs();
-        var services = new ServiceCollection();
-        services.AddEditors(new EditorShellOptions
+    public Task A_small_game_is_built_saved_and_reopened() =>
+        AvaloniaTestHost.RunAsync(async () =>
         {
-            ValidationDebounce = TimeSpan.Zero,
-            RecentProjectsFile = Path.Combine(_starter, ".recent"),
-        });
-        services.AddSingleton<IEditorDialogs>(dialogs);
-        using var provider = services.BuildServiceProvider();
-        var shell = provider.GetRequiredService<ShellViewModel>();
-        var window = provider.GetRequiredService<ShellWindow>();
-        window.Show();
-        await shell.NewProjectAsync(_game, ct);
-        var maps = Module<MapEditorViewModel>(shell);
-        var tilesets = Module<TilesetEditorViewModel>(shell);
-        var definitions = Module<DefinitionEditorViewModel>(shell);
+            var ct = TestContext.Current.CancellationToken;
+            var dialogs = new FakeEditorDialogs();
+            var services = new ServiceCollection();
+            services.AddEditors(
+                new EditorShellOptions
+                {
+                    ValidationDebounce = TimeSpan.Zero,
+                    RecentProjectsFile = Path.Combine(_starter, ".recent"),
+                }
+            );
+            services.AddSingleton<IEditorDialogs>(dialogs);
+            using var provider = services.BuildServiceProvider();
+            var shell = provider.GetRequiredService<ShellViewModel>();
+            var window = provider.GetRequiredService<ShellWindow>();
+            window.Show();
+            await shell.NewProjectAsync(_game, ct);
+            var maps = Module<MapEditorViewModel>(shell);
+            var tilesets = Module<TilesetEditorViewModel>(shell);
+            var definitions = Module<DefinitionEditorViewModel>(shell);
 
-        await shell.ImportAssetAsync(Path.Combine(_starter, "assets/textures/tiles-nature.png"), Content.Pipeline.Folders.AssetUse.Tiles);
-        await shell.ImportAssetAsync(Path.Combine(_starter, "assets/sprites/knight.png"), Content.Pipeline.Folders.AssetUse.Character);
-        await shell.ImportAssetAsync(Path.Combine(_starter, "assets/icons/gold.png"), Content.Pipeline.Folders.AssetUse.Icon);
-        Assert.Empty(dialogs.Errors);
+            await shell.ImportAssetAsync(Path.Combine(_starter, "assets/textures/tiles-nature.png"), AssetUse.Tiles);
+            await shell.ImportAssetAsync(Path.Combine(_starter, "assets/sprites/knight.png"), AssetUse.Character);
+            await shell.ImportAssetAsync(Path.Combine(_starter, "assets/icons/gold.png"), AssetUse.Icon);
+            Assert.Empty(dialogs.Errors);
 
-        tilesets.NewName = "Meadow";
-        tilesets.NewImage = tilesets.Images.Single(static image => image.Label == "tiles-nature.png");
-        Assert.True(tilesets.CreateTileset(), tilesets.Status);
+            tilesets.NewName = "Meadow";
+            tilesets.NewImage = tilesets.Images.Single(static image => image.Label == "tiles-nature.png");
+            Assert.True(tilesets.CreateTileset(), tilesets.Status);
 
-        maps.Explorer.NewMapName = "First village";
-        maps.Explorer.NewMapWidth = 20;
-        maps.Explorer.NewMapHeight = 14;
-        Assert.True(maps.Explorer.CreateMap(), maps.Status);
-        Assert.Equal("Meadow", Assert.Single(maps.Brush.Entries).DisplayText);
-        maps.Brush.SourceX = 32;
-        for (var x = 0; x < 20; x++)
-        {
-            for (var y = 0; y < 14; y++)
+            maps.Explorer.NewMapName = "First village";
+            maps.Explorer.NewMapWidth = 20;
+            maps.Explorer.NewMapHeight = 14;
+            Assert.True(maps.Explorer.CreateMap(), maps.Status);
+            Assert.Equal("Meadow", Assert.Single(maps.Brush.Entries).DisplayText);
+            maps.Brush.SourceX = 32;
+            for (var x = 0; x < 20; x++)
             {
-                Assert.True(maps.Tiles.Paint(new TilePosition(x, y), continueStroke: false), maps.Status);
+                for (var y = 0; y < 14; y++)
+                {
+                    Assert.True(maps.Tiles.Paint(new TilePosition(x, y), continueStroke: false), maps.Status);
+                }
             }
-        }
 
-        SetMapProperty(maps, "Darkness", 40);
-        SetMapProperty(maps, "Indoors", true);
-        shell.Undo();
-        Assert.False(maps.Draft.Map!.Definition.Environment.Indoors);
-        shell.Redo();
+            SetMapProperty(maps, "Darkness", 40);
+            SetMapProperty(maps, "Indoors", true);
+            shell.Undo();
+            Assert.False(maps.Draft.Map!.Definition.Environment.Indoors);
+            shell.Redo();
 
-        definitions.SelectedKind = ContentType.Of<ClassDefinition>();
-        definitions.StartNew();
-        var hero = definitions.Form<ClassDefinition>();
-        hero.SetValue("Name", "Hero");
-        hero.SetValue(
-            "Sprite",
-            hero.ChoicesOf("Sprite").Single(static option => option.ToString()!.Contains("knight", StringComparison.Ordinal)));
-        hero.SetValue("StartMap", hero.ChoicesOf("StartMap")[0]);
-        hero.SetValue("StartPosition.X", 5);
-        hero.SetValue("StartPosition.Y", 5);
-        hero.SetValue("BaseVitals.Hp", 100);
-        hero.SetValue("BaseVitals.MaxHp", 100);
-        Assert.Single(definitions.Definitions);
+            definitions.SelectedKind = ContentType.Of<ClassDefinition>();
+            definitions.StartNew();
+            var hero = definitions.Form<ClassDefinition>();
+            hero.SetValue("Name", "Hero");
+            hero.SetValue(
+                "Sprite",
+                hero.ChoicesOf("Sprite")
+                    .Single(static option => option.ToString()!.Contains("knight", StringComparison.Ordinal))
+            );
+            hero.SetValue("StartMap", hero.ChoicesOf("StartMap")[0]);
+            hero.SetValue("StartPosition.X", 5);
+            hero.SetValue("StartPosition.Y", 5);
+            hero.SetValue("BaseVitals.Hp", 100);
+            hero.SetValue("BaseVitals.MaxHp", 100);
+            Assert.Single(definitions.Definitions);
 
-        definitions.SelectedKind = ContentType.Of<ItemDefinition>();
-        var potion = definitions.Form<ItemDefinition>();
-        var modifiers = (CryBits.Editor.Panels.Properties.PropertyGridListValue)potion.GetValue("Modifiers")!;
-        var modifierRows = modifiers.Rows
-            .Select(static row => new CryBits.Editor.Panels.Properties.PropertyGridListRow([.. row.Values]))
-            .Append(new CryBits.Editor.Panels.Properties.PropertyGridListRow([AttributeKind.Strength, 2]))
-            .ToArray();
-        potion.SetValue("Modifiers", new CryBits.Editor.Panels.Properties.PropertyGridListValue(modifierRows));
-        potion.SetValue("Name", "Strong potion");
+            definitions.SelectedKind = ContentType.Of<ItemDefinition>();
+            var potion = definitions.Form<ItemDefinition>();
+            var modifiers = (PropertyGridListValue)potion.GetValue("Modifiers")!;
+            var modifierRows = modifiers
+                .Rows.Select(static row => new PropertyGridListRow([.. row.Values]))
+                .Append(new PropertyGridListRow([AttributeKind.Strength, 2]))
+                .ToArray();
+            potion.SetValue("Modifiers", new PropertyGridListValue(modifierRows));
+            potion.SetValue("Name", "Strong potion");
 
-        definitions.SelectedKind = ContentType.Of<NpcDefinition>();
-        definitions.StartNew();
-        var guard = definitions.Form<NpcDefinition>();
-        guard.SetValue("Name", "Guard");
-        guard.SetValue("Dialogue", "Stay on the path.");
-        guard.SetValue(
-            "Sprite",
-            guard.ChoicesOf("Sprite").Single(static option => option.ToString()!.Contains("knight", StringComparison.Ordinal)));
-        guard.SetValue("Vitals.Hp", 10);
-        guard.SetValue("Vitals.MaxHp", 10);
-        Assert.Single(definitions.Definitions);
+            definitions.SelectedKind = ContentType.Of<NpcDefinition>();
+            definitions.StartNew();
+            var guard = definitions.Form<NpcDefinition>();
+            guard.SetValue("Name", "Guard");
+            guard.SetValue("Dialogue", "Stay on the path.");
+            guard.SetValue(
+                "Sprite",
+                guard
+                    .ChoicesOf("Sprite")
+                    .Single(static option => option.ToString()!.Contains("knight", StringComparison.Ordinal))
+            );
+            guard.SetValue("Vitals.Hp", 10);
+            guard.SetValue("Vitals.MaxHp", 10);
+            Assert.Single(definitions.Definitions);
 
-        definitions.SelectedKind = ContentType.Of<ShopDefinition>();
-        definitions.StartNew();
-        var shop = definitions.Form<ShopDefinition>();
-        shop.SetValue("Name", "Blacksmith");
-        var itemChoice = shop.Field("Items").ListColumns![0].Choices!.First(static choice => !choice.IsNone);
-        shop.SetValue(
-            "Items",
-            new PropertyGridListValue([new PropertyGridListRow([itemChoice, 10, 5])]));
-        Assert.Single(definitions.Definitions);
+            definitions.SelectedKind = ContentType.Of<ShopDefinition>();
+            definitions.StartNew();
+            var shop = definitions.Form<ShopDefinition>();
+            shop.SetValue("Name", "Blacksmith");
+            var itemChoice = shop.Field("Items").ListColumns![0].Choices!.First(static choice => !choice.IsNone);
+            shop.SetValue("Items", new PropertyGridListValue([new PropertyGridListRow([itemChoice, 10, 5])]));
+            Assert.Single(definitions.Definitions);
 
-        maps.ActiveTool = MapToolKind.Npc;
-        Assert.True(maps.Placements.PlaceNpc(new TilePosition(8, 6), maps.Npcs.Selected!.Value), maps.Status);
-        await shell.SaveAsync(ct);
-        Assert.True(shell.StatusMessage == "Saved.", $"{shell.StatusMessage} {string.Join(" | ", shell.Diagnostics.Select(static item => item.Message))}");
+            maps.ActiveTool = MapToolKind.Npc;
+            Assert.True(maps.Placements.PlaceNpc(new TilePosition(8, 6), maps.Npcs.Selected!.Value), maps.Status);
+            await shell.SaveAsync(ct);
+            Assert.True(
+                shell.StatusMessage == "Saved.",
+                $"{shell.StatusMessage} {string.Join(" | ", shell.Diagnostics.Select(static item => item.Message))}"
+            );
 
-        var saved = EditorProjects.Open(_game).Snapshot;
-        var map = Assert.Single(saved.Maps.Items);
-        Assert.Equal(40, map.Definition.Environment.Darkness);
-        Assert.Single(map.Definition.Npcs);
-        Assert.Equal("First village", saved.Localization.Get(map.Definition.Name));
-        Assert.Equal(2, saved.Definitions.Items.Items.Single().Modifiers.Single().Amount);
-        Assert.Equal("Stay on the path.", saved.Localization.Get(saved.Definitions.Npcs.Items.Single().Dialogue!.Value));
-        var savedShop = saved.Definitions.Shops.Items.Single();
-        Assert.Equal("Blacksmith", saved.Localization.Get(savedShop.Name));
-        Assert.Single(savedShop.Items);
+            var saved = EditorProjects.Open(_game).Snapshot;
+            var map = Assert.Single(saved.Maps.Items);
+            Assert.Equal(40, map.Definition.Environment.Darkness);
+            Assert.Single(map.Definition.Npcs);
+            Assert.Equal("First village", saved.Localization.Get(map.Definition.Name));
+            Assert.Equal(2, saved.Definitions.Items.Items.Single().Modifiers.Single().Amount);
+            Assert.Equal(
+                "Stay on the path.",
+                saved.Localization.Get(saved.Definitions.Npcs.Items.Single().Dialogue!.Value)
+            );
+            var savedShop = saved.Definitions.Shops.Items.Single();
+            Assert.Equal("Blacksmith", saved.Localization.Get(savedShop.Name));
+            Assert.Single(savedShop.Items);
 
-        // The gold picture was never used, so it can be taken out again; the sprite cannot.
-        var assets = shell.AssetsModule;
-        await shell.RemoveAssetAsync(assets.Rows.Single(static row => row.Path == "sprites/knight.png").Id);
-        Assert.Contains("referenced", shell.StatusMessage, StringComparison.Ordinal);
-        await shell.RemoveAssetAsync(assets.Rows.Single(static row => row.Path == "icons/gold.png").Id);
-        Assert.False(File.Exists(Path.Combine(_game, "assets/icons/gold.png")));
-        EditorProjects.Open(_game);
+            // The gold picture was never used, so it can be taken out again; the sprite cannot.
+            var assets = shell.AssetsModule;
+            await shell.RemoveAssetAsync(assets.Rows.Single(static row => row.Path == "sprites/knight.png").Id);
+            Assert.Contains("referenced", shell.StatusMessage, StringComparison.Ordinal);
+            await shell.RemoveAssetAsync(assets.Rows.Single(static row => row.Path == "icons/gold.png").Id);
+            Assert.False(File.Exists(Path.Combine(_game, "assets/icons/gold.png")));
+            EditorProjects.Open(_game);
 
-        maps.ActiveTool = MapToolKind.Paint;
-        Screenshot(window, shell, "maps");
-        definitions.SelectedKind = ContentType.Of<ItemDefinition>();
-        Screenshot(window, shell, "definitions");
-        Screenshot(window, shell, "tilesets");
-        Screenshot(window, shell, "assets");
-        window.Close();
-    });
+            maps.ActiveTool = MapToolKind.Paint;
+            Screenshot(window, shell, "maps");
+            definitions.SelectedKind = ContentType.Of<ItemDefinition>();
+            Screenshot(window, shell, "definitions");
+            Screenshot(window, shell, "tilesets");
+            Screenshot(window, shell, "assets");
+            window.Close();
+        });
 
     private static T Module<T>(ShellViewModel shell) => shell.Modules.OfType<T>().Single();
 
@@ -175,7 +184,10 @@ public sealed class EmptyFolderTests : IDisposable
         var frame = window.CaptureRenderedFrame();
         if (Environment.GetEnvironmentVariable("CRYBITS_SCREENSHOTS") is { } folder)
         {
-            frame?.Save(Path.Combine(folder, $"empty-{module}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+            frame?.Save(
+                Path.Combine(folder, $"empty-{module}.png"),
+                new Avalonia.Media.Imaging.PngBitmapEncoderOptions()
+            );
         }
     }
 }

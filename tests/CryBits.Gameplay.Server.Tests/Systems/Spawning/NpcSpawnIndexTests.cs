@@ -1,14 +1,14 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Server.Spawning;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Spawning;
 using CryBits.Gameplay.Server.Tests.Systems.Ai;
-using CryBits.Simulation.Zones;
+using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Zones;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Spawning;
 
@@ -26,7 +26,9 @@ public sealed class NpcSpawnIndexTests
                     new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(2, 2)),
                     new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(4, 4)),
                     new NpcPlacement(AiTestKit.WanderNpc, new TilePosition(6, 6)),
-                ]));
+                ]
+            )
+        );
 
         zone.RunPhase(SystemPhase.GlobalDomain, 0);
 
@@ -47,7 +49,9 @@ public sealed class NpcSpawnIndexTests
         var zone = new SpawnZone(
             AiTestKit.NewContent(
                 placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(2, 2))],
-                blocked: tile => tile == new TilePosition(2, 2)));
+                blocked: tile => tile == new TilePosition(2, 2)
+            )
+        );
 
         zone.RunPhase(SystemPhase.GlobalDomain, 0);
         var first = zone.Spawner.LastDuePlacementCount;
@@ -64,8 +68,8 @@ public sealed class NpcSpawnIndexTests
     public void Destroying_an_npc_frees_its_placement()
     {
         var zone = new SpawnZone(
-            AiTestKit.NewContent(
-                placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))]));
+            AiTestKit.NewContent(placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))])
+        );
 
         zone.RunPhase(SystemPhase.GlobalDomain, 0);
         var first = Assert.Single(zone.Npcs());
@@ -93,14 +97,10 @@ public sealed class NpcSpawnIndexTests
     public void Destroying_a_bound_npc_after_the_spawner_survives_end_tick_clearing_changes()
     {
         var content = AiTestKit.NewContent(
-            placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))]);
+            placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))]
+        );
         var zone = new SpawnZone(content);
-        var state = new ZoneState(
-            AiTestKit.Zone,
-            zone.World,
-            content,
-            zone.Spatial,
-            AiTestKit.WorldSeed);
+        var state = new ZoneState(AiTestKit.Zone, zone.World, content, zone.Spatial, AiTestKit.WorldSeed);
 
         state.BeginTick(new Tick(0), content);
         var firstContext = zone.Context(0);
@@ -139,8 +139,8 @@ public sealed class NpcSpawnIndexTests
     public void Removing_NpcState_after_the_spawner_releases_the_placement()
     {
         var zone = new SpawnZone(
-            AiTestKit.NewContent(
-                placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))]));
+            AiTestKit.NewContent(placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))])
+        );
 
         zone.RunPhase(SystemPhase.GlobalDomain, 0);
         var original = Assert.Single(zone.Npcs());
@@ -164,8 +164,8 @@ public sealed class NpcSpawnIndexTests
     public void Removing_Spawn_after_the_spawner_releases_the_placement()
     {
         var zone = new SpawnZone(
-            AiTestKit.NewContent(
-                placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))]));
+            AiTestKit.NewContent(placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))])
+        );
 
         zone.RunPhase(SystemPhase.GlobalDomain, 0);
         var original = Assert.Single(zone.Npcs());
@@ -190,7 +190,9 @@ public sealed class NpcSpawnIndexTests
     {
         var zone = new SpawnZone(
             AiTestKit.NewContent(
-                placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3), respawnSeconds: 0)]));
+                placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3), respawnSeconds: 0)]
+            )
+        );
 
         zone.RunTick(0);
         var npc = Assert.Single(zone.Npcs());
@@ -220,7 +222,8 @@ public sealed class NpcSpawnIndexTests
     public void An_existing_matching_npc_is_indexed_on_the_first_tick()
     {
         var content = AiTestKit.NewContent(
-            placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))]);
+            placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))]
+        );
         var zone = new SpawnZone(content);
         var existing = AiTestKit.AddNpc(zone.World, zone.Spatial, 1, new TilePosition(3, 3), AiTestKit.AggressiveNpc);
         using (var write = zone.World.Write<Spawn>(existing))
@@ -239,8 +242,8 @@ public sealed class NpcSpawnIndexTests
     public void Content_swap_rebuilds_the_index_without_duplicating_matching_npcs()
     {
         var zone = new SpawnZone(
-            AiTestKit.NewContent(
-                placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(2, 2))]));
+            AiTestKit.NewContent(placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(2, 2))])
+        );
 
         zone.RunPhase(SystemPhase.GlobalDomain, 0);
         var existing = Assert.Single(zone.Npcs());
@@ -252,16 +255,16 @@ public sealed class NpcSpawnIndexTests
                 [
                     new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(2, 2)),
                     new NpcPlacement(AiTestKit.WanderNpc, new TilePosition(4, 4)),
-                ]));
+                ]
+            )
+        );
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         Assert.Equal(1, zone.Spawner.LastDuePlacementCount);
         var npcs = zone.Npcs();
         Assert.Equal(2, npcs.Length);
         Assert.Contains(existing, npcs);
-        Assert.Contains(
-            npcs,
-            handle => zone.World.Read<NpcState>(handle).Definition.Equals(AiTestKit.WanderNpc));
+        Assert.Contains(npcs, handle => zone.World.Read<NpcState>(handle).Definition.Equals(AiTestKit.WanderNpc));
         Assert.Equal(0, zone.World.Read<NpcState>(existing).SpawnIndex);
 
         zone.World.Changes.Clear();
@@ -279,7 +282,8 @@ public sealed class NpcSpawnIndexTests
             placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(2, 2))],
             includeSecondMap: true,
             secondPlacements: [new NpcPlacement(AiTestKit.WanderNpc, new TilePosition(5, 5))],
-            secondMapZone: AiTestKit.Zone);
+            secondMapZone: AiTestKit.Zone
+        );
         var zone = new SpawnZone(content);
 
         zone.RunPhase(SystemPhase.GlobalDomain, 0);
@@ -317,8 +321,8 @@ public sealed class NpcSpawnIndexTests
     public void Duplicate_matching_entities_keep_one_owner_and_never_spawn_another()
     {
         var zone = new SpawnZone(
-            AiTestKit.NewContent(
-                placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))]));
+            AiTestKit.NewContent(placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))])
+        );
         var first = AiTestKit.AddNpc(zone.World, zone.Spatial, 1, new TilePosition(3, 3), AiTestKit.AggressiveNpc);
         var second = AiTestKit.AddNpc(zone.World, zone.Spatial, 2, new TilePosition(3, 3), AiTestKit.AggressiveNpc);
 
@@ -357,7 +361,8 @@ public sealed class NpcSpawnIndexTests
     public void A_replaced_world_rebuilds_the_index()
     {
         var content = AiTestKit.NewContent(
-            placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))]);
+            placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))]
+        );
         var spawner = new NpcSpawnSystem();
 
         var first = new SpawnZone(content);
@@ -411,10 +416,7 @@ public sealed class NpcSpawnIndexTests
     {
         var blocked = new TilePosition(7, 7);
         var placements = ManyPlacementsWithOneBlocked(2000, blocked);
-        var zone = new SpawnZone(
-            AiTestKit.NewContent(
-                placements: [.. placements],
-                blocked: tile => tile == blocked));
+        var zone = new SpawnZone(AiTestKit.NewContent(placements: [.. placements], blocked: tile => tile == blocked));
 
         zone.RunPhase(SystemPhase.GlobalDomain, 0);
         Assert.Equal(2000, zone.Spawner.LastDuePlacementCount);
@@ -436,9 +438,7 @@ public sealed class NpcSpawnIndexTests
         var placements = new NpcPlacement[count];
         for (var index = 0; index < count; index++)
         {
-            placements[index] = new NpcPlacement(
-                AiTestKit.AggressiveNpc,
-                new TilePosition(index % 8, (index / 8) % 8));
+            placements[index] = new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(index % 8, index / 8 % 8));
         }
 
         return placements;

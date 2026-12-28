@@ -1,9 +1,9 @@
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Movement;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Content.Definitions;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Contracts.Movement;
 
 namespace CryBits.Gameplay.Server.Vitals;
 
@@ -29,7 +29,8 @@ namespace CryBits.Gameplay.Server.Vitals;
     Writes = [typeof(CustomVitals), typeof(VitalPools)],
     RunsAfter = ["rpg.movement", "rpg.combat", "rpg.vitals_regen"],
     RunsBefore = ["rpg.hotbar", "rpg.inventory"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class CustomVitalsSystem : ISystem
 {
     /// <summary>How long after its last swing or hit an entity still counts as in combat.</summary>
@@ -66,7 +67,10 @@ public sealed class CustomVitalsSystem : ISystem
             var pools = world.Read<CustomVitals>(handle);
             var moving = world.Has<MovementState>(handle) && world.Read<MovementState>(handle).Moving;
             var inCombat = world.Has<AttackState>(handle) && InCombat(context, world.Read<AttackState>(handle));
-            var situation = inCombat ? VitalSituation.Combat : moving ? VitalSituation.Moving : VitalSituation.Resting;
+            var situation =
+                inCombat ? VitalSituation.Combat
+                : moving ? VitalSituation.Moving
+                : VitalSituation.Resting;
 
             var updated = Update(context, definitions, pools, situation, out var died, out var zeroed);
             if (updated.Equals(pools) && !died)
@@ -88,10 +92,9 @@ public sealed class CustomVitalsSystem : ISystem
             if (zeroed >= 0 && context.Events is { } events)
             {
                 var definition = definitions.All[zeroed];
-                events.Emit(new VitalZeroEvent(
-                    handle,
-                    CryBits.Core.Collections.FixedString32.From(definition.Key),
-                    context.Tick.Tick));
+                events.Emit(
+                    new VitalZeroEvent(handle, Core.Collections.FixedString32.From(definition.Key), context.Tick.Tick)
+                );
             }
         }
     }
@@ -104,11 +107,12 @@ public sealed class CustomVitalsSystem : ISystem
 
     private static CustomVitals Update(
         in SystemContext context,
-        CryBits.Content.Catalogs.DefinitionCatalog<VitalDefinition> definitions,
+        Content.Catalogs.DefinitionCatalog<VitalDefinition> definitions,
         in CustomVitals pools,
         VitalSituation situation,
         out bool died,
-        out int zeroed)
+        out int zeroed
+    )
     {
         died = false;
         zeroed = -1;
@@ -144,9 +148,11 @@ public sealed class CustomVitalsSystem : ISystem
                 }
             }
 
-            if (definition.DecayIntervalTicks > 0
+            if (
+                definition.DecayIntervalTicks > 0
                 && definition.DecayAmount > 0
-                && tick % definition.DecayIntervalTicks == 0)
+                && tick % definition.DecayIntervalTicks == 0
+            )
             {
                 current = Math.Max(0, current - definition.DecayAmount);
             }

@@ -11,20 +11,27 @@ namespace CryBits.Editor.Rendering;
 public sealed class TilePickerControl : Control
 {
     /// <summary>The tileset image file.</summary>
-    public static readonly StyledProperty<string?> ImagePathProperty =
-        AvaloniaProperty.Register<TilePickerControl, string?>(nameof(ImagePath));
+    public static readonly StyledProperty<string?> ImagePathProperty = AvaloniaProperty.Register<
+        TilePickerControl,
+        string?
+    >(nameof(ImagePath));
 
     /// <summary>The left edge of the chosen tile, in image pixels.</summary>
-    public static readonly StyledProperty<int> SourceXProperty =
-        AvaloniaProperty.Register<TilePickerControl, int>(nameof(SourceX), defaultBindingMode: BindingMode.TwoWay);
+    public static readonly StyledProperty<int> SourceXProperty = AvaloniaProperty.Register<TilePickerControl, int>(
+        nameof(SourceX),
+        defaultBindingMode: BindingMode.TwoWay
+    );
 
     /// <summary>The top edge of the chosen tile, in image pixels.</summary>
-    public static readonly StyledProperty<int> SourceYProperty =
-        AvaloniaProperty.Register<TilePickerControl, int>(nameof(SourceY), defaultBindingMode: BindingMode.TwoWay);
+    public static readonly StyledProperty<int> SourceYProperty = AvaloniaProperty.Register<TilePickerControl, int>(
+        nameof(SourceY),
+        defaultBindingMode: BindingMode.TwoWay
+    );
 
-    public static readonly StyledProperty<int> TileSizeProperty =
-        AvaloniaProperty.Register<TilePickerControl, int>(nameof(TileSize), MapViewport.TilePixels);
-
+    public static readonly StyledProperty<int> TileSizeProperty = AvaloniaProperty.Register<TilePickerControl, int>(
+        nameof(TileSize),
+        MapViewport.TilePixels
+    );
 
     private Bitmap? _image;
 

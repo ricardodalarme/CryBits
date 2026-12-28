@@ -11,10 +11,16 @@ public sealed class AuthenticationServiceTests
     public async Task Valid_credentials_authenticate()
     {
         var hasher = new Argon2IdPasswordHasher(Fast);
-        var account = TestData.Account(passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken));
+        var account = TestData.Account(
+            passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken)
+        );
         var service = Service(hasher, account);
 
-        var result = await service.AuthenticateAsync("alice", "secret", cancellationToken: TestContext.Current.CancellationToken);
+        var result = await service.AuthenticateAsync(
+            "alice",
+            "secret",
+            cancellationToken: TestContext.Current.CancellationToken
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Equal(account.Id, result.Value.Account.Id);
@@ -25,9 +31,16 @@ public sealed class AuthenticationServiceTests
     public async Task Wrong_password_is_refused()
     {
         var hasher = new Argon2IdPasswordHasher(Fast);
-        var service = Service(hasher, TestData.Account(passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken)));
+        var service = Service(
+            hasher,
+            TestData.Account(passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken))
+        );
 
-        var result = await service.AuthenticateAsync("alice", "wrong", cancellationToken: TestContext.Current.CancellationToken);
+        var result = await service.AuthenticateAsync(
+            "alice",
+            "wrong",
+            cancellationToken: TestContext.Current.CancellationToken
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal(AuthenticationErrors.InvalidCredentials, result.Error.Code);
@@ -37,9 +50,16 @@ public sealed class AuthenticationServiceTests
     public async Task Unknown_user_uses_the_same_failure_as_a_wrong_password()
     {
         var hasher = new Argon2IdPasswordHasher(Fast);
-        var service = Service(hasher, TestData.Account(passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken)));
+        var service = Service(
+            hasher,
+            TestData.Account(passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken))
+        );
 
-        var result = await service.AuthenticateAsync("nobody", "secret", cancellationToken: TestContext.Current.CancellationToken);
+        var result = await service.AuthenticateAsync(
+            "nobody",
+            "secret",
+            cancellationToken: TestContext.Current.CancellationToken
+        );
 
         Assert.Equal(AuthenticationErrors.InvalidCredentials, result.Error.Code);
     }
@@ -48,10 +68,17 @@ public sealed class AuthenticationServiceTests
     public async Task Disabled_account_is_refused_before_character_selection()
     {
         var hasher = new Argon2IdPasswordHasher(Fast);
-        var account = TestData.Account(passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken), status: 4);
+        var account = TestData.Account(
+            passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken),
+            status: 4
+        );
         var service = Service(hasher, account);
 
-        var result = await service.AuthenticateAsync("alice", "secret", cancellationToken: TestContext.Current.CancellationToken);
+        var result = await service.AuthenticateAsync(
+            "alice",
+            "secret",
+            cancellationToken: TestContext.Current.CancellationToken
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal(AuthenticationErrors.AccountDisabled, result.Error.Code);
@@ -61,10 +88,17 @@ public sealed class AuthenticationServiceTests
     public async Task Disabled_account_with_a_wrong_password_reports_invalid_credentials()
     {
         var hasher = new Argon2IdPasswordHasher(Fast);
-        var account = TestData.Account(passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken), status: 4);
+        var account = TestData.Account(
+            passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken),
+            status: 4
+        );
         var service = Service(hasher, account);
 
-        var result = await service.AuthenticateAsync("alice", "wrong", cancellationToken: TestContext.Current.CancellationToken);
+        var result = await service.AuthenticateAsync(
+            "alice",
+            "wrong",
+            cancellationToken: TestContext.Current.CancellationToken
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal(AuthenticationErrors.InvalidCredentials, result.Error.Code);
@@ -76,7 +110,8 @@ public sealed class AuthenticationServiceTests
         var accounts = new FakeAccountRepository();
         var service = new AuthenticationService(
             new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository()),
-            new Argon2IdPasswordHasher(Fast));
+            new Argon2IdPasswordHasher(Fast)
+        );
 
         var result = await service.AuthenticateAsync("", "", cancellationToken: TestContext.Current.CancellationToken);
 
@@ -89,33 +124,51 @@ public sealed class AuthenticationServiceTests
     {
         var oldHasher = new Argon2IdPasswordHasher(Fast);
         var newHasher = new Argon2IdPasswordHasher(Fast with { MemorySizeKb = 16, Iterations = 2 });
-        var account = TestData.Account(passwordHash: await oldHasher.HashAsync("secret", TestContext.Current.CancellationToken));
+        var account = TestData.Account(
+            passwordHash: await oldHasher.HashAsync("secret", TestContext.Current.CancellationToken)
+        );
         var repository = new FakeAccountRepository();
         repository.Accounts[account.Id] = account;
         var service = new AuthenticationService(
             new FakePersistenceStoreFactory(repository, new FakeCharacterRepository()),
-            newHasher);
+            newHasher
+        );
 
-        var result = await service.AuthenticateAsync("alice", "secret", cancellationToken: TestContext.Current.CancellationToken);
+        var result = await service.AuthenticateAsync(
+            "alice",
+            "secret",
+            cancellationToken: TestContext.Current.CancellationToken
+        );
 
         Assert.True(result.IsSuccess);
         Assert.True(result.Value.Rehashed);
         Assert.Equal(1, repository.UpdateCount);
         var stored = repository.Accounts[account.Id];
-        Assert.True((await newHasher.VerifyAsync(stored.PasswordHash, "secret", TestContext.Current.CancellationToken)).Succeeded);
-        Assert.False((await newHasher.VerifyAsync(stored.PasswordHash, "secret", TestContext.Current.CancellationToken)).NeedsRehash);
+        Assert.True(
+            (
+                await newHasher.VerifyAsync(stored.PasswordHash, "secret", TestContext.Current.CancellationToken)
+            ).Succeeded
+        );
+        Assert.False(
+            (
+                await newHasher.VerifyAsync(stored.PasswordHash, "secret", TestContext.Current.CancellationToken)
+            ).NeedsRehash
+        );
     }
 
     [Fact]
     public async Task Authentication_does_not_touch_the_tick_thread()
     {
         var hasher = new Argon2IdPasswordHasher(Fast);
-        var account = TestData.Account(passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken));
+        var account = TestData.Account(
+            passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken)
+        );
         var repository = new FakeAccountRepository();
         repository.Accounts[account.Id] = account;
         var service = new AuthenticationService(
             new FakePersistenceStoreFactory(repository, new FakeCharacterRepository()),
-            hasher);
+            hasher
+        );
 
         await service.AuthenticateAsync("alice", "secret", cancellationToken: TestContext.Current.CancellationToken);
 
@@ -126,13 +179,27 @@ public sealed class AuthenticationServiceTests
     public async Task Parallel_wrong_passwords_lock_the_name_at_the_limit()
     {
         var hasher = new Argon2IdPasswordHasher(Fast);
-        var service = Service(hasher, TestData.Account(
-            passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken)));
+        var service = Service(
+            hasher,
+            TestData.Account(passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken))
+        );
 
-        await Task.WhenAll(Enumerable.Range(0, AuthenticationService.MaxFailuresPerMinute * 3).Select(_ =>
-            service.AuthenticateAsync("alice", "wrong", cancellationToken: TestContext.Current.CancellationToken)));
+        await Task.WhenAll(
+            Enumerable
+                .Range(0, AuthenticationService.MaxFailuresPerMinute * 3)
+                .Select(_ =>
+                    service.AuthenticateAsync(
+                        "alice",
+                        "wrong",
+                        cancellationToken: TestContext.Current.CancellationToken
+                    )
+                )
+        );
         var locked = await service.AuthenticateAsync(
-            "alice", "secret", cancellationToken: TestContext.Current.CancellationToken);
+            "alice",
+            "secret",
+            cancellationToken: TestContext.Current.CancellationToken
+        );
 
         Assert.True(locked.IsFailure);
     }
@@ -141,30 +208,40 @@ public sealed class AuthenticationServiceTests
     public async Task One_address_is_limited_over_all_names_and_others_are_not()
     {
         var hasher = new Argon2IdPasswordHasher(Fast);
-        var service = Service(hasher, TestData.Account(
-            passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken)));
+        var service = Service(
+            hasher,
+            TestData.Account(passwordHash: await hasher.HashAsync("secret", TestContext.Current.CancellationToken))
+        );
 
         for (var index = 0; index < AuthenticationService.MaxFailuresPerAddressPerMinute; index++)
         {
-            await service.AuthenticateAsync(
-                $"name{index}", "wrong", "10.0.0.1", TestContext.Current.CancellationToken);
+            await service.AuthenticateAsync($"name{index}", "wrong", "10.0.0.1", TestContext.Current.CancellationToken);
         }
 
         var blocked = await service.AuthenticateAsync(
-            "alice", "secret", "10.0.0.1", TestContext.Current.CancellationToken);
+            "alice",
+            "secret",
+            "10.0.0.1",
+            TestContext.Current.CancellationToken
+        );
         var other = await service.AuthenticateAsync(
-            "alice", "secret", "10.0.0.2", TestContext.Current.CancellationToken);
+            "alice",
+            "secret",
+            "10.0.0.2",
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(blocked.IsFailure);
         Assert.True(other.IsSuccess);
     }
 
-    private static AuthenticationService Service(IPasswordHasher hasher, CryBits.Persistence.Models.AccountRecord account)
+    private static AuthenticationService Service(IPasswordHasher hasher, Persistence.Models.AccountRecord account)
     {
         var repository = new FakeAccountRepository();
         repository.Accounts[account.Id] = account;
         return new AuthenticationService(
             new FakePersistenceStoreFactory(repository, new FakeCharacterRepository()),
-            hasher);
+            hasher
+        );
     }
 }

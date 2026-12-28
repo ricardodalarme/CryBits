@@ -19,17 +19,22 @@ public static class EffectModules
         public ServerBuilder AddEffectHandler<TEffect>(
             IEffectHandler<TEffect> handler,
             Type[]? reads = null,
-            Type[]? writes = null)
+            Type[]? writes = null
+        )
             where TEffect : Effect
         {
             ArgumentNullException.ThrowIfNull(handler);
-            server.Registry<EffectRegistrations>().Add(
-                new EffectHandlerRegistration(
-                    typeof(TEffect),
-                    server.Game.CurrentModule?.Name ?? "(program)",
-                    reads is null ? null : [.. reads],
-                    writes is null ? null : [.. writes],
-                    registry => registry.Register(handler, reads, writes)));
+            server
+                .Registry<EffectRegistrations>()
+                .Add(
+                    new EffectHandlerRegistration(
+                        typeof(TEffect),
+                        server.Game.CurrentModule?.Name ?? "(program)",
+                        reads is null ? null : [.. reads],
+                        writes is null ? null : [.. writes],
+                        registry => registry.Register(handler, reads, writes)
+                    )
+                );
             return server;
         }
     }
@@ -61,14 +66,16 @@ internal sealed class EffectRegistrations : IServerRegistry
                 if (!game.Components.Contains(component))
                 {
                     throw new ModuleException(
-                        $"{registration.Module}: the effect handler for {registration.EffectType.Name} uses {component.Name}, which no module registers with AddComponent.");
+                        $"{registration.Module}: the effect handler for {registration.EffectType.Name} uses {component.Name}, which no module registers with AddComponent."
+                    );
                 }
             }
 
             if (handlers.Contains(registration.EffectType))
             {
                 throw new ModuleException(
-                    $"{registration.Module}: the effect type {registration.EffectType.Name} already has a handler.");
+                    $"{registration.Module}: the effect type {registration.EffectType.Name} already has a handler."
+                );
             }
 
             handlers = registration.Register(handlers);
@@ -83,4 +90,5 @@ internal sealed record EffectHandlerRegistration(
     string Module,
     Type[]? Reads,
     Type[]? Writes,
-    Func<EffectHandlerRegistry, EffectHandlerRegistry> Register);
+    Func<EffectHandlerRegistry, EffectHandlerRegistry> Register
+);

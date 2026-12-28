@@ -56,7 +56,11 @@ public sealed record SecureChannelOptions
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxAuthenticationFailures);
         if (KeyAgeLimit <= TimeSpan.Zero)
         {
-            throw new ArgumentOutOfRangeException(nameof(KeyAgeLimit), KeyAgeLimit, "The key age limit must be positive.");
+            throw new ArgumentOutOfRangeException(
+                nameof(KeyAgeLimit),
+                KeyAgeLimit,
+                "The key age limit must be positive."
+            );
         }
 
         if (AuthenticationFailureWindow <= TimeSpan.Zero)
@@ -64,7 +68,8 @@ public sealed record SecureChannelOptions
             throw new ArgumentOutOfRangeException(
                 nameof(AuthenticationFailureWindow),
                 AuthenticationFailureWindow,
-                "The failure window must be positive.");
+                "The failure window must be positive."
+            );
         }
     }
 }

@@ -1,3 +1,4 @@
+using System.Buffers;
 using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
@@ -11,7 +12,6 @@ using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
-using System.Buffers;
 
 namespace CryBits.Server.Tests.Sessions;
 
@@ -60,8 +60,7 @@ internal sealed class TestSessionManager : ISessionManager
 
     public ValueTask StopAcceptingAsync() => ValueTask.CompletedTask;
 
-    public Task StopIngressAsync(TimeSpan timeout, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+    public Task StopIngressAsync(TimeSpan timeout, CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
 
 internal sealed class RecordingCommandDecoder : ICommandMessageDecoder
@@ -107,21 +106,18 @@ internal static class IngressTestKit
 
     public static ZoneState NewZone() => TickTestKit.NewZone(TestData.Zone.Value);
 
-    public static ZoneTickPlan NewPlan(ZoneState zone) =>
-        ZoneTickPlan.Create(zone, Array.Empty<SystemDescriptor>());
+    public static ZoneTickPlan NewPlan(ZoneState zone) => ZoneTickPlan.Create(zone, Array.Empty<SystemDescriptor>());
 
     public static ReadOnlyMemory<byte> FrameBytes(
         uint sequence,
         ushort messageId = MessageIds.ProtocolError,
         MessageChannel channel = MessageChannel.Commands,
-        byte[]? payload = null)
+        byte[]? payload = null
+    )
     {
         var body = payload ?? [1, 2, 3];
         var writer = new ArrayBufferWriter<byte>();
-        FrameCodec.Write(
-            writer,
-            FrameCodec.CreateHeader(messageId, FrameFlags.None, channel, sequence, body),
-            body);
+        FrameCodec.Write(writer, FrameCodec.CreateHeader(messageId, FrameFlags.None, channel, sequence, body), body);
 
         return writer.WrittenMemory;
     }
@@ -144,7 +140,8 @@ internal static class IngressTestKit
         ZoneId zone = default,
         EntityKey? key = null,
         SessionId? sessionId = null,
-        CharacterRecord? record = null)
+        CharacterRecord? record = null
+    )
     {
         var gate = new FakeEntryGate { Baselines = { (zone.IsEmpty ? TestData.Zone : zone).Value } };
         var actor = new SessionActor(
@@ -155,7 +152,8 @@ internal static class IngressTestKit
             commands: queue,
             entryGate: gate,
             timeouts: new SessionTimeoutOptions(),
-            inboxCapacity: 16);
+            inboxCapacity: 16
+        );
 
         record ??= TestData.Character();
         var spawn = TestSpawns.Spawn(record, key ?? PlayerKey);
@@ -168,7 +166,9 @@ internal static class IngressTestKit
         Assert.True(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
         actor.TryEnqueue(new SessionMessage.ContentLoaded());
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
-        actor.TryEnqueue(new SessionMessage.ZoneReadyReceived(new ZoneReady(record.State.Zone.Value, Guid.CreateVersion7())));
+        actor.TryEnqueue(
+            new SessionMessage.ZoneReadyReceived(new ZoneReady(record.State.Zone.Value, Guid.CreateVersion7()))
+        );
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(SessionState.Active, actor.State);

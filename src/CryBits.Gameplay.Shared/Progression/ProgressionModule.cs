@@ -9,9 +9,6 @@ public sealed class ProgressionModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game
-            .AddCommand<AllocateStat>()
-            .AddEvent<ExperienceAwardedEvent>()
-            .AddEvent<LevelUpEvent>();
+        game.AddCommand<AllocateStat>().AddEvent<ExperienceAwardedEvent>().AddEvent<LevelUpEvent>();
     }
 }

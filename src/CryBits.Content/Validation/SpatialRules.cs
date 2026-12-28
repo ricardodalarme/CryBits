@@ -45,7 +45,8 @@ internal static class SpatialRules
             context.Error(
                 ValidationCodes.StartOnCopiedMap,
                 "The class starts on a map that each party or player gets a copy of. Start on a shared map and lead into the copy with a warp.",
-                source);
+                source
+            );
         }
 
         if (!map.Definition.Bounds.Contains(definition.StartPosition))
@@ -53,8 +54,10 @@ internal static class SpatialRules
             context.Error(
                 ValidationCodes.OutOfBounds,
                 FormattableString.Invariant(
-                    $"The class start tile {definition.StartPosition} is outside the bounds of its starting map."),
-                source);
+                    $"The class start tile {definition.StartPosition} is outside the bounds of its starting map."
+                ),
+                source
+            );
             return;
         }
 
@@ -63,8 +66,10 @@ internal static class SpatialRules
             context.Error(
                 ValidationCodes.BlockedTile,
                 FormattableString.Invariant(
-                    $"The class start tile {definition.StartPosition} is blocked on its starting map."),
-                source);
+                    $"The class start tile {definition.StartPosition} is blocked on its starting map."
+                ),
+                source
+            );
         }
     }
 
@@ -85,8 +90,10 @@ internal static class SpatialRules
             context.Error(
                 ValidationCodes.EmptyBounds,
                 FormattableString.Invariant(
-                    $"The map bounds must have a positive width and height, but they are {bounds.Width}x{bounds.Height}."),
-                source);
+                    $"The map bounds must have a positive width and height, but they are {bounds.Width}x{bounds.Height}."
+                ),
+                source
+            );
             return;
         }
 
@@ -97,8 +104,10 @@ internal static class SpatialRules
             context.Error(
                 ValidationCodes.InvalidBounds,
                 FormattableString.Invariant(
-                    $"The map bounds {bounds.X},{bounds.Y} {bounds.Width}x{bounds.Height} extend past the 32-bit chunk grid, so the chunk bounds cannot be checked."),
-                source);
+                    $"The map bounds {bounds.X},{bounds.Y} {bounds.Width}x{bounds.Height} extend past the 32-bit chunk grid, so the chunk bounds cannot be checked."
+                ),
+                source
+            );
         }
 
         ValidateRanges(context, definition, source);
@@ -124,7 +133,9 @@ internal static class SpatialRules
             foreach (var (index, attribute) in chunk.SortedAttributes)
             {
                 var tile = new TilePosition(
-                    origin.X + (index % ChunkCoord.SizeInTiles), origin.Y + (index / ChunkCoord.SizeInTiles));
+                    origin.X + (index % ChunkCoord.SizeInTiles),
+                    origin.Y + (index / ChunkCoord.SizeInTiles)
+                );
                 if (attribute.Stairs)
                 {
                     stairs.Add(tile);
@@ -148,8 +159,11 @@ internal static class SpatialRules
             {
                 context.Warning(
                     ValidationCodes.StairsToNowhere,
-                    FormattableString.Invariant($"The stairs at {tile.X},{tile.Y} touch no bridge tile, so they lead nowhere."),
-                    source);
+                    FormattableString.Invariant(
+                        $"The stairs at {tile.X},{tile.Y} touch no bridge tile, so they lead nowhere."
+                    ),
+                    source
+                );
             }
         }
 
@@ -180,8 +194,11 @@ internal static class SpatialRules
             {
                 context.Warning(
                     ValidationCodes.BridgeWithoutStairs,
-                    FormattableString.Invariant($"No stairs touch the bridge at {start.X},{start.Y}, so nobody can walk onto it."),
-                    source);
+                    FormattableString.Invariant(
+                        $"No stairs touch the bridge at {start.X},{start.Y}, so nobody can walk onto it."
+                    ),
+                    source
+                );
             }
         }
 
@@ -191,13 +208,20 @@ internal static class SpatialRules
 
     private static void ValidateRanges(ValidationContext context, MapDefinition map, string source)
     {
-        Require(map.Environment.Darkness is >= 0 and <= MapEnvironment.MaxDarkness, "The darkness is 0 (daylight) to 100 (black).");
+        Require(
+            map.Environment.Darkness is >= 0 and <= MapEnvironment.MaxDarkness,
+            "The darkness is 0 (daylight) to 100 (black)."
+        );
         Require(map.Environment.WeatherChance is >= 0 and <= 100, "The weather chance is 0 to 100 percent.");
         Require(map.Environment.FogOpacity is >= 0 and <= 100, "The fog thickness is 0 to 100 percent.");
         Require(
             map.Copy.ResetSeconds is null or (>= 0 and <= MapCopyRule.MaxResetSeconds),
-            "The wait before an empty copy closes is 0 to 86400 seconds.");
-        Require(map.Death.ExperiencePercent is null or (>= 0 and <= 100), "The experience a death takes is 0 to 100 percent.");
+            "The wait before an empty copy closes is 0 to 86400 seconds."
+        );
+        Require(
+            map.Death.ExperiencePercent is null or (>= 0 and <= 100),
+            "The experience a death takes is 0 to 100 percent."
+        );
 
         void Require(bool holds, string message)
         {
@@ -213,7 +237,8 @@ internal static class SpatialRules
         MapContent map,
         bool hasChunkRange,
         ChunkCoord minChunk,
-        ChunkCoord maxChunk)
+        ChunkCoord maxChunk
+    )
     {
         var seen = new HashSet<ChunkCoord>();
 
@@ -236,11 +261,12 @@ internal static class SpatialRules
 
     private static void ValidateChunk(
         ValidationContext context,
-        CryBits.Core.Ids.MapId mapId,
+        Core.Ids.MapId mapId,
         ChunkCoord coord,
         bool hasChunkRange,
         ChunkCoord minChunk,
-        ChunkCoord maxChunk)
+        ChunkCoord maxChunk
+    )
     {
         if (!hasChunkRange)
         {
@@ -252,8 +278,10 @@ internal static class SpatialRules
             context.Error(
                 ValidationCodes.InvalidChunk,
                 FormattableString.Invariant(
-                    $"The chunk {coord.X},{coord.Y} is outside the map chunk bounds {minChunk.X},{minChunk.Y} through {maxChunk.X},{maxChunk.Y}."),
-                ValidationSources.Chunk(mapId, coord));
+                    $"The chunk {coord.X},{coord.Y} is outside the map chunk bounds {minChunk.X},{minChunk.Y} through {maxChunk.X},{maxChunk.Y}."
+                ),
+                ValidationSources.Chunk(mapId, coord)
+            );
         }
     }
 
@@ -269,7 +297,8 @@ internal static class SpatialRules
                 context.Error(
                     ValidationCodes.OutOfBounds,
                     FormattableString.Invariant($"The spawn tile {spawn.Position} is outside the map bounds."),
-                    source);
+                    source
+                );
                 continue;
             }
 
@@ -278,7 +307,8 @@ internal static class SpatialRules
                 context.Error(
                     ValidationCodes.BlockedTile,
                     FormattableString.Invariant($"The spawn tile {spawn.Position} is blocked."),
-                    source);
+                    source
+                );
             }
         }
     }
@@ -293,30 +323,40 @@ internal static class SpatialRules
             {
                 context.Error(
                     ValidationCodes.InvalidDefinition,
-                    FormattableString.Invariant($"The night tile {night} of an NPC placement is blocked or off the map."),
-                    source);
+                    FormattableString.Invariant(
+                        $"The night tile {night} of an NPC placement is blocked or off the map."
+                    ),
+                    source
+                );
             }
 
-            if (placement.Radius is < 0 or > NpcPlacement.MaxRadius
+            if (
+                placement.Radius is < 0 or > NpcPlacement.MaxRadius
                 || placement.Count is < 0 or > NpcPlacement.MaxCount
                 || placement.NightCount is < 0 or > NpcPlacement.MaxCount
                 || placement.Slots < 1
                 || placement.Weight is < 1 or > NpcPlacement.MaxWeight
-                || placement.Others.Any(static other => other.Weight is < 1 or > NpcPlacement.MaxWeight))
+                || placement.Others.Any(static other => other.Weight is < 1 or > NpcPlacement.MaxWeight)
+            )
             {
                 context.Error(
                     ValidationCodes.InvalidDefinition,
                     FormattableString.Invariant(
-                        $"The NPC placement at {placement.Position} needs a radius of 0 to {NpcPlacement.MaxRadius}, counts of 0 to {NpcPlacement.MaxCount} with at least one NPC, and weights of 1 to {NpcPlacement.MaxWeight}."),
-                    source);
+                        $"The NPC placement at {placement.Position} needs a radius of 0 to {NpcPlacement.MaxRadius}, counts of 0 to {NpcPlacement.MaxCount} with at least one NPC, and weights of 1 to {NpcPlacement.MaxWeight}."
+                    ),
+                    source
+                );
             }
 
             if (!definition.Bounds.Contains(placement.Position))
             {
                 context.Error(
                     ValidationCodes.OutOfBounds,
-                    FormattableString.Invariant($"The NPC placement tile {placement.Position} is outside the map bounds."),
-                    source);
+                    FormattableString.Invariant(
+                        $"The NPC placement tile {placement.Position} is outside the map bounds."
+                    ),
+                    source
+                );
                 continue;
             }
 
@@ -325,7 +365,8 @@ internal static class SpatialRules
                 context.Error(
                     ValidationCodes.BlockedTile,
                     FormattableString.Invariant($"The NPC placement tile {placement.Position} is blocked."),
-                    source);
+                    source
+                );
             }
         }
     }
@@ -342,7 +383,8 @@ internal static class SpatialRules
                 context.Error(
                     ValidationCodes.OutOfBounds,
                     FormattableString.Invariant($"The warp source tile {warp.From} is outside the map bounds."),
-                    source);
+                    source
+                );
             }
 
             if (!context.TryGetMap(warp.Target.Map, out var target) || target.Definition.Bounds.IsEmpty)
@@ -355,8 +397,10 @@ internal static class SpatialRules
                 context.Error(
                     ValidationCodes.OutOfBounds,
                     FormattableString.Invariant(
-                        $"The warp destination tile {warp.Target.Position} is outside the target map bounds."),
-                    source);
+                        $"The warp destination tile {warp.Target.Position} is outside the target map bounds."
+                    ),
+                    source
+                );
                 continue;
             }
 
@@ -365,17 +409,21 @@ internal static class SpatialRules
                 context.Error(
                     ValidationCodes.BlockedTile,
                     FormattableString.Invariant(
-                        $"The warp destination tile {warp.Target.Position} is blocked on the target map."),
-                    source);
+                        $"The warp destination tile {warp.Target.Position} is blocked on the target map."
+                    ),
+                    source
+                );
             }
         }
     }
 
     private static void ValidateRespawn(ValidationContext context, MapContent map)
     {
-        if (map.Definition.Death.Respawn is not { } respawn
+        if (
+            map.Definition.Death.Respawn is not { } respawn
             || !context.TryGetMap(respawn.Map, out var target)
-            || target.Definition.Bounds.IsEmpty)
+            || target.Definition.Bounds.IsEmpty
+        )
         {
             return;
         }
@@ -386,14 +434,16 @@ internal static class SpatialRules
             context.Error(
                 ValidationCodes.OutOfBounds,
                 FormattableString.Invariant($"The respawn tile {respawn.Position} is outside the target map bounds."),
-                source);
+                source
+            );
         }
         else if (IsBlocked(target, respawn.Position))
         {
             context.Error(
                 ValidationCodes.BlockedTile,
                 FormattableString.Invariant($"The respawn tile {respawn.Position} is blocked on the target map."),
-                source);
+                source
+            );
         }
     }
 
@@ -410,7 +460,8 @@ internal static class SpatialRules
                 context.Error(
                     ValidationCodes.InvalidDefinition,
                     FormattableString.Invariant($"The map area identifier {area.Id} is used more than once."),
-                    source);
+                    source
+                );
             }
 
             if (area.Name is { } name && !names.Add(name))
@@ -418,7 +469,8 @@ internal static class SpatialRules
                 context.Error(
                     ValidationCodes.InvalidDefinition,
                     FormattableString.Invariant($"The map area name '{name}' is used more than once."),
-                    source);
+                    source
+                );
             }
 
             if (area.Kind == MapAreaKind.Event && area.Trigger is null)
@@ -426,7 +478,8 @@ internal static class SpatialRules
                 context.Error(
                     ValidationCodes.InvalidDefinition,
                     FormattableString.Invariant($"The event area {area.Id} needs a trigger name."),
-                    source);
+                    source
+                );
             }
 
             if (area.Kind == MapAreaKind.Warp)
@@ -436,7 +489,8 @@ internal static class SpatialRules
                     context.Error(
                         ValidationCodes.InvalidDefinition,
                         FormattableString.Invariant($"The warp area {area.Id} needs a non-empty target map."),
-                        source);
+                        source
+                    );
                     continue;
                 }
 
@@ -450,8 +504,10 @@ internal static class SpatialRules
                     context.Error(
                         ValidationCodes.OutOfBounds,
                         FormattableString.Invariant(
-                            $"The warp area {area.Id} targets tile {warp.Position}, which is outside the target map bounds."),
-                        source);
+                            $"The warp area {area.Id} targets tile {warp.Position}, which is outside the target map bounds."
+                        ),
+                        source
+                    );
                 }
             }
         }
@@ -473,8 +529,10 @@ internal static class SpatialRules
                     context.Error(
                         ValidationCodes.InvalidAttribute,
                         FormattableString.Invariant(
-                            $"The tile attribute key {pair.Key} is outside the 0 through {TileGeometry.TilesPerChunk - 1} range."),
-                        source);
+                            $"The tile attribute key {pair.Key} is outside the 0 through {TileGeometry.TilesPerChunk - 1} range."
+                        ),
+                        source
+                    );
                     continue;
                 }
 
@@ -488,8 +546,10 @@ internal static class SpatialRules
                     context.Error(
                         ValidationCodes.InvalidAttribute,
                         FormattableString.Invariant(
-                            $"The attribute spawn mirror points at {spawn.Position} but the tile it is authored on is {tile}."),
-                        source);
+                            $"The attribute spawn mirror points at {spawn.Position} but the tile it is authored on is {tile}."
+                        ),
+                        source
+                    );
                 }
             }
         }
@@ -548,7 +608,8 @@ internal static class SpatialRules
         MapContent map,
         Dictionary<TilePosition, List<SpawnPoint>> spawnsByTile,
         HashSet<TilePosition> npcTiles,
-        Dictionary<TilePosition, WarpTarget> warpsByTile)
+        Dictionary<TilePosition, WarpTarget> warpsByTile
+    )
     {
         foreach (var coord in MapIteration.SortedChunkCoordinates(map))
         {
@@ -557,8 +618,7 @@ internal static class SpatialRules
 
             foreach (var pair in chunk.SortedAttributes)
             {
-                if ((uint)pair.Key >= TileGeometry.TilesPerChunk
-                    || !TryGetGlobalTile(coord, pair.Key, out var tile))
+                if ((uint)pair.Key >= TileGeometry.TilesPerChunk || !TryGetGlobalTile(coord, pair.Key, out var tile))
                 {
                     continue;
                 }
@@ -572,8 +632,10 @@ internal static class SpatialRules
                             context.Error(
                                 ValidationCodes.InvalidAttribute,
                                 FormattableString.Invariant(
-                                    $"The spawn mirror at {tile} names no authored NPC placement."),
-                                source);
+                                    $"The spawn mirror at {tile} names no authored NPC placement."
+                                ),
+                                source
+                            );
                         }
                     }
                     else if (!spawnsByTile.TryGetValue(tile, out var authored) || !authored.Contains(spawn))
@@ -581,19 +643,22 @@ internal static class SpatialRules
                         context.Error(
                             ValidationCodes.InvalidAttribute,
                             FormattableString.Invariant(
-                                $"The spawn mirror at {tile} does not match any authored spawn point."),
-                            source);
+                                $"The spawn mirror at {tile} does not match any authored spawn point."
+                            ),
+                            source
+                        );
                     }
                 }
 
-                if (pair.Value.Warp is { } warp
-                    && (!warpsByTile.TryGetValue(tile, out var target) || target != warp))
+                if (pair.Value.Warp is { } warp && (!warpsByTile.TryGetValue(tile, out var target) || target != warp))
                 {
                     context.Error(
                         ValidationCodes.InvalidAttribute,
                         FormattableString.Invariant(
-                            $"The warp mirror at {tile} does not match any authored warp edge."),
-                        source);
+                            $"The warp mirror at {tile} does not match any authored warp edge."
+                        ),
+                        source
+                    );
                 }
             }
         }
@@ -610,14 +675,18 @@ internal static class SpatialRules
                 continue;
             }
 
-            if (!chunk.TryGetAttribute(TileGeometry.LocalIndex(spawn.Position), out var attribute)
-                || attribute.Spawn != spawn)
+            if (
+                !chunk.TryGetAttribute(TileGeometry.LocalIndex(spawn.Position), out var attribute)
+                || attribute.Spawn != spawn
+            )
             {
                 context.Error(
                     ValidationCodes.InvalidAttribute,
                     FormattableString.Invariant(
-                        $"The authored spawn point {spawn.Id} at {spawn.Position} has no matching tile attribute spawn mirror."),
-                    ValidationSources.Spawn(definition.Id, spawn.Id));
+                        $"The authored spawn point {spawn.Id} at {spawn.Position} has no matching tile attribute spawn mirror."
+                    ),
+                    ValidationSources.Spawn(definition.Id, spawn.Id)
+                );
             }
         }
 
@@ -628,16 +697,20 @@ internal static class SpatialRules
                 continue;
             }
 
-            if (!chunk.TryGetAttribute(TileGeometry.LocalIndex(placement.Position), out var attribute)
+            if (
+                !chunk.TryGetAttribute(TileGeometry.LocalIndex(placement.Position), out var attribute)
                 || attribute.Spawn is not { } mirror
                 || mirror.Kind != SpawnKind.Npc
-                || mirror.Position != placement.Position)
+                || mirror.Position != placement.Position
+            )
             {
                 context.Error(
                     ValidationCodes.InvalidAttribute,
                     FormattableString.Invariant(
-                        $"The authored NPC placement at {placement.Position} has no matching tile attribute spawn mirror."),
-                    ValidationSources.NpcPlacement(definition.Id, placement.Position));
+                        $"The authored NPC placement at {placement.Position} has no matching tile attribute spawn mirror."
+                    ),
+                    ValidationSources.NpcPlacement(definition.Id, placement.Position)
+                );
             }
         }
 
@@ -648,14 +721,18 @@ internal static class SpatialRules
                 continue;
             }
 
-            if (!chunk.TryGetAttribute(TileGeometry.LocalIndex(warp.From), out var attribute)
-                || attribute.Warp != warp.Target)
+            if (
+                !chunk.TryGetAttribute(TileGeometry.LocalIndex(warp.From), out var attribute)
+                || attribute.Warp != warp.Target
+            )
             {
                 context.Error(
                     ValidationCodes.InvalidAttribute,
                     FormattableString.Invariant(
-                        $"The authored warp from {warp.From} has no matching tile attribute warp mirror."),
-                    ValidationSources.Warp(definition.Id, warp.From));
+                        $"The authored warp from {warp.From} has no matching tile attribute warp mirror."
+                    ),
+                    ValidationSources.Warp(definition.Id, warp.From)
+                );
             }
         }
     }
@@ -676,15 +753,11 @@ internal static class SpatialRules
             return true;
         }
 
-        return chunk.TryGetAttribute(TileGeometry.LocalIndex(localX, localY), out var attribute)
-            && attribute.Blocked;
+        return chunk.TryGetAttribute(TileGeometry.LocalIndex(localX, localY), out var attribute) && attribute.Blocked;
     }
 
     /// <summary>Computes the inclusive chunk range covered by a tile rectangle.</summary>
-    private static bool TryGetChunkRange(
-        TileRect bounds,
-        out ChunkCoord min,
-        out ChunkCoord max)
+    private static bool TryGetChunkRange(TileRect bounds, out ChunkCoord min, out ChunkCoord max)
     {
         min = default;
         max = default;

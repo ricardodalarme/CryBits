@@ -1,5 +1,5 @@
-using CryBits.Core.Time;
 using System.Globalization;
+using CryBits.Core.Time;
 
 namespace CryBits.Core.Tests.Time;
 

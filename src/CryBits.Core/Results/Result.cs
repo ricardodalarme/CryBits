@@ -16,27 +16,24 @@ namespace CryBits.Core.Results;
 /// </remarks>
 public readonly struct Result : IEquatable<Result>
 {
-    private readonly bool _isSuccess;
     private readonly Error _error;
 
     private Result(bool isSuccess, Error error)
     {
-        _isSuccess = isSuccess;
+        IsSuccess = isSuccess;
         _error = error;
     }
 
     /// <summary>Returns <see langword="true"/> when the operation succeeded.</summary>
-    public bool IsSuccess => _isSuccess;
+    public bool IsSuccess { get; }
 
     /// <summary>Returns <see langword="true"/> when the operation failed.</summary>
-    public bool IsFailure => !_isSuccess;
+    public bool IsFailure => !IsSuccess;
 
     /// <summary>The failure reason.</summary>
     /// <exception cref="InvalidOperationException">The result is a success and carries no error.</exception>
     public Error Error =>
-        _isSuccess
-            ? throw new InvalidOperationException("A successful result carries no error.")
-            : _error;
+        IsSuccess ? throw new InvalidOperationException("A successful result carries no error.") : _error;
 
     /// <summary>Creates a successful result.</summary>
     /// <returns>A result with <see cref="IsSuccess"/> set.</returns>
@@ -49,13 +46,13 @@ public readonly struct Result : IEquatable<Result>
 
     /// <inheritdoc />
     public bool Equals(Result other) =>
-        _isSuccess == other._isSuccess && EqualityComparer<Error>.Default.Equals(_error, other._error);
+        IsSuccess == other.IsSuccess && EqualityComparer<Error>.Default.Equals(_error, other._error);
 
     /// <inheritdoc />
     public override bool Equals(object? obj) => obj is Result other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(_isSuccess, _error);
+    public override int GetHashCode() => HashCode.Combine(IsSuccess, _error);
 
     /// <summary>Compares two results for equality.</summary>
     /// <param name="left">The first result.</param>

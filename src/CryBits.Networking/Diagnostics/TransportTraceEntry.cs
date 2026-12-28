@@ -54,4 +54,5 @@ public readonly record struct TransportTraceEntry(
     int FragmentIndex,
     int FragmentCount,
     int Bytes,
-    TransportTraceEvent Event);
+    TransportTraceEvent Event
+);

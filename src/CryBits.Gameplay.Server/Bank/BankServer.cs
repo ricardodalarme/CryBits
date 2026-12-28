@@ -11,7 +11,11 @@ public sealed class BankServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .SendEvent<BankShownEvent>(static (in BankShownEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity))
-            .SendEvent<BankClosedEvent>(static (in BankClosedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity));
+            .SendEvent(
+                static (in BankShownEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity)
+            )
+            .SendEvent(
+                static (in BankClosedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity)
+            );
     }
 }

@@ -1,4 +1,3 @@
-using CryBits.Contracts.Modules;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
@@ -17,17 +16,21 @@ internal static class TestTick
         World world,
         CommandBuffer commands,
         ContentSnapshot? content = null,
-        long tick = 1)
+        long tick = 1
+    )
     {
         content ??= ContentSnapshot.Empty.WithRevision(new ContentRevision(new Guid(1, 0, 0, new byte[8])));
-        systems.Execute(new SystemContext(
-            world,
-            content,
-            TickContext.Create(new Tick(tick), new TickRate(20), content.Revision, 7),
-            new ZoneSpatialIndex(),
-            new ZoneRandomStreams(7, new ZoneId(new Guid(2, 0, 0, new byte[8]))),
-            commands,
-            new EventBuffer(),
-            null));
+        systems.Execute(
+            new SystemContext(
+                world,
+                content,
+                TickContext.Create(new Tick(tick), new TickRate(20), content.Revision, 7),
+                new ZoneSpatialIndex(),
+                new ZoneRandomStreams(7, new ZoneId(new Guid(2, 0, 0, new byte[8]))),
+                commands,
+                new EventBuffer(),
+                null
+            )
+        );
     }
 }

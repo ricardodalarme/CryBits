@@ -1,5 +1,5 @@
-using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
@@ -27,7 +27,7 @@ namespace CryBits.Gameplay.Server.Party;
 /// Membership changes reach clients through exactly one path: the registry's
 /// <see cref="PartyRegistry.PendingChanges"/> ring, which the world coordinator drains every tick and routes
 /// to the zone that hosts each member. The system deliberately emits no
-/// <see cref="CryBits.Gameplay.Shared.Party.PartyChangedEvent"/> of its own, because a second,
+/// <see cref="PartyChangedEvent"/> of its own, because a second,
 /// partial event source would disagree with the drained facts for every member that is not the command
 /// actor. Only command rejections are emitted here.
 /// </para>
@@ -47,19 +47,13 @@ namespace CryBits.Gameplay.Server.Party;
 [System(
     Name = "rpg.party",
     Phase = SystemPhase.GlobalDomain,
-    Reads = [
-        typeof(PlayerProfile),
-        typeof(Position),
-        typeof(VitalPools),
-        typeof(ZoneTransfer),
-    ],
+    Reads = [typeof(PlayerProfile), typeof(Position), typeof(VitalPools), typeof(ZoneTransfer)],
     Writes = [],
     RunsAfter = ["rpg.ground_items", "rpg.npc_spawn"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class PartySystem : ISystem
 {
-    private readonly PartyRegistry _registry;
-
     /// <summary>Initializes the party system.</summary>
     /// <param name="registry">
     /// The world coordinator's party registry. The composition root must pass the same instance to the
@@ -69,17 +63,17 @@ public sealed class PartySystem : ISystem
     public PartySystem(PartyRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        _registry = registry;
+        Registry = registry;
     }
 
     /// <summary>Gets the registry this system drives.</summary>
-    public PartyRegistry Registry => _registry;
+    public PartyRegistry Registry { get; }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
         var tick = context.Tick.Tick;
-        _registry.Advance(tick);
+        Registry.Advance(tick);
 
         var commands = context.Commands;
         if (commands is null)
@@ -109,19 +103,19 @@ public sealed class PartySystem : ISystem
     /// <summary>Applies one invite request.</summary>
     private void Invite(in SystemContext context, in PlayerCommand<InviteToParty> command, Tick tick)
     {
-        var world = context.World;
-
-        if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
-            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason))
+        if (
+            !TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
+            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason)
+        )
         {
             Reject(context, command.Actor, command.Sequence, reason, tick);
             return;
         }
 
-        _registry.SetOnline(actorKey);
-        _registry.SetOnline(targetKey);
+        Registry.SetOnline(actorKey);
+        Registry.SetOnline(targetKey);
 
-        if (!_registry.TryInvite(tick, actorKey, targetKey, out var failure))
+        if (!Registry.TryInvite(tick, actorKey, targetKey, out var failure))
         {
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
         }
@@ -130,17 +124,19 @@ public sealed class PartySystem : ISystem
     /// <summary>Applies one accept request.</summary>
     private void Accept(in SystemContext context, in PlayerCommand<AcceptParty> command, Tick tick)
     {
-        if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
-            || !TryResolvePlayer(context, command.Command.Leader, out var leaderKey, out reason))
+        if (
+            !TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
+            || !TryResolvePlayer(context, command.Command.Leader, out var leaderKey, out reason)
+        )
         {
             Reject(context, command.Actor, command.Sequence, reason, tick);
             return;
         }
 
-        _registry.SetOnline(actorKey);
-        _registry.SetOnline(leaderKey);
+        Registry.SetOnline(actorKey);
+        Registry.SetOnline(leaderKey);
 
-        if (!_registry.TryAccept(tick, leaderKey, actorKey, out var failure))
+        if (!Registry.TryAccept(tick, leaderKey, actorKey, out var failure))
         {
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
         }
@@ -155,14 +151,14 @@ public sealed class PartySystem : ISystem
             return;
         }
 
-        if (!_registry.TryLeave(tick, actorKey, out var failure))
+        if (!Registry.TryLeave(tick, actorKey, out var failure))
         {
             // A leave from a player with no party is how an invited player declines without a new command
             // shaped for one transition. The registry removes the invitation only when one is outstanding;
             // its own failure is mapped instead of being discarded behind the leave's NotInParty.
             if (failure == PartyFailure.NotInParty)
             {
-                if (_registry.TryDecline(tick, actorKey, out var declineFailure))
+                if (Registry.TryDecline(tick, actorKey, out var declineFailure))
                 {
                     return;
                 }
@@ -180,7 +176,8 @@ public sealed class PartySystem : ISystem
         in SystemContext context,
         EntityHandle handle,
         out EntityKey key,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason
+    )
     {
         key = EntityKey.Empty;
         reason = CommandRejectionReason.UnknownTarget;
@@ -237,6 +234,6 @@ public sealed class PartySystem : ISystem
         EntityHandle actor,
         uint sequence,
         CommandRejectionReason reason,
-        Tick tick) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, tick));
+        Tick tick
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, tick));
 }

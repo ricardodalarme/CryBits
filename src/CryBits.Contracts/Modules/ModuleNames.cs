@@ -14,6 +14,7 @@ public static class ModuleNames
     public static bool IsReserved(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        return name.StartsWith("rpg.", StringComparison.Ordinal) || name.StartsWith("crybits.", StringComparison.Ordinal);
+        return name.StartsWith("rpg.", StringComparison.Ordinal)
+            || name.StartsWith("crybits.", StringComparison.Ordinal);
     }
 }

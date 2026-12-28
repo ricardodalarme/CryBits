@@ -1,11 +1,10 @@
+using System.Reflection;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Ids;
 using CryBits.Server.Sessions;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Modules;
-using System.Reflection;
 
 namespace CryBits.Server.Replication;
 
@@ -22,7 +21,8 @@ public sealed class ModuleCommandDecoder : IContractVisitor
         uint sequence,
         Func<EntityHandle, EntityHandle?>? entities,
         CommandBuffer destination,
-        out bool unresolvedTarget);
+        out bool unresolvedTarget
+    );
 
     private readonly Dictionary<ushort, Decode> _commands = [];
     private readonly Dictionary<ushort, CommandPolicy> _policies = [];
@@ -67,7 +67,8 @@ public sealed class ModuleCommandDecoder : IContractVisitor
         uint sequence,
         Func<EntityHandle, EntityHandle?>? entities,
         CommandBuffer destination,
-        out bool unresolvedTarget)
+        out bool unresolvedTarget
+    )
     {
         ArgumentNullException.ThrowIfNull(destination);
         unresolvedTarget = false;
@@ -84,13 +85,7 @@ public sealed class ModuleCommandDecoder : IContractVisitor
             _policies[number] = new CommandPolicy(number, declared.PerSecond, !declared.WorksWhileDead);
         }
 
-        _commands[number] = (
-            ReadOnlySpan<byte> payload,
-            EntityHandle actor,
-            uint sequence,
-            Func<EntityHandle, EntityHandle?>? entities,
-            CommandBuffer destination,
-            out bool unresolvedTarget) =>
+        _commands[number] = (payload, actor, sequence, entities, destination, out unresolvedTarget) =>
         {
             unresolvedTarget = false;
             var unresolved = false;

@@ -1,10 +1,9 @@
-using CryBits.Content.Catalogs;
+using System.Globalization;
+using System.Text;
 using CryBits.Content.Localization;
 using CryBits.Core.Results;
 using CryBits.Networking.Messages;
 using CryBits.Server.Zones;
-using System.Globalization;
-using System.Text;
 
 namespace CryBits.Server.Admin;
 
@@ -21,7 +20,8 @@ internal sealed record StaffReport(
     string Reason,
     string ReportedBy,
     Guid ReportedByAccountId,
-    DateTimeOffset ReportedAt);
+    DateTimeOffset ReportedAt
+);
 
 /// <summary>The outcome of trying to add a report to the board.</summary>
 internal enum ReportAdmission
@@ -79,7 +79,8 @@ internal sealed class ReportBoard
         string reportedBy,
         Guid reportedByAccountId,
         DateTimeOffset now,
-        out StaffReport report)
+        out StaffReport report
+    )
     {
         lock (_gate)
         {
@@ -131,7 +132,8 @@ internal sealed class ReportBoard
                 AdminText.Clamp(reason, AdminReportsPage.MaxReasonBytes),
                 AdminText.Clamp(reportedBy, AdminReportsPage.MaxReportedByBytes),
                 reportedByAccountId,
-                now);
+                now
+            );
             _reports.Add(report);
             return ReportAdmission.Accepted;
         }
@@ -166,8 +168,7 @@ internal sealed class ReportBoard
         }
     }
 
-    private static string ReporterKey(StaffReport report) =>
-        ReporterKey(report.ReportedByAccountId, report.ReportedBy);
+    private static string ReporterKey(StaffReport report) => ReporterKey(report.ReportedByAccountId, report.ReportedBy);
 
     private static string ReporterKey(Guid accountId, string reportedBy) =>
         accountId != Guid.Empty ? "a:" + accountId.ToString("D") : "r:" + reportedBy;
@@ -193,34 +194,49 @@ internal sealed class ReportCommand : AdminCommandHandler
 
     public override Task<Result<AdminResult>> RunAsync(AdminCommand command, CancellationToken cancellationToken)
     {
-        if (command.Arguments.Count < 2
+        if (
+            command.Arguments.Count < 2
             || string.IsNullOrWhiteSpace(command.Arguments[0])
-            || string.IsNullOrWhiteSpace(command.Arguments[1]))
+            || string.IsNullOrWhiteSpace(command.Arguments[1])
+        )
         {
-            return Task.FromResult(Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError(
-                    Localize("admin.report.usage", "Usage: report <player> <reason>."))));
+            return Task.FromResult(
+                Result<AdminResult>.Fail(
+                    AdminErrors.InvalidArgumentsError(
+                        Localize("admin.report.usage", "Usage: report <player> <reason>.")
+                    )
+                )
+            );
         }
 
         var target = command.Arguments[0].Trim();
         var reason = string.Join(' ', command.Arguments.Skip(1)).Trim();
         if (Encoding.UTF8.GetByteCount(target) > AdminReportsPage.MaxTargetBytes)
         {
-            return Task.FromResult(Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError(
-                    Localize(
-                        "admin.report.target_limit",
-                        $"A report target must be at most {AdminReportsPage.MaxTargetBytes} bytes."))));
+            return Task.FromResult(
+                Result<AdminResult>.Fail(
+                    AdminErrors.InvalidArgumentsError(
+                        Localize(
+                            "admin.report.target_limit",
+                            $"A report target must be at most {AdminReportsPage.MaxTargetBytes} bytes."
+                        )
+                    )
+                )
+            );
         }
 
-        if (reason.Length == 0
-            || Encoding.UTF8.GetByteCount(reason) > AdminReportsPage.MaxReasonBytes)
+        if (reason.Length == 0 || Encoding.UTF8.GetByteCount(reason) > AdminReportsPage.MaxReasonBytes)
         {
-            return Task.FromResult(Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError(
-                    Localize(
-                        "admin.report.reason_limit",
-                        $"A report reason must be 1 to {AdminReportsPage.MaxReasonBytes} bytes."))));
+            return Task.FromResult(
+                Result<AdminResult>.Fail(
+                    AdminErrors.InvalidArgumentsError(
+                        Localize(
+                            "admin.report.reason_limit",
+                            $"A report reason must be 1 to {AdminReportsPage.MaxReasonBytes} bytes."
+                        )
+                    )
+                )
+            );
         }
 
         var now = _timeProvider.GetUtcNow();
@@ -230,17 +246,23 @@ internal sealed class ReportCommand : AdminCommandHandler
             command.RequestedBy,
             command.RequesterAccountId,
             now,
-            out StaffReport report);
+            out var report
+        );
         if (admission != ReportAdmission.Accepted)
         {
-            return Task.FromResult(Result<AdminResult>.Fail(
-                admission == ReportAdmission.Cooldown
-                    ? new Error(
-                        AdminErrors.RateLimited,
-                        Localize("admin.report.cooldown", "You are sending reports too quickly. Wait a moment."))
-                    : new Error(
-                        AdminErrors.RateLimited,
-                        Localize("admin.report.limit", "You have sent too many reports. Try again later."))));
+            return Task.FromResult(
+                Result<AdminResult>.Fail(
+                    admission == ReportAdmission.Cooldown
+                        ? new Error(
+                            AdminErrors.RateLimited,
+                            Localize("admin.report.cooldown", "You are sending reports too quickly. Wait a moment.")
+                        )
+                        : new Error(
+                            AdminErrors.RateLimited,
+                            Localize("admin.report.limit", "You have sent too many reports. Try again later.")
+                        )
+                )
+            );
         }
 
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -249,17 +271,21 @@ internal sealed class ReportCommand : AdminCommandHandler
             ["target"] = report.Target,
             ["reason"] = report.Reason,
         };
-        return Task.FromResult(Result<AdminResult>.Ok(
-            new AdminResult(Localize("admin.report.sent", "Your report was sent to the staff."), values)));
+        return Task.FromResult(
+            Result<AdminResult>.Ok(
+                new AdminResult(Localize("admin.report.sent", "Your report was sent to the staff."), values)
+            )
+        );
 
         string Localize(string key, string fallback)
         {
             var content = _content?.Snapshot;
-            return content is not null
+            return
+                content is not null
                 && content.Localization.TryGet(new LocalizationKey(key), out var localized)
                 && !string.IsNullOrWhiteSpace(localized)
-                    ? localized
-                    : fallback;
+                ? localized
+                : fallback;
         }
     }
 }
@@ -286,27 +312,41 @@ internal sealed class ReportsCommand : AdminCommandHandler
     {
         var page = 1;
         var pageSize = 20;
-        if (command.Arguments.Count > 2
-            || (command.Arguments.Count >= 1
-                && (!int.TryParse(command.Arguments[0], NumberStyles.None, CultureInfo.InvariantCulture, out page) || page < 1))
-            || (command.Arguments.Count == 2
-                && (!int.TryParse(command.Arguments[1], NumberStyles.None, CultureInfo.InvariantCulture, out pageSize)
-                    || pageSize is < 1 or > AdminReportsPage.MaxPageSize)))
+        if (
+            command.Arguments.Count > 2
+            || (
+                command.Arguments.Count >= 1
+                && (
+                    !int.TryParse(command.Arguments[0], NumberStyles.None, CultureInfo.InvariantCulture, out page)
+                    || page < 1
+                )
+            )
+            || (
+                command.Arguments.Count == 2
+                && (
+                    !int.TryParse(command.Arguments[1], NumberStyles.None, CultureInfo.InvariantCulture, out pageSize)
+                    || pageSize is < 1 or > AdminReportsPage.MaxPageSize
+                )
+            )
+        )
         {
-            return Task.FromResult(Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError(
-                    AdminRefusals.Localized(
-                        _content?.Snapshot,
-                        "admin.reports.usage",
-                        $"Usage: reports [page] [page size 1 to {AdminReportsPage.MaxPageSize}]."))));
+            return Task.FromResult(
+                Result<AdminResult>.Fail(
+                    AdminErrors.InvalidArgumentsError(
+                        AdminRefusals.Localized(
+                            _content?.Snapshot,
+                            "admin.reports.usage",
+                            $"Usage: reports [page] [page size 1 to {AdminReportsPage.MaxPageSize}]."
+                        )
+                    )
+                )
+            );
         }
 
-        StaffReport[] all = _board.NewestFirst(_timeProvider.GetUtcNow());
+        var all = _board.NewestFirst(_timeProvider.GetUtcNow());
         var pages = Math.Max(1, (all.Length + pageSize - 1) / pageSize);
         var start = (page - 1) * pageSize;
-        var pageReports = start >= all.Length
-            ? []
-            : all[start..Math.Min(all.Length, start + pageSize)];
+        var pageReports = start >= all.Length ? [] : all[start..Math.Min(all.Length, start + pageSize)];
 
         var listed = new StringBuilder();
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -318,7 +358,7 @@ internal sealed class ReportsCommand : AdminCommandHandler
         };
         for (var index = 0; index < pageReports.Length; index++)
         {
-            StaffReport report = pageReports[index];
+            var report = pageReports[index];
             if (index > 0)
             {
                 listed.Append('\n');
@@ -336,11 +376,13 @@ internal sealed class ReportsCommand : AdminCommandHandler
             values[key + ".target"] = report.Target;
             values[key + ".reason"] = report.Reason;
             values[key + ".reportedBy"] = report.ReportedBy;
-            values[key + ".reportedAt"] = report.ReportedAt.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+            values[key + ".reportedAt"] = report
+                .ReportedAt.ToUnixTimeMilliseconds()
+                .ToString(CultureInfo.InvariantCulture);
         }
 
         values["list"] = listed.ToString();
-        ContentSnapshot? content = _content?.Snapshot;
+        var content = _content?.Snapshot;
         string message;
         if (all.Length == 0)
         {
@@ -348,21 +390,25 @@ internal sealed class ReportsCommand : AdminCommandHandler
         }
         else if (pageReports.Length == 0)
         {
-            message = AdminRefusals.Localized(
+            message = AdminRefusals
+                .Localized(
                     content,
                     "admin.reports.empty_page",
-                    "Page {page} of {pages} has no staff reports; {count} total.")
+                    "Page {page} of {pages} has no staff reports; {count} total."
+                )
                 .Replace("{page}", page.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
                 .Replace("{pages}", pages.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
                 .Replace("{count}", all.Length.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
         }
         else
         {
-            StaffReport first = pageReports[0];
-            message = AdminRefusals.Localized(
+            var first = pageReports[0];
+            message = AdminRefusals
+                .Localized(
                     content,
                     "admin.reports.summary",
-                    "Page {page}/{pages} of {count} staff report(s). #{number} {target}: {reason}")
+                    "Page {page}/{pages} of {count} staff report(s). #{number} {target}: {reason}"
+                )
                 .Replace("{page}", page.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
                 .Replace("{pages}", pages.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
                 .Replace("{count}", all.Length.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
@@ -371,8 +417,7 @@ internal sealed class ReportsCommand : AdminCommandHandler
                 .Replace("{reason}", first.Reason, StringComparison.Ordinal);
         }
 
-        return Task.FromResult(Result<AdminResult>.Ok(
-            new AdminResult(AdminText.Fit(message, 256), values)));
+        return Task.FromResult(Result<AdminResult>.Ok(new AdminResult(AdminText.Fit(message, 256), values)));
     }
 }
 

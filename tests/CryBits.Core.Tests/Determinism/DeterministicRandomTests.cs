@@ -21,9 +21,7 @@ public sealed class DeterministicRandomTests
 
     private static ulong ReadExpected(string expected)
     {
-        expected = expected.StartsWith("0x", StringComparison.Ordinal)
-            ? expected[2..]
-            : expected;
+        expected = expected.StartsWith("0x", StringComparison.Ordinal) ? expected[2..] : expected;
         return ulong.Parse(expected, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
     }
 
@@ -64,19 +62,22 @@ public sealed class DeterministicRandomTests
                 "bf6e1f784956452a",
                 "1a5f849d4933e6e0",
                 "6aa594f1262d2d2c",
-                "bba5ad4a1f842e59"),
+                "bba5ad4a1f842e59"
+            ),
             1 => Expected(
                 "b3f2af6d0fc710c5",
                 "853b559647364cea",
                 "92f89756082a4514",
                 "642e1c7bc266a3a7",
-                "b27a48e29a233673"),
+                "b27a48e29a233673"
+            ),
             _ => Expected(
                 "15780b2e0c2ec716",
                 "6104d9866d113a7e",
                 "ae17533239e499a1",
                 "ecb8ad4703b360a1",
-                "fde6dc7fe2ec5e64"),
+                "fde6dc7fe2ec5e64"
+            ),
         };
 
         var random = DeterministicRandom.Create((ulong)seed);
@@ -151,7 +152,7 @@ public sealed class DeterministicRandomTests
             seen[random.NextInt32(4)] = true;
         }
 
-        Assert.All(seen, value => Assert.True(value));
+        Assert.All(seen, Assert.True);
     }
 
     [Theory]
@@ -339,9 +340,7 @@ public sealed class DeterministicRandomTests
         var random = DeterministicRandom.Create(1);
         random.Restore(new DeterministicRandomState(1, 2, 3, 4));
 
-        Assert.Equal(
-            Expected("2d00", "0", "5a007080", "10e0000000009d80", "10e0b61ce1009d80"),
-            Draw(random, 5));
+        Assert.Equal(Expected("2d00", "0", "5a007080", "10e0000000009d80", "10e0b61ce1009d80"), Draw(random, 5));
     }
 
     [Fact]
@@ -413,7 +412,7 @@ public sealed class DeterministicRandomTests
         const int Bound = 1_431_655_766;
         var actual = DeterministicRandom.Create(20261023);
         var expected = DeterministicRandom.Create(20261023);
-        var threshold = unchecked((0u - (uint)Bound) % (uint)Bound);
+        var threshold = unchecked((0u - Bound) % Bound);
 
         Assert.NotEqual(0u, threshold);
 
@@ -423,10 +422,9 @@ public sealed class DeterministicRandomTests
             do
             {
                 candidate = expected.NextUInt32();
-            }
-            while (candidate < threshold);
+            } while (candidate < threshold);
 
-            Assert.Equal((int)(candidate % (uint)Bound), actual.NextInt32(Bound));
+            Assert.Equal((int)(candidate % Bound), actual.NextInt32(Bound));
             Assert.Equal(expected.Capture(), actual.Capture());
         }
     }
@@ -450,8 +448,7 @@ public sealed class DeterministicRandomTests
             do
             {
                 candidate = expected.NextUInt64();
-            }
-            while (candidate < threshold);
+            } while (candidate < threshold);
 
             var expectedValue = (long)(minBits + (candidate % range));
             var actualValue = actual.NextInt64(MinInclusive, MaxExclusive);

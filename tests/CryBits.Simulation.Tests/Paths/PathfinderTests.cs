@@ -1,9 +1,7 @@
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Paths;
-using CryBits.Simulation.Tests.Motion;
+using CryBits.Core.Math;
+using CryBits.Simulation.Tests.Movement;
 
 namespace CryBits.Simulation.Tests.Paths;
 
@@ -53,7 +51,8 @@ public sealed class PathfinderTests
         Assert.True(result.Success);
         Assert.Equal(
             [Direction.Right, Direction.Right, Direction.Down, Direction.Down, Direction.Down],
-            result.Steps.ToArray());
+            result.Steps.ToArray()
+        );
         AssertLegal(collision, result, start, goal);
     }
 
@@ -105,9 +104,7 @@ public sealed class PathfinderTests
     [Fact]
     public void An_enclosed_goal_is_unreachable()
     {
-        var collision = CreateCollision(
-            new TileRect(0, 0, 5, 5),
-            [new TilePosition(3, 4), new TilePosition(4, 3)]);
+        var collision = CreateCollision(new TileRect(0, 0, 5, 5), [new TilePosition(3, 4), new TilePosition(4, 3)]);
         var start = new TilePosition(0, 0);
         var goal = new TilePosition(4, 4);
 
@@ -122,9 +119,7 @@ public sealed class PathfinderTests
     [Fact]
     public void An_enclosed_start_is_unreachable()
     {
-        var collision = CreateCollision(
-            new TileRect(0, 0, 5, 5),
-            [new TilePosition(1, 0), new TilePosition(0, 1)]);
+        var collision = CreateCollision(new TileRect(0, 0, 5, 5), [new TilePosition(1, 0), new TilePosition(0, 1)]);
         var start = new TilePosition(0, 0);
         var goal = new TilePosition(4, 4);
 
@@ -156,9 +151,7 @@ public sealed class PathfinderTests
             Assert.Equal(first, steps);
         }
 
-        Assert.Equal(
-            [Direction.Right, Direction.Right, Direction.Down, Direction.Down],
-            first);
+        Assert.Equal([Direction.Right, Direction.Right, Direction.Down, Direction.Down], first);
     }
 
     /// <summary>Negative tile coordinates are handled without special cases.</summary>
@@ -201,25 +194,15 @@ public sealed class PathfinderTests
     {
         var blockedStart = new TilePosition(0, 0);
         var blockedGoal = new TilePosition(3, 3);
-        var collision = CreateCollision(
-            new TileRect(0, 0, 4, 4),
-            [blockedStart, blockedGoal]);
+        var collision = CreateCollision(new TileRect(0, 0, 4, 4), [blockedStart, blockedGoal]);
 
-        var startBlocked = Pathfinder.FindPath(
-            collision,
-            TestMapCatalog.MapId,
-            blockedStart,
-            new TilePosition(2, 2));
+        var startBlocked = Pathfinder.FindPath(collision, TestMapCatalog.MapId, blockedStart, new TilePosition(2, 2));
 
         Assert.False(startBlocked.Success);
         Assert.Equal(PathFailureReason.StartBlocked, startBlocked.Reason);
         Assert.Empty(startBlocked.Steps);
 
-        var goalBlocked = Pathfinder.FindPath(
-            collision,
-            TestMapCatalog.MapId,
-            new TilePosition(2, 2),
-            blockedGoal);
+        var goalBlocked = Pathfinder.FindPath(collision, TestMapCatalog.MapId, new TilePosition(2, 2), blockedGoal);
 
         Assert.False(goalBlocked.Success);
         Assert.Equal(PathFailureReason.GoalBlocked, goalBlocked.Reason);
@@ -247,21 +230,22 @@ public sealed class PathfinderTests
     {
         var collision = CreateCollision(new TileRect(0, 0, 4, 4));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => Pathfinder.FindPath(
-            collision,
-            TestMapCatalog.MapId,
-            new TilePosition(0, 0),
-            new TilePosition(1, 1),
-            maxNodes: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Pathfinder.FindPath(
+                collision,
+                TestMapCatalog.MapId,
+                new TilePosition(0, 0),
+                new TilePosition(1, 1),
+                maxNodes: 0
+            )
+        );
     }
 
     /// <summary>Builds a published map with an optional blocked set.</summary>
     /// <param name="bounds">The map bounds.</param>
     /// <param name="obstacles">The blocked tiles.</param>
     /// <returns>A collision view over the map.</returns>
-    private static MapCatalogCollision CreateCollision(
-        TileRect bounds,
-        IEnumerable<TilePosition>? obstacles = null)
+    private static MapCatalogCollision CreateCollision(TileRect bounds, IEnumerable<TilePosition>? obstacles = null)
     {
         var blocked = new HashSet<TilePosition>(obstacles ?? []);
         return new MapCatalogCollision(TestMapCatalog.Create(bounds, blocked.Contains));
@@ -294,7 +278,8 @@ public sealed class PathfinderTests
         MapCatalogCollision collision,
         PathResult result,
         TilePosition start,
-        TilePosition goal)
+        TilePosition goal
+    )
     {
         Assert.True(result.Success);
         Assert.Equal(PathFailureReason.None, result.Reason);

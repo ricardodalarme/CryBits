@@ -33,7 +33,8 @@ internal sealed class AdminTeleporter
         AdminTeleportQueue adminTeleports,
         CharacterLocations locations,
         IZoneTravel rules,
-        ILogger logger)
+        ILogger logger
+    )
     {
         _rules = rules;
         _sessions = sessions;
@@ -44,7 +45,7 @@ internal sealed class AdminTeleporter
         _logger = logger;
     }
 
-    private Dictionary<SessionId, SpawnedCharacter> _spawned => _locations.Spawned;
+    private Dictionary<SessionId, SpawnedCharacter> Spawned => _locations.Spawned;
 
     /// <summary>
     /// Applies queued administrative teleports at the tick boundary.
@@ -69,7 +70,8 @@ internal sealed class AdminTeleporter
             _logger.LogWarning(
                 "Dropped {Count} admin teleport request(s) at tick {Tick} because no live content is published.",
                 pending.Length,
-                tick.Value);
+                tick.Value
+            );
             return;
         }
 
@@ -77,13 +79,15 @@ internal sealed class AdminTeleporter
         {
             SessionId? foundSession = null;
             var spawned = default(SpawnedCharacter);
-            foreach (var pair in _spawned)
+            foreach (var pair in Spawned)
             {
-                if (!_sessions.TryGet(pair.Key, out var actor)
+                if (
+                    !_sessions.TryGet(pair.Key, out var actor)
                     || actor.HasDisconnected
                     || actor.State != SessionState.Active
                     || actor.CharacterId != request.CharacterId
-                    || actor.AccountId != request.AccountId)
+                    || actor.AccountId != request.AccountId
+                )
                 {
                     continue;
                 }
@@ -93,14 +97,17 @@ internal sealed class AdminTeleporter
                 break;
             }
 
-            if (foundSession is not { } session
+            if (
+                foundSession is not { } session
                 || _world.FindZone(spawned.Zone) is not { } source
-                || !source.World.Entities.IsAlive(spawned.Handle))
+                || !source.World.Entities.IsAlive(spawned.Handle)
+            )
             {
                 _logger.LogDebug(
                     "Admin teleport of character {CharacterId} skipped at tick {Tick}: the character is not active in a simulated zone.",
                     request.CharacterId,
-                    tick.Value);
+                    tick.Value
+                );
                 continue;
             }
 
@@ -110,7 +117,8 @@ internal sealed class AdminTeleporter
                     "Admin teleport of character {CharacterId} skipped at tick {Tick}: map {MapId} is not part of the live content.",
                     request.CharacterId,
                     tick.Value,
-                    request.Map.Value);
+                    request.Map.Value
+                );
                 continue;
             }
 
@@ -121,40 +129,44 @@ internal sealed class AdminTeleporter
                     "Admin teleport of character {CharacterId} skipped at tick {Tick}: zone {ZoneId} is not simulated.",
                     request.CharacterId,
                     tick.Value,
-                    targetZone);
+                    targetZone
+                );
                 continue;
             }
 
-            if (targetMap.Definition.Copy.IsShared
-                ? source.CopyOf.IsEmpty && targetZone == source.Id
-                : source.CopyOf == request.Map)
+            if (
+                targetMap.Definition.Copy.IsShared
+                    ? source.CopyOf.IsEmpty && targetZone == source.Id
+                    : source.CopyOf == request.Map
+            )
             {
                 var current = source.World.Read<Position>(spawned.Handle);
-                var destination = new Position(
-                    request.Map,
-                    request.Tile.ToWorldCenter(),
-                    current.Facing);
-                if (!FreeMovementKernel.Fits(
+                var destination = new Position(request.Map, request.Tile.ToWorldCenter(), current.Facing);
+                if (
+                    !FreeMovementKernel.Fits(
                         new MapWalls(new MapCatalogCollision(content.Maps), request.Map),
                         destination.World,
-                        CharacterBody.Box))
+                        CharacterBody.Box
+                    )
+                )
                 {
                     _logger.LogWarning(
                         "Admin teleport of character {CharacterId} skipped at tick {Tick}: destination tile {Tile} on map {MapId} is blocked.",
                         request.CharacterId,
                         tick.Value,
                         request.Tile,
-                        request.Map.Value);
+                        request.Map.Value
+                    );
                     continue;
                 }
 
-                if (!source.World.Has<MovementState>(spawned.Handle)
-                    || !source.World.Has<AttackState>(spawned.Handle))
+                if (!source.World.Has<MovementState>(spawned.Handle) || !source.World.Has<AttackState>(spawned.Handle))
                 {
                     _logger.LogWarning(
                         "Admin teleport of character {CharacterId} skipped at tick {Tick}: the character is missing movement or combat state.",
                         request.CharacterId,
-                        tick.Value);
+                        tick.Value
+                    );
                     continue;
                 }
 
@@ -174,7 +186,14 @@ internal sealed class AdminTeleporter
                 catch (Exception exception) when (exception is not OutOfMemoryException)
                 {
                     RollbackSameZoneTeleport(
-                        source, spawned.Handle, current, spatialRemoved, exception, request.CharacterId, tick.Value);
+                        source,
+                        spawned.Handle,
+                        current,
+                        spatialRemoved,
+                        exception,
+                        request.CharacterId,
+                        tick.Value
+                    );
                     continue;
                 }
 
@@ -187,11 +206,7 @@ internal sealed class AdminTeleporter
             // requirement and moves the entity when TransferWarped runs later in this same tick.
             using (var transfer = source.World.Write<ZoneTransfer>(spawned.Handle))
             {
-                transfer.Value = new ZoneTransfer(
-                    targetZone,
-                    request.Map,
-                    request.Tile,
-                    TransferState.Committed);
+                transfer.Value = new ZoneTransfer(targetZone, request.Map, request.Tile, TransferState.Committed);
             }
 
             _ = session;
@@ -200,13 +215,14 @@ internal sealed class AdminTeleporter
 
     /// <summary>Restores the position of a same-zone admin teleport that failed half way.</summary>
     private void RollbackSameZoneTeleport(
-        CryBits.Simulation.Zones.ZoneState zone,
+        Simulation.Zones.ZoneState zone,
         EntityHandle handle,
         Position originalPosition,
         bool spatialRemoved,
         Exception source,
         Guid characterId,
-        long tick)
+        long tick
+    )
     {
         try
         {
@@ -226,13 +242,15 @@ internal sealed class AdminTeleporter
                 rollback,
                 "Restoring the position of character {CharacterId} after a failed admin teleport at tick {Tick} failed.",
                 characterId,
-                tick);
+                tick
+            );
         }
 
         _logger.LogWarning(
             source,
             "Admin teleport of character {CharacterId} at tick {Tick} failed; the character stays in its source position.",
             characterId,
-            tick);
+            tick
+        );
     }
 }

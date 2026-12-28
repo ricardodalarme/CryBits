@@ -33,20 +33,26 @@ public static class UiFilesSectionReader
 
             for (var index = 0; index < count; index++)
             {
-                string path = reader.ReadString();
-                if (string.IsNullOrEmpty(path) || path.StartsWith('/') || path.Contains('\\')
-                    || path.Split('/').Any(static part => part is "" or "." or ".."))
+                var path = reader.ReadString();
+                if (
+                    string.IsNullOrEmpty(path)
+                    || path.StartsWith('/', StringComparison.Ordinal)
+                    || path.Contains('\\', StringComparison.Ordinal)
+                    || path.Split('/').Any(static part => part is "" or "." or "..")
+                )
                 {
                     throw new SectionDecodeException(
                         $"The interface file path '{path}' is not a clean relative path.",
-                        reader.Offset);
+                        reader.Offset
+                    );
                 }
 
                 if (previous is not null && string.CompareOrdinal(previous, path) >= 0)
                 {
                     throw new SectionDecodeException(
                         "The interface files are duplicated or not in canonical path order.",
-                        reader.Offset);
+                        reader.Offset
+                    );
                 }
 
                 previous = path;

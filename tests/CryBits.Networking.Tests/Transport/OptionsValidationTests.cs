@@ -1,8 +1,7 @@
-using CryBits.Networking.Abstractions;
 using CryBits.Networking.Channels;
 using CryBits.Networking.Loopback;
 
-namespace CryBits.Networking.Tests;
+namespace CryBits.Networking.Tests.Transport;
 
 /// <summary>
 /// Guards the option surface against values the deterministic loopback cannot honor.
@@ -54,10 +53,7 @@ public sealed class OptionsValidationTests
     [Fact]
     public void ReorderProbabilityWithoutADelay_IsRejected()
     {
-        var options = new LoopbackNetworkOptions
-        {
-            ReorderPermille = 1,
-        };
+        var options = new LoopbackNetworkOptions { ReorderPermille = 1 };
 
         Assert.Throws<ArgumentOutOfRangeException>(() => new LoopbackNetwork(options));
     }
@@ -115,10 +111,7 @@ public sealed class OptionsValidationTests
     [Fact]
     public void ZeroChannelCapacity_IsRejected()
     {
-        var options = new LoopbackNetworkOptions
-        {
-            Snapshots = new ChannelQueueOptions(0, BackpressurePolicy.Await),
-        };
+        var options = new LoopbackNetworkOptions { Snapshots = new ChannelQueueOptions(0, BackpressurePolicy.Await) };
 
         Assert.Throws<ArgumentOutOfRangeException>(() => new LoopbackNetwork(options));
     }

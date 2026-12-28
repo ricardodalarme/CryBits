@@ -1,4 +1,3 @@
-using CryBits.Client;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Modules;
@@ -20,7 +19,8 @@ public sealed class ClientGraph : IAsyncDisposable
         ClientCompositionOptions options,
         IClientConnectionFactory connections,
         GameFolder game,
-        ClientModuleHost modules)
+        ClientModuleHost modules
+    )
     {
         _options = options;
         _connections = connections;
@@ -71,7 +71,8 @@ public sealed class ClientGraph : IAsyncDisposable
             composition,
             new UdpClientConnectionFactory(composition.Connection),
             GameFolder.Open(gameFolder, cache, modules.Model),
-            modules);
+            modules
+        );
         graph.Start(cache);
         return graph;
     }
@@ -94,12 +95,13 @@ public sealed class ClientGraph : IAsyncDisposable
 
     private void Start(ContentCache cache)
     {
-        var events = new CryBits.Client.Events.ClientEventStream();
+        var events = new Events.ClientEventStream();
         Runtime = new ClientRuntime(
             new ReplicaSynchronizer(World, ZoneId.Empty, components: new ReplicaComponentReader(Modules.Model)),
             prediction: null,
             events,
-            content: () => Content.Snapshot ?? Game.Snapshot);
+            content: () => Content.Snapshot ?? Game.Snapshot
+        );
         Session = new LiveClientSession(
             _connections,
             Game,
@@ -108,6 +110,7 @@ public sealed class ClientGraph : IAsyncDisposable
             _options,
             cache: cache,
             activeContent: Content,
-            modules: Modules);
+            modules: Modules
+        );
     }
 }

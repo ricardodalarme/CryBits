@@ -1,6 +1,5 @@
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
-using System.Collections.Immutable;
 
 namespace CryBits.Rendering.Tests.DrawLists;
 
@@ -18,7 +17,7 @@ public sealed class DrawListBuilderTests
         builder.Add(Sprite(AssetB, layer: 1, ySort: 90));
         builder.Add(Sprite(AssetA, layer: 1, ySort: 10));
 
-        DrawList list = builder.Build();
+        var list = builder.Build();
 
         Assert.Equal(3, list.Count);
         Assert.Equal(new[] { 1, 1, 2 }, list.Items.Select(command => ((DrawSprite)command).Layer));
@@ -29,12 +28,12 @@ public sealed class DrawListBuilderTests
     public void Build_KeepsInsertionOrderForEqualLayerAndYSort()
     {
         var builder = new DrawListBuilder();
-        DrawSprite first = Sprite(AssetA, layer: 3, ySort: 7);
-        DrawSprite second = Sprite(AssetB, layer: 3, ySort: 7);
+        var first = Sprite(AssetA, layer: 3, ySort: 7);
+        var second = Sprite(AssetB, layer: 3, ySort: 7);
         builder.Add(first);
         builder.Add(second);
 
-        DrawList list = builder.Build();
+        var list = builder.Build();
 
         Assert.Same(first, list.Items[0]);
         Assert.Same(second, list.Items[1]);
@@ -44,13 +43,13 @@ public sealed class DrawListBuilderTests
     public void Build_KeepsStructuralCommandsInInsertionOrder()
     {
         var builder = new DrawListBuilder();
-        var camera = new CryBits.Rendering.Camera.CameraView(0, 0, 1, 32, 320, 200);
+        var camera = new Rendering.Camera.CameraView(0, 0, 1, 32, 320, 200);
         var scissor = new SetScissor(new RectI(4, 5, 6, 7));
         builder.Add(Sprite(AssetA, layer: 1, ySort: 1));
         builder.Add(scissor);
         builder.Add(new SetCamera(camera));
 
-        DrawList list = builder.Build();
+        var list = builder.Build();
 
         Assert.IsType<DrawSprite>(list.Items[0]);
         Assert.IsType<SetScissor>(list.Items[1]);
@@ -68,11 +67,12 @@ public sealed class DrawListBuilderTests
         builder.Add(Sprite(AssetA, layer: 2, ySort: 1));
         builder.Add(Sprite(AssetB, layer: 1, ySort: 1));
 
-        DrawList list = builder.Build();
+        var list = builder.Build();
 
         Assert.Equal(
             new[] { 3, 4, -1, 1, 2 },
-            list.Items.Select(command => command is DrawSprite sprite ? sprite.Layer : -1));
+            list.Items.Select(command => command is DrawSprite sprite ? sprite.Layer : -1)
+        );
         Assert.IsType<SetScissor>(list.Items[2]);
     }
 
@@ -80,7 +80,7 @@ public sealed class DrawListBuilderTests
     public void Build_MidFrameScissorStaysBetweenTheDrawRuns()
     {
         var builder = new DrawListBuilder();
-        var camera = new CryBits.Rendering.Camera.CameraView(0, 0, 1, 32, 320, 200);
+        var camera = new Rendering.Camera.CameraView(0, 0, 1, 32, 320, 200);
         var clip = new SetScissor(new RectI(1, 2, 3, 4));
         builder.Add(new SetCamera(camera));
         builder.Add(Sprite(AssetA, layer: 2, ySort: 2));
@@ -89,7 +89,7 @@ public sealed class DrawListBuilderTests
         builder.Add(new SetScissor(null));
         builder.Add(Sprite(AssetA, layer: 0, ySort: 0));
 
-        DrawList list = builder.Build();
+        var list = builder.Build();
 
         Assert.Collection(
             list.Items,
@@ -98,7 +98,8 @@ public sealed class DrawListBuilderTests
             command => Assert.Same(clip, command),
             command => Assert.Equal(1, Assert.IsType<DrawSprite>(command).Layer),
             command => Assert.Null(Assert.IsType<SetScissor>(command).Rect),
-            command => Assert.Equal(0, Assert.IsType<DrawSprite>(command).Layer));
+            command => Assert.Equal(0, Assert.IsType<DrawSprite>(command).Layer)
+        );
     }
 
     [Fact]
@@ -112,7 +113,7 @@ public sealed class DrawListBuilderTests
         outer.AddRange(inner.Build());
         outer.Add(Sprite(AssetA, layer: 0, ySort: 0));
 
-        DrawList list = outer.Build();
+        var list = outer.Build();
 
         Assert.Equal(3, list.Count);
         Assert.Equal(0, ((DrawSprite)list.Items[0]).Layer);
@@ -132,13 +133,13 @@ public sealed class DrawListBuilderTests
     [Fact]
     public void QuadAndTextAreOrderedByTheirOwnLayer()
     {
-        var camera = new CryBits.Rendering.Camera.CameraView(0, 0, 1, 32, 320, 200);
+        var camera = new Rendering.Camera.CameraView(0, 0, 1, 32, 320, 200);
         var builder = new DrawListBuilder();
         builder.Add(new SetCamera(camera));
         builder.Add(new DrawQuad(new RectF(0, 0, 4, 4), Rgba.White, Layer: 9, YSort: 1));
         builder.Add(new DrawText(AssetA, "x", PointF.Zero, Rgba.White, Layer: 2, YSort: 1, TextAlign.Left));
 
-        DrawList list = builder.Build();
+        var list = builder.Build();
 
         Assert.IsType<SetCamera>(list.Items[0]);
         Assert.IsType<DrawText>(list.Items[1]);
@@ -148,7 +149,7 @@ public sealed class DrawListBuilderTests
     [Fact]
     public void RgbaPacksAndUnpacksInRgbaOrder()
     {
-        Rgba color = Rgba.FromRgba(0x11223344);
+        var color = Rgba.FromRgba(0x11223344);
 
         Assert.Equal(new Rgba(0x11, 0x22, 0x33, 0x44), color);
         Assert.Equal(0x11223344u, color.ToRgba());
@@ -178,8 +179,8 @@ public sealed class DrawListBuilderTests
         builder.Add(Sprite(AssetA, layer: 2, ySort: 2));
         builder.Add(Sprite(AssetB, layer: 1, ySort: 1));
 
-        DrawList list = builder.Build();
-        DrawList other = builder.Build();
+        var list = builder.Build();
+        var other = builder.Build();
 
         Assert.NotSame(list, other);
         Assert.IsType<DrawSprite>(list.Items[0]);

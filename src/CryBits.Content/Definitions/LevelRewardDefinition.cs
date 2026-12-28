@@ -7,8 +7,6 @@ namespace CryBits.Content.Definitions;
 /// </summary>
 public sealed record LevelRewardDefinition
 {
-    private readonly ImmutableArray<Effect> _effects = [];
-
     /// <summary>The level at which the reward is granted. Must be at least 2.</summary>
     public required int Level { get; init; }
 
@@ -18,7 +16,7 @@ public sealed record LevelRewardDefinition
     /// <summary>Effects applied to the character when the level is reached.</summary>
     public ImmutableArray<Effect> Effects
     {
-        get => _effects;
-        init => _effects = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 }

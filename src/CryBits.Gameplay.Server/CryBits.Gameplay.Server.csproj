@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <IsAuthoritative>true</IsAuthoritative>
   </PropertyGroup>
@@ -11,5 +10,4 @@
     <ProjectReference Include="../CryBits.Gameplay.Shared/CryBits.Gameplay.Shared.csproj" />
     <ProjectReference Include="../CryBits.Simulation/CryBits.Simulation.csproj" />
   </ItemGroup>
-
 </Project>

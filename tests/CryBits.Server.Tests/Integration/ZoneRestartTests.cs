@@ -5,7 +5,6 @@ using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Tests.Sessions;
-using CryBits.Server.Ticking;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
 
@@ -46,11 +45,11 @@ public sealed class ZoneRestartTests
         harness.Tick();
         var broken = harness.LiveZone;
         _ = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync();
+        var session = await harness.JoinAsync();
         harness.Tick();
 
         system.Armed = true;
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(1, result.ZonesFaulted);
         Assert.NotSame(broken, harness.LiveZone);
@@ -69,13 +68,13 @@ public sealed class ZoneRestartTests
         using var harness = new RuntimeHarness(systems: [system]);
         harness.Tick();
         _ = harness.SpawnPlayer(10, 10);
-        JoinedSession session = await harness.JoinAsync();
+        var session = await harness.JoinAsync();
         harness.Tick();
 
         var owner = TestData.Character();
         var item = owner.State.Inventory[0].Item;
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Gameplay.Server.GroundItems.ItemDropCustody(
+        var drop = new Gameplay.Server.GroundItems.ItemDropCustody(
             TestData.Zone,
             groundKey,
             IngressTestKit.PlayerKey,
@@ -83,11 +82,12 @@ public sealed class ZoneRestartTests
             item,
             1,
             new Tick(1),
-            InventoryState.Empty.WithSlot(0, new ItemStack(item, 2)));
+            InventoryState.Empty.WithSlot(0, new ItemStack(item, 2))
+        );
         Assert.True(harness.Persistence.Ledger.TryRecordDrop(in drop));
 
         system.Armed = true;
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(1, result.ZonesFaulted);
         Assert.Equal(SessionCloseReason.InternalError, session.Actor.AbortReason);
@@ -103,7 +103,7 @@ public sealed class ZoneRestartTests
         var system = new HalfWriteThenThrowSystem { Armed = true };
         using var harness = new RuntimeHarness(layout: Layout(system));
 
-        for (var fault = 0; fault < CryBits.Simulation.Game.GameWorld.MaxZoneFaults; fault++)
+        for (var fault = 0; fault < GameWorld.MaxZoneFaults; fault++)
         {
             Assert.Equal(1, harness.Tick().ZonesFaulted);
         }
@@ -117,13 +117,12 @@ public sealed class ZoneRestartTests
     {
         var content = ReplicationTestKit.NewContent();
         return new TestServerZoneLayout(
-        [
-            ZoneDefinition.Create(
-                TestData.Zone,
-                7,
-                [SystemDescriptor.FromInstance(system)],
-                _ => ReplicationTestKit.NewZone(content, zoneId: TestData.Zone)),
-        ],
-        (definition, _) => definition);
+            [
+                ZoneDefinition.Create(TestData.Zone, 7, [SystemDescriptor.FromInstance(system)], _ =>
+                    ReplicationTestKit.NewZone(content, zoneId: TestData.Zone)
+                ),
+            ],
+            (definition, _) => definition
+        );
     }
 }

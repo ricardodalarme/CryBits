@@ -47,12 +47,13 @@ public readonly struct InputSample
         float rightStickX = 0f,
         float rightStickY = 0f,
         float leftTrigger = 0f,
-        float rightTrigger = 0f)
+        float rightTrigger = 0f
+    )
     {
         ulong bits0 = 0;
         ulong bits1 = 0;
 
-        foreach (InputControl control in down)
+        foreach (var control in down)
         {
             if (control.IsAxis() || control.IsWheel())
             {
@@ -151,7 +152,7 @@ public readonly struct InputSample
             return IsDown(control);
         }
 
-        float threshold = float.IsFinite(deadzone) ? float.Clamp(deadzone, 0f, 1f) : 0f;
+        var threshold = float.IsFinite(deadzone) ? float.Clamp(deadzone, 0f, 1f) : 0f;
 
         return AxisMagnitude(control) > threshold;
     }
@@ -162,20 +163,21 @@ public readonly struct InputSample
     /// A value in 0..1 for a trigger and in -1..1 for a stick direction, where a direction is positive
     /// only on the side it names. A non-analog control returns zero.
     /// </returns>
-    public float AxisMagnitude(InputControl control) => control switch
-    {
-        InputControl.GamepadLeftStickUp => LeftStickY,
-        InputControl.GamepadLeftStickDown => -LeftStickY,
-        InputControl.GamepadLeftStickLeft => -LeftStickX,
-        InputControl.GamepadLeftStickRight => LeftStickX,
-        InputControl.GamepadRightStickUp => RightStickY,
-        InputControl.GamepadRightStickDown => -RightStickY,
-        InputControl.GamepadRightStickLeft => -RightStickX,
-        InputControl.GamepadRightStickRight => RightStickX,
-        InputControl.GamepadTriggerLeft => LeftTrigger,
-        InputControl.GamepadTriggerRight => RightTrigger,
-        _ => 0f,
-    };
+    public float AxisMagnitude(InputControl control) =>
+        control switch
+        {
+            InputControl.GamepadLeftStickUp => LeftStickY,
+            InputControl.GamepadLeftStickDown => -LeftStickY,
+            InputControl.GamepadLeftStickLeft => -LeftStickX,
+            InputControl.GamepadLeftStickRight => LeftStickX,
+            InputControl.GamepadRightStickUp => RightStickY,
+            InputControl.GamepadRightStickDown => -RightStickY,
+            InputControl.GamepadRightStickLeft => -RightStickX,
+            InputControl.GamepadRightStickRight => RightStickX,
+            InputControl.GamepadTriggerLeft => LeftTrigger,
+            InputControl.GamepadTriggerRight => RightTrigger,
+            _ => 0f,
+        };
 
     private static float Sanitize(float value, float maximum)
     {

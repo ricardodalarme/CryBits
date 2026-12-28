@@ -45,7 +45,8 @@ internal static class InterestChunks
         {
             throw new ArgumentException(
                 $"The destination holds {destination.Length} chunks but {count} are required.",
-                nameof(destination));
+                nameof(destination)
+            );
         }
 
         var minX = checked(center.X - radiusChunks);
@@ -73,7 +74,8 @@ internal static class InterestChunks
         {
             throw new ArgumentException(
                 $"The inner radius {innerRadius} exceeds the outer radius {outerRadius}.",
-                nameof(innerRadius));
+                nameof(innerRadius)
+            );
         }
 
         return checked(Count(outerRadius) - Count(innerRadius));
@@ -85,18 +87,15 @@ internal static class InterestChunks
     /// <param name="outerRadius">The extended radius; its square is the outer bound.</param>
     /// <param name="destination">The buffer that receives the ring, ascending on <c>Y</c> then <c>X</c>.</param>
     /// <returns>The number of chunks written.</returns>
-    internal static int FillRing(
-        ChunkCoord center,
-        int innerRadius,
-        int outerRadius,
-        Span<ChunkCoord> destination)
+    internal static int FillRing(ChunkCoord center, int innerRadius, int outerRadius, Span<ChunkCoord> destination)
     {
         var count = RingCount(innerRadius, outerRadius);
         if (destination.Length < count)
         {
             throw new ArgumentException(
                 $"The destination holds {destination.Length} chunks but {count} are required.",
-                nameof(destination));
+                nameof(destination)
+            );
         }
 
         var outerEdge = checked((outerRadius * 2) + 1);
@@ -111,7 +110,7 @@ internal static class InterestChunks
             {
                 var dx = x - outerRadius;
                 var dy = y - outerRadius;
-                if ((dx >= -inner && dx <= inner) && (dy >= -inner && dy <= inner))
+                if (dx >= -inner && dx <= inner && dy >= -inner && dy <= inner)
                 {
                     continue;
                 }

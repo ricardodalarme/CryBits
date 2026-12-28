@@ -1,7 +1,6 @@
 using CryBits.Cli.Mcp;
 using CryBits.Cli.Services;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Pipeline;
 using CryBits.Content.Reading;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -14,13 +13,13 @@ public sealed class WalkingTests
     [Fact]
     public void Route_from_the_wilds_center_to_the_village_warp_stays_open()
     {
-        ContentSnapshot content = StarterContent();
-        MapId wilds = NamedMap(content, "Old wilds");
-        MapId village = NamedMap(content, "Clearing village");
+        var content = StarterContent();
+        var wilds = NamedMap(content, "Old wilds");
+        var village = NamedMap(content, "Clearing village");
         var from = new TilePosition(19, 16);
         var goal = new TilePosition(0, 14);
 
-        List<TilePosition>? route = Plan(content, wilds, from, goal, occupied: null);
+        var route = Plan(content, wilds, from, goal, occupied: null);
         Assert.NotNull(route);
         Assert.Equal(goal, route[^1]);
 
@@ -31,14 +30,14 @@ public sealed class WalkingTests
     [Fact]
     public void Route_avoids_occupied_tiles_without_treating_them_as_walls()
     {
-        ContentSnapshot content = StarterContent();
-        MapId wilds = NamedMap(content, "Old wilds");
+        var content = StarterContent();
+        var wilds = NamedMap(content, "Old wilds");
         var from = new TilePosition(19, 16);
         var goal = new TilePosition(0, 14);
         var blocker = new TilePosition(19, 15);
         var occupied = new HashSet<TilePosition> { blocker };
 
-        List<TilePosition>? route = Plan(content, wilds, from, goal, occupied);
+        var route = Plan(content, wilds, from, goal, occupied);
         Assert.NotNull(route);
         Assert.Equal(goal, route[^1]);
         Assert.DoesNotContain(blocker, route);
@@ -51,8 +50,8 @@ public sealed class WalkingTests
     [Fact]
     public void Route_reports_no_path_when_the_static_map_blocks_the_goal()
     {
-        ContentSnapshot content = StarterContent();
-        MapId village = NamedMap(content, "Clearing village");
+        var content = StarterContent();
+        var village = NamedMap(content, "Clearing village");
         var from = new TilePosition(19, 16);
         var blockedCorner = new TilePosition(0, 14);
 
@@ -63,13 +62,13 @@ public sealed class WalkingTests
     [Fact]
     public void Route_keeps_away_from_a_warp_it_is_not_going_to()
     {
-        ContentSnapshot content = StarterContent();
-        MapId village = NamedMap(content, "Clearing village");
+        var content = StarterContent();
+        var village = NamedMap(content, "Clearing village");
 
         // From below the door of the house to the road into the wilds, which ends on a warp of its own.
         var goal = new TilePosition(39, 14);
-        List<TilePosition>? route = Plan(content, village, new(10, 23), goal, occupied: null);
-        List<TilePosition>? into = Plan(content, village, new(10, 23), new(10, 21), occupied: null);
+        var route = Plan(content, village, new(10, 23), goal, occupied: null);
+        var into = Plan(content, village, new(10, 23), new(10, 21), occupied: null);
 
         Assert.NotNull(route);
         Assert.Equal(goal, route[^1]);
@@ -82,10 +81,11 @@ public sealed class WalkingTests
         MapId map,
         TilePosition from,
         TilePosition goal,
-        IReadOnlySet<TilePosition>? occupied)
+        IReadOnlySet<TilePosition>? occupied
+    )
     {
         var route = new List<TilePosition>();
-        TilePosition tile = from;
+        var tile = from;
         for (var step = 0; step < 500; step++)
         {
             if (tile == goal)
@@ -93,7 +93,7 @@ public sealed class WalkingTests
                 return route;
             }
 
-            TilePosition? next = Walking.NextStep(content, map, tile, goal, occupied);
+            var next = Walking.NextStep(content, map, tile, goal, occupied);
             if (next is null)
             {
                 return null;
@@ -121,21 +121,26 @@ public sealed class WalkingTests
 
     private static ContentSnapshot StarterContent()
     {
-        string sample = SampleRoot();
-        string output = Directory.CreateTempSubdirectory("crybits-walking-").FullName;
+        var sample = SampleRoot();
+        var output = Directory.CreateTempSubdirectory("crybits-walking-").FullName;
         try
         {
             var outcome = new ContentBuildService().Build(
                 sample,
                 ContentBuildService.DefaultAssetRoot(sample),
                 output,
-                default);
-            Assert.True(outcome.Success, string.Join('\n', outcome.Diagnostics.Select(static diagnostic => diagnostic.Message)));
+                default
+            );
+            Assert.True(
+                outcome.Success,
+                string.Join('\n', outcome.Diagnostics.Select(static diagnostic => diagnostic.Message))
+            );
             var read = ContentBundleSnapshotReader.Read(
                 File.ReadAllBytes(Path.Combine(output, ContentBuildService.GameBundleFileName)),
-                ContentSchemaIdentity.Compute(ContentSchemaVersion.Current));
+                ContentSchemaIdentity.Compute(ContentSchemaVersion.Current)
+            );
             Assert.NotNull(read.Snapshot);
-            return read.Snapshot!;
+            return read.Snapshot;
         }
         finally
         {

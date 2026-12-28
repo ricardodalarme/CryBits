@@ -21,7 +21,8 @@ public sealed class DeathRuleTests
                 map.IndexOf('{') + 1,
                 $$"""
                 "death": { "experiencePercent": 7, "respawn": { "map": "{{back:D}}", "position": { "x": 1, "y": 2 }, "facing": "left" } },
-                """);
+                """
+            );
         });
 
         var (bytes, _) = workspace.CompileToBytes();

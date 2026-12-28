@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Assets;
 
@@ -34,11 +34,10 @@ internal sealed record AssetRequest(
     ImmutableArray<int> FontSizes,
     ImmutableArray<int> FontCodepoints,
     AudioRequest? Audio,
-    SpriteSheetDefinition? Sheet = null);
+    SpriteSheetDefinition? Sheet = null
+);
 
 /// <summary>The loop points an author may set on a sound. Everything else is read from the file.</summary>
 /// <param name="LoopStart">The loop start frame.</param>
 /// <param name="LoopEnd">The loop end frame, exclusive.</param>
-internal sealed record AudioRequest(
-    long? LoopStart,
-    long? LoopEnd);
+internal sealed record AudioRequest(long? LoopStart, long? LoopEnd);

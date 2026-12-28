@@ -17,10 +17,12 @@ public sealed class ClassGrowthValidationTests
 
     [Fact]
     public void Two_rewards_for_one_level_are_reported() =>
-        AssertGrowthError(ValidationTestData.CreateClass() with
-        {
-            LevelRewards = [new LevelRewardDefinition { Level = 2 }, new LevelRewardDefinition { Level = 2 }],
-        });
+        AssertGrowthError(
+            ValidationTestData.CreateClass() with
+            {
+                LevelRewards = [new LevelRewardDefinition { Level = 2 }, new LevelRewardDefinition { Level = 2 }],
+            }
+        );
 
     [Fact]
     public void A_game_where_every_class_is_locked_is_reported() =>
@@ -30,7 +32,11 @@ public sealed class ClassGrowthValidationTests
     public void A_table_replaces_the_formula_and_goes_on_by_its_last_step()
     {
         var rules = GameRules.Default.Progression;
-        var withTable = ValidationTestData.CreateClass() with { ExperienceTable = [10, 25], ExperienceFormula = "level" };
+        var withTable = ValidationTestData.CreateClass() with
+        {
+            ExperienceTable = [10, 25],
+            ExperienceFormula = "level",
+        };
 
         Assert.Equal(0, ExperienceCurve.ExperienceForLevel(rules, withTable, 1));
         Assert.Equal(25, ExperienceCurve.ExperienceForLevel(rules, withTable, 3));
@@ -52,5 +58,6 @@ public sealed class ClassGrowthValidationTests
     private static void AssertGrowthError(ClassDefinition definition) =>
         ValidationAssertions.AssertContains(
             ContentValidator.Validate(ValidationTestData.CreateSnapshot(classes: [definition])),
-            ValidationCodes.InvalidClassGrowth);
+            ValidationCodes.InvalidClassGrowth
+        );
 }

@@ -1,5 +1,5 @@
-using CryBits.Content.Maps;
 using System.Collections.Immutable;
+using CryBits.Content.Maps;
 
 namespace CryBits.Content.Tests.Maps;
 
@@ -138,9 +138,13 @@ public sealed class TileLayerTests
     /// <returns>A complete layer with 1024 tiles.</returns>
     private static TileLayer CreateFullLayer() =>
         new(
-            ImmutableArray.CreateRange(Enumerable.Range(0, TileLayer.Length).Select(i => (ushort)i)),
-            ImmutableArray.CreateRange(Enumerable.Range(0, TileLayer.Length).Select(i => (ushort)i)),
-            ImmutableArray.CreateRange(Enumerable.Range(0, TileLayer.Length).Select(i => (ushort)(i / 256))),
-            ImmutableArray.CreateRange(
-                Enumerable.Range(0, TileLayer.Length).Select(i => i == TileLayer.Length - 1 ? TileFlags.Animated : TileFlags.None)));
+            [.. Enumerable.Range(0, TileLayer.Length).Select(i => (ushort)i)],
+            [.. Enumerable.Range(0, TileLayer.Length).Select(i => (ushort)i)],
+            [.. Enumerable.Range(0, TileLayer.Length).Select(i => (ushort)(i / 256))],
+            [
+                .. Enumerable
+                    .Range(0, TileLayer.Length)
+                    .Select(i => i == TileLayer.Length - 1 ? TileFlags.Animated : TileFlags.None),
+            ]
+        );
 }

@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
-using CryBits.Core.Ids;
 using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
 
 namespace CryBits.Contracts.Modules.Wire;
 
@@ -98,7 +98,9 @@ public readonly ref struct WireWriter(IBufferWriter<byte> output)
     {
         if (value.Length > MaxBlockBytes)
         {
-            throw new InvalidOperationException($"A block of {value.Length} bytes is over the limit of {MaxBlockBytes}.");
+            throw new InvalidOperationException(
+                $"A block of {value.Length} bytes is over the limit of {MaxBlockBytes}."
+            );
         }
 
         Int32(value.Length);

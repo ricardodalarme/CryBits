@@ -131,7 +131,8 @@ public sealed record SetVariableEffect(
     VariableScope Scope = VariableScope.Character,
     VariableOperation Operation = VariableOperation.Set,
     long Value = 1,
-    long MaxValue = 0) : Effect
+    long MaxValue = 0
+) : Effect
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.SetVariable;

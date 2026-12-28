@@ -15,7 +15,7 @@ public sealed class CredentialRedactionTests
     {
         var authenticate = new Authenticate("player-one", Password, Nonce);
 
-        string text = authenticate.ToString() ?? string.Empty;
+        var text = authenticate.ToString() ?? string.Empty;
 
         Assert.DoesNotContain(Password, text, StringComparison.Ordinal);
         Assert.DoesNotContain("player-one", text, StringComparison.Ordinal);

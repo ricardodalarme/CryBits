@@ -1,4 +1,3 @@
-using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
@@ -7,7 +6,6 @@ using CryBits.Gameplay.Server.Bank;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Inventory;
@@ -31,11 +29,28 @@ public sealed class BankTests
         Assert.Equal(new ItemStack(InventoryTestKit.Rock, 5), vault.Slot(0));
         Assert.True(bag.GetSlot(0).IsEmpty);
 
-        Assert.Null(BankOperations.MoveMoney(content, bank, new(BankPlace.Personal, 20, Withdraw: false), Owner, ref bag, ref vault));
+        Assert.Null(
+            BankOperations.MoveMoney(
+                content,
+                bank,
+                new(BankPlace.Personal, 20, Withdraw: false),
+                Owner,
+                ref bag,
+                ref vault
+            )
+        );
         Assert.Equal((20, 10), (vault.Money, bag.GetSlot(1).Amount));
         Assert.Equal(
             CommandRejectionReason.NotEnoughCurrency,
-            BankOperations.MoveMoney(content, bank, new(BankPlace.Personal, 21, Withdraw: true), Owner, ref bag, ref vault));
+            BankOperations.MoveMoney(
+                content,
+                bank,
+                new(BankPlace.Personal, 21, Withdraw: true),
+                Owner,
+                ref bag,
+                ref vault
+            )
+        );
 
         var back = new MoveBankItem(BankPlace.Personal, 0, BankPlace.Bag, MoveBankItem.AnySlot, 5, 0);
         Assert.Null(BankOperations.Move(content, bank, back, ref bag, ref vault));
@@ -57,7 +72,10 @@ public sealed class BankTests
         var bag = InventoryTestKit.Inventory((InventoryTestKit.Rock, 5));
         var (before, held) = (bag, vault);
 
-        Assert.Equal(CommandRejectionReason.BankFull, BankOperations.Move(content, bank, Deposit(0, 5), ref bag, ref vault));
+        Assert.Equal(
+            CommandRejectionReason.BankFull,
+            BankOperations.Move(content, bank, Deposit(0, 5), ref bag, ref vault)
+        );
         Assert.Equal((before, held), (bag, vault));
     }
 
@@ -85,10 +103,14 @@ public sealed class BankTests
         var vault = BankVault.Empty;
 
         Assert.Null(BankOperations.BuyTab(content, bank, BankPlace.Personal, Owner, ref bag, ref vault));
-        Assert.Equal((1, 8, 5), (vault.BoughtTabs, BankOperations.Capacity(bank, BankPlace.Personal, vault), bag.GetSlot(0).Amount));
+        Assert.Equal(
+            (1, 8, 5),
+            (vault.BoughtTabs, BankOperations.Capacity(bank, BankPlace.Personal, vault), bag.GetSlot(0).Amount)
+        );
         Assert.Equal(
             CommandRejectionReason.InvalidState,
-            BankOperations.BuyTab(content, bank, BankPlace.Personal, Owner, ref bag, ref vault));
+            BankOperations.BuyTab(content, bank, BankPlace.Personal, Owner, ref bag, ref vault)
+        );
     }
 
     /// <summary>Sorting stacks what is alike in one tab and leaves the other tabs as they are.</summary>
@@ -138,25 +160,35 @@ public sealed class BankTests
             Forbidden = [InventoryTestKit.Sword],
         };
         var bag = InventoryTestKit.Inventory(
-            (InventoryTestKit.Rock, 5), (InventoryTestKit.Rock, 5), (InventoryTestKit.Sword, 1), (InventoryTestKit.Gold, 7));
+            (InventoryTestKit.Rock, 5),
+            (InventoryTestKit.Rock, 5),
+            (InventoryTestKit.Sword, 1),
+            (InventoryTestKit.Gold, 7)
+        );
         var vault = BankVault.Empty;
 
-        Assert.Equal(CommandRejectionReason.BankRefused, BankOperations.Move(content, bank, Deposit(2, 1), ref bag, ref vault));
+        Assert.Equal(
+            CommandRejectionReason.BankRefused,
+            BankOperations.Move(content, bank, Deposit(2, 1), ref bag, ref vault)
+        );
         Assert.Null(BankOperations.Move(content, bank, Deposit(0, 5), ref bag, ref vault));
         Assert.Null(BankOperations.Move(content, bank, Deposit(1, 3), ref bag, ref vault));
         Assert.Equal((8, 1), (vault.Slot(0).Amount, bag.GetSlot(3).Amount));
 
         // The fee cannot be paid: nothing moves.
         var before = (bag, vault);
-        Assert.Equal(CommandRejectionReason.NotEnoughCurrency, BankOperations.Move(content, bank, Deposit(1, 2), ref bag, ref vault));
+        Assert.Equal(
+            CommandRejectionReason.NotEnoughCurrency,
+            BankOperations.Move(content, bank, Deposit(1, 2), ref bag, ref vault)
+        );
         Assert.Equal(before, (bag, vault));
 
         // Out again, the bag splits by its own stack size.
         var take = new MoveBankItem(BankPlace.Personal, 0, BankPlace.Bag, MoveBankItem.AnySlot, 8, 0);
         Assert.Null(BankOperations.Move(content, bank, take, ref bag, ref vault));
-        Assert.All(
-            Enumerable.Range(0, InventoryState.Capacity).Select(bag.GetSlot),
-            stack => Assert.True(stack.Amount <= InventoryTestKit.RockMaxStack || stack.Item == InventoryTestKit.Gold));
+        Assert.All(Enumerable.Range(0, InventoryState.Capacity).Select(bag.GetSlot), stack =>
+            Assert.True(stack.Amount <= InventoryTestKit.RockMaxStack || stack.Item == InventoryTestKit.Gold)
+        );
     }
 
     /// <summary>Dragging a bank stack onto another item in the bag deposits that item, so it costs the fee.</summary>
@@ -170,7 +202,10 @@ public sealed class BankTests
 
         var poor = InventoryTestKit.Inventory((InventoryTestKit.Rock, 2));
         var held = vault;
-        Assert.Equal(CommandRejectionReason.NotEnoughCurrency, BankOperations.Move(content, bank, trade, ref poor, ref held));
+        Assert.Equal(
+            CommandRejectionReason.NotEnoughCurrency,
+            BankOperations.Move(content, bank, trade, ref poor, ref held)
+        );
         Assert.Equal((InventoryTestKit.Inventory((InventoryTestKit.Rock, 2)), vault), (poor, held));
 
         var bag = InventoryTestKit.Inventory((InventoryTestKit.Rock, 2), (InventoryTestKit.Gold, 7));
@@ -188,10 +223,24 @@ public sealed class BankTests
         var vault = BankVault.Empty.With(0, new ItemStack(InventoryTestKit.Sword, 1));
         var bag = InventoryTestKit.Inventory((InventoryTestKit.Rock, 1));
 
-        Assert.NotNull(BankOperations.Move(
-            content, bank, new(BankPlace.Bag, 0, BankPlace.Shared, MoveBankItem.AnySlot, 1, 0), ref bag, ref vault));
-        Assert.Null(BankOperations.Move(
-            content, bank, new(BankPlace.Shared, 0, BankPlace.Bag, MoveBankItem.AnySlot, 1, 0), ref bag, ref vault));
+        Assert.NotNull(
+            BankOperations.Move(
+                content,
+                bank,
+                new(BankPlace.Bag, 0, BankPlace.Shared, MoveBankItem.AnySlot, 1, 0),
+                ref bag,
+                ref vault
+            )
+        );
+        Assert.Null(
+            BankOperations.Move(
+                content,
+                bank,
+                new(BankPlace.Shared, 0, BankPlace.Bag, MoveBankItem.AnySlot, 1, 0),
+                ref bag,
+                ref vault
+            )
+        );
         Assert.Empty(vault.Items);
     }
 
@@ -225,8 +274,13 @@ public sealed class BankTests
         zone.RunPhase(SystemPhase.Simulation, 3);
         Assert.Equal(BankPlace.Personal, zone.World.Read<BankSession>(second).Viewing);
 
-        zone.AddCommand(new PlayerCommand<MoveBankItem>(
-            second, 2, new MoveBankItem(BankPlace.Bag, 0, BankPlace.Shared, MoveBankItem.AnySlot, 1, 0)));
+        zone.AddCommand(
+            new PlayerCommand<MoveBankItem>(
+                second,
+                2,
+                new MoveBankItem(BankPlace.Bag, 0, BankPlace.Shared, MoveBankItem.AnySlot, 1, 0)
+            )
+        );
         zone.RunPhase(SystemPhase.Simulation, 4);
         Assert.Equal(new ItemStack(InventoryTestKit.Rock, 3), zone.World.Read<InventoryState>(second).GetSlot(0));
 
@@ -242,7 +296,11 @@ public sealed class BankTests
 
     private static EntityHandle Opened(InventoryZone zone, int key)
     {
-        var player = zone.AddPlayer(key, new TilePosition(1, 1), inventory: InventoryTestKit.Inventory((InventoryTestKit.Rock, 3)));
+        var player = zone.AddPlayer(
+            key,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Rock, 3))
+        );
         BankSystem.Open(zone.World, zone.Content, player, InventoryTestKit.Vault);
         zone.RunPhase(SystemPhase.Simulation, 1);
         return player;

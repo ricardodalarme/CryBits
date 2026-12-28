@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
-using CryBits.Rendering.Views;
 using CryBits.Networking.Snapshots;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Replication;
 
@@ -68,9 +68,6 @@ public sealed class ReplicaSynchronizer
     private readonly SnapshotBaselineTracker _baseline;
     private readonly ReplicaSnapshotMapper _mapper;
 
-    private EntityKey _localPlayerKey;
-    private ZoneId _zone;
-
     /// <summary>Creates a synchronizer.</summary>
     /// <param name="world">The replica to drive.</param>
     /// <param name="zone">The zone the snapshots describe.</param>
@@ -86,13 +83,14 @@ public sealed class ReplicaSynchronizer
         ReplicaWorld world,
         ZoneId zone,
         IReplicaComponentReader? components = null,
-        EntityKey localPlayerKey = default)
+        EntityKey localPlayerKey = default
+    )
     {
         ArgumentNullException.ThrowIfNull(world);
 
         World = world;
-        _zone = zone;
-        _localPlayerKey = localPlayerKey;
+        Zone = zone;
+        LocalPlayerKey = localPlayerKey;
         _aliases = new SnapshotAliasTable();
         _baseline = new SnapshotBaselineTracker();
         _mapper = new ReplicaSnapshotMapper(components);
@@ -102,10 +100,10 @@ public sealed class ReplicaSynchronizer
     public ReplicaWorld World { get; }
 
     /// <summary>The zone whose snapshots are accepted.</summary>
-    public ZoneId Zone => _zone;
+    public ZoneId Zone { get; private set; }
 
     /// <summary>The durable key of the predicted entity, or <see cref="EntityKey.Empty"/>.</summary>
-    public EntityKey LocalPlayerKey => _localPlayerKey;
+    public EntityKey LocalPlayerKey { get; private set; }
 
     /// <summary>Sets the durable key of the predicted entity.</summary>
     /// <param name="key">The local player's key, or <see cref="EntityKey.Empty"/> to predict nothing.</param>
@@ -114,7 +112,7 @@ public sealed class ReplicaSynchronizer
     /// synchronizer accepts it at that point. Set it only while no snapshot stream is live; changing it
     /// mid-stream is a reconnect or zone change, which resets the synchronizer.
     /// </remarks>
-    public void SetLocalPlayer(EntityKey key) => _localPlayerKey = key;
+    public void SetLocalPlayer(EntityKey key) => LocalPlayerKey = key;
 
     /// <summary>The number of aliases currently bound.</summary>
     public int AliasCount => _aliases.Count;
@@ -146,14 +144,15 @@ public sealed class ReplicaSynchronizer
     /// </remarks>
     public SnapshotSyncResult ApplyKeyframeResponse(
         in SnapshotReadResult snapshot,
-        IReplicaChangeSink? changes = null) =>
-        Apply(in snapshot, changes, allowZoneAdoption: false);
+        IReplicaChangeSink? changes = null
+    ) => Apply(in snapshot, changes, allowZoneAdoption: false);
 
     /// <summary>Applies one decoded snapshot with an explicit zone-adoption rule.</summary>
     private SnapshotSyncResult Apply(
         in SnapshotReadResult snapshot,
         IReplicaChangeSink? changes,
-        bool allowZoneAdoption)
+        bool allowZoneAdoption
+    )
     {
         if (!snapshot.Success)
         {
@@ -161,14 +160,14 @@ public sealed class ReplicaSynchronizer
             return ForceKeyframe(default);
         }
 
-        SnapshotHeader header = snapshot.Header;
-        if (allowZoneAdoption && header.Zone != _zone && (header.Flags & SnapshotFlags.Keyframe) != 0)
+        var header = snapshot.Header;
+        if (allowZoneAdoption && header.Zone != Zone && (header.Flags & SnapshotFlags.Keyframe) != 0)
         {
             // A snapshot-channel keyframe of another zone means the character warped there.
             SetZone(header.Zone);
         }
 
-        if (header.Zone != _zone)
+        if (header.Zone != Zone)
         {
             // Checked before the baseline: a foreign-zone snapshot must not advance this zone's baseline
             // or bind an alias. The zero request keeps the result actionable; a host that has already
@@ -176,7 +175,7 @@ public sealed class ReplicaSynchronizer
             return RequestRecovery(header, forceKeyframe: true, TryGetLocalPlayer(), zoneMismatch: true);
         }
 
-        SnapshotApplyResult baseline = _baseline.Apply(header);
+        var baseline = _baseline.Apply(header);
         if (baseline.Superseded)
         {
             return new SnapshotSyncResult(
@@ -192,7 +191,8 @@ public sealed class ReplicaSynchronizer
                 0,
                 0,
                 0,
-                0);
+                0
+            );
         }
 
         if (baseline.RequiresKeyframe)
@@ -212,10 +212,10 @@ public sealed class ReplicaSynchronizer
             return RequestRecovery(header, forceKeyframe: true, TryGetLocalPlayer());
         }
 
-        ReplicaSnapshot mapped = _mapper.Map(snapshot);
+        var mapped = _mapper.Map(snapshot);
         _aliases.Apply(snapshot);
 
-        ReplicaApplyResult applied = World.Apply(mapped, changes);
+        var applied = World.Apply(mapped, changes);
         if (!applied.Applied)
         {
             // Unreachable after Validate: the replica applies exactly what was validated. If the two ever
@@ -241,7 +241,8 @@ public sealed class ReplicaSynchronizer
             applied.Updated,
             applied.Despawned,
             applied.DroppedSpawns,
-            applied.IgnoredUpdates);
+            applied.IgnoredUpdates
+        );
     }
 
     /// <summary>Builds a keyframe request for a full resync of the current zone.</summary>
@@ -250,7 +251,7 @@ public sealed class ReplicaSynchronizer
     /// The request names sequence zero, which is always valid and always forces a keyframe. Use it after
     /// a reconnect, a zone entry, or any event that invalidated the replica.
     /// </remarks>
-    public KeyframeRequestData CreateKeyframeRequest() => new(_zone, 0);
+    public KeyframeRequestData CreateKeyframeRequest() => new(Zone, 0);
 
     /// <summary>Switches the zone, resetting every derived table.</summary>
     /// <param name="zone">The zone the session moved to.</param>
@@ -260,12 +261,12 @@ public sealed class ReplicaSynchronizer
     /// </remarks>
     public void SetZone(ZoneId zone)
     {
-        if (zone == _zone)
+        if (zone == Zone)
         {
             return;
         }
 
-        _zone = zone;
+        Zone = zone;
         Reset();
     }
 
@@ -285,7 +286,7 @@ public sealed class ReplicaSynchronizer
     /// <returns><see langword="true"/> when the snapshot can be applied atomically.</returns>
     private bool Validate(in SnapshotReadResult snapshot)
     {
-        bool keyframe = (snapshot.Header.Flags & SnapshotFlags.Keyframe) != 0;
+        var keyframe = (snapshot.Header.Flags & SnapshotFlags.Keyframe) != 0;
 
         // A keyframe's live set is exactly its spawn set; updates would target aliases it just unbound.
         // Its despawns are ignored, because they only describe aliases the server already forgot.
@@ -299,14 +300,14 @@ public sealed class ReplicaSynchronizer
 
         for (var index = 0; index < snapshot.Despawns.Count; index++)
         {
-            WireEntityId id = snapshot.Despawns[index].Id;
+            var id = snapshot.Despawns[index].Id;
             if (id.IsNone || !seenIds.Add(id.Value))
             {
                 return false;
             }
 
             // Unknown when an earlier delta already removed it and the server has not heard yet.
-            if (_aliases.TryGet(id, out EntityKey key))
+            if (_aliases.TryGet(id, out var key))
             {
                 freedKeys.Add(key);
             }
@@ -314,7 +315,7 @@ public sealed class ReplicaSynchronizer
 
         for (var index = 0; index < snapshot.Updates.Count; index++)
         {
-            WireEntityId id = snapshot.Updates[index].Id;
+            var id = snapshot.Updates[index].Id;
 
             // The alias table is the authority on liveness, not the replica: an alias the client knows
             // but cannot render must keep accepting updates instead of triggering a keyframe storm.
@@ -331,10 +332,10 @@ public sealed class ReplicaSynchronizer
 
         for (var index = 0; index < snapshot.Spawns.Count; index++)
         {
-            EntitySpawnSnapshot spawn = snapshot.Spawns[index];
+            var spawn = snapshot.Spawns[index];
 
             // A delta repeats a spawn until it is acknowledged, but may not rebind a live alias.
-            if (_aliases.TryGet(spawn.Id, out EntityKey bound))
+            if (_aliases.TryGet(spawn.Id, out var bound))
             {
                 if (bound != spawn.Key)
                 {
@@ -365,7 +366,7 @@ public sealed class ReplicaSynchronizer
 
         for (var index = 0; index < spawns.Count; index++)
         {
-            EntitySpawnSnapshot spawn = spawns[index];
+            var spawn = spawns[index];
             if (spawn.Id.IsNone || spawn.Key.IsEmpty || !ids.Add(spawn.Id.Value) || !keys.Add(spawn.Key))
             {
                 return false;
@@ -379,14 +380,15 @@ public sealed class ReplicaSynchronizer
         in SnapshotHeader header,
         bool forceKeyframe,
         LocalPlayerPlacement? localPlayer,
-        bool zoneMismatch = false)
+        bool zoneMismatch = false
+    )
     {
         // Sequence zero is the explicit full-resync request: KeyframePolicy always answers it with a
         // keyframe, so a client that invalidated its own state can never be answered with a delta it
         // would refuse again. A zero baseline means exactly that, even when the caller did not force a
         // keyframe: the last applied world sequence is not a baseline the server may encode against.
-        uint requested = forceKeyframe || !_baseline.HasBaseline ? 0u : _baseline.Baseline;
-        var request = new KeyframeRequestData(_zone, requested);
+        var requested = forceKeyframe || !_baseline.HasBaseline ? 0u : _baseline.Baseline;
+        var request = new KeyframeRequestData(Zone, requested);
 
         return new SnapshotSyncResult(
             SnapshotApplyStatus.RequiresKeyframe,
@@ -401,7 +403,8 @@ public sealed class ReplicaSynchronizer
             0,
             0,
             0,
-            0);
+            0
+        );
     }
 
     private SnapshotSyncResult ForceKeyframe(in SnapshotHeader header)
@@ -411,12 +414,12 @@ public sealed class ReplicaSynchronizer
 
     private LocalPlayerPlacement? TryGetLocalPlayer()
     {
-        if (_localPlayerKey.IsEmpty)
+        if (LocalPlayerKey.IsEmpty)
         {
             return null;
         }
 
-        return World.TryGet(_localPlayerKey, out ReplicaEntity? entity)
+        return World.TryGet(LocalPlayerKey, out var entity)
             ? new LocalPlayerPlacement(entity.Position, entity.Movement)
             : null;
     }

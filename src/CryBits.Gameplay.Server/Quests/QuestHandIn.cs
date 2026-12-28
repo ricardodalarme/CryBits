@@ -1,17 +1,17 @@
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Core.History;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Inventory;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Server.History;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Content.Definitions;
-using CryBits.Core.History;
-using CryBits.Core.Ids;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Server.Conditions;
-using CryBits.Gameplay.Server.Formulas;
-using CryBits.Gameplay.Server.Inventory;
 
 namespace CryBits.Gameplay.Server.Quests;
 
@@ -24,7 +24,8 @@ internal static class QuestHandIn
         InventoryState? nextInventory,
         QuestLog? nextLog,
         long experience,
-        IItemHistoryJournal? history)
+        IItemHistoryJournal? history
+    )
     {
         var world = context.World;
         if (nextInventory is { } inventory)
@@ -35,7 +36,13 @@ internal static class QuestHandIn
                 using var write = world.Write<InventoryState>(actor);
                 write.Value = inventory;
                 ItemHistoryFacts.RecordInventoryDelta(
-                    in context, history, actor, previous, inventory, ItemHistoryReason.Quest);
+                    in context,
+                    history,
+                    actor,
+                    previous,
+                    inventory,
+                    ItemHistoryReason.Quest
+                );
             }
         }
 
@@ -65,13 +72,17 @@ internal static class QuestHandIn
         IPartyQuery? parties,
         out QuestLog nextLog,
         out CommandRejectionReason reason,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         var world = context.World;
         nextLog = default;
         reason = CommandRejectionReason.InvalidState;
 
-        if (QuestRules.State(world, context.Content, actor, quest, variables, parties, context.Tick, day) != QuestState.Available)
+        if (
+            QuestRules.State(world, context.Content, actor, quest, variables, parties, context.Tick, day)
+            != QuestState.Available
+        )
         {
             return false;
         }
@@ -98,7 +109,8 @@ internal static class QuestHandIn
         out QuestLog nextLog,
         out long experience,
         out CommandRejectionReason reason,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         var world = context.World;
         nextInventory = default;
@@ -106,10 +118,13 @@ internal static class QuestHandIn
         experience = 0;
         reason = CommandRejectionReason.InvalidState;
 
-        if (QuestRules.State(world, context.Content, actor, id, variables, parties, context.Tick, day) != QuestState.Ready
+        if (
+            QuestRules.State(world, context.Content, actor, id, variables, parties, context.Tick, day)
+                != QuestState.Ready
             || !context.Content.Definitions.Get<QuestDefinition>().TryGet(id, out var quest)
             || !world.Has<InventoryState>(actor)
-            || !world.Has<QuestLog>(actor))
+            || !world.Has<QuestLog>(actor)
+        )
         {
             return false;
         }
@@ -128,9 +143,17 @@ internal static class QuestHandIn
         {
             if (objective.Item is { } item)
             {
-                if (InventoryOperations.TryRemove(
-                        context.Content, next, item, objective.Count, reservations, owner, out var removed)
-                    != InventoryFailure.None)
+                if (
+                    InventoryOperations.TryRemove(
+                        context.Content,
+                        next,
+                        item,
+                        objective.Count,
+                        reservations,
+                        owner,
+                        out var removed
+                    ) != InventoryFailure.None
+                )
                 {
                     reason = CommandRejectionReason.ReservationConflict;
                     return false;
@@ -142,9 +165,17 @@ internal static class QuestHandIn
 
         foreach (var reward in quest.Rewards)
         {
-            if (InventoryOperations.TryAdd(
-                    context.Content, next, reward.Item, reward.Amount, reservations, owner, out var added)
-                != InventoryFailure.None)
+            if (
+                InventoryOperations.TryAdd(
+                    context.Content,
+                    next,
+                    reward.Item,
+                    reward.Amount,
+                    reservations,
+                    owner,
+                    out var added
+                ) != InventoryFailure.None
+            )
             {
                 reason = CommandRejectionReason.InventoryFull;
                 return false;

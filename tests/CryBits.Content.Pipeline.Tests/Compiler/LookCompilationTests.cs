@@ -1,7 +1,5 @@
 using System.Text.Json.Nodes;
-using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
-using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Reading;
 using CryBits.Content.Validation;
 using CryBits.Core.Ids;
@@ -21,36 +19,55 @@ public sealed class LookCompilationTests
         using var workspace = CompilerTestWorkspace.Create(static files =>
         {
             var assets = JsonNode.Parse(files.Authoring["assets.json"])!.AsObject();
-            assets["assets"]!.AsArray().Add(new JsonObject
-            {
-                ["id"] = LayerAssetId.ToString("D"),
-                ["kind"] = "spriteSheet",
-                ["path"] = "textures/sprite.png",
-                ["pivotX"] = 8,
-                ["pivotY"] = 10,
-                ["frames"] = new JsonArray
-                {
-                    new JsonObject { ["x"] = 0, ["y"] = 0, ["width"] = 32, ["height"] = 32, ["durationTicks"] = 4 },
-                    new JsonObject { ["x"] = 32, ["y"] = 0, ["width"] = 32, ["height"] = 32, ["durationTicks"] = 6 },
-                },
-                ["sheet"] = new JsonObject
-                {
-                    ["directions"] = 1,
-                    ["animations"] = new JsonArray
+            assets["assets"]!
+                .AsArray()
+                .Add(
+                    new JsonObject
                     {
-                        new JsonObject
+                        ["id"] = LayerAssetId.ToString("D"),
+                        ["kind"] = "spriteSheet",
+                        ["path"] = "textures/sprite.png",
+                        ["pivotX"] = 8,
+                        ["pivotY"] = 10,
+                        ["frames"] = new JsonArray
                         {
-                            ["name"] = "idle",
-                            ["frames"] = new JsonArray(0),
-                            ["loop"] = true,
+                            new JsonObject
+                            {
+                                ["x"] = 0,
+                                ["y"] = 0,
+                                ["width"] = 32,
+                                ["height"] = 32,
+                                ["durationTicks"] = 4,
+                            },
+                            new JsonObject
+                            {
+                                ["x"] = 32,
+                                ["y"] = 0,
+                                ["width"] = 32,
+                                ["height"] = 32,
+                                ["durationTicks"] = 6,
+                            },
                         },
-                    },
-                },
-            });
+                        ["sheet"] = new JsonObject
+                        {
+                            ["directions"] = 1,
+                            ["animations"] = new JsonArray
+                            {
+                                new JsonObject
+                                {
+                                    ["name"] = "idle",
+                                    ["frames"] = new JsonArray(0),
+                                    ["loop"] = true,
+                                },
+                            },
+                        },
+                    }
+                );
             files.Authoring["assets.json"] = assets.ToJsonString();
 
             var definitions = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.DefinitionsPath])!.AsObject();
-            definitions["classes"]![0]!.AsObject()["looks"] = JsonNode.Parse($$"""
+            definitions["classes"]![0]!.AsObject()["looks"] = JsonNode.Parse(
+                $$"""
                 [
                   {
                     "id": "{{LookId}}",
@@ -67,8 +84,10 @@ public sealed class LookCompilationTests
                     ]
                   }
                 ]
-                """)!;
-            definitions["items"]![0]!.AsObject()["appearance"] = JsonNode.Parse($$"""
+                """
+            )!;
+            definitions["items"]![0]!.AsObject()["appearance"] = JsonNode.Parse(
+                $$"""
                 {
                   "hideRoles": ["hair"],
                   "addLayers": [
@@ -80,7 +99,8 @@ public sealed class LookCompilationTests
                     }
                   ]
                 }
-                """)!;
+                """
+            )!;
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
         });
 
@@ -100,9 +120,9 @@ public sealed class LookCompilationTests
         Assert.Null(look.Layers[0].Tint);
         Assert.Equal(LookLayerRole.Hair, look.Layers[1].Role);
         Assert.Equal(new LookTint(255, 140, 90, 255), look.Layers[1].Tint);
-        Assert.Equal([-1, 10, 10, 10], look.Layers[1].DirectionOrder.ToArray());
-        Assert.Equal(-1, look.Layers[1].OrderFor(CryBits.Core.Math.Direction.Up));
-        Assert.Equal(10, look.Layers[1].OrderFor(CryBits.Core.Math.Direction.Down));
+        Assert.Equal([-1, 10, 10, 10], [.. look.Layers[1].DirectionOrder]);
+        Assert.Equal(-1, look.Layers[1].OrderFor(Core.Math.Direction.Up));
+        Assert.Equal(10, look.Layers[1].OrderFor(Core.Math.Direction.Down));
 
         var item = Assert.Single(definitionsRead.Items.Items);
         Assert.NotNull(item.Appearance);
@@ -120,7 +140,8 @@ public sealed class LookCompilationTests
         using var workspace = CompilerTestWorkspace.Create(files =>
         {
             var definitions = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.DefinitionsPath])!.AsObject();
-            definitions["classes"]![0]!.AsObject()["looks"] = JsonNode.Parse($$"""
+            definitions["classes"]![0]!.AsObject()["looks"] = JsonNode.Parse(
+                $$"""
                 [
                   {
                     "id": "{{LookId}}",
@@ -130,17 +151,18 @@ public sealed class LookCompilationTests
                     ]
                   }
                 ]
-                """)!;
+                """
+            )!;
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
         });
 
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            diagnostic => diagnostic.Code == "content.reference.missing-asset"
-                && diagnostic.Message.Contains(missing.ToString("D"), StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, diagnostic =>
+            diagnostic.Code == "content.reference.missing-asset"
+            && diagnostic.Message.Contains(missing.ToString("D"), StringComparison.Ordinal)
+        );
     }
 
     /// <summary>A look layer must use a sprite sheet asset, not a plain texture.</summary>
@@ -150,7 +172,8 @@ public sealed class LookCompilationTests
         using var workspace = CompilerTestWorkspace.Create(static files =>
         {
             var definitions = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.DefinitionsPath])!.AsObject();
-            definitions["classes"]![0]!.AsObject()["looks"] = JsonNode.Parse($$"""
+            definitions["classes"]![0]!.AsObject()["looks"] = JsonNode.Parse(
+                $$"""
                 [
                   {
                     "id": "{{LookId}}",
@@ -160,17 +183,18 @@ public sealed class LookCompilationTests
                     ]
                   }
                 ]
-                """)!;
+                """
+            )!;
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
         });
 
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == ValidationCodes.InvalidLook
-                && diagnostic.Message.Contains("sprite sheet", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == ValidationCodes.InvalidLook
+            && diagnostic.Message.Contains("sprite sheet", StringComparison.Ordinal)
+        );
     }
 
     /// <summary>A class look with no layers is reported.</summary>
@@ -180,7 +204,8 @@ public sealed class LookCompilationTests
         using var workspace = CompilerTestWorkspace.Create(static files =>
         {
             var definitions = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.DefinitionsPath])!.AsObject();
-            definitions["classes"]![0]!.AsObject()["looks"] = JsonNode.Parse($$"""
+            definitions["classes"]![0]!.AsObject()["looks"] = JsonNode.Parse(
+                $$"""
                 [
                   {
                     "id": "{{LookId}}",
@@ -188,16 +213,17 @@ public sealed class LookCompilationTests
                     "layers": []
                   }
                 ]
-                """)!;
+                """
+            )!;
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
         });
 
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == ValidationCodes.InvalidLook
-                && diagnostic.Message.Contains("no layers", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == ValidationCodes.InvalidLook
+            && diagnostic.Message.Contains("no layers", StringComparison.Ordinal)
+        );
     }
 }

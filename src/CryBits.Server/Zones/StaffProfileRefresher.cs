@@ -4,7 +4,6 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Server.Accounts;
 using CryBits.Server.Admin;
 using CryBits.Server.Sessions;
-using CryBits.Server.Setup;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Zones;
@@ -25,7 +24,8 @@ internal sealed class StaffProfileRefresher
         IWorldRuntime world,
         IContentReadiness content,
         StaffProfileRefreshQueue queue,
-        ILogger logger)
+        ILogger logger
+    )
     {
         _sessions = sessions;
         _world = world;
@@ -35,16 +35,16 @@ internal sealed class StaffProfileRefresher
     }
 
     /// <summary>Applies every pending refresh and clears the queue.</summary>
-    internal void Apply(CryBits.Core.Time.Tick tick)
+    internal void Apply(Core.Time.Tick tick)
     {
-        StaffProfileRefreshRequest[] pending = _queue.Drain();
+        var pending = _queue.Drain();
         if (pending.Length == 0)
         {
             return;
         }
 
         var content = _content.Snapshot;
-        foreach (StaffProfileRefreshRequest request in pending)
+        foreach (var request in pending)
         {
             StaffRoleDefinition? role = null;
             if (request.RoleId != Guid.Empty && content is not null)
@@ -56,25 +56,28 @@ internal sealed class StaffProfileRefresher
                         "Staff profile refresh for account {AccountId} at tick {Tick} could not find role {RoleId} in the live content; the staff look is cleared.",
                         request.AccountId,
                         tick.Value,
-                        request.RoleId);
+                        request.RoleId
+                    );
                 }
             }
 
-            foreach (SessionActor actor in _sessions.Sessions)
+            foreach (var actor in _sessions.Sessions)
             {
-                if (actor.AccountId != request.AccountId
+                if (
+                    actor.AccountId != request.AccountId
                     || actor.HasDisconnected
                     || actor.State != SessionState.Active
                     || actor.SpawnHandle == EntityHandle.None
                     || _world.FindZone(actor.Observer.Zone) is not { } zone
                     || !zone.World.Entities.IsAlive(actor.SpawnHandle)
-                    || !zone.World.Has<PlayerProfile>(actor.SpawnHandle))
+                    || !zone.World.Has<PlayerProfile>(actor.SpawnHandle)
+                )
                 {
                     continue;
                 }
 
-                PlayerProfile current = zone.World.Read<PlayerProfile>(actor.SpawnHandle);
-                PlayerProfile next = StaffRoleProfile.Apply(current, role);
+                var current = zone.World.Read<PlayerProfile>(actor.SpawnHandle);
+                var next = StaffRoleProfile.Apply(current, role);
                 if (next == current)
                 {
                     continue;
@@ -86,7 +89,7 @@ internal sealed class StaffProfileRefresher
         }
     }
 
-    private static StaffRoleDefinition? FindRole(CryBits.Content.Catalogs.ContentSnapshot content, Guid roleId)
+    private static StaffRoleDefinition? FindRole(Content.Catalogs.ContentSnapshot content, Guid roleId)
     {
         foreach (var definition in content.Definitions.StaffRoles.All)
         {

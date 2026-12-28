@@ -23,11 +23,7 @@ public sealed class JointSaves
 
     private readonly int _stuckTradeTicks;
 
-    internal JointSaves(
-        ICharacterPersistenceWorker worker,
-        CharacterRoster roster,
-        int stuckTradeTicks,
-        ILogger logger)
+    internal JointSaves(ICharacterPersistenceWorker worker, CharacterRoster roster, int stuckTradeTicks, ILogger logger)
     {
         _worker = worker;
         _roster = roster;
@@ -36,12 +32,37 @@ public sealed class JointSaves
     }
 
     /// <summary>Records a pair whose zone tick has not committed.</summary>
-    internal void Stage(Guid changeId, TradeId? tradeId, EntityKey firstKey, EntityKey secondKey, Guid firstId, Guid secondId, long tick) =>
+    internal void Stage(
+        Guid changeId,
+        TradeId? tradeId,
+        EntityKey firstKey,
+        EntityKey secondKey,
+        Guid firstId,
+        Guid secondId,
+        long tick
+    ) =>
         _pendingPairs[changeId] = new PendingPair(
-            changeId, tradeId, firstKey, secondKey, firstId, secondId, PendingPairState.Staged, tick, tick);
+            changeId,
+            tradeId,
+            firstKey,
+            secondKey,
+            firstId,
+            secondId,
+            PendingPairState.Staged,
+            tick,
+            tick
+        );
 
     /// <summary>Records that the worker accepted a pair.</summary>
-    internal void Enqueued(Guid changeId, TradeId? tradeId, EntityKey firstKey, EntityKey secondKey, Guid firstId, Guid secondId, long tick)
+    internal void Enqueued(
+        Guid changeId,
+        TradeId? tradeId,
+        EntityKey firstKey,
+        EntityKey secondKey,
+        Guid firstId,
+        Guid secondId,
+        long tick
+    )
     {
         if (_pendingPairs.TryGetValue(changeId, out var pending))
         {
@@ -52,7 +73,16 @@ public sealed class JointSaves
         }
 
         _pendingPairs[changeId] = new PendingPair(
-            changeId, tradeId, firstKey, secondKey, firstId, secondId, PendingPairState.Enqueued, tick, tick);
+            changeId,
+            tradeId,
+            firstKey,
+            secondKey,
+            firstId,
+            secondId,
+            PendingPairState.Enqueued,
+            tick,
+            tick
+        );
     }
 
     /// <summary>Reports whether a trade has reached durable storage.</summary>
@@ -91,8 +121,7 @@ public sealed class JointSaves
     /// <summary>Removes a staged pending pair when its trade is refused before acceptance.</summary>
     internal void RemoveStagedLocked(Guid changeId)
     {
-        if (_pendingPairs.TryGetValue(changeId, out var pending)
-            && pending.State == PendingPairState.Staged)
+        if (_pendingPairs.TryGetValue(changeId, out var pending) && pending.State == PendingPairState.Staged)
         {
             _pendingPairs.Remove(changeId);
         }
@@ -163,7 +192,8 @@ public sealed class JointSaves
                             pending.FirstId,
                             pending.SecondId,
                             elapsed,
-                            _stuckTradeTicks);
+                            _stuckTradeTicks
+                        );
                     }
                     else
                     {
@@ -173,7 +203,8 @@ public sealed class JointSaves
                             pending.FirstId,
                             pending.SecondId,
                             elapsed,
-                            _stuckTradeTicks);
+                            _stuckTradeTicks
+                        );
                     }
                 }
             }
@@ -211,17 +242,17 @@ public sealed class JointSaves
     /// <summary>Mixes a domain, identity, and tick into a versioned non-empty GUID.</summary>
     private static Guid BuildChangeId(ulong domain, ReadOnlySpan<byte> identity, long tick)
     {
-        const ulong offsetBasis = 14695981039346656037UL;
-        const ulong prime = 1099511628211UL;
+        const ulong OffsetBasis = 14695981039346656037UL;
+        const ulong Prime = 1099511628211UL;
 
-        var hash = offsetBasis;
+        var hash = OffsetBasis;
         for (var index = 0; index < identity.Length; index++)
         {
-            hash = (hash ^ identity[index]) * prime;
+            hash = (hash ^ identity[index]) * Prime;
         }
 
-        hash = (hash ^ domain) * prime;
-        hash = (hash ^ unchecked((ulong)tick)) * prime;
+        hash = (hash ^ domain) * Prime;
+        hash = (hash ^ unchecked((ulong)tick)) * Prime;
 
         var second = hash;
         second ^= second >> 30;
@@ -258,7 +289,8 @@ public sealed class JointSaves
         Guid secondId,
         PendingPairState state,
         long enqueuedTick,
-        long lastLoggedTick)
+        long lastLoggedTick
+    )
     {
         /// <summary>The identity of the outbox change record this pair is written with.</summary>
         public Guid ChangeId { get; } = changeId;

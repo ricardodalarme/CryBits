@@ -1,10 +1,10 @@
+using System.Collections.Immutable;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore.Mapping;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
-using System.Collections.Immutable;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Repositories;
 
@@ -41,18 +41,20 @@ public sealed class EfContentRevisionRepository : IContentRevisionRepository
     /// <inheritdoc />
     public async Task<Result<ContentRevisionRecord>> GetAsync(
         ContentRevision revision,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
-            var entity = await _context.ContentRevisions
-                .AsNoTracking()
+            var entity = await _context
+                .ContentRevisions.AsNoTracking()
                 .SingleOrDefaultAsync(value => value.Id == revision.Value, cancellationToken)
                 .ConfigureAwait(false);
 
             return entity is null
                 ? Result<ContentRevisionRecord>.Fail(
-                    PersistenceErrors.NotFoundError($"Content revision {revision.Value} does not exist."))
+                    PersistenceErrors.NotFoundError($"Content revision {revision.Value} does not exist.")
+                )
                 : RecordMapping.ToRecord(entity);
         }
         catch (OperationCanceledException)
@@ -62,20 +64,22 @@ public sealed class EfContentRevisionRepository : IContentRevisionRepository
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
             return Result<ContentRevisionRecord>.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Reading a content revision"));
+                Infrastructure.StorageErrors.Map(exception, "Reading a content revision")
+            );
         }
     }
 
     /// <inheritdoc />
     public async Task<Result<ImmutableArray<ContentRevisionRecord>>> ListAsync(
         string? status,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (status is not null && !ContentRevisionStatus.IsKnown(status))
         {
             return Result<ImmutableArray<ContentRevisionRecord>>.Fail(
-                PersistenceErrors.InvalidStateError(
-                    $"'{status}' is not a defined content revision status."));
+                PersistenceErrors.InvalidStateError($"'{status}' is not a defined content revision status.")
+            );
         }
 
         try
@@ -113,7 +117,8 @@ public sealed class EfContentRevisionRepository : IContentRevisionRepository
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
             return Result<ImmutableArray<ContentRevisionRecord>>.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Listing content revisions"));
+                Infrastructure.StorageErrors.Map(exception, "Listing content revisions")
+            );
         }
     }
 
@@ -122,74 +127,85 @@ public sealed class EfContentRevisionRepository : IContentRevisionRepository
         ContentRevision revision,
         string status,
         DateTimeOffset promotedAt,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (!ContentRevisionStatus.IsKnown(status))
         {
             return Result<ContentRevisionRecord>.Fail(
-                PersistenceErrors.InvalidStateError(
-                    $"'{status}' is not a defined content revision status."));
+                PersistenceErrors.InvalidStateError($"'{status}' is not a defined content revision status.")
+            );
         }
 
         try
         {
-            return await Infrastructure.AtomicScope.RunAsync(
-                _context,
-                async token =>
-                {
-                    var current = await _context.ContentRevisions
-                        .AsNoTracking()
-                        .SingleOrDefaultAsync(value => value.Id == revision.Value, token)
-                        .ConfigureAwait(false);
-
-                    if (current is null)
+            return await Infrastructure
+                .AtomicScope.RunAsync(
+                    _context,
+                    async token =>
                     {
-                        return Result<ContentRevisionRecord>.Fail(
-                            PersistenceErrors.NotFoundError(
-                                $"Content revision {revision.Value} does not exist."));
-                    }
+                        var current = await _context
+                            .ContentRevisions.AsNoTracking()
+                            .SingleOrDefaultAsync(value => value.Id == revision.Value, token)
+                            .ConfigureAwait(false);
 
-                    var stored = RecordMapping.ToRecord(current);
-                    if (stored.IsFailure)
-                    {
-                        return Result<ContentRevisionRecord>.Fail(stored.Error);
-                    }
+                        if (current is null)
+                        {
+                            return Result<ContentRevisionRecord>.Fail(
+                                PersistenceErrors.NotFoundError($"Content revision {revision.Value} does not exist.")
+                            );
+                        }
 
-                    ContentRevisionRecord promoted;
-                    try
-                    {
-                        promoted = stored.Value.WithPromotion(status, promotedAt.ToUniversalTime());
-                    }
-                    catch (ArgumentException exception)
-                    {
-                        return Result<ContentRevisionRecord>.Fail(
-                            PersistenceErrors.InvalidStateError(exception.Message));
-                    }
+                        var stored = RecordMapping.ToRecord(current);
+                        if (stored.IsFailure)
+                        {
+                            return Result<ContentRevisionRecord>.Fail(stored.Error);
+                        }
 
-                    if (promoted.IsLive)
-                    {
-                        await ArchiveOtherLiveAsync(revision.Value, promotedAt, token).ConfigureAwait(false);
-                    }
+                        ContentRevisionRecord promoted;
+                        try
+                        {
+                            promoted = stored.Value.WithPromotion(status, promotedAt.ToUniversalTime());
+                        }
+                        catch (ArgumentException exception)
+                        {
+                            return Result<ContentRevisionRecord>.Fail(
+                                PersistenceErrors.InvalidStateError(exception.Message)
+                            );
+                        }
 
-                    var affected = await _context.ContentRevisions
-                        .Where(value => value.Id == revision.Value && value.Status == current.Status)
-                        .ExecuteUpdateAsync(
-                            setters => setters
-                                .SetProperty(value => value.Status, promoted.Status)
-                                .SetProperty(value => value.PromotedAt, promoted.PromotedAt),
-                            token)
-                        .ConfigureAwait(false);
+                        if (promoted.IsLive)
+                        {
+                            await ArchiveOtherLiveAsync(revision.Value, promotedAt, token).ConfigureAwait(false);
+                        }
 
-                    if (affected == 0)
-                    {
-                        return Result<ContentRevisionRecord>.Fail(
-                            PersistenceErrors.ConflictError(
-                                $"Content revision {revision.Value} was promoted by another writer."));
-                    }
+                        var affected = await _context
+                            .ContentRevisions.Where(value =>
+                                value.Id == revision.Value && value.Status == current.Status
+                            )
+                            .ExecuteUpdateAsync(
+                                setters =>
+                                    setters
+                                        .SetProperty(value => value.Status, promoted.Status)
+                                        .SetProperty(value => value.PromotedAt, promoted.PromotedAt),
+                                token
+                            )
+                            .ConfigureAwait(false);
 
-                    return await ReadAsync(revision.Value, token).ConfigureAwait(false);
-                },
-                cancellationToken).ConfigureAwait(false);
+                        if (affected == 0)
+                        {
+                            return Result<ContentRevisionRecord>.Fail(
+                                PersistenceErrors.ConflictError(
+                                    $"Content revision {revision.Value} was promoted by another writer."
+                                )
+                            );
+                        }
+
+                        return await ReadAsync(revision.Value, token).ConfigureAwait(false);
+                    },
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -200,9 +216,9 @@ public sealed class EfContentRevisionRepository : IContentRevisionRepository
             var error = Infrastructure.StorageErrors.Map(exception, "Promoting a content revision");
             return Result<ContentRevisionRecord>.Fail(
                 error.Code == PersistenceErrors.Duplicate
-                    ? PersistenceErrors.ConflictError(
-                        "Another content revision was activated at the same time.")
-                    : error);
+                    ? PersistenceErrors.ConflictError("Another content revision was activated at the same time.")
+                    : error
+            );
         }
     }
 
@@ -210,67 +226,75 @@ public sealed class EfContentRevisionRepository : IContentRevisionRepository
     public async Task<Result<ContentRevisionRecord>> ActivateAsync(
         Guid revisionId,
         DateTimeOffset activatedAt,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
-            return await Infrastructure.AtomicScope.RunAsync(
-                _context,
-                async token =>
-                {
-                    var current = await _context.ContentRevisions
-                        .AsNoTracking()
-                        .SingleOrDefaultAsync(value => value.Id == revisionId, token)
-                        .ConfigureAwait(false);
-
-                    if (current is null)
+            return await Infrastructure
+                .AtomicScope.RunAsync(
+                    _context,
+                    async token =>
                     {
-                        return Result<ContentRevisionRecord>.Fail(
-                            PersistenceErrors.NotFoundError($"Content revision {revisionId} does not exist."));
-                    }
+                        var current = await _context
+                            .ContentRevisions.AsNoTracking()
+                            .SingleOrDefaultAsync(value => value.Id == revisionId, token)
+                            .ConfigureAwait(false);
 
-                    var record = RecordMapping.ToRecord(current);
-                    if (record.IsFailure)
-                    {
-                        return Result<ContentRevisionRecord>.Fail(record.Error);
-                    }
+                        if (current is null)
+                        {
+                            return Result<ContentRevisionRecord>.Fail(
+                                PersistenceErrors.NotFoundError($"Content revision {revisionId} does not exist.")
+                            );
+                        }
 
-                    if (record.Value.IsLive)
-                    {
-                        return record;
-                    }
+                        var record = RecordMapping.ToRecord(current);
+                        if (record.IsFailure)
+                        {
+                            return Result<ContentRevisionRecord>.Fail(record.Error);
+                        }
 
-                    if (string.Equals(
-                        record.Value.Status,
-                        ContentRevisionStatus.Draft,
-                        StringComparison.Ordinal))
-                    {
-                        return Result<ContentRevisionRecord>.Fail(
-                            PersistenceErrors.InvalidStateError(
-                                $"Content revision {revisionId} is a draft and cannot be activated."));
-                    }
+                        if (record.Value.IsLive)
+                        {
+                            return record;
+                        }
 
-                    await ArchiveOtherLiveAsync(revisionId, activatedAt, token).ConfigureAwait(false);
+                        if (string.Equals(record.Value.Status, ContentRevisionStatus.Draft, StringComparison.Ordinal))
+                        {
+                            return Result<ContentRevisionRecord>.Fail(
+                                PersistenceErrors.InvalidStateError(
+                                    $"Content revision {revisionId} is a draft and cannot be activated."
+                                )
+                            );
+                        }
 
-                    var affected = await _context.ContentRevisions
-                        .Where(value => value.Id == revisionId && value.Status == current.Status)
-                        .ExecuteUpdateAsync(
-                            setters => setters
-                                .SetProperty(value => value.Status, ContentRevisionStatus.Live)
-                                .SetProperty(value => value.PromotedAt, activatedAt.ToUniversalTime()),
-                            token)
-                        .ConfigureAwait(false);
+                        await ArchiveOtherLiveAsync(revisionId, activatedAt, token).ConfigureAwait(false);
 
-                    if (affected == 0)
-                    {
-                        return Result<ContentRevisionRecord>.Fail(
-                            PersistenceErrors.ConflictError(
-                                $"Content revision {revisionId} was changed by another writer."));
-                    }
+                        var affected = await _context
+                            .ContentRevisions.Where(value => value.Id == revisionId && value.Status == current.Status)
+                            .ExecuteUpdateAsync(
+                                setters =>
+                                    setters
+                                        .SetProperty(value => value.Status, ContentRevisionStatus.Live)
+                                        .SetProperty(value => value.PromotedAt, activatedAt.ToUniversalTime()),
+                                token
+                            )
+                            .ConfigureAwait(false);
 
-                    return await ReadAsync(revisionId, token).ConfigureAwait(false);
-                },
-                cancellationToken).ConfigureAwait(false);
+                        if (affected == 0)
+                        {
+                            return Result<ContentRevisionRecord>.Fail(
+                                PersistenceErrors.ConflictError(
+                                    $"Content revision {revisionId} was changed by another writer."
+                                )
+                            );
+                        }
+
+                        return await ReadAsync(revisionId, token).ConfigureAwait(false);
+                    },
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -281,37 +305,39 @@ public sealed class EfContentRevisionRepository : IContentRevisionRepository
             var error = Infrastructure.StorageErrors.Map(exception, "Activating a content revision");
             return Result<ContentRevisionRecord>.Fail(
                 error.Code == PersistenceErrors.Duplicate
-                    ? PersistenceErrors.ConflictError(
-                        "Another content revision was activated at the same time.")
-                    : error);
+                    ? PersistenceErrors.ConflictError("Another content revision was activated at the same time.")
+                    : error
+            );
         }
     }
 
     private async Task ArchiveOtherLiveAsync(
         Guid revisionId,
         DateTimeOffset archivedAt,
-        CancellationToken cancellationToken) =>
-        await _context.ContentRevisions
-            .Where(value => value.Status == ContentRevisionStatus.Live && value.Id != revisionId)
+        CancellationToken cancellationToken
+    ) =>
+        await _context
+            .ContentRevisions.Where(value => value.Status == ContentRevisionStatus.Live && value.Id != revisionId)
             .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(value => value.Status, ContentRevisionStatus.Archived)
-                    .SetProperty(value => value.PromotedAt, archivedAt.ToUniversalTime()),
-                cancellationToken)
+                setters =>
+                    setters
+                        .SetProperty(value => value.Status, ContentRevisionStatus.Archived)
+                        .SetProperty(value => value.PromotedAt, archivedAt.ToUniversalTime()),
+                cancellationToken
+            )
             .ConfigureAwait(false);
 
-    private async Task<Result<ContentRevisionRecord>> ReadAsync(
-        Guid revisionId,
-        CancellationToken cancellationToken)
+    private async Task<Result<ContentRevisionRecord>> ReadAsync(Guid revisionId, CancellationToken cancellationToken)
     {
-        var entity = await _context.ContentRevisions
-            .AsNoTracking()
+        var entity = await _context
+            .ContentRevisions.AsNoTracking()
             .SingleOrDefaultAsync(value => value.Id == revisionId, cancellationToken)
             .ConfigureAwait(false);
 
         return entity is null
             ? Result<ContentRevisionRecord>.Fail(
-                PersistenceErrors.NotFoundError($"Content revision {revisionId} does not exist."))
+                PersistenceErrors.NotFoundError($"Content revision {revisionId} does not exist.")
+            )
             : RecordMapping.ToRecord(entity);
     }
 }

@@ -21,9 +21,7 @@ public static class EditorComposition
     /// <param name="options">The shell options.</param>
     /// <returns>The same collection, for chaining.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public static IServiceCollection AddEditors(
-        this IServiceCollection services,
-        EditorShellOptions options) =>
+    public static IServiceCollection AddEditors(this IServiceCollection services, EditorShellOptions options) =>
         AddEditors(services, options, dialogs: null);
 
     /// <summary>Registers the shell with a chosen blocking-interaction port.</summary>
@@ -34,18 +32,19 @@ public static class EditorComposition
     public static IServiceCollection AddEditors(
         this IServiceCollection services,
         EditorShellOptions options,
-        IEditorDialogs? dialogs)
+        IEditorDialogs? dialogs
+    )
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(options);
 
         services.AddSingleton(options);
         services.AddSingleton(dialogs ?? new AvaloniaEditorDialogs());
-        services.AddSingleton<IEditorPlayService>(provider =>
-            new EditorPlayService(
-                provider.GetRequiredService<EditorShellOptions>().Play ?? new EditorPlayOptions(),
-                new SystemPlayProcessRunner(),
-                new EditorPlayGameBuilder()));
+        services.AddSingleton<IEditorPlayService>(provider => new EditorPlayService(
+            provider.GetRequiredService<EditorShellOptions>().Play ?? new EditorPlayOptions(),
+            new SystemPlayProcessRunner(),
+            new EditorPlayGameBuilder()
+        ));
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();
 

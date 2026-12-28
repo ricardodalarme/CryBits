@@ -30,8 +30,8 @@ public static class Crc32C
     /// <returns>The CRC-32C of <paramref name="data"/>.</returns>
     public static uint Compute(ReadOnlySequence<byte> data)
     {
-        uint crc = Initial;
-        foreach (ReadOnlyMemory<byte> segment in data)
+        var crc = Initial;
+        foreach (var segment in data)
         {
             crc = Append(crc, segment.Span);
         }
@@ -42,8 +42,8 @@ public static class Crc32C
     /// <summary>Advances a running, non-inverted CRC over more bytes.</summary>
     private static uint Append(uint crc, ReadOnlySpan<byte> data)
     {
-        uint[] table = Table;
-        for (int i = 0; i < data.Length; i++)
+        var table = Table;
+        for (var i = 0; i < data.Length; i++)
         {
             crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
         }
@@ -56,8 +56,8 @@ public static class Crc32C
         var table = new uint[256];
         for (uint index = 0; index < table.Length; index++)
         {
-            uint crc = index;
-            for (int bit = 0; bit < 8; bit++)
+            var crc = index;
+            for (var bit = 0; bit < 8; bit++)
             {
                 crc = (crc & 1) != 0 ? (crc >> 1) ^ Polynomial : crc >> 1;
             }

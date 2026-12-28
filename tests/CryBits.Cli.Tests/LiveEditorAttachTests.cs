@@ -4,7 +4,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using CryBits.Cli.Mcp;
 using ModelContextProtocol;
-using Xunit;
 
 namespace CryBits.Cli.Tests;
 
@@ -14,16 +13,21 @@ public sealed class LiveEditorAttachTests
     [Fact]
     public async Task Attach_reports_a_clear_error_when_no_open_editor_is_listening()
     {
-        string project = Directory.CreateTempSubdirectory("crybits-live-missing-").FullName;
+        var project = Directory.CreateTempSubdirectory("crybits-live-missing-").FullName;
         try
         {
             var repo = new Repository(ContentTestClient.FindRoot());
             await using var sessions = new EditorSessionRegistry(repo);
             var tools = new EditorTools(repo, sessions);
 
-            McpException error = await Assert.ThrowsAsync<McpException>(
-                () => tools.Attach(project, "TestAssistant", TestContext.Current.CancellationToken));
-            Assert.Contains("No open editor is accepting assistant connections", error.Message, StringComparison.Ordinal);
+            var error = await Assert.ThrowsAsync<McpException>(() =>
+                tools.Attach(project, "TestAssistant", TestContext.Current.CancellationToken)
+            );
+            Assert.Contains(
+                "No open editor is accepting assistant connections",
+                error.Message,
+                StringComparison.Ordinal
+            );
         }
         finally
         {
@@ -34,10 +38,10 @@ public sealed class LiveEditorAttachTests
     [Fact]
     public async Task Attach_connects_over_the_live_pipe_runs_grouped_map_commands_and_disconnects()
     {
-        string project = Directory.CreateTempSubdirectory("crybits-live-attach-").FullName;
-        string descriptorPath = LiveEditorConnection.DescriptorPath(project);
-        string pipeName = "cbt-" + Guid.NewGuid().ToString("N")[..12];
-        const string token = "test-secret-token";
+        var project = Directory.CreateTempSubdirectory("crybits-live-attach-").FullName;
+        var descriptorPath = LiveEditorConnection.DescriptorPath(project);
+        var pipeName = "cbt-" + Guid.NewGuid().ToString("N")[..12];
+        const string Token = "test-secret-token";
         var received = new List<string>();
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 
@@ -51,85 +55,94 @@ public sealed class LiveEditorAttachTests
                     ["pipe"] = pipeName,
                     ["project"] = project,
                     ["pid"] = Environment.ProcessId,
-                    ["token"] = token,
+                    ["token"] = Token,
                 }.ToJsonString(),
-                cts.Token);
+                cts.Token
+            );
 
-            Task serverTask = Task.Run(async () =>
-            {
-                await using var server = new NamedPipeServerStream(
-                    pipeName,
-                    PipeDirection.InOut,
-                    1,
-                    PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                await server.WaitForConnectionAsync(cts.Token);
-                try
+            var serverTask = Task.Run(
+                async () =>
                 {
-                    using var reader = new StreamReader(server, Encoding.UTF8, leaveOpen: true);
-                    await using var writer = new StreamWriter(server, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
-
-                    while (await reader.ReadLineAsync(cts.Token) is { } line)
+                    await using var server = new NamedPipeServerStream(
+                        pipeName,
+                        PipeDirection.InOut,
+                        1,
+                        PipeTransmissionMode.Byte,
+                        PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+                    );
+                    await server.WaitForConnectionAsync(cts.Token);
+                    try
                     {
-                        using JsonDocument doc = JsonDocument.Parse(line);
-                        string command = doc.RootElement.GetProperty("command").GetString()!;
-                        received.Add(command);
-                        if (command == "connect")
+                        using var reader = new StreamReader(server, Encoding.UTF8, leaveOpen: true);
+                        await using var writer = new StreamWriter(server, new UTF8Encoding(false), leaveOpen: true)
                         {
-                            Assert.Equal(token, doc.RootElement.GetProperty("token").GetString());
-                            await writer.WriteLineAsync(new JsonObject
+                            AutoFlush = true,
+                        };
+
+                        while (await reader.ReadLineAsync(cts.Token) is { } line)
+                        {
+                            using var doc = JsonDocument.Parse(line);
+                            var command = doc.RootElement.GetProperty("command").GetString()!;
+                            received.Add(command);
+                            if (command == "connect")
                             {
-                                ["ok"] = true,
-                                ["result"] = new JsonObject
-                                {
-                                    ["state"] = new JsonObject { ["project"] = project, ["dirty"] = false },
-                                    ["controls"] = new JsonArray(),
-                                },
-                            }.ToJsonString());
-                        }
-                        else if (command == "disconnect")
-                        {
-                            break;
-                        }
-                        else
-                        {
-                            await writer.WriteLineAsync(new JsonObject
+                                Assert.Equal(Token, doc.RootElement.GetProperty("token").GetString());
+                                await writer.WriteLineAsync(
+                                    new JsonObject
+                                    {
+                                        ["ok"] = true,
+                                        ["result"] = new JsonObject
+                                        {
+                                            ["state"] = new JsonObject { ["project"] = project, ["dirty"] = false },
+                                            ["controls"] = new JsonArray(),
+                                        },
+                                    }.ToJsonString()
+                                );
+                            }
+                            else if (command == "disconnect")
                             {
-                                ["ok"] = true,
-                                ["result"] = new JsonObject
-                                {
-                                    ["state"] = new JsonObject { ["dirty"] = true },
-                                },
-                            }.ToJsonString());
+                                break;
+                            }
+                            else
+                            {
+                                await writer.WriteLineAsync(
+                                    new JsonObject
+                                    {
+                                        ["ok"] = true,
+                                        ["result"] = new JsonObject { ["state"] = new JsonObject { ["dirty"] = true } },
+                                    }.ToJsonString()
+                                );
+                            }
                         }
                     }
-                }
-                catch (IOException)
-                {
-                    // Client closed the pipe immediately after sending disconnect.
-                }
-            }, cts.Token);
+                    catch (IOException)
+                    {
+                        // Client closed the pipe immediately after sending disconnect.
+                    }
+                },
+                cts.Token
+            );
 
             var repo = new Repository(ContentTestClient.FindRoot());
             await using var sessions = new EditorSessionRegistry(repo);
             var tools = new EditorTools(repo, sessions);
 
-            string attached = await tools.Attach(project, "CaveBot", cts.Token);
+            var attached = await tools.Attach(project, "CaveBot", cts.Token);
             Assert.Contains("project=" + project, attached, StringComparison.Ordinal);
 
-            string grouped = await tools.BeginGroup("Making a cave", cts.Token, project);
+            var grouped = await tools.BeginGroup("Making a cave", cts.Token, project);
             Assert.Contains("Making a cave", grouped, StringComparison.Ordinal);
 
-            string created = await tools.CreateMap("Cave", 16, 12, cts.Token, project);
+            var created = await tools.CreateMap("Cave", 16, 12, cts.Token, project);
             Assert.Contains("dirty=true", created, StringComparison.Ordinal);
 
-            string painted = await tools.PaintTiles(1, 1, 4, 4, 0, 0, 0, cts.Token, project);
+            var painted = await tools.PaintTiles(1, 1, 4, 4, 0, 0, 0, cts.Token, project);
             Assert.Contains("dirty=true", painted, StringComparison.Ordinal);
 
-            string ended = await tools.EndGroup(cts.Token, project);
+            var ended = await tools.EndGroup(cts.Token, project);
             Assert.Contains("ended", ended, StringComparison.Ordinal);
 
-            string closed = await tools.Close(cts.Token, project);
+            var closed = await tools.Close(cts.Token, project);
             Assert.Equal("closed", closed);
 
             await serverTask.WaitAsync(TimeSpan.FromSeconds(5), cts.Token);

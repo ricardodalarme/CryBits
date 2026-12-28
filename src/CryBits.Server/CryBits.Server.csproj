@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <!-- The snapshot codec generator must load fresh in each worktree, so this project skips the shared compiler. -->
     <UseSharedCompilation>false</UseSharedCompilation>
@@ -20,5 +19,4 @@
     <ProjectReference Include="../CryBits.Persistence/CryBits.Persistence.csproj" />
     <ProjectReference Include="../CryBits.Simulation/CryBits.Simulation.csproj" />
   </ItemGroup>
-
 </Project>

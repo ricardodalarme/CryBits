@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
@@ -6,7 +7,6 @@ using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Map;
 using CryBits.Rendering.Scenes;
-using System.Collections.Immutable;
 
 namespace CryBits.Editor.Rendering;
 
@@ -26,7 +26,8 @@ public sealed record MapCanvasFrame(
     DrawList DrawList,
     CameraView Camera,
     ContentRevision Revision,
-    ImmutableArray<ChunkCoord> RequestedChunks)
+    ImmutableArray<ChunkCoord> RequestedChunks
+)
 {
     /// <summary>The number of chunks that contributed to the frame.</summary>
     public int VisibleChunkCount => RequestedChunks.IsDefault ? 0 : RequestedChunks.Length;
@@ -54,8 +55,6 @@ public sealed record MapCanvasFrame(
 /// </remarks>
 public sealed class MapCanvasSceneBuilder
 {
-    private readonly MapSceneBuilder _chunks;
-
     /// <summary>Creates a builder over the assets of the active content revision.</summary>
     /// <param name="assets">The asset catalog used to reject tiles whose asset is not renderable.</param>
     /// <param name="tileSize">The tile size of the game.</param>
@@ -64,14 +63,14 @@ public sealed class MapCanvasSceneBuilder
     {
         ArgumentNullException.ThrowIfNull(assets);
 
-        _chunks = new MapSceneBuilder(assets, tileSize);
+        Chunks = new MapSceneBuilder(assets, tileSize);
     }
 
     /// <summary>The shared per-chunk cache.</summary>
-    public MapSceneBuilder Chunks => _chunks;
+    public MapSceneBuilder Chunks { get; }
 
     /// <summary>The chunk lists currently cached.</summary>
-    public int CachedChunkCount => _chunks.CachedChunkCount;
+    public int CachedChunkCount => Chunks.CachedChunkCount;
 
     /// <summary>Builds one camera frame.</summary>
     /// <param name="map">The drafted map to draw.</param>
@@ -85,14 +84,15 @@ public sealed class MapCanvasSceneBuilder
         MapContent map,
         ContentRevision revision,
         CameraView camera,
-        IEnumerable<DrawCommand>? overlay = null)
+        IEnumerable<DrawCommand>? overlay = null
+    )
     {
         ArgumentNullException.ThrowIfNull(map);
         ValidateCamera(camera);
 
         var requested = ImmutableArray.CreateBuilder<ChunkCoord>();
 
-        foreach (ChunkEntry entry in map.Definition.Chunks.All)
+        foreach (var entry in map.Definition.Chunks.All)
         {
             if (!IsVisible(entry.Coord, camera) || !map.TryGetChunk(entry.Coord, out _))
             {
@@ -109,7 +109,7 @@ public sealed class MapCanvasSceneBuilder
         for (var index = 0; index < requested.Count; index++)
         {
             // One cache lookup per chunk: the ground and fringe lists come from the same cached entry.
-            layers.Add(_chunks.GetChunk(map, revision, requested[index]));
+            layers.Add(Chunks.GetChunk(map, revision, requested[index]));
         }
 
         for (var index = 0; index < layers.Count; index++)
@@ -134,25 +134,28 @@ public sealed class MapCanvasSceneBuilder
     /// <param name="map">The map that changed.</param>
     /// <param name="coord">The changed chunk, or <see langword="null"/> to drop the whole map.</param>
     /// <returns>The number of cached lists that were dropped.</returns>
-    public int Invalidate(MapId map, ChunkCoord? coord = null) => _chunks.Invalidate(map, coord);
+    public int Invalidate(MapId map, ChunkCoord? coord = null) => Chunks.Invalidate(map, coord);
 
     /// <summary>Drops every chunk list built from a previous content revision.</summary>
     /// <param name="revision">The revision the canvas is switching to.</param>
-    public void Activate(ContentRevision revision) => _chunks.Activate(revision);
+    public void Activate(ContentRevision revision) => Chunks.Activate(revision);
 
     /// <summary>Rejects a default or zero-sized camera before it reaches a backend.</summary>
     /// <param name="camera">The camera to validate.</param>
     /// <exception cref="ArgumentException">The camera has a non-positive zoom or viewport.</exception>
     private static void ValidateCamera(CameraView camera)
     {
-        if (camera.ZoomNumerator <= 0
+        if (
+            camera.ZoomNumerator <= 0
             || camera.ZoomDenominator <= 0
             || camera.ViewportWidth <= 0
-            || camera.ViewportHeight <= 0)
+            || camera.ViewportHeight <= 0
+        )
         {
             throw new ArgumentException(
                 "The editor canvas camera must have a positive zoom and viewport.",
-                nameof(camera));
+                nameof(camera)
+            );
         }
     }
 
@@ -162,17 +165,15 @@ public sealed class MapCanvasSceneBuilder
     /// <returns><see langword="true"/> when any part of the chunk is visible.</returns>
     private static bool IsVisible(ChunkCoord coord, CameraView camera)
     {
-        long visibleRight = (long)camera.OriginX + CeilDiv(
-            (long)camera.ViewportWidth * camera.ZoomDenominator,
-            camera.ZoomNumerator);
-        long visibleBottom = (long)camera.OriginY + CeilDiv(
-            (long)camera.ViewportHeight * camera.ZoomDenominator,
-            camera.ZoomNumerator);
+        var visibleRight =
+            camera.OriginX + CeilDiv((long)camera.ViewportWidth * camera.ZoomDenominator, camera.ZoomNumerator);
+        var visibleBottom =
+            camera.OriginY + CeilDiv((long)camera.ViewportHeight * camera.ZoomDenominator, camera.ZoomNumerator);
 
-        long chunkX = (long)coord.X * WorldUnits.ChunkSize;
-        long chunkY = (long)coord.Y * WorldUnits.ChunkSize;
-        long chunkRight = chunkX + WorldUnits.ChunkSize;
-        long chunkBottom = chunkY + WorldUnits.ChunkSize;
+        var chunkX = (long)coord.X * WorldUnits.ChunkSize;
+        var chunkY = (long)coord.Y * WorldUnits.ChunkSize;
+        var chunkRight = chunkX + WorldUnits.ChunkSize;
+        var chunkBottom = chunkY + WorldUnits.ChunkSize;
 
         return chunkX < visibleRight
             && camera.OriginX < chunkRight
@@ -183,7 +184,7 @@ public sealed class MapCanvasSceneBuilder
     /// <summary>Divides and rounds towards positive infinity.</summary>
     private static long CeilDiv(long value, long divisor)
     {
-        long quotient = value / divisor;
+        var quotient = value / divisor;
         if (value % divisor > 0)
         {
             quotient++;

@@ -1,6 +1,6 @@
+using System.Reflection;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
-using System.Reflection;
 
 namespace CryBits.Simulation.Tests.Ecs;
 
@@ -21,9 +21,11 @@ public sealed class EncapsulationTests
                 continue;
             }
 
-            var readOnly = method.ReturnParameter
-                .GetCustomAttributes(inherit: false)
-                .Any(attribute => attribute.GetType().FullName == "System.Runtime.CompilerServices.IsReadOnlyAttribute");
+            var readOnly = method
+                .ReturnParameter.GetCustomAttributes(inherit: false)
+                .Any(attribute =>
+                    attribute.GetType().FullName == "System.Runtime.CompilerServices.IsReadOnlyAttribute"
+                );
 
             Assert.True(readOnly, $"{method.Name} returns a writable by-reference value.");
         }
@@ -99,9 +101,9 @@ public sealed class EncapsulationTests
         Assert.DoesNotContain("SetRevision", publicMethods);
         Assert.DoesNotContain("GetRef", publicMethods);
 
-        Assert.Contains(nameof(ComponentColumn<TestPosition>.Read), publicMethods);
-        Assert.Contains(nameof(ComponentColumn<TestPosition>.Has), publicMethods);
-        Assert.Contains(nameof(ComponentColumn<TestPosition>.Revision), publicMethods);
+        Assert.Contains(nameof(ComponentColumn<>.Read), publicMethods);
+        Assert.Contains(nameof(ComponentColumn<>.Has), publicMethods);
+        Assert.Contains(nameof(ComponentColumn<>.Revision), publicMethods);
     }
 
     /// <summary>Entity-table mutators are assembly-internal; read and diagnostic surfaces stay public.</summary>
@@ -127,10 +129,7 @@ public sealed class EncapsulationTests
     [Fact]
     public void Non_generic_column_interface_is_read_only()
     {
-        var publicMethods = typeof(IComponentColumn)
-            .GetMethods()
-            .Select(method => method.Name)
-            .ToArray();
+        var publicMethods = typeof(IComponentColumn).GetMethods().Select(method => method.Name).ToArray();
 
         Assert.DoesNotContain("Remove", publicMethods);
         Assert.DoesNotContain("Clear", publicMethods);

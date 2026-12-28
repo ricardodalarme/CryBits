@@ -13,7 +13,8 @@ internal sealed class WriteGuard(Type system, BitSet256 allowed)
         {
             throw new InvalidOperationException(
                 $"The system {system.Name} changed {column.ComponentType.Name} without declaring it. "
-                + $"Add typeof({column.ComponentType.Name}) to Writes on its [System] attribute.");
+                    + $"Add typeof({column.ComponentType.Name}) to Writes on its [System] attribute."
+            );
         }
     }
 }

@@ -32,7 +32,8 @@ public static class KeyframePolicy
     public static KeyframeDecision Decide(
         in KeyframeRequestData request,
         uint journalFloorSequence,
-        uint currentSnapshotSequence)
+        uint currentSnapshotSequence
+    )
     {
         if (request.LastSnapshotSequence == 0)
         {

@@ -1,10 +1,10 @@
-using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Trade;
+using System.Collections.Immutable;
+using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using System.Collections.Immutable;
-using System.Globalization;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Trade;
 
 namespace CryBits.Testing.Scenarios;
 
@@ -26,8 +26,6 @@ namespace CryBits.Testing.Scenarios;
 /// </remarks>
 public sealed class HarnessScenario
 {
-    private readonly ImmutableArray<string> _commandLog;
-
     /// <summary>Initializes a scenario.</summary>
     /// <param name="content">The fixture content snapshot.</param>
     /// <param name="worldSeed">The world seed of the run.</param>
@@ -53,7 +51,8 @@ public sealed class HarnessScenario
         int groundItemDespawnTicks,
         ulong partyIdSeed,
         ulong tradeIdSeed,
-        ImmutableArray<ScenarioAction> actions)
+        ImmutableArray<ScenarioAction> actions
+    )
     {
         ArgumentNullException.ThrowIfNull(content);
 
@@ -83,14 +82,16 @@ public sealed class HarnessScenario
                 throw new ArgumentException(
                     string.Create(
                         CultureInfo.InvariantCulture,
-                        $"The action '{action.Describe()}' is scheduled at tick {action.Tick.Value}, before the scenario starts at {startTick.Value}."),
-                    nameof(actions));
+                        $"The action '{action.Describe()}' is scheduled at tick {action.Tick.Value}, before the scenario starts at {startTick.Value}."
+                    ),
+                    nameof(actions)
+                );
             }
 
             log.Add(string.Create(CultureInfo.InvariantCulture, $"t{action.Tick.Value}:{action.Describe()}"));
         }
 
-        _commandLog = log.MoveToImmutable();
+        CommandLog = log.MoveToImmutable();
     }
 
     /// <summary>Gets the fixture content snapshot the scenario simulates against.</summary>
@@ -137,21 +138,22 @@ public sealed class HarnessScenario
 
     /// <summary>Gets the canonical action log of the scenario, one line per scheduled action.</summary>
     /// <remarks>The log is what a replay record stores, so a structural scenario change is visible without a run.</remarks>
-    public ImmutableArray<string> CommandLog => _commandLog;
+    public ImmutableArray<string> CommandLog { get; }
 
     /// <summary>Creates the harness options of a full run of this scenario.</summary>
     /// <returns>Options that pin the scenario configuration and use the in-memory ports.</returns>
-    public HarnessOptions ToOptions() => new()
-    {
-        Content = Content,
-        Zone = Zone,
-        WorldSeed = WorldSeed,
-        Rate = Rate,
-        StartTick = StartTick,
-        GroundItemDespawnTicks = GroundItemDespawnTicks,
-        PartyIdSeed = PartyIdSeed,
-        TradeIdSeed = TradeIdSeed,
-    };
+    public HarnessOptions ToOptions() =>
+        new()
+        {
+            Content = Content,
+            Zone = Zone,
+            WorldSeed = WorldSeed,
+            Rate = Rate,
+            StartTick = StartTick,
+            GroundItemDespawnTicks = GroundItemDespawnTicks,
+            PartyIdSeed = PartyIdSeed,
+            TradeIdSeed = TradeIdSeed,
+        };
 
     /// <summary>Creates a harness world scheduled with this scenario's actions.</summary>
     /// <param name="options">
@@ -187,33 +189,49 @@ public sealed class HarnessScenario
         {
             throw new ArgumentException(
                 "The harness options must use the same content snapshot instance the scenario was built with; a replay cannot compare two catalog instances.",
-                nameof(options));
+                nameof(options)
+            );
         }
 
         if (!options.Zone.Equals(Zone))
         {
-            throw new ArgumentException($"The harness options simulate zone {options.Zone} but the scenario is zone {Zone}.", nameof(options));
+            throw new ArgumentException(
+                $"The harness options simulate zone {options.Zone} but the scenario is zone {Zone}.",
+                nameof(options)
+            );
         }
 
         if (options.WorldSeed != WorldSeed)
         {
             throw new ArgumentException(
-                string.Create(CultureInfo.InvariantCulture, $"The harness options use seed {options.WorldSeed} but the scenario uses {WorldSeed}."),
-                nameof(options));
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The harness options use seed {options.WorldSeed} but the scenario uses {WorldSeed}."
+                ),
+                nameof(options)
+            );
         }
 
         if (options.Rate.Hertz != Rate.Hertz)
         {
             throw new ArgumentException(
-                string.Create(CultureInfo.InvariantCulture, $"The harness options use {options.Rate.Hertz} Hz but the scenario uses {Rate.Hertz} Hz."),
-                nameof(options));
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The harness options use {options.Rate.Hertz} Hz but the scenario uses {Rate.Hertz} Hz."
+                ),
+                nameof(options)
+            );
         }
 
         if (options.StartTick != StartTick)
         {
             throw new ArgumentException(
-                string.Create(CultureInfo.InvariantCulture, $"The harness options start at tick {options.StartTick.Value} but the scenario starts at {StartTick.Value}."),
-                nameof(options));
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The harness options start at tick {options.StartTick.Value} but the scenario starts at {StartTick.Value}."
+                ),
+                nameof(options)
+            );
         }
 
         if (options.GroundItemDespawnTicks != GroundItemDespawnTicks)
@@ -221,8 +239,10 @@ public sealed class HarnessScenario
             throw new ArgumentException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The harness options expire ground stacks after {options.GroundItemDespawnTicks} tick(s) but the scenario uses {GroundItemDespawnTicks}."),
-                nameof(options));
+                    $"The harness options expire ground stacks after {options.GroundItemDespawnTicks} tick(s) but the scenario uses {GroundItemDespawnTicks}."
+                ),
+                nameof(options)
+            );
         }
 
         if (options.PartyIdSeed != PartyIdSeed)
@@ -230,8 +250,10 @@ public sealed class HarnessScenario
             throw new ArgumentException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The harness options seed party identities at {options.PartyIdSeed} but the scenario uses {PartyIdSeed}."),
-                nameof(options));
+                    $"The harness options seed party identities at {options.PartyIdSeed} but the scenario uses {PartyIdSeed}."
+                ),
+                nameof(options)
+            );
         }
 
         if (options.TradeIdSeed != TradeIdSeed)
@@ -239,8 +261,10 @@ public sealed class HarnessScenario
             throw new ArgumentException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The harness options seed trade identities at {options.TradeIdSeed} but the scenario uses {TradeIdSeed}."),
-                nameof(options));
+                    $"The harness options seed trade identities at {options.TradeIdSeed} but the scenario uses {TradeIdSeed}."
+                ),
+                nameof(options)
+            );
         }
     }
 }

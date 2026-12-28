@@ -1,14 +1,14 @@
+using System.Runtime.CompilerServices;
 using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
-using System.Runtime.CompilerServices;
 
 namespace CryBits.Simulation.Tests.Buffers;
 
@@ -33,7 +33,8 @@ public sealed class BuffersPhaseBoundaryTests
                 new SystemDescriptor(emitter, SystemPhase.Simulation),
                 new SystemDescriptor(observer, SystemPhase.PostSimulation),
             ],
-            boundary);
+            boundary
+        );
 
         graph.Execute(NewContext(world, boundary));
 
@@ -56,7 +57,8 @@ public sealed class BuffersPhaseBoundaryTests
                 new SystemDescriptor(emitter, SystemPhase.Simulation),
                 new SystemDescriptor(observer, SystemPhase.PostSimulation),
             ],
-            boundary);
+            boundary
+        );
 
         graph.Execute(NewContext(world, boundary));
 
@@ -77,7 +79,8 @@ public sealed class BuffersPhaseBoundaryTests
         var graph = SystemGraph.Build(
             world.Components,
             [new SystemDescriptor(new EmitSystem(), SystemPhase.Simulation)],
-            recording);
+            recording
+        );
 
         graph.Execute(NewContext(world, boundary));
 
@@ -112,10 +115,10 @@ public sealed class BuffersPhaseBoundaryTests
         var graph = SystemGraph.Build(
             world.Components,
             [new SystemDescriptor(new ThrowingSystem(), SystemPhase.Simulation)],
-            boundary);
+            boundary
+        );
 
-        Assert.Throws<InvalidOperationException>(
-            () => graph.Execute(NewContext(world, boundary)));
+        Assert.Throws<InvalidOperationException>(() => graph.Execute(NewContext(world, boundary)));
 
         Assert.Equal(1, boundary.Structural.Count);
         Assert.Equal(1, boundary.Events.PendingCount);
@@ -132,7 +135,8 @@ public sealed class BuffersPhaseBoundaryTests
         var recovery = SystemGraph.Build(
             world.Components,
             [new SystemDescriptor(observer, SystemPhase.Ingress)],
-            boundary);
+            boundary
+        );
 
         recovery.Execute(NewContext(world, boundary, 1));
 
@@ -149,10 +153,9 @@ public sealed class BuffersPhaseBoundaryTests
         var boundary = new BuffersPhaseBoundary(world);
         var other = BufferTestKit.NewWorld();
 
-        Assert.Throws<InvalidOperationException>(
-            () => boundary.OnPhaseCompleted(
-                SystemPhase.Ingress,
-                NewContext(other, boundary)));
+        Assert.Throws<InvalidOperationException>(() =>
+            boundary.OnPhaseCompleted(SystemPhase.Ingress, NewContext(other, boundary))
+        );
     }
 
     /// <summary>A boundary round over every phase allocates nothing once the buffers are warm.</summary>
@@ -186,7 +189,8 @@ public sealed class BuffersPhaseBoundaryTests
         var graph = SystemGraph.Build(
             world.Components,
             [new SystemDescriptor(new EmitSystem(), SystemPhase.Simulation)],
-            boundary);
+            boundary
+        );
 
         graph.Execute(NewContext(world, boundary));
 
@@ -211,7 +215,8 @@ public sealed class BuffersPhaseBoundaryTests
                 new SystemDescriptor(new DeadDestroySystem(), SystemPhase.PreSimulation),
                 new SystemDescriptor(new DuplicateAddSystem(victim), SystemPhase.PostSimulation),
             ],
-            boundary);
+            boundary
+        );
 
         graph.Execute(NewContext(world, boundary));
 
@@ -253,7 +258,8 @@ public sealed class BuffersPhaseBoundaryTests
                 new SystemDescriptor(new StageCommandSystem(), SystemPhase.Ingress),
                 new SystemDescriptor(new ThrowingSystem(), SystemPhase.Simulation),
             ],
-            boundary);
+            boundary
+        );
 
         Assert.Throws<InvalidOperationException>(() => graph.Execute(NewContext(world, boundary)));
 
@@ -275,10 +281,12 @@ public sealed class BuffersPhaseBoundaryTests
         var boundary = new BuffersPhaseBoundary(world);
         var other = new BuffersPhaseBoundary(world);
 
-        Assert.Throws<InvalidOperationException>(
-            () => boundary.OnPhaseCompleted(
+        Assert.Throws<InvalidOperationException>(() =>
+            boundary.OnPhaseCompleted(
                 SystemPhase.Ingress,
-                NewContext(world, other.Commands, other.Events, other.Structural)));
+                NewContext(world, other.Commands, other.Events, other.Structural)
+            )
+        );
     }
 
     /// <summary>A system cannot read the events it staged in the same phase.</summary>
@@ -292,7 +300,8 @@ public sealed class BuffersPhaseBoundaryTests
         var graph = SystemGraph.Build(
             world.Components,
             [new SystemDescriptor(emitter, SystemPhase.Simulation)],
-            boundary);
+            boundary
+        );
 
         graph.Execute(NewContext(world, boundary));
 
@@ -314,14 +323,16 @@ public sealed class BuffersPhaseBoundaryTests
                 new SystemDescriptor(new StageEventSystem(), SystemPhase.Ingress),
                 new SystemDescriptor(new ThrowingSystem(), SystemPhase.Simulation),
             ],
-            boundary);
+            boundary
+        );
 
         graph.ExecutePhase(SystemPhase.Ingress, NewContext(world, boundary));
 
         Assert.Equal(1, boundary.Events.Read<BufferPhaseEvent>().Length);
 
-        Assert.Throws<InvalidOperationException>(
-            () => graph.ExecutePhase(SystemPhase.Simulation, NewContext(world, boundary)));
+        Assert.Throws<InvalidOperationException>(() =>
+            graph.ExecutePhase(SystemPhase.Simulation, NewContext(world, boundary))
+        );
 
         // The abort skipped the simulation completion, so the generation the ingress phase closed is
         // still readable and the simulation generation is still unswapped.
@@ -349,7 +360,8 @@ public sealed class BuffersPhaseBoundaryTests
                 new SystemDescriptor(recorder, SystemPhase.Ingress),
                 new SystemDescriptor(new StageEventSystem(), SystemPhase.Persistence),
             ],
-            boundary);
+            boundary
+        );
 
         graph.Execute(NewContext(world, boundary, 0));
         graph.Execute(NewContext(world, boundary, 1));
@@ -373,7 +385,8 @@ public sealed class BuffersPhaseBoundaryTests
                 new SystemDescriptor(stager, SystemPhase.Simulation),
                 new SystemDescriptor(query, SystemPhase.PostSimulation),
             ],
-            boundary);
+            boundary
+        );
 
         graph.Execute(NewContext(world, boundary));
 
@@ -383,15 +396,17 @@ public sealed class BuffersPhaseBoundaryTests
     }
 
     /// <summary>Creates a tick context that carries the buffers of one boundary.</summary>
-    private static SystemContext NewContext(World world, BuffersPhaseBoundary boundary, long tick = 0) => new(
-        world,
-        BufferTestKit.Content,
-        new TickContext(new Tick(tick), new TickRate(20), BufferTestKit.Revision, BufferTestKit.WorldSeed),
-        new ZoneSpatialIndex(),
-        new ZoneRandomStreams(BufferTestKit.WorldSeed, BufferTestKit.Zone),
-        boundary.Commands,
-        boundary.Events,
-        boundary.Structural);
+    private static SystemContext NewContext(World world, BuffersPhaseBoundary boundary, long tick = 0) =>
+        new(
+            world,
+            BufferTestKit.Content,
+            new TickContext(new Tick(tick), new TickRate(20), BufferTestKit.Revision, BufferTestKit.WorldSeed),
+            new ZoneSpatialIndex(),
+            new ZoneRandomStreams(BufferTestKit.WorldSeed, BufferTestKit.Zone),
+            boundary.Commands,
+            boundary.Events,
+            boundary.Structural
+        );
 
     /// <summary>Creates a tick context over explicit buffers, for the buffer-identity guard.</summary>
     private static SystemContext NewContext(
@@ -399,15 +414,18 @@ public sealed class BuffersPhaseBoundaryTests
         CommandBuffer commands,
         EventBuffer events,
         StructuralCommandBuffer structural,
-        long tick = 0) => new(
-        world,
-        BufferTestKit.Content,
-        new TickContext(new Tick(tick), new TickRate(20), BufferTestKit.Revision, BufferTestKit.WorldSeed),
-        new ZoneSpatialIndex(),
-        new ZoneRandomStreams(BufferTestKit.WorldSeed, BufferTestKit.Zone),
-        commands,
-        events,
-        structural);
+        long tick = 0
+    ) =>
+        new(
+            world,
+            BufferTestKit.Content,
+            new TickContext(new Tick(tick), new TickRate(20), BufferTestKit.Revision, BufferTestKit.WorldSeed),
+            new ZoneSpatialIndex(),
+            new ZoneRandomStreams(BufferTestKit.WorldSeed, BufferTestKit.Zone),
+            commands,
+            events,
+            structural
+        );
 
     /// <summary>Runs the enter/complete pair of every phase once.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -551,8 +569,7 @@ public sealed class BuffersPhaseBoundaryTests
         internal List<int> Reads { get; } = [];
 
         /// <inheritdoc />
-        public void Execute(in SystemContext context) =>
-            Reads.Add(context.Events!.Read<BufferPhaseEvent>().Length);
+        public void Execute(in SystemContext context) => Reads.Add(context.Events!.Read<BufferPhaseEvent>().Length);
     }
 
     /// <summary>Queues a position add and records whether the query sees it in the same phase.</summary>
@@ -575,7 +592,9 @@ public sealed class BuffersPhaseBoundaryTests
             context.Structural!.AddComponent(
                 new AddComponentCommand<Position>(
                     handle,
-                    new Position(new MapId(BufferTestKit.Revision.Value), WorldPosition.FromTile(tile), Direction.Down)));
+                    new Position(new MapId(BufferTestKit.Revision.Value), WorldPosition.FromTile(tile), Direction.Down)
+                )
+            );
         }
     }
 

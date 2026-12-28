@@ -21,7 +21,9 @@ public readonly record struct FormulaEvaluation(long Value, bool DividedByZero)
 {
     /// <summary>Returns <see cref="Value"/> clamped to the signed 32-bit integer range.</summary>
     public int AsInt32() =>
-        Value > int.MaxValue ? int.MaxValue : Value < int.MinValue ? int.MinValue : (int)Value;
+        Value > int.MaxValue ? int.MaxValue
+        : Value < int.MinValue ? int.MinValue
+        : (int)Value;
 }
 
 /// <summary>
@@ -69,12 +71,11 @@ public readonly ref struct FormulaContext
     /// <returns>A context reading from <paramref name="values"/>.</returns>
     public static FormulaContext FromDictionary(
         IReadOnlyDictionary<string, long> values,
-        FormulaRandomProvider? random = null)
+        FormulaRandomProvider? random = null
+    )
     {
         ArgumentNullException.ThrowIfNull(values);
-        return new FormulaContext(
-            (ReadOnlySpan<char> name, out long value) => values.TryGetValue(name.ToString(), out value),
-            random);
+        return new FormulaContext((name, out value) => values.TryGetValue(name.ToString(), out value), random);
     }
 
     /// <summary>Creates a context backed by a dictionary of 32-bit integer values.</summary>
@@ -83,11 +84,12 @@ public readonly ref struct FormulaContext
     /// <returns>A context reading from <paramref name="values"/>.</returns>
     public static FormulaContext FromDictionary(
         IReadOnlyDictionary<string, int> values,
-        FormulaRandomProvider? random = null)
+        FormulaRandomProvider? random = null
+    )
     {
         ArgumentNullException.ThrowIfNull(values);
         return new FormulaContext(
-            (ReadOnlySpan<char> name, out long value) =>
+            (name, out value) =>
             {
                 if (values.TryGetValue(name.ToString(), out var intValue))
                 {
@@ -98,7 +100,8 @@ public readonly ref struct FormulaContext
                 value = 0;
                 return false;
             },
-            random);
+            random
+        );
     }
 
     /// <summary>Resolves an identifier to its integer value, or zero when unknown.</summary>

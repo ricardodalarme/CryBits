@@ -14,9 +14,7 @@ internal sealed class UtcTicksConverter : ValueConverter<DateTimeOffset, long>
 {
     /// <summary>Creates the converter.</summary>
     public UtcTicksConverter()
-        : base(value => value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero))
-    {
-    }
+        : base(value => value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero)) { }
 }
 
 /// <summary>
@@ -28,7 +26,6 @@ internal sealed class NullableUtcTicksConverter : ValueConverter<DateTimeOffset?
     public NullableUtcTicksConverter()
         : base(
             value => value.HasValue ? value.Value.UtcTicks : null,
-            ticks => ticks.HasValue ? new DateTimeOffset(ticks.Value, TimeSpan.Zero) : null)
-    {
-    }
+            ticks => ticks.HasValue ? new DateTimeOffset(ticks.Value, TimeSpan.Zero) : null
+        ) { }
 }

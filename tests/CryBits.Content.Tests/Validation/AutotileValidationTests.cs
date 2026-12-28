@@ -1,5 +1,4 @@
 using CryBits.Content.Definitions;
-using CryBits.Content.Maps;
 using CryBits.Content.Validation;
 
 namespace CryBits.Content.Tests.Validation;
@@ -13,12 +12,15 @@ public sealed class AutotileValidationTests
     {
         var tileset = ValidationTestData.CreateTileset() with
         {
-            Autotiles = [new AutotileDefinition
-            {
-                Name = "grass",
-                Layout = AutotileLayout.Sixteen,
-                Tiles = [.. Enumerable.Repeat(0, 16)],
-            }],
+            Autotiles =
+            [
+                new AutotileDefinition
+                {
+                    Name = "grass",
+                    Layout = AutotileLayout.Sixteen,
+                    Tiles = [.. Enumerable.Repeat(0, 16)],
+                },
+            ],
         };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(tilesets: [tileset]));
@@ -33,12 +35,15 @@ public sealed class AutotileValidationTests
     {
         var tileset = ValidationTestData.CreateTileset() with
         {
-            Autotiles = [new AutotileDefinition
-            {
-                Name = "grass",
-                Layout = AutotileLayout.Blob47,
-                Tiles = [0, 1],
-            }],
+            Autotiles =
+            [
+                new AutotileDefinition
+                {
+                    Name = "grass",
+                    Layout = AutotileLayout.Blob47,
+                    Tiles = [0, 1],
+                },
+            ],
         };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(tilesets: [tileset]));
@@ -46,8 +51,9 @@ public sealed class AutotileValidationTests
         ValidationAssertions.AssertContains(
             report,
             ValidationCodes.InvalidAutotile,
-            CryBits.Core.Diagnostics.DiagnosticSeverity.Error,
-            FormattableString.Invariant($"tileset/{ValidationTestData.TilesetId.Value:D}"));
+            Core.Diagnostics.DiagnosticSeverity.Error,
+            FormattableString.Invariant($"tileset/{ValidationTestData.TilesetId.Value:D}")
+        );
     }
 
     /// <summary>Two autotiles of one tileset cannot share a name.</summary>
@@ -60,10 +66,7 @@ public sealed class AutotileValidationTests
             Layout = AutotileLayout.Sixteen,
             Tiles = [.. Enumerable.Repeat(0, 16)],
         };
-        var tileset = ValidationTestData.CreateTileset() with
-        {
-            Autotiles = [rule, rule],
-        };
+        var tileset = ValidationTestData.CreateTileset() with { Autotiles = [rule, rule] };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(tilesets: [tileset]));
 
@@ -74,15 +77,18 @@ public sealed class AutotileValidationTests
     [Fact]
     public void Unknown_tile_index_is_reported()
     {
-        var tiles = Enumerable.Range(0, 16).Select(index => (index == 15 ? 99 : index)).ToArray();
+        var tiles = Enumerable.Range(0, 16).Select(index => index == 15 ? 99 : index).ToArray();
         var tileset = ValidationTestData.CreateTileset() with
         {
-            Autotiles = [new AutotileDefinition
-            {
-                Name = "water",
-                Layout = AutotileLayout.Sixteen,
-                Tiles = [.. tiles],
-            }],
+            Autotiles =
+            [
+                new AutotileDefinition
+                {
+                    Name = "water",
+                    Layout = AutotileLayout.Sixteen,
+                    Tiles = [.. tiles],
+                },
+            ],
         };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(tilesets: [tileset]));
@@ -96,12 +102,15 @@ public sealed class AutotileValidationTests
     {
         var tileset = ValidationTestData.CreateTileset() with
         {
-            Autotiles = [new AutotileDefinition
-            {
-                Name = "water",
-                Layout = (AutotileLayout)99,
-                Tiles = [0],
-            }],
+            Autotiles =
+            [
+                new AutotileDefinition
+                {
+                    Name = "water",
+                    Layout = (AutotileLayout)99,
+                    Tiles = [0],
+                },
+            ],
         };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(tilesets: [tileset]));

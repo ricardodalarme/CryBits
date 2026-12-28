@@ -1,8 +1,8 @@
+using System.Collections.Immutable;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Workspace.Editing;
 
@@ -48,22 +48,10 @@ internal static class ChunkEditing
         ArgumentNullException.ThrowIfNull(chunk);
 
         var hash = ContentHash.From(
-            MapChunkCodec.Encode(
-                chunk.Coord,
-                revision,
-                chunk.Ground,
-                chunk.Fringe,
-                chunk.Collision,
-                chunk.Attributes));
+            MapChunkCodec.Encode(chunk.Coord, revision, chunk.Ground, chunk.Fringe, chunk.Collision, chunk.Attributes)
+        );
 
-        return new MapChunk(
-            chunk.Coord,
-            revision,
-            hash,
-            chunk.Ground,
-            chunk.Fringe,
-            chunk.Collision,
-            chunk.Attributes);
+        return new MapChunk(chunk.Coord, revision, hash, chunk.Ground, chunk.Fringe, chunk.Collision, chunk.Attributes);
     }
 
     /// <summary>Canonicalizes a chunk and reports it as absent when it carries no content.</summary>
@@ -97,7 +85,8 @@ internal static class ChunkEditing
                 updated,
                 chunk.Fringe,
                 chunk.Collision,
-                chunk.Attributes)
+                chunk.Attributes
+            )
             : new MapChunk(
                 chunk.Coord,
                 chunk.Revision,
@@ -105,7 +94,8 @@ internal static class ChunkEditing
                 chunk.Ground,
                 updated,
                 chunk.Collision,
-                chunk.Attributes);
+                chunk.Attributes
+            );
     }
 
     /// <summary>Returns a chunk with one tile blocked or cleared.</summary>
@@ -118,7 +108,8 @@ internal static class ChunkEditing
         var collision = chunk.Collision.WithBlocked(
             TileGeometry.LocalX(localIndex),
             TileGeometry.LocalY(localIndex),
-            blocked);
+            blocked
+        );
 
         return ReferenceEquals(collision, chunk.Collision)
             ? chunk
@@ -129,7 +120,8 @@ internal static class ChunkEditing
                 chunk.Ground,
                 chunk.Fringe,
                 collision,
-                chunk.Attributes);
+                chunk.Attributes
+            );
     }
 
     /// <summary>Returns a chunk with one sparse attribute assigned or removed.</summary>
@@ -166,7 +158,8 @@ internal static class ChunkEditing
             chunk.Ground,
             chunk.Fringe,
             chunk.Collision,
-            attributes);
+            attributes
+        );
     }
 
     private static TileLayer SetTile(TileLayer layer, int localIndex, MapTile tile)
@@ -177,7 +170,8 @@ internal static class ChunkEditing
                 ImmutableArray.Create(new ushort[TileLayer.Length]),
                 ImmutableArray.Create(new ushort[TileLayer.Length]),
                 ImmutableArray.Create(new ushort[TileLayer.Length]),
-                ImmutableArray.Create(new TileFlags[TileLayer.Length]));
+                ImmutableArray.Create(new TileFlags[TileLayer.Length])
+            );
         }
 
         var assetIndex = layer.AssetIndex.SetItem(localIndex, tile.AssetIndex);
@@ -194,7 +188,8 @@ internal static class ChunkEditing
         ImmutableArray<ushort> assetIndex,
         ImmutableArray<ushort> sourceX,
         ImmutableArray<ushort> sourceY,
-        ImmutableArray<TileFlags> flags)
+        ImmutableArray<TileFlags> flags
+    )
     {
         for (var i = 0; i < TileLayer.Length; i++)
         {

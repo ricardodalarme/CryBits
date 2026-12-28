@@ -1,13 +1,10 @@
-using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Tests;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Content.Tests.Validation;
-using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Content.Tests.Validation;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
@@ -41,7 +38,9 @@ public sealed class WorkspaceMaterializationTests
                 WorkspaceTestData.ChunkCoord,
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.Tile()));
+                WorkspaceTestData.Tile()
+            )
+        );
 
         var draft = workspace.BuildDraftSnapshot();
 
@@ -50,10 +49,16 @@ public sealed class WorkspaceMaterializationTests
         Assert.Same(baseSnapshot.Definitions.Npcs, draft.Definitions.Npcs);
         Assert.Same(baseSnapshot.Definitions.Shops, draft.Definitions.Shops);
         Assert.Same(baseSnapshot.Definitions.Tilesets, draft.Definitions.Tilesets);
-        Assert.Same(baseSnapshot.Maps.Get(ValidationTestData.SecondMapId), draft.Maps.Get(ValidationTestData.SecondMapId));
+        Assert.Same(
+            baseSnapshot.Maps.Get(ValidationTestData.SecondMapId),
+            draft.Maps.Get(ValidationTestData.SecondMapId)
+        );
         Assert.Same(baseSnapshot.Assets, draft.Assets);
         Assert.Same(baseSnapshot.Localization, draft.Localization);
-        Assert.NotSame(baseSnapshot.Maps.Get(WorkspaceTestData.FirstMapId), draft.Maps.Get(WorkspaceTestData.FirstMapId));
+        Assert.NotSame(
+            baseSnapshot.Maps.Get(WorkspaceTestData.FirstMapId),
+            draft.Maps.Get(WorkspaceTestData.FirstMapId)
+        );
         Assert.Equal(baseSnapshot.Revision, draft.Revision);
     }
 
@@ -83,8 +88,7 @@ public sealed class WorkspaceMaterializationTests
     {
         var baseSnapshot = WorkspaceTestData.Snapshot();
         var workspace = new ProjectSession(baseSnapshot);
-        var newDialogueId = new ContentId<DialogueDefinition>(
-            Guid.Parse("44444444-0000-4000-8000-000000000044"));
+        var newDialogueId = new ContentId<DialogueDefinition>(Guid.Parse("44444444-0000-4000-8000-000000000044"));
         var dialogue = ValidationTestData.CreateDialogue() with { Id = newDialogueId };
         var quest = ValidationTestData.CreateQuest() with { Experience = 75 };
 
@@ -93,18 +97,16 @@ public sealed class WorkspaceMaterializationTests
 
         var draft = workspace.BuildDraftSnapshot();
 
-        Assert.NotSame(
-            baseSnapshot.Definitions.Get<DialogueDefinition>(),
-            draft.Definitions.Get<DialogueDefinition>());
-        Assert.NotSame(
-            baseSnapshot.Definitions.Get<QuestDefinition>(),
-            draft.Definitions.Get<QuestDefinition>());
-        Assert.Contains(
-            draft.Definitions.Get<DialogueDefinition>().Items,
-            candidate => candidate.Id == newDialogueId);
+        Assert.NotSame(baseSnapshot.Definitions.Get<DialogueDefinition>(), draft.Definitions.Get<DialogueDefinition>());
+        Assert.NotSame(baseSnapshot.Definitions.Get<QuestDefinition>(), draft.Definitions.Get<QuestDefinition>());
+        Assert.Contains(draft.Definitions.Get<DialogueDefinition>().Items, candidate => candidate.Id == newDialogueId);
         Assert.Equal(
             75,
-            draft.Definitions.Get<QuestDefinition>().Items.Single(candidate => candidate.Id == ValidationTestData.QuestId).Experience);
+            draft
+                .Definitions.Get<QuestDefinition>()
+                .Items.Single(candidate => candidate.Id == ValidationTestData.QuestId)
+                .Experience
+        );
         Assert.Same(baseSnapshot.Definitions.Classes, draft.Definitions.Classes);
         Assert.Same(baseSnapshot.Definitions.Items, draft.Definitions.Items);
         Assert.Same(baseSnapshot.Definitions.Npcs, draft.Definitions.Npcs);
@@ -121,12 +123,8 @@ public sealed class WorkspaceMaterializationTests
         var mapId = ValidationTestData.FirstMapId;
 
         workspace.Apply(
-            new SetTileEdit(
-                mapId,
-                new ChunkCoord(0, 0),
-                MapTileLayer.Ground,
-                LocalIndex: 0,
-                WorkspaceTestData.Tile()));
+            new SetTileEdit(mapId, new ChunkCoord(0, 0), MapTileLayer.Ground, LocalIndex: 0, WorkspaceTestData.Tile())
+        );
 
         var draft = workspace.BuildDraftSnapshot();
         var draftMap = draft.Maps.Get(mapId);
@@ -138,9 +136,7 @@ public sealed class WorkspaceMaterializationTests
         Assert.Equal(baseMap.Definition.Spawns, draftMap.Definition.Spawns);
         Assert.Equal(baseMap.Definition.Npcs, draftMap.Definition.Npcs);
         Assert.Equal(baseMap.Definition.Warps, draftMap.Definition.Warps);
-        Assert.Equal(
-            baseMap.Definition.AssetPalette.ToArray(),
-            draftMap.Definition.AssetPalette.ToArray());
+        Assert.Equal(baseMap.Definition.AssetPalette.ToArray(), draftMap.Definition.AssetPalette.ToArray());
     }
 
     /// <summary>The draft map manifest matches the payloads and keeps them in coordinate order.</summary>
@@ -154,14 +150,18 @@ public sealed class WorkspaceMaterializationTests
                 new ChunkCoord(1, 0),
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.Tile()));
+                WorkspaceTestData.Tile()
+            )
+        );
         workspace.Apply(
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 new ChunkCoord(0, 0),
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.Tile()));
+                WorkspaceTestData.Tile()
+            )
+        );
 
         var map = workspace.BuildDraftSnapshot().Maps.Get(WorkspaceTestData.FirstMapId);
 
@@ -171,9 +171,7 @@ public sealed class WorkspaceMaterializationTests
         var previous = new ChunkCoord(int.MinValue, int.MinValue);
         foreach (var entry in map.Definition.Chunks.All)
         {
-            Assert.True(
-                entry.Coord.X > previous.X ||
-                (entry.Coord.X == previous.X && entry.Coord.Y > previous.Y));
+            Assert.True(entry.Coord.X > previous.X || (entry.Coord.X == previous.X && entry.Coord.Y > previous.Y));
             Assert.Equal(entry.Hash, map.GetChunk(entry.Coord).Hash);
             previous = entry.Coord;
         }
@@ -190,14 +188,16 @@ public sealed class WorkspaceMaterializationTests
         var spawn = new SpawnPoint(2, new TilePosition(20, 20), Direction.Down, SpawnKind.Player);
 
         first.Apply(
-            new SetTileEdit(mapId, WorkspaceTestData.ChunkCoord, MapTileLayer.Ground, 0, WorkspaceTestData.Tile()));
+            new SetTileEdit(mapId, WorkspaceTestData.ChunkCoord, MapTileLayer.Ground, 0, WorkspaceTestData.Tile())
+        );
         first.Apply(new AddSpawnEdit(mapId, spawn));
         first.Apply(new SetLocalizationEdit("en", key, "Workspace"));
 
         second.Apply(new SetLocalizationEdit("en", key, "Workspace"));
         second.Apply(new AddSpawnEdit(mapId, spawn));
         second.Apply(
-            new SetTileEdit(mapId, WorkspaceTestData.ChunkCoord, MapTileLayer.Ground, 0, WorkspaceTestData.Tile()));
+            new SetTileEdit(mapId, WorkspaceTestData.ChunkCoord, MapTileLayer.Ground, 0, WorkspaceTestData.Tile())
+        );
 
         Assert.Equal(first.Diff().Changes.ToArray(), second.Diff().Changes.ToArray());
 
@@ -208,7 +208,8 @@ public sealed class WorkspaceMaterializationTests
 
         Assert.Equal(
             firstMap.GetChunk(WorkspaceTestData.ChunkCoord).Hash,
-            secondMap.GetChunk(WorkspaceTestData.ChunkCoord).Hash);
+            secondMap.GetChunk(WorkspaceTestData.ChunkCoord).Hash
+        );
         Assert.Equal(firstMap.Definition.Spawns.ToArray(), secondMap.Definition.Spawns.ToArray());
         Assert.Equal(firstMap.Definition.Chunks.Count, secondMap.Definition.Chunks.Count);
         Assert.Equal(firstDraft.Localization.Get(key), secondDraft.Localization.Get(key));
@@ -227,18 +228,16 @@ public sealed class WorkspaceMaterializationTests
                 coord,
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.Tile()));
+                WorkspaceTestData.Tile()
+            )
+        );
         Assert.True(
-            workspace.BuildDraftSnapshot().Maps.Get(WorkspaceTestData.FirstMapId)
-                .Definition.Chunks.Contains(coord));
+            workspace.BuildDraftSnapshot().Maps.Get(WorkspaceTestData.FirstMapId).Definition.Chunks.Contains(coord)
+        );
 
         workspace.Apply(
-            new SetTileEdit(
-                WorkspaceTestData.FirstMapId,
-                coord,
-                MapTileLayer.Ground,
-                LocalIndex: 0,
-                Value: default));
+            new SetTileEdit(WorkspaceTestData.FirstMapId, coord, MapTileLayer.Ground, LocalIndex: 0, Value: default)
+        );
 
         var map = workspace.BuildDraftSnapshot().Maps.Get(WorkspaceTestData.FirstMapId);
         Assert.False(map.Definition.Chunks.Contains(coord));
@@ -257,14 +256,18 @@ public sealed class WorkspaceMaterializationTests
         var item = baseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId);
         var workspace = new ProjectSession(baseSnapshot);
 
-        workspace.Apply(new AddDefinitionEdit<ItemDefinition>(
-            WorkspaceTestData.NewItem(ValidationTestData.ItemNameKey)));
+        workspace.Apply(
+            new AddDefinitionEdit<ItemDefinition>(WorkspaceTestData.NewItem(ValidationTestData.ItemNameKey))
+        );
         workspace.Apply(new RemoveChunkEdit(ValidationTestData.FirstMapId, WorkspaceTestData.ChunkCoord));
         workspace.Apply(new SetRuleEdit(WorkspaceTestData.Rules(1500)));
 
         Assert.Equal(itemCount, baseSnapshot.Definitions.Items.Count);
         Assert.Same(firstMap, baseSnapshot.Maps.Get(ValidationTestData.FirstMapId));
-        Assert.Same(firstChunk, baseSnapshot.Maps.Get(ValidationTestData.FirstMapId).GetChunk(WorkspaceTestData.ChunkCoord));
+        Assert.Same(
+            firstChunk,
+            baseSnapshot.Maps.Get(ValidationTestData.FirstMapId).GetChunk(WorkspaceTestData.ChunkCoord)
+        );
         Assert.Same(item, baseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId));
         Assert.Equal(1000, baseSnapshot.Rules.Loot.GlobalChanceMultiplierPerMille);
     }

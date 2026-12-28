@@ -9,4 +9,5 @@ namespace CryBits.Content.Definitions;
 /// <param name="Amount">The number of items in the stack.</param>
 public readonly record struct ItemStackDefinition(
     [property: Form("Item")] ContentId<ItemDefinition> Item,
-    [property: Form("Amount", Min = 1, Start = 1)] int Amount);
+    [property: Form("Amount", Min = 1, Start = 1)] int Amount
+);

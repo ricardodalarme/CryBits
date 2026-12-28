@@ -1,5 +1,4 @@
 using CryBits.Client.Modules;
-using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Gameplay.Shared.Registration;
@@ -27,9 +26,7 @@ public sealed class ServerModuleLoadingTests : IDisposable
         var modules = _folder.CreateSubdirectory(ModuleFolder.Name);
         foreach (var name in new[] { "Mining.Shared.dll", "Mining.Server.dll", "Mining.Client.dll" })
         {
-            File.Copy(
-                Path.Combine(AppContext.BaseDirectory, name),
-                Path.Combine(modules.FullName, name));
+            File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(modules.FullName, name));
         }
 
         return modules.FullName;
@@ -45,33 +42,27 @@ public sealed class ServerModuleLoadingTests : IDisposable
     public void A_game_folder_loads_its_shared_and_server_module_parts()
     {
         Modules();
-        WriteOre("""{ "id": "0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b", "name": "ore.copper.name", "experience": 25 }""");
+        WriteOre( /*lang=json,strict*/
+            """{ "id": "0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b", "name": "ore.copper.name", "experience": 25 }"""
+        );
         var content = ReplicationTestKit.NewContent();
 
-        GameModel model = ServerGameState.LoadModules(
-            _folder.FullName,
-            content,
-            out DefinitionSet definitions);
+        var model = ServerGameState.LoadModules(_folder.FullName, content, out var definitions);
 
         Assert.True(model.Components.Contains(typeof(MiningSkill)));
         Assert.True(model.Components.Contains(typeof(OreNode)));
         Assert.True(model.Commands.Contains(typeof(Mine)));
         Assert.True(model.Events.Contains(typeof(Mined)));
         Assert.True(model.Server().HasSystem<MiningSystem>());
-        Assert.True(model.Server().HasSystem<CryBits.Gameplay.Server.Movement.MovementSystem>());
+        Assert.True(model.Server().HasSystem<Gameplay.Server.Movement.MovementSystem>());
         Assert.Equal(25, Assert.Single(definitions.Get<OreDefinition>().Items).Experience);
-        Assert.Contains(
-            model.Warnings,
-            warning => warning.Contains("Mining.Client.dll", StringComparison.Ordinal));
+        Assert.Contains(model.Warnings, warning => warning.Contains("Mining.Client.dll", StringComparison.Ordinal));
     }
 
     [Fact]
     public void A_game_folder_without_modules_loads_the_engine_alone()
     {
-        GameModel model = ServerGameState.LoadModules(
-            _folder.FullName,
-            ReplicationTestKit.NewContent(),
-            out _);
+        var model = ServerGameState.LoadModules(_folder.FullName, ReplicationTestKit.NewContent(), out _);
 
         Assert.False(model.Components.Contains(typeof(MiningSkill)));
         Assert.Equal(NetworkContract.HashFor(RpgShared.Model), NetworkContract.HashFor(model));
@@ -82,53 +73,73 @@ public sealed class ServerModuleLoadingTests : IDisposable
     public void Server_and_client_agree_on_the_module_contract_and_refuse_an_engine_only_peer()
     {
         Modules();
-        WriteOre("""{ "id": "0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b", "name": "ore.copper.name", "experience": 25 }""");
+        WriteOre( /*lang=json,strict*/
+            """{ "id": "0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b", "name": "ore.copper.name", "experience": 25 }"""
+        );
         var content = ReplicationTestKit.NewContent();
-        GameModel server = ServerGameState.LoadModules(_folder.FullName, content, out _);
-        ClientModuleHost client = ClientModuleHost.Load(_folder.FullName);
+        var server = ServerGameState.LoadModules(_folder.FullName, content, out _);
+        var client = ClientModuleHost.Load(_folder.FullName);
 
         Assert.Equal(NetworkContract.HashFor(server), NetworkContract.HashFor(client.Model));
         Assert.NotEqual(NetworkContract.HashFor(RpgShared.Model), NetworkContract.HashFor(server));
-        Assert.Contains(
-            client.Warnings,
-            warning => warning.Contains("Mining.Server.dll", StringComparison.Ordinal));
+        Assert.Contains(client.Warnings, warning => warning.Contains("Mining.Server.dll", StringComparison.Ordinal));
 
-        var handshake = new ServerHandshake(new ServerHandshakeOptions(
-            ProtocolVersion.Current,
-            NetworkContract.HashFor(server),
-            Guid.NewGuid(),
-            30,
-            30,
-            content.Revision.Value,
-            ContentHash.FromUtf8("manifest"),
-            0,
-            0,
-            0,
-            Contract: NetworkContract.SummaryFor(server)));
+        var handshake = new ServerHandshake(
+            new ServerHandshakeOptions(
+                ProtocolVersion.Current,
+                NetworkContract.HashFor(server),
+                Guid.NewGuid(),
+                30,
+                30,
+                content.Revision.Value,
+                ContentHash.FromUtf8("manifest"),
+                0,
+                0,
+                0,
+                Contract: NetworkContract.SummaryFor(server)
+            )
+        );
 
-        HandshakeStep refused = handshake.AcceptClientHello(
-            new ClientHello(ProtocolVersion.Current, NetworkContract.HashFor(RpgShared.Model), "test", content.Revision.Value, 0),
+        var refused = handshake.AcceptClientHello(
+            new ClientHello(
+                ProtocolVersion.Current,
+                NetworkContract.HashFor(RpgShared.Model),
+                "test",
+                content.Revision.Value,
+                0
+            ),
             0,
-            100);
+            100
+        );
         Assert.True(refused.IsRejected);
         Assert.Equal(ProtocolErrorCode.SchemaMismatch, refused.Error!.Value.Code);
 
-        var matching = new ServerHandshake(new ServerHandshakeOptions(
-            ProtocolVersion.Current,
-            NetworkContract.HashFor(server),
-            Guid.NewGuid(),
-            30,
-            30,
-            content.Revision.Value,
-            ContentHash.FromUtf8("manifest"),
+        var matching = new ServerHandshake(
+            new ServerHandshakeOptions(
+                ProtocolVersion.Current,
+                NetworkContract.HashFor(server),
+                Guid.NewGuid(),
+                30,
+                30,
+                content.Revision.Value,
+                ContentHash.FromUtf8("manifest"),
+                0,
+                0,
+                0,
+                Contract: NetworkContract.SummaryFor(server)
+            )
+        );
+        var accepted = matching.AcceptClientHello(
+            new ClientHello(
+                ProtocolVersion.Current,
+                NetworkContract.HashFor(client.Model),
+                "test",
+                content.Revision.Value,
+                0
+            ),
             0,
-            0,
-            0,
-            Contract: NetworkContract.SummaryFor(server)));
-        HandshakeStep accepted = matching.AcceptClientHello(
-            new ClientHello(ProtocolVersion.Current, NetworkContract.HashFor(client.Model), "test", content.Revision.Value, 0),
-            0,
-            100);
+            100
+        );
         Assert.Equal(HandshakeAction.SendServerHello, accepted.Action);
     }
 
@@ -139,7 +150,8 @@ public sealed class ServerModuleLoadingTests : IDisposable
         File.WriteAllText(Path.Combine(modules.FullName, "broken.dll"), "not an assembly");
 
         var error = Assert.Throws<ModuleException>(() =>
-            ServerGameState.LoadModules(_folder.FullName, ReplicationTestKit.NewContent(), out _));
+            ServerGameState.LoadModules(_folder.FullName, ReplicationTestKit.NewContent(), out _)
+        );
 
         Assert.Contains("broken.dll", error.Message, StringComparison.Ordinal);
     }
@@ -153,7 +165,8 @@ public sealed class ServerModuleLoadingTests : IDisposable
         File.Copy(shared, Path.Combine(modules.FullName, "Duplicate.Shared.dll"));
 
         var error = Assert.Throws<ModuleException>(() =>
-            ServerGameState.LoadModules(_folder.FullName, ReplicationTestKit.NewContent(), out _));
+            ServerGameState.LoadModules(_folder.FullName, ReplicationTestKit.NewContent(), out _)
+        );
 
         Assert.Contains("Mining", error.Message, StringComparison.Ordinal);
     }
@@ -162,10 +175,13 @@ public sealed class ServerModuleLoadingTests : IDisposable
     public void A_wrong_module_definition_stops_startup_with_the_file_and_field()
     {
         Modules();
-        WriteOre("""{ "id": "0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b", "name": "ore.copper.name", "experience": 0 }""");
+        WriteOre( /*lang=json,strict*/
+            """{ "id": "0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b", "name": "ore.copper.name", "experience": 0 }"""
+        );
 
         var error = Assert.Throws<ModuleException>(() =>
-            ServerGameState.LoadModules(_folder.FullName, ReplicationTestKit.NewContent(), out _));
+            ServerGameState.LoadModules(_folder.FullName, ReplicationTestKit.NewContent(), out _)
+        );
 
         Assert.Contains("copper.json", error.Message, StringComparison.Ordinal);
         Assert.Contains("experience", error.Message, StringComparison.Ordinal);

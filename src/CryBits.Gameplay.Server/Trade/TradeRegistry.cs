@@ -1,12 +1,12 @@
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Trade;
-using CryBits.Gameplay.Server.History;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Trade;
 
 namespace CryBits.Gameplay.Server.Trade;
 
@@ -65,13 +65,9 @@ public sealed class TradeRegistry : ISlotHolds
     public const int ChangeCapacity = SessionCapacity * 2;
 
     private const int NotConfirmedVersion = -1;
-
-    private readonly TradeRules _rules;
     private readonly ITradeJournal _journal;
     private readonly SessionRecord[] _sessions = new SessionRecord[SessionCapacity];
     private readonly TradeChangeFact[] _changes = new TradeChangeFact[ChangeCapacity];
-    private int _changeCount;
-    private int _droppedChangeCount;
     private ulong _nextTradeId;
 
     /// <summary>Initializes an empty trade registry.</summary>
@@ -96,10 +92,11 @@ public sealed class TradeRegistry : ISlotHolds
         {
             throw new ArgumentException(
                 "A trade registry must belong to exactly one zone; the zone identity must not be empty.",
-                nameof(zone));
+                nameof(zone)
+            );
         }
 
-        _rules = rules;
+        Rules = rules;
         Zone = zone;
         _journal = journal;
         _nextTradeId = idSeed == 0 ? DefaultIdSeed : idSeed;
@@ -109,7 +106,7 @@ public sealed class TradeRegistry : ISlotHolds
     public ZoneId Zone { get; }
 
     /// <summary>Gets the tunables the registry applies.</summary>
-    public TradeRules Rules => _rules;
+    public TradeRules Rules { get; }
 
     /// <summary>Reports whether an accepted trade has reached durable storage.</summary>
     /// <param name="trade">The trade identity.</param>
@@ -130,13 +127,13 @@ public sealed class TradeRegistry : ISlotHolds
     /// The span is a view over registry storage and is valid until the next mutation, drain, or clear.
     /// Each fact carries the offers as they were when the transition was recorded.
     /// </remarks>
-    public ReadOnlySpan<TradeChangeFact> PendingChanges => _changes.AsSpan(0, _changeCount);
+    public ReadOnlySpan<TradeChangeFact> PendingChanges => _changes.AsSpan(0, PendingChangeCount);
 
     /// <summary>Gets the number of undrained change facts.</summary>
-    public int PendingChangeCount => _changeCount;
+    public int PendingChangeCount { get; private set; }
 
     /// <summary>Gets the number of change facts dropped because the fact ring was full.</summary>
-    public int DroppedChangeCount => _droppedChangeCount;
+    public int DroppedChangeCount { get; private set; }
 
     /// <summary>Gets the number of active sessions, including finished ones not yet recycled.</summary>
     public int ActiveSessionCount
@@ -278,7 +275,7 @@ public sealed class TradeRegistry : ISlotHolds
         var index = IndexOf(trade);
         if (index < 0)
         {
-            return ReadOnlySpan<TradeOffer>.Empty;
+            return [];
         }
 
         ref var session = ref _sessions[index];
@@ -288,9 +285,7 @@ public sealed class TradeRegistry : ISlotHolds
             return session.OffersA.AsReadOnlySpan(session.OfferCountA);
         }
 
-        return session.ParticipantB.Equals(owner)
-            ? session.OffersB.AsReadOnlySpan(session.OfferCountB)
-            : ReadOnlySpan<TradeOffer>.Empty;
+        return session.ParticipantB.Equals(owner) ? session.OffersB.AsReadOnlySpan(session.OfferCountB) : [];
     }
 
     /// <summary>Opens a trade session between two participants.</summary>
@@ -311,7 +306,8 @@ public sealed class TradeRegistry : ISlotHolds
         EntityHandle actorHandle,
         EntityKey target,
         EntityHandle targetHandle,
-        out TradeFailure failure)
+        out TradeFailure failure
+    )
     {
         failure = TradeFailure.InvalidTarget;
 
@@ -347,7 +343,7 @@ public sealed class TradeRegistry : ISlotHolds
             Failure = TradeFailure.None,
             CancelReason = TradeCancelReason.Command,
             CreatedTick = tick.Value,
-            InviteExpiryTick = ExpiryTick(tick, _rules.InviteExpiryTicks),
+            InviteExpiryTick = ExpiryTick(tick, Rules.InviteExpiryTicks),
             LastActivityTick = tick.Value,
             ConfirmedVersionA = NotConfirmedVersion,
             ConfirmedVersionB = NotConfirmedVersion,
@@ -375,7 +371,8 @@ public sealed class TradeRegistry : ISlotHolds
         in InventoryState inventory,
         int slot,
         int amount,
-        out TradeFailure failure)
+        out TradeFailure failure
+    )
     {
         failure = TradeFailure.NoSession;
 
@@ -386,7 +383,7 @@ public sealed class TradeRegistry : ISlotHolds
 
         ref var session = ref _sessions[index];
 
-        if (IsUnfinished(session.State) == false)
+        if (!IsUnfinished(session.State))
         {
             failure = TradeFailure.SessionClosed;
             return false;
@@ -499,12 +496,7 @@ public sealed class TradeRegistry : ISlotHolds
     /// <see cref="TradeFailure.OfferChanged"/> and confirms nothing. That keeps a late confirmation from
     /// committing a newer offer set the player never saw.
     /// </remarks>
-    public bool TryConfirm(
-        Tick tick,
-        EntityKey actor,
-        EntityKey target,
-        int offerVersion,
-        out TradeFailure failure)
+    public bool TryConfirm(Tick tick, EntityKey actor, EntityKey target, int offerVersion, out TradeFailure failure)
     {
         failure = TradeFailure.NoSession;
 
@@ -515,7 +507,7 @@ public sealed class TradeRegistry : ISlotHolds
 
         ref var session = ref _sessions[index];
 
-        if (IsUnfinished(session.State) == false)
+        if (!IsUnfinished(session.State))
         {
             failure = TradeFailure.SessionClosed;
             return false;
@@ -550,9 +542,11 @@ public sealed class TradeRegistry : ISlotHolds
             session.ConfirmedVersionB = session.Version;
         }
 
-        if (session.ConfirmedVersionA == session.Version
+        if (
+            session.ConfirmedVersionA == session.Version
             && session.ConfirmedVersionB == session.Version
-            && session.Version >= 0)
+            && session.Version >= 0
+        )
         {
             session.State = TradeState.Confirmed;
         }
@@ -725,7 +719,8 @@ public sealed class TradeRegistry : ISlotHolds
         out TradeFailure failure,
         EquipmentState? equipmentA = null,
         EquipmentState? equipmentB = null,
-        ImmutableArray<ItemHistoryFact> history = default)
+        ImmutableArray<ItemHistoryFact> history = default
+    )
     {
         ArgumentNullException.ThrowIfNull(content);
 
@@ -746,9 +741,11 @@ public sealed class TradeRegistry : ISlotHolds
             return false;
         }
 
-        if (session.State != TradeState.Confirmed
+        if (
+            session.State != TradeState.Confirmed
             || session.ConfirmedVersionA != session.Version
-            || session.ConfirmedVersionB != session.Version)
+            || session.ConfirmedVersionB != session.Version
+        )
         {
             failure = TradeFailure.NotConfirmed;
             return false;
@@ -794,8 +791,24 @@ public sealed class TradeRegistry : ISlotHolds
 
         var receivingReservations = new CommitReservations(this, session.Id);
 
-        if (!DepositAll(content, ref workingB, session.OffersA, session.OfferCountA, session.ParticipantB, receivingReservations)
-            || !DepositAll(content, ref workingA, session.OffersB, session.OfferCountB, session.ParticipantA, receivingReservations))
+        if (
+            !DepositAll(
+                content,
+                ref workingB,
+                session.OffersA,
+                session.OfferCountA,
+                session.ParticipantB,
+                receivingReservations
+            )
+            || !DepositAll(
+                content,
+                ref workingA,
+                session.OffersB,
+                session.OfferCountB,
+                session.ParticipantA,
+                receivingReservations
+            )
+        )
         {
             Cancel(index, TradeFailure.InventoryFull, TradeCancelReason.Command, tick);
             failure = TradeFailure.InventoryFull;
@@ -808,7 +821,8 @@ public sealed class TradeRegistry : ISlotHolds
             session.ParticipantA,
             session.ParticipantB,
             workingA,
-            workingB)
+            workingB
+        )
         {
             EquipmentA = equipmentA,
             EquipmentB = equipmentB,
@@ -830,7 +844,8 @@ public sealed class TradeRegistry : ISlotHolds
             session.HandleB,
             participantA,
             participantB,
-            tick);
+            tick
+        );
 
         session.State = TradeState.Committed;
         session.Failure = TradeFailure.None;
@@ -844,13 +859,7 @@ public sealed class TradeRegistry : ISlotHolds
         session.ConfirmedVersionB = NotConfirmedVersion;
         session.FinishedTick = tick.Value;
 
-        plan = new TradeCommitPlan(
-            committedTrade,
-            participantA,
-            participantB,
-            workingA,
-            workingB,
-            committedEvent);
+        plan = new TradeCommitPlan(committedTrade, participantA, participantB, workingA, workingB, committedEvent);
         failure = TradeFailure.None;
         return true;
     }
@@ -862,13 +871,24 @@ public sealed class TradeRegistry : ISlotHolds
         in TradeOfferBuffer offers,
         int count,
         EntityKey owner,
-        CommitReservations reservations)
+        CommitReservations reservations
+    )
     {
         for (var index = 0; index < count; index++)
         {
             var offer = offers[index];
 
-            if (!TradeTransfer.TryDeposit(content, destination, offer.Item, offer.Amount, reservations, owner, out destination))
+            if (
+                !TradeTransfer.TryDeposit(
+                    content,
+                    destination,
+                    offer.Item,
+                    offer.Amount,
+                    reservations,
+                    owner,
+                    out destination
+                )
+            )
             {
                 return false;
             }
@@ -976,7 +996,7 @@ public sealed class TradeRegistry : ISlotHolds
             return false;
         }
 
-        if (tick.Value - session.LastActivityTick < _rules.OfferTimeoutTicks)
+        if (tick.Value - session.LastActivityTick < Rules.OfferTimeoutTicks)
         {
             return false;
         }
@@ -988,7 +1008,7 @@ public sealed class TradeRegistry : ISlotHolds
     /// <summary>Recycles a finished session once its retention has elapsed.</summary>
     private bool RecycleIfExpired(ref SessionRecord session, Tick tick)
     {
-        if (tick.Value - session.FinishedTick < _rules.FinishedRetentionTicks)
+        if (tick.Value - session.FinishedTick < Rules.FinishedRetentionTicks)
         {
             return false;
         }
@@ -1029,22 +1049,22 @@ public sealed class TradeRegistry : ISlotHolds
     /// <param name="tick">The authoritative tick.</param>
     private void RecordChange(in SessionRecord session, TradeChangeKind kind, Tick tick)
     {
-        if (_changeCount == ChangeCapacity)
+        if (PendingChangeCount == ChangeCapacity)
         {
             for (var index = 1; index < ChangeCapacity; index++)
             {
                 _changes[index - 1] = _changes[index];
             }
 
-            _changeCount--;
-            _droppedChangeCount++;
+            PendingChangeCount--;
+            DroppedChangeCount++;
         }
 
         var confirmedA = session.Version >= 0 && session.ConfirmedVersionA == session.Version;
         var confirmedB = session.Version >= 0 && session.ConfirmedVersionB == session.Version;
         SnapshotOffers(session.OffersA, session.OfferCountA, out var offersA, out var offerCountA);
         SnapshotOffers(session.OffersB, session.OfferCountB, out var offersB, out var offerCountB);
-        _changes[_changeCount] = new TradeChangeFact(
+        _changes[PendingChangeCount] = new TradeChangeFact(
             session.Id,
             session.ParticipantA,
             session.ParticipantB,
@@ -1056,8 +1076,9 @@ public sealed class TradeRegistry : ISlotHolds
             offersB,
             offerCountA,
             offerCountB,
-            tick);
-        _changeCount++;
+            tick
+        );
+        PendingChangeCount++;
     }
 
     /// <summary>Copies one side's offers into immutable event storage at record time.</summary>
@@ -1069,7 +1090,8 @@ public sealed class TradeRegistry : ISlotHolds
         in TradeOfferBuffer offers,
         int count,
         out TradeOfferList snapshot,
-        out int snapshotCount)
+        out int snapshotCount
+    )
     {
         snapshot = default;
         snapshotCount = Math.Min(count, TradeUpdatedEvent.MaxOffersPerSide);
@@ -1086,16 +1108,16 @@ public sealed class TradeRegistry : ISlotHolds
     /// <returns>The number of facts copied.</returns>
     public int DrainPendingChanges(Span<TradeChangeFact> destination)
     {
-        var count = Math.Min(_changeCount, destination.Length);
+        var count = Math.Min(PendingChangeCount, destination.Length);
 
         for (var index = 0; index < count; index++)
         {
             destination[index] = _changes[index];
         }
 
-        _changeCount -= count;
+        PendingChangeCount -= count;
 
-        for (var index = 0; index < _changeCount; index++)
+        for (var index = 0; index < PendingChangeCount; index++)
         {
             _changes[index] = _changes[index + count];
         }
@@ -1104,7 +1126,7 @@ public sealed class TradeRegistry : ISlotHolds
     }
 
     /// <summary>Clears the buffered change facts.</summary>
-    public void ClearPendingChanges() => _changeCount = 0;
+    public void ClearPendingChanges() => PendingChangeCount = 0;
 
     /// <summary>Finds the active session two participants share.</summary>
     private bool TryFindSession(EntityKey actor, EntityKey target, out int index)
@@ -1221,15 +1243,15 @@ public sealed class TradeRegistry : ISlotHolds
             session.ConfirmedVersionB == session.Version && session.Version >= 0,
             session.CreatedTick,
             session.InviteExpiryTick,
-            session.Active);
+            session.Active
+        );
 
     /// <summary>Determines whether a session state accepts offers and confirmations.</summary>
     private static bool IsUnfinished(TradeState state) =>
         state is TradeState.Inviting or TradeState.Offering or TradeState.Confirmed;
 
     /// <summary>Determines whether a session state is terminal.</summary>
-    private static bool IsFinished(TradeState state) =>
-        state is TradeState.Committed or TradeState.Cancelled;
+    private static bool IsFinished(TradeState state) => state is TradeState.Committed or TradeState.Cancelled;
 
     /// <summary>Builds the reservation bit of one inventory slot.</summary>
     /// <param name="slot">The zero-based inventory slot, smaller than <see cref="InventoryState.Capacity"/>.</param>
@@ -1245,7 +1267,8 @@ public sealed class TradeRegistry : ISlotHolds
             throw new ArgumentOutOfRangeException(
                 nameof(slot),
                 slot,
-                "A trade reservation mask supports inventory slots 0..63.");
+                "A trade reservation mask supports inventory slots 0..63."
+            );
         }
 
         return 1UL << slot;

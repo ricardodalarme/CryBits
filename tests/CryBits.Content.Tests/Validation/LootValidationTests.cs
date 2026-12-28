@@ -1,7 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Content.Validation;
 using CryBits.Core.Ids;
-using Xunit;
 
 namespace CryBits.Content.Tests.Validation;
 
@@ -22,7 +21,9 @@ public sealed class LootValidationTests
         var messages = Messages(Chain(12, rolls: 1));
 
         Assert.Contains(messages, static message => message.Contains("nested more than", StringComparison.Ordinal));
-        Assert.DoesNotContain(messages, static message => message.Contains("contains itself", StringComparison.Ordinal));
+        Assert.DoesNotContain(messages, static message =>
+            message.Contains("contains itself", StringComparison.Ordinal)
+        );
     }
 
     [Fact]
@@ -30,12 +31,17 @@ public sealed class LootValidationTests
     {
         LootTableDefinition[] tables = [Link(0, 1, rolls: 1), Link(1, 0, rolls: 1)];
 
-        Assert.Contains(Messages(tables), static message => message.Contains("contains itself", StringComparison.Ordinal));
+        Assert.Contains(Messages(tables), static message =>
+            message.Contains("contains itself", StringComparison.Ordinal)
+        );
     }
 
     private static string[] Messages(LootTableDefinition[] tables) =>
-        [.. ContentValidator.Validate(ValidationTestData.CreateSnapshot(lootTables: tables))
-            .Diagnostics.Select(static diagnostic => diagnostic.Message)];
+        [
+            .. ContentValidator
+                .Validate(ValidationTestData.CreateSnapshot(lootTables: tables))
+                .Diagnostics.Select(static diagnostic => diagnostic.Message),
+        ];
 
     private static LootTableDefinition[] Chain(int links, int rolls) =>
         [.. Enumerable.Range(0, links).Select(index => Link(index, index == links - 1 ? null : index + 1, rolls))];
@@ -43,16 +49,17 @@ public sealed class LootValidationTests
     private static ContentId<LootTableDefinition> Id(int index) =>
         new(new Guid(index + 1, 0, 0, [0, 0, 0, 0, 0, 0, 0, 9]));
 
-    private static LootTableDefinition Link(int index, int? next, int rolls) => new()
-    {
-        Id = Id(index),
-        Name = ValidationTestData.FirstMapNameKey,
-        Rolls = rolls,
-        Entries =
-        [
-            next is { } nested
-                ? new LootTableEntry { Table = Id(nested), Weight = 1 }
-                : new LootTableEntry { Item = ValidationTestData.ItemId, Weight = 1 },
-        ],
-    };
+    private static LootTableDefinition Link(int index, int? next, int rolls) =>
+        new()
+        {
+            Id = Id(index),
+            Name = ValidationTestData.FirstMapNameKey,
+            Rolls = rolls,
+            Entries =
+            [
+                next is { } nested
+                    ? new LootTableEntry { Table = Id(nested), Weight = 1 }
+                    : new LootTableEntry { Item = ValidationTestData.ItemId, Weight = 1 },
+            ],
+        };
 }

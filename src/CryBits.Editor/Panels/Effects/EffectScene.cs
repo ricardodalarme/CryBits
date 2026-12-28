@@ -1,9 +1,9 @@
-using CryBits.Core.Time;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Core.Time;
 using CryBits.Editor.Panels.Animations;
 using CryBits.Rendering.Atmosphere;
 using CryBits.Rendering.Camera;
@@ -57,7 +57,8 @@ public sealed record EffectSceneOptions(
     bool OnSelf = false,
     Direction Facing = Direction.Right,
     EffectBackground Background = EffectBackground.Day,
-    bool ReduceFlashing = false);
+    bool ReduceFlashing = false
+);
 
 /// <summary>
 /// Two characters and an effect at one moment, drawn by the code the game draws it with. The same
@@ -80,12 +81,15 @@ public static class EffectScene
     {
         ArgumentNullException.ThrowIfNull(effect);
         var own = Math.Max(effect.DurationMs, Math.Max(effect.HitStopMs, effect.VictimFlashMs));
-        return Math.Max(500, playAs switch
-        {
-            EffectPlayAs.Lasting => HeldMs + effect.DurationMs,
-            EffectPlayAs.Shot => FlightMs + effect.DurationMs,
-            _ => own,
-        });
+        return Math.Max(
+            500,
+            playAs switch
+            {
+                EffectPlayAs.Lasting => HeldMs + effect.DurationMs,
+                EffectPlayAs.Shot => FlightMs + effect.DurationMs,
+                _ => own,
+            }
+        );
     }
 
     /// <summary>Draws the preview at a moment.</summary>
@@ -107,7 +111,8 @@ public static class EffectScene
         int width,
         int height,
         FlashGate? gate = null,
-        MapSceneBuilder? maps = null)
+        MapSceneBuilder? maps = null
+    )
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(effect);
@@ -123,8 +128,11 @@ public static class EffectScene
             _ => (1, 0),
         };
         var classDefinition = content.Definitions.Classes.Items.FirstOrDefault();
-        var map = options.Background == EffectBackground.Map && maps is not null
-            && classDefinition is not null && content.Maps.TryGet(classDefinition.StartMap, out var start)
+        var map =
+            options.Background == EffectBackground.Map
+            && maps is not null
+            && classDefinition is not null
+            && content.Maps.TryGet(classDefinition.StartMap, out var start)
                 ? start
                 : null;
         var from = map?.Definition.Spawns is [var spawn, ..]
@@ -134,16 +142,20 @@ public static class EffectScene
         var back = Opposite(options.Facing);
 
         var casterSprite = Sheet(content, classDefinition?.Sprite);
-        var otherSprite = content.Definitions.Npcs.Items
-            .Select(npc => Sheet(content, npc.Sprite))
-            .FirstOrDefault(static sheet => sheet is not null) ?? casterSprite;
+        var otherSprite = content
+            .Definitions.Npcs.Items.Select(npc => Sheet(content, npc.Sprite))
+            .FirstOrDefault(static sheet => sheet is not null)
+            ?? casterSprite;
         var casterAt = Anchors(from, casterSprite, pixel, options.Facing);
         var otherAt = Anchors(to, otherSprite, pixel, back);
 
         // What the effect happens to, and who did it.
         var (subject, subjectAt) = options.OnSelf ? (Caster, casterAt) : (Other, otherAt);
         var (source, sourceAt) = options.OnSelf ? (default(EntityKey), (VisualAnchors?)null) : (Caster, casterAt);
-        VisualAnchors? Locate(EntityKey key) => key == Caster ? casterAt : key == Other ? otherAt : null;
+        VisualAnchors? Locate(EntityKey key) =>
+            key == Caster ? casterAt
+            : key == Other ? otherAt
+            : null;
 
         var stage = new VisualStage
         {
@@ -189,7 +201,9 @@ public static class EffectScene
                         {
                             // A shot flies at the height of the body.
                             var flown = new WorldPosition(
-                                casterAt.Center.X + (int)(driftX * age), casterAt.Center.Y + (int)(driftY * age));
+                                casterAt.Center.X + (int)(driftX * age),
+                                casterAt.Center.Y + (int)(driftY * age)
+                            );
                             at = new VisualAnchors(flown, flown, flown)
                             {
                                 Angle = VisualAnchors.AngleOf(options.Facing),
@@ -219,7 +233,8 @@ public static class EffectScene
             zoom,
             pixel,
             width,
-            height);
+            height
+        );
 
         var view = camera.VisibleWorld;
         var area = new RectF(view.X, view.Y, view.Width, view.Height);
@@ -245,7 +260,18 @@ public static class EffectScene
         AddCharacter(builder, content, classDefinition, casterSprite, from, options.Facing, clock, pixel, default, 0);
         if (!options.OnSelf)
         {
-            AddCharacter(builder, content, null, otherSprite, to, back, clock, pixel, feel.Push(Other), feel.FlashOf(Other));
+            AddCharacter(
+                builder,
+                content,
+                null,
+                otherSprite,
+                to,
+                back,
+                clock,
+                pixel,
+                feel.Push(Other),
+                feel.FlashOf(Other)
+            );
         }
 
         stage.Draw(builder, pixel, content.Assets, area);
@@ -255,7 +281,13 @@ public static class EffectScene
             List<LightSource> lights = [];
             stage.AddLights(lights);
             new LightField().Add(
-                builder, view, tile / 4, LightField.Darkness(80), lights, (ulong)(milliseconds * TickRate.DefaultHertz / 1000));
+                builder,
+                view,
+                tile / 4,
+                LightField.Darkness(80),
+                lights,
+                (ulong)(milliseconds * TickRate.DefaultHertz / 1000)
+            );
         }
 
         if (stage.Flash() is { } flash)
@@ -266,13 +298,14 @@ public static class EffectScene
         return (builder.Build(), camera);
     }
 
-    private static Direction Opposite(Direction facing) => facing switch
-    {
-        Direction.Up => Direction.Down,
-        Direction.Down => Direction.Up,
-        Direction.Left => Direction.Right,
-        _ => Direction.Left,
-    };
+    private static Direction Opposite(Direction facing) =>
+        facing switch
+        {
+            Direction.Up => Direction.Down,
+            Direction.Down => Direction.Up,
+            Direction.Left => Direction.Right,
+            _ => Direction.Left,
+        };
 
     private static AssetDescriptor? Sheet(ContentSnapshot content, AssetId? id) =>
         id is { } wanted && content.Assets.TryGet(wanted, out var asset) && asset.SpriteSheet is not null
@@ -299,8 +332,14 @@ public static class EffectScene
         {
             for (var x = Floor(view.X, tile); x * tile < view.Right; x++)
             {
-                into.Add(new DrawQuad(
-                    new RectF(x * tile, y * tile, tile, tile), ((x + y) & 1) == 0 ? one : two, SceneLayers.Ground, 0));
+                into.Add(
+                    new DrawQuad(
+                        new RectF(x * tile, y * tile, tile, tile),
+                        ((x + y) & 1) == 0 ? one : two,
+                        SceneLayers.Ground,
+                        0
+                    )
+                );
             }
         }
     }
@@ -315,17 +354,21 @@ public static class EffectScene
         ulong clock,
         int pixel,
         (int X, int Y) push,
-        byte flash)
+        byte flash
+    )
     {
         var (x, y) = (feet.X + push.X, feet.Y + push.Y);
         if (body?.SpriteSheet is not { } sheet || !sheet.TryGetAnimation("idle", out var idle))
         {
             // A game without pictures yet still shows where the characters are.
-            into.Add(new DrawQuad(
-                new RectF(x - (8 * pixel), y - (24 * pixel), 16 * pixel, 24 * pixel),
-                flash > 127 ? Rgba.White : new Rgba(150, 120, 100, 255),
-                SceneLayers.Characters,
-                y));
+            into.Add(
+                new DrawQuad(
+                    new RectF(x - (8 * pixel), y - (24 * pixel), 16 * pixel, 24 * pixel),
+                    flash > 127 ? Rgba.White : new Rgba(150, 120, 100, 255),
+                    SceneLayers.Characters,
+                    y
+                )
+            );
             return;
         }
 
@@ -333,26 +376,35 @@ public static class EffectScene
         {
             SpriteSheetDirections.Four => facing switch
             {
-                Direction.Up => 0, Direction.Right => 1, Direction.Left => 3, _ => 2,
+                Direction.Up => 0,
+                Direction.Right => 1,
+                Direction.Left => 3,
+                _ => 2,
             },
             SpriteSheetDirections.Eight => facing switch
             {
-                Direction.Up => 0, Direction.Right => 2, Direction.Left => 6, _ => 4,
+                Direction.Up => 0,
+                Direction.Right => 2,
+                Direction.Left => 6,
+                _ => 4,
             },
             _ => 0,
         };
-        var layers = LayerPreview.Dress(body.Id, dressed?.Looks.FirstOrDefault(), [])
-            .Select(layer => content.Assets.TryGet(layer.Sheet, out var asset)
-                ? new PreviewLayer(null, asset, layer)
-                : null)
+        var layers = LayerPreview
+            .Dress(body.Id, dressed?.Looks.FirstOrDefault(), [])
+            .Select(layer =>
+                content.Assets.TryGet(layer.Sheet, out var asset) ? new PreviewLayer(null, asset, layer) : null
+            )
             .OfType<PreviewLayer>()
             .ToArray();
         var elapsed = (ulong)Rendering.SheetPreviewControl.Elapsed(body, idle!, (long)clock);
 
         var order = 0;
-        foreach (var placed in LayerPreview.Place(
-            body, layers, "idle", direction,
-            (asset, played, row) => CryBits.Rendering.Animation.CharacterAnimationPlayer.PictureAt(asset, played, row, elapsed)))
+        foreach (
+            var placed in LayerPreview.Place(body, layers, "idle", direction, (asset, played, row) =>
+                CryBits.Rendering.Animation.CharacterAnimationPlayer.PictureAt(asset, played, row, elapsed)
+            )
+        )
         {
             var tint = placed.Layer.Layer.Tint;
             var sprite = new DrawSprite(
@@ -361,12 +413,14 @@ public static class EffectScene
                     x + ((placed.X - body.PivotX) * pixel),
                     y + ((placed.Y - body.PivotY) * pixel),
                     placed.Frame.Width * pixel,
-                    placed.Frame.Height * pixel),
+                    placed.Frame.Height * pixel
+                ),
                 new RectF(placed.Frame.X, placed.Frame.Y, placed.Frame.Width, placed.Frame.Height),
                 SceneLayers.Characters,
                 y + order++,
                 tint is { } colour ? new Rgba(colour.R, colour.G, colour.B, colour.A) : Rgba.White,
-                placed.Frame.Mirrored ? SpriteFlip.Horizontal : SpriteFlip.None);
+                placed.Frame.Mirrored ? SpriteFlip.Horizontal : SpriteFlip.None
+            );
             into.Add(sprite);
             if (flash > 0)
             {

@@ -11,7 +11,10 @@ internal sealed class ClientLoginFrames
     private readonly Stream _stream;
     private uint _nextSequence;
 
-    public ClientLoginFrames(Stream stream) => _stream = stream;
+    public ClientLoginFrames(Stream stream)
+    {
+        _stream = stream;
+    }
 
     public async ValueTask WriteAsync(ushort messageId, object payload, CancellationToken ct)
     {
@@ -24,8 +27,15 @@ internal sealed class ClientLoginFrames
         var writer = new ArrayBufferWriter<byte>(FrameCodec.StreamHeaderLength + body.WrittenCount + 8);
         FrameCodec.Write(
             writer,
-            FrameCodec.CreateHeader(messageId, FrameFlags.None, MessageChannel.Control, _nextSequence++, body.WrittenSpan),
-            body.WrittenSpan);
+            FrameCodec.CreateHeader(
+                messageId,
+                FrameFlags.None,
+                MessageChannel.Control,
+                _nextSequence++,
+                body.WrittenSpan
+            ),
+            body.WrittenSpan
+        );
         await _stream.WriteAsync(writer.WrittenMemory, ct).ConfigureAwait(false);
         await _stream.FlushAsync(ct).ConfigureAwait(false);
     }
@@ -38,7 +48,7 @@ internal sealed class ClientLoginFrames
             return null;
         }
 
-        uint length = BinaryPrimitives.ReadUInt32LittleEndian(prefix);
+        var length = BinaryPrimitives.ReadUInt32LittleEndian(prefix);
         if (length > FrameCodec.MaxControlPayloadLength)
         {
             return null;
@@ -51,19 +61,28 @@ internal sealed class ClientLoginFrames
             return null;
         }
 
-        if (length > 0
-            && !await ReadExactAsync(frame.AsMemory(FrameCodec.StreamHeaderLength, (int)length), ct).ConfigureAwait(false))
+        if (
+            length > 0
+            && !await ReadExactAsync(frame.AsMemory(FrameCodec.StreamHeaderLength, (int)length), ct)
+                .ConfigureAwait(false)
+        )
         {
             return null;
         }
 
-        FrameReadResult read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
+        var read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
         if (!read.Success || read.Header.Channel != MessageChannel.Control)
         {
             return null;
         }
 
-        if (!MessageRegistry.TryRead(read.Header.MessageId, frame.AsSpan(FrameCodec.StreamHeaderLength), out object? decoded))
+        if (
+            !MessageRegistry.TryRead(
+                read.Header.MessageId,
+                frame.AsSpan(FrameCodec.StreamHeaderLength),
+                out var decoded
+            )
+        )
         {
             return null;
         }
@@ -73,10 +92,10 @@ internal sealed class ClientLoginFrames
 
     private async ValueTask<bool> ReadExactAsync(Memory<byte> destination, CancellationToken ct)
     {
-        int total = 0;
+        var total = 0;
         while (total < destination.Length)
         {
-            int read = await _stream.ReadAsync(destination[total..], ct).ConfigureAwait(false);
+            var read = await _stream.ReadAsync(destination[total..], ct).ConfigureAwait(false);
             if (read == 0)
             {
                 return false;

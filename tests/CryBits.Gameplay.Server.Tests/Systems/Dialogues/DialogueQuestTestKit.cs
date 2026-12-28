@@ -1,19 +1,21 @@
-using CryBits.Gameplay.Server.Registration;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Hotbar;
-using CryBits.Gameplay.Shared.Inventory;
+using System.Collections.Immutable;
+using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Rules;
 using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Death;
 using CryBits.Gameplay.Server.Dialogues;
+using CryBits.Gameplay.Server.Effects;
 using CryBits.Gameplay.Server.Equipment;
+using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Server.Hotbar;
 using CryBits.Gameplay.Server.Inventory;
@@ -21,33 +23,30 @@ using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Progression;
 using CryBits.Gameplay.Server.Quests;
+using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Server.Shops;
 using CryBits.Gameplay.Server.Spawning;
+using CryBits.Gameplay.Server.Tests.Systems.Core;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
-using System.Collections.Immutable;
-using CryBits.Content.Assets;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
-using CryBits.Content.Rules;
-using CryBits.Core.Collections;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Events;
-using CryBits.Simulation.Buffers;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Effects;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Formulas;
-using CryBits.Gameplay.Shared.Crafting;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Dialogues;
 
@@ -55,79 +54,82 @@ namespace CryBits.Gameplay.Server.Tests.Systems.Dialogues;
 internal static class DialogueQuestTestKit
 {
     /// <summary>A crafting place an event can open.</summary>
-    internal static readonly ContentId<CraftingStationDefinition> Campfire =
-        new(Guid.Parse("50000000-0000-4000-8000-0000000000c1"));
+    internal static readonly ContentId<CraftingStationDefinition> Campfire = new(
+        Guid.Parse("50000000-0000-4000-8000-0000000000c1")
+    );
 
     /// <summary>The currency item.</summary>
-    internal static readonly ContentId<ItemDefinition> Gold =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<ItemDefinition> Gold = new(Guid.Parse("10000000-0000-4000-8000-000000000001"));
 
     /// <summary>The item a collection quest asks for.</summary>
-    internal static readonly ContentId<ItemDefinition> Pelt =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000002"));
+    internal static readonly ContentId<ItemDefinition> Pelt = new(Guid.Parse("10000000-0000-4000-8000-000000000002"));
 
     /// <summary>The first non-stackable reward of the atomic quest.</summary>
-    internal static readonly ContentId<ItemDefinition> Blade =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000003"));
+    internal static readonly ContentId<ItemDefinition> Blade = new(Guid.Parse("10000000-0000-4000-8000-000000000003"));
 
     /// <summary>The second non-stackable reward of the atomic quest.</summary>
-    internal static readonly ContentId<ItemDefinition> Buckler =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000004"));
+    internal static readonly ContentId<ItemDefinition> Buckler = new(
+        Guid.Parse("10000000-0000-4000-8000-000000000004")
+    );
 
     /// <summary>A non-stackable filler for a full-inventory case.</summary>
-    internal static readonly ContentId<ItemDefinition> Filler =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000005"));
+    internal static readonly ContentId<ItemDefinition> Filler = new(Guid.Parse("10000000-0000-4000-8000-000000000005"));
 
     /// <summary>The shop the speaker and shop-only NPC open.</summary>
-    internal static readonly ContentId<ShopDefinition> Market =
-        new(Guid.Parse("20000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<ShopDefinition> Market = new(Guid.Parse("20000000-0000-4000-8000-000000000001"));
 
     /// <summary>The NPC that holds the main conversation and keeps the shop.</summary>
-    internal static readonly ContentId<NpcDefinition> Speaker =
-        new(Guid.Parse("30000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<NpcDefinition> Speaker = new(Guid.Parse("30000000-0000-4000-8000-000000000001"));
 
     /// <summary>The NPC that only says one line.</summary>
-    internal static readonly ContentId<NpcDefinition> SingleLine =
-        new(Guid.Parse("30000000-0000-4000-8000-000000000002"));
+    internal static readonly ContentId<NpcDefinition> SingleLine = new(
+        Guid.Parse("30000000-0000-4000-8000-000000000002")
+    );
 
     /// <summary>The NPC that only opens a shop.</summary>
-    internal static readonly ContentId<NpcDefinition> ShopOnly =
-        new(Guid.Parse("30000000-0000-4000-8000-000000000003"));
+    internal static readonly ContentId<NpcDefinition> ShopOnly = new(
+        Guid.Parse("30000000-0000-4000-8000-000000000003")
+    );
 
     /// <summary>The NPC whose only node needs a higher level.</summary>
-    internal static readonly ContentId<NpcDefinition> GatedSpeaker =
-        new(Guid.Parse("30000000-0000-4000-8000-000000000004"));
+    internal static readonly ContentId<NpcDefinition> GatedSpeaker = new(
+        Guid.Parse("30000000-0000-4000-8000-000000000004")
+    );
 
     /// <summary>The NPC the kill quest counts.</summary>
-    internal static readonly ContentId<NpcDefinition> Wolf =
-        new(Guid.Parse("30000000-0000-4000-8000-000000000005"));
+    internal static readonly ContentId<NpcDefinition> Wolf = new(Guid.Parse("30000000-0000-4000-8000-000000000005"));
 
     /// <summary>The NPC with no conversation, line, or shop.</summary>
-    internal static readonly ContentId<NpcDefinition> Plain =
-        new(Guid.Parse("30000000-0000-4000-8000-000000000006"));
+    internal static readonly ContentId<NpcDefinition> Plain = new(Guid.Parse("30000000-0000-4000-8000-000000000006"));
 
     /// <summary>The main conversation.</summary>
-    internal static readonly ContentId<DialogueDefinition> MainDialogue =
-        new(Guid.Parse("40000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<DialogueDefinition> MainDialogue = new(
+        Guid.Parse("40000000-0000-4000-8000-000000000001")
+    );
 
     /// <summary>The conversation whose single node needs a higher level.</summary>
-    internal static readonly ContentId<DialogueDefinition> GatedDialogue =
-        new(Guid.Parse("40000000-0000-4000-8000-000000000002"));
+    internal static readonly ContentId<DialogueDefinition> GatedDialogue = new(
+        Guid.Parse("40000000-0000-4000-8000-000000000002")
+    );
 
-    internal static readonly ContentId<LookDefinition> HeroLook =
-        new(Guid.Parse("10000000-0000-4000-8000-0000000000a1"));
+    internal static readonly ContentId<LookDefinition> HeroLook = new(
+        Guid.Parse("10000000-0000-4000-8000-0000000000a1")
+    );
 
     /// <summary>The quest that counts defeated wolves.</summary>
-    internal static readonly ContentId<QuestDefinition> KillQuest =
-        new(Guid.Parse("50000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<QuestDefinition> KillQuest = new(
+        Guid.Parse("50000000-0000-4000-8000-000000000001")
+    );
 
     /// <summary>The quest that asks for pelts.</summary>
-    internal static readonly ContentId<QuestDefinition> ItemQuest =
-        new(Guid.Parse("50000000-0000-4000-8000-000000000002"));
+    internal static readonly ContentId<QuestDefinition> ItemQuest = new(
+        Guid.Parse("50000000-0000-4000-8000-000000000002")
+    );
 
     /// <summary>The quest whose two non-stackable rewards can overflow a full inventory.</summary>
-    internal static readonly ContentId<QuestDefinition> AtomicQuest =
-        new(Guid.Parse("50000000-0000-4000-8000-000000000003"));
+    internal static readonly ContentId<QuestDefinition> AtomicQuest = new(
+        Guid.Parse("50000000-0000-4000-8000-000000000003")
+    );
 
     /// <summary>The greeting node index while the kill quest is active.</summary>
     internal const int ActiveGreetingNode = 0;
@@ -179,8 +181,7 @@ internal static class DialogueQuestTestKit
     /// <returns>The pinned content.</returns>
     internal static ContentSnapshot NewContent(ImmutableArray<DialogueChoice> greetingChoices = default)
     {
-        var classes = new DefinitionCatalog<ClassDefinition>(
-        [
+        var classes = new DefinitionCatalog<ClassDefinition>([
             new ClassDefinition
             {
                 Id = CoreSystemTestKit.ClassId,
@@ -196,8 +197,7 @@ internal static class DialogueQuestTestKit
             },
         ]);
 
-        var items = new DefinitionCatalog<ItemDefinition>(
-        [
+        var items = new DefinitionCatalog<ItemDefinition>([
             new ItemDefinition
             {
                 Id = Gold,
@@ -250,8 +250,7 @@ internal static class DialogueQuestTestKit
             },
         ]);
 
-        var shops = new DefinitionCatalog<ShopDefinition>(
-        [
+        var shops = new DefinitionCatalog<ShopDefinition>([
             new ShopDefinition
             {
                 Id = Market,
@@ -260,8 +259,7 @@ internal static class DialogueQuestTestKit
             },
         ]);
 
-        var npcs = new DefinitionCatalog<NpcDefinition>(
-        [
+        var npcs = new DefinitionCatalog<NpcDefinition>([
             CreateNpc(Speaker, "npc.speaker.name", conversation: MainDialogue, shop: Market),
             CreateNpc(SingleLine, "npc.single.name", dialogue: new LocalizationKey("npc.single.line")),
             CreateNpc(ShopOnly, "npc.shop.name", shop: Market),
@@ -270,8 +268,7 @@ internal static class DialogueQuestTestKit
             CreateNpc(Plain, "npc.plain.name"),
         ]);
 
-        var dialogues = new DefinitionCatalog<DialogueDefinition>(
-        [
+        var dialogues = new DefinitionCatalog<DialogueDefinition>([
             new DialogueDefinition
             {
                 Id = MainDialogue,
@@ -288,71 +285,54 @@ internal static class DialogueQuestTestKit
                     {
                         Key = "greet",
                         Text = new LocalizationKey("dialogue.greet"),
-                        Choices = !greetingChoices.IsDefault ? greetingChoices :
-                        [
-                            new DialogueChoice
-                            {
-                                Text = new LocalizationKey("dialogue.accept_kill"),
-                                Next = "accepted_kill",
-                                StartsQuest = KillQuest,
-                            },
-                            new DialogueChoice
-                            {
-                                Text = new LocalizationKey("dialogue.finish_item"),
-                                When = new DialogueCondition(ItemQuest, QuestState.Ready, 0),
-                                Next = "finished_item",
-                                FinishesQuest = ItemQuest,
-                            },
-                            new DialogueChoice
-                            {
-                                Text = new LocalizationKey("dialogue.finish_atomic"),
-                                When = new DialogueCondition(AtomicQuest, QuestState.Ready, 0),
-                                Next = "finished_atomic",
-                                FinishesQuest = AtomicQuest,
-                            },
-                            new DialogueChoice
-                            {
-                                Text = new LocalizationKey("dialogue.open_shop"),
-                                Next = "shop_open",
-                                OpensShop = true,
-                            },
-                            new DialogueChoice
-                            {
-                                Text = new LocalizationKey("dialogue.secret"),
-                                When = new DialogueCondition(null, default, 5),
-                                Next = "secret",
-                            },
-                            new DialogueChoice
-                            {
-                                Text = new LocalizationKey("dialogue.leave"),
-                            },
-                        ],
+                        Choices = !greetingChoices.IsDefault
+                            ? greetingChoices
+                            :
+                            [
+                                new DialogueChoice
+                                {
+                                    Text = new LocalizationKey("dialogue.accept_kill"),
+                                    Next = "accepted_kill",
+                                    StartsQuest = KillQuest,
+                                },
+                                new DialogueChoice
+                                {
+                                    Text = new LocalizationKey("dialogue.finish_item"),
+                                    When = new DialogueCondition(ItemQuest, QuestState.Ready, 0),
+                                    Next = "finished_item",
+                                    FinishesQuest = ItemQuest,
+                                },
+                                new DialogueChoice
+                                {
+                                    Text = new LocalizationKey("dialogue.finish_atomic"),
+                                    When = new DialogueCondition(AtomicQuest, QuestState.Ready, 0),
+                                    Next = "finished_atomic",
+                                    FinishesQuest = AtomicQuest,
+                                },
+                                new DialogueChoice
+                                {
+                                    Text = new LocalizationKey("dialogue.open_shop"),
+                                    Next = "shop_open",
+                                    OpensShop = true,
+                                },
+                                new DialogueChoice
+                                {
+                                    Text = new LocalizationKey("dialogue.secret"),
+                                    When = new DialogueCondition(null, default, 5),
+                                    Next = "secret",
+                                },
+                                new DialogueChoice { Text = new LocalizationKey("dialogue.leave") },
+                            ],
                     },
-                    new DialogueNode
-                    {
-                        Key = "accepted_kill",
-                        Text = new LocalizationKey("dialogue.accepted_kill"),
-                    },
-                    new DialogueNode
-                    {
-                        Key = "finished_item",
-                        Text = new LocalizationKey("dialogue.finished_item"),
-                    },
+                    new DialogueNode { Key = "accepted_kill", Text = new LocalizationKey("dialogue.accepted_kill") },
+                    new DialogueNode { Key = "finished_item", Text = new LocalizationKey("dialogue.finished_item") },
                     new DialogueNode
                     {
                         Key = "finished_atomic",
                         Text = new LocalizationKey("dialogue.finished_atomic"),
                     },
-                    new DialogueNode
-                    {
-                        Key = "shop_open",
-                        Text = new LocalizationKey("dialogue.shop_open"),
-                    },
-                    new DialogueNode
-                    {
-                        Key = "secret",
-                        Text = new LocalizationKey("dialogue.secret"),
-                    },
+                    new DialogueNode { Key = "shop_open", Text = new LocalizationKey("dialogue.shop_open") },
+                    new DialogueNode { Key = "secret", Text = new LocalizationKey("dialogue.secret") },
                 ],
             },
             new DialogueDefinition
@@ -371,8 +351,7 @@ internal static class DialogueQuestTestKit
             },
         ]);
 
-        var quests = new DefinitionCatalog<QuestDefinition>(
-        [
+        var quests = new DefinitionCatalog<QuestDefinition>([
             new QuestDefinition
             {
                 Id = KillQuest,
@@ -405,27 +384,29 @@ internal static class DialogueQuestTestKit
             new VitalsRules(0, 0, 0),
             GameRules.Default.Progression,
             GameRules.Default.Loot,
-            GameRules.Default.Shops);
+            GameRules.Default.Shops
+        );
 
         return new ContentSnapshot(
             CoreSystemTestKit.Revision,
             ContentSchemaVersion.Current,
-            new DefinitionSet(
-                classes,
-                items,
-                npcs,
-                shops,
-                DefinitionCatalog<TilesetDefinition>.Empty)
+            new DefinitionSet(classes, items, npcs, shops, DefinitionCatalog<TilesetDefinition>.Empty)
             {
                 Dialogues = dialogues,
-                CraftingStations = new DefinitionCatalog<CraftingStationDefinition>(
-                    [new CraftingStationDefinition { Id = Campfire, Name = new LocalizationKey("station.campfire.name") }]),
+                CraftingStations = new DefinitionCatalog<CraftingStationDefinition>([
+                    new CraftingStationDefinition
+                    {
+                        Id = Campfire,
+                        Name = new LocalizationKey("station.campfire.name"),
+                    },
+                ]),
                 Quests = quests,
             },
             CoreSystemTestKit.NewMapCatalog(includeWarpMap: true),
             AssetCatalog.Empty,
             rules,
-            LocalizationSet.Empty);
+            LocalizationSet.Empty
+        );
     }
 
     /// <summary>Builds an inventory whose slots hold the supplied stacks, from slot zero.</summary>
@@ -484,7 +465,8 @@ internal static class DialogueQuestTestKit
         string name,
         LocalizationKey? dialogue = null,
         ContentId<DialogueDefinition>? conversation = null,
-        ContentId<ShopDefinition>? shop = null) =>
+        ContentId<ShopDefinition>? shop = null
+    ) =>
         new()
         {
             Id = id,
@@ -515,7 +497,8 @@ internal sealed class DialogueQuestZone
         ContentSnapshot content,
         IInventoryReservationQuery? reservations = null,
         IGameDay? day = null,
-        CryBits.Gameplay.Server.Events.EventCommandHandlers? commands = null)
+        Server.Events.EventCommandHandlers? commands = null
+    )
     {
         Content = content;
         World = NewWorld();
@@ -524,7 +507,7 @@ internal sealed class DialogueQuestZone
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
         Parties = new PartyRegistry(PartyRules.Default);
         Variables = new VariableStore();
-        var stage = new CryBits.Gameplay.Server.Movement.EventStage();
+        var stage = new EventStage();
 
         ISystem[] systems =
         [
@@ -532,7 +515,7 @@ internal sealed class DialogueQuestZone
             new CombatSystem(),
             new VitalsRegenSystem(),
             new CustomVitalsSystem(),
-            new CryBits.Gameplay.Server.Progression.LevelRewardSystem(),
+            new LevelRewardSystem(),
             new LevelingSystem(),
             new DeathSystem(Parties, Variables),
             new HotbarSystem(),
@@ -540,19 +523,22 @@ internal sealed class DialogueQuestZone
             new EquipmentSystem(reservations),
             new ShopSystem(reservations, stage: stage),
             new MapAreaSystem(Variables, Parties),
-            new CryBits.Gameplay.Server.Events.EventSystem(Variables, Parties, stage, day: day, commands: commands),
+            new Server.Events.EventSystem(Variables, Parties, stage, day: day, commands: commands),
             new DialogueSystem(reservations, variables: Variables, parties: Parties),
             new EffectSystem(reservations, variables: Variables, parties: Parties, day: day),
-            new CryBits.Gameplay.Server.Events.EventTriggerSystem(Variables),
+            new Server.Events.EventTriggerSystem(Variables),
             new QuestSystem(Parties, Variables, day),
-            new CryBits.Gameplay.Server.Trade.TradeSystem(new CryBits.Gameplay.Server.Trade.TradeRegistry(
-                CryBits.Gameplay.Server.Trade.TradeRules.Default,
-                CoreSystemTestKit.Zone,
-                new CryBits.Gameplay.Server.Tests.Domain.RecordingTradeJournal())),
+            new Trade.TradeSystem(
+                new Trade.TradeRegistry(
+                    Trade.TradeRules.Default,
+                    CoreSystemTestKit.Zone,
+                    new Domain.RecordingTradeJournal()
+                )
+            ),
             new ChatSystem(),
             new GroundItemSystem(reservations),
             new NpcSpawnSystem(stage: stage),
-            new CryBits.Gameplay.Server.Cutscenes.CutsceneSystem(Variables),
+            new Cutscenes.CutsceneSystem(Variables),
         ];
 
         var descriptors = new SystemDescriptor[systems.Length];
@@ -604,7 +590,8 @@ internal sealed class DialogueQuestZone
         int hp = 100,
         int level = 1,
         long experience = 0,
-        MapId? map = null)
+        MapId? map = null
+    )
     {
         var handle = World.Create(CoreSystemTestKit.Key(key));
         var rules = Content.Rules;
@@ -624,7 +611,7 @@ internal sealed class DialogueQuestZone
         World.Add(handle, default(CraftingSession));
         World.Add(handle, default(DialogueSession));
         World.Add(handle, default(EventViews));
-        World.Add(handle, default(CryBits.Gameplay.Shared.Cutscenes.CutsceneWatch));
+        World.Add(handle, default(Shared.Cutscenes.CutsceneWatch));
         World.Add(handle, default(HiddenNpcs));
         World.Add(handle, default(NameStyle));
         World.Add(handle, default(TextValues));
@@ -649,7 +636,8 @@ internal sealed class DialogueQuestZone
         TilePosition tile,
         ContentId<NpcDefinition> definition,
         int hp = 10,
-        MapId? map = null)
+        MapId? map = null
+    )
     {
         var handle = World.Create(CoreSystemTestKit.Key(key));
         var rules = Content.Rules;
@@ -719,9 +707,10 @@ internal sealed class DialogueQuestZone
         var position = World.Read<Position>(handle);
         var x = tile.ToWorldCenter().X - position.World.X;
         var y = tile.ToWorldCenter().Y - position.World.Y;
-        var facing = Math.Abs(x) > Math.Abs(y)
-            ? (x < 0 ? Direction.Left : Direction.Right)
-            : (y < 0 ? Direction.Up : Direction.Down);
+        var facing =
+            Math.Abs(x) > Math.Abs(y)
+                ? (x < 0 ? Direction.Left : Direction.Right)
+                : (y < 0 ? Direction.Up : Direction.Down);
         using var write = World.Write<Position>(handle);
         write.Value = position with { Facing = facing };
     }
@@ -746,16 +735,13 @@ internal sealed class DialogueQuestZone
         new(
             World,
             Content,
-            new TickContext(
-                new Tick(tick),
-                new TickRate(30),
-                CoreSystemTestKit.Revision,
-                CoreSystemTestKit.WorldSeed),
+            new TickContext(new Tick(tick), new TickRate(30), CoreSystemTestKit.Revision, CoreSystemTestKit.WorldSeed),
             Spatial,
             Random,
             Boundary.Commands,
             Boundary.Events,
-            Boundary.Structural);
+            Boundary.Structural
+        );
 
     private static World NewWorld()
     {

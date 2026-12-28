@@ -18,7 +18,8 @@ public readonly record struct ReplicaSpawn(
     WireEntityId Id,
     EntityKey Key,
     EntityKind Kind,
-    ReplicaComponentSet Components);
+    ReplicaComponentSet Components
+);
 
 /// <summary>
 /// An update record for the presentation replica.

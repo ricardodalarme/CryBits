@@ -1,12 +1,10 @@
-using CryBits.Client.Screens;
+using System.Text.Json.Nodes;
 using CryBits.Client.Session;
-using CryBits.Client.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Server.Setup;
-using System.Text.Json.Nodes;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -21,15 +19,15 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task Two_parties_in_one_dungeon_do_not_meet_and_a_reconnect_returns_inside()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        DirectoryInfo folder = BuildGameWithCaveDoorInTheVillage();
+        var ct = TestContext.Current.CancellationToken;
+        var folder = BuildGameWithCaveDoorInTheVillage();
         try
         {
             await using (var server = await Server.StartAsync(folder, ct))
             {
-                await using LiveClientSession alice = server.Client();
-                await using LiveClientSession bruno = server.Client();
-                await using LiveClientSession carla = server.Client();
+                await using var alice = server.Client();
+                await using var bruno = server.Client();
+                await using var carla = server.Client();
                 await JoinAsync(alice, "alice_account", "Alice", ct);
                 await JoinAsync(bruno, "bruno_account", "Bruno", ct);
                 await JoinAsync(carla, "carla_account", "Carla", ct);
@@ -42,7 +40,7 @@ public sealed partial class OnlineTwoPlayerTests
                 await bruno.Commands.PartyAcceptAsync(alice.LocalPlayer.Key, ct);
                 await Task.Delay(200, ct);
                 Pump();
-                Guid village = alice.Replication.Zone;
+                var village = alice.Replication.Zone;
 
                 await WalkIntoCaveAsync(alice, Pump, ct);
                 await WalkIntoCaveAsync(bruno, Pump, ct);
@@ -51,15 +49,16 @@ public sealed partial class OnlineTwoPlayerTests
                 await WaitUntilAsync(
                     () => Sees(alice, bruno) && Sees(bruno, alice) && !Sees(carla, alice) && !Sees(alice, carla),
                     Pump,
-                    ct);
+                    ct
+                );
                 Assert.Equal(alice.Replication.Zone, bruno.Replication.Zone);
                 Assert.NotEqual(alice.Replication.Zone, carla.Replication.Zone);
                 Assert.NotEqual(village, alice.Replication.Zone);
-                Guid copy = alice.Replication.Zone;
+                var copy = alice.Replication.Zone;
 
                 // Bruno's connection goes and he comes back: still the party's copy.
                 await bruno.DisposeAsync();
-                await using LiveClientSession again = server.Client();
+                await using var again = server.Client();
                 await ReturnAsync(again, "bruno_account", ct);
                 int PumpAgain() => alice.Pump() + again.Pump() + carla.Pump();
                 await WaitUntilAsync(() => Sees(alice, again) && Sees(again, alice), PumpAgain, ct);
@@ -67,8 +66,8 @@ public sealed partial class OnlineTwoPlayerTests
                 Assert.Equal(CaveMap, again.Runtime.Synchronizer.World.CurrentMap);
 
                 // A trade is open between them when the party breaks up.
-                ScreenList aliceScreens = Screens(alice);
-                ScreenList brunoScreens = Screens(again);
+                var aliceScreens = Screens(alice);
+                var brunoScreens = Screens(again);
                 void Frame()
                 {
                     PumpAgain();
@@ -79,21 +78,33 @@ public sealed partial class OnlineTwoPlayerTests
                 Assert.True(aliceScreens.Game.Trade.Invite(again.LocalPlayer.Key));
                 await WaitUntilAsync(
                     () => brunoScreens.Game.Trade.IsOpen && !aliceScreens.Game.Trade.Waiting,
-                    () => { Frame(); return 0; },
-                    ct);
+                    () =>
+                    {
+                        Frame();
+                        return 0;
+                    },
+                    ct
+                );
 
                 // Leaving the party sends him out to a door of the cave. A party of one ends, so Alice goes too.
                 await again.Commands.PartyLeaveAsync(ct);
                 await WaitUntilAsync(
-                    () => again.Runtime.Synchronizer.World.CurrentMap == WildsMap
+                    () =>
+                        again.Runtime.Synchronizer.World.CurrentMap == WildsMap
                         && alice.Runtime.Synchronizer.World.CurrentMap == WildsMap,
                     PumpAgain,
-                    ct);
+                    ct
+                );
                 Assert.Equal(CaveMap, carla.Runtime.Synchronizer.World.CurrentMap);
                 await WaitUntilAsync(
                     () => !aliceScreens.Game.Trade.IsOpen && !brunoScreens.Game.Trade.IsOpen,
-                    () => { Frame(); return 0; },
-                    ct);
+                    () =>
+                    {
+                        Frame();
+                        return 0;
+                    },
+                    ct
+                );
                 Assert.True(aliceScreens.Game.Trade.Partner.IsEmpty);
                 Assert.True(brunoScreens.Game.Trade.Partner.IsEmpty);
             }
@@ -101,7 +112,7 @@ public sealed partial class OnlineTwoPlayerTests
             // Carla was inside when the server stopped. Her copy is gone, so she returns outside the door.
             await using (var server = await Server.StartAsync(folder, ct))
             {
-                await using LiveClientSession carla = server.Client();
+                await using var carla = server.Client();
                 await ReturnAsync(carla, "carla_account", ct);
                 await WaitUntilAsync(() => !carla.LocalPlayer.Key.IsEmpty && Sees(carla, carla), carla.Pump, ct);
 
@@ -128,10 +139,10 @@ public sealed partial class OnlineTwoPlayerTests
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
         await WaitUntilAsync(() => !client.LocalPlayer.Key.IsEmpty && Sees(client, client), pump, ct);
-        WorldPosition door = TestDoor.ToWorldCenter();
+        var door = TestDoor.ToWorldCenter();
         while (client.Runtime.Synchronizer.World.CurrentMap == VillageMap)
         {
-            WorldPosition from = Self(client).Position.World;
+            var from = Self(client).Position.World;
             await StepAsync(client, door with { Y = Math.Max(door.Y, from.Y + 1024) }, deadline.Token);
             await Task.Delay(33, deadline.Token);
             pump();
@@ -150,28 +161,32 @@ public sealed partial class OnlineTwoPlayerTests
         }
 
         Assert.NotNull(root);
-        string sample = Path.Combine(root.FullName, "samples", "StarterGame");
-        DirectoryInfo source = Directory.CreateTempSubdirectory("crybits-copies-source-");
-        DirectoryInfo output = Directory.CreateTempSubdirectory("crybits-copies-");
-        foreach (string file in Directory.EnumerateFiles(sample, "*", SearchOption.AllDirectories))
+        var sample = Path.Combine(root.FullName, "samples", "StarterGame");
+        var source = Directory.CreateTempSubdirectory("crybits-copies-source-");
+        var output = Directory.CreateTempSubdirectory("crybits-copies-");
+        foreach (var file in Directory.EnumerateFiles(sample, "*", SearchOption.AllDirectories))
         {
-            string target = Path.Combine(source.FullName, Path.GetRelativePath(sample, file));
+            var target = Path.Combine(source.FullName, Path.GetRelativePath(sample, file));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(file, target);
         }
 
-        string village = Path.Combine(source.FullName, "maps", "village.json");
-        JsonNode map = JsonNode.Parse(File.ReadAllText(village))!;
-        map["warps"]!.AsArray().Add(new JsonObject
-        {
-            ["from"] = new JsonObject { ["x"] = TestDoor.X, ["y"] = TestDoor.Y },
-            ["target"] = new JsonObject
-            {
-                ["map"] = CaveMap.Value.ToString("D"),
-                ["position"] = new JsonObject { ["x"] = 19, ["y"] = 26 },
-                ["facing"] = "up",
-            },
-        });
+        var village = Path.Combine(source.FullName, "maps", "village.json");
+        var map = JsonNode.Parse(File.ReadAllText(village))!;
+        map["warps"]!
+            .AsArray()
+            .Add(
+                new JsonObject
+                {
+                    ["from"] = new JsonObject { ["x"] = TestDoor.X, ["y"] = TestDoor.Y },
+                    ["target"] = new JsonObject
+                    {
+                        ["map"] = CaveMap.Value.ToString("D"),
+                        ["position"] = new JsonObject { ["x"] = 19, ["y"] = 26 },
+                        ["facing"] = "up",
+                    },
+                }
+            );
         if (!villageFog)
         {
             map["minimap"] = new JsonObject { ["fog"] = false };
@@ -179,13 +194,16 @@ public sealed partial class OnlineTwoPlayerTests
 
         File.WriteAllText(village, map.ToJsonString());
 
-        ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
-            source.FullName,
-            Path.Combine(source.FullName, "assets"),
-            ContentRevision.New(),
-            ContentSchemaVersion.Current,
-            Strict: true,
-            Path.Combine(output.FullName, GameContent.BundleName)));
+        var result = ContentCompiler.Compile(
+            new ContentCompileRequest(
+                source.FullName,
+                Path.Combine(source.FullName, "assets"),
+                ContentRevision.New(),
+                ContentSchemaVersion.Current,
+                Strict: true,
+                Path.Combine(output.FullName, GameContent.BundleName)
+            )
+        );
         source.Delete(recursive: true);
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
         return output;

@@ -1,6 +1,5 @@
 using CryBits.Content.Formulas;
 using CryBits.Core.Determinism;
-using Xunit;
 
 namespace CryBits.Content.Tests.Formulas;
 
@@ -87,7 +86,7 @@ public sealed class FormulaTests
     {
         var formula = Formula.Parse("level * 5 + 10");
         var curve = formula.SampleCurve(1, 5, level =>
-            (ReadOnlySpan<char> name, out long value) =>
+            (name, out value) =>
             {
                 if (name.Equals("level", StringComparison.Ordinal))
                 {
@@ -97,7 +96,8 @@ public sealed class FormulaTests
 
                 value = 0;
                 return false;
-            });
+            }
+        );
 
         Assert.Equal(5, curve.Length);
         Assert.Equal(15, curve[0].Value);

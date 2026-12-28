@@ -1,6 +1,6 @@
+using System.Reflection;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
-using System.Reflection;
 
 namespace CryBits.Simulation.Tests.Ecs;
 
@@ -152,8 +152,7 @@ public sealed class ComponentColumnTests
 
         Assert.Equal(1UL, column.Revision(first));
         Assert.Equal(0UL, column.Revision(second));
-        Assert.IsType<InvalidOperationException>(
-            InvokeInternal(column, "SetRevision", new EntityHandle(9, 1), 1UL));
+        Assert.IsType<InvalidOperationException>(InvokeInternal(column, "SetRevision", new EntityHandle(9, 1), 1UL));
     }
 
     /// <summary>Columns grow by doubling and keep every value addressable.</summary>
@@ -213,7 +212,7 @@ public sealed class ComponentColumnTests
         var handle = world.Create(EntityKey.New());
         _ = world.Add(handle, new TestPosition(2, 3));
 
-        IComponentColumn generic = world.Components.Get(1);
+        var generic = world.Components.Get(1);
 
         Assert.Equal(1, generic.Id);
         Assert.Equal(typeof(TestPosition), generic.ComponentType);
@@ -228,8 +227,10 @@ public sealed class ComponentColumnTests
     /// <summary>Invokes an assembly-internal column operation to prove its guard still rejects misuse.</summary>
     private static Exception InvokeInternal(object column, string methodName, params object?[] args)
     {
-        var method = typeof(ComponentColumn<TestPosition>)
-            .GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
+        var method = typeof(ComponentColumn<TestPosition>).GetMethod(
+            methodName,
+            BindingFlags.Instance | BindingFlags.NonPublic
+        );
         Assert.NotNull(method);
 
         var exception = Assert.Throws<TargetInvocationException>(() => method.Invoke(column, args));

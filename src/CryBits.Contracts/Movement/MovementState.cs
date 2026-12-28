@@ -1,5 +1,5 @@
-using CryBits.Contracts.Modules;
 using System.Buffers;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Movement;
 
@@ -30,7 +30,8 @@ public readonly record struct MovementState(
     byte NextHeading = 0,
     MovementMode NextMode = MovementMode.Walk,
     uint NextSequence = 0,
-    byte CoastTicks = 0) : IClientCodec<MovementState>, IPlaceBound<MovementState>
+    byte CoastTicks = 0
+) : IClientCodec<MovementState>, IPlaceBound<MovementState>
 {
     /// <summary>Stands still, at the same pace.</summary>
     public static MovementState AtNewPlace(MovementState value) => new(0, value.Mode, 0, Moving: false);
@@ -42,7 +43,7 @@ public readonly record struct MovementState(
     public static void Write(IBufferWriter<byte> writer, in MovementState value, ulong parts)
     {
         ArgumentNullException.ThrowIfNull(writer);
-        Span<byte> body = writer.GetSpan(WireSize);
+        var body = writer.GetSpan(WireSize);
         body[0] = value.Heading;
         body[1] = value.Mode == MovementMode.Run ? (byte)1 : (byte)0;
         body[2] = value.Moving ? (byte)1 : (byte)0;
@@ -61,7 +62,8 @@ public readonly record struct MovementState(
             body[0],
             body[1] == (byte)MovementMode.Run ? MovementMode.Run : MovementMode.Walk,
             0,
-            body[2] != 0);
+            body[2] != 0
+        );
         return true;
     }
 }

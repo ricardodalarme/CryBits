@@ -1,4 +1,3 @@
-using CryBits.Content.Pipeline.Folders;
 using System.ComponentModel;
 using System.Globalization;
 using System.Net;
@@ -16,7 +15,8 @@ public sealed record EditorPlayRequest(
     string ProjectFolder,
     Func<CancellationToken, Task<bool>> SaveAsync,
     MapId? StartMap = null,
-    string? StartMapName = null);
+    string? StartMapName = null
+);
 
 /// <summary>The outcome of pressing Play.</summary>
 /// <param name="Success">Whether the game started.</param>
@@ -68,9 +68,7 @@ public sealed class EditorPlayService : IEditorPlayService
     private readonly List<IPlayProcess> _started = [];
     private CancellationTokenSource? _session;
     private string? _sessionFolder;
-    private string _status = "Idle";
     private int _generation;
-    private bool _active;
     private bool _stopping;
     private bool _disposed;
 
@@ -78,10 +76,7 @@ public sealed class EditorPlayService : IEditorPlayService
     /// <param name="options">Where the engine programs are and how the test game starts.</param>
     /// <param name="processes">Starts and stops the external programs.</param>
     /// <param name="builder">Compiles the saved project into a game folder.</param>
-    public EditorPlayService(
-        EditorPlayOptions options,
-        IPlayProcessRunner processes,
-        IPlayGameBuilder builder)
+    public EditorPlayService(EditorPlayOptions options, IPlayProcessRunner processes, IPlayGameBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(processes);
@@ -101,9 +96,10 @@ public sealed class EditorPlayService : IEditorPlayService
         {
             lock (_lock)
             {
-                return _active;
+                return field;
             }
         }
+        private set;
     }
 
     /// <inheritdoc />
@@ -113,10 +109,11 @@ public sealed class EditorPlayService : IEditorPlayService
         {
             lock (_lock)
             {
-                return _status;
+                return field;
             }
         }
-    }
+        private set;
+    } = "Idle";
 
     /// <inheritdoc />
     public IReadOnlyList<string> OutputLines
@@ -148,15 +145,15 @@ public sealed class EditorPlayService : IEditorPlayService
             session = new CancellationTokenSource();
             _session = session;
             _stopping = false;
-            _active = true;
-            _status = "Starting…";
+            IsActive = true;
+            Status = "Starting…";
             _output.Clear();
             _started.Clear();
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, session.Token);
-        CancellationToken token = linked.Token;
+        var token = linked.Token;
         try
         {
             AddLine("[editor] Saving the project…");
@@ -166,18 +163,19 @@ public sealed class EditorPlayService : IEditorPlayService
             }
 
             AddLine("[editor] Building the game…");
-            string sessionFolder = Directory.CreateTempSubdirectory("crybits-play-").FullName;
+            var sessionFolder = Directory.CreateTempSubdirectory("crybits-play-").FullName;
             lock (_lock)
             {
                 _sessionFolder = sessionFolder;
             }
 
-            PlayBuildResult build = await _builder
+            var build = await _builder
                 .BuildAsync(
                     new PlayBuildRequest(request.ProjectFolder, sessionFolder, request.StartMap, request.StartMapName),
-                    token)
+                    token
+                )
                 .ConfigureAwait(false);
-            foreach (string problem in build.Problems)
+            foreach (var problem in build.Problems)
             {
                 AddProblem(problem);
             }
@@ -189,60 +187,73 @@ public sealed class EditorPlayService : IEditorPlayService
             }
 
             AddLine("[editor] Game folder: " + build.GameFolder);
-            string serverProgram = await ProgramAsync(
-                _options.ServerProject,
-                _options.ServerProgram,
-                generation,
-                token).ConfigureAwait(false);
-            string clientProgram = await ProgramAsync(
-                _options.ClientProject,
-                _options.ClientProgram,
-                generation,
-                token).ConfigureAwait(false);
+            var serverProgram = await ProgramAsync(_options.ServerProject, _options.ServerProgram, generation, token)
+                .ConfigureAwait(false);
+            var clientProgram = await ProgramAsync(_options.ClientProject, _options.ClientProgram, generation, token)
+                .ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
 
-            int port = (_options.AllocatePort ?? FreeUdpPort)();
-            string loginPort = (_options.AllocateLoginPort ?? FreeTcpPort)().ToString(CultureInfo.InvariantCulture);
+            var port = (_options.AllocatePort ?? FreeUdpPort)();
+            var loginPort = (_options.AllocateLoginPort ?? FreeTcpPort)().ToString(CultureInfo.InvariantCulture);
             AddLine(FormattableString.Invariant($"[editor] Starting the server on 127.0.0.1:{port}…"));
-            IPlayProcess server = Track(
-                _processes.Start(new PlayProcessSpec(
-                    _options.DotnetExecutable,
-                    [
-                        serverProgram,
-                        "--game", build.GameFolder,
-                        "--listen", "127.0.0.1",
-                        "--port", port.ToString(CultureInfo.InvariantCulture),
-                        "--login-host", "127.0.0.1",
-                        "--login-port", loginPort,
-                        "--database", $"Data Source={Path.Combine(sessionFolder, "server.db")}",
-                        "--urls", "http://127.0.0.1:0",
-                    ],
-                    build.GameFolder)),
-                generation);
+            var server = Track(
+                _processes.Start(
+                    new PlayProcessSpec(
+                        _options.DotnetExecutable,
+                        [
+                            serverProgram,
+                            "--game",
+                            build.GameFolder,
+                            "--listen",
+                            "127.0.0.1",
+                            "--port",
+                            port.ToString(CultureInfo.InvariantCulture),
+                            "--login-host",
+                            "127.0.0.1",
+                            "--login-port",
+                            loginPort,
+                            "--database",
+                            $"Data Source={Path.Combine(sessionFolder, "server.db")}",
+                            "--urls",
+                            "http://127.0.0.1:0",
+                        ],
+                        build.GameFolder
+                    )
+                ),
+                generation
+            );
 
             var serverReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            _ = PumpAsync(server, "server", generation, token, serverReady);
+            _ = PumpAsync(server, "server", generation, serverReady, token);
             await WaitForServerAsync(server, serverReady, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             _ = WatchExitAsync(server, isServer: true, generation);
             AddLine(FormattableString.Invariant($"[editor] Server ready on 127.0.0.1:{port}."));
 
-            string script = Path.Combine(sessionFolder, "provision.txt");
+            var script = Path.Combine(sessionFolder, "provision.txt");
             await File.WriteAllTextAsync(script, ProvisionScript(), token).ConfigureAwait(false);
             AddLine("[editor] Creating the test account and character…");
-            IPlayProcess setup = Track(
-                _processes.Start(new PlayProcessSpec(
-                    _options.DotnetExecutable,
-                    [
-                        clientProgram,
-                        "--game", build.GameFolder,
-                        "--server", FormattableString.Invariant($"127.0.0.1:{port}"),
-                        "--login-port", loginPort,
-                        "--script", script,
-                    ],
-                    build.GameFolder)),
-                generation);
-            Task setupPump = PumpAsync(setup, "setup", generation, token, ready: null);
+            var setup = Track(
+                _processes.Start(
+                    new PlayProcessSpec(
+                        _options.DotnetExecutable,
+                        [
+                            clientProgram,
+                            "--game",
+                            build.GameFolder,
+                            "--server",
+                            FormattableString.Invariant($"127.0.0.1:{port}"),
+                            "--login-port",
+                            loginPort,
+                            "--script",
+                            script,
+                        ],
+                        build.GameFolder
+                    )
+                ),
+                generation
+            );
+            var setupPump = PumpAsync(setup, "setup", generation, ready: null, token);
             int setupCode;
             try
             {
@@ -258,7 +269,8 @@ public sealed class EditorPlayService : IEditorPlayService
                 await setupPump.ConfigureAwait(false);
                 return Fail(
                     "The test character was not created before the timeout. Check the Play output.",
-                    generation);
+                    generation
+                );
             }
 
             await setupPump.ConfigureAwait(false);
@@ -267,33 +279,45 @@ public sealed class EditorPlayService : IEditorPlayService
             {
                 return Fail(
                     FormattableString.Invariant(
-                        $"The test character could not be created (exit code {setupCode}). Check the Play output."),
-                    generation);
+                        $"The test character could not be created (exit code {setupCode}). Check the Play output."
+                    ),
+                    generation
+                );
             }
 
-            string mapLabel = request.StartMapName
+            var mapLabel = request.StartMapName
                 ?? (request.StartMap is { IsEmpty: false } map ? map.Value.ToString("D") : "the class start map");
             AddLine(FormattableString.Invariant($"[editor] Opening the game window on {mapLabel}…"));
-            IPlayProcess client = Track(
-                _processes.Start(new PlayProcessSpec(
-                    _options.DotnetExecutable,
-                    [
-                        clientProgram,
-                        "--game", build.GameFolder,
-                        "--server", FormattableString.Invariant($"127.0.0.1:{port}"),
-                        "--login-port", loginPort,
-                        "--user", _options.TestAccount,
-                        "--password", _options.TestPassword,
-                        "--character", _options.TestCharacter,
-                    ],
-                    build.GameFolder)),
-                generation);
-            _ = PumpAsync(client, "client", generation, token, ready: null);
+            var client = Track(
+                _processes.Start(
+                    new PlayProcessSpec(
+                        _options.DotnetExecutable,
+                        [
+                            clientProgram,
+                            "--game",
+                            build.GameFolder,
+                            "--server",
+                            FormattableString.Invariant($"127.0.0.1:{port}"),
+                            "--login-port",
+                            loginPort,
+                            "--user",
+                            _options.TestAccount,
+                            "--password",
+                            _options.TestPassword,
+                            "--character",
+                            _options.TestCharacter,
+                        ],
+                        build.GameFolder
+                    )
+                ),
+                generation
+            );
+            _ = PumpAsync(client, "client", generation, ready: null, token);
             _ = WatchExitAsync(client, isServer: false, generation);
 
             lock (_lock)
             {
-                _status = "Playing";
+                Status = "Playing";
             }
 
             Changed?.Invoke(this, EventArgs.Empty);
@@ -303,10 +327,13 @@ public sealed class EditorPlayService : IEditorPlayService
         {
             return new EditorPlayOutcome(false, "Stopped.");
         }
-        catch (Exception exception) when (exception is InvalidOperationException
-            or IOException
-            or TimeoutException
-            or UnauthorizedAccessException)
+        catch (Exception exception)
+            when (exception
+                    is InvalidOperationException
+                        or IOException
+                        or TimeoutException
+                        or UnauthorizedAccessException
+            )
         {
             return Fail("Play failed: " + exception.Message, generation);
         }
@@ -358,55 +385,52 @@ public sealed class EditorPlayService : IEditorPlayService
         }
     }
 
-    private static string Prefix(string role, bool isError) =>
-        "[" + role + (isError ? ":error" : string.Empty) + "] ";
+    private static string Prefix(string role, bool isError) => "[" + role + (isError ? ":error" : string.Empty) + "] ";
 
-    private async Task<string> ProgramAsync(
-        string project,
-        string? configured,
-        int generation,
-        CancellationToken token)
+    private async Task<string> ProgramAsync(string project, string? configured, int generation, CancellationToken token)
     {
         if (!string.IsNullOrWhiteSpace(configured))
         {
             return configured;
         }
 
-        string root = PlayPaths.FindRepositoryRoot(_options.RepositoryRoot);
-        string program = Path.Combine(root, "artifacts", "bin", project, "debug", project + ".dll");
+        var root = PlayPaths.FindRepositoryRoot(_options.RepositoryRoot);
+        var program = Path.Combine(root, "artifacts", "bin", project, "debug", project + ".dll");
         if (!_options.BuildPrograms)
         {
             return program;
         }
 
         AddLine("[editor] Building " + project + "…");
-        IPlayProcess build = Track(
-            _processes.Start(new PlayProcessSpec(
-                _options.DotnetExecutable,
-                ["build", Path.Combine("src", project, project + ".csproj"), "--nologo", "-v", "q"],
-                root)),
-            generation);
-        Task pump = PumpAsync(build, "build", generation, token, ready: null);
-        int code = await build.WaitForExitAsync(token).ConfigureAwait(false);
+        var build = Track(
+            _processes.Start(
+                new PlayProcessSpec(
+                    _options.DotnetExecutable,
+                    ["build", Path.Combine("src", project, project + ".csproj"), "--nologo", "-v", "q"],
+                    root
+                )
+            ),
+            generation
+        );
+        var pump = PumpAsync(build, "build", generation, ready: null, token);
+        var code = await build.WaitForExitAsync(token).ConfigureAwait(false);
         await pump.ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         if (code != 0)
         {
             throw new InvalidOperationException(
-                FormattableString.Invariant($"{project} did not build (exit code {code}). Check the build output."));
+                FormattableString.Invariant($"{project} did not build (exit code {code}). Check the build output.")
+            );
         }
 
         return program;
     }
 
-    private async Task WaitForServerAsync(
-        IPlayProcess server,
-        TaskCompletionSource ready,
-        CancellationToken token)
+    private async Task WaitForServerAsync(IPlayProcess server, TaskCompletionSource ready, CancellationToken token)
     {
-        Task<int> exit = server.WaitForExitAsync(CancellationToken.None);
-        Task timeout = Task.Delay(_options.ServerStartTimeout, token);
-        Task finished = await Task.WhenAny(ready.Task, exit, timeout).ConfigureAwait(false);
+        var exit = server.WaitForExitAsync(CancellationToken.None);
+        var timeout = Task.Delay(_options.ServerStartTimeout, token);
+        var finished = await Task.WhenAny(ready.Task, exit, timeout).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         if (finished == ready.Task)
         {
@@ -415,9 +439,10 @@ public sealed class EditorPlayService : IEditorPlayService
 
         if (finished == exit)
         {
-            int code = await exit.ConfigureAwait(false);
+            var code = await exit.ConfigureAwait(false);
             throw new InvalidOperationException(
-                FormattableString.Invariant($"The server stopped before it was ready (exit code {code})."));
+                FormattableString.Invariant($"The server stopped before it was ready (exit code {code}).")
+            );
         }
 
         throw new TimeoutException("The server did not report that it started before the timeout.");
@@ -427,19 +452,19 @@ public sealed class EditorPlayService : IEditorPlayService
         IPlayProcess process,
         string role,
         int generation,
-        CancellationToken token,
-        TaskCompletionSource? ready)
+        TaskCompletionSource? ready,
+        CancellationToken token
+    )
     {
         try
         {
             while (true)
             {
-                bool exited = process.HasExited;
-                foreach (PlayOutputLine line in process.DrainOutput())
+                var exited = process.HasExited;
+                foreach (var line in process.DrainOutput())
                 {
                     AddLine(Prefix(role, line.IsError) + line.Text);
-                    if (ready is not null
-                        && line.Text.Contains("Application started", StringComparison.Ordinal))
+                    if (ready is not null && line.Text.Contains("Application started", StringComparison.Ordinal))
                     {
                         ready.TrySetResult();
                     }
@@ -470,9 +495,8 @@ public sealed class EditorPlayService : IEditorPlayService
         {
             code = await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is OperationCanceledException
-            or ObjectDisposedException
-            or InvalidOperationException)
+        catch (Exception exception)
+            when (exception is OperationCanceledException or ObjectDisposedException or InvalidOperationException)
         {
             return;
         }
@@ -512,9 +536,8 @@ public sealed class EditorPlayService : IEditorPlayService
                     process.Kill();
                     process.WaitForExit(5000);
                 }
-                catch (Exception exception) when (exception is InvalidOperationException
-                    or ObjectDisposedException
-                    or Win32Exception)
+                catch (Exception exception)
+                    when (exception is InvalidOperationException or ObjectDisposedException or Win32Exception)
                 {
                     // The process already exited or cannot be stopped.
                 }
@@ -557,7 +580,7 @@ public sealed class EditorPlayService : IEditorPlayService
         {
             _generation++;
             _stopping = true;
-            _active = false;
+            IsActive = false;
             session = _session;
             _session = null;
             processes = [.. _started];
@@ -566,7 +589,7 @@ public sealed class EditorPlayService : IEditorPlayService
             _sessionFolder = null;
             if (newStatus is not null)
             {
-                _status = newStatus;
+                Status = newStatus;
             }
         }
 
@@ -580,7 +603,7 @@ public sealed class EditorPlayService : IEditorPlayService
         }
 
         session?.Dispose();
-        foreach (IPlayProcess process in processes)
+        foreach (var process in processes)
         {
             try
             {
@@ -591,9 +614,8 @@ public sealed class EditorPlayService : IEditorPlayService
 
                 process.WaitForExit(5000);
             }
-            catch (Exception exception) when (exception is InvalidOperationException
-                or ObjectDisposedException
-                or Win32Exception)
+            catch (Exception exception)
+                when (exception is InvalidOperationException or ObjectDisposedException or Win32Exception)
             {
                 // The process already exited or cannot be stopped.
             }
@@ -635,26 +657,28 @@ public sealed class EditorPlayService : IEditorPlayService
 
     private void AddProblem(string problem) => AddLine("[problem] " + problem);
 
-    private string ProvisionScript() => string.Join(
-        '\n',
-        [
-            "screen Login",
-            "click RegisterButton",
-            "screen Register",
-            "type " + _options.TestAccount,
-            "click Password",
-            "type " + _options.TestPassword,
-            "click Confirm",
-            "type " + _options.TestPassword,
-            "key Enter",
-            "screen Characters",
-            "click CharacterName",
-            "type " + _options.TestCharacter,
-            "click CreateButton",
-            "screen Hud",
-            "quit",
-            string.Empty,
-        ]);
+    private string ProvisionScript() =>
+        string.Join(
+            '\n',
+            [
+                "screen Login",
+                "click RegisterButton",
+                "screen Register",
+                "type " + _options.TestAccount,
+                "click Password",
+                "type " + _options.TestPassword,
+                "click Confirm",
+                "type " + _options.TestPassword,
+                "key Enter",
+                "screen Characters",
+                "click CharacterName",
+                "type " + _options.TestCharacter,
+                "click CreateButton",
+                "screen Hud",
+                "quit",
+                string.Empty,
+            ]
+        );
 
     private void OnProcessExit(object? sender, EventArgs e) => StopCore(newStatus: null, notify: false);
 

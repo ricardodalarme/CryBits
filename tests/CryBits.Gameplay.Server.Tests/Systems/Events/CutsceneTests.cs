@@ -1,8 +1,6 @@
-using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
-using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
@@ -23,7 +21,9 @@ namespace CryBits.Gameplay.Server.Tests.Systems.Events;
 public sealed class CutsceneTests
 {
     private static readonly ContentId<EventDefinition> Lair = new(Guid.Parse("e0000000-0000-4000-8000-0000000000c1"));
-    private static readonly ContentId<CutsceneDefinition> Intro = new(Guid.Parse("c5ce0000-0000-4000-8000-0000000000c1"));
+    private static readonly ContentId<CutsceneDefinition> Intro = new(
+        Guid.Parse("c5ce0000-0000-4000-8000-0000000000c1")
+    );
     private static readonly TilePosition Start = new(3, 4);
     private static readonly TilePosition End = new(6, 6);
 
@@ -38,8 +38,12 @@ public sealed class CutsceneTests
         game.Use(first);
 
         Assert.All([first, second], player => Assert.True(game.Watch(player).IsWatching));
-        Assert.True(StatusRules.HasRestriction(game.Zone.Content, game.Zone.World, second, StatusRestriction.Invulnerable));
-        Assert.True(StatusRules.HasRestriction(game.Zone.Content, game.Zone.World, second, StatusRestriction.CannotMove));
+        Assert.True(
+            StatusRules.HasRestriction(game.Zone.Content, game.Zone.World, second, StatusRestriction.Invulnerable)
+        );
+        Assert.True(
+            StatusRules.HasRestriction(game.Zone.Content, game.Zone.World, second, StatusRestriction.CannotMove)
+        );
         game.Run(30);
         Assert.False(game.Titled(first));
 
@@ -47,7 +51,9 @@ public sealed class CutsceneTests
 
         Assert.All([first, second], player => Assert.False(game.Watch(player).IsWatching));
         Assert.All([first, second], player => Assert.Equal(End.ToWorldCenter(), game.Position(player)));
-        Assert.False(StatusRules.HasRestriction(game.Zone.Content, game.Zone.World, second, StatusRestriction.Invulnerable));
+        Assert.False(
+            StatusRules.HasRestriction(game.Zone.Content, game.Zone.World, second, StatusRestriction.Invulnerable)
+        );
         game.Run(2);
         Assert.True(game.Titled(first));
     }
@@ -215,8 +221,12 @@ public sealed class CutsceneTests
         var from = game.Position(player);
         game.Use(player);
 
-        Assert.False(StatusRules.HasRestriction(game.Zone.Content, game.Zone.World, player, StatusRestriction.Invulnerable));
-        Assert.True(StatusRules.HasRestriction(game.Zone.Content, game.Zone.World, player, StatusRestriction.CannotMove));
+        Assert.False(
+            StatusRules.HasRestriction(game.Zone.Content, game.Zone.World, player, StatusRestriction.Invulnerable)
+        );
+        Assert.True(
+            StatusRules.HasRestriction(game.Zone.Content, game.Zone.World, player, StatusRestriction.CannotMove)
+        );
 
         var vitals = game.Zone.World.Read<VitalPools>(player);
         using (var write = game.Zone.World.Write<VitalPools>(player))
@@ -230,14 +240,15 @@ public sealed class CutsceneTests
         Assert.Equal(from, game.Position(player));
     }
 
-    private static CutsceneDefinition Scene(CutsceneAudience audience) => new()
-    {
-        Id = Intro,
-        Name = new("cutscene.name"),
-        Audience = audience,
-        EndsAt = End,
-        Steps = [new FadeStep { Duration = 60, Out = true }],
-    };
+    private static CutsceneDefinition Scene(CutsceneAudience audience) =>
+        new()
+        {
+            Id = Intro,
+            Name = new("cutscene.name"),
+            Audience = audience,
+            EndsAt = End,
+            Steps = [new FadeStep { Duration = 60, Out = true }],
+        };
 
     private sealed class Game
     {
@@ -247,8 +258,7 @@ public sealed class CutsceneTests
         {
             var content = DialogueQuestTestKit.NewContent();
             var map = content.Maps.Items.Single(one => one.Definition.Id == CoreSystemTestKit.Map);
-            var events = new DefinitionCatalog<EventDefinition>(
-            [
+            var events = new DefinitionCatalog<EventDefinition>([
                 new EventDefinition
                 {
                     Id = Lair,
@@ -262,35 +272,46 @@ public sealed class CutsceneTests
                     ],
                 },
             ]);
-            Zone = new DialogueQuestZone(new ContentSnapshot(
-                content.Revision,
-                content.SchemaVersion,
-                content.Definitions.With(new DefinitionCatalog<CutsceneDefinition>([scene])) with
-                {
-                    Events = events,
-                    Npcs = new DefinitionCatalog<NpcDefinition>(
-                    [
-                        .. content.Definitions.Npcs.Items.Select(npc => npc.Id == DialogueQuestTestKit.Plain
-                            ? npc with { Behavior = NpcBehavior.Aggressive, AggroRangeTiles = 5 }
-                            : npc),
+            Zone = new DialogueQuestZone(
+                new ContentSnapshot(
+                    content.Revision,
+                    content.SchemaVersion,
+                    content.Definitions.With(new DefinitionCatalog<CutsceneDefinition>([scene])) with
+                    {
+                        Events = events,
+                        Npcs = new DefinitionCatalog<NpcDefinition>([
+                            .. content.Definitions.Npcs.Items.Select(npc =>
+                                npc.Id == DialogueQuestTestKit.Plain
+                                    ? npc with
+                                    {
+                                        Behavior = NpcBehavior.Aggressive,
+                                        AggroRangeTiles = 5,
+                                    }
+                                    : npc
+                            ),
+                        ]),
+                    },
+                    new MapCatalog([
+                        new MapContent(
+                            map.Definition with
+                            {
+                                Events =
+                                [
+                                    new EventPlacement(
+                                        Guid.Parse("e1000000-0000-4000-8000-0000000000c1"),
+                                        Lair,
+                                        new TilePosition(3, 3)
+                                    ),
+                                ],
+                            },
+                            map.Chunks
+                        ),
                     ]),
-                },
-                new MapCatalog(
-                [
-                    new MapContent(
-                        map.Definition with
-                        {
-                            Events =
-                            [
-                                new EventPlacement(
-                                    Guid.Parse("e1000000-0000-4000-8000-0000000000c1"), Lair, new TilePosition(3, 3)),
-                            ],
-                        },
-                        map.Chunks),
-                ]),
-                content.Assets,
-                content.Rules,
-                content.Localization));
+                    content.Assets,
+                    content.Rules,
+                    content.Localization
+                )
+            );
         }
 
         public DialogueQuestZone Zone { get; }
@@ -344,7 +365,7 @@ public sealed class CutsceneTests
 
         // The command after the scene ran.
         public bool Titled(EntityHandle player) =>
-            Zone.World.Read<CryBits.Gameplay.Shared.Characters.NameStyle>(player).Title.Length > 0;
+            Zone.World.Read<Shared.Characters.NameStyle>(player).Title.Length > 0;
 
         public WorldPosition Position(EntityHandle entity) => Zone.World.Read<Position>(entity).World;
     }

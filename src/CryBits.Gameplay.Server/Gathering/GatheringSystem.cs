@@ -2,7 +2,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
@@ -54,16 +53,24 @@ namespace CryBits.Gameplay.Server.Gathering;
         typeof(ZoneTransfer),
         typeof(VitalPools),
     ],
-    Writes = [typeof(GatheringJob), typeof(GatheringNode), typeof(Appearance), typeof(InventoryState), typeof(ProfessionBook)],
+    Writes = [
+        typeof(GatheringJob),
+        typeof(GatheringNode),
+        typeof(Appearance),
+        typeof(InventoryState),
+        typeof(ProfessionBook),
+    ],
     RunsAfter = ["rpg.shops", "rpg.dialogue", "rpg.events", "rpg.bank"],
     RunsBefore = ["rpg.effects"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class GatheringSystem(
     IInventoryReservationQuery? reservations = null,
     IItemHistoryJournal? history = null,
     VariableStore? variables = null,
     PartyRegistry? parties = null,
-    IGameDay? day = null) : ISystem
+    IGameDay? day = null
+) : ISystem
 {
     private readonly List<EntityHandle> _working = [];
     private readonly List<LootResult> _found = [];
@@ -74,10 +81,12 @@ public sealed class GatheringSystem(
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(content);
-        if (!world.Entities.IsAlive(actor)
+        if (
+            !world.Entities.IsAlive(actor)
             || !world.Has<GatheringJob>(actor)
             || !world.Has<Position>(actor)
-            || !TryFind(world, content, node, out var spot))
+            || !TryFind(world, content, node, out var spot)
+        )
         {
             return false;
         }
@@ -153,9 +162,11 @@ public sealed class GatheringSystem(
             return;
         }
 
-        CommandRejectionReason? refusal = IsEmpty(world, job.Node) ? CommandRejectionReason.SpotEmpty
+        CommandRejectionReason? refusal =
+            IsEmpty(world, job.Node) ? CommandRejectionReason.SpotEmpty
             : Claimed(world, actor, job.Node) ? CommandRejectionReason.SpotInUse
-            : world.Has<CraftingJob>(actor) && world.Read<CraftingJob>(actor).IsWorking ? CommandRejectionReason.Occupied
+            : world.Has<CraftingJob>(actor) && world.Read<CraftingJob>(actor).IsWorking
+                ? CommandRejectionReason.Occupied
             : !HasTool(world, actor, spot) ? CommandRejectionReason.MissingTool
             : !ProfessionPractice.Reaches(world, context.Content, actor, spot.Profession, spot.ProfessionLevel)
                 ? CommandRejectionReason.ProfessionTooLow
@@ -231,7 +242,8 @@ public sealed class GatheringSystem(
     private bool Take(in SystemContext context, EntityHandle actor, EntityHandle node, GatheringDefinition spot)
     {
         var world = context.World;
-        CommandRejectionReason? refusal = !world.Has<InventoryState>(actor) ? CommandRejectionReason.InvalidState
+        CommandRejectionReason? refusal =
+            !world.Has<InventoryState>(actor) ? CommandRejectionReason.InvalidState
             : !HasTool(world, actor, spot) ? CommandRejectionReason.MissingTool
             : !Allowed(context, actor, spot) ? CommandRejectionReason.RequirementNotMet
             : null;
@@ -259,18 +271,24 @@ public sealed class GatheringSystem(
                 content.Definitions.LootTables,
                 ref random,
                 1000,
-                conditions => ConditionEvaluator.EvaluateAll(
-                    new ConditionContext(
-                        world,
-                        content,
-                        actor,
-                        variables: variables,
-                        parties: parties,
-                        random: chances.Fork(++draws),
-                        tick: tick,
-                        day: day),
-                    conditions).Passed,
-                _found);
+                conditions =>
+                    ConditionEvaluator
+                        .EvaluateAll(
+                            new ConditionContext(
+                                world,
+                                content,
+                                actor,
+                                variables: variables,
+                                parties: parties,
+                                random: chances.Fork(++draws),
+                                tick: tick,
+                                day: day
+                            ),
+                            conditions
+                        )
+                        .Passed,
+                _found
+            );
         }
 
         var owner = world.Entities.Key(actor);
@@ -278,12 +296,24 @@ public sealed class GatheringSystem(
         var bag = before;
         foreach (var found in _found)
         {
-            var failure = InventoryOperations.TryAdd(context.Content, bag, found.Item, found.Amount, reservations, owner, out bag);
+            var failure = InventoryOperations.TryAdd(
+                context.Content,
+                bag,
+                found.Item,
+                found.Amount,
+                reservations,
+                owner,
+                out bag
+            );
             if (failure != InventoryFailure.None)
             {
-                Reject(context, actor, failure == InventoryFailure.InventoryFull
-                    ? CommandRejectionReason.InventoryFull
-                    : CommandRejectionReason.InvalidState);
+                Reject(
+                    context,
+                    actor,
+                    failure == InventoryFailure.InventoryFull
+                        ? CommandRejectionReason.InventoryFull
+                        : CommandRejectionReason.InvalidState
+                );
                 return false;
             }
         }
@@ -325,7 +355,8 @@ public sealed class GatheringSystem(
         {
             write.Value = new GatheringNode(
                 used,
-                empty ? context.Tick.Tick.Value + ((long)Math.Max(1, spot.BackSeconds) * context.Tick.Rate.Hertz) : 0);
+                empty ? context.Tick.Tick.Value + ((long)Math.Max(1, spot.BackSeconds) * context.Tick.Rate.Hertz) : 0
+            );
         }
 
         if (empty && !spot.EmptyPicture.IsEmpty)
@@ -354,9 +385,11 @@ public sealed class GatheringSystem(
                 write.Value = default;
             }
 
-            if (world.Has<Appearance>(node)
+            if (
+                world.Has<Appearance>(node)
                 && world.Has<NpcState>(node)
-                && context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(node).Definition, out var npc))
+                && context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(node).Definition, out var npc)
+            )
             {
                 Draw(world, node, npc.Sprite);
             }
@@ -379,10 +412,12 @@ public sealed class GatheringSystem(
     private static void SayMoved(in SystemContext context, EntityHandle actor, GatheringJob job)
     {
         var world = context.World;
-        if (world.Has<Position>(actor)
+        if (
+            world.Has<Position>(actor)
             && world.Read<Position>(actor) is var position
             && position.Map == job.Map
-            && position.World != job.At)
+            && position.World != job.At
+        )
         {
             Reject(context, actor, CommandRejectionReason.Moved);
         }
@@ -438,8 +473,7 @@ public sealed class GatheringSystem(
         var bag = world.Read<InventoryState>(actor);
         for (var slot = 0; slot < InventoryState.Capacity; slot++)
         {
-            if (bag.GetSlot(slot).Item == tool
-                && reservations?.IsSlotReserved(world.Entities.Key(actor), slot) != true)
+            if (bag.GetSlot(slot).Item == tool && reservations?.IsSlotReserved(world.Entities.Key(actor), slot) != true)
             {
                 return true;
             }
@@ -463,7 +497,8 @@ public sealed class GatheringSystem(
             parties: parties,
             random: ConditionRandom.For(context, actor, 0x72657175u),
             tick: context.Tick,
-            day: day);
+            day: day
+        );
         var allowed = ConditionEvaluator.EvaluateAll(in conditions, spot.Conditions);
         if (!allowed.Passed)
         {

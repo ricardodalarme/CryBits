@@ -14,8 +14,8 @@ namespace CryBits.Gameplay.Shared.Trade;
 /// <param name="Amount">The number of items offered; positive.</param>
 public readonly record struct TradeOfferSnapshot(int InventorySlot, Guid Item, int Amount);
 
-/// <summary>The inline offer storage of a <see cref="Trade.TradeUpdatedEvent"/>.</summary>
-[InlineArray(Trade.TradeUpdatedEvent.MaxOffersPerSide)]
+/// <summary>The inline offer storage of a <see cref="TradeUpdatedEvent"/>.</summary>
+[InlineArray(TradeUpdatedEvent.MaxOffersPerSide)]
 public struct TradeOfferList
 {
     private TradeOfferSnapshot _element0;

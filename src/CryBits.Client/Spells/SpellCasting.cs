@@ -1,11 +1,11 @@
-using CryBits.Client.Combat;
-using CryBits.Client.Screens;
-using CryBits.Gameplay.Shared.Spells;
 using System.Globalization;
 using System.Text;
+using CryBits.Client.Combat;
 using CryBits.Client.Interface;
+using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Spells;
 
 namespace CryBits.Client.Spells;
 
@@ -39,7 +39,8 @@ public sealed class SpellCasting(ScreenContext context)
             return new ListEntry(
                 string.Empty,
                 clear,
-                new ItemSlot(null, key, Context.Texts.Local("ui.spells.unknown", "Unknown spell"), IsEmpty: true));
+                new ItemSlot(null, key, Context.Texts.Local("ui.spells.unknown", "Unknown spell"), IsEmpty: true)
+            );
         }
 
         var seconds = CooldownSeconds(id);
@@ -54,7 +55,12 @@ public sealed class SpellCasting(ScreenContext context)
                     "{0}\nHotbar {1}\nPress {2} to use\nClick to clear",
                     Context.Texts.Text(spell.Name),
                     index + 1,
-                    key) + "\n" + Describe(id, spell)));
+                    key
+                )
+                    + "\n"
+                    + Describe(id, spell)
+            )
+        );
     }
 
     /// <summary>
@@ -120,16 +126,26 @@ public sealed class SpellCasting(ScreenContext context)
 
         if (spell.CostItem is { } item && Context.Content.Definitions.Items.TryGet(item, out var definition))
         {
-            parts.Add(Context.Texts.Format(
-                "ui.spells.item", "{0} x{1}", Context.Texts.Text(definition.Name), Math.Max(1, spell.CostItemCount)));
+            parts.Add(
+                Context.Texts.Format(
+                    "ui.spells.item",
+                    "{0} x{1}",
+                    Context.Texts.Text(definition.Name),
+                    Math.Max(1, spell.CostItemCount)
+                )
+            );
         }
 
-        parts.Add(spell.CastTicks == 0
-            ? Context.Texts.Local("ui.spells.instant", "Instant")
-            : Context.Texts.Format("ui.spells.cast_time", "{0:0.#}s to cast", spell.CastTicks / (double)TickRate));
+        parts.Add(
+            spell.CastTicks == 0
+                ? Context.Texts.Local("ui.spells.instant", "Instant")
+                : Context.Texts.Format("ui.spells.cast_time", "{0:0.#}s to cast", spell.CastTicks / (double)TickRate)
+        );
         if (spell.CooldownTicks > 0)
         {
-            parts.Add(Context.Texts.Format("ui.spells.cooldown", "{0:0.#}s cooldown", spell.CooldownTicks / (double)TickRate));
+            parts.Add(
+                Context.Texts.Format("ui.spells.cooldown", "{0:0.#}s cooldown", spell.CooldownTicks / (double)TickRate)
+            );
         }
 
         if (spell.Target is SpellTarget.Enemy or SpellTarget.Ally && spell.RangeTiles > 0)

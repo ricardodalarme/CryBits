@@ -36,7 +36,9 @@ public static class EventCommandTree
 
     /// <summary>The commands of a block.</summary>
     public static ImmutableArray<EventCommand> Block(
-        ImmutableArray<EventCommand> commands, ImmutableArray<EventBlockStep> path)
+        ImmutableArray<EventCommand> commands,
+        ImmutableArray<EventBlockStep> path
+    )
     {
         foreach (var step in path)
         {
@@ -50,7 +52,8 @@ public static class EventCommandTree
     public static ImmutableArray<EventCommand> Change(
         ImmutableArray<EventCommand> commands,
         ImmutableArray<EventBlockStep> path,
-        Func<ImmutableArray<EventCommand>, ImmutableArray<EventCommand>> change)
+        Func<ImmutableArray<EventCommand>, ImmutableArray<EventCommand>> change
+    )
     {
         if (path.IsEmpty)
         {
@@ -64,13 +67,14 @@ public static class EventCommandTree
     }
 
     /// <summary>The blocks a command holds; none for most commands.</summary>
-    public static ImmutableArray<ImmutableArray<EventCommand>> Blocks(EventCommand command) => command switch
-    {
-        IfCommand branch => [branch.Then, branch.Else],
-        ChoicesCommand question => [.. question.Choices.Select(static choice => choice.Commands)],
-        RepeatCommand loop => [loop.Commands],
-        _ => [],
-    };
+    public static ImmutableArray<ImmutableArray<EventCommand>> Blocks(EventCommand command) =>
+        command switch
+        {
+            IfCommand branch => [branch.Then, branch.Else],
+            ChoicesCommand question => [.. question.Choices.Select(static choice => choice.Commands)],
+            RepeatCommand loop => [loop.Commands],
+            _ => [],
+        };
 
     private static EventCommand WithBlock(EventCommand command, int branch, ImmutableArray<EventCommand> block) =>
         command switch
@@ -88,7 +92,8 @@ public static class EventCommandTree
         ImmutableArray<EventLine>.Builder lines,
         ImmutableArray<EventCommand> commands,
         ImmutableArray<EventBlockStep> path,
-        int depth)
+        int depth
+    )
     {
         for (var index = 0; !commands.IsDefault && index < commands.Length; index++)
         {

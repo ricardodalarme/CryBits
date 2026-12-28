@@ -33,5 +33,5 @@ public sealed record DrawList(ImmutableArray<DrawCommand> Commands)
     /// A <c>default</c> <see cref="ImmutableArray{T}"/> is a valid way to express "no commands" on a
     /// record, so the property never exposes an uninitialized array to a backend.
     /// </remarks>
-    public ImmutableArray<DrawCommand> Items => Commands.IsDefault ? ImmutableArray<DrawCommand>.Empty : Commands;
+    public ImmutableArray<DrawCommand> Items => Commands.IsDefault ? [] : Commands;
 }

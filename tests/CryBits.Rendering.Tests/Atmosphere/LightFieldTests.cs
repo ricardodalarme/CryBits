@@ -19,16 +19,21 @@ public sealed class LightFieldTests
     }
 
     private static byte AlphaAt(DrawQuad[] quads, int x, int y) =>
-        quads.Where(q => x >= q.Destination.X && x < q.Destination.Right && y >= q.Destination.Y && y < q.Destination.Bottom)
+        quads
+            .Where(q =>
+                x >= q.Destination.X && x < q.Destination.Right && y >= q.Destination.Y && y < q.Destination.Bottom
+            )
             .Select(q => q.Color.A)
             .SingleOrDefault();
 
-    private static LightSource Lamp(int tileX, int tileY, int radius = 4) => new(
-        (tileX * WorldUnits.PerTile) + 512,
-        (tileY * WorldUnits.PerTile) + 512,
-        radius * WorldUnits.PerTile,
-        LightSource.Warm,
-        Flickers: false);
+    private static LightSource Lamp(int tileX, int tileY, int radius = 4) =>
+        new(
+            (tileX * WorldUnits.PerTile) + 512,
+            (tileY * WorldUnits.PerTile) + 512,
+            radius * WorldUnits.PerTile,
+            LightSource.Warm,
+            Flickers: false
+        );
 
     [Fact]
     public void Daylight_draws_nothing() => Assert.Empty(Night(0, Lamp(3, 3)));

@@ -1,3 +1,4 @@
+using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
@@ -5,7 +6,6 @@ using CryBits.Networking.Messages;
 using CryBits.Server.Accounts;
 using CryBits.Server.Zones;
 using Microsoft.Extensions.Logging;
-using System.Buffers;
 
 namespace CryBits.Server.Sessions;
 
@@ -25,9 +25,7 @@ internal sealed class SessionEntry
     private readonly SessionCloser _closer;
     private readonly ObserverState _observer;
     private int _authRefusalSent;
-    private EntityHandle _spawnHandle = EntityHandle.None;
     private AuthenticatedIdentity? _identity;
-    private Guid _characterId;
     private SessionCharacter? _character;
     private EntityKey _pendingSpawnKey = EntityKey.Empty;
 
@@ -42,7 +40,8 @@ internal sealed class SessionEntry
         AccountSessionGate? accountGate,
         SessionStateMachine machine,
         SessionCloser closer,
-        ObserverState observer)
+        ObserverState observer
+    )
     {
         Id = id;
         _clock = clock;
@@ -67,13 +66,9 @@ internal sealed class SessionEntry
 
     public byte AccessLevel => Volatile.Read(ref _identity)?.AccessLevel ?? 0;
 
-    public Guid CharacterId
-    {
-        get => _characterId;
-        set => _characterId = value;
-    }
+    public Guid CharacterId { get; set; }
 
-    public EntityHandle SpawnHandle => _spawnHandle;
+    public EntityHandle SpawnHandle { get; private set; } = EntityHandle.None;
 
     public SessionCharacter? Character
     {
@@ -91,12 +86,14 @@ internal sealed class SessionEntry
         var refusal = _machine.Apply(SessionTrigger.AuthenticationFailed, _clock.NowMilliseconds);
         if (!refusal.Success)
         {
-            await _closer.CloseLocalAsync(
+            await _closer
+                .CloseLocalAsync(
                     SessionCloseReason.ProtocolViolation,
                     sendProtocolError: true,
                     refusal.ErrorCode,
                     refusal.Detail,
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             return;
         }
@@ -111,14 +108,12 @@ internal sealed class SessionEntry
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
-                _logger.LogDebug(
-                    exception,
-                    "Sending the authentication refusal for session {SessionId} failed.",
-                    Id);
+                _logger.LogDebug(exception, "Sending the authentication refusal for session {SessionId} failed.", Id);
             }
         }
 
-        await _closer.FinishCloseAsync(SessionCloseReason.AuthenticationRejected, cancellationToken)
+        await _closer
+            .FinishCloseAsync(SessionCloseReason.AuthenticationRejected, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -130,60 +125,69 @@ internal sealed class SessionEntry
             return;
         }
 
-        if (zone == Guid.Empty || !_entryGate.CanEnter(new CryBits.Core.Ids.ZoneId(zone)))
+        if (zone == Guid.Empty || !_entryGate.CanEnter(new ZoneId(zone)))
         {
             _logger.LogWarning(
                 "Session {SessionId} attempted to enter zone {ZoneId} before content or a baseline was ready.",
                 Id,
-                zone);
+                zone
+            );
 
-            await _closer.CloseLocalAsync(
+            await _closer
+                .CloseLocalAsync(
                     SessionCloseReason.NotReady,
                     sendProtocolError: false,
                     ProtocolErrorCode.Internal,
                     "",
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             return;
         }
 
-        _observer.EnterZone(new CryBits.Core.Ids.ZoneId(zone));
+        _observer.EnterZone(new ZoneId(zone));
         await _closer.ApplyAsync(SessionTrigger.ZoneEntered, cancellationToken).ConfigureAwait(false);
     }
 
     internal async ValueTask HandleCharacterSpawnedAsync(
         SessionMessage.CharacterSpawned spawned,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (State == SessionState.Closed)
         {
             return;
         }
 
-        if (State != SessionState.EnteringZone
+        if (
+            State != SessionState.EnteringZone
             || _character is null
             || !_pendingSpawnKey.Equals(spawned.Key)
-            || !_pendingSpawnKey.Equals(_character.Key))
+            || !_pendingSpawnKey.Equals(_character.Key)
+        )
         {
-            await _closer.CloseLocalAsync(
+            await _closer
+                .CloseLocalAsync(
                     SessionCloseReason.ProtocolViolation,
                     sendProtocolError: true,
                     ProtocolErrorCode.InvalidState,
                     "The spawn confirmation did not match the pending zone entry.",
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             return;
         }
 
         _pendingSpawnKey = EntityKey.Empty;
-        _spawnHandle = spawned.Handle;
+        SpawnHandle = spawned.Handle;
         _observer.EnterZone(spawned.Zone);
         await _closer.ApplyAsync(SessionTrigger.ZoneEntered, cancellationToken).ConfigureAwait(false);
     }
 
     internal async ValueTask HandleCharacterSpawnFailedAsync(
         SessionMessage.CharacterSpawnFailed failed,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (State == SessionState.Closed)
         {
@@ -191,26 +195,29 @@ internal sealed class SessionEntry
         }
 
         _pendingSpawnKey = EntityKey.Empty;
-        ProtocolErrorCode code = failed.Code == CharacterErrors.AlreadyOnline
-            ? ProtocolErrorCode.InvalidState
-            : ProtocolErrorCode.Internal;
+        var code =
+            failed.Code == CharacterErrors.AlreadyOnline ? ProtocolErrorCode.InvalidState : ProtocolErrorCode.Internal;
         _logger.LogWarning(
             "Session {SessionId} character spawn in zone {ZoneId} failed with {ErrorCode}.",
             Id,
             failed.Zone,
-            failed.Code);
-        await _closer.CloseLocalAsync(
+            failed.Code
+        );
+        await _closer
+            .CloseLocalAsync(
                 SessionCloseReason.NotReady,
                 sendProtocolError: true,
                 code,
                 failed.Detail,
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
     }
 
     internal async ValueTask ApplyHandshakeOutcomeAsync(
         SessionHandshakeOutcome outcome,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         switch (outcome)
         {
@@ -221,12 +228,14 @@ internal sealed class SessionEntry
                 await SendHandshakeMessageAsync(send.MessageId, send.Payload, cancellationToken).ConfigureAwait(false);
                 if (send.CloseAfterSend)
                 {
-                    await _closer.CloseLocalAsync(
+                    await _closer
+                        .CloseLocalAsync(
                             send.CloseReason,
                             sendProtocolError: false,
                             ProtocolErrorCode.None,
                             string.Empty,
-                            cancellationToken)
+                            cancellationToken
+                        )
                         .ConfigureAwait(false);
                 }
 
@@ -237,17 +246,16 @@ internal sealed class SessionEntry
                     .ConfigureAwait(false);
                 if (tokenAuthenticated.CloseAfterSend)
                 {
-                    await SendHandshakeMessageAsync(
-                            MessageIds.AuthResult,
-                            tokenAuthenticated.Result,
-                            cancellationToken)
+                    await SendHandshakeMessageAsync(MessageIds.AuthResult, tokenAuthenticated.Result, cancellationToken)
                         .ConfigureAwait(false);
-                    await _closer.CloseLocalAsync(
+                    await _closer
+                        .CloseLocalAsync(
                             tokenAuthenticated.CloseReason,
                             sendProtocolError: false,
                             ProtocolErrorCode.None,
                             string.Empty,
-                            cancellationToken)
+                            cancellationToken
+                        )
                         .ConfigureAwait(false);
                     return;
                 }
@@ -257,37 +265,43 @@ internal sealed class SessionEntry
                     return;
                 }
 
-                if (!TryPublishIdentity(
+                if (
+                    !TryPublishIdentity(
                         tokenAuthenticated.AccountId,
                         tokenAuthenticated.CredentialVersion,
-                        tokenAuthenticated.AccessLevel))
+                        tokenAuthenticated.AccessLevel
+                    )
+                )
                 {
-                    await _closer.CloseLocalAsync(
+                    await _closer
+                        .CloseLocalAsync(
                             SessionCloseReason.AccountSecurityChanged,
                             sendProtocolError: false,
                             ProtocolErrorCode.None,
                             string.Empty,
-                            cancellationToken)
+                            cancellationToken
+                        )
                         .ConfigureAwait(false);
                     return;
                 }
 
-                if (await CloseIfBannedAsync(tokenAuthenticated.AccountId, Guid.Empty, cancellationToken)
-                        .ConfigureAwait(false))
+                if (
+                    await CloseIfBannedAsync(tokenAuthenticated.AccountId, Guid.Empty, cancellationToken)
+                        .ConfigureAwait(false)
+                )
                 {
                     return;
                 }
 
-                await _closer.ApplyAsync(SessionTrigger.AuthenticationSucceeded, cancellationToken).ConfigureAwait(false);
+                await _closer
+                    .ApplyAsync(SessionTrigger.AuthenticationSucceeded, cancellationToken)
+                    .ConfigureAwait(false);
                 if (State == SessionState.Closed)
                 {
                     return;
                 }
 
-                await SendHandshakeMessageAsync(
-                        MessageIds.AuthResult,
-                        tokenAuthenticated.Result,
-                        cancellationToken)
+                await SendHandshakeMessageAsync(MessageIds.AuthResult, tokenAuthenticated.Result, cancellationToken)
                     .ConfigureAwait(false);
                 return;
 
@@ -297,15 +311,17 @@ internal sealed class SessionEntry
                     return;
                 }
 
-                await _closer.ApplyAsync(SessionTrigger.CharacterSelectionStarted, cancellationToken).ConfigureAwait(false);
+                await _closer
+                    .ApplyAsync(SessionTrigger.CharacterSelectionStarted, cancellationToken)
+                    .ConfigureAwait(false);
                 if (State == SessionState.Closed)
                 {
                     return;
                 }
 
-                _characterId = selected.Spawn.CharacterId;
+                CharacterId = selected.Spawn.CharacterId;
                 Volatile.Write(ref _character, new SessionCharacter(selected.Spawn));
-                if (await CloseIfBannedAsync(AccountId, _characterId, cancellationToken).ConfigureAwait(false))
+                if (await CloseIfBannedAsync(AccountId, CharacterId, cancellationToken).ConfigureAwait(false))
                 {
                     return;
                 }
@@ -318,8 +334,7 @@ internal sealed class SessionEntry
 
                 await SendHandshakeMessageAsync(MessageIds.ContentManifest, selected.Manifest, cancellationToken)
                     .ConfigureAwait(false);
-                SessionHandshakeOutcome acknowledged =
-                    _handshake!.AcknowledgeContent(_clock.NowMilliseconds);
+                var acknowledged = _handshake!.AcknowledgeContent(_clock.NowMilliseconds);
                 await ApplyHandshakeOutcomeAsync(acknowledged, cancellationToken).ConfigureAwait(false);
                 return;
 
@@ -329,7 +344,7 @@ internal sealed class SessionEntry
                     return;
                 }
 
-                _characterId = completed.Spawn.CharacterId;
+                CharacterId = completed.Spawn.CharacterId;
                 if (Volatile.Read(ref _character) is null)
                 {
                     Volatile.Write(ref _character, new SessionCharacter(completed.Spawn));
@@ -337,19 +352,23 @@ internal sealed class SessionEntry
 
                 if (State == SessionState.LoadingContent)
                 {
-                    await _closer.ApplyAsync(SessionTrigger.ContentLoadCompleted, cancellationToken).ConfigureAwait(false);
+                    await _closer
+                        .ApplyAsync(SessionTrigger.ContentLoadCompleted, cancellationToken)
+                        .ConfigureAwait(false);
                 }
 
                 if (State != SessionState.EnteringZone)
                 {
                     if (State != SessionState.Closed)
                     {
-                        await _closer.CloseLocalAsync(
+                        await _closer
+                            .CloseLocalAsync(
                                 SessionCloseReason.ProtocolViolation,
                                 sendProtocolError: true,
                                 ProtocolErrorCode.InvalidState,
                                 "ZoneReady arrived while the session was not loading content.",
-                                cancellationToken)
+                                cancellationToken
+                            )
                             .ConfigureAwait(false);
                     }
 
@@ -362,13 +381,16 @@ internal sealed class SessionEntry
                     _logger.LogWarning(
                         "Session {SessionId} could not enqueue its character spawn request for zone {ZoneId}.",
                         Id,
-                        completed.Zone);
-                    await _closer.CloseLocalAsync(
+                        completed.Zone
+                    );
+                    await _closer
+                        .CloseLocalAsync(
                             SessionCloseReason.NotReady,
                             sendProtocolError: false,
                             ProtocolErrorCode.None,
                             string.Empty,
-                            cancellationToken)
+                            cancellationToken
+                        )
                         .ConfigureAwait(false);
                     return;
                 }
@@ -377,45 +399,51 @@ internal sealed class SessionEntry
                 return;
 
             case SessionHandshakeOutcome.Reject reject:
-                SessionCloseReason reason = reject.Rejection.Code == ProtocolErrorCode.Timeout
-                    ? SessionCloseReason.Timeout
-                    : SessionCloseReason.ProtocolViolation;
-                await _closer.CloseLocalAsync(
+                var reason =
+                    reject.Rejection.Code == ProtocolErrorCode.Timeout
+                        ? SessionCloseReason.Timeout
+                        : SessionCloseReason.ProtocolViolation;
+                await _closer
+                    .CloseLocalAsync(
                         reason,
                         sendProtocolError: true,
                         reject.Rejection.Code,
                         reject.Rejection.Detail,
-                        cancellationToken)
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
                 return;
 
             case SessionHandshakeOutcome.Terminate terminate:
-                _logger.LogWarning(
-                    "Session {SessionId} is closing because the peer ended the handshake.",
-                    Id);
+                _logger.LogWarning("Session {SessionId} is closing because the peer ended the handshake.", Id);
                 _closer.RequestPendingDrain(
                     terminate.Reason == SessionCloseReason.None
                         ? SessionCloseReason.PeerProtocolError
-                        : terminate.Reason);
+                        : terminate.Reason
+                );
                 return;
 
             case SessionHandshakeOutcome.LocalClose close:
-                await _closer.CloseLocalAsync(
+                await _closer
+                    .CloseLocalAsync(
                         close.Reason,
                         sendProtocolError: false,
                         ProtocolErrorCode.None,
                         string.Empty,
-                        cancellationToken)
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
                 return;
 
             default:
-                await _closer.CloseLocalAsync(
+                await _closer
+                    .CloseLocalAsync(
                         SessionCloseReason.InternalError,
                         sendProtocolError: false,
                         ProtocolErrorCode.None,
                         string.Empty,
-                        cancellationToken)
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
                 return;
         }
@@ -424,15 +452,13 @@ internal sealed class SessionEntry
     private async ValueTask SendHandshakeMessageAsync(
         ushort messageId,
         object payload,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var encoded = new ArrayBufferWriter<byte>(128);
         if (!MessageRegistry.TryWrite(messageId, payload, encoded))
         {
-            _logger.LogWarning(
-                "Session {SessionId} could not encode handshake message {MessageId}.",
-                Id,
-                messageId);
+            _logger.LogWarning("Session {SessionId} could not encode handshake message {MessageId}.", Id, messageId);
             return;
         }
 
@@ -448,26 +474,30 @@ internal sealed class SessionEntry
                 exception,
                 "Sending handshake message {MessageId} for session {SessionId} failed.",
                 messageId,
-                Id);
+                Id
+            );
         }
     }
 
     private async ValueTask<bool> CloseIfBannedAsync(
         Guid accountId,
         Guid characterId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (!await _handshake!.IsBannedAsync(accountId, characterId, cancellationToken).ConfigureAwait(false))
         {
             return false;
         }
 
-        await _closer.CloseLocalAsync(
+        await _closer
+            .CloseLocalAsync(
                 SessionCloseReason.Banned,
                 sendProtocolError: false,
                 ProtocolErrorCode.None,
                 string.Empty,
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         return true;
     }
@@ -487,10 +517,7 @@ internal sealed class SessionEntry
             return true;
         }
 
-        return gate.TryEstablish(
-            accountId,
-            credentialVersion,
-            () => Volatile.Write(ref _identity, identity));
+        return gate.TryEstablish(accountId, credentialVersion, () => Volatile.Write(ref _identity, identity));
     }
 
     private sealed record AuthenticatedIdentity(Guid AccountId, long CredentialVersion, byte AccessLevel);

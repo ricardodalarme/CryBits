@@ -9,8 +9,7 @@ public sealed class TradeModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game
-            .AddCommand<InviteToTrade>()
+        game.AddCommand<InviteToTrade>()
             .AddCommand<OfferTrade>()
             .AddCommand<ConfirmTrade>()
             .AddCommand<CancelTrade>()

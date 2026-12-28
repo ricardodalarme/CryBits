@@ -31,7 +31,8 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
     /// <inheritdoc />
     public async Task<Result> AppendBatchAsync(
         ImmutableArray<ItemHistoryRecord> records,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (records.IsDefaultOrEmpty)
         {
@@ -73,24 +74,25 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
         Guid characterId,
         DateTimeOffset? from = null,
         DateTimeOffset? to = null,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default
+    ) =>
         QueryAsync(
-            _context.ItemHistory
-                .AsNoTracking()
-                .Where(row => row.CharacterId == characterId),
+            _context.ItemHistory.AsNoTracking().Where(row => row.CharacterId == characterId),
             from,
             to,
-            cancellationToken);
+            cancellationToken
+        );
 
     /// <inheritdoc />
     public async Task<Result<ImmutableArray<ItemHistoryRecord>>> ListByTraceAsync(
         Guid traceId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
-            var rows = await _context.ItemHistory
-                .AsNoTracking()
+            var rows = await _context
+                .ItemHistory.AsNoTracking()
                 .Where(row => row.TraceId == traceId)
                 // The tick count restarts with the server, so it only orders rows written at the same moment.
                 .OrderBy(row => row.OccurredAt)
@@ -107,7 +109,8 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
         catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
         {
             return Result<ImmutableArray<ItemHistoryRecord>>.Fail(
-                StorageErrors.Map(exception, "Listing item history by trace"));
+                StorageErrors.Map(exception, "Listing item history by trace")
+            );
         }
     }
 
@@ -115,7 +118,8 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
     public async Task<Result<ImmutableArray<ItemHistoryRecord>>> ListByItemAsync(
         Guid itemId,
         int limit = 200,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (limit <= 0)
         {
@@ -124,8 +128,8 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
 
         try
         {
-            var rows = await _context.ItemHistory
-                .AsNoTracking()
+            var rows = await _context
+                .ItemHistory.AsNoTracking()
                 .Where(row => row.ItemId == itemId)
                 .OrderByDescending(row => row.OccurredAt)
                 .ThenByDescending(row => row.Tick)
@@ -143,19 +147,21 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
         catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
         {
             return Result<ImmutableArray<ItemHistoryRecord>>.Fail(
-                StorageErrors.Map(exception, "Listing item history by item"));
+                StorageErrors.Map(exception, "Listing item history by item")
+            );
         }
     }
 
     /// <inheritdoc />
     public async Task<Result<ImmutableArray<ItemHistoryRecord>>> ListByReferenceAsync(
         long reference,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
-            var rows = await _context.ItemHistory
-                .AsNoTracking()
+            var rows = await _context
+                .ItemHistory.AsNoTracking()
                 .Where(row => row.Reference == reference)
                 .OrderBy(row => row.OccurredAt)
                 .ThenBy(row => row.Tick)
@@ -171,7 +177,8 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
         catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
         {
             return Result<ImmutableArray<ItemHistoryRecord>>.Fail(
-                StorageErrors.Map(exception, "Listing item history by trade"));
+                StorageErrors.Map(exception, "Listing item history by trade")
+            );
         }
     }
 
@@ -179,14 +186,15 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
     public Task<Result<ImmutableArray<ItemHistoryRecord>>> ListAllAsync(
         DateTimeOffset? from = null,
         DateTimeOffset? to = null,
-        CancellationToken cancellationToken = default) =>
-        QueryAsync(_context.ItemHistory.AsNoTracking(), from, to, cancellationToken);
+        CancellationToken cancellationToken = default
+    ) => QueryAsync(_context.ItemHistory.AsNoTracking(), from, to, cancellationToken);
 
     /// <inheritdoc />
     public async Task<Result<int>> PruneBeforeAsync(
         DateTimeOffset cutoff,
         ItemHistoryKind? kind = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -210,11 +218,12 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
         }
     }
 
-    private async Task<Result<ImmutableArray<ItemHistoryRecord>>> QueryAsync(
+    private static async Task<Result<ImmutableArray<ItemHistoryRecord>>> QueryAsync(
         IQueryable<ItemHistoryEntity> source,
         DateTimeOffset? from,
         DateTimeOffset? to,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -242,8 +251,7 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
         }
         catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
         {
-            return Result<ImmutableArray<ItemHistoryRecord>>.Fail(
-                StorageErrors.Map(exception, "Listing item history"));
+            return Result<ImmutableArray<ItemHistoryRecord>>.Fail(StorageErrors.Map(exception, "Listing item history"));
         }
     }
 
@@ -260,7 +268,9 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
             {
                 return Result<ImmutableArray<ItemHistoryRecord>>.Fail(
                     PersistenceErrors.InvalidStateError(
-                        $"Item history row {row.Id} violates a durable invariant: {exception.Message}"));
+                        $"Item history row {row.Id} violates a durable invariant: {exception.Message}"
+                    )
+                );
             }
         }
 
@@ -303,7 +313,8 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
             entity.Before,
             entity.After,
             entity.Reference,
-            entity.GroundKey);
+            entity.GroundKey
+        );
 
     private void Detach(List<ItemHistoryEntity> entities)
     {

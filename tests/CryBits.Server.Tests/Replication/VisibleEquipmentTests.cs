@@ -20,7 +20,11 @@ public sealed class VisibleEquipmentTests
     {
         var basic = ReplicationTestKit.NewContent();
         var plain = basic.Definitions.Items.Get(ReplicationTestKit.ItemId);
-        var shown = plain with { Id = new ContentId<ItemDefinition>(Guid.CreateVersion7()), Appearance = new ItemAppearance() };
+        var shown = plain with
+        {
+            Id = new ContentId<ItemDefinition>(Guid.CreateVersion7()),
+            Appearance = new ItemAppearance(),
+        };
         var content = new ContentSnapshot(
             basic.Revision,
             basic.SchemaVersion,
@@ -29,15 +33,17 @@ public sealed class VisibleEquipmentTests
                 new DefinitionCatalog<ItemDefinition>([plain, shown]),
                 basic.Definitions.Npcs,
                 basic.Definitions.Shops,
-                basic.Definitions.Tilesets),
+                basic.Definitions.Tilesets
+            ),
             basic.Maps,
             basic.Assets,
             basic.Rules,
-            basic.Localization);
+            basic.Localization
+        );
         var zone = ReplicationTestKit.NewZone(content);
-        EntityHandle player = ReplicationTestKit.NewPlayer(zone, 1, 1);
-        var worn = EquipmentState.Empty
-            .With(EquipmentSlot.Weapon, new ItemStack(shown.Id, 1))
+        var player = ReplicationTestKit.NewPlayer(zone, 1, 1);
+        var worn = EquipmentState
+            .Empty.With(EquipmentSlot.Weapon, new ItemStack(shown.Id, 1))
             .With(EquipmentSlot.Accessory, new ItemStack(plain.Id, 1));
         using (var equipment = zone.World.Write<EquipmentState>(player))
         {
@@ -46,7 +52,7 @@ public sealed class VisibleEquipmentTests
 
         var changed = default(BitSet256);
         changed.Set(SnapshotComponentId.Equipment);
-        ProjectionResult result = ReplicationTestKit.Projection().ProjectUpdate(zone, player, EntityKind.Player, changed, isOwner);
+        var result = ReplicationTestKit.Projection().ProjectUpdate(zone, player, EntityKind.Player, changed, isOwner);
 
         var writer = new SnapshotComponentSetWriter();
         if (isOwner)

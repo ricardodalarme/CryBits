@@ -80,7 +80,8 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         AccountSessionGate? accountGate = null,
         Func<IAdminService?>? admin = null,
         IBanService? bans = null,
-        IPersistenceStoreFactory? stores = null)
+        IPersistenceStoreFactory? stores = null
+    )
     {
         _admin = admin ?? (static () => null);
         _bans = bans;
@@ -122,7 +123,8 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
             _game,
             _bans,
             channel.SecureClaims,
-            _stores);
+            _stores
+        );
 
         var remoteAddress = AttemptLimiter.AddressKey(channel.RemoteAddress);
         var actor = new SessionActor(
@@ -141,7 +143,8 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
             _spawnRequests,
             _accountGate,
             remoteAddress,
-            _admin());
+            _admin()
+        );
 
         _metrics.SessionAccepted();
         actor.Disconnected += OnDisconnected;

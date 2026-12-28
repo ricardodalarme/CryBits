@@ -8,7 +8,15 @@ namespace CryBits.Contracts.Common;
 /// in eight plain numbers, which is all the wire code can rebuild.
 /// </summary>
 public readonly record struct RefusalText(
-    ulong Part0, ulong Part1, ulong Part2, ulong Part3, ulong Part4, ulong Part5, ulong Part6, ulong Part7)
+    ulong Part0,
+    ulong Part1,
+    ulong Part2,
+    ulong Part3,
+    ulong Part4,
+    ulong Part5,
+    ulong Part6,
+    ulong Part7
+)
 {
     /// <summary>The longest key, in UTF-8 bytes.</summary>
     public const int Capacity = 64;
@@ -33,8 +41,8 @@ public readonly record struct RefusalText(
     public override string ToString()
     {
         ReadOnlySpan<ulong> parts = [Part0, Part1, Part2, Part3, Part4, Part5, Part6, Part7];
-        ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(parts);
-        int end = bytes.IndexOf((byte)0);
+        var bytes = MemoryMarshal.AsBytes(parts);
+        var end = bytes.IndexOf((byte)0);
         return Encoding.UTF8.GetString(end < 0 ? bytes : bytes[..end]);
     }
 }

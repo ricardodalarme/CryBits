@@ -62,7 +62,7 @@ public sealed class ResultOfTTests
 
         Assert.True(result.IsFailure);
         Assert.False(result.IsSuccess);
-        Assert.Equal(default(Error), result.Error);
+        Assert.Equal(default, result.Error);
 
         var exception = Assert.Throws<InvalidOperationException>(() => _ = result.Value);
         Assert.Contains("carries no value", exception.Message, StringComparison.Ordinal);

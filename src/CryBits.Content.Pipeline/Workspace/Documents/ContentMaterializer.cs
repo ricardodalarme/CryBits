@@ -1,13 +1,11 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Workspace.Documents;
 
@@ -45,7 +43,8 @@ internal static class ContentMaterializer
     internal static ContentSnapshot Materialize(
         ContentSnapshot baseSnapshot,
         IReadOnlyDictionary<DocumentPath, object?> overlay,
-        ContentRevision revision)
+        ContentRevision revision
+    )
     {
         ArgumentNullException.ThrowIfNull(baseSnapshot);
         ArgumentNullException.ThrowIfNull(overlay);
@@ -57,27 +56,36 @@ internal static class ContentMaterializer
             MaterializeMaps(baseSnapshot.Maps, overlay),
             MaterializeAssets(baseSnapshot.Assets, overlay),
             MaterializeRules(baseSnapshot.Rules, overlay),
-            MaterializeLocalization(baseSnapshot.Localization, overlay));
+            MaterializeLocalization(baseSnapshot.Localization, overlay)
+        );
     }
 
     // Edits change what an asset says about itself; only an import adds or removes one.
     private static AssetCatalog MaterializeAssets(
         AssetCatalog baseAssets,
-        IReadOnlyDictionary<DocumentPath, object?> overlay) =>
+        IReadOnlyDictionary<DocumentPath, object?> overlay
+    ) =>
         overlay.Keys.Any(static path => path.Kind == DocumentKind.Asset)
-            ? new AssetCatalog(baseAssets.Items.Select(asset =>
-                overlay.GetValueOrDefault(DocumentPath.Asset(asset.Id)) as AssetDescriptor ?? asset))
+            ? new AssetCatalog(
+                baseAssets.Items.Select(asset =>
+                    overlay.GetValueOrDefault(DocumentPath.Asset(asset.Id)) as AssetDescriptor ?? asset
+                )
+            )
             : baseAssets;
 
     // A catalog left out of the draft would be read as removed, and saving would delete its files, so
     // untouched catalogs stay.
     private static DefinitionSet MaterializeDefinitions(
         DefinitionSet baseDefinitions,
-        IReadOnlyDictionary<DocumentPath, object?> overlay)
+        IReadOnlyDictionary<DocumentPath, object?> overlay
+    )
     {
         var result = baseDefinitions;
-        foreach (var group in overlay.Where(static pair => pair.Key.Kind == DocumentKind.Definition)
-                     .GroupBy(static pair => pair.Key.Type!))
+        foreach (
+            var group in overlay
+                .Where(static pair => pair.Key.Kind == DocumentKind.Definition)
+                .GroupBy(static pair => pair.Key.Type!)
+        )
         {
             var type = group.Key;
             var changed = group.ToDictionary(static pair => pair.Key.Id, static pair => pair.Value);
@@ -94,7 +102,10 @@ internal static class ContentMaterializer
                 if (!type.RecordType.IsInstanceOfType(value))
                 {
                     throw new InvalidOperationException(
-                        FormattableString.Invariant($"The value for '{type.Name}/{id:D}' is not a '{type.RecordType.Name}'."));
+                        FormattableString.Invariant(
+                            $"The value for '{type.Name}/{id:D}' is not a '{type.RecordType.Name}'."
+                        )
+                    );
                 }
 
                 definitions.Add(value);
@@ -106,9 +117,7 @@ internal static class ContentMaterializer
         return result;
     }
 
-    private static MapCatalog MaterializeMaps(
-        MapCatalog baseMaps,
-        IReadOnlyDictionary<DocumentPath, object?> overlay)
+    private static MapCatalog MaterializeMaps(MapCatalog baseMaps, IReadOnlyDictionary<DocumentPath, object?> overlay)
     {
         var affected = new HashSet<MapId>();
         foreach (var path in overlay.Keys)
@@ -150,8 +159,11 @@ internal static class ContentMaterializer
 
         foreach (var id in affected)
         {
-            if (!baseMaps.TryGet(id, out _) &&
-                overlay.TryGetValue(DocumentPath.Map(id), out var added) && added is MapDefinition definition)
+            if (
+                !baseMaps.TryGet(id, out _)
+                && overlay.TryGetValue(DocumentPath.Map(id), out var added)
+                && added is MapDefinition definition
+            )
             {
                 maps.Add(BuildMapContent(definition, Chunks([], id, overlay)));
             }
@@ -163,7 +175,8 @@ internal static class ContentMaterializer
     private static List<MapChunk> Chunks(
         IEnumerable<MapChunk> baseChunks,
         MapId id,
-        IReadOnlyDictionary<DocumentPath, object?> overlay)
+        IReadOnlyDictionary<DocumentPath, object?> overlay
+    )
     {
         var chunks = baseChunks.ToList();
         foreach (var pair in overlay)
@@ -204,19 +217,18 @@ internal static class ContentMaterializer
             payloadMap.Add(chunk.Coord, chunk);
         }
 
-        return new MapContent(
-            definition with { Chunks = new ChunkIndex(entries) },
-            payloadMap.ToImmutableDictionary());
+        return new MapContent(definition with { Chunks = new ChunkIndex(entries) }, payloadMap.ToImmutableDictionary());
     }
 
-    private static GameRules MaterializeRules(GameRules baseRules, IReadOnlyDictionary<DocumentPath, object?> overlay) =>
-        overlay.TryGetValue(DocumentPath.Rules(), out var rules) && rules is GameRules changed
-            ? changed
-            : baseRules;
+    private static GameRules MaterializeRules(
+        GameRules baseRules,
+        IReadOnlyDictionary<DocumentPath, object?> overlay
+    ) => overlay.TryGetValue(DocumentPath.Rules(), out var rules) && rules is GameRules changed ? changed : baseRules;
 
     private static LocalizationSet MaterializeLocalization(
         LocalizationSet baseSet,
-        IReadOnlyDictionary<DocumentPath, object?> overlay)
+        IReadOnlyDictionary<DocumentPath, object?> overlay
+    )
     {
         var touched = false;
         var locales = baseSet.Locales.ToBuilder();
@@ -230,9 +242,7 @@ internal static class ContentMaterializer
             touched = true;
             if (!locales.TryGetValue(pair.Key.Locale, out var catalog))
             {
-                catalog = new LocalizationCatalog(
-                    pair.Key.Locale,
-                    ImmutableDictionary<LocalizationKey, string>.Empty);
+                catalog = new LocalizationCatalog(pair.Key.Locale, []);
             }
 
             var entries = pair.Value is string text
@@ -252,38 +262,30 @@ internal static class ContentMaterializer
 
     private static LocalizationSet BuildLocalizationSet(
         ImmutableDictionary<string, LocalizationCatalog>.Builder locales,
-        string fallbackLocale)
+        string fallbackLocale
+    )
     {
         foreach (var locale in locales.Keys.ToArray())
         {
-            if (locales[locale].Count == 0 &&
-                !string.Equals(locale, fallbackLocale, StringComparison.Ordinal))
+            if (locales[locale].Count == 0 && !string.Equals(locale, fallbackLocale, StringComparison.Ordinal))
             {
                 locales.Remove(locale);
             }
         }
 
-        if (locales.Count == 1 &&
-            locales.TryGetValue(fallbackLocale, out var only) &&
-            only.Count == 0)
+        if (locales.Count == 1 && locales.TryGetValue(fallbackLocale, out var only) && only.Count == 0)
         {
             locales.Clear();
         }
 
         if (locales.Count > 0 && !locales.ContainsKey(fallbackLocale))
         {
-            locales.Add(
-                fallbackLocale,
-                new LocalizationCatalog(
-                    fallbackLocale,
-                    ImmutableDictionary<LocalizationKey, string>.Empty));
+            locales.Add(fallbackLocale, new LocalizationCatalog(fallbackLocale, []));
         }
 
         return new LocalizationSet(locales.ToImmutable(), fallbackLocale);
     }
 
     private static int CompareChunks(MapChunk left, MapChunk right) =>
-        left.Coord.X != right.Coord.X
-            ? left.Coord.X.CompareTo(right.Coord.X)
-            : left.Coord.Y.CompareTo(right.Coord.Y);
+        left.Coord.X != right.Coord.X ? left.Coord.X.CompareTo(right.Coord.X) : left.Coord.Y.CompareTo(right.Coord.Y);
 }

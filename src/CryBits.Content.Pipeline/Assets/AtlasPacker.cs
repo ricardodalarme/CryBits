@@ -1,4 +1,3 @@
-using CryBits.Content.Assets;
 using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Assets;
@@ -47,7 +46,8 @@ internal static class AtlasPacker
     internal static ImmutableArray<AtlasPlacement<T>>? Pack<T>(
         IReadOnlyList<AtlasItem<T>> items,
         int pageWidth,
-        int pageHeight)
+        int pageHeight
+    )
     {
         ArgumentNullException.ThrowIfNull(items);
 

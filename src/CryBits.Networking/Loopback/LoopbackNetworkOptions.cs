@@ -80,15 +80,16 @@ public sealed record LoopbackNetworkOptions
     /// <param name="channel">The channel to look up.</param>
     /// <returns>The channel's bounded queue settings.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="channel"/> is not a defined channel.</exception>
-    public ChannelQueueOptions For(ChannelKind channel) => channel switch
-    {
-        ChannelKind.Control => Control,
-        ChannelKind.Commands => Commands,
-        ChannelKind.Bulk => Bulk,
-        ChannelKind.Snapshots => Snapshots,
-        ChannelKind.Movement => Movement,
-        _ => throw new ArgumentOutOfRangeException(nameof(channel), channel, "The channel is not defined."),
-    };
+    public ChannelQueueOptions For(ChannelKind channel) =>
+        channel switch
+        {
+            ChannelKind.Control => Control,
+            ChannelKind.Commands => Commands,
+            ChannelKind.Bulk => Bulk,
+            ChannelKind.Snapshots => Snapshots,
+            ChannelKind.Movement => Movement,
+            _ => throw new ArgumentOutOfRangeException(nameof(channel), channel, "The channel is not defined."),
+        };
 
     /// <summary>Validates every setting, throwing on a value the transport cannot honor.</summary>
     /// <exception cref="ArgumentOutOfRangeException">One of the settings is out of range.</exception>
@@ -109,12 +110,17 @@ public sealed record LoopbackNetworkOptions
             throw new ArgumentOutOfRangeException(
                 nameof(Jitter),
                 Jitter,
-                "Jitter must not exceed int.MaxValue - 1 whole milliseconds.");
+                "Jitter must not exceed int.MaxValue - 1 whole milliseconds."
+            );
         }
 
         if (ReorderDelay < TimeSpan.Zero)
         {
-            throw new ArgumentOutOfRangeException(nameof(ReorderDelay), ReorderDelay, "Reorder delay must not be negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(ReorderDelay),
+                ReorderDelay,
+                "Reorder delay must not be negative."
+            );
         }
 
         if (ReorderPermille > 0 && ReorderDelay <= TimeSpan.Zero)
@@ -122,7 +128,8 @@ public sealed record LoopbackNetworkOptions
             throw new ArgumentOutOfRangeException(
                 nameof(ReorderDelay),
                 ReorderDelay,
-                "A non-zero reorder probability requires a positive reorder delay.");
+                "A non-zero reorder probability requires a positive reorder delay."
+            );
         }
 
         if (MaxTransmissionUnit <= 0)
@@ -130,7 +137,8 @@ public sealed record LoopbackNetworkOptions
             throw new ArgumentOutOfRangeException(
                 nameof(MaxTransmissionUnit),
                 MaxTransmissionUnit,
-                "The maximum transmission unit must be positive.");
+                "The maximum transmission unit must be positive."
+            );
         }
 
         if (MaxTransmissionAttempts <= 0)
@@ -138,15 +146,24 @@ public sealed record LoopbackNetworkOptions
             throw new ArgumentOutOfRangeException(
                 nameof(MaxTransmissionAttempts),
                 MaxTransmissionAttempts,
-                "A reliable packet must be attempted at least once.");
+                "A reliable packet must be attempted at least once."
+            );
         }
 
         ValidatePermille(LossPermille, nameof(LossPermille));
         ValidatePermille(DuplicationPermille, nameof(DuplicationPermille));
         ValidatePermille(ReorderPermille, nameof(ReorderPermille));
 
-        foreach (var channel in (ReadOnlySpan<ChannelKind>)
-                 [ChannelKind.Control, ChannelKind.Commands, ChannelKind.Bulk, ChannelKind.Snapshots, ChannelKind.Movement])
+        foreach (
+            var channel in (ReadOnlySpan<ChannelKind>)
+                [
+                    ChannelKind.Control,
+                    ChannelKind.Commands,
+                    ChannelKind.Bulk,
+                    ChannelKind.Snapshots,
+                    ChannelKind.Movement,
+                ]
+        )
         {
             var options = For(channel);
             if (options.Capacity <= 0)
@@ -154,7 +171,8 @@ public sealed record LoopbackNetworkOptions
                 throw new ArgumentOutOfRangeException(
                     channel.ToString(),
                     options.Capacity,
-                    "A channel queue capacity must be positive.");
+                    "A channel queue capacity must be positive."
+                );
             }
         }
     }

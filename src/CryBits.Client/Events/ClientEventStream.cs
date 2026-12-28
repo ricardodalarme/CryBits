@@ -28,8 +28,6 @@ public sealed class ClientEventStream
 
     private readonly ClientEvent[] _events;
 
-    private long _retainedFloor;
-
     /// <summary>Creates a stream.</summary>
     /// <param name="capacity">The number of events retained for a slow reader; must be positive.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="capacity"/> is not positive.</exception>
@@ -51,7 +49,11 @@ public sealed class ClientEventStream
     public long PublishedEvents { get; private set; }
 
     /// <summary>The absolute sequence of the oldest event still retained.</summary>
-    public long OldestAvailableSequence => Math.Max(_retainedFloor, PublishedEvents - Capacity);
+    public long OldestAvailableSequence
+    {
+        get => Math.Max(field, PublishedEvents - Capacity);
+        private set;
+    }
 
     /// <summary>Appends one event for every current and future reader.</summary>
     /// <param name="clientEvent">The event to publish.</param>
@@ -91,7 +93,7 @@ public sealed class ClientEventStream
     public void Clear()
     {
         Array.Clear(_events);
-        _retainedFloor = PublishedEvents;
+        OldestAvailableSequence = PublishedEvents;
     }
 
     /// <summary>Reads the event at an absolute sequence.</summary>
@@ -107,7 +109,8 @@ public sealed class ClientEventStream
             throw new ArgumentOutOfRangeException(
                 nameof(sequence),
                 sequence,
-                "The sequence is outside the retained window.");
+                "The sequence is outside the retained window."
+            );
         }
 
         return _events[(int)(sequence % _events.Length)];

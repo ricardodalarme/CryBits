@@ -1,8 +1,7 @@
 using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
-using CryBits.Core.Ids;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -83,9 +82,7 @@ public sealed class DefinitionFormGenerationTests
         Assert.Equal("Experience points", field.DisplayName);
         Assert.Equal("Mining", field.Category);
 
-        var whole = DefinitionFormSchema.Create(
-            typeof(TestOreDefinition),
-            [replacement]);
+        var whole = DefinitionFormSchema.Create(typeof(TestOreDefinition), [replacement]);
         registry.RegisterForm<TestOreDefinition>(whole);
         var replaced = registry.SchemaFor<TestOreDefinition>();
         Assert.Single(replaced.Fields);

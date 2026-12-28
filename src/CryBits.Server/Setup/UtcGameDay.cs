@@ -1,4 +1,3 @@
-
 using CryBits.Gameplay.Server.Formulas;
 
 namespace CryBits.Server.Setup;

@@ -14,15 +14,13 @@ namespace CryBits.Content.Maps;
 /// </para>
 /// <para>
 /// The layer is immutable and holds no coordinates of its own; its position is the owning chunk's
-/// <see cref="CryBits.Core.Math.ChunkCoord"/>. <see cref="TileFlags.Animated"/> refers to the
+/// <see cref="Core.Math.ChunkCoord"/>. <see cref="TileFlags.Animated"/> refers to the
 /// animation frames of the asset selected by <see cref="AssetIndex"/>; there is no per-tile frame
 /// sequence.
 /// </para>
 /// </remarks>
 public sealed class TileLayer
 {
-    private static readonly TileLayer EmptyLayer = new(default, default, default, default);
-
     /// <summary>Creates a tile layer from parallel tile arrays.</summary>
     /// <param name="assetIndex">The asset palette indices, empty or exactly <see cref="Length"/> entries.</param>
     /// <param name="sourceX">The horizontal source offsets, empty or exactly <see cref="Length"/> entries.</param>
@@ -36,7 +34,8 @@ public sealed class TileLayer
         ImmutableArray<ushort> assetIndex,
         ImmutableArray<ushort> sourceX,
         ImmutableArray<ushort> sourceY,
-        ImmutableArray<TileFlags> flags)
+        ImmutableArray<TileFlags> flags
+    )
     {
         assetIndex = ContentArrays.Normalize(assetIndex);
         sourceX = ContentArrays.Normalize(sourceX);
@@ -59,7 +58,7 @@ public sealed class TileLayer
     /// Empty chunks are absent from a map instead of being stored as dense zero arrays, so an
     /// unauthored layer is represented by this shared instance.
     /// </remarks>
-    public static TileLayer Empty => EmptyLayer;
+    public static TileLayer Empty { get; } = new(default, default, default, default);
 
     /// <summary>The asset palette indices of the tiles.</summary>
     public ImmutableArray<ushort> AssetIndex { get; }
@@ -91,7 +90,8 @@ public sealed class TileLayer
                 throw new ArgumentOutOfRangeException(
                     nameof(localIndex),
                     localIndex,
-                    "An empty tile layer carries no tiles to read.");
+                    "An empty tile layer carries no tiles to read."
+                );
             }
 
             TileGeometry.ValidateLocalIndex(localIndex);
@@ -121,7 +121,8 @@ public sealed class TileLayer
         ImmutableArray<ushort> assetIndex,
         ImmutableArray<ushort> sourceX,
         ImmutableArray<ushort> sourceY,
-        ImmutableArray<TileFlags> flags)
+        ImmutableArray<TileFlags> flags
+    )
     {
         assetIndex = ContentArrays.Normalize(assetIndex);
         sourceX = ContentArrays.Normalize(sourceX);
@@ -131,17 +132,17 @@ public sealed class TileLayer
         var length = assetIndex.Length;
         if (sourceX.Length != length || sourceY.Length != length || flags.Length != length)
         {
-            throw new ArgumentException(
-                "Every tile layer array must have the same length.",
-                nameof(assetIndex));
+            throw new ArgumentException("Every tile layer array must have the same length.", nameof(assetIndex));
         }
 
-        if (length != 0 && length != Length)
+        if (length is not 0 and not Length)
         {
             throw new ArgumentException(
                 FormattableString.Invariant(
-                    $"A tile layer must be empty or contain exactly {Length} tiles, but it contains {length}."),
-                nameof(assetIndex));
+                    $"A tile layer must be empty or contain exactly {Length} tiles, but it contains {length}."
+                ),
+                nameof(assetIndex)
+            );
         }
     }
 }

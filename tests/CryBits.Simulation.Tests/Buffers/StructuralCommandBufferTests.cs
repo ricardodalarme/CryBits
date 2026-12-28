@@ -1,9 +1,8 @@
 using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Buffers;
-using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 
@@ -26,7 +25,12 @@ public sealed class StructuralCommandBufferTests
 
         buffer.Spawn(new SpawnEntityCommand(BufferTestKit.Key(2)));
         buffer.AddComponent(new AddComponentCommand<VitalPools>(existing, new VitalPools(1, 2, 3, 4)));
-        buffer.RemoveComponent(new RemoveComponentCommand(existing, CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()));
+        buffer.RemoveComponent(
+            new RemoveComponentCommand(
+                existing,
+                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>()
+            )
+        );
         buffer.Destroy(new DestroyEntityCommand(existing));
         buffer.Spawn(new SpawnEntityCommand(BufferTestKit.Key(3)));
 
@@ -62,10 +66,17 @@ public sealed class StructuralCommandBufferTests
         buffer.Apply(world);
 
         Assert.True(world.Has<VitalPools>(handle));
-        Assert.True(world.Entities.Signature(handle).Has(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()));
+        Assert.True(
+            world
+                .Entities.Signature(handle)
+                .Has(Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>())
+        );
         Assert.Equal(5, world.Read<VitalPools>(handle).Hp);
         Assert.Equal(1, world.Changes.StructuralChanges.Length);
-        Assert.Equal(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), world.Changes.StructuralChanges[0].ComponentId);
+        Assert.Equal(
+            Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>(),
+            world.Changes.StructuralChanges[0].ComponentId
+        );
 
         using (var writer = world.Write<VitalPools>(handle))
         {
@@ -75,7 +86,11 @@ public sealed class StructuralCommandBufferTests
         Assert.Equal(9, world.Read<VitalPools>(handle).Hp);
         Assert.Equal(1UL, world.Revision);
         Assert.Equal(1, world.Changes.DirtyCount);
-        Assert.True(world.Changes.ComponentMask((int)handle.Index).Has(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()));
+        Assert.True(
+            world
+                .Changes.ComponentMask((int)handle.Index)
+                .Has(Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>())
+        );
     }
 
     /// <summary>A removed component clears the signature bit and records the structural removal.</summary>
@@ -88,11 +103,20 @@ public sealed class StructuralCommandBufferTests
         world.Changes.Clear();
 
         var buffer = new StructuralCommandBuffer();
-        buffer.RemoveComponent(new RemoveComponentCommand(handle, CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()));
+        buffer.RemoveComponent(
+            new RemoveComponentCommand(
+                handle,
+                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>()
+            )
+        );
         buffer.Apply(world);
 
         Assert.False(world.Has<VitalPools>(handle));
-        Assert.False(world.Entities.Signature(handle).Has(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()));
+        Assert.False(
+            world
+                .Entities.Signature(handle)
+                .Has(Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>())
+        );
         Assert.Equal(1, world.Changes.StructuralChanges.Length);
         Assert.Equal(StructuralChangeKind.ComponentRemoved, world.Changes.StructuralChanges[0].Kind);
         Assert.True(buffer.Rejections.IsEmpty);
@@ -108,7 +132,12 @@ public sealed class StructuralCommandBufferTests
 
         var buffer = new StructuralCommandBuffer();
         buffer.AddComponent(new AddComponentCommand<VitalPools>(handle, new VitalPools(1, 2, 3, 4)));
-        buffer.RemoveComponent(new RemoveComponentCommand(handle, CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()));
+        buffer.RemoveComponent(
+            new RemoveComponentCommand(
+                handle,
+                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>()
+            )
+        );
         buffer.Destroy(new DestroyEntityCommand(handle));
 
         buffer.Apply(world);
@@ -139,7 +168,10 @@ public sealed class StructuralCommandBufferTests
         var rejection = Assert.Single(buffer.Rejections.ToArray());
         Assert.Equal(StructuralCommandKind.AddComponent, rejection.Command);
         Assert.Equal(StructuralCommandRejectionReason.DuplicateComponent, rejection.Reason);
-        Assert.Equal(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), rejection.ComponentId);
+        Assert.Equal(
+            Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>(),
+            rejection.ComponentId
+        );
         Assert.Equal(1, world.Read<VitalPools>(handle).Hp);
     }
 
@@ -167,7 +199,12 @@ public sealed class StructuralCommandBufferTests
         var handle = world.Create(BufferTestKit.Key(1));
 
         var buffer = new StructuralCommandBuffer();
-        buffer.RemoveComponent(new RemoveComponentCommand(handle, CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()));
+        buffer.RemoveComponent(
+            new RemoveComponentCommand(
+                handle,
+                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>()
+            )
+        );
         buffer.Apply(world);
 
         var rejection = Assert.Single(buffer.Rejections.ToArray());
@@ -503,7 +540,12 @@ public sealed class StructuralCommandBufferTests
 
         for (var i = 0; i < handles.Length; i++)
         {
-            buffer.RemoveComponent(new RemoveComponentCommand(handles[i], CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()));
+            buffer.RemoveComponent(
+                new RemoveComponentCommand(
+                    handles[i],
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>()
+                )
+            );
         }
 
         buffer.Apply(world);

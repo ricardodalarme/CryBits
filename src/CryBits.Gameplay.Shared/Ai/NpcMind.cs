@@ -1,7 +1,7 @@
-using CryBits.Contracts.Modules;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Shared.Ai;
@@ -38,7 +38,8 @@ public readonly struct NpcMind : IEquatable<NpcMind>
         ThreatBuffer threat,
         ReadyBuffer ready,
         HarmerBuffer harmers,
-        int harmerCount)
+        int harmerCount
+    )
     {
         _harmers = harmers;
         _harmerCount = harmerCount;
@@ -90,11 +91,13 @@ public readonly struct NpcMind : IEquatable<NpcMind>
 
     /// <summary>Forgets the waits of every rule.</summary>
     /// <returns>The mind with every rule ready.</returns>
-    public NpcMind Rested() => new(Spell, SpellTarget, Rule, _harmed, ReturnBy, _threat, default, _harmers, _harmerCount);
+    public NpcMind Rested() =>
+        new(Spell, SpellTarget, Rule, _harmed, ReturnBy, _threat, default, _harmers, _harmerCount);
 
     /// <summary>Returns a copy that gave up every fight, or finished walking back.</summary>
     /// <param name="returnBy">The tick the walk back is abandoned, or zero when it is over.</param>
-    public NpcMind GivingUp(long returnBy) => new(default, EntityHandle.None, -1, 0, returnBy, EmptyThreat(), _ready, default, 0);
+    public NpcMind GivingUp(long returnBy) =>
+        new(default, EntityHandle.None, -1, 0, returnBy, EmptyThreat(), _ready, default, 0);
 
     /// <summary>Whether the foe in a slot of <see cref="Threat"/> has really hurt it.</summary>
     /// <param name="slot">The position in <see cref="Threat"/>.</param>
@@ -175,7 +178,11 @@ public readonly struct NpcMind : IEquatable<NpcMind>
 
     /// <inheritdoc />
     public bool Equals(NpcMind other) =>
-        Spell == other.Spell && SpellTarget == other.SpellTarget && Rule == other.Rule && ReturnBy == other.ReturnBy && _harmed == other._harmed
+        Spell == other.Spell
+        && SpellTarget == other.SpellTarget
+        && Rule == other.Rule
+        && ReturnBy == other.ReturnBy
+        && _harmed == other._harmed
         && Threat.SequenceEqual(other.Threat)
         && Harmers.SequenceEqual(other.Harmers)
         && ((ReadOnlySpan<long>)_ready).SequenceEqual(other._ready);

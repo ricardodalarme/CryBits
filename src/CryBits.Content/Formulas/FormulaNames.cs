@@ -12,9 +12,8 @@ public static class FormulaNames
     {
         ArgumentNullException.ThrowIfNull(formula);
         return formula.Identifiers.Where(name =>
-            !BuiltIn.Contains(name)
-            && !IsVariable(name)
-            && !extra.Contains(name, StringComparer.Ordinal));
+            !BuiltIn.Contains(name) && !IsVariable(name) && !extra.Contains(name, StringComparer.Ordinal)
+        );
     }
 
     /// <summary>
@@ -22,8 +21,7 @@ public static class FormulaNames
     /// both fighters' stats/vitals/level, <c>party.size</c>, and character/world variables (<c>var.*</c>, <c>world.*</c>).
     /// </summary>
     /// <param name="formula">The parsed damage formula.</param>
-    public static IEnumerable<string> UnknownInDamage(Formula formula) =>
-        Unknown(formula, "base");
+    public static IEnumerable<string> UnknownInDamage(Formula formula) => Unknown(formula, "base");
 
     private static bool IsVariable(string name) =>
         name.StartsWith("var.", StringComparison.Ordinal) || name.StartsWith("world.", StringComparison.Ordinal);

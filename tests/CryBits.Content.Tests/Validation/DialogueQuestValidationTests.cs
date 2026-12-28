@@ -1,7 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Validation;
-using CryBits.Core.Collections;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 
@@ -35,7 +34,8 @@ public sealed class DialogueQuestValidationTests
             report,
             ValidationCodes.MissingDialogue,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"npc/{ValidationTestData.NpcId.Value:D}"));
+            FormattableString.Invariant($"npc/{ValidationTestData.NpcId.Value:D}")
+        );
     }
 
     /// <summary>Every quest reference in a dialogue is checked, naming the dialogue definition.</summary>
@@ -67,15 +67,16 @@ public sealed class DialogueQuestValidationTests
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(dialogues: [dialogue]));
 
-        var diagnostics = report.Diagnostics
-            .Where(diagnostic => diagnostic.Code == ValidationCodes.MissingQuest)
+        var diagnostics = report
+            .Diagnostics.Where(diagnostic => diagnostic.Code == ValidationCodes.MissingQuest)
             .ToArray();
         Assert.Equal(4, diagnostics.Length);
-        Assert.All(
-            diagnostics,
-            diagnostic => Assert.Equal(
+        Assert.All(diagnostics, diagnostic =>
+            Assert.Equal(
                 FormattableString.Invariant($"dialogue/{ValidationTestData.DialogueId.Value:D}"),
-                diagnostic.Source));
+                diagnostic.Source
+            )
+        );
     }
 
     /// <summary>A quest prerequisite that names an unknown quest is reported.</summary>
@@ -90,7 +91,8 @@ public sealed class DialogueQuestValidationTests
             report,
             ValidationCodes.MissingQuest,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"quest/{ValidationTestData.QuestId.Value:D}"));
+            FormattableString.Invariant($"quest/{ValidationTestData.QuestId.Value:D}")
+        );
     }
 
     /// <summary>A quest cannot require itself.</summary>
@@ -139,7 +141,8 @@ public sealed class DialogueQuestValidationTests
             report,
             ValidationCodes.MissingItem,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"quest/{ValidationTestData.QuestId.Value:D}"));
+            FormattableString.Invariant($"quest/{ValidationTestData.QuestId.Value:D}")
+        );
     }
 
     /// <summary>A dialogue without nodes has nothing to say.</summary>
@@ -154,7 +157,8 @@ public sealed class DialogueQuestValidationTests
             report,
             ValidationCodes.InvalidDialogue,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"dialogue/{ValidationTestData.DialogueId.Value:D}"));
+            FormattableString.Invariant($"dialogue/{ValidationTestData.DialogueId.Value:D}")
+        );
     }
 
     /// <summary>Two nodes with one key make the choice target ambiguous.</summary>
@@ -238,7 +242,8 @@ public sealed class DialogueQuestValidationTests
                 new QuestObjective(
                     kill ? ValidationTestData.NpcId : null,
                     item ? ValidationTestData.ItemId : null,
-                    count),
+                    count
+                ),
             ],
         };
 
@@ -266,7 +271,10 @@ public sealed class DialogueQuestValidationTests
     [InlineData(VariableScope.World, VariableType.Number, true)]
     [InlineData(VariableScope.Character, VariableType.Text, true)]
     public void A_variable_goal_needs_a_number_or_switch_of_the_character(
-        VariableScope scope, VariableType kind, bool refused)
+        VariableScope scope,
+        VariableType kind,
+        bool refused
+    )
     {
         var quest = ValidationTestData.CreateQuest() with
         {
@@ -282,11 +290,13 @@ public sealed class DialogueQuestValidationTests
         };
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshot(quests: [quest], variables: [variable]));
+            ValidationTestData.CreateSnapshot(quests: [quest], variables: [variable])
+        );
 
         Assert.Equal(
             refused,
-            report.Diagnostics.Any(static one => one.Message.Contains("goal variable", StringComparison.Ordinal)));
+            report.Diagnostics.Any(static one => one.Message.Contains("goal variable", StringComparison.Ordinal))
+        );
     }
 
     [Fact]
@@ -303,12 +313,16 @@ public sealed class DialogueQuestValidationTests
 
         var source = FormattableString.Invariant($"quest/{ValidationTestData.QuestId.Value:D}");
         ValidationAssertions.AssertContains(report, ValidationCodes.MissingName, DiagnosticSeverity.Error, source);
-        var limits = report.Diagnostics
-            .Where(diagnostic => diagnostic.Code == ValidationCodes.InvalidLimit && diagnostic.Source == source)
+        var limits = report
+            .Diagnostics.Where(diagnostic =>
+                diagnostic.Code == ValidationCodes.InvalidLimit && diagnostic.Source == source
+            )
             .ToArray();
         Assert.Equal(2, limits.Length);
         Assert.Contains(limits, static diagnostic => diagnostic.Message.Contains("minLevel", StringComparison.Ordinal));
-        Assert.Contains(limits, static diagnostic => diagnostic.Message.Contains("experience", StringComparison.Ordinal));
+        Assert.Contains(limits, static diagnostic =>
+            diagnostic.Message.Contains("experience", StringComparison.Ordinal)
+        );
     }
 
     /// <summary>Node and choice text keys and the quest name are checked against the fallback locale.</summary>
@@ -325,26 +339,18 @@ public sealed class DialogueQuestValidationTests
                 {
                     Key = "start",
                     Text = new LocalizationKey("dialogue.unknown.node"),
-                    Choices =
-                    [
-                        new DialogueChoice
-                        {
-                            Text = new LocalizationKey("dialogue.unknown.choice"),
-                        },
-                    ],
+                    Choices = [new DialogueChoice { Text = new LocalizationKey("dialogue.unknown.choice") }],
                 },
             ],
         };
-        var quest = ValidationTestData.CreateQuest() with
-        {
-            Name = new LocalizationKey("quest.unknown.name"),
-        };
+        var quest = ValidationTestData.CreateQuest() with { Name = new LocalizationKey("quest.unknown.name") };
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshot(dialogues: [missing], quests: [quest]));
+            ValidationTestData.CreateSnapshot(dialogues: [missing], quests: [quest])
+        );
 
-        var missingKeys = report.Diagnostics
-            .Where(diagnostic => diagnostic.Code == ValidationCodes.MissingKey)
+        var missingKeys = report
+            .Diagnostics.Where(diagnostic => diagnostic.Code == ValidationCodes.MissingKey)
             .Select(diagnostic => diagnostic.Source)
             .ToArray();
         Assert.Contains("dialogue.unknown.node", missingKeys);
@@ -379,16 +385,17 @@ public sealed class DialogueQuestValidationTests
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(dialogues: [dialogue]));
 
-        var limits = report.Diagnostics
-            .Where(diagnostic => diagnostic.Code == ValidationCodes.InvalidLimit)
-            .ToArray();
+        var limits = report.Diagnostics.Where(diagnostic => diagnostic.Code == ValidationCodes.InvalidLimit).ToArray();
         Assert.Equal(2, limits.Length);
-        Assert.All(
-            limits,
-            diagnostic => Assert.Equal(
+        Assert.All(limits, diagnostic =>
+            Assert.Equal(
                 FormattableString.Invariant($"dialogue/{ValidationTestData.DialogueId.Value:D}"),
-                diagnostic.Source));
-        Assert.Contains(limits, static diagnostic => diagnostic.Message.Contains("node 'start'", StringComparison.Ordinal));
+                diagnostic.Source
+            )
+        );
+        Assert.Contains(limits, static diagnostic =>
+            diagnostic.Message.Contains("node 'start'", StringComparison.Ordinal)
+        );
         Assert.Contains(limits, static diagnostic => diagnostic.Message.Contains("choice", StringComparison.Ordinal));
     }
 
@@ -423,7 +430,8 @@ public sealed class DialogueQuestValidationTests
             report,
             ValidationCodes.InvalidDialogue,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"dialogue/{ValidationTestData.DialogueId.Value:D}"));
+            FormattableString.Invariant($"dialogue/{ValidationTestData.DialogueId.Value:D}")
+        );
     }
 
     /// <summary>A quest with no objectives can never make progress and is reported.</summary>
@@ -438,11 +446,12 @@ public sealed class DialogueQuestValidationTests
             report,
             ValidationCodes.InvalidQuest,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"quest/{ValidationTestData.QuestId.Value:D}"));
-        Assert.Contains(
-            report.Diagnostics,
-            static diagnostic => diagnostic.Code == ValidationCodes.InvalidQuest
-                && diagnostic.Message.Contains("at least one objective", StringComparison.Ordinal));
+            FormattableString.Invariant($"quest/{ValidationTestData.QuestId.Value:D}")
+        );
+        Assert.Contains(report.Diagnostics, static diagnostic =>
+            diagnostic.Code == ValidationCodes.InvalidQuest
+            && diagnostic.Message.Contains("at least one objective", StringComparison.Ordinal)
+        );
     }
 
     /// <summary>A reward with a non-positive amount is an invalid quest value, not a missing item.</summary>
@@ -456,16 +465,12 @@ public sealed class DialogueQuestValidationTests
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(quests: [quest]));
 
-        var diagnostic = Assert.Single(
-            report.Diagnostics,
-            static candidate => candidate.Code == ValidationCodes.InvalidQuest);
-        Assert.Equal(
-            FormattableString.Invariant($"quest/{ValidationTestData.QuestId.Value:D}"),
-            diagnostic.Source);
+        var diagnostic = Assert.Single(report.Diagnostics, static candidate =>
+            candidate.Code == ValidationCodes.InvalidQuest
+        );
+        Assert.Equal(FormattableString.Invariant($"quest/{ValidationTestData.QuestId.Value:D}"), diagnostic.Source);
         Assert.Contains("amount above zero", diagnostic.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            report.Diagnostics,
-            static candidate => candidate.Code == ValidationCodes.MissingItem);
+        Assert.DoesNotContain(report.Diagnostics, static candidate => candidate.Code == ValidationCodes.MissingItem);
     }
 
     /// <summary>A two-quest prerequisite loop is reported as a cycle.</summary>
@@ -478,9 +483,11 @@ public sealed class DialogueQuestValidationTests
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(quests: [first, second]));
 
-        var cycles = report.Diagnostics
-            .Where(static diagnostic => diagnostic.Code == ValidationCodes.InvalidQuest
-                && diagnostic.Message.Contains("cycle", StringComparison.Ordinal))
+        var cycles = report
+            .Diagnostics.Where(static diagnostic =>
+                diagnostic.Code == ValidationCodes.InvalidQuest
+                && diagnostic.Message.Contains("cycle", StringComparison.Ordinal)
+            )
             .ToArray();
         Assert.Equal(2, cycles.Length);
     }

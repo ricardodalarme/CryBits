@@ -31,14 +31,12 @@ public static class MovementInput
             return Heading.None;
         }
 
-        double length = Math.Sqrt(((double)stickX * stickX) + ((double)stickY * stickY));
+        var length = Math.Sqrt(((double)stickX * stickX) + ((double)stickY * stickY));
         if (length <= StickDeadzone)
         {
             return Heading.None;
         }
 
-        return Heading.FromVector(
-            (int)Math.Round(stickX * 1000.0),
-            (int)Math.Round(-stickY * 1000.0));
+        return Heading.FromVector((int)Math.Round(stickX * 1000.0), (int)Math.Round(-stickY * 1000.0));
     }
 }

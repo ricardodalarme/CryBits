@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -27,8 +29,6 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Zones;
-using System.Buffers.Binary;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -54,8 +54,8 @@ internal static class ReplicationTestKit
         var offset = 0;
         while (set.Length - offset >= 4)
         {
-            ushort id = BinaryPrimitives.ReadUInt16LittleEndian(set[offset..]);
-            ushort length = BinaryPrimitives.ReadUInt16LittleEndian(set[(offset + 2)..]);
+            var id = BinaryPrimitives.ReadUInt16LittleEndian(set[offset..]);
+            var length = BinaryPrimitives.ReadUInt16LittleEndian(set[(offset + 2)..]);
             ids.Add(id);
             offset += 4 + length;
         }
@@ -70,8 +70,7 @@ internal static class ReplicationTestKit
     internal static readonly MapId Map = new(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
 
     /// <summary>The content revision of the test catalog.</summary>
-    internal static readonly ContentRevision Revision =
-        new(Guid.Parse("33333333-3333-3333-3333-333333333333"));
+    internal static readonly ContentRevision Revision = new(Guid.Parse("33333333-3333-3333-3333-333333333333"));
 
     /// <summary>The sprite asset of the test NPC.</summary>
     internal static readonly AssetId NpcSprite = new(Guid.Parse("44444444-4444-4444-4444-444444444444"));
@@ -89,8 +88,7 @@ internal static class ReplicationTestKit
     /// <param name="mapChunks">The side length of the open test map, in chunks.</param>
     internal static ContentSnapshot NewContent(int mapChunks = 2)
     {
-        var npcs = new DefinitionCatalog<NpcDefinition>(
-        [
+        var npcs = new DefinitionCatalog<NpcDefinition>([
             new NpcDefinition
             {
                 Id = NpcId,
@@ -105,8 +103,7 @@ internal static class ReplicationTestKit
             },
         ]);
 
-        var items = new DefinitionCatalog<ItemDefinition>(
-        [
+        var items = new DefinitionCatalog<ItemDefinition>([
             new ItemDefinition
             {
                 Id = ItemId,
@@ -127,12 +124,17 @@ internal static class ReplicationTestKit
                 items,
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
-                DefinitionCatalog<TilesetDefinition>.Empty),
+                DefinitionCatalog<TilesetDefinition>.Empty
+            ),
             OpenMaps(mapChunks),
             AssetCatalog.Empty,
             // These fixtures hit players on purpose.
-            GameRules.Default with { FairPlay = new FairPlayRules { PlayersCanFight = true, ProtectionSeconds = 0 } },
-            LocalizationSet.Empty);
+            GameRules.Default with
+            {
+                FairPlay = new FairPlayRules { PlayersCanFight = true, ProtectionSeconds = 0 },
+            },
+            LocalizationSet.Empty
+        );
     }
 
     private static MapCatalog OpenMaps(int mapChunks)
@@ -143,13 +145,17 @@ internal static class ReplicationTestKit
             for (var x = 0; x < mapChunks; x++)
             {
                 var coord = new ChunkCoord(x, y);
-                chunks = chunks.Add(coord, new MapChunk(
+                chunks = chunks.Add(
                     coord,
-                    1,
-                    CryBits.Core.Hashing.ContentHash.FromUtf8($"open.{coord.X}.{coord.Y}"),
-                    TileLayer.Empty,
-                    TileLayer.Empty,
-                    CollisionMask.Empty));
+                    new MapChunk(
+                        coord,
+                        1,
+                        Core.Hashing.ContentHash.FromUtf8($"open.{coord.X}.{coord.Y}"),
+                        TileLayer.Empty,
+                        TileLayer.Empty,
+                        CollisionMask.Empty
+                    )
+                );
             }
         }
 
@@ -170,17 +176,15 @@ internal static class ReplicationTestKit
     /// <param name="content">The pinned content; the shared test catalog when omitted.</param>
     /// <param name="zoneId">The zone identity; the shared test identity when omitted.</param>
     /// <param name="copyOf">The map the zone is a copy of; empty for a shared zone.</param>
-    internal static ZoneState NewZone(
-        ContentSnapshot? content = null,
-        ZoneId? zoneId = null,
-        MapId copyOf = default)
+    internal static ZoneState NewZone(ContentSnapshot? content = null, ZoneId? zoneId = null, MapId copyOf = default)
     {
         var zone = new ZoneState(
             zoneId ?? ZoneId,
-            new Simulation.Ecs.World(),
+            new World(),
             content ?? NewContent(),
             new ZoneSpatialIndex(),
-            worldSeed: 7)
+            worldSeed: 7
+        )
         {
             CopyOf = copyOf,
         };
@@ -191,8 +195,7 @@ internal static class ReplicationTestKit
 
     /// <summary>Registers every component the projection can read.</summary>
     /// <param name="world">The world to configure.</param>
-    internal static void RegisterComponents(Simulation.Ecs.World world) =>
-        world.Components.RegisterBuiltInComponents();
+    internal static void RegisterComponents(World world) => world.Components.RegisterBuiltInComponents();
 
     /// <summary>Builds an authoritative placement on a tile.</summary>
     internal static Position Place(int x, int y) =>
@@ -201,11 +204,14 @@ internal static class ReplicationTestKit
     /// <summary>Creates a player entity and indexes it in the zone.</summary>
     internal static EntityHandle NewPlayer(ZoneState zone, int x, int y, string name = "Hero", EntityKey? key = null)
     {
-        EntityHandle handle = zone.World.Create(key ?? EntityKey.New());
+        var handle = zone.World.Create(key ?? EntityKey.New());
         _ = zone.World.Add(handle, Place(x, y));
         _ = zone.World.Add(handle, new MovementState(0, MovementMode.Walk, 32, false));
         _ = zone.World.Add(handle, new VitalPools(100, 50, 100, 50));
-        _ = zone.World.Add(handle, new Appearance(new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")), 2, 1, 2, 3));
+        _ = zone.World.Add(
+            handle,
+            new Appearance(new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")), 2, 1, 2, 3)
+        );
         _ = zone.World.Add(handle, new PlayerProfile(FixedString64.From(name), default, 0));
         _ = zone.World.Add(handle, new ProgressionState(120, 3, 1, 2, 3, 4, 5, 6));
         _ = zone.World.Add(handle, InventoryState.Empty.WithSlot(0, new ItemStack(ItemId, 3)));
@@ -219,9 +225,12 @@ internal static class ReplicationTestKit
     /// <summary>Creates a pure visual effect entity and indexes it in the zone.</summary>
     internal static EntityHandle NewEffect(ZoneState zone, int x, int y, EntityKey? key = null)
     {
-        EntityHandle handle = zone.World.Create(key ?? EntityKey.New());
+        var handle = zone.World.Create(key ?? EntityKey.New());
         _ = zone.World.Add(handle, Place(x, y));
-        _ = zone.World.Add(handle, new Appearance(new AssetId(Guid.Parse("99999999-9999-9999-9999-999999999999")), 0, 0, 0, 0));
+        _ = zone.World.Add(
+            handle,
+            new Appearance(new AssetId(Guid.Parse("99999999-9999-9999-9999-999999999999")), 0, 0, 0, 0)
+        );
         Index(zone, handle);
         return handle;
     }
@@ -232,9 +241,10 @@ internal static class ReplicationTestKit
         int x,
         int y,
         ContentId<NpcDefinition>? definition = null,
-        EntityKey? key = null)
+        EntityKey? key = null
+    )
     {
-        EntityHandle handle = zone.World.Create(key ?? EntityKey.New());
+        var handle = zone.World.Create(key ?? EntityKey.New());
         _ = zone.World.Add(handle, Place(x, y));
         _ = zone.World.Add(handle, new MovementState(0, MovementMode.Walk, 32, false));
         _ = zone.World.Add(handle, new VitalPools(10, 0, 10, 0));
@@ -246,7 +256,7 @@ internal static class ReplicationTestKit
     /// <summary>Creates a ground-item entity and indexes it in the zone.</summary>
     internal static EntityHandle NewGroundItem(ZoneState zone, int x, int y, EntityKey? key = null)
     {
-        EntityHandle handle = zone.World.Create(key ?? EntityKey.New());
+        var handle = zone.World.Create(key ?? EntityKey.New());
         _ = zone.World.Add(handle, Place(x, y));
         _ = zone.World.Add(handle, new GroundItem(ItemId, 2, 0));
         Index(zone, handle);
@@ -260,8 +270,8 @@ internal static class ReplicationTestKit
     /// <summary>Moves an entity through the world and the spatial index.</summary>
     internal static void Move(ZoneState zone, EntityHandle handle, int x, int y)
     {
-        Position previous = zone.World.Read<Position>(handle);
-        Position next = Place(x, y);
+        var previous = zone.World.Read<Position>(handle);
+        var next = Place(x, y);
 
         zone.Spatial.Move(handle, previous, next, collidable: false);
         using var writer = zone.World.Write<Position>(handle);
@@ -303,7 +313,6 @@ internal static class ReplicationTestKit
 /// </summary>
 internal sealed class ReplicationHarness
 {
-
     /// <summary>Creates a harness with one player observer at a tile.</summary>
     /// <param name="radiusChunks">The observer's interest radius.</param>
     /// <param name="sessionSeed">The session identity seed.</param>
@@ -325,7 +334,8 @@ internal sealed class ReplicationHarness
         EntityKey? localPlayerKey = null,
         int aliasCapacity = InterestManager.DefaultAliasCapacity,
         SnapshotClientFlowPolicy? flowPolicy = null,
-        ServerModel? game = null)
+        ServerModel? game = null
+    )
     {
         Zone = ReplicationTestKit.NewZone(content);
         Content = content ?? ReplicationTestKit.NewContent();
@@ -343,9 +353,14 @@ internal sealed class ReplicationHarness
             Zone.Id,
             LocalPlayer,
             Zone.World.Read<Position>(LocalPlayer),
-            aliasCapacity);
+            aliasCapacity
+        );
 
-        Builder = new SnapshotBuilder(Zone, new SnapshotProjection(game ?? ReplicationTestKit.BuiltIn), flowPolicy: flowPolicy);
+        Builder = new SnapshotBuilder(
+            Zone,
+            new SnapshotProjection(game ?? ReplicationTestKit.BuiltIn),
+            flowPolicy: flowPolicy
+        );
     }
 
     /// <summary>The zone under test.</summary>
@@ -425,7 +440,7 @@ internal sealed class ReplicationHarness
 
     /// <summary>Returns the current alias of an entity.</summary>
     public WireEntityId AliasOf(EntityHandle handle) =>
-        Observer.Aliases.TryGetAlias(handle, out WireEntityId alias) ? alias : WireEntityId.None;
+        Observer.Aliases.TryGetAlias(handle, out var alias) ? alias : WireEntityId.None;
 
     /// <summary>Decodes a built snapshot with the W5-D codec.</summary>
     public static SnapshotReadResult Decode(SnapshotBuildResult result) =>

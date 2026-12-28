@@ -6,15 +6,13 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using CryBits.Content;
 using CryBits.Content.Catalogs;
-using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Editor.Agent;
@@ -26,7 +24,6 @@ using CryBits.Editor.ViewModels;
 using CryBits.Editor.Views;
 using CryBits.Gameplay.Shared.Registration;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -145,198 +142,230 @@ public sealed class DialogueGraphTests : IDisposable
     }
 
     [Fact]
-    public Task A_maker_draws_the_links_with_the_mouse() => AvaloniaTestHost.RunAsync(async () =>
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var dialogs = new EditorAgentDialogs();
-        using var provider = EditorComposition.Build(
-            new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
-            dialogs);
-        var shell = provider.GetRequiredService<ShellViewModel>();
-        var window = provider.GetRequiredService<ShellWindow>();
-        window.Width = 1440;
-        window.Height = 900;
-        window.Show();
-        AvaloniaTestHost.Pump();
-        var agent = new EditorAgent(window, shell, dialogs);
-        await agent.OpenAsync(_game, ct);
-        await agent.ChooseAsync("Modules", "Definitions", ct);
-        await agent.ClickAsync("Dialogues", ct);
-        await agent.ClickAsync("Dialogue graph view", ct);
-        await agent.ClickAsync("New definition", ct);
-        await agent.ClickAsync("Add choice to start", ct);
-        await agent.ClickAsync("Add graph line", ct);
-
-        var snapshot = await agent.ClickAsync("Choice 1 of start", ct);
-        Assert.Contains(snapshot.Controls, c => c.Name == "Cancel link");
-        snapshot = await agent.ClickAsync("Line node_2", ct);
-        Assert.Contains(snapshot.Controls, c => c.Name == "Choice 1 of start" && !c.Text!.Contains("[ends]", StringComparison.Ordinal));
-        Assert.DoesNotContain(snapshot.Controls, c => c.Name == "Cancel link");
-
-        await agent.ClickAsync("Choice 1 of start", ct);
-        snapshot = await agent.ClickAsync("Link to end", ct);
-        Assert.Contains(snapshot.Controls, c => c.Name == "Choice 1 of start" && c.Text!.Contains("[ends]", StringComparison.Ordinal));
-        Shot(window, "graph-unreachable");
-
-        // Selecting one line after another shows its form and changes nothing.
-        await agent.ClickAsync("Line start", ct);
-        var undoable = await agent.ClickAsync("Line node_2", ct);
-        Assert.Contains(undoable.Controls, c => c.Name == "Node key" && c.Value == "node_2");
-        await agent.ClickAsync("Undo", ct);
-        snapshot = await agent.SnapshotAsync(ct);
-        Assert.Contains(snapshot.Controls, c => c.Name == "Choice 1 of start" && !c.Text!.Contains("[ends]", StringComparison.Ordinal));
-        await agent.ClickAsync("Redo", ct);
-
-        // Typing in the form beside the graph redraws the node.
-        await agent.ClickAsync("Line start", ct);
-        snapshot = await agent.TypeAsync("Good day.", "Node text", commit: true, ct);
-        Assert.Contains(snapshot.Controls, c => c.Name == "Text of start" && c.Text == "Good day.");
-
-        var graph = window.GetVisualDescendants().OfType<GraphView>().Single();
-
-        // Drag from the choice onto the other line.
-        var port = Center(window, "Choice 1 of start");
-        var target = Center(window, "Text of node_2");
-        Drag(window, port, target);
-        snapshot = await agent.SnapshotAsync(ct);
-        Assert.Equal("node_2", NextOfStart(shell));
-
-        // Drag from the choice onto empty space: a new line appears there and the choice leads to it.
-        var empty = graph.TranslatePoint(new Point(graph.Bounds.Width - 60, graph.Bounds.Height - 180), window)!.Value;
-        Drag(window, Center(window, "Choice 1 of start"), empty);
-        snapshot = await agent.SnapshotAsync(ct);
-        Assert.Contains(snapshot.Controls, c => c.Name == "Line node_3");
-        Assert.Equal("node_3", NextOfStart(shell));
-
-        // Drag a line somewhere else; its place is kept.
-        var from = Center(window, "Text of node_2");
-        Drag(window, from, from + new Vector(0, 200));
-        AvaloniaTestHost.Pump();
-        Assert.InRange(Center(window, "Text of node_2").Y - from.Y, 195, 205);
-        Assert.Single(Directory.GetFiles(Path.Combine(_game, "editor", "graphs")));
-
-        // Drag the background to scroll, and turn the wheel with Ctrl to zoom.
-        var before = Center(window, "Line start");
-        var corner = graph.TranslatePoint(new Point(30, graph.Bounds.Height - 20), window)!.Value;
-        Drag(window, corner, corner + new Vector(60, -30));
-        Assert.Equal(before + new Vector(60, -30), Center(window, "Line start"));
-        var zoom = graph.Zoom;
-        window.MouseWheel(corner, new Vector(0, -1), RawInputModifiers.Control);
-        AvaloniaTestHost.Pump();
-        Assert.True(graph.Zoom < zoom);
-
-        // Going to the list and back shows the same dialogue and changes nothing.
-        var listed = await agent.ClickAsync("Dialogue list view", ct);
-        Assert.Contains(listed.Controls, c => c.Name == "Choice next node" && c.Value == "node_3");
-        await agent.ClickAsync("Dialogue graph view", ct);
-        Assert.Equal("node_3", NextOfStart(shell));
-
-        await agent.ClickAsync("Fit graph", ct);
-        Assert.Equal("node_3", NextOfStart(shell));
-        Shot(window, "graph-linked");
-        window.Close();
-        AvaloniaTestHost.Pump();
-    });
-
-    [Fact]
-    public Task A_dialogue_of_a_hundred_lines_scrolls_and_zooms() => AvaloniaTestHost.RunAsync(async () =>
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var dialogs = new EditorAgentDialogs();
-        using var provider = EditorComposition.Build(new EditorShellOptions(), dialogs);
-        var shell = provider.GetRequiredService<ShellViewModel>();
-        var window = provider.GetRequiredService<ShellWindow>();
-        window.Width = 1440;
-        window.Height = 900;
-        window.Show();
-        AvaloniaTestHost.Pump();
-        WriteBigDialogue();
-        var agent = new EditorAgent(window, shell, dialogs);
-        await agent.OpenAsync(_game, ct);
-        await agent.ChooseAsync("Modules", "Definitions", ct);
-        await agent.ClickAsync("Dialogues", ct);
-        await agent.ClickAsync("Dialogue graph view", ct);
-        var watch = Stopwatch.StartNew();
-        await agent.ClickAsync("A very long greeting that goes on and on about the weather, the harvest, the old king and the road to the north, so that it cannot possibly fit in three lines of a small box.", ct);
-        var opened = watch.ElapsedMilliseconds;
-        var graph = window.GetVisualDescendants().OfType<GraphView>().Single();
-        Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == "Line line_99");
-        Shot(window, "graph-100-start");
-        await agent.ClickAsync("Line line_0", ct);
-        Shot(window, "graph-100-selected");
-        await agent.ClickAsync("Close selected line", ct);
-
-        var middle = graph.TranslatePoint(new Point(graph.Bounds.Width / 2, graph.Bounds.Height / 2), window)!.Value;
-        watch.Restart();
-        for (var step = 0; step < 100; step++)
+    public Task A_maker_draws_the_links_with_the_mouse() =>
+        AvaloniaTestHost.RunAsync(async () =>
         {
-            window.MouseWheel(middle, new Vector(0, step % 20 < 10 ? -1 : 1), step % 2 == 0 ? RawInputModifiers.Control : RawInputModifiers.None);
+            var ct = TestContext.Current.CancellationToken;
+            var dialogs = new EditorAgentDialogs();
+            using var provider = EditorComposition.Build(
+                new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
+                dialogs
+            );
+            var shell = provider.GetRequiredService<ShellViewModel>();
+            var window = provider.GetRequiredService<ShellWindow>();
+            window.Width = 1440;
+            window.Height = 900;
+            window.Show();
             AvaloniaTestHost.Pump();
-            using var frame = window.CaptureRenderedFrame();
-        }
+            var agent = new EditorAgent(window, shell, dialogs);
+            await agent.OpenAsync(_game, ct);
+            await agent.ChooseAsync("Modules", "Definitions", ct);
+            await agent.ClickAsync("Dialogues", ct);
+            await agent.ClickAsync("Dialogue graph view", ct);
+            await agent.ClickAsync("New definition", ct);
+            await agent.ClickAsync("Add choice to start", ct);
+            await agent.ClickAsync("Add graph line", ct);
 
-        var each = watch.ElapsedMilliseconds / 100d;
-        TestContext.Current.TestOutputHelper!.WriteLine($"100 lines: opened in {opened} ms, {each} ms for each scroll or zoom frame");
-        if (Environment.GetEnvironmentVariable("CRYBITS_SCREENSHOTS") is { } folder)
-        {
-            File.WriteAllText(Path.Combine(folder, "timing.txt"), $"opened {opened} ms, frame {each} ms\n");
-        }
+            var snapshot = await agent.ClickAsync("Choice 1 of start", ct);
+            Assert.Contains(snapshot.Controls, c => c.Name == "Cancel link");
+            snapshot = await agent.ClickAsync("Line node_2", ct);
+            Assert.Contains(snapshot.Controls, c =>
+                c.Name == "Choice 1 of start" && !c.Text!.Contains("[ends]", StringComparison.Ordinal)
+            );
+            Assert.DoesNotContain(snapshot.Controls, c => c.Name == "Cancel link");
 
-        // Far above what it takes, so a busy machine does not fail it; a rebuild for each frame would.
-        Assert.True(each < 100, $"{each} ms for each frame");
-        await agent.ClickAsync("Fit graph", ct);
-        Shot(window, "graph-100-fit");
-        window.Close();
-        AvaloniaTestHost.Pump();
-    });
+            await agent.ClickAsync("Choice 1 of start", ct);
+            snapshot = await agent.ClickAsync("Link to end", ct);
+            Assert.Contains(snapshot.Controls, c =>
+                c.Name == "Choice 1 of start" && c.Text!.Contains("[ends]", StringComparison.Ordinal)
+            );
+            Shot(window, "graph-unreachable");
+
+            // Selecting one line after another shows its form and changes nothing.
+            await agent.ClickAsync("Line start", ct);
+            var undoable = await agent.ClickAsync("Line node_2", ct);
+            Assert.Contains(undoable.Controls, c => c.Name == "Node key" && c.Value == "node_2");
+            await agent.ClickAsync("Undo", ct);
+            snapshot = await agent.SnapshotAsync(ct);
+            Assert.Contains(snapshot.Controls, c =>
+                c.Name == "Choice 1 of start" && !c.Text!.Contains("[ends]", StringComparison.Ordinal)
+            );
+            await agent.ClickAsync("Redo", ct);
+
+            // Typing in the form beside the graph redraws the node.
+            await agent.ClickAsync("Line start", ct);
+            snapshot = await agent.TypeAsync("Good day.", "Node text", commit: true, ct);
+            Assert.Contains(snapshot.Controls, c => c.Name == "Text of start" && c.Text == "Good day.");
+
+            var graph = window.GetVisualDescendants().OfType<GraphView>().Single();
+
+            // Drag from the choice onto the other line.
+            var port = Center(window, "Choice 1 of start");
+            var target = Center(window, "Text of node_2");
+            Drag(window, port, target);
+            snapshot = await agent.SnapshotAsync(ct);
+            Assert.Equal("node_2", NextOfStart(shell));
+
+            // Drag from the choice onto empty space: a new line appears there and the choice leads to it.
+            var empty = graph
+                .TranslatePoint(new Point(graph.Bounds.Width - 60, graph.Bounds.Height - 180), window)!
+                .Value;
+            Drag(window, Center(window, "Choice 1 of start"), empty);
+            snapshot = await agent.SnapshotAsync(ct);
+            Assert.Contains(snapshot.Controls, c => c.Name == "Line node_3");
+            Assert.Equal("node_3", NextOfStart(shell));
+
+            // Drag a line somewhere else; its place is kept.
+            var from = Center(window, "Text of node_2");
+            Drag(window, from, from + new Vector(0, 200));
+            AvaloniaTestHost.Pump();
+            Assert.InRange(Center(window, "Text of node_2").Y - from.Y, 195, 205);
+            Assert.Single(Directory.GetFiles(Path.Combine(_game, "editor", "graphs")));
+
+            // Drag the background to scroll, and turn the wheel with Ctrl to zoom.
+            var before = Center(window, "Line start");
+            var corner = graph.TranslatePoint(new Point(30, graph.Bounds.Height - 20), window)!.Value;
+            Drag(window, corner, corner + new Vector(60, -30));
+            Assert.Equal(before + new Vector(60, -30), Center(window, "Line start"));
+            var zoom = graph.Zoom;
+            window.MouseWheel(corner, new Vector(0, -1), RawInputModifiers.Control);
+            AvaloniaTestHost.Pump();
+            Assert.True(graph.Zoom < zoom);
+
+            // Going to the list and back shows the same dialogue and changes nothing.
+            var listed = await agent.ClickAsync("Dialogue list view", ct);
+            Assert.Contains(listed.Controls, c => c.Name == "Choice next node" && c.Value == "node_3");
+            await agent.ClickAsync("Dialogue graph view", ct);
+            Assert.Equal("node_3", NextOfStart(shell));
+
+            await agent.ClickAsync("Fit graph", ct);
+            Assert.Equal("node_3", NextOfStart(shell));
+            Shot(window, "graph-linked");
+            window.Close();
+            AvaloniaTestHost.Pump();
+        });
 
     [Fact]
-    public Task An_event_page_with_branches_is_seen_as_a_graph() => AvaloniaTestHost.RunAsync(async () =>
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var dialogs = new EditorAgentDialogs();
-        using var provider = EditorComposition.Build(new EditorShellOptions(), dialogs);
-        var shell = provider.GetRequiredService<ShellViewModel>();
-        var window = provider.GetRequiredService<ShellWindow>();
-        window.Width = 1440;
-        window.Height = 900;
-        window.Show();
-        AvaloniaTestHost.Pump();
-        var id = WriteBranchingEvent();
-        var agent = new EditorAgent(window, shell, dialogs);
-        await agent.OpenAsync(_game, ct);
-        await agent.ChooseAsync("Modules", "Definitions", ct);
-        await agent.ClickAsync("Events", ct);
-        var module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
-        module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == id);
-        var snapshot = await agent.ClickAsync("Command graph view", ct);
+    public Task A_dialogue_of_a_hundred_lines_scrolls_and_zooms() =>
+        AvaloniaTestHost.RunAsync(async () =>
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var dialogs = new EditorAgentDialogs();
+            using var provider = EditorComposition.Build(new EditorShellOptions(), dialogs);
+            var shell = provider.GetRequiredService<ShellViewModel>();
+            var window = provider.GetRequiredService<ShellWindow>();
+            window.Width = 1440;
+            window.Height = 900;
+            window.Show();
+            AvaloniaTestHost.Pump();
+            WriteBigDialogue();
+            var agent = new EditorAgent(window, shell, dialogs);
+            await agent.OpenAsync(_game, ct);
+            await agent.ChooseAsync("Modules", "Definitions", ct);
+            await agent.ClickAsync("Dialogues", ct);
+            await agent.ClickAsync("Dialogue graph view", ct);
+            var watch = Stopwatch.StartNew();
+            await agent.ClickAsync(
+                "A very long greeting that goes on and on about the weather, the harvest, the old king and the road to the north, so that it cannot possibly fit in three lines of a small box.",
+                ct
+            );
+            var opened = watch.ElapsedMilliseconds;
+            var graph = window.GetVisualDescendants().OfType<GraphView>().Single();
+            Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b =>
+                AutomationProperties.GetName(b) == "Line line_99"
+            );
+            Shot(window, "graph-100-start");
+            await agent.ClickAsync("Line line_0", ct);
+            Shot(window, "graph-100-selected");
+            await agent.ClickAsync("Close selected line", ct);
 
-        // Each command is one box, named by its line in the list; branches lead to their own commands
-        // and meet again at what follows.
-        var nodes = module.EventForm.Graph();
-        var test = nodes.Single(node => node.Title == "If");
-        var after = nodes.Single(node => node.Text.Contains("Farewell", StringComparison.Ordinal));
-        Assert.Equal(["then", "else"], test.Ports.Select(port => port.Text));
-        var then = nodes.Single(node => node.Id == test.Ports[0].Target);
-        Assert.Contains("Welcome back", then.Text, StringComparison.Ordinal);
-        Assert.Equal(after.Id, then.Ports.Single().Target);
-        var ask = nodes.Single(node => node.Id == test.Ports[1].Target);
-        Assert.Equal("Ask", ask.Title);
-        Assert.Equal(after.Id, ask.Ports[1].Target);
-        Assert.Equal(1, module.EventForm.Lines.Count(line => line.Text.Contains("Then", StringComparison.Ordinal)));
+            var middle = graph
+                .TranslatePoint(new Point(graph.Bounds.Width / 2, graph.Bounds.Height / 2), window)!
+                .Value;
+            watch.Restart();
+            for (var step = 0; step < 100; step++)
+            {
+                window.MouseWheel(
+                    middle,
+                    new Vector(0, step % 20 < 10 ? -1 : 1),
+                    step % 2 == 0 ? RawInputModifiers.Control : RawInputModifiers.None
+                );
+                AvaloniaTestHost.Pump();
+                using var frame = window.CaptureRenderedFrame();
+            }
 
-        // A click on a box selects the command, whose fields are below the graph.
-        await agent.ClickAsync($"Line {after.Id}", ct);
-        Assert.Equal(int.Parse(after.Id, System.Globalization.CultureInfo.InvariantCulture), module.EventForm.LineIndex);
-        Assert.Contains("Farewell", module.EventForm.Lines[module.EventForm.LineIndex].Text, StringComparison.Ordinal);
-        var graph = window.GetVisualDescendants().OfType<GraphView>().Single(view => view.IsEffectivelyVisible);
-        graph.BringIntoView();
-        await agent.ClickAsync("Fit commands", ct);
-        Shot(window, "graph-event");
+            var each = watch.ElapsedMilliseconds / 100d;
+            TestContext.Current.TestOutputHelper!.WriteLine(
+                $"100 lines: opened in {opened} ms, {each} ms for each scroll or zoom frame"
+            );
+            if (Environment.GetEnvironmentVariable("CRYBITS_SCREENSHOTS") is { } folder)
+            {
+                File.WriteAllText(Path.Combine(folder, "timing.txt"), $"opened {opened} ms, frame {each} ms\n");
+            }
 
-        window.Close();
-        AvaloniaTestHost.Pump();
-    });
+            // Far above what it takes, so a busy machine does not fail it; a rebuild for each frame would.
+            Assert.True(each < 100, $"{each} ms for each frame");
+            await agent.ClickAsync("Fit graph", ct);
+            Shot(window, "graph-100-fit");
+            window.Close();
+            AvaloniaTestHost.Pump();
+        });
+
+    [Fact]
+    public Task An_event_page_with_branches_is_seen_as_a_graph() =>
+        AvaloniaTestHost.RunAsync(async () =>
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var dialogs = new EditorAgentDialogs();
+            using var provider = EditorComposition.Build(new EditorShellOptions(), dialogs);
+            var shell = provider.GetRequiredService<ShellViewModel>();
+            var window = provider.GetRequiredService<ShellWindow>();
+            window.Width = 1440;
+            window.Height = 900;
+            window.Show();
+            AvaloniaTestHost.Pump();
+            var id = WriteBranchingEvent();
+            var agent = new EditorAgent(window, shell, dialogs);
+            await agent.OpenAsync(_game, ct);
+            await agent.ChooseAsync("Modules", "Definitions", ct);
+            await agent.ClickAsync("Events", ct);
+            var module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
+            module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == id);
+            var snapshot = await agent.ClickAsync("Command graph view", ct);
+
+            // Each command is one box, named by its line in the list; branches lead to their own commands
+            // and meet again at what follows.
+            var nodes = module.EventForm.Graph();
+            var test = nodes.Single(node => node.Title == "If");
+            var after = nodes.Single(node => node.Text.Contains("Farewell", StringComparison.Ordinal));
+            Assert.Equal(["then", "else"], test.Ports.Select(port => port.Text));
+            var then = nodes.Single(node => node.Id == test.Ports[0].Target);
+            Assert.Contains("Welcome back", then.Text, StringComparison.Ordinal);
+            Assert.Equal(after.Id, then.Ports.Single().Target);
+            var ask = nodes.Single(node => node.Id == test.Ports[1].Target);
+            Assert.Equal("Ask", ask.Title);
+            Assert.Equal(after.Id, ask.Ports[1].Target);
+            Assert.Equal(1, module.EventForm.Lines.Count(line => line.Text.Contains("Then", StringComparison.Ordinal)));
+
+            // A click on a box selects the command, whose fields are below the graph.
+            await agent.ClickAsync($"Line {after.Id}", ct);
+            Assert.Equal(
+                int.Parse(after.Id, System.Globalization.CultureInfo.InvariantCulture),
+                module.EventForm.LineIndex
+            );
+            Assert.Contains(
+                "Farewell",
+                module.EventForm.Lines[module.EventForm.LineIndex].Text,
+                StringComparison.Ordinal
+            );
+            var graph = window.GetVisualDescendants().OfType<GraphView>().Single(view => view.IsEffectivelyVisible);
+            graph.BringIntoView();
+            await agent.ClickAsync("Fit commands", ct);
+            Shot(window, "graph-event");
+
+            window.Close();
+            AvaloniaTestHost.Pump();
+        });
 
     private Guid WriteBranchingEvent()
     {
@@ -351,32 +380,49 @@ public sealed class DialogueGraphTests : IDisposable
         }
 
         var id = Guid.CreateVersion7();
-        edits.Add(new AddDefinitionEdit<EventDefinition>(new EventDefinition
-        {
-            Id = new ContentId<EventDefinition>(id),
-            Name = Say("event.graph.name", "Gatekeeper"),
-            Pages =
-            [
-                new EventPage
+        edits.Add(
+            new AddDefinitionEdit<EventDefinition>(
+                new EventDefinition
                 {
-                    Commands =
+                    Id = new ContentId<EventDefinition>(id),
+                    Name = Say("event.graph.name", "Gatekeeper"),
+                    Pages =
                     [
-                        new IfCommand(
-                            [],
-                            [new SayCommand(Say("event.graph.back", "Welcome back, friend. The gate has missed you for a long, long time."))],
+                        new EventPage
+                        {
+                            Commands =
                             [
-                                new ChoicesCommand(
-                                    Say("event.graph.ask", "Do you want to pass?"),
+                                new IfCommand(
+                                    [],
                                     [
-                                        new EventChoice(Say("event.graph.yes", "Yes"), [], [new WaitCommand(10)]),
-                                        new EventChoice(Say("event.graph.no", "No"), [], []),
-                                    ]),
-                            ]),
-                        new SayCommand(Say("event.graph.bye", "Farewell.")),
+                                        new SayCommand(
+                                            Say(
+                                                "event.graph.back",
+                                                "Welcome back, friend. The gate has missed you for a long, long time."
+                                            )
+                                        ),
+                                    ],
+                                    [
+                                        new ChoicesCommand(
+                                            Say("event.graph.ask", "Do you want to pass?"),
+                                            [
+                                                new EventChoice(
+                                                    Say("event.graph.yes", "Yes"),
+                                                    [],
+                                                    [new WaitCommand(10)]
+                                                ),
+                                                new EventChoice(Say("event.graph.no", "No"), [], []),
+                                            ]
+                                        ),
+                                    ]
+                                ),
+                                new SayCommand(Say("event.graph.bye", "Farewell.")),
+                            ],
+                        },
                     ],
-                },
-            ],
-        }));
+                }
+            )
+        );
         session.ApplyAll(edits);
         session.Save();
         return id;
@@ -394,28 +440,44 @@ public sealed class DialogueGraphTests : IDisposable
             return new LocalizationKey(key);
         }
 
-        var nodes = Enumerable.Range(0, 100).Select(line => new DialogueNode
-        {
-            Key = $"line_{line}",
-            Text = Say(
-                $"dialogue.big.{line}.text",
-                line == 0
-                    ? "A very long greeting that goes on and on about the weather, the harvest, the old king and the road to the north, so that it cannot possibly fit in three lines of a small box."
-                    : $"Line number {line} of the story."),
-            Choices = [.. Enumerable.Range(0, line == 0 ? 8 : line % 4).Select(choice => new DialogueChoice
+        var nodes = Enumerable
+            .Range(0, 100)
+            .Select(line => new DialogueNode
             {
+                Key = $"line_{line}",
                 Text = Say(
-                    $"dialogue.big.{line}.{choice}",
-                    choice == 0 ? "Tell me everything you know about the road to the north, please" : $"Answer {choice}"),
-                Next = (line * 3) + choice + 1 is var next && next < 97 ? $"line_{next}" : null,
-            })],
-        }).ToImmutableArray();
-        edits.Add(new AddDefinitionEdit<DialogueDefinition>(new DialogueDefinition
-        {
-            Id = new ContentId<DialogueDefinition>(Guid.CreateVersion7()),
-            Name = LocalizationKey.Empty,
-            Nodes = nodes,
-        }));
+                    $"dialogue.big.{line}.text",
+                    line == 0
+                        ? "A very long greeting that goes on and on about the weather, the harvest, the old king and the road to the north, so that it cannot possibly fit in three lines of a small box."
+                        : $"Line number {line} of the story."
+                ),
+                Choices =
+                [
+                    .. Enumerable
+                        .Range(0, line == 0 ? 8 : line % 4)
+                        .Select(choice => new DialogueChoice
+                        {
+                            Text = Say(
+                                $"dialogue.big.{line}.{choice}",
+                                choice == 0
+                                    ? "Tell me everything you know about the road to the north, please"
+                                    : $"Answer {choice}"
+                            ),
+                            Next = (line * 3) + choice + 1 is var next && next < 97 ? $"line_{next}" : null,
+                        }),
+                ],
+            })
+            .ToImmutableArray();
+        edits.Add(
+            new AddDefinitionEdit<DialogueDefinition>(
+                new DialogueDefinition
+                {
+                    Id = new ContentId<DialogueDefinition>(Guid.CreateVersion7()),
+                    Name = LocalizationKey.Empty,
+                    Nodes = nodes,
+                }
+            )
+        );
         session.ApplyAll(edits);
         session.Save();
     }
@@ -429,21 +491,24 @@ public sealed class DialogueGraphTests : IDisposable
         return module;
     }
 
-    private static DialogueDefinition Dialogue(IProjectSession session, Guid id)
+    private static DialogueDefinition Dialogue(ProjectSession session, Guid id)
     {
         Assert.True(session.TryGetDraftSnapshot(out var draft));
-        return draft!.Definitions.Get<DialogueDefinition>().Get(new ContentId<DialogueDefinition>(id));
+        return draft.Definitions.Get<DialogueDefinition>().Get(new ContentId<DialogueDefinition>(id));
     }
 
     private ContentHash Compile(ContentRevision revision)
     {
-        var result = ContentCompiler.Compile(new ContentCompileRequest(
-            _game,
-            Path.Combine(_game, "assets"),
-            revision,
-            ContentSchemaVersion.Current,
-            Effects: ModuleFolder.LoadEffects(_game, new RpgShared()),
-            ModuleDefinitionTypes: ModuleFolder.LoadDefinitionTypes(_game, new RpgShared())));
+        var result = ContentCompiler.Compile(
+            new ContentCompileRequest(
+                _game,
+                Path.Combine(_game, "assets"),
+                revision,
+                ContentSchemaVersion.Current,
+                Effects: ModuleFolder.LoadEffects(_game, new RpgShared()),
+                ModuleDefinitionTypes: ModuleFolder.LoadDefinitionTypes(_game, new RpgShared())
+            )
+        );
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
         return result.BundleHash;
     }
@@ -453,7 +518,9 @@ public sealed class DialogueGraphTests : IDisposable
 
     private static Point Center(Window window, string name)
     {
-        var control = window.GetVisualDescendants().OfType<Control>()
+        var control = window
+            .GetVisualDescendants()
+            .OfType<Control>()
             .Single(c => c.IsEffectivelyVisible && AutomationProperties.GetName(c) == name);
         return control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
     }

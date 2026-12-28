@@ -99,7 +99,7 @@ public sealed class InterfaceRefresh
 
         public void Refresh()
         {
-            string next = read();
+            var next = read();
             if (_written && string.Equals(next, _last, StringComparison.Ordinal))
             {
                 return;
@@ -118,7 +118,7 @@ public sealed class InterfaceRefresh
 
         public void Refresh()
         {
-            double next = read();
+            var next = read();
             if (_written && next.Equals(_last))
             {
                 return;
@@ -137,7 +137,7 @@ public sealed class InterfaceRefresh
 
         public void Refresh()
         {
-            bool next = read();
+            var next = read();
             if (_written && next == _last)
             {
                 return;

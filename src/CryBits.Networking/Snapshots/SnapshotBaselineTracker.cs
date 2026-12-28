@@ -25,9 +25,7 @@ namespace CryBits.Networking.Snapshots;
 public sealed class SnapshotBaselineTracker
 {
     /// <summary>Creates a tracker with no applied snapshot.</summary>
-    public SnapshotBaselineTracker()
-    {
-    }
+    public SnapshotBaselineTracker() { }
 
     /// <summary>Creates a tracker that resumes from an applied baseline.</summary>
     /// <param name="baselineSequence">Last applied sequence; zero means none.</param>

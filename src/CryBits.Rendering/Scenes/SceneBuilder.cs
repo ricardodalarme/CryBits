@@ -1,15 +1,14 @@
-using CryBits.Contracts.Common;
-using CryBits.Content.Definitions;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Maps;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Camera;
-using CryBits.Rendering.Views;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Map;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Rendering.Scenes;
 
@@ -80,8 +79,8 @@ public sealed class SceneBuilder
         var builder = new DrawListBuilder();
         builder.Add(new SetCamera(request.Camera));
 
-        WorldBounds visible = request.Camera.VisibleWorld;
-        IReadOnlyList<MapChunkDrawList> chunks = CollectChunks(request, visible);
+        var visible = request.Camera.VisibleWorld;
+        var chunks = CollectChunks(request, visible);
 
         for (var index = 0; index < chunks.Count; index++)
         {
@@ -110,14 +109,17 @@ public sealed class SceneBuilder
     /// <exception cref="ArgumentException">The camera has a non-positive zoom or viewport.</exception>
     private static void ValidateCamera(CameraView camera)
     {
-        if (camera.ZoomNumerator <= 0
+        if (
+            camera.ZoomNumerator <= 0
             || camera.ZoomDenominator <= 0
             || camera.ViewportWidth <= 0
-            || camera.ViewportHeight <= 0)
+            || camera.ViewportHeight <= 0
+        )
         {
             throw new ArgumentException(
                 "The scene camera must have a positive zoom and viewport; the default CameraView is not renderable.",
-                nameof(camera));
+                nameof(camera)
+            );
         }
     }
 
@@ -128,7 +130,7 @@ public sealed class SceneBuilder
     private List<MapChunkDrawList> CollectChunks(SceneBuildRequest request, WorldBounds visible)
     {
         var chunks = new List<MapChunkDrawList>(request.Map.Definition.Chunks.Count);
-        foreach (ChunkEntry entry in request.Map.Definition.Chunks.All)
+        foreach (var entry in request.Map.Definition.Chunks.All)
         {
             if (request.CullChunks && !IsVisible(entry.Coord, visible))
             {
@@ -151,15 +153,13 @@ public sealed class SceneBuilder
     /// </returns>
     private static DrawList StaticLayer(MapChunkDrawList chunk, int layer)
     {
-        DrawList withoutAnimated = layer == SceneLayers.Ground
-            ? chunk.GroundWithoutAnimated
-            : chunk.FringeWithoutAnimated;
+        var withoutAnimated = layer == SceneLayers.Ground ? chunk.GroundWithoutAnimated : chunk.FringeWithoutAnimated;
         if (!withoutAnimated.IsEmpty)
         {
             return withoutAnimated;
         }
 
-        foreach (AnimatedTileTemplate tile in chunk.AnimatedTiles)
+        foreach (var tile in chunk.AnimatedTiles)
         {
             if (tile.Layer == layer)
             {
@@ -175,29 +175,22 @@ public sealed class SceneBuilder
     /// <param name="request">The frame inputs, including the shared animation tick.</param>
     /// <param name="chunk">The cached chunk templates.</param>
     /// <param name="layer">The render layer to add.</param>
-    private void AddAnimatedTiles(
-        DrawListBuilder builder,
-        SceneBuildRequest request,
-        MapChunkDrawList chunk,
-        int layer)
+    private void AddAnimatedTiles(DrawListBuilder builder, SceneBuildRequest request, MapChunkDrawList chunk, int layer)
     {
-        foreach (AnimatedTileTemplate tile in chunk.AnimatedTiles)
+        foreach (var tile in chunk.AnimatedTiles)
         {
-            if (tile.Layer != layer
-                || !_assets.TryGet(tile.Asset, out AssetDescriptor? descriptor)
-                || AnimationFrameResolver.Resolve(descriptor, request.AnimationTick) is not { } source)
+            if (
+                tile.Layer != layer
+                || !_assets.TryGet(tile.Asset, out var descriptor)
+                || AnimationFrameResolver.Resolve(descriptor, request.AnimationTick) is not { } source
+            )
             {
                 continue;
             }
 
-            builder.Add(new DrawSprite(
-                tile.Asset,
-                tile.Destination,
-                source,
-                tile.Layer,
-                tile.YSort,
-                Rgba.White,
-                tile.Flip));
+            builder.Add(
+                new DrawSprite(tile.Asset, tile.Destination, source, tile.Layer, tile.YSort, Rgba.White, tile.Flip)
+            );
         }
     }
 
@@ -207,7 +200,7 @@ public sealed class SceneBuilder
     /// <param name="visible">The visible world rectangle.</param>
     private void AddEntities(DrawListBuilder builder, SceneBuildRequest request, WorldBounds visible)
     {
-        IEnumerable<ReplicaEntity> present = request.Replica?.Entities ?? Enumerable.Empty<ReplicaEntity>();
+        var present = request.Replica?.Entities ?? Enumerable.Empty<ReplicaEntity>();
         if (request.Hidden is { } hidden)
         {
             present = present.Where(entity => !hidden(entity));
@@ -218,20 +211,23 @@ public sealed class SceneBuilder
             present = present.Concat(puppets);
         }
 
-        int worldUnitsPerPixel = Math.Max(1, _maps.ToWorldUnits(1));
+        var worldUnitsPerPixel = Math.Max(1, _maps.ToWorldUnits(1));
         var draws = new List<EntityDraw>(request.Replica?.Count ?? 0);
-        foreach (ReplicaEntity entity in present)
+        foreach (var entity in present)
         {
-            CharacterAnimationCue? cue = request.AnimationCue?.Invoke(entity);
+            var cue = request.AnimationCue?.Invoke(entity);
 
             // A slain creature stays in the snapshot until it respawns, but it is only visible while
             // its death clip plays; players keep their death frame.
-            var corpse = entity.Kind == EntityKind.Npc
-                && entity.Vitals is { MaxHp: > 0, Hp: <= 0 };
-            if (corpse
-                && (cue is not { Animation: CharacterAnimation.Death } deathCue
-                    || !_assets.TryGet(entity.Appearance.Sprite, out AssetDescriptor? deathSheet)
-                    || !CharacterAnimationSelector.IsCueActive(deathSheet, deathCue, request.AnimationTick)))
+            var corpse = entity.Kind == EntityKind.Npc && entity.Vitals is { MaxHp: > 0, Hp: <= 0 };
+            if (
+                corpse
+                && (
+                    cue is not { Animation: CharacterAnimation.Death } deathCue
+                    || !_assets.TryGet(entity.Appearance.Sprite, out var deathSheet)
+                    || !CharacterAnimationSelector.IsCueActive(deathSheet, deathCue, request.AnimationTick)
+                )
+            )
             {
                 continue;
             }
@@ -241,24 +237,22 @@ public sealed class SceneBuilder
                 continue;
             }
 
-            WorldPosition position = request.Placement is null
-                ? entity.Position.World
-                : request.Placement(entity);
+            var position = request.Placement is null ? entity.Position.World : request.Placement(entity);
 
-            int layer = (request.Floor?.Invoke(entity) ?? entity.Position.Floor) != 0
-                ? SceneLayers.RaisedCharacters
-                : entity.Kind is EntityKind.GroundItem or EntityKind.Effect
-                ? SceneLayers.GroundEntities
+            var layer =
+                (request.Floor?.Invoke(entity) ?? entity.Position.Floor) != 0 ? SceneLayers.RaisedCharacters
+                : entity.Kind is EntityKind.GroundItem or EntityKind.Effect ? SceneLayers.GroundEntities
                 : SceneLayers.Characters;
 
-            ResolvedLookLayer[] layers = CharacterLookResolver.ResolveLayers(
+            var layers = CharacterLookResolver.ResolveLayers(
                 entity,
                 _assets,
                 _definitions,
                 cue,
                 request.AnimationTick,
                 position,
-                worldUnitsPerPixel);
+                worldUnitsPerPixel
+            );
             if (layers.Length == 0)
             {
                 continue;
@@ -268,23 +262,26 @@ public sealed class SceneBuilder
             var flash = request.Flash?.Invoke(entity) ?? 0;
             for (var index = 0; index < layers.Length; index++)
             {
-                ResolvedLookLayer resolved = layers[index];
+                var resolved = layers[index];
                 if (!Intersects(resolved.Destination, visible))
                 {
                     continue;
                 }
 
-                draws.Add(new EntityDraw(
-                    layer,
-                    position.Y,
-                    entity.Key,
-                    resolved.Sheet,
-                    resolved.Destination,
-                    resolved.Source,
-                    Multiply(resolved.Tint, tint),
-                    index,
-                    resolved.Mirrored,
-                    flash));
+                draws.Add(
+                    new EntityDraw(
+                        layer,
+                        position.Y,
+                        entity.Key,
+                        resolved.Sheet,
+                        resolved.Destination,
+                        resolved.Source,
+                        Multiply(resolved.Tint, tint),
+                        index,
+                        resolved.Mirrored,
+                        flash
+                    )
+                );
             }
         }
 
@@ -296,7 +293,7 @@ public sealed class SceneBuilder
         EntityDraw[] ordered = [.. draws];
         Array.Sort(ordered, static (left, right) =>
         {
-            int comparison = left.Layer.CompareTo(right.Layer);
+            var comparison = left.Layer.CompareTo(right.Layer);
             if (comparison != 0)
             {
                 return comparison;
@@ -312,31 +309,37 @@ public sealed class SceneBuilder
             return comparison != 0 ? comparison : left.SubOrder.CompareTo(right.SubOrder);
         });
 
-        foreach (EntityDraw draw in ordered)
+        foreach (var draw in ordered)
         {
-            builder.Add(new DrawSprite(
-                draw.Asset,
-                draw.Destination,
-                draw.Source,
-                draw.Layer,
-                draw.YSort,
-                draw.Tint,
-                draw.Mirrored ? SpriteFlip.Horizontal : SpriteFlip.None));
-
-            // Adding the picture to itself again brightens the character, whatever its colours.
-            if (draw.Flash > 0)
-            {
-                builder.Add(new DrawSprite(
+            builder.Add(
+                new DrawSprite(
                     draw.Asset,
                     draw.Destination,
                     draw.Source,
                     draw.Layer,
                     draw.YSort,
-                    new Rgba(255, 255, 255, draw.Flash),
-                    draw.Mirrored ? SpriteFlip.Horizontal : SpriteFlip.None)
-                {
-                    Additive = true,
-                });
+                    draw.Tint,
+                    draw.Mirrored ? SpriteFlip.Horizontal : SpriteFlip.None
+                )
+            );
+
+            // Adding the picture to itself again brightens the character, whatever its colours.
+            if (draw.Flash > 0)
+            {
+                builder.Add(
+                    new DrawSprite(
+                        draw.Asset,
+                        draw.Destination,
+                        draw.Source,
+                        draw.Layer,
+                        draw.YSort,
+                        new Rgba(255, 255, 255, draw.Flash),
+                        draw.Mirrored ? SpriteFlip.Horizontal : SpriteFlip.None
+                    )
+                    {
+                        Additive = true,
+                    }
+                );
             }
         }
     }
@@ -346,8 +349,11 @@ public sealed class SceneBuilder
     {
         foreach (var status in entity.ActiveStatuses)
         {
-            if (_definitions is not null && _definitions.Get<StatusDefinition>().TryGet(status.StatusId, out var definition)
-                && definition.Tint is { } tint)
+            if (
+                _definitions is not null
+                && _definitions.Get<StatusDefinition>().TryGet(status.StatusId, out var definition)
+                && definition.Tint is { } tint
+            )
             {
                 static byte Half(byte value) => (byte)((value + 255) / 2);
                 return new Rgba(Half(tint.R), Half(tint.G), Half(tint.B), 255);
@@ -357,13 +363,15 @@ public sealed class SceneBuilder
         return Rgba.White;
     }
 
-    private static Rgba Multiply(Rgba one, Rgba other) => other == Rgba.White
-        ? one
-        : new Rgba(
-            (byte)(one.R * other.R / 255),
-            (byte)(one.G * other.G / 255),
-            (byte)(one.B * other.B / 255),
-            one.A);
+    private static Rgba Multiply(Rgba one, Rgba other) =>
+        other == Rgba.White
+            ? one
+            : new Rgba(
+                (byte)(one.R * other.R / 255),
+                (byte)(one.G * other.G / 255),
+                (byte)(one.B * other.B / 255),
+                one.A
+            );
 
     /// <summary>Returns whether a chunk rectangle overlaps the visible world.</summary>
     /// <param name="coord">The chunk coordinate.</param>
@@ -371,7 +379,7 @@ public sealed class SceneBuilder
     /// <returns><see langword="true"/> when any part of the chunk is visible.</returns>
     private static bool IsVisible(ChunkCoord coord, WorldBounds visible)
     {
-        WorldBounds chunk = WorldBounds.FromTiles(coord.ToTileRect());
+        var chunk = WorldBounds.FromTiles(coord.ToTileRect());
         return chunk.X < visible.Right
             && visible.X < chunk.Right
             && chunk.Y < visible.Bottom
@@ -383,10 +391,7 @@ public sealed class SceneBuilder
     /// <param name="visible">The visible world rectangle.</param>
     /// <returns><see langword="true"/> when any part of the rectangle is visible.</returns>
     private static bool Intersects(RectF rect, WorldBounds visible) =>
-        rect.X < visible.Right
-        && visible.X < rect.Right
-        && rect.Y < visible.Bottom
-        && visible.Y < rect.Bottom;
+        rect.X < visible.Right && visible.X < rect.Right && rect.Y < visible.Bottom && visible.Y < rect.Bottom;
 
     /// <summary>One sorted entity sprite.</summary>
     /// <param name="Layer">The render layer.</param>
@@ -409,5 +414,6 @@ public sealed class SceneBuilder
         Rgba Tint,
         int SubOrder,
         bool Mirrored,
-        byte Flash = 0);
+        byte Flash = 0
+    );
 }

@@ -86,7 +86,10 @@ public sealed class SecurePayloadCipher : IDisposable
 
         if (destination.Length != plaintext.Length + Overhead)
         {
-            throw new ArgumentException("The destination must hold the plaintext plus the fixed overhead.", nameof(destination));
+            throw new ArgumentException(
+                "The destination must hold the plaintext plus the fixed overhead.",
+                nameof(destination)
+            );
         }
 
         destination[0] = EnvelopeHeaderByte;
@@ -100,8 +103,8 @@ public sealed class SecurePayloadCipher : IDisposable
         Span<byte> nonce = stackalloc byte[12];
         BinaryPrimitives.WriteUInt64LittleEndian(nonce[4..], sequence);
 
-        Span<byte> ciphertext = destination.Slice(HeaderSize, plaintext.Length);
-        Span<byte> tag = destination.Slice(HeaderSize + plaintext.Length, TagSize);
+        var ciphertext = destination.Slice(HeaderSize, plaintext.Length);
+        var tag = destination.Slice(HeaderSize + plaintext.Length, TagSize);
         _aes.Encrypt(nonce, plaintext, ciphertext, tag, associated);
     }
 
@@ -118,10 +121,13 @@ public sealed class SecurePayloadCipher : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (envelope.Length < Overhead || plaintext.Length != envelope.Length - Overhead)
         {
-            throw new ArgumentException("The plaintext buffer must match the envelope length minus the overhead.", nameof(plaintext));
+            throw new ArgumentException(
+                "The plaintext buffer must match the envelope length minus the overhead.",
+                nameof(plaintext)
+            );
         }
 
-        if (!TryReadSequence(envelope, out ulong headerSequence) || headerSequence != sequence)
+        if (!TryReadSequence(envelope, out var headerSequence) || headerSequence != sequence)
         {
             return false;
         }
@@ -134,8 +140,8 @@ public sealed class SecurePayloadCipher : IDisposable
         Span<byte> nonce = stackalloc byte[12];
         BinaryPrimitives.WriteUInt64LittleEndian(nonce[4..], sequence);
 
-        ReadOnlySpan<byte> ciphertext = envelope.Slice(HeaderSize, plaintext.Length);
-        ReadOnlySpan<byte> tag = envelope.Slice(HeaderSize + plaintext.Length, TagSize);
+        var ciphertext = envelope.Slice(HeaderSize, plaintext.Length);
+        var tag = envelope.Slice(HeaderSize + plaintext.Length, TagSize);
         try
         {
             _aes.Decrypt(nonce, ciphertext, tag, plaintext, associated);

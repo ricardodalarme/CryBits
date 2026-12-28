@@ -27,8 +27,7 @@ public sealed record LocalizationSet
 {
     /// <summary>A set with no catalogs whose fallback locale is <c>en</c>.</summary>
     /// <remarks>Resolution against the empty set always returns the key text.</remarks>
-    public static LocalizationSet Empty { get; } =
-        new(ImmutableDictionary<string, LocalizationCatalog>.Empty, "en");
+    public static LocalizationSet Empty { get; } = new([], "en");
 
     /// <summary>Creates a localization set.</summary>
     /// <param name="locales">The catalogs indexed by locale code.</param>
@@ -39,9 +38,7 @@ public sealed record LocalizationSet
     /// a catalog locale differs from its dictionary key, or a non-empty set has no catalog for
     /// <paramref name="fallbackLocale"/>.
     /// </exception>
-    public LocalizationSet(
-        ImmutableDictionary<string, LocalizationCatalog> locales,
-        string fallbackLocale)
+    public LocalizationSet(ImmutableDictionary<string, LocalizationCatalog> locales, string fallbackLocale)
     {
         ArgumentNullException.ThrowIfNull(locales);
         ArgumentException.ThrowIfNullOrWhiteSpace(fallbackLocale);
@@ -52,15 +49,18 @@ public sealed record LocalizationSet
             {
                 throw new ArgumentException(
                     FormattableString.Invariant($"The catalog for locale '{pair.Key}' is null."),
-                    nameof(locales));
+                    nameof(locales)
+                );
             }
 
             if (!string.Equals(pair.Key, pair.Value.Locale, StringComparison.Ordinal))
             {
                 throw new ArgumentException(
                     FormattableString.Invariant(
-                        $"The catalog locale '{pair.Value.Locale}' does not match its key '{pair.Key}'."),
-                    nameof(locales));
+                        $"The catalog locale '{pair.Value.Locale}' does not match its key '{pair.Key}'."
+                    ),
+                    nameof(locales)
+                );
             }
         }
 
@@ -68,8 +68,10 @@ public sealed record LocalizationSet
         {
             throw new ArgumentException(
                 FormattableString.Invariant(
-                    $"The fallback locale '{fallbackLocale}' must exist in a non-empty localization set."),
-                nameof(fallbackLocale));
+                    $"The fallback locale '{fallbackLocale}' must exist in a non-empty localization set."
+                ),
+                nameof(fallbackLocale)
+            );
         }
 
         var localeCodes = new string[locales.Count];
@@ -136,9 +138,11 @@ public sealed record LocalizationSet
             return true;
         }
 
-        if (!string.Equals(locale, FallbackLocale, StringComparison.Ordinal) &&
-            Locales.TryGetValue(FallbackLocale, out var fallback) &&
-            fallback.TryGet(key, out value))
+        if (
+            !string.Equals(locale, FallbackLocale, StringComparison.Ordinal)
+            && Locales.TryGetValue(FallbackLocale, out var fallback)
+            && fallback.TryGet(key, out value)
+        )
         {
             return true;
         }

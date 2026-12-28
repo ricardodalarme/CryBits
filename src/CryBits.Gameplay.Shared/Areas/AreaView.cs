@@ -36,4 +36,5 @@ public readonly record struct AreaView(
     long NextPulseTick,
     int PulseIntervalTicks,
     int PulsesLeft,
-    AreaTargets Targets);
+    AreaTargets Targets
+);

@@ -8,7 +8,7 @@ namespace CryBits.Content.Maps;
 /// </summary>
 /// <param name="Music">The ambient music asset, or <see langword="null"/> when the map has no music.</param>
 /// <param name="Darkness">
-/// How dark the map is without any light, from 0 (full daylight) to <see cref="MapEnvironment.MaxDarkness"/>
+/// How dark the map is without any light, from 0 (full daylight) to <see cref="MaxDarkness"/>
 /// (black). Lights on tiles and around players open holes in it.
 /// </param>
 /// <param name="Weather">The weather of the map, or <see langword="null"/> for clear skies.</param>
@@ -17,7 +17,8 @@ public readonly record struct MapEnvironment(
     AssetId? Music,
     int Darkness,
     ContentId<WeatherDefinition>? Weather,
-    AssetId? FogTexture)
+    AssetId? FogTexture
+)
 {
     /// <summary>The darkest a map can be.</summary>
     public const int MaxDarkness = 100;

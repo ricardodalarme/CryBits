@@ -1,8 +1,8 @@
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Simulation.Scheduling;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Vitals;
 
@@ -26,7 +26,7 @@ namespace CryBits.Gameplay.Server.Vitals;
     Name = "rpg.vitals_regen",
     Phase = SystemPhase.Simulation,
     Reads = [
-        typeof(CryBits.Gameplay.Shared.Combat.AttackState),
+        typeof(Shared.Combat.AttackState),
         typeof(VitalPools),
         typeof(PlayerProfile),
         typeof(NpcState),
@@ -34,7 +34,8 @@ namespace CryBits.Gameplay.Server.Vitals;
     ],
     Writes = [typeof(VitalPools)],
     RunsAfter = ["rpg.movement", "rpg.combat"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class VitalsRegenSystem : ISystem
 {
     /// <inheritdoc />
@@ -76,9 +77,10 @@ public sealed class VitalsRegenSystem : ISystem
             }
 
             var vitals = world.Read<VitalPools>(handle);
-            if (vitals.IsDead
-                || (!context.Content.Rules.FairPlay.RegenInCombat
-                    && FightRules.InCombat(world, context.Tick, handle)))
+            if (
+                vitals.IsDead
+                || (!context.Content.Rules.FairPlay.RegenInCombat && FightRules.InCombat(world, context.Tick, handle))
+            )
             {
                 continue;
             }

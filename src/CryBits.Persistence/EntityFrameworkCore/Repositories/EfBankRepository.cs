@@ -9,11 +9,12 @@ internal sealed class EfBankRepository(CryBitsDbContext context) : IBankReposito
 {
     public async Task<IReadOnlyList<BankRecord>> ListAsync(
         IReadOnlyCollection<string> owners,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(owners);
-        return await context.Banks
-            .AsNoTracking()
+        return await context
+            .Banks.AsNoTracking()
             .Where(row => owners.Contains(row.Owner))
             .Select(row => new BankRecord(row.Owner, row.BankId, row.StateJson, row.UpdatedAt))
             .ToListAsync(cancellationToken)
@@ -23,8 +24,11 @@ internal sealed class EfBankRepository(CryBitsDbContext context) : IBankReposito
     public async Task SaveAsync(BankRecord record, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(record);
-        var row = await context.Banks
-            .FirstOrDefaultAsync(found => found.Owner == record.Owner && found.BankId == record.BankId, cancellationToken)
+        var row = await context
+            .Banks.FirstOrDefaultAsync(
+                found => found.Owner == record.Owner && found.BankId == record.BankId,
+                cancellationToken
+            )
             .ConfigureAwait(false);
         if (row is null)
         {

@@ -1,12 +1,12 @@
-using CryBits.Gameplay.Shared.Events;
-using CryBits.Gameplay.Shared.Movement;
-using CryBits.Contracts.Common;
-using CryBits.Contracts.Movement;
 using CryBits.Client.Commands;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Movement.Free;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Movement;
 
 namespace CryBits.Client.Prediction;
 
@@ -25,19 +25,12 @@ public sealed class PredictionQueue
 
     /// <summary>The most unconfirmed inputs kept; older ones are dropped.</summary>
     public const int MaxUnacked = 600;
-
-    private readonly EntityHandle _actor;
     private readonly IWallGrid _walls;
     private readonly MovementRules _rules;
     private readonly Func<WalkModifiers>? _modifiers;
     private readonly List<PendingCommand> _unacked = [];
     private readonly int _correctionThresholdUnits;
     private readonly int _correctionDurationMilliseconds;
-
-    private Position _authoritative;
-    private Position _position;
-    private PredictionCorrection? _correction;
-    private uint _lastAckedSequence;
 
     /// <summary>Creates the prediction for one character.</summary>
     /// <param name="actor">The local entity.</param>
@@ -54,7 +47,8 @@ public sealed class PredictionQueue
         in MovementRules rules,
         int correctionThresholdUnits = DefaultCorrectionThresholdUnits,
         int correctionDurationMilliseconds = DefaultCorrectionDurationMilliseconds,
-        Func<WalkModifiers>? modifiers = null)
+        Func<WalkModifiers>? modifiers = null
+    )
     {
         ArgumentNullException.ThrowIfNull(walls);
         ArgumentOutOfRangeException.ThrowIfNegative(correctionThresholdUnits);
@@ -65,33 +59,33 @@ public sealed class PredictionQueue
             throw new ArgumentOutOfRangeException(nameof(actor), actor, "Prediction needs a real actor.");
         }
 
-        _actor = actor;
+        Actor = actor;
         _walls = walls;
         _rules = rules;
         _modifiers = modifiers;
         _correctionThresholdUnits = correctionThresholdUnits;
         _correctionDurationMilliseconds = correctionDurationMilliseconds;
-        _authoritative = start;
-        _position = start;
+        AuthoritativePosition = start;
+        Position = start;
     }
 
     /// <summary>Gets the local entity.</summary>
-    public EntityHandle Actor => _actor;
+    public EntityHandle Actor { get; }
 
     /// <summary>Gets the last server position.</summary>
-    public Position AuthoritativePosition => _authoritative;
+    public Position AuthoritativePosition { get; private set; }
 
     /// <summary>Gets the predicted position.</summary>
-    public Position Position => _position;
+    public Position Position { get; private set; }
 
     /// <summary>Gets the newest input the server processed.</summary>
-    public uint LastAckedSequence => _lastAckedSequence;
+    public uint LastAckedSequence { get; private set; }
 
     /// <summary>Gets the inputs the server has not confirmed.</summary>
     public IReadOnlyList<PendingCommand> Unacked => _unacked;
 
     /// <summary>Gets the correction being smoothed, if any.</summary>
-    public PredictionCorrection? Correction => _correction;
+    public PredictionCorrection? Correction { get; private set; }
 
     /// <summary>Gets where to draw the character.</summary>
     /// <remarks>
@@ -103,15 +97,13 @@ public sealed class PredictionQueue
     {
         get
         {
-            if (_correction is null)
+            if (Correction is null)
             {
-                return _position.World;
+                return Position.World;
             }
 
-            WorldPosition resolved = _correction.Resolve();
-            return _position.World.Translate(
-                resolved.X - _correction.To.X,
-                resolved.Y - _correction.To.Y);
+            var resolved = Correction.Resolve();
+            return Position.World.Translate(resolved.X - Correction.To.X, resolved.Y - Correction.To.Y);
         }
     }
 
@@ -125,7 +117,7 @@ public sealed class PredictionQueue
             throw new ArgumentException("A pending command needs a non-zero sequence.", nameof(command));
         }
 
-        if (_lastAckedSequence != 0 && !IsNewer(command.Sequence, _lastAckedSequence))
+        if (LastAckedSequence != 0 && !IsNewer(command.Sequence, LastAckedSequence))
         {
             return false;
         }
@@ -141,7 +133,7 @@ public sealed class PredictionQueue
         }
 
         _unacked.Add(command);
-        _position = Apply(_position, command);
+        Position = Apply(Position, command);
         return true;
     }
 
@@ -150,15 +142,16 @@ public sealed class PredictionQueue
     /// <param name="ackInputSequence">The last move input the server processed.</param>
     public PredictionReconcileResult Reconcile(in Position authoritative, uint ackInputSequence)
     {
-        if (ackInputSequence != 0 && (_lastAckedSequence == 0 || IsNewer(ackInputSequence, _lastAckedSequence)))
+        if (ackInputSequence != 0 && (LastAckedSequence == 0 || IsNewer(ackInputSequence, LastAckedSequence)))
         {
-            _lastAckedSequence = ackInputSequence;
+            LastAckedSequence = ackInputSequence;
         }
 
-        var dropped = _unacked.RemoveAll(
-            command => _lastAckedSequence != 0 && !IsNewer(command.Sequence, _lastAckedSequence));
+        var dropped = _unacked.RemoveAll(command =>
+            LastAckedSequence != 0 && !IsNewer(command.Sequence, LastAckedSequence)
+        );
 
-        _authoritative = authoritative;
+        AuthoritativePosition = authoritative;
         var (delta, started) = Replay();
         return new PredictionReconcileResult(dropped, _unacked.Count, started, delta);
     }
@@ -187,12 +180,12 @@ public sealed class PredictionQueue
     {
         ArgumentOutOfRangeException.ThrowIfNegative(elapsedMilliseconds);
 
-        if (_correction is null || !_correction.Advance(elapsedMilliseconds))
+        if (Correction is null || !Correction.Advance(elapsedMilliseconds))
         {
             return false;
         }
 
-        _correction = null;
+        Correction = null;
         return true;
     }
 
@@ -201,23 +194,23 @@ public sealed class PredictionQueue
     public void Reset(in Position authoritative)
     {
         _unacked.Clear();
-        _authoritative = authoritative;
-        _position = authoritative;
-        _correction = null;
-        _lastAckedSequence = 0;
+        AuthoritativePosition = authoritative;
+        Position = authoritative;
+        Correction = null;
+        LastAckedSequence = 0;
     }
 
     private (long DeltaSquared, bool Started) Replay()
     {
-        WorldPosition before = RenderWorldPosition;
-        WorldPosition previous = _position.World;
-        var position = _authoritative;
+        var before = RenderWorldPosition;
+        var previous = Position.World;
+        var position = AuthoritativePosition;
         foreach (var command in _unacked)
         {
             position = Apply(position, command);
         }
 
-        _position = position;
+        Position = position;
 
         // A reconciliation that reproduces the prediction introduces no new disagreement. An active
         // correction keeps decaying on top of the moving prediction instead of restarting every snapshot.
@@ -226,23 +219,23 @@ public sealed class PredictionQueue
             return (0, false);
         }
 
-        long delta = before.DistanceSquared(position.World);
+        var delta = before.DistanceSquared(position.World);
         if (delta == 0)
         {
-            _correction = null;
+            Correction = null;
             return (0, false);
         }
 
         var threshold = (long)_correctionThresholdUnits * _correctionThresholdUnits;
         if (delta <= threshold)
         {
-            _correction = new PredictionCorrection(before, position.World, _correctionDurationMilliseconds);
+            Correction = new PredictionCorrection(before, position.World, _correctionDurationMilliseconds);
             return (delta, true);
         }
 
         // A disagreement larger than the smoothing range is a real teleport or wall correction: the
         // picture snaps to the new position at once rather than sliding there.
-        _correction = null;
+        Correction = null;
         return (delta, false);
     }
 
@@ -259,7 +252,8 @@ public sealed class PredictionQueue
             origin,
             new Heading(command.Heading),
             WalkStep.Speed(_rules, command.Mode, modifiers),
-            modifiers);
+            modifiers
+        );
     }
 
     private static bool IsNewer(uint candidate, uint reference) => unchecked((int)(candidate - reference)) > 0;

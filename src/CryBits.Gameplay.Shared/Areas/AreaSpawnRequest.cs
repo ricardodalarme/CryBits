@@ -1,5 +1,4 @@
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
@@ -22,4 +21,5 @@ public readonly record struct AreaSpawnRequest(
     MapId Map,
     WorldPosition At,
     Direction Facing,
-    int Floor);
+    int Floor
+);

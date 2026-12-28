@@ -19,8 +19,8 @@ namespace CryBits.Gameplay.Shared.Party;
 /// <param name="MaxHp">The member's maximum health, or zero when it is not live.</param>
 public readonly record struct PartyMemberState(EntityKey Member, FixedString64 Name, int Hp, int MaxHp);
 
-/// <summary>The inline roster storage of a <see cref="Party.PartyRosterEvent"/>.</summary>
-[InlineArray(Party.PartyRosterEvent.MaxMembers)]
+/// <summary>The inline roster storage of a <see cref="PartyRosterEvent"/>.</summary>
+[InlineArray(PartyRosterEvent.MaxMembers)]
 public struct PartyMemberList
 {
     private PartyMemberState _element0;

@@ -1,56 +1,115 @@
 <UserControl
-    x:Class="CryBits.Editor.Views.DialogueGraphView"
-    xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:def="using:CryBits.Editor.Panels.Definitions"
-    xmlns:graph="using:CryBits.Editor.Panels.Graph"
-    x:DataType="def:DialogueGraph">
-    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="6">
-            <WrapPanel>
-                <Button Margin="0,0,4,4" Content="Add line" AutomationProperties.Name="Add graph line" Click="OnAddLine" />
-                <Button Margin="0,0,4,4" Content="-" AutomationProperties.Name="Zoom out" Click="OnZoomOut" />
-                <Button Margin="0,0,4,4" Content="+" AutomationProperties.Name="Zoom in" Click="OnZoomIn" />
-                <Button Margin="0,0,4,4" Content="Fit" AutomationProperties.Name="Fit graph" Click="OnFit" />
-                <Button Margin="0,0,10,4" Content="Tidy up" AutomationProperties.Name="Tidy graph" Click="OnTidy" />
-                <TextBlock Margin="0,0,10,4" VerticalAlignment="Center" x:Name="ZoomText" AutomationProperties.Name="Graph zoom" />
-                <TextBlock Margin="0,0,0,4" VerticalAlignment="Center" AutomationProperties.Name="Graph summary" Text="{Binding Summary}" />
-            </WrapPanel>
+  x:Class="CryBits.Editor.Views.DialogueGraphView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:def="using:CryBits.Editor.Panels.Definitions"
+  xmlns:graph="using:CryBits.Editor.Panels.Graph"
+  x:DataType="def:DialogueGraph"
+>
+  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="6">
+      <WrapPanel>
+        <Button
+          Margin="0,0,4,4"
+          Content="Add line"
+          AutomationProperties.Name="Add graph line"
+          Click="OnAddLine"
+        />
+        <Button
+          Margin="0,0,4,4"
+          Content="-"
+          AutomationProperties.Name="Zoom out"
+          Click="OnZoomOut"
+        />
+        <Button Margin="0,0,4,4" Content="+" AutomationProperties.Name="Zoom in" Click="OnZoomIn" />
+        <Button
+          Margin="0,0,4,4"
+          Content="Fit"
+          AutomationProperties.Name="Fit graph"
+          Click="OnFit"
+        />
+        <Button
+          Margin="0,0,10,4"
+          Content="Tidy up"
+          AutomationProperties.Name="Tidy graph"
+          Click="OnTidy"
+        />
+        <TextBlock
+          Margin="0,0,10,4"
+          VerticalAlignment="Center"
+          x:Name="ZoomText"
+          AutomationProperties.Name="Graph zoom"
+        />
+        <TextBlock
+          Margin="0,0,0,4"
+          VerticalAlignment="Center"
+          AutomationProperties.Name="Graph summary"
+          Text="{Binding Summary}"
+        />
+      </WrapPanel>
 
-            <Border
-                Grid.Row="1"
-                x:Name="LinkBar"
-                IsVisible="False"
-                Padding="8,4"
-                CornerRadius="6"
-                BorderThickness="1"
-                BorderBrush="{DynamicResource HighlightBrush}">
-                <WrapPanel>
-                    <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" AutomationProperties.Name="Link help" Text="Click the line this choice leads to." />
-                    <Button Margin="0,0,4,0" Content="End conversation" AutomationProperties.Name="Link to end" Click="OnLinkToEnd" />
-                    <Button Margin="0,0,4,0" Content="A new line" AutomationProperties.Name="Link to new line" Click="OnLinkToNew" />
-                    <Button Content="Cancel" AutomationProperties.Name="Cancel link" Click="OnCancelLink" />
-                </WrapPanel>
-            </Border>
+      <Border
+        Grid.Row="1"
+        x:Name="LinkBar"
+        IsVisible="False"
+        Padding="8,4"
+        CornerRadius="6"
+        BorderThickness="1"
+        BorderBrush="{DynamicResource HighlightBrush}"
+      >
+        <WrapPanel>
+          <TextBlock
+            Margin="0,0,10,0"
+            VerticalAlignment="Center"
+            AutomationProperties.Name="Link help"
+            Text="Click the line this choice leads to."
+          />
+          <Button
+            Margin="0,0,4,0"
+            Content="End conversation"
+            AutomationProperties.Name="Link to end"
+            Click="OnLinkToEnd"
+          />
+          <Button
+            Margin="0,0,4,0"
+            Content="A new line"
+            AutomationProperties.Name="Link to new line"
+            Click="OnLinkToNew"
+          />
+          <Button Content="Cancel" AutomationProperties.Name="Cancel link" Click="OnCancelLink" />
+        </WrapPanel>
+      </Border>
 
-            <Border
-                Grid.Row="2"
-                CornerRadius="6"
-                BorderThickness="1"
-                BorderBrush="{DynamicResource PanelBorderBrush}"
-                Background="{DynamicResource PanelBackground0}">
-                <graph:GraphView x:Name="Graph" AutomationProperties.Name="Dialogue graph" />
-            </Border>
-        </Grid>
-
-        <Grid Grid.Column="1" Width="350" RowDefinitions="Auto,*" RowSpacing="6" IsVisible="{Binding HasSelection}">
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="Selected line" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <Button Grid.Column="1" Content="Close" AutomationProperties.Name="Close selected line" Click="OnCloseInspector" />
-            </Grid>
-            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-                <Decorator x:Name="Inspector" />
-            </ScrollViewer>
-        </Grid>
+      <Border
+        Grid.Row="2"
+        CornerRadius="6"
+        BorderThickness="1"
+        BorderBrush="{DynamicResource PanelBorderBrush}"
+        Background="{DynamicResource PanelBackground0}"
+      >
+        <graph:GraphView x:Name="Graph" AutomationProperties.Name="Dialogue graph" />
+      </Border>
     </Grid>
+
+    <Grid
+      Grid.Column="1"
+      Width="350"
+      RowDefinitions="Auto,*"
+      RowSpacing="6"
+      IsVisible="{Binding HasSelection}"
+    >
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="Selected line" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <Button
+          Grid.Column="1"
+          Content="Close"
+          AutomationProperties.Name="Close selected line"
+          Click="OnCloseInspector"
+        />
+      </Grid>
+      <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+        <Decorator x:Name="Inspector" />
+      </ScrollViewer>
+    </Grid>
+  </Grid>
 </UserControl>

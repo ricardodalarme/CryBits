@@ -31,7 +31,7 @@ public interface ITickHealth
     long FaultedTickCount { get; }
 
     /// <summary>The last tick that completed, or the tick before the start when none ran.</summary>
-    CryBits.Core.Time.Tick LastTick { get; }
+    Tick LastTick { get; }
 }
 
 /// <summary>
@@ -60,7 +60,6 @@ public sealed class ServerTickDriver : ITickHealth, ITickControl, IAsyncDisposab
 {
     private readonly ITickStep _step;
     private readonly IMonotonicClock _clock;
-    private readonly FixedTickScheduler _scheduler;
     private readonly TickMetrics? _metrics;
     private readonly ILogger<ServerTickDriver> _logger;
     private readonly Lock _controlGate = new();
@@ -96,22 +95,24 @@ public sealed class ServerTickDriver : ITickHealth, ITickControl, IAsyncDisposab
         TickMetrics? metrics = null,
         ILogger<ServerTickDriver>? logger = null,
         Tick? startTick = null,
-        int? maxCatchUp = null)
+        int? maxCatchUp = null
+    )
     {
         _step = step ?? throw new ArgumentNullException(nameof(step));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _metrics = metrics;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerTickDriver>.Instance;
-        _scheduler = new FixedTickScheduler(
+        Scheduler = new FixedTickScheduler(
             startTick ?? Tick.Zero,
             rate,
             clock.NowMicroseconds,
-            maxCatchUp ?? FixedTickScheduler.DefaultMaxCatchUp);
+            maxCatchUp ?? FixedTickScheduler.DefaultMaxCatchUp
+        );
         _lastTick = (startTick ?? Tick.Zero).Value - 1;
     }
 
     /// <summary>The scheduler the driver runs on.</summary>
-    public FixedTickScheduler Scheduler => _scheduler;
+    public FixedTickScheduler Scheduler { get; }
 
     /// <summary>The last tick that ran, or the tick before the start when none ran yet.</summary>
     public Tick LastTick => new(Volatile.Read(ref _lastTick));
@@ -265,10 +266,10 @@ public sealed class ServerTickDriver : ITickHealth, ITickControl, IAsyncDisposab
             if (wasPaused)
             {
                 wasPaused = false;
-                _scheduler.Rebase(now);
+                Scheduler.Rebase(now);
             }
 
-            var due = _scheduler.TakeDue(now, out var lagTicks);
+            var due = Scheduler.TakeDue(now, out var lagTicks);
 
             if (lagTicks > 0)
             {
@@ -276,21 +277,22 @@ public sealed class ServerTickDriver : ITickHealth, ITickControl, IAsyncDisposab
                 _logger.LogWarning(
                     "SimulationLag: {LagTicks} tick(s) were abandoned at tick {Tick} because the loop was more than {MaxCatchUp} tick(s) behind. The horizon was rebased and the loop keeps running.",
                     lagTicks,
-                    _scheduler.Next.Value,
-                    _scheduler.MaxCatchUp);
+                    Scheduler.Next.Value,
+                    Scheduler.MaxCatchUp
+                );
             }
 
             _metrics?.CaughtUp(due);
 
             if (due == 0)
             {
-                var waitMicroseconds = _scheduler.DeadlineMicroseconds - now;
+                var waitMicroseconds = Scheduler.DeadlineMicroseconds - now;
 
                 if (waitMicroseconds > 0)
                 {
                     var wait = TimeSpan.FromMicroseconds(waitMicroseconds);
-                    Task waitTask = _clock.WaitAsync(wait, CancellationToken.None);
-                    Task completed = await Task.WhenAny(waitTask, control).ConfigureAwait(false);
+                    var waitTask = _clock.WaitAsync(wait, CancellationToken.None);
+                    var completed = await Task.WhenAny(waitTask, control).ConfigureAwait(false);
                     if (completed == waitTask)
                     {
                         try
@@ -342,8 +344,7 @@ public sealed class ServerTickDriver : ITickHealth, ITickControl, IAsyncDisposab
         return ValueTask.CompletedTask;
     }
 
-    private static TaskCompletionSource<bool> NewSignal() =>
-        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static TaskCompletionSource<bool> NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private void SignalControl()
     {
@@ -394,9 +395,9 @@ public sealed class ServerTickDriver : ITickHealth, ITickControl, IAsyncDisposab
     /// <summary>Runs exactly one tick and records its metrics.</summary>
     private void ExecuteOne()
     {
-        var tick = _scheduler.Take();
+        var tick = Scheduler.Take();
         var started = _clock.NowMicroseconds;
-        var faulted = false;
+        bool faulted;
 
         try
         {
@@ -413,7 +414,8 @@ public sealed class ServerTickDriver : ITickHealth, ITickControl, IAsyncDisposab
             _logger.LogError(
                 exception,
                 "The tick pipeline threw at tick {Tick}; the driver keeps the fixed cadence and reports the server unhealthy.",
-                tick.Value);
+                tick.Value
+            );
         }
 
         if (faulted)

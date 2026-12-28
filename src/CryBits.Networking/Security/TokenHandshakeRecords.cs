@@ -48,8 +48,8 @@ public static class TokenHandshakeRecords
     public static byte[] CreateChallenge(
         ReadOnlySpan<byte> serverToClientHandshakeKey,
         ReadOnlySpan<byte> tokenId,
-        ReadOnlySpan<byte> serverNonce) =>
-        Create(ChallengeType, 0, serverToClientHandshakeKey, tokenId, serverNonce, ChallengeMarker);
+        ReadOnlySpan<byte> serverNonce
+    ) => Create(ChallengeType, 0, serverToClientHandshakeKey, tokenId, serverNonce, ChallengeMarker);
 
     /// <summary>Builds the first client-to-server response record at sequence zero.</summary>
     /// <param name="clientToServerHandshakeKey">The 32-byte handshake client-to-server key.</param>
@@ -59,8 +59,8 @@ public static class TokenHandshakeRecords
     public static byte[] CreateResponse(
         ReadOnlySpan<byte> clientToServerHandshakeKey,
         ReadOnlySpan<byte> tokenId,
-        ReadOnlySpan<byte> serverNonce) =>
-        Create(ResponseType, 0, clientToServerHandshakeKey, tokenId, serverNonce, ResponseMarker);
+        ReadOnlySpan<byte> serverNonce
+    ) => Create(ResponseType, 0, clientToServerHandshakeKey, tokenId, serverNonce, ResponseMarker);
 
     /// <summary>Reads a record's clear header without decrypting.</summary>
     /// <param name="record">The complete record bytes.</param>
@@ -74,7 +74,8 @@ public static class TokenHandshakeRecords
         out byte type,
         out ulong sequence,
         out Guid tokenId,
-        out byte[] serverNonce)
+        out byte[] serverNonce
+    )
     {
         type = 0;
         sequence = 0;
@@ -109,9 +110,10 @@ public static class TokenHandshakeRecords
         ReadOnlySpan<byte> key,
         byte expectedType,
         ulong expectedSequence,
-        Guid expectedTokenId)
+        Guid expectedTokenId
+    )
     {
-        if (!TryReadHeader(record, out byte type, out ulong sequence, out Guid tokenId, out _))
+        if (!TryReadHeader(record, out var type, out var sequence, out var tokenId, out _))
         {
             return false;
         }
@@ -121,9 +123,9 @@ public static class TokenHandshakeRecords
             return false;
         }
 
-        ReadOnlySpan<byte> header = record[..HeaderSize];
-        ReadOnlySpan<byte> ciphertext = record.Slice(HeaderSize, MarkerSize);
-        ReadOnlySpan<byte> tag = record[^TagSize..];
+        var header = record[..HeaderSize];
+        var ciphertext = record.Slice(HeaderSize, MarkerSize);
+        var tag = record[^TagSize..];
         Span<byte> nonce = stackalloc byte[12];
         BinaryPrimitives.WriteUInt64LittleEndian(nonce[4..], expectedSequence);
         Span<byte> marker = stackalloc byte[MarkerSize];
@@ -139,7 +141,7 @@ public static class TokenHandshakeRecords
         }
 
         ReadOnlySpan<byte> expected = expectedType == ChallengeType ? ChallengeMarker : ResponseMarker;
-        bool ok = CryptographicOperations.FixedTimeEquals(marker, expected);
+        var ok = CryptographicOperations.FixedTimeEquals(marker, expected);
         CryptographicOperations.ZeroMemory(marker);
         return ok;
     }
@@ -150,7 +152,8 @@ public static class TokenHandshakeRecords
         ReadOnlySpan<byte> key,
         ReadOnlySpan<byte> tokenId,
         ReadOnlySpan<byte> serverNonce,
-        ReadOnlySpan<byte> marker)
+        ReadOnlySpan<byte> marker
+    )
     {
         if (key.Length != 32)
         {
@@ -159,7 +162,10 @@ public static class TokenHandshakeRecords
 
         if (tokenId.Length != 16 || serverNonce.Length != 8)
         {
-            throw new ArgumentOutOfRangeException(nameof(tokenId), "A handshake record needs a 16-byte id and 8-byte nonce.");
+            throw new ArgumentOutOfRangeException(
+                nameof(tokenId),
+                "A handshake record needs a 16-byte id and 8-byte nonce."
+            );
         }
 
         var record = new byte[RecordSize];
@@ -171,8 +177,8 @@ public static class TokenHandshakeRecords
 
         Span<byte> nonce = stackalloc byte[12];
         BinaryPrimitives.WriteUInt64LittleEndian(nonce[4..], sequence);
-        Span<byte> ciphertext = record.AsSpan(HeaderSize, MarkerSize);
-        Span<byte> tag = record.AsSpan(HeaderSize + MarkerSize, TagSize);
+        var ciphertext = record.AsSpan(HeaderSize, MarkerSize);
+        var tag = record.AsSpan(HeaderSize + MarkerSize, TagSize);
         using var aes = new AesGcm(key, TagSize);
         aes.Encrypt(nonce, marker, ciphertext, tag, record.AsSpan(0, HeaderSize));
         return record;

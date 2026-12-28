@@ -1,5 +1,4 @@
 using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Contracts.Modules;
 using CryBits.Simulation.Modules;
 
 namespace CryBits.Gameplay.Server.Equipment;
@@ -12,9 +11,9 @@ public sealed class EquipmentServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .View<EquipmentState>(VisibleEquipment)
-            .SendEvent<ItemEquippedEvent>(static (in ItemEquippedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity))
-            .SendEvent<ItemUnequippedEvent>(static (in ItemUnequippedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
+            .View(VisibleEquipment)
+            .SendEvent(static (in ItemEquippedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity))
+            .SendEvent(static (in ItemUnequippedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
     }
 
     // Other players learn only of the items that change the look. Every other slot is sent empty.

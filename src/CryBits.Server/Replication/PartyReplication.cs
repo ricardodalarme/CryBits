@@ -25,7 +25,8 @@ internal sealed class PartyReplication
         ObserverDirectory observers,
         PartyRegistry? parties,
         EventRouter router,
-        ILogger logger)
+        ILogger logger
+    )
     {
         _world = world;
         _observers = observers;
@@ -62,7 +63,8 @@ internal sealed class PartyReplication
                 _logger.LogWarning(
                     "The party change ring dropped {DroppedCount} fact(s) before the drain ({TotalDroppedCount} total); some party transition notifications were lost.",
                     droppedChanges - _partyDroppedChangesSeen,
-                    droppedChanges);
+                    droppedChanges
+                );
             }
 
             _partyDroppedChangesSeen = droppedChanges;
@@ -155,7 +157,8 @@ internal sealed class PartyReplication
                 snapshot.Leader,
                 snapshot.Members,
                 snapshot.MemberCount,
-                tick);
+                tick
+            );
             _router.Offer(entry, in roster, tick);
         }
 
@@ -174,18 +177,20 @@ internal sealed class PartyReplication
         for (var index = 0; index < view.MemberCount; index++)
         {
             var member = view.MemberAt(index);
-            var name = default(CryBits.Core.Collections.FixedString64);
+            var name = default(Core.Collections.FixedString64);
             var hp = 0;
             var maxHp = 0;
 
-            if (_observers.TryFind(member, out var memberEntry)
+            if (
+                _observers.TryFind(member, out var memberEntry)
                 && _world.FindZone(memberEntry.Zone) is { } zone
                 && zone.World.Entities.IsAlive(memberEntry.LocalPlayer)
                 && zone.World.Has<PlayerProfile>(memberEntry.LocalPlayer)
-                && zone.World.Has<CryBits.Gameplay.Shared.Vitals.VitalPools>(memberEntry.LocalPlayer))
+                && zone.World.Has<Gameplay.Shared.Vitals.VitalPools>(memberEntry.LocalPlayer)
+            )
             {
                 name = zone.World.Read<PlayerProfile>(memberEntry.LocalPlayer).Name;
-                var vitals = zone.World.Read<CryBits.Gameplay.Shared.Vitals.VitalPools>(memberEntry.LocalPlayer);
+                var vitals = zone.World.Read<Gameplay.Shared.Vitals.VitalPools>(memberEntry.LocalPlayer);
                 hp = vitals.Hp;
                 maxHp = vitals.MaxHp;
                 _parties!.Remember(member, name);
@@ -210,8 +215,8 @@ internal sealed class PartyReplication
                 hash = Mix(hash, nameBytes[byteIndex]);
             }
 
-            hash = Mix(hash, (ulong)(uint)hp);
-            hash = Mix(hash, (ulong)(uint)maxHp);
+            hash = Mix(hash, (uint)hp);
+            hash = Mix(hash, (uint)maxHp);
         }
 
         _ = view.Leader.Value.TryWriteBytes(keyBytes);
@@ -246,5 +251,6 @@ internal sealed class PartyReplication
         EntityKey Leader,
         PartyMemberList Members,
         int MemberCount,
-        ulong Hash);
+        ulong Hash
+    );
 }

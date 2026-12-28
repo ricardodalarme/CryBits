@@ -1,11 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <ItemGroup>
     <Compile Include="../CryBits.Server.Tests/ModuleFrames.cs" Link="ModuleFrames.cs" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="../../samples/StarterGame/scripts/register-and-play.txt" Link="register-and-play.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None
+      Include="../../samples/StarterGame/scripts/register-and-play.txt"
+      Link="register-and-play.txt"
+      CopyToOutputDirectory="PreserveNewest"
+    />
     <None Include="Audio/tone.ogg" Link="tone.ogg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
@@ -25,7 +28,9 @@
     <ProjectReference Include="../../samples/StarterGame/modules/MiningModule/Mining.Shared/Mining.Shared.csproj" />
     <ProjectReference Include="../../samples/StarterGame/modules/MiningModule/Mining.Client/Mining.Client.csproj" />
     <ProjectReference Include="../../samples/StarterGame/modules/MiningModule/Mining.Server/Mining.Server.csproj" />
-    <Compile Include="../CryBits.Rendering.Tests/Assets/FakeImageSource.cs;../CryBits.Rendering.Tests/Scenes/SceneFixture.cs;../CryBits.Rendering.Tests/ReplicaSets.cs" Link="MonoGame/%(Filename)%(Extension)" />
+    <Compile
+      Include="../CryBits.Rendering.Tests/Assets/FakeImageSource.cs;../CryBits.Rendering.Tests/Scenes/SceneFixture.cs;../CryBits.Rendering.Tests/ReplicaSets.cs"
+      Link="MonoGame/%(Filename)%(Extension)"
+    />
   </ItemGroup>
-
 </Project>

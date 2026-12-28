@@ -1,7 +1,5 @@
 using Avalonia;
 using Avalonia.Headless;
-using Avalonia.Skia;
-using CryBits.Editor;
 
 namespace CryBits.Editor.Tests;
 
@@ -17,7 +15,8 @@ public static class TestAppBuilder
     /// <summary>Builds the headless application.</summary>
     /// <returns>The application builder.</returns>
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>()
+        AppBuilder
+            .Configure<App>()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .UseSkia()
             .WithInterFont();

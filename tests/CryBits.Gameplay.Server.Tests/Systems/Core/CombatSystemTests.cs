@@ -1,20 +1,20 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Death;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Core;
 
@@ -70,24 +70,22 @@ public sealed class CombatSystemTests
     [Fact]
     public void Damage_formula_reads_variables_and_party_size()
     {
-        var parties = new CryBits.Gameplay.Server.Party.PartyRegistry(CryBits.Gameplay.Server.Party.PartyRules.Default);
-        var variables = new CryBits.Gameplay.Server.Variables.VariableStore();
+        var parties = new Party.PartyRegistry(Party.PartyRules.Default);
+        var variables = new Server.Variables.VariableStore();
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
             combat: new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1)
             {
                 DamageFormula = "base + var.bonus + world.event_buff + party.size * 3",
             },
-            vitals: new VitalsRules(0, 0, 0));
+            vitals: new VitalsRules(0, 0, 0)
+        );
         var content = CoreSystemTestKit.NewContent(rules);
         var zone = new CoreZone(
             content,
             withSystems: false,
-            additional:
-            [
-                new CryBits.Gameplay.Server.Movement.MovementSystem(),
-                new CryBits.Gameplay.Server.Combat.CombatSystem(parties, variables),
-            ]);
+            additional: [new Server.Movement.MovementSystem(), new Combat.CombatSystem(parties, variables)]
+        );
 
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var ally = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(1, 2));
@@ -98,8 +96,8 @@ public sealed class CombatSystemTests
         Assert.True(parties.TryInvite(new Tick(1), attackerKey, allyKey, out _));
         Assert.True(parties.TryAccept(new Tick(2), attackerKey, allyKey, out _));
 
-        variables.SetNumber(CryBits.Content.Definitions.VariableScope.Character, attackerKey.Value, "bonus", 4);
-        variables.SetNumber(CryBits.Content.Definitions.VariableScope.World, Guid.Empty, "event_buff", 7);
+        variables.SetNumber(VariableScope.Character, attackerKey.Value, "bonus", 4);
+        variables.SetNumber(VariableScope.World, Guid.Empty, "event_buff", 7);
 
         zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
@@ -115,7 +113,8 @@ public sealed class CombatSystemTests
         var guarded = Swing(new CombatRules(10, 1000, 0, 1500, 0, 1, 22, 1), new TilePosition(1, 1));
         var pierced = Swing(
             new CombatRules(10, 1000, 0, 1500, 0, 1, 22, 1) { ArmorPenetrationPerMille = 1000 },
-            new TilePosition(1, 1));
+            new TilePosition(1, 1)
+        );
 
         Assert.Equal(10, guarded.Amount);
         Assert.Equal(12, pierced.Amount);
@@ -137,10 +136,12 @@ public sealed class CombatSystemTests
     {
         var missed = Swing(
             new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1) { EnableAccuracy = true, BaseHitChancePerMille = 0 },
-            new TilePosition(1, 1));
+            new TilePosition(1, 1)
+        );
         var landed = Swing(
             new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1) { BaseHitChancePerMille = 0 },
-            new TilePosition(1, 1));
+            new TilePosition(1, 1)
+        );
 
         Assert.Equal(HitOutcome.Miss, missed.Outcome);
         Assert.Equal(0, missed.Amount);
@@ -497,9 +498,12 @@ public sealed class CombatSystemTests
     [Fact]
     public void A_wall_blocks_the_attack()
     {
-        var zone = CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(
-            CoreSystemTestKit.Rules(combat: new CombatRules(10, 1, 0, 1500, 0, 1, 22, 2)),
-            blocked: tile => tile == new TilePosition(2, 3)));
+        var zone = CoreSystemTestKit.NewZone(
+            CoreSystemTestKit.NewContent(
+                CoreSystemTestKit.Rules(combat: new CombatRules(10, 1, 0, 1500, 0, 1, 22, 2)),
+                blocked: tile => tile == new TilePosition(2, 3)
+            )
+        );
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 4));
 
@@ -542,7 +546,7 @@ public sealed class CombatSystemTests
         var item = new ItemDefinition
         {
             Id = weapon,
-            Name = new CryBits.Content.Localization.LocalizationKey("item.fire.name"),
+            Name = new Content.Localization.LocalizationKey("item.fire.name"),
             Icon = CoreSystemTestKit.Asset,
             Kind = ItemKind.Equipment,
             Stackable = false,
@@ -551,48 +555,47 @@ public sealed class CombatSystemTests
             Price = 1,
             DamageType = fire,
         };
-        var npc = baseContent.Definitions.Npcs.Items[0] with
-        {
-            Resistances = [new DamageResistance(fire, -1000)],
-        };
+        var npc = baseContent.Definitions.Npcs.Items[0] with { Resistances = [new DamageResistance(fire, -1000)] };
         var definitions = new DefinitionSet(
             baseContent.Definitions.Classes,
             new DefinitionCatalog<ItemDefinition>([item]),
             new DefinitionCatalog<NpcDefinition>([npc]),
             baseContent.Definitions.Shops,
-            baseContent.Definitions.Tilesets)
-            with
-            {
-                DamageTypes = new DefinitionCatalog<DamageTypeDefinition>(
-                [
-                    new DamageTypeDefinition
-                    {
-                        Id = fire,
-                        Key = "fire",
-                        Name = new CryBits.Content.Localization.LocalizationKey("damage.fire.name"),
-                    },
-                ]),
-            };
-        var content = new CryBits.Content.Catalogs.ContentSnapshot(
+            baseContent.Definitions.Tilesets
+        ) with
+        {
+            DamageTypes = new DefinitionCatalog<DamageTypeDefinition>([
+                new DamageTypeDefinition
+                {
+                    Id = fire,
+                    Key = "fire",
+                    Name = new Content.Localization.LocalizationKey("damage.fire.name"),
+                },
+            ]),
+        };
+        var content = new ContentSnapshot(
             baseContent.Revision,
             baseContent.SchemaVersion,
             definitions,
             baseContent.Maps,
             baseContent.Assets,
             baseContent.Rules,
-            baseContent.Localization);
+            baseContent.Localization
+        );
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
             combat: new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1),
-            vitals: new VitalsRules(0, 0, 0));
-        content = new CryBits.Content.Catalogs.ContentSnapshot(
+            vitals: new VitalsRules(0, 0, 0)
+        );
+        content = new ContentSnapshot(
             content.Revision,
             content.SchemaVersion,
             content.Definitions,
             content.Maps,
             content.Assets,
             rules,
-            content.Localization);
+            content.Localization
+        );
         var zone = CoreSystemTestKit.NewZone(content);
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         zone.World.Add(attacker, EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(weapon, 1)));
@@ -618,9 +621,11 @@ public sealed class CombatSystemTests
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
             combat: new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1),
-            vitals: new VitalsRules(0, 0, 0));
+            vitals: new VitalsRules(0, 0, 0)
+        );
         var zone = CoreSystemTestKit.NewZone(
-            CoreSystemTestKit.NewContent(rules, unattackableNpc: bystanderIsUnattackable));
+            CoreSystemTestKit.NewContent(rules, unattackableNpc: bystanderIsUnattackable)
+        );
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         if (bystanderIsUnattackable)
         {
@@ -650,7 +655,8 @@ public sealed class CombatSystemTests
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
             combat: combat,
-            vitals: new VitalsRules(0, 0, 0));
+            vitals: new VitalsRules(0, 0, 0)
+        );
         return CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(rules));
     }
 }

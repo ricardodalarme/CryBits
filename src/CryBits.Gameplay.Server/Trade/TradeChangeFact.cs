@@ -1,6 +1,6 @@
-using CryBits.Gameplay.Shared.Trade;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Trade;
 
 namespace CryBits.Gameplay.Server.Trade;
 
@@ -36,4 +36,5 @@ public readonly record struct TradeChangeFact(
     TradeOfferList OffersB,
     int OfferCountA,
     int OfferCountB,
-    Tick Tick);
+    Tick Tick
+);

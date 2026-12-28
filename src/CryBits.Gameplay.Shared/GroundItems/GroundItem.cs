@@ -1,5 +1,5 @@
-using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Shared.GroundItems;
@@ -34,7 +34,8 @@ public readonly record struct GroundItem(
     int Amount,
     long DespawnTick,
     EntityKey Owner = default,
-    long OwnedUntilTick = 0) : IClientForm<GroundItem>
+    long OwnedUntilTick = 0
+) : IClientForm<GroundItem>
 {
     /// <summary>Clients learn only what lies there; expiry and ownership stay on the server.</summary>
     public static GroundItem ForClients(GroundItem value) => new(value.Item, value.Amount, 0);

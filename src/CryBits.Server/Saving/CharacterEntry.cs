@@ -59,9 +59,13 @@ internal static class PlayedTime
         }
 
         return record.WithState(
-            record.State with { PlayedTicks = playedTicks },
+            record.State with
+            {
+                PlayedTicks = playedTicks,
+            },
             record.ContentRevision,
             record.UpdatedAt,
-            record.LastSeenAt);
+            record.LastSeenAt
+        );
     }
 }

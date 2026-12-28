@@ -14,9 +14,7 @@ namespace CryBits.Server.Sessions;
 /// </remarks>
 public abstract record SessionMessage
 {
-    private SessionMessage()
-    {
-    }
+    private SessionMessage() { }
 
     /// <summary>The transport accepted the connection.</summary>
     public sealed record TransportAccepted : SessionMessage;
@@ -35,10 +33,8 @@ public abstract record SessionMessage
     /// supersedes the login.
     /// </param>
     /// <param name="AccessLevel">The account access level copied for administrative authorization.</param>
-    public sealed record AuthenticationSucceeded(
-        Guid AccountId,
-        long CredentialVersion = 0,
-        byte AccessLevel = 0) : SessionMessage;
+    public sealed record AuthenticationSucceeded(Guid AccountId, long CredentialVersion = 0, byte AccessLevel = 0)
+        : SessionMessage;
 
     /// <summary>The credentials were refused.</summary>
     /// <param name="ReasonCode">A stable local reason code, never a password or token.</param>

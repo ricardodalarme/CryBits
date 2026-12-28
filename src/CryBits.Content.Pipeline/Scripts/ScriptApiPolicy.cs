@@ -1,11 +1,10 @@
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
-using CryBits.Core.Diagnostics;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace CryBits.Content.Pipeline.Scripts;
 
@@ -35,67 +34,80 @@ internal static class ScriptApiPolicy
     private static readonly BlockedApi Files = new(
         ScriptDiagnosticCodes.BlockedFiles,
         "file access",
-        "Remove file access; scripts run inside the server and cannot read or write files.");
+        "Remove file access; scripts run inside the server and cannot read or write files."
+    );
 
     private static readonly BlockedApi Network = new(
         ScriptDiagnosticCodes.BlockedNetwork,
         "network access",
-        "Remove network access; scripts cannot open connections.");
+        "Remove network access; scripts cannot open connections."
+    );
 
     private static readonly BlockedApi Processes = new(
         ScriptDiagnosticCodes.BlockedProcesses,
         "processes",
-        "Scripts cannot start, manage, or end processes.");
+        "Scripts cannot start, manage, or end processes."
+    );
 
     private static readonly BlockedApi Reflection = new(
         ScriptDiagnosticCodes.BlockedReflection,
         "reflection, dynamic binding, or native interop",
-        "Remove reflection and native interop; scripts cannot inspect or load assemblies.");
+        "Remove reflection and native interop; scripts cannot inspect or load assemblies."
+    );
 
     private static readonly BlockedApi Threads = new(
         ScriptDiagnosticCodes.BlockedThreads,
         "threads, tasks, or timers",
-        "Remove threads, tasks, and timers; scripts run on the server tick.");
+        "Remove threads, tasks, and timers; scripts run on the server tick."
+    );
 
     private static readonly BlockedApi Time = new(
         ScriptDiagnosticCodes.BlockedTime,
         "wall-clock time",
-        "Use the event tick instead of reading the clock or starting a timer.");
+        "Use the event tick instead of reading the clock or starting a timer."
+    );
 
     private static readonly BlockedApi Random = new(
         ScriptDiagnosticCodes.BlockedRandom,
         "nondeterministic random or hash APIs",
-        "Use the engine's deterministic random API or derive values from the event.");
+        "Use the engine's deterministic random API or derive values from the event."
+    );
 
     private static readonly BlockedApi FloatingPoint = new(
         ScriptDiagnosticCodes.BlockedFloatingPoint,
         "floating-point or decimal numbers",
-        "Use integer arithmetic instead of float, double, or decimal.");
+        "Use integer arithmetic instead of float, double, or decimal."
+    );
 
     private static readonly BlockedApi Unapproved = new(
         ScriptDiagnosticCodes.BlockedUnapprovedApi,
         "an unapproved API",
-        "Use the script API or an approved .NET type; see the script API reference.");
+        "Use the script API or an approved .NET type; see the script API reference."
+    );
 
     private static readonly BlockedApi Dynamic = new(
         ScriptDiagnosticCodes.BlockedDynamic,
         "dynamic binding",
-        "Use a concrete type instead of dynamic.");
+        "Use a concrete type instead of dynamic."
+    );
 
     private static readonly BlockedApi Culture = new(
         ScriptDiagnosticCodes.BlockedUnapprovedApi,
         "culture-dependent text operations",
-        "Use ToUpperInvariant, ToLowerInvariant or string.CompareOrdinal.");
+        "Use ToUpperInvariant, ToLowerInvariant or string.CompareOrdinal."
+    );
 
     private static readonly BlockedApi OffTick = new(
         ScriptDiagnosticCodes.BlockedReflection,
         "finalizers or extern members",
-        "Remove it; script code runs only when an event calls it.");
+        "Remove it; script code runs only when an event calls it."
+    );
 
     private static readonly ImmutableHashSet<string> AllowedNamespaces = ImmutableHashSet.Create(
         StringComparer.Ordinal,
         "System.Collections.Generic",
-        "System.Text");
+        "System.Text"
+    );
 
     private static readonly ImmutableHashSet<string> AllowedTypes = ImmutableHashSet.Create(
         StringComparer.Ordinal,
@@ -155,7 +167,8 @@ internal static class ScriptApiPolicy
         "System.Linq.IGrouping",
         "System.Linq.ILookup",
         "System.Linq.IOrderedEnumerable",
-        "System.Numerics.BigInteger");
+        "System.Numerics.BigInteger"
+    );
 
     /// <summary>Finds every blocked API use in the compilation's syntax trees.</summary>
     /// <param name="compilation">The script compilation.</param>
@@ -165,7 +178,8 @@ internal static class ScriptApiPolicy
     internal static IEnumerable<ScriptDiagnostic> Analyze(
         CSharpCompilation compilation,
         Dictionary<SyntaxTree, SemanticModel> models,
-        ImmutableArray<ScriptReferenceAssembly> additionalReferences)
+        ImmutableArray<ScriptReferenceAssembly> additionalReferences
+    )
     {
         var context = new PolicyContext(compilation, CreateAdditionalAssemblies(additionalReferences));
         var diagnostics = new List<ScriptDiagnostic>();
@@ -187,7 +201,8 @@ internal static class ScriptApiPolicy
         SyntaxTree tree,
         SemanticModel model,
         PolicyContext context,
-        List<ScriptDiagnostic> diagnostics)
+        List<ScriptDiagnostic> diagnostics
+    )
     {
         var root = tree.GetRoot();
         var candidates = new List<Candidate>();
@@ -204,13 +219,14 @@ internal static class ScriptApiPolicy
             if (hit is null)
             {
                 var typeInfo = model.GetTypeInfo(node);
-                hit = ClassifyType(typeInfo.Type, context)
-                    ?? ClassifyType(typeInfo.ConvertedType, context);
+                hit = ClassifyType(typeInfo.Type, context) ?? ClassifyType(typeInfo.ConvertedType, context);
             }
 
-            if (node is DestructorDeclarationSyntax
+            if (
+                node is DestructorDeclarationSyntax
                 || (node is MemberDeclarationSyntax member && member.Modifiers.Any(SyntaxKind.ExternKeyword))
-                || (node is LocalFunctionStatementSyntax local && local.Modifiers.Any(SyntaxKind.ExternKeyword)))
+                || (node is LocalFunctionStatementSyntax local && local.Modifiers.Any(SyntaxKind.ExternKeyword))
+            )
             {
                 var declared = model.GetDeclaredSymbol(node);
                 hit = new Classification(OffTick, declared is null ? node.Kind().ToString() : Display(declared));
@@ -222,11 +238,13 @@ internal static class ScriptApiPolicy
             }
         }
 
-        candidates.Sort(static (left, right) =>
-        {
-            var result = left.Start.CompareTo(right.Start);
-            return result != 0 ? result : left.End.CompareTo(right.End);
-        });
+        candidates.Sort(
+            static (left, right) =>
+            {
+                var result = left.Start.CompareTo(right.Start);
+                return result != 0 ? result : left.End.CompareTo(right.End);
+            }
+        );
 
         var index = 0;
         while (index < candidates.Count)
@@ -261,8 +279,10 @@ internal static class ScriptApiPolicy
             span.StartLinePosition.Character + 1,
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"Scripts must not use {candidate.Classification.Api.Rule}: '{candidate.Classification.Display}'."),
-            candidate.Classification.Api.Suggestion);
+                $"Scripts must not use {candidate.Classification.Api.Rule}: '{candidate.Classification.Display}'."
+            ),
+            candidate.Classification.Api.Suggestion
+        );
     }
 
     private static Classification? ClassifySymbol(ISymbol? symbol, PolicyContext context)
@@ -289,17 +309,23 @@ internal static class ScriptApiPolicy
         }
 
         var namespaceName = NamespaceOf(containingType);
-        if (NamespaceIs(namespaceName, "System")
-            && string.Equals(containingType.Name, "Environment", StringComparison.Ordinal))
+        if (
+            NamespaceIs(namespaceName, "System")
+            && string.Equals(containingType.Name, "Environment", StringComparison.Ordinal)
+        )
         {
-            if (string.Equals(symbol.Name, "TickCount", StringComparison.Ordinal)
-                || string.Equals(symbol.Name, "TickCount64", StringComparison.Ordinal))
+            if (
+                string.Equals(symbol.Name, "TickCount", StringComparison.Ordinal)
+                || string.Equals(symbol.Name, "TickCount64", StringComparison.Ordinal)
+            )
             {
                 return new Classification(Time, Display(symbol));
             }
 
-            if (string.Equals(symbol.Name, "Exit", StringComparison.Ordinal)
-                || string.Equals(symbol.Name, "FailFast", StringComparison.Ordinal))
+            if (
+                string.Equals(symbol.Name, "Exit", StringComparison.Ordinal)
+                || string.Equals(symbol.Name, "FailFast", StringComparison.Ordinal)
+            )
             {
                 return new Classification(Processes, Display(symbol));
             }
@@ -307,29 +333,40 @@ internal static class ScriptApiPolicy
             return new Classification(Unapproved, Display(symbol));
         }
 
-        if (NamespaceIs(namespaceName, "System")
+        if (
+            NamespaceIs(namespaceName, "System")
             && string.Equals(containingType.Name, "Guid", StringComparison.Ordinal)
-            && (string.Equals(symbol.Name, "NewGuid", StringComparison.Ordinal)
-                || string.Equals(symbol.Name, "CreateVersion7", StringComparison.Ordinal)))
+            && (
+                string.Equals(symbol.Name, "NewGuid", StringComparison.Ordinal)
+                || string.Equals(symbol.Name, "CreateVersion7", StringComparison.Ordinal)
+            )
+        )
         {
             return new Classification(Random, Display(symbol));
         }
 
         // Object and string hashes differ on every run; a script's own override is its own business.
-        if (symbol is IMethodSymbol { Name: "GetHashCode" } && !context.IsScriptAssembly(containingType.ContainingAssembly))
+        if (
+            symbol is IMethodSymbol { Name: "GetHashCode" }
+            && !context.IsScriptAssembly(containingType.ContainingAssembly)
+        )
         {
             return new Classification(Random, Display(symbol));
         }
 
-        if (symbol.Name == "Shuffle"
+        if (
+            symbol.Name == "Shuffle"
             && NamespaceIs(namespaceName, "System.Linq")
-            && string.Equals(containingType.Name, "Enumerable", StringComparison.Ordinal))
+            && string.Equals(containingType.Name, "Enumerable", StringComparison.Ordinal)
+        )
         {
             return new Classification(Random, Display(symbol));
         }
 
-        if (containingType.SpecialType == SpecialType.System_String
-            && symbol.Name is "ToUpper" or "ToLower" or "Compare" or "CompareTo")
+        if (
+            containingType.SpecialType == SpecialType.System_String
+            && symbol.Name is "ToUpper" or "ToLower" or "Compare" or "CompareTo"
+        )
         {
             return new Classification(Culture, Display(symbol));
         }
@@ -369,7 +406,7 @@ internal static class ScriptApiPolicy
             return null;
         }
 
-        ITypeSymbol? resultType = symbol switch
+        var resultType = symbol switch
         {
             IPropertySymbol property => property.Type,
             IFieldSymbol field => field.Type,
@@ -488,16 +525,17 @@ internal static class ScriptApiPolicy
             return Network;
         }
 
-        if (NamespaceIsOrChild(namespaceName, "System.Reflection")
+        if (
+            NamespaceIsOrChild(namespaceName, "System.Reflection")
             || NamespaceIsOrChild(namespaceName, "System.Runtime.InteropServices")
             || NamespaceIsOrChild(namespaceName, "System.Runtime.Loader")
-            || NamespaceIsOrChild(namespaceName, "System.Linq.Expressions"))
+            || NamespaceIsOrChild(namespaceName, "System.Linq.Expressions")
+        )
         {
             return Reflection;
         }
 
-        if (NamespaceIsOrChild(namespaceName, "System.Threading")
-            || NamespaceIsOrChild(namespaceName, "System.Timers"))
+        if (NamespaceIsOrChild(namespaceName, "System.Threading") || NamespaceIsOrChild(namespaceName, "System.Timers"))
         {
             return Threads;
         }
@@ -512,8 +550,10 @@ internal static class ScriptApiPolicy
             return Dynamic;
         }
 
-        if (NamespaceIsOrChild(namespaceName, "System.Numerics")
-            && !string.Equals(fullName, "System.Numerics.BigInteger", StringComparison.Ordinal))
+        if (
+            NamespaceIsOrChild(namespaceName, "System.Numerics")
+            && !string.Equals(fullName, "System.Numerics.BigInteger", StringComparison.Ordinal)
+        )
         {
             return FloatingPoint;
         }
@@ -600,11 +640,12 @@ internal static class ScriptApiPolicy
     }
 
     private static ImmutableHashSet<string> CreateAdditionalAssemblies(
-        ImmutableArray<ScriptReferenceAssembly> references)
+        ImmutableArray<ScriptReferenceAssembly> references
+    )
     {
         if (references.IsDefaultOrEmpty)
         {
-            return ImmutableHashSet<string>.Empty;
+            return [];
         }
 
         var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
@@ -635,7 +676,7 @@ internal static class ScriptApiPolicy
     {
         try
         {
-            using var stream = new MemoryStream(image.ToArray(), writable: false);
+            using var stream = new MemoryStream([.. image], writable: false);
             using var pe = new PEReader(stream);
             if (!pe.HasMetadata)
             {
@@ -665,9 +706,7 @@ internal static class ScriptApiPolicy
             name = name[(separator + 1)..];
         }
 
-        return name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
-            ? name[..^4]
-            : name;
+        return name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;
     }
 
     private static bool IsFrameworkAssemblyName(string name) =>
@@ -685,7 +724,7 @@ internal static class ScriptApiPolicy
     private static string SimpleName(INamedTypeSymbol named)
     {
         var name = named.Name;
-        var tick = name.IndexOf('`');
+        var tick = name.IndexOf('`', StringComparison.Ordinal);
         return tick >= 0 ? name[..tick] : name;
     }
 
@@ -736,8 +775,7 @@ internal static class ScriptApiPolicy
                 return true;
             }
 
-            return !IsFrameworkAssemblyName(assembly.Name)
-                && AdditionalAssemblies.Contains(assembly.Name);
+            return !IsFrameworkAssemblyName(assembly.Name) && AdditionalAssemblies.Contains(assembly.Name);
         }
     }
 
@@ -762,11 +800,20 @@ internal static class ScriptApiPolicy
 
             var candidateLength = candidate.End - candidate.Start;
             var chosenLength = Chosen.End - Chosen.Start;
-            if (candidateLength < chosenLength
-                || (candidateLength == chosenLength
-                    && (candidate.Start < Chosen.Start
-                        || (candidate.Start == Chosen.Start
-                            && string.CompareOrdinal(candidate.Classification.Display, Chosen.Classification.Display) < 0))))
+            if (
+                candidateLength < chosenLength
+                || (
+                    candidateLength == chosenLength
+                    && (
+                        candidate.Start < Chosen.Start
+                        || (
+                            candidate.Start == Chosen.Start
+                            && string.CompareOrdinal(candidate.Classification.Display, Chosen.Classification.Display)
+                                < 0
+                        )
+                    )
+                )
+            )
             {
                 Chosen = candidate;
             }

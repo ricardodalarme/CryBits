@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
 using CryBits.Persistence.EntityFrameworkCore.Json;
@@ -5,8 +7,6 @@ using CryBits.Persistence.Models;
 using CryBits.Server.Sessions;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.State;
-using System.Text;
-using System.Text.Json;
 
 namespace CryBits.Server.Operations;
 
@@ -27,8 +27,10 @@ public sealed class TickRecorder : IDisposable
 
     /// <summary>Starts a new file.</summary>
     /// <param name="path">The file to write.</param>
-    public TickRecorder(string path) =>
+    public TickRecorder(string path)
+    {
         _output = new StreamWriter(path, append: false, new UTF8Encoding(false)) { AutoFlush = true };
+    }
 
     /// <summary>Returns a command source that records what the tick takes from <paramref name="source"/>.</summary>
     /// <param name="source">The real queue.</param>
@@ -55,13 +57,16 @@ public sealed class TickRecorder : IDisposable
     internal void Joined(SessionId session, CharacterRecord character)
     {
         _joined.Add(session.Value);
-        Write(new RecordedJoin(
-            _tick,
-            session.Value,
-            character.AccountId,
-            character.Id,
-            character.NameDisplay,
-            CharacterStateJson.Serialize(character.State)));
+        Write(
+            new RecordedJoin(
+                _tick,
+                session.Value,
+                character.AccountId,
+                character.Id,
+                character.NameDisplay,
+                CharacterStateJson.Serialize(character.State)
+            )
+        );
     }
 
     internal void Left(SessionId session)
@@ -107,19 +112,24 @@ public sealed class TickRecorder : IDisposable
         public ValueTask<SessionCommand?> ReadAsync(CancellationToken cancellationToken = default) =>
             inner.ReadAsync(cancellationToken);
 
-        public ValueTask<SessionCommand?> ReadAsync(SessionId sessionId, CancellationToken cancellationToken = default) =>
-            inner.ReadAsync(sessionId, cancellationToken);
+        public ValueTask<SessionCommand?> ReadAsync(
+            SessionId sessionId,
+            CancellationToken cancellationToken = default
+        ) => inner.ReadAsync(sessionId, cancellationToken);
 
         private bool Keep(bool taken, in SessionCommand command)
         {
             if (taken)
             {
-                recorder.Write(new RecordedCommand(
-                    recorder._tick,
-                    command.SessionId.Value,
-                    (int)command.Channel,
-                    command.Sequence,
-                    command.Payload.ToArray()));
+                recorder.Write(
+                    new RecordedCommand(
+                        recorder._tick,
+                        command.SessionId.Value,
+                        (int)command.Channel,
+                        command.Sequence,
+                        command.Payload.ToArray()
+                    )
+                );
             }
 
             return taken;

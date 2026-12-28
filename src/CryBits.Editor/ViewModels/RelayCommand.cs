@@ -42,17 +42,13 @@ public sealed class AsyncRelayCommand : ICommand
     private readonly Func<Task> _execute;
     private readonly Func<bool>? _canExecute;
     private readonly Action<Exception>? _onFault;
-    private bool _isRunning;
 
     /// <summary>Creates the command.</summary>
     /// <param name="execute">The asynchronous operation.</param>
     /// <param name="canExecute">The predicate that decides whether the command is enabled, or <see langword="null"/>.</param>
     /// <param name="onFault">The handler for an unexpected exception, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="execute"/> is <see langword="null"/>.</exception>
-    public AsyncRelayCommand(
-        Func<Task> execute,
-        Func<bool>? canExecute = null,
-        Action<Exception>? onFault = null)
+    public AsyncRelayCommand(Func<Task> execute, Func<bool>? canExecute = null, Action<Exception>? onFault = null)
     {
         ArgumentNullException.ThrowIfNull(execute);
         _execute = execute;
@@ -64,10 +60,10 @@ public sealed class AsyncRelayCommand : ICommand
     public event EventHandler? CanExecuteChanged;
 
     /// <summary>Returns whether an operation is running.</summary>
-    public bool IsRunning => _isRunning;
+    public bool IsRunning { get; private set; }
 
     /// <inheritdoc />
-    public bool CanExecute(object? parameter) => !_isRunning && (_canExecute?.Invoke() ?? true);
+    public bool CanExecute(object? parameter) => !IsRunning && (_canExecute?.Invoke() ?? true);
 
     /// <inheritdoc />
     public void Execute(object? parameter) => _ = ExecuteAsync();
@@ -76,12 +72,12 @@ public sealed class AsyncRelayCommand : ICommand
     /// <returns>The operation's task.</returns>
     public async Task ExecuteAsync()
     {
-        if (_isRunning)
+        if (IsRunning)
         {
             return;
         }
 
-        _isRunning = true;
+        IsRunning = true;
         RaiseCanExecuteChanged();
         try
         {
@@ -97,7 +93,7 @@ public sealed class AsyncRelayCommand : ICommand
         }
         finally
         {
-            _isRunning = false;
+            IsRunning = false;
             RaiseCanExecuteChanged();
         }
     }

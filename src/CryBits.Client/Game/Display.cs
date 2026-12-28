@@ -24,7 +24,7 @@ public static class Display
     /// <param name="preference">A user preference factor from 1 to 2; values outside are clamped.</param>
     public static int InterfaceScale(int width, int height, int preference = 1)
     {
-        int baseScale = Math.Max(1, Math.Min(width / CanvasWidth, height / CanvasHeight));
+        var baseScale = Math.Max(1, Math.Min(width / CanvasWidth, height / CanvasHeight));
         return baseScale * Math.Clamp(preference, MinimumInterfaceScale, MaximumInterfaceScale);
     }
 

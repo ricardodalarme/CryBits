@@ -14,14 +14,15 @@ public sealed class BridgeEdgeTests
     private sealed class Deck : IWallGrid
     {
         public bool IsSolid(TilePosition tile) =>
-            tile is { X: < 0 } or { Y: < 0 } or { X: > 10 } or { Y: > 9 } || tile is { X: 5 };
+            tile is { X: < 0 } or { Y: < 0 } or { X: > 10 } or { Y: > 9 } or { X: 5 };
 
-        public FloorTiles FloorsAt(TilePosition tile) => tile switch
-        {
-            { Y: 4 or 5, X: 2 or 8 } => FloorTiles.Stairs,
-            { Y: 4 or 5, X: >= 3 and <= 7 } => FloorTiles.Bridge,
-            _ => FloorTiles.None,
-        };
+        public FloorTiles FloorsAt(TilePosition tile) =>
+            tile switch
+            {
+                { Y: 4 or 5, X: 2 or 8 } => FloorTiles.Stairs,
+                { Y: 4 or 5, X: >= 3 and <= 7 } => FloorTiles.Bridge,
+                _ => FloorTiles.None,
+            };
     }
 
     private static Position At(int x, int y) => new(MapId.Empty, new WorldPosition(x, y), Direction.Down);
@@ -74,14 +75,20 @@ public sealed class BridgeEdgeTests
 
             Assert.True(
                 FreeMovementKernel.Fits(
-                    new FloorWalls<IWallGrid>(walls, walker.Floor, standing), walker.World, CharacterBody.Box),
-                $"Tick {tick}: from {before.World} floor {before.Floor} to {walker.World} floor {walker.Floor}.");
+                    new FloorWalls<IWallGrid>(walls, walker.Floor, standing),
+                    walker.World,
+                    CharacterBody.Box
+                ),
+                $"Tick {tick}: from {before.World} floor {before.Floor} to {walker.World} floor {walker.Floor}."
+            );
             if (before.Floor == Floors.Raised)
             {
                 raised++;
                 // Down only onto the stairs. A long move may go on from there within the same tick.
-                Assert.True(walker.Floor == Floors.Raised || standing == FloorTiles.Stairs || speed > WorldUnits.PerTile / 4,
-                    $"Tick {tick}: left the deck at {walker.World}.");
+                Assert.True(
+                    walker.Floor == Floors.Raised || standing == FloorTiles.Stairs || speed > WorldUnits.PerTile / 4,
+                    $"Tick {tick}: left the deck at {walker.World}."
+                );
             }
         }
 

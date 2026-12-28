@@ -118,11 +118,17 @@ internal sealed record ConditionRow
             ClassCondition c => row with { Kind = ConditionKind.Class, Class = c.ClassId },
             StatCondition c => row with
             {
-                Kind = ConditionKind.Stat, Text = c.StatKey, Compare = c.Operator, Value = c.Value,
+                Kind = ConditionKind.Stat,
+                Text = c.StatKey,
+                Compare = c.Operator,
+                Value = c.Value,
             },
             VitalPercentCondition c => row with
             {
-                Kind = ConditionKind.HealthOrMana, Vital = c.Vital, Compare = c.Operator, Value = c.Percent,
+                Kind = ConditionKind.HealthOrMana,
+                Vital = c.Vital,
+                Compare = c.Operator,
+                Value = c.Percent,
             },
             HasItemCondition c => row with { Kind = ConditionKind.HasItem, Item = c.Item, Value = c.Amount },
             ItemEquippedCondition c => row with { Kind = ConditionKind.Wears, Item = c.Item },
@@ -130,7 +136,11 @@ internal sealed record ConditionRow
             QuestStateCondition c => row with { Kind = ConditionKind.Quest, Quest = c.Quest, State = c.State },
             VariableCondition c => row with
             {
-                Kind = ConditionKind.Variable, Text = c.Key, Scope = c.Scope, Compare = c.Operator, Value = c.Value,
+                Kind = ConditionKind.Variable,
+                Text = c.Key,
+                Scope = c.Scope,
+                Compare = c.Operator,
+                Value = c.Value,
             },
             MapCondition c => row with { Kind = ConditionKind.OnMap, Map = c.Map },
             PartySizeCondition c => row with { Kind = ConditionKind.PartySize, Compare = c.Operator, Value = c.Size },
@@ -138,7 +148,10 @@ internal sealed record ConditionRow
             FormulaCondition c => row with { Kind = ConditionKind.Formula, Text = c.Expression },
             HasStatusCondition c => row with
             {
-                Kind = ConditionKind.HasStatus, Text = c.Status, Value = c.MinStacks, StatusCategory = c.Category,
+                Kind = ConditionKind.HasStatus,
+                Text = c.Status,
+                Value = c.MinStacks,
+                StatusCategory = c.Category,
             },
             _ => new ConditionRow { Original = condition, Kind = ConditionKind.Other },
         };
@@ -170,7 +183,8 @@ internal sealed record ConditionRow
                 row.Compare,
                 row.Value,
                 (original as VariableCondition)?.OtherKey,
-                (original as VariableCondition)?.OtherScope),
+                (original as VariableCondition)?.OtherScope
+            ),
             ConditionKind.OnMap => new MapCondition(row.Map ?? default),
             ConditionKind.PartySize => new PartySizeCondition(number, row.Compare),
             ConditionKind.Chance => new ChanceCondition(number),
@@ -181,7 +195,11 @@ internal sealed record ConditionRow
         var message = string.IsNullOrWhiteSpace(row.Message) ? null : row.Message;
         return row.Not
             ? new NoneCondition([condition]) { FailureMessage = message, Hidden = row.Hidden }
-            : condition with { FailureMessage = message, Hidden = row.Hidden };
+            : condition with
+            {
+                FailureMessage = message,
+                Hidden = row.Hidden,
+            };
     }
 }
 
@@ -271,7 +289,13 @@ internal sealed record EffectRow
             ChangeClassEffect e => row with { Kind = EffectKind.ChangeClass, Class = e.ClassId },
             ResetStatsEffect => row with { Kind = EffectKind.ResetStats },
             WarpEffect e => row with { Kind = EffectKind.Warp, Map = e.Map, X = e.Position.X, Y = e.Position.Y },
-            SetRespawnEffect e => row with { Kind = EffectKind.SetRespawn, Map = e.Map, X = e.Position.X, Y = e.Position.Y },
+            SetRespawnEffect e => row with
+            {
+                Kind = EffectKind.SetRespawn,
+                Map = e.Map,
+                X = e.Position.X,
+                Y = e.Position.Y,
+            },
             SetVariableEffect e => row with
             {
                 Kind = EffectKind.SetVariable,
@@ -281,8 +305,18 @@ internal sealed record EffectRow
                 Amount = e.Value,
                 Max = e.MaxValue,
             },
-            ApplyStatusEffect e => row with { Kind = EffectKind.ApplyStatus, Name = e.Status, Amount = e.DurationTicks },
-            RemoveStatusEffect e => row with { Kind = EffectKind.RemoveStatus, Name = e.Status, StatusCategory = e.Category },
+            ApplyStatusEffect e => row with
+            {
+                Kind = EffectKind.ApplyStatus,
+                Name = e.Status,
+                Amount = e.DurationTicks,
+            },
+            RemoveStatusEffect e => row with
+            {
+                Kind = EffectKind.RemoveStatus,
+                Name = e.Status,
+                StatusCategory = e.Category,
+            },
             LearnSpellEffect e => row with { Kind = EffectKind.LearnSpell, Name = e.Spell },
             LearnRecipeEffect e => row with { Kind = EffectKind.LearnRecipe, Recipe = e.Recipe },
             DashEffect e => row with { Kind = EffectKind.Dash, Amount = e.Tiles },
@@ -315,7 +349,12 @@ internal sealed record EffectRow
             EffectKind.Warp => new WarpEffect(row.Map ?? default, new(row.X, row.Y)),
             EffectKind.SetRespawn => new SetRespawnEffect(row.Map ?? default, new(row.X, row.Y)),
             EffectKind.SetVariable => new SetVariableEffect(
-                row.Name.Trim(), row.Scope, row.Operation, row.Amount, row.Max),
+                row.Name.Trim(),
+                row.Scope,
+                row.Operation,
+                row.Amount,
+                row.Max
+            ),
             EffectKind.ApplyStatus => new ApplyStatusEffect(row.Name.Trim(), amount),
             EffectKind.RemoveStatus => new RemoveStatusEffect(row.Name.Trim(), row.StatusCategory),
             EffectKind.LearnSpell => new LearnSpellEffect(row.Name.Trim()),

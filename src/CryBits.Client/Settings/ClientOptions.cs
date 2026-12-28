@@ -88,17 +88,18 @@ public sealed record ClientOptions
 
     /// <summary>Returns a copy with every numeric value clamped to its valid range.</summary>
     /// <returns>The clamped options.</returns>
-    public ClientOptions Normalized() => this with
-    {
-        MasterVolume = ClampVolume(MasterVolume, DefaultMasterVolume),
-        MusicVolume = ClampVolume(MusicVolume, DefaultMusicVolume),
-        SoundVolume = ClampVolume(SoundVolume, DefaultSoundVolume),
-        AmbientVolume = ClampVolume(AmbientVolume, DefaultAmbientVolume),
-        InterfaceScale = Math.Clamp(InterfaceScale, Display.MinimumInterfaceScale, Display.MaximumInterfaceScale),
-        MinimapZoom = Math.Clamp(MinimapZoom, MinimumMinimapZoom, MaximumMinimapZoom),
-        Bindings = Bindings ?? InputActionMap.Default,
-        Windows = Windows ?? WindowLayout.Empty,
-    };
+    public ClientOptions Normalized() =>
+        this with
+        {
+            MasterVolume = ClampVolume(MasterVolume, DefaultMasterVolume),
+            MusicVolume = ClampVolume(MusicVolume, DefaultMusicVolume),
+            SoundVolume = ClampVolume(SoundVolume, DefaultSoundVolume),
+            AmbientVolume = ClampVolume(AmbientVolume, DefaultAmbientVolume),
+            InterfaceScale = Math.Clamp(InterfaceScale, Display.MinimumInterfaceScale, Display.MaximumInterfaceScale),
+            MinimapZoom = Math.Clamp(MinimapZoom, MinimumMinimapZoom, MaximumMinimapZoom),
+            Bindings = Bindings ?? InputActionMap.Default,
+            Windows = Windows ?? WindowLayout.Empty,
+        };
 
     /// <summary>Clamps a volume and replaces a non-finite value with a fallback.</summary>
     /// <param name="value">The volume to clamp.</param>

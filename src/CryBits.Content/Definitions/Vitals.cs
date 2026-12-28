@@ -11,4 +11,5 @@ public readonly record struct Vitals(
     [property: Form("HP", "The starting hit points.")] int Hp,
     [property: Form("MP", "The starting magic points.")] int Mp,
     [property: Form("Max HP", "The maximum hit points.", Min = 0)] int MaxHp,
-    [property: Form("Max MP", "The maximum magic points.", Min = 0)] int MaxMp);
+    [property: Form("Max MP", "The maximum magic points.", Min = 0)] int MaxMp
+);

@@ -1,8 +1,8 @@
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Trade;
-using CryBits.Gameplay.Server.Trade;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Tests.Systems.Inventory;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Trade;
 
 namespace CryBits.Gameplay.Server.Tests.Domain.Trade;
 
@@ -161,14 +161,17 @@ public sealed class TradeRegistryTests
         Assert.True(registry.TryGetSession(A, out var confirmed));
         Assert.Equal(TradeState.Confirmed, confirmed.State);
 
-        Assert.True(registry.TryCommit(
-            DomainTestKit.Content(),
-            DomainTestKit.At(3),
-            trade,
-            inventoryA,
-            inventoryB,
-            out var plan,
-            out var failure));
+        Assert.True(
+            registry.TryCommit(
+                DomainTestKit.Content(),
+                DomainTestKit.At(3),
+                trade,
+                inventoryA,
+                inventoryB,
+                out var plan,
+                out var failure
+            )
+        );
 
         Assert.Equal(TradeFailure.None, failure);
         Assert.Equal(InventoryTestKit.Sword, plan.InventoryA.GetSlot(0).Item);
@@ -190,7 +193,10 @@ public sealed class TradeRegistryTests
         Assert.Equal(HandleB, plan.Event.B);
 
         Assert.Equal(10, Count(plan.InventoryA, InventoryTestKit.Gold) + Count(plan.InventoryB, InventoryTestKit.Gold));
-        Assert.Equal(1, Count(plan.InventoryA, InventoryTestKit.Sword) + Count(plan.InventoryB, InventoryTestKit.Sword));
+        Assert.Equal(
+            1,
+            Count(plan.InventoryA, InventoryTestKit.Sword) + Count(plan.InventoryB, InventoryTestKit.Sword)
+        );
     }
 
     /// <summary>A journal rejection cancels the trade and leaves both inventories untouched.</summary>
@@ -208,14 +214,17 @@ public sealed class TradeRegistryTests
         registry.TryConfirm(DomainTestKit.At(2), A, B, out _);
         registry.TryConfirm(DomainTestKit.At(2), B, A, out _);
 
-        Assert.False(registry.TryCommit(
-            DomainTestKit.Content(),
-            DomainTestKit.At(3),
-            trade,
-            inventoryA,
-            inventoryB,
-            out var plan,
-            out var failure));
+        Assert.False(
+            registry.TryCommit(
+                DomainTestKit.Content(),
+                DomainTestKit.At(3),
+                trade,
+                inventoryA,
+                inventoryB,
+                out var plan,
+                out var failure
+            )
+        );
 
         Assert.Equal(TradeFailure.JournalRejected, failure);
         Assert.False(plan.Event.A.Equals(HandleA));
@@ -260,14 +269,17 @@ public sealed class TradeRegistryTests
         Assert.True(halfConfirmed.ConfirmedB);
         Assert.False(halfConfirmed.ConfirmedA);
 
-        Assert.False(registry.TryCommit(
-            DomainTestKit.Content(),
-            DomainTestKit.At(5),
-            trade,
-            inventoryA,
-            inventoryB,
-            out _,
-            out var failure));
+        Assert.False(
+            registry.TryCommit(
+                DomainTestKit.Content(),
+                DomainTestKit.At(5),
+                trade,
+                inventoryA,
+                inventoryB,
+                out _,
+                out var failure
+            )
+        );
         Assert.Equal(TradeFailure.NotConfirmed, failure);
     }
 
@@ -287,14 +299,17 @@ public sealed class TradeRegistryTests
 
         var changed = inventoryA.WithSlot(0, new ItemStack(InventoryTestKit.Elixir, 1));
 
-        Assert.False(registry.TryCommit(
-            DomainTestKit.Content(),
-            DomainTestKit.At(3),
-            trade,
-            changed,
-            inventoryB,
-            out _,
-            out var failure));
+        Assert.False(
+            registry.TryCommit(
+                DomainTestKit.Content(),
+                DomainTestKit.At(3),
+                trade,
+                changed,
+                inventoryB,
+                out _,
+                out var failure
+            )
+        );
 
         Assert.Equal(TradeFailure.OfferChanged, failure);
         Assert.Empty(journal.Entries);
@@ -445,14 +460,17 @@ public sealed class TradeRegistryTests
         registry.TryConfirm(DomainTestKit.At(2), A, B, out _);
         registry.TryConfirm(DomainTestKit.At(2), B, A, out _);
 
-        Assert.False(registry.TryCommit(
-            DomainTestKit.Content(),
-            DomainTestKit.At(3),
-            trade,
-            inventoryA,
-            inventoryB,
-            out _,
-            out var failure));
+        Assert.False(
+            registry.TryCommit(
+                DomainTestKit.Content(),
+                DomainTestKit.At(3),
+                trade,
+                inventoryA,
+                inventoryB,
+                out _,
+                out var failure
+            )
+        );
 
         Assert.Equal(TradeFailure.InventoryFull, failure);
         Assert.Empty(journal.Entries);
@@ -466,9 +484,7 @@ public sealed class TradeRegistryTests
     public void Multiple_offers_stack_and_conserve_items()
     {
         var (registry, journal) = DomainTestKit.NewTradeRegistry();
-        var inventoryA = DomainTestKit.Inventory(
-            (InventoryTestKit.Gold, 5),
-            (InventoryTestKit.Elixir, 3));
+        var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 5), (InventoryTestKit.Elixir, 3));
         var inventoryB = DomainTestKit.Inventory((InventoryTestKit.Gold, 20));
         var trade = OpenSession(registry);
 
@@ -477,14 +493,17 @@ public sealed class TradeRegistryTests
         registry.TryConfirm(DomainTestKit.At(2), A, B, out _);
         registry.TryConfirm(DomainTestKit.At(2), B, A, out _);
 
-        Assert.True(registry.TryCommit(
-            DomainTestKit.Content(),
-            DomainTestKit.At(3),
-            trade,
-            inventoryA,
-            inventoryB,
-            out var plan,
-            out var failure));
+        Assert.True(
+            registry.TryCommit(
+                DomainTestKit.Content(),
+                DomainTestKit.At(3),
+                trade,
+                inventoryA,
+                inventoryB,
+                out var plan,
+                out var failure
+            )
+        );
         Assert.Equal(TradeFailure.None, failure);
 
         // The gold stacks onto B's existing stack; the elixir uses B's first free slot.
@@ -511,14 +530,17 @@ public sealed class TradeRegistryTests
         registry.TryConfirm(DomainTestKit.At(1), A, B, out _);
         registry.TryConfirm(DomainTestKit.At(1), B, A, out _);
 
-        Assert.False(registry.TryCommit(
-            DomainTestKit.Content(),
-            DomainTestKit.At(2),
-            trade,
-            inventoryA,
-            inventoryB,
-            out var plan,
-            out var failure));
+        Assert.False(
+            registry.TryCommit(
+                DomainTestKit.Content(),
+                DomainTestKit.At(2),
+                trade,
+                inventoryA,
+                inventoryB,
+                out var plan,
+                out var failure
+            )
+        );
 
         Assert.Equal(TradeFailure.NoOffers, failure);
         Assert.False(plan.Event.A.Equals(HandleA));
@@ -540,14 +562,17 @@ public sealed class TradeRegistryTests
         registry.TryOffer(DomainTestKit.At(1), A, B, inventoryA, 0, 5, out _);
         registry.TryConfirm(DomainTestKit.At(2), A, B, out _);
 
-        Assert.False(registry.TryCommit(
-            DomainTestKit.Content(),
-            DomainTestKit.At(3),
-            trade,
-            inventoryA,
-            inventoryB,
-            out _,
-            out var failure));
+        Assert.False(
+            registry.TryCommit(
+                DomainTestKit.Content(),
+                DomainTestKit.At(3),
+                trade,
+                inventoryA,
+                inventoryB,
+                out _,
+                out var failure
+            )
+        );
 
         Assert.Equal(TradeFailure.NotConfirmed, failure);
         Assert.True(registry.TryGetSession(A, out var session));
@@ -559,10 +584,7 @@ public sealed class TradeRegistryTests
     [Fact]
     public void Finished_sessions_are_recycled_after_retention()
     {
-        var rules = new TradeRules(
-            inviteExpiryTicks: 900,
-            offerTimeoutTicks: 900,
-            finishedRetentionTicks: 1);
+        var rules = new TradeRules(inviteExpiryTicks: 900, offerTimeoutTicks: 900, finishedRetentionTicks: 1);
         var (registry, _) = DomainTestKit.NewTradeRegistry(rules);
 
         for (var index = 0; index < TradeRegistry.SessionCapacity; index++)
@@ -572,13 +594,9 @@ public sealed class TradeRegistryTests
             var actorHandle = new EntityHandle((uint)index, 1);
             var targetHandle = new EntityHandle((uint)index + 1, 1);
 
-            Assert.True(registry.TryInvite(
-                DomainTestKit.At(index),
-                actor,
-                actorHandle,
-                target,
-                targetHandle,
-                out var failure));
+            Assert.True(
+                registry.TryInvite(DomainTestKit.At(index), actor, actorHandle, target, targetHandle, out var failure)
+            );
             Assert.Equal(TradeFailure.None, failure);
             Assert.True(registry.TryCancel(DomainTestKit.At(index), actor, target, out var cancelFailure));
             Assert.Equal(TradeFailure.None, cancelFailure);
@@ -589,13 +607,16 @@ public sealed class TradeRegistryTests
 
         Assert.Equal(0, registry.ActiveSessionCount);
 
-        Assert.True(registry.TryInvite(
-            DomainTestKit.At(1000),
-            DomainTestKit.Key(2001),
-            new EntityHandle(2001, 1),
-            DomainTestKit.Key(2002),
-            new EntityHandle(2002, 1),
-            out var freshFailure));
+        Assert.True(
+            registry.TryInvite(
+                DomainTestKit.At(1000),
+                DomainTestKit.Key(2001),
+                new EntityHandle(2001, 1),
+                DomainTestKit.Key(2002),
+                new EntityHandle(2002, 1),
+                out var freshFailure
+            )
+        );
         Assert.Equal(TradeFailure.None, freshFailure);
         Assert.Equal(1, registry.ActiveSessionCount);
 
@@ -636,26 +657,32 @@ public sealed class TradeRegistryTests
         registryB.TryConfirm(DomainTestKit.At(2), B, A, out _);
         Assert.True(registryB.TryGetSession(A, out var zoneBSession));
 
-        Assert.False(registryA.TryCommit(
-            DomainTestKit.Content(),
-            DomainTestKit.At(3),
-            zoneBSession.Id,
-            inventoryA,
-            inventoryB,
-            out _,
-            out var commitFailure));
+        Assert.False(
+            registryA.TryCommit(
+                DomainTestKit.Content(),
+                DomainTestKit.At(3),
+                zoneBSession.Id,
+                inventoryA,
+                inventoryB,
+                out _,
+                out var commitFailure
+            )
+        );
         Assert.Equal(TradeFailure.NoSession, commitFailure);
         Assert.Empty(journalB.Entries);
 
         // Zone B still owns a live session that can commit on its own.
-        Assert.True(registryB.TryCommit(
-            DomainTestKit.Content(),
-            DomainTestKit.At(3),
-            zoneBSession.Id,
-            inventoryA,
-            inventoryB,
-            out _,
-            out var zoneBCommit));
+        Assert.True(
+            registryB.TryCommit(
+                DomainTestKit.Content(),
+                DomainTestKit.At(3),
+                zoneBSession.Id,
+                inventoryA,
+                inventoryB,
+                out _,
+                out var zoneBCommit
+            )
+        );
         Assert.Equal(TradeFailure.None, zoneBCommit);
     }
 
@@ -723,14 +750,17 @@ public sealed class TradeRegistryTests
         Assert.True(registry.TryGetSession(A, out var complete));
         Assert.Equal(TradeState.Confirmed, complete.State);
 
-        Assert.True(registry.TryCommit(
-            DomainTestKit.Content(),
-            DomainTestKit.At(7),
-            trade,
-            inventoryA,
-            inventoryB,
-            out _,
-            out var failure));
+        Assert.True(
+            registry.TryCommit(
+                DomainTestKit.Content(),
+                DomainTestKit.At(7),
+                trade,
+                inventoryA,
+                inventoryB,
+                out _,
+                out var failure
+            )
+        );
         Assert.Equal(TradeFailure.None, failure);
     }
 
@@ -815,13 +845,9 @@ public sealed class TradeRegistryTests
             var target = DomainTestKit.Key(10_001 + (index * 2));
             var actorHandle = new EntityHandle((uint)(index * 2), 1);
             var targetHandle = new EntityHandle((uint)((index * 2) + 1), 1);
-            Assert.True(registry.TryInvite(
-                DomainTestKit.At(0),
-                actor,
-                actorHandle,
-                target,
-                targetHandle,
-                out var failure));
+            Assert.True(
+                registry.TryInvite(DomainTestKit.At(0), actor, actorHandle, target, targetHandle, out var failure)
+            );
             Assert.Equal(TradeFailure.None, failure);
         }
 
@@ -829,12 +855,12 @@ public sealed class TradeRegistryTests
         Span<TradeChangeFact> buffer = stackalloc TradeChangeFact[TradeRegistry.ChangeCapacity];
         Assert.Equal(TradeRegistry.SessionCapacity, registry.DrainPendingChanges(buffer));
 
-        int transitions = registry.Advance(DomainTestKit.At(TradeRules.Default.InviteExpiryTicks));
+        var transitions = registry.Advance(DomainTestKit.At(TradeRules.Default.InviteExpiryTicks));
 
         Assert.Equal(TradeRegistry.SessionCapacity, transitions);
         Assert.Equal(0, registry.DroppedChangeCount);
         Assert.Equal(TradeRegistry.SessionCapacity, registry.PendingChangeCount);
-        int count = registry.DrainPendingChanges(buffer);
+        var count = registry.DrainPendingChanges(buffer);
         Assert.Equal(TradeRegistry.SessionCapacity, count);
         for (var index = 0; index < count; index++)
         {
@@ -850,19 +876,23 @@ public sealed class TradeRegistryTests
         var inventory = DomainTestKit.Inventory(
             (InventoryTestKit.Gold, 5),
             (InventoryTestKit.Elixir, 3),
-            (InventoryTestKit.Rock, 2));
+            (InventoryTestKit.Rock, 2)
+        );
 
         for (var index = 0; index < TradeRegistry.SessionCapacity; index++)
         {
             var actor = DomainTestKit.Key(20_000 + (index * 2));
             var target = DomainTestKit.Key(20_001 + (index * 2));
-            Assert.True(registry.TryInvite(
-                DomainTestKit.At(0),
-                actor,
-                new EntityHandle((uint)(index * 2), 2),
-                target,
-                new EntityHandle((uint)((index * 2) + 1), 2),
-                out _));
+            Assert.True(
+                registry.TryInvite(
+                    DomainTestKit.At(0),
+                    actor,
+                    new EntityHandle((uint)(index * 2), 2),
+                    target,
+                    new EntityHandle((uint)((index * 2) + 1), 2),
+                    out _
+                )
+            );
         }
 
         Span<TradeChangeFact> buffer = stackalloc TradeChangeFact[TradeRegistry.ChangeCapacity];
@@ -875,34 +905,30 @@ public sealed class TradeRegistryTests
             {
                 var actor = DomainTestKit.Key(20_000 + (index * 2));
                 var target = DomainTestKit.Key(20_001 + (index * 2));
-                Assert.True(registry.TryOffer(
-                    DomainTestKit.At(1),
-                    actor,
-                    target,
-                    inventory,
-                    pass,
-                    1,
-                    out _));
+                Assert.True(registry.TryOffer(DomainTestKit.At(1), actor, target, inventory, pass, 1, out _));
             }
         }
 
         Assert.Equal(0, registry.DroppedChangeCount);
         Assert.Equal(TradeRegistry.ChangeCapacity, registry.PendingChangeCount);
 
-        Assert.True(registry.TryOffer(
-            DomainTestKit.At(2),
-            DomainTestKit.Key(20_000),
-            DomainTestKit.Key(20_001),
-            inventory,
-            2,
-            1,
-            out _));
+        Assert.True(
+            registry.TryOffer(
+                DomainTestKit.At(2),
+                DomainTestKit.Key(20_000),
+                DomainTestKit.Key(20_001),
+                inventory,
+                2,
+                1,
+                out _
+            )
+        );
         Assert.Equal(1, registry.DroppedChangeCount);
         Assert.Equal(TradeRegistry.ChangeCapacity, registry.PendingChangeCount);
     }
 
     /// <summary>Counts one item across every slot of an inventory.</summary>
-    private static int Count(in InventoryState inventory, ContentId<CryBits.Content.Definitions.ItemDefinition> item)
+    private static int Count(in InventoryState inventory, ContentId<Content.Definitions.ItemDefinition> item)
     {
         var total = 0;
         var slots = inventory.Slots;

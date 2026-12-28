@@ -1,10 +1,12 @@
 namespace CryBits.Content.Definitions;
 
 /// <summary>A trade a character gets better at by doing it, such as smithing or herbalism.</summary>
-[FormType(TextKey = "profession",
+[FormType(
+    TextKey = "profession",
     NameHelp = "The name players see.",
     DescriptionHelp = "A short sentence about the profession.",
-    Groups = ["General", "Levels"])]
+    Groups = ["General", "Levels"]
+)]
 [Definition("profession", List = "professions", Title = "Professions")]
 public sealed record ProfessionDefinition : Definition<ProfessionDefinition>
 {
@@ -18,10 +20,22 @@ public sealed record ProfessionDefinition : Definition<ProfessionDefinition>
     public const int MaxStep = 100_000;
 
     /// <summary>The highest level a character reaches.</summary>
-    [Form("Highest level", "The level at which a character stops getting better.", Group = "Levels", Min = 1, Start = 10)]
+    [Form(
+        "Highest level",
+        "The level at which a character stops getting better.",
+        Group = "Levels",
+        Min = 1,
+        Start = 10
+    )]
     public int MaxLevel { get; init; } = 10;
 
     /// <summary>Experience for level 2; each further level costs this much more than the one before.</summary>
-    [Form("Experience step", "What level 2 costs. Level 3 costs twice as much again, and so on.", Group = "Levels", Min = 1, Start = 50)]
+    [Form(
+        "Experience step",
+        "What level 2 costs. Level 3 costs twice as much again, and so on.",
+        Group = "Levels",
+        Min = 1,
+        Start = 50
+    )]
     public int ExperienceStep { get; init; } = 50;
 }

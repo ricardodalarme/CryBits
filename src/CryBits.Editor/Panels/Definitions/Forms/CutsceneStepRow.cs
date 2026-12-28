@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
@@ -118,7 +117,12 @@ internal sealed record CutsceneStepRow
 
     private static CutsceneStepRow From(CutsceneStep step)
     {
-        var row = new CutsceneStepRow { Original = step, At = step.At, Duration = step.Duration };
+        var row = new CutsceneStepRow
+        {
+            Original = step,
+            At = step.At,
+            Duration = step.Duration,
+        };
         if (step is ActorStep acting)
         {
             row = row with { Actor = acting.Actor };
@@ -177,7 +181,7 @@ internal sealed record CutsceneStepRow
     {
         var tile = new TilePosition(row.TileX, row.TileY);
         var actor = row.Actor.Trim();
-        CutsceneStep step = row.Kind switch
+        var step = row.Kind switch
         {
             CutsceneStepKind.Camera => new CameraStep
             {
@@ -206,7 +210,11 @@ internal sealed record CutsceneStepRow
             CutsceneStepKind.Sound => new SoundStep { Sound = row.Sound ?? default },
             CutsceneStepKind.Appear => new AppearStep
             {
-                Actor = actor, Npc = row.Npc ?? default, Tile = tile, Facing = row.Facing, Replaces = row.Replaces,
+                Actor = actor,
+                Npc = row.Npc ?? default,
+                Tile = tile,
+                Facing = row.Facing,
+                Replaces = row.Replaces,
             },
             CutsceneStepKind.Walk => new ActorWalkStep { Actor = actor, Tile = tile },
             CutsceneStepKind.Turn => new TurnStep { Actor = actor, Facing = row.Facing },

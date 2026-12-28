@@ -1,5 +1,5 @@
-using CryBits.Gameplay.Shared.Registration;
 using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Versioning;
@@ -18,15 +18,12 @@ public sealed class ModuleContractHashTests
 
     private static GameModel EngineModel() => new GameBuilder().Add<RpgShared>().Build();
 
-    private static GameModel ModuleModel() => new GameBuilder()
-        .Add<RpgShared>()
-        .Add<TestModule>()
-        .Build();
+    private static GameModel ModuleModel() => new GameBuilder().Add<RpgShared>().Add<TestModule>().Build();
 
     [Fact]
     public void A_game_with_no_modules_keeps_the_engine_contract_hash()
     {
-        GameModel model = EngineModel();
+        var model = EngineModel();
 
         Assert.Equal(NetworkContract.HashFor(RpgShared.Model), NetworkContract.HashFor(model));
         Assert.Equal(NetworkContract.SummaryFor(RpgShared.Model), NetworkContract.SummaryFor(model));
@@ -35,28 +32,31 @@ public sealed class ModuleContractHashTests
     [Fact]
     public void A_module_changes_the_hash_and_is_named_in_the_summary()
     {
-        GameModel model = ModuleModel();
+        var model = ModuleModel();
 
         Assert.NotEqual(NetworkContract.HashFor(RpgShared.Model), NetworkContract.HashFor(model));
-        Assert.Contains(
-            NetworkContract.SummaryFor(model),
-            line => line.StartsWith("component test.extra ", StringComparison.Ordinal));
+        Assert.Contains(NetworkContract.SummaryFor(model), line =>
+            line.StartsWith("component test.extra ", StringComparison.Ordinal)
+        );
     }
 
     [Fact]
     public void A_peer_without_the_module_is_refused_by_the_handshake()
     {
-        GameModel serverModel = ModuleModel();
-        var server = new ServerHandshake(HandshakeTestData.ServerOptions() with
-        {
-            ContractHash = NetworkContract.HashFor(serverModel),
-            Contract = NetworkContract.SummaryFor(serverModel),
-        });
+        var serverModel = ModuleModel();
+        var server = new ServerHandshake(
+            HandshakeTestData.ServerOptions() with
+            {
+                ContractHash = NetworkContract.HashFor(serverModel),
+                Contract = NetworkContract.SummaryFor(serverModel),
+            }
+        );
 
-        HandshakeStep step = server.AcceptClientHello(
+        var step = server.AcceptClientHello(
             HandshakeTestData.Hello(schemaHash: NetworkContract.HashFor(RpgShared.Model)),
             0,
-            100);
+            100
+        );
 
         Assert.True(step.IsRejected);
         Assert.Equal(ProtocolErrorCode.SchemaMismatch, step.Error!.Value.Code);
@@ -66,17 +66,20 @@ public sealed class ModuleContractHashTests
     [Fact]
     public void Peers_with_the_same_module_handshake()
     {
-        GameModel model = ModuleModel();
-        var server = new ServerHandshake(HandshakeTestData.ServerOptions() with
-        {
-            ContractHash = NetworkContract.HashFor(model),
-            Contract = NetworkContract.SummaryFor(model),
-        });
+        var model = ModuleModel();
+        var server = new ServerHandshake(
+            HandshakeTestData.ServerOptions() with
+            {
+                ContractHash = NetworkContract.HashFor(model),
+                Contract = NetworkContract.SummaryFor(model),
+            }
+        );
 
-        HandshakeStep step = server.AcceptClientHello(
+        var step = server.AcceptClientHello(
             HandshakeTestData.Hello(schemaHash: NetworkContract.HashFor(model)),
             0,
-            100);
+            100
+        );
 
         Assert.Equal(HandshakeAction.SendServerHello, step.Action);
         Assert.Equal(ServerHandshakeState.AwaitingAuthResult, server.State);

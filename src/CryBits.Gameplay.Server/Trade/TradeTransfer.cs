@@ -1,8 +1,8 @@
-using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Inventory;
+using CryBits.Gameplay.Shared.Inventory;
 
 namespace CryBits.Gameplay.Server.Trade;
 
@@ -51,7 +51,8 @@ internal static class TradeTransfer
         int slot,
         ContentId<ItemDefinition> item,
         int amount,
-        out InventoryState updated)
+        out InventoryState updated
+    )
     {
         updated = inventory;
 
@@ -66,9 +67,8 @@ internal static class TradeTransfer
             return false;
         }
 
-        updated = stack.Amount == amount
-            ? inventory.ClearSlot(slot)
-            : inventory.WithAmount(slot, stack.Amount - amount);
+        updated =
+            stack.Amount == amount ? inventory.ClearSlot(slot) : inventory.WithAmount(slot, stack.Amount - amount);
         return true;
     }
 
@@ -94,7 +94,8 @@ internal static class TradeTransfer
         int amount,
         TReservations reservations,
         EntityKey owner,
-        out InventoryState updated)
+        out InventoryState updated
+    )
         where TReservations : struct, IInventoryReservationQuery
     {
         updated = inventory;

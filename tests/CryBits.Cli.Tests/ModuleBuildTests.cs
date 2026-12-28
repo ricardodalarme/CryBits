@@ -1,10 +1,9 @@
-using CryBits.Gameplay.Shared.Registration;
 using CryBits.Cli.Services;
-using CryBits.Content;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Reading;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Registration;
 using Mining.Server;
 using Mining.Shared;
 
@@ -28,14 +27,16 @@ public sealed class ModuleBuildTests
                 ContentBuildService.DefaultAssetRoot(sample),
                 game,
                 ContentRevision.New(),
-                modules);
+                modules
+            );
 
             Assert.True(outcome.Success, string.Join('\n', outcome.Diagnostics.Select(d => d.Message)));
             var effects = ModuleFolder.LoadEffects(game, new RpgShared());
             var read = ContentBundleSnapshotReader.Read(
                 File.ReadAllBytes(outcome.BundlePath!),
                 ContentSchemaIdentity.Compute(ContentSchemaVersion.Current),
-                effects: effects);
+                effects: effects
+            );
             Assert.True(read.Success, read.Error?.Message);
             Assert.True(read.Snapshot!.Definitions.Items.TryGet(MiningContent.KnockbackHammer, out var hammer));
             Assert.Equal(new KnockbackEffect(2), Assert.Single(hammer.Effects));
@@ -48,8 +49,7 @@ public sealed class ModuleBuildTests
 
             // A game whose module was left out refuses the content instead of dropping the ores.
             var engine = new GameBuilder().Add<RpgShared>().Build();
-            var error = Assert.Throws<ModuleException>(
-                () => engine.LoadDefinitions(game, read.Snapshot.Definitions));
+            var error = Assert.Throws<ModuleException>(() => engine.LoadDefinitions(game, read.Snapshot.Definitions));
             Assert.Contains("definitions/mygame.ore/copper.json", error.Message, StringComparison.Ordinal);
         }
         finally
@@ -73,20 +73,23 @@ public sealed class ModuleBuildTests
             StageMiningModule(sample, modules);
             File.WriteAllText(
                 Path.Combine(modules, "definitions", "mygame.ore", "copper.json"),
-                $$"""{ "id": "0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b", "name": "ore.copper.name", "experience": 25, {{field}} }""");
+                $$"""{ "id": "0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b", "name": "ore.copper.name", "experience": 25, {{field}} }"""
+            );
 
             var outcome = new ContentBuildService().Build(
                 sample,
                 ContentBuildService.DefaultAssetRoot(sample),
                 game,
                 ContentRevision.New(),
-                modules);
+                modules
+            );
 
             Assert.Equal(1, outcome.ExitCode);
             Assert.False(File.Exists(Path.Combine(game, ContentBuildService.GameBundleFileName)));
             Assert.Contains(outcome.Diagnostics, diagnostic =>
                 diagnostic.Message.Contains("definitions/mygame.ore/copper.json", StringComparison.Ordinal)
-                && diagnostic.Message.Contains(named, StringComparison.Ordinal));
+                && diagnostic.Message.Contains(named, StringComparison.Ordinal)
+            );
         }
         finally
         {
@@ -105,8 +108,10 @@ public sealed class ModuleBuildTests
             foreach (var file in Directory.EnumerateFiles(sample, "*", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(sample, file);
-                if (Path.GetFileName(file).StartsWith(".crybits-probe-", StringComparison.Ordinal)
-                    || relative.StartsWith("modules", StringComparison.Ordinal))
+                if (
+                    Path.GetFileName(file).StartsWith(".crybits-probe-", StringComparison.Ordinal)
+                    || relative.StartsWith("modules", StringComparison.Ordinal)
+                )
                 {
                     continue;
                 }
@@ -129,11 +134,13 @@ public sealed class ModuleBuildTests
             var outcome = new ContentBuildService().Validate(
                 project,
                 ContentBuildService.DefaultAssetRoot(project),
-                ContentRevision.Empty);
+                ContentRevision.Empty
+            );
 
             Assert.False(outcome.Success);
             Assert.Contains(outcome.Diagnostics, diagnostic =>
-                diagnostic.Message.Contains("definitions/mygame.ores", StringComparison.Ordinal));
+                diagnostic.Message.Contains("definitions/mygame.ores", StringComparison.Ordinal)
+            );
         }
         finally
         {

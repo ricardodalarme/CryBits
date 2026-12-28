@@ -1,8 +1,7 @@
-using CryBits.Simulation.State;
 using CryBits.Core.Collections;
-using CryBits.Gameplay.Shared.Party;
-using CryBits.Gameplay.Server.Party;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Shared.Party;
 
 namespace CryBits.Gameplay.Server.Tests.Domain.Party;
 
@@ -39,9 +38,11 @@ public sealed class PartyRegistryTests
         Assert.True(party.Contains(member));
 
         Assert.Contains(registry.PendingChanges.ToArray(), change =>
-            change.Member.Equals(member) && change.Leader.Equals(leader) && change.Kind == PartyChangeKind.Invited);
+            change.Member.Equals(member) && change.Leader.Equals(leader) && change.Kind == PartyChangeKind.Invited
+        );
         Assert.Contains(registry.PendingChanges.ToArray(), change =>
-            change.Member.Equals(member) && change.Kind == PartyChangeKind.Joined);
+            change.Member.Equals(member) && change.Kind == PartyChangeKind.Joined
+        );
     }
 
     /// <summary>Declining removes the invitation and records the inviter as the leader.</summary>
@@ -58,9 +59,9 @@ public sealed class PartyRegistryTests
         Assert.Equal(0, registry.PendingInviteCount);
         Assert.Equal(0, registry.ActivePartyCount);
 
-        var change = Assert.Single(
-            registry.PendingChanges.ToArray(),
-            candidate => candidate.Kind == PartyChangeKind.Declined);
+        var change = Assert.Single(registry.PendingChanges.ToArray(), candidate =>
+            candidate.Kind == PartyChangeKind.Declined
+        );
         Assert.Equal(target, change.Member);
         Assert.Equal(leader, change.Leader);
 
@@ -145,7 +146,8 @@ public sealed class PartyRegistryTests
         Assert.False(party.Contains(first));
 
         Assert.Contains(registry.PendingChanges.ToArray(), change =>
-            change.Member.Equals(second) && change.Kind == PartyChangeKind.LeaderChanged);
+            change.Member.Equals(second) && change.Kind == PartyChangeKind.LeaderChanged
+        );
     }
 
     /// <summary>A party that would be left with one member is dissolved instead.</summary>
@@ -164,7 +166,8 @@ public sealed class PartyRegistryTests
         Assert.False(registry.TryGetParty(member, out _));
 
         Assert.Contains(registry.PendingChanges.ToArray(), change =>
-            change.Member.Equals(member) && change.Kind == PartyChangeKind.Disbanded);
+            change.Member.Equals(member) && change.Kind == PartyChangeKind.Disbanded
+        );
     }
 
     /// <summary>A kick removes one member and keeps the party for the rest.</summary>
@@ -185,7 +188,8 @@ public sealed class PartyRegistryTests
         Assert.Equal(2, party.MemberCount);
         Assert.False(party.Contains(second));
         Assert.Contains(registry.PendingChanges.ToArray(), change =>
-            change.Member.Equals(second) && change.Kind == PartyChangeKind.Kicked);
+            change.Member.Equals(second) && change.Kind == PartyChangeKind.Kicked
+        );
     }
 
     /// <summary>A non-leader cannot kick, and a leader cannot kick outside the roster.</summary>
@@ -220,7 +224,8 @@ public sealed class PartyRegistryTests
         Assert.Equal(PartyFailure.None, failure);
         Assert.Equal(0, registry.ActivePartyCount);
 
-        var disbanded = registry.PendingChanges.ToArray()
+        var disbanded = registry
+            .PendingChanges.ToArray()
             .Where(change => change.Kind == PartyChangeKind.Disbanded)
             .Select(change => change.Member)
             .ToArray();
@@ -255,7 +260,9 @@ public sealed class PartyRegistryTests
     [Fact]
     public void Invite_expiry_is_tick_based_and_deterministic()
     {
-        var registry = DomainTestKit.NewPartyRegistry(new PartyRules(4, inviteExpiryTicks: 10, leaderOfflineGraceTicks: 60));
+        var registry = DomainTestKit.NewPartyRegistry(
+            new PartyRules(4, inviteExpiryTicks: 10, leaderOfflineGraceTicks: 60)
+        );
         var leader = DomainTestKit.Key(1);
         var member = DomainTestKit.Key(2);
 
@@ -269,7 +276,9 @@ public sealed class PartyRegistryTests
     [Fact]
     public void Expired_invite_is_rejected()
     {
-        var registry = DomainTestKit.NewPartyRegistry(new PartyRules(4, inviteExpiryTicks: 10, leaderOfflineGraceTicks: 60));
+        var registry = DomainTestKit.NewPartyRegistry(
+            new PartyRules(4, inviteExpiryTicks: 10, leaderOfflineGraceTicks: 60)
+        );
         var leader = DomainTestKit.Key(1);
         var member = DomainTestKit.Key(2);
 
@@ -287,7 +296,9 @@ public sealed class PartyRegistryTests
     [Fact]
     public void Advance_expires_invites()
     {
-        var registry = DomainTestKit.NewPartyRegistry(new PartyRules(4, inviteExpiryTicks: 10, leaderOfflineGraceTicks: 60));
+        var registry = DomainTestKit.NewPartyRegistry(
+            new PartyRules(4, inviteExpiryTicks: 10, leaderOfflineGraceTicks: 60)
+        );
         var leader = DomainTestKit.Key(1);
         var member = DomainTestKit.Key(2);
 
@@ -302,7 +313,9 @@ public sealed class PartyRegistryTests
     [Fact]
     public void Leader_offline_past_grace_dissolves_the_party()
     {
-        var registry = DomainTestKit.NewPartyRegistry(new PartyRules(4, inviteExpiryTicks: 30, leaderOfflineGraceTicks: 5));
+        var registry = DomainTestKit.NewPartyRegistry(
+            new PartyRules(4, inviteExpiryTicks: 30, leaderOfflineGraceTicks: 5)
+        );
         var leader = DomainTestKit.Key(1);
         var second = DomainTestKit.Key(2);
         var third = DomainTestKit.Key(3);
@@ -319,14 +332,17 @@ public sealed class PartyRegistryTests
         Assert.False(registry.TryGetParty(leader, out _));
 
         Assert.Contains(registry.PendingChanges.ToArray(), change =>
-            change.Member.Equals(second) && change.Kind == PartyChangeKind.Disbanded);
+            change.Member.Equals(second) && change.Kind == PartyChangeKind.Disbanded
+        );
     }
 
     /// <summary>A member offline does not dissolve the party, and reconnecting resets the timer.</summary>
     [Fact]
     public void Only_the_leader_offline_timer_dissolves_a_party()
     {
-        var registry = DomainTestKit.NewPartyRegistry(new PartyRules(4, inviteExpiryTicks: 30, leaderOfflineGraceTicks: 5));
+        var registry = DomainTestKit.NewPartyRegistry(
+            new PartyRules(4, inviteExpiryTicks: 30, leaderOfflineGraceTicks: 5)
+        );
         var leader = DomainTestKit.Key(1);
         var second = DomainTestKit.Key(2);
         var third = DomainTestKit.Key(3);
@@ -396,13 +412,7 @@ public sealed class PartyRegistryTests
     [Fact]
     public void Experience_split_honours_the_share_percentage()
     {
-        var members = new[]
-        {
-            DomainTestKit.Key(1),
-            DomainTestKit.Key(1),
-            EntityKey.Empty,
-            DomainTestKit.Key(2),
-        };
+        var members = new[] { DomainTestKit.Key(1), DomainTestKit.Key(1), EntityKey.Empty, DomainTestKit.Key(2) };
         Span<long> shares = stackalloc long[4];
 
         Assert.Equal(2, PartyExperienceSplit.Split(1000, 0, members, shares));
@@ -477,8 +487,7 @@ public sealed class PartyRegistryTests
     [Fact]
     public void Mass_disband_keeps_every_fact_in_one_tick()
     {
-        var registry = DomainTestKit.NewPartyRegistry(
-            new PartyRules(PartyRegistry.MaxMembers, 30, 60));
+        var registry = DomainTestKit.NewPartyRegistry(new PartyRules(PartyRegistry.MaxMembers, 30, 60));
 
         for (var partyIndex = 0; partyIndex < PartyRegistry.PartyCapacity; partyIndex++)
         {
@@ -489,10 +498,7 @@ public sealed class PartyRegistryTests
                 members[memberIndex] = DomainTestKit.Key(baseKey + memberIndex + 1);
             }
 
-            Assert.True(registry.Restore(
-                new PartyId((ulong)(partyIndex + 1)),
-                DomainTestKit.Key(baseKey),
-                members));
+            Assert.True(registry.Restore(new PartyId((ulong)(partyIndex + 1)), DomainTestKit.Key(baseKey), members));
         }
 
         Assert.Equal(PartyRegistry.PartyCapacity, registry.ActivePartyCount);
@@ -539,7 +545,7 @@ public sealed class PartyRegistryTests
         }
 
         Assert.Equal(PartyRegistry.ChangeCapacity, registry.PendingChangeCount);
-        Assert.Equal((3 + changes) - PartyRegistry.ChangeCapacity, registry.DroppedChangeCount);
+        Assert.Equal(3 + changes - PartyRegistry.ChangeCapacity, registry.DroppedChangeCount);
 
         Span<PartyChangeFact> drained = stackalloc PartyChangeFact[PartyRegistry.ChangeCapacity];
         Assert.Equal(PartyRegistry.ChangeCapacity, registry.DrainPendingChanges(drained));
@@ -558,8 +564,12 @@ public sealed class PartyRegistryTests
         registry.TryAccept(DomainTestKit.At(1), leader, member, out _);
 
         var facts = registry.PendingChanges.ToArray();
-        var leaderIndex = Array.FindIndex(facts, fact => fact.Member.Equals(leader) && fact.Kind == PartyChangeKind.Joined);
-        var memberIndex = Array.FindIndex(facts, fact => fact.Member.Equals(member) && fact.Kind == PartyChangeKind.Joined);
+        var leaderIndex = Array.FindIndex(facts, fact =>
+            fact.Member.Equals(leader) && fact.Kind == PartyChangeKind.Joined
+        );
+        var memberIndex = Array.FindIndex(facts, fact =>
+            fact.Member.Equals(member) && fact.Kind == PartyChangeKind.Joined
+        );
 
         Assert.True(leaderIndex >= 0);
         Assert.True(memberIndex > leaderIndex);
@@ -638,7 +648,8 @@ public sealed class PartyRegistryTests
     public void Declining_an_expired_invite_reports_expiry()
     {
         var registry = DomainTestKit.NewPartyRegistry(
-            new PartyRules(4, inviteExpiryTicks: 10, leaderOfflineGraceTicks: 60));
+            new PartyRules(4, inviteExpiryTicks: 10, leaderOfflineGraceTicks: 60)
+        );
         var leader = DomainTestKit.Key(1);
         var member = DomainTestKit.Key(2);
 
@@ -658,7 +669,7 @@ public sealed class PartyRegistryTests
         var member = DomainTestKit.Key(2);
 
         JoinAll(registry, leader, member);
-        int before = registry.Revision;
+        var before = registry.Revision;
         Assert.True(before > 0);
 
         registry.Clear();
@@ -666,7 +677,7 @@ public sealed class PartyRegistryTests
         Assert.Equal(0, registry.ActivePartyCount);
         Assert.Equal(0, registry.PendingChangeCount);
 
-        int cleared = registry.Revision;
+        var cleared = registry.Revision;
         registry.Clear();
         Assert.True(registry.Revision > cleared);
     }
@@ -749,7 +760,7 @@ public sealed class PartyRegistryTests
         before.Remember(member, FixedString64.From("Bruna"));
         var after = new PartyRegistry(PartyRules.Default);
 
-        Assert.True(((ISavedState)after).TryRead(((ISavedState)before).Write()));
+        Assert.True(after.TryRead(before.Write()));
 
         Assert.Equal("Bruna", after.NameOf(member).ToString());
         Assert.True(after.NameOf(leader).IsEmpty);

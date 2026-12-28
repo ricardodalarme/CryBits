@@ -15,7 +15,8 @@ namespace CryBits.Simulation.Game;
 public readonly record struct ZoneFault(Exception Exception, bool Committed)
 {
     /// <summary>Gets the name of the system or step that failed.</summary>
-    public object System => Exception.Data[SystemGraph.FaultedSystemKey] ?? (Committed ? "PersistenceCommit" : "unknown");
+    public object System =>
+        Exception.Data[SystemGraph.FaultedSystemKey] ?? (Committed ? "PersistenceCommit" : "unknown");
 }
 
 /// <summary>Runs one zone for one tick: the one place a zone tick commits or is cancelled.</summary>
@@ -40,7 +41,8 @@ public static class ZoneTick
         ContentSnapshot content,
         IZoneEffects? effects,
         out ZoneFault fault,
-        IReadOnlyList<ITickUndo>? shared = null)
+        IReadOnlyList<ITickUndo>? shared = null
+    )
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(content);
@@ -67,7 +69,8 @@ public static class ZoneTick
                 zone.Random,
                 boundary.Commands,
                 boundary.Events,
-                boundary.Structural);
+                boundary.Structural
+            );
 
             plan.Graph.Execute(in system);
             boundary.Commands.Clear();

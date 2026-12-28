@@ -60,7 +60,8 @@ public sealed class HarnessSourceHygieneTests
             {
                 Assert.False(
                     text.Contains(token, StringComparison.Ordinal),
-                    $"{Path.GetFileName(file)} uses the forbidden deterministic-harness token '{token}'.");
+                    $"{Path.GetFileName(file)} uses the forbidden deterministic-harness token '{token}'."
+                );
             }
         }
     }
@@ -81,7 +82,8 @@ public sealed class HarnessSourceHygieneTests
             {
                 Assert.False(
                     text.Contains(token, StringComparison.Ordinal),
-                    $"{Path.GetFileName(file)} uses the order-unstable token '{token}' on the canonical output path.");
+                    $"{Path.GetFileName(file)} uses the order-unstable token '{token}' on the canonical output path."
+                );
             }
         }
     }
@@ -94,6 +96,9 @@ public sealed class HarnessSourceHygieneTests
         var directory = Path.Combine(HarnessRepository.Root(), relativeDirectory);
         Assert.True(Directory.Exists(directory), $"The source directory was not found at {directory}.");
 
-        return [.. Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
+        return
+        [
+            .. Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories).Order(StringComparer.Ordinal),
+        ];
     }
 }

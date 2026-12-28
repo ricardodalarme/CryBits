@@ -11,5 +11,10 @@ public interface IWorldVariableRepository
     Task<WorldVariableStateRecord?> GetAsync(string scopeKey, CancellationToken cancellationToken = default);
 
     /// <summary>Inserts or updates the persisted world variable JSON for <paramref name="scopeKey"/>.</summary>
-    Task SaveAsync(string scopeKey, string stateJson, DateTimeOffset updatedAt, CancellationToken cancellationToken = default);
+    Task SaveAsync(
+        string scopeKey,
+        string stateJson,
+        DateTimeOffset updatedAt,
+        CancellationToken cancellationToken = default
+    );
 }

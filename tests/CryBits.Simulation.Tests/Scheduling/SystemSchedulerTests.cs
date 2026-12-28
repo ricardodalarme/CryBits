@@ -21,63 +21,43 @@ public sealed class SystemSchedulerTests
 
     /// <summary>The ingress-phase recorder.</summary>
     [System(Phase = SystemPhase.Ingress)]
-    private sealed class ZuluIngress(List<string> log) : RecordingSystem(log)
-    {
-    }
+    private sealed class ZuluIngress(List<string> log) : RecordingSystem(log) { }
 
     /// <summary>The pre-simulation-phase recorder.</summary>
     [System(Phase = SystemPhase.PreSimulation)]
-    private sealed class YankeePre(List<string> log) : RecordingSystem(log)
-    {
-    }
+    private sealed class YankeePre(List<string> log) : RecordingSystem(log) { }
 
     /// <summary>The simulation-phase recorder.</summary>
     [System(Phase = SystemPhase.Simulation)]
-    private sealed class XraySim(List<string> log) : RecordingSystem(log)
-    {
-    }
+    private sealed class XraySim(List<string> log) : RecordingSystem(log) { }
 
     /// <summary>The post-simulation-phase recorder.</summary>
     [System(Phase = SystemPhase.PostSimulation)]
-    private sealed class WhiskeyPost(List<string> log) : RecordingSystem(log)
-    {
-    }
+    private sealed class WhiskeyPost(List<string> log) : RecordingSystem(log) { }
 
     /// <summary>The global-domain-phase recorder.</summary>
     [System(Phase = SystemPhase.GlobalDomain)]
-    private sealed class VictorGlobal(List<string> log) : RecordingSystem(log)
-    {
-    }
+    private sealed class VictorGlobal(List<string> log) : RecordingSystem(log) { }
 
     /// <summary>The replication-phase recorder.</summary>
     [System(Phase = SystemPhase.Replication)]
-    private sealed class UniformReplication(List<string> log) : RecordingSystem(log)
-    {
-    }
+    private sealed class UniformReplication(List<string> log) : RecordingSystem(log) { }
 
     /// <summary>The persistence-phase recorder.</summary>
     [System(Phase = SystemPhase.Persistence)]
-    private sealed class TangoPersistence(List<string> log) : RecordingSystem(log)
-    {
-    }
+    private sealed class TangoPersistence(List<string> log) : RecordingSystem(log) { }
 
     /// <summary>A simulation system named so that name order would run it after the replication stub.</summary>
     [System(Phase = SystemPhase.Simulation)]
-    private sealed class ZuluSimulation(List<string> log) : RecordingSystem(log)
-    {
-    }
+    private sealed class ZuluSimulation(List<string> log) : RecordingSystem(log) { }
 
     /// <summary>A simulation system declared to run after another system of the same phase.</summary>
     [System(Phase = SystemPhase.Simulation, After = [typeof(ZuluSimulation)])]
-    private sealed class MikeSecond(List<string> log) : RecordingSystem(log)
-    {
-    }
+    private sealed class MikeSecond(List<string> log) : RecordingSystem(log) { }
 
     /// <summary>A replication system named so that name order would run it before the simulation system.</summary>
     [System(Phase = SystemPhase.Replication)]
-    private sealed class AlphaReplication(List<string> log) : RecordingSystem(log)
-    {
-    }
+    private sealed class AlphaReplication(List<string> log) : RecordingSystem(log) { }
 
     /// <summary>A system that records which tick it was called with.</summary>
     [System(Phase = SystemPhase.Simulation)]
@@ -85,7 +65,10 @@ public sealed class SystemSchedulerTests
     {
         private readonly List<long> _ticks;
 
-        internal TickRecorder(List<long> ticks) => _ticks = ticks;
+        internal TickRecorder(List<long> ticks)
+        {
+            _ticks = ticks;
+        }
 
         /// <inheritdoc />
         public void Execute(in SystemContext context) => _ticks.Add(context.Tick.Tick.Value);
@@ -137,8 +120,7 @@ public sealed class SystemSchedulerTests
         SystemGraph.Build(_world.Components, descriptors);
 
     /// <summary>Runs one tick of a graph against the world it was built for.</summary>
-    private void Run(SystemGraph graph, long tick) =>
-        graph.Execute(SchedulingTestKit.NewContext(_world, tick));
+    private void Run(SystemGraph graph, long tick) => graph.Execute(SchedulingTestKit.NewContext(_world, tick));
 
     /// <summary>Records the boundary callbacks of one execute.</summary>
     private sealed class RecordingBoundary : ISystemPhaseBoundary
@@ -150,8 +132,7 @@ public sealed class SystemSchedulerTests
         public void OnPhaseEntering(SystemPhase phase) => Events.Add($"enter:{phase}");
 
         /// <inheritdoc />
-        public void OnPhaseCompleted(SystemPhase phase, in SystemContext context) =>
-            Events.Add($"complete:{phase}");
+        public void OnPhaseCompleted(SystemPhase phase, in SystemContext context) => Events.Add($"complete:{phase}");
     }
 
     /// <summary>All seven phases run, once each, in the fixed phase order.</summary>
@@ -166,7 +147,8 @@ public sealed class SystemSchedulerTests
             SystemDescriptor.FromInstance(new WhiskeyPost(log)),
             SystemDescriptor.FromInstance(new XraySim(log)),
             SystemDescriptor.FromInstance(new YankeePre(log)),
-            SystemDescriptor.FromInstance(new ZuluIngress(log)));
+            SystemDescriptor.FromInstance(new ZuluIngress(log))
+        );
 
         Run(graph, 0);
 
@@ -180,7 +162,8 @@ public sealed class SystemSchedulerTests
                 nameof(UniformReplication),
                 nameof(TangoPersistence),
             ],
-            log);
+            log
+        );
     }
 
     /// <summary>
@@ -193,7 +176,8 @@ public sealed class SystemSchedulerTests
         var log = new List<string>();
         var graph = Build(
             SystemDescriptor.FromInstance(new AlphaReplication(log)),
-            SystemDescriptor.FromInstance(new ZuluSimulation(log)));
+            SystemDescriptor.FromInstance(new ZuluSimulation(log))
+        );
 
         Run(graph, 0);
 
@@ -207,12 +191,14 @@ public sealed class SystemSchedulerTests
         var log = new List<string>();
         var graph = Build(
             new SystemDescriptor(new MikeSecond(log), after: [typeof(ZuluSimulation)]),
-            SystemDescriptor.FromInstance(new ZuluSimulation(log)));
+            SystemDescriptor.FromInstance(new ZuluSimulation(log))
+        );
 
         Run(graph, 0);
 
         Assert.Equal([nameof(ZuluSimulation), nameof(MikeSecond)], log);
     }
+
     /// <summary>The every-tick cadence runs on every tick, including tick zero.</summary>
     [Fact]
     public void EveryTick_runs_on_every_tick()
@@ -266,7 +252,8 @@ public sealed class SystemSchedulerTests
         var graph = Build(
             SystemDescriptor.FromInstance(new ZuluIngress(log)),
             SystemDescriptor.FromInstance(new XraySim(log)),
-            SystemDescriptor.FromInstance(new TangoPersistence(log)));
+            SystemDescriptor.FromInstance(new TangoPersistence(log))
+        );
 
         var context = SchedulingTestKit.NewContext(_world, 0);
         graph.ExecutePhase(SystemPhase.Simulation, context);
@@ -318,7 +305,8 @@ public sealed class SystemSchedulerTests
                 SystemDescriptor.FromInstance(new XraySim(log)),
                 SystemDescriptor.FromInstance(new TangoPersistence(log)),
             ],
-            boundary);
+            boundary
+        );
 
         Run(graph, 0);
 
@@ -357,7 +345,8 @@ public sealed class SystemSchedulerTests
                 SystemDescriptor.FromInstance(new XraySim(log)),
                 SystemDescriptor.FromInstance(new TangoPersistence(log)),
             ],
-            boundary);
+            boundary
+        );
 
         graph.ExecutePhase(SystemPhase.Simulation, SchedulingTestKit.NewContext(_world, 0));
 
@@ -372,11 +361,11 @@ public sealed class SystemSchedulerTests
         var graph = Build();
         var otherWorld = SchedulingTestKit.NewWorld();
 
-        Assert.Throws<InvalidOperationException>(
-            () => graph.Execute(SchedulingTestKit.NewContext(otherWorld, 0)));
+        Assert.Throws<InvalidOperationException>(() => graph.Execute(SchedulingTestKit.NewContext(otherWorld, 0)));
 
-        Assert.Throws<InvalidOperationException>(
-            () => graph.ExecutePhase(SystemPhase.Simulation, SchedulingTestKit.NewContext(otherWorld, 0)));
+        Assert.Throws<InvalidOperationException>(() =>
+            graph.ExecutePhase(SystemPhase.Simulation, SchedulingTestKit.NewContext(otherWorld, 0))
+        );
     }
 
     /// <summary>Running an empty graph is a no-op and never touches the world.</summary>

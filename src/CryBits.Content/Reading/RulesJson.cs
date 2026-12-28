@@ -1,7 +1,7 @@
-using CryBits.Content.Rules;
-using CryBits.Content.Serialization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CryBits.Content.Rules;
+using CryBits.Content.Serialization;
 
 namespace CryBits.Content.Reading;
 

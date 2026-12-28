@@ -1,7 +1,6 @@
-using CryBits.Content.Assets;
+using System.Collections.Immutable;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Assets;
 
@@ -26,10 +25,7 @@ public readonly record struct TextureRect(int X, int Y, int Width, int Height)
     /// <param name="other">The rectangle to test against.</param>
     /// <returns><see langword="true"/> when the rectangles overlap.</returns>
     public bool Intersects(TextureRect other) =>
-        X < other.X + other.Width
-        && other.X < X + Width
-        && Y < other.Y + other.Height
-        && other.Y < Y + Height;
+        X < other.X + other.Width && other.X < X + Width && Y < other.Y + other.Height && other.Y < Y + Height;
 }
 
 /// <summary>One packed atlas page.</summary>
@@ -45,7 +41,8 @@ public sealed record AtlasPage(
     int Height,
     AtlasPageFormat Format,
     ContentHash Hash,
-    ImmutableArray<byte> Pixels);
+    ImmutableArray<byte> Pixels
+);
 
 /// <summary>Normalized audio metadata.</summary>
 /// <param name="SampleRate">The sample rate in hertz.</param>
@@ -62,7 +59,8 @@ public readonly record struct AudioMetadata(
     int FrameCount,
     long DurationMs,
     long LoopStart,
-    long LoopEnd);
+    long LoopEnd
+);
 
 /// <summary>One glyph inside a font atlas.</summary>
 /// <param name="Codepoint">The Unicode codepoint the glyph draws.</param>
@@ -85,7 +83,8 @@ public readonly record struct FontGlyph(
     int Height,
     int Advance,
     int BearingX,
-    int BearingY);
+    int BearingY
+);
 
 /// <summary>One kerning pair adjustment in whole pixels.</summary>
 /// <param name="LeftCodepoint">The left codepoint.</param>
@@ -108,16 +107,14 @@ public sealed record FontSize(
     int Descent,
     int LineHeight,
     ImmutableArray<FontGlyph> Glyphs,
-    ImmutableArray<FontKerning> Kerning);
+    ImmutableArray<FontKerning> Kerning
+);
 
 /// <summary>A font asset and every rasterized size it declares.</summary>
 /// <param name="Font">The font asset identity.</param>
 /// <param name="Family">The font family name reported by the font file.</param>
 /// <param name="Sizes">The rasterized sizes in ascending order.</param>
-public sealed record CompiledFont(
-    AssetId Font,
-    string Family,
-    ImmutableArray<FontSize> Sizes);
+public sealed record CompiledFont(AssetId Font, string Family, ImmutableArray<FontSize> Sizes);
 
 /// <summary>One compiled asset: its descriptor plus any atlas, audio, or font detail.</summary>
 /// <param name="Id">The asset identity.</param>
@@ -133,7 +130,8 @@ public sealed record CompiledAsset(
     AssetDescriptor Descriptor,
     TextureRect? Rect,
     AudioMetadata? Audio,
-    ImmutableArray<byte> Blob);
+    ImmutableArray<byte> Blob
+);
 
 /// <summary>The compiled assets section of a bundle.</summary>
 /// <remarks>
@@ -144,7 +142,8 @@ public sealed record CompiledAsset(
 public sealed record AssetSection(
     ImmutableArray<CompiledAsset> Assets,
     ImmutableArray<AtlasPage> Pages,
-    ImmutableArray<CompiledFont> Fonts)
+    ImmutableArray<CompiledFont> Fonts
+)
 {
     /// <summary>A section with no assets, pages, or fonts.</summary>
     public static AssetSection Empty { get; } = new([], [], []);
@@ -164,7 +163,8 @@ public sealed record AssetSection(
         }
 
         throw new KeyNotFoundException(
-            FormattableString.Invariant($"No compiled asset with id '{id.Value:D}' exists."));
+            FormattableString.Invariant($"No compiled asset with id '{id.Value:D}' exists.")
+        );
     }
 
     /// <summary>Attempts to get an asset by identity.</summary>
@@ -200,7 +200,6 @@ public sealed record AssetSection(
             }
         }
 
-        throw new KeyNotFoundException(
-            FormattableString.Invariant($"No compiled font with id '{id.Value:D}' exists."));
+        throw new KeyNotFoundException(FormattableString.Invariant($"No compiled font with id '{id.Value:D}' exists."));
     }
 }

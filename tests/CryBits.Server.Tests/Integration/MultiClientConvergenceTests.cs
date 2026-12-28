@@ -1,3 +1,4 @@
+using System.Buffers;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
@@ -10,14 +11,11 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Setup;
 using CryBits.Server.Tests.Replication;
-using CryBits.Server.Ticking;
 using CryBits.Testing;
 using Microsoft.Extensions.Logging.Abstractions;
-using System.Buffers;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -44,37 +42,39 @@ public sealed class MultiClientConvergenceTests
         ProductionServerZoneLayout layout = new([TestData.Zone], sink);
         using var harness = new RuntimeHarness(
             layout: layout,
-            budget: new CryBits.Networking.Snapshots.SnapshotBandwidthPolicy(24 * 1024, 8 * 1024));
+            budget: new SnapshotBandwidthPolicy(24 * 1024, 8 * 1024)
+        );
 
         // The first tick creates the production zone; a client can only enter after that.
         harness.Tick();
 
-        EntityHandle first = harness.SpawnPlayer(10, 10, FirstKey);
-        EntityHandle second = harness.SpawnPlayer(11, 10, SecondKey);
+        var first = harness.SpawnPlayer(10, 10, FirstKey);
+        var second = harness.SpawnPlayer(11, 10, SecondKey);
 
         // The production combat system needs the attacker's combat state; the victim only needs vitals.
         _ = harness.LiveZone.World.Add(
             first,
-            new AttackState(EntityHandle.None, 0, harness.Content.Rules.Combat.AttackCycleTicks));
+            new AttackState(EntityHandle.None, 0, harness.Content.Rules.Combat.AttackCycleTicks)
+        );
 
-        JoinedSession firstSession = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
-        JoinedSession secondSession = await harness.JoinAsync(record: SecondRecord(), key: SecondKey);
+        var firstSession = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
+        var secondSession = await harness.JoinAsync(record: SecondRecord(), key: SecondKey);
 
-        int firstBefore = harness.LiveZone.World.Read<VitalPools>(second).Hp;
+        var firstBefore = harness.LiveZone.World.Read<VitalPools>(second).Hp;
 
         // Tick one registers both observers and sends the first snapshot of each.
-        TickResult registration = harness.Tick();
+        var registration = harness.Tick();
 
         Assert.Equal(1, registration.ZonesTicked);
         Assert.Equal(2, harness.Host.ObserverCount);
         Assert.Single(firstSession.Snapshots);
         Assert.Single(secondSession.Snapshots);
 
-        SnapshotReadResult keyframe = Decode(firstSession);
+        var keyframe = Decode(firstSession);
         Assert.True((keyframe.Header.Flags & SnapshotFlags.Keyframe) != 0);
         Assert.Equal(0u, keyframe.Header.BaselineSequence);
 
-        uint acknowledged = keyframe.Header.SnapshotSequence;
+        var acknowledged = keyframe.Header.SnapshotSequence;
 
         // The client acknowledges the snapshot the server sent, through the session-message path the transport
         // uses; the actor applies it before the next tick's handoff copies it into the interest state.
@@ -82,7 +82,7 @@ public sealed class MultiClientConvergenceTests
 
         // One attack command: accepted by ingress, applied by the production combat system.
         uint sequence = 1;
-        WireEntityId victimAlias = AliasOf(harness, firstSession, second);
+        var victimAlias = AliasOf(harness, firstSession, second);
 
         Assert.True(
             harness.QueueCommand(
@@ -90,10 +90,13 @@ public sealed class MultiClientConvergenceTests
                 RuntimeHarness.FrameCommand(
                     MessageIds.ModuleCommand,
                     OldAttack(OwnAlias(harness, firstSession, first).Value, sequence, victimAlias.Value),
-                    sequence),
-                sequence));
+                    sequence
+                ),
+                sequence
+            )
+        );
 
-        TickResult attack = harness.Tick();
+        var attack = harness.Tick();
 
         Assert.Equal(1, attack.CommandsAccepted);
         Assert.Equal(0, attack.ZonesFaulted);
@@ -102,15 +105,16 @@ public sealed class MultiClientConvergenceTests
         Assert.True(harness.LiveZone.World.Read<VitalPools>(second).Hp < firstBefore);
 
         // The delta the attacker receives is built on the acknowledged baseline and carries the new vitals.
-        SnapshotReadResult delta = Decode(firstSession);
+        var delta = Decode(firstSession);
         Assert.Equal(acknowledged, delta.Header.BaselineSequence);
         Assert.Equal(acknowledged + 1, delta.Header.SnapshotSequence);
         Assert.True((delta.Header.Flags & SnapshotFlags.Keyframe) == 0);
 
-        EntityUpdateSnapshot update = Assert.Single(
-            delta.Updates,
-            candidate => candidate.Id == victimAlias);
-        Assert.Contains(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), ReplicationTestKit.EntryIds(update.Components.Span));
+        var update = Assert.Single(delta.Updates, candidate => candidate.Id == victimAlias);
+        Assert.Contains(
+            Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>(),
+            ReplicationTestKit.EntryIds(update.Components.Span)
+        );
 
         // Both observers can resolve the subjects, so both get the wind-up start and the damage fact once.
         Assert.Single(SwungEvents(firstSession));
@@ -124,12 +128,12 @@ public sealed class MultiClientConvergenceTests
         harness.Tick();
 
         // The persistence phase extracted a durable record for the player, keyed by its durable identity.
-        CharacterSave durable = sink.Snapshots.Last(candidate => candidate.Key.Equals(FirstKey));
+        var durable = sink.Snapshots.Last(candidate => candidate.Key.Equals(FirstKey));
         Assert.Equal(TestData.Zone, durable.Zone);
         Assert.True(durable.Tick.Value > 0);
         Assert.NotEmpty(durable.Profile.Name.ToString());
 
-        SnapshotReadResult converged = Decode(firstSession);
+        var converged = Decode(firstSession);
         Assert.True(converged.Header.BaselineSequence >= delta.Header.SnapshotSequence);
     }
 
@@ -140,18 +144,19 @@ public sealed class MultiClientConvergenceTests
         ProductionServerZoneLayout layout = new([TestData.Zone], new AcceptingSnapshotSink());
         using var harness = new RuntimeHarness(layout: layout);
         harness.Tick();
-        EntityHandle first = harness.SpawnPlayer(10, 10, FirstKey);
-        EntityHandle second = harness.SpawnPlayer(11, 10, SecondKey);
+        var first = harness.SpawnPlayer(10, 10, FirstKey);
+        var second = harness.SpawnPlayer(11, 10, SecondKey);
         _ = harness.LiveZone.World.Add(
             first,
-            new AttackState(EntityHandle.None, 0, harness.Content.Rules.Combat.AttackCycleTicks));
+            new AttackState(EntityHandle.None, 0, harness.Content.Rules.Combat.AttackCycleTicks)
+        );
         using (var vitals = harness.LiveZone.World.Write<VitalPools>(second))
         {
             vitals.Value = vitals.Value with { Hp = 1 };
         }
 
-        JoinedSession attacker = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
-        JoinedSession victim = await harness.JoinAsync(record: SecondRecord(), key: SecondKey);
+        var attacker = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
+        var victim = await harness.JoinAsync(record: SecondRecord(), key: SecondKey);
         harness.Tick();
 
         Assert.True(
@@ -160,19 +165,20 @@ public sealed class MultiClientConvergenceTests
                 RuntimeHarness.FrameCommand(
                     MessageIds.ModuleCommand,
                     OldAttack(OwnAlias(harness, attacker, first).Value, 1, AliasOf(harness, attacker, second).Value),
-                    1),
-                1));
+                    1
+                ),
+                1
+            )
+        );
         for (var tick = 0; tick < 4; tick++)
         {
             harness.Tick();
         }
 
         // The envelope carries every death.
-        foreach (JoinedSession session in new[] { attacker, victim })
+        foreach (var session in new[] { attacker, victim })
         {
-            Assert.Single(
-                session.ControlFrames,
-                ModuleFrames.Is<EntityDiedEvent>);
+            Assert.Single(session.ControlFrames, ModuleFrames.Is<EntityDiedEvent>);
         }
     }
 
@@ -183,15 +189,15 @@ public sealed class MultiClientConvergenceTests
         ProductionServerZoneLayout layout = new([TestData.Zone], new AcceptingSnapshotSink());
         using var harness = new RuntimeHarness(layout: layout);
         harness.Tick();
-        EntityHandle first = harness.SpawnPlayer(10, 10, FirstKey);
+        var first = harness.SpawnPlayer(10, 10, FirstKey);
         _ = harness.SpawnPlayer(11, 10, SecondKey);
         using (var progression = harness.LiveZone.World.Write<ProgressionState>(first))
         {
             progression.Value = progression.Value with { StatPoints = 0 };
         }
 
-        JoinedSession asker = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
-        JoinedSession other = await harness.JoinAsync(record: SecondRecord(), key: SecondKey);
+        var asker = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
+        var other = await harness.JoinAsync(record: SecondRecord(), key: SecondKey);
         harness.Tick();
 
         Assert.True(
@@ -200,9 +206,15 @@ public sealed class MultiClientConvergenceTests
                 RuntimeHarness.FrameCommand(
                     MessageIds.ModuleCommand,
                     ModuleFrames.Command(
-                        OwnAlias(harness, asker, first).Value, 1, new AllocateStat(AttributeKind.Strength, "")),
-                    1),
-                1));
+                        OwnAlias(harness, asker, first).Value,
+                        1,
+                        new AllocateStat(AttributeKind.Strength, "")
+                    ),
+                    1
+                ),
+                1
+            )
+        );
         harness.Tick();
 
         static bool IsRejection(byte[] frame) => ModuleFrames.Is<CommandRejectedEvent>(frame);
@@ -221,29 +233,38 @@ public sealed class MultiClientConvergenceTests
         using var harness = new RuntimeHarness(layout: layout);
         harness.Tick();
         _ = harness.SpawnPlayer(10, 10, FirstKey);
-        JoinedSession session = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
+        var session = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
 
         harness.Tick();
-        uint first = Decode(session).Header.SnapshotSequence;
+        var first = Decode(session).Header.SnapshotSequence;
         harness.Tick();
         harness.Tick();
         Assert.True((Decode(session).Header.Flags & SnapshotFlags.Keyframe) != 0);
 
         var payload = new ArrayBufferWriter<byte>();
-        Assert.True(MessageRegistry.TryWrite(
-            MessageIds.SnapshotAck, new SnapshotAck(TestData.Zone.Value, first), payload));
+        Assert.True(
+            MessageRegistry.TryWrite(MessageIds.SnapshotAck, new SnapshotAck(TestData.Zone.Value, first), payload)
+        );
         var frame = new ArrayBufferWriter<byte>();
         FrameCodec.Write(
             frame,
             FrameCodec.CreateHeader(
-                MessageIds.SnapshotAck, FrameFlags.None, MessageChannel.Control, 1, payload.WrittenSpan),
-            payload.WrittenSpan);
+                MessageIds.SnapshotAck,
+                FrameFlags.None,
+                MessageChannel.Control,
+                1,
+                payload.WrittenSpan
+            ),
+            payload.WrittenSpan
+        );
         new SessionReceiveRouter(NullLogger.Instance).OnReceived(
-            session.Actor, TransportReceiveResult.Ok(ChannelKind.Control, frame.WrittenMemory));
+            session.Actor,
+            TransportReceiveResult.Ok(ChannelKind.Control, frame.WrittenMemory)
+        );
         await session.Actor.ProcessAllAsync(TestContext.Current.CancellationToken);
         harness.Tick();
 
-        SnapshotReadResult delta = Decode(session);
+        var delta = Decode(session);
         Assert.Equal(SnapshotFlags.None, delta.Header.Flags & SnapshotFlags.Keyframe);
         Assert.Equal(first, delta.Header.BaselineSequence);
     }
@@ -259,19 +280,18 @@ public sealed class MultiClientConvergenceTests
         _ = harness.SpawnPlayer(10, 10, FirstKey);
         _ = harness.SpawnPlayer(11, 10, SecondKey);
 
-        JoinedSession firstSession = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
-        JoinedSession secondSession = await harness.JoinAsync(record: SecondRecord(), key: SecondKey);
+        var firstSession = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
+        var secondSession = await harness.JoinAsync(record: SecondRecord(), key: SecondKey);
 
         harness.Tick();
 
         Assert.Equal(2, harness.Host.ObserverCount);
         Assert.Equal(2, harness.Interest.ObserverCount);
         Assert.Equal(2, harness.Persistence.Roster.BoundCharacterCount);
-        Assert.True(
-            harness.Host.Replicator.TryGetBuilder(TestData.Zone, out SnapshotBuilder builder));
+        Assert.True(harness.Host.Replicator.TryGetBuilder(TestData.Zone, out var builder));
         Assert.True(builder.TryGetLedger(firstSession.Id, out _));
 
-        int snapshotsBefore = firstSession.Snapshots.Count;
+        var snapshotsBefore = firstSession.Snapshots.Count;
 
         // The session closes and leaves the manager: the next tick retires every tick-side fact of it.
         await firstSession.Actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken);
@@ -291,11 +311,11 @@ public sealed class MultiClientConvergenceTests
     }
 
     /// <summary>The durable record of the first client.</summary>
-    private static CryBits.Persistence.Models.CharacterRecord FirstRecord() =>
+    private static Persistence.Models.CharacterRecord FirstRecord() =>
         TestData.Character("Alice", characterId: Guid.Parse("c3000000-0000-4000-8000-000000000001"));
 
     /// <summary>The durable record of the second client.</summary>
-    private static CryBits.Persistence.Models.CharacterRecord SecondRecord() =>
+    private static Persistence.Models.CharacterRecord SecondRecord() =>
         TestData.Character("Bob", characterId: Guid.Parse("c3000000-0000-4000-8000-000000000002"));
 
     /// <summary>Sends one acknowledgement through the session's message queue and drains it.</summary>
@@ -310,8 +330,7 @@ public sealed class MultiClientConvergenceTests
     {
         Assert.NotEmpty(session.Snapshots);
 
-        SnapshotReadResult decoded = SnapshotCodec.Read(
-            new ReadOnlySequence<byte>(session.Snapshots[^1]));
+        var decoded = SnapshotCodec.Read(new ReadOnlySequence<byte>(session.Snapshots[^1]));
         Assert.True(decoded.Success);
 
         return decoded;
@@ -320,8 +339,8 @@ public sealed class MultiClientConvergenceTests
     /// <summary>Returns the observer alias of an entity.</summary>
     private static WireEntityId AliasOf(RuntimeHarness harness, JoinedSession session, EntityHandle handle)
     {
-        Assert.True(harness.Interest.TryGetObserver(session.Id, out ObserverInterest observer));
-        Assert.True(observer.Aliases.TryGetAlias(handle, out WireEntityId alias));
+        Assert.True(harness.Interest.TryGetObserver(session.Id, out var observer));
+        Assert.True(observer.Aliases.TryGetAlias(handle, out var alias));
 
         return alias;
     }

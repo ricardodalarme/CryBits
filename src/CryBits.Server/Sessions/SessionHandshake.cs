@@ -1,5 +1,7 @@
-using CryBits.Content.Definitions;
+using System.Buffers;
+using System.Globalization;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -17,8 +19,6 @@ using CryBits.Server.Setup;
 using CryBits.Server.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using System.Buffers;
-using System.Globalization;
 
 namespace CryBits.Server.Sessions;
 
@@ -35,9 +35,7 @@ namespace CryBits.Server.Sessions;
 public interface ISessionHandshake
 {
     /// <summary>Frees the selected character for another session. Called once the session is closed.</summary>
-    void ReleaseClaim()
-    {
-    }
+    void ReleaseClaim() { }
 
     /// <summary>Returns whether the handshake completed and the session may accept gameplay traffic.</summary>
     bool IsActive { get; }
@@ -50,7 +48,8 @@ public interface ISessionHandshake
     ValueTask<SessionHandshakeOutcome> ReceiveAsync(
         ChannelKind channel,
         ReadOnlyMemory<byte> payload,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Records that the content manifest was handed to the transport.</summary>
     /// <param name="now">The current server clock value.</param>
@@ -83,9 +82,7 @@ public interface ISessionHandshake
 /// </remarks>
 public abstract record SessionHandshakeOutcome
 {
-    private SessionHandshakeOutcome()
-    {
-    }
+    private SessionHandshakeOutcome() { }
 
     /// <summary>Nothing to do; a valid step was accepted silently.</summary>
     public sealed record None : SessionHandshakeOutcome;
@@ -95,11 +92,8 @@ public abstract record SessionHandshakeOutcome
     /// <param name="Payload">The generated payload to encode.</param>
     /// <param name="CloseAfterSend">Whether the session must close immediately after the message is written.</param>
     /// <param name="CloseReason">Why the session closes when <paramref name="CloseAfterSend"/> is set.</param>
-    public sealed record Send(
-        ushort MessageId,
-        object Payload,
-        bool CloseAfterSend,
-        SessionCloseReason CloseReason) : SessionHandshakeOutcome;
+    public sealed record Send(ushort MessageId, object Payload, bool CloseAfterSend, SessionCloseReason CloseReason)
+        : SessionHandshakeOutcome;
 
     /// <summary>
     /// The session was authenticated by a verified connect token. Send <c>ServerHello</c>, then publish
@@ -112,23 +106,21 @@ public abstract record SessionHandshakeOutcome
         long CredentialVersion,
         byte AccessLevel,
         bool CloseAfterSend,
-        SessionCloseReason CloseReason) : SessionHandshakeOutcome;
+        SessionCloseReason CloseReason
+    ) : SessionHandshakeOutcome;
 
     /// <summary>A character was loaded and validated; the manifest is ready to send.</summary>
     /// <param name="Spawn">The validated spawn request.</param>
     /// <param name="Manifest">The content manifest to send.</param>
-    public sealed record CharacterSelected(
-        CharacterSpawnRequest Spawn,
-        ContentManifest Manifest) : SessionHandshakeOutcome;
+    public sealed record CharacterSelected(CharacterSpawnRequest Spawn, ContentManifest Manifest)
+        : SessionHandshakeOutcome;
 
     /// <summary>The zone readiness was accepted and the tick may spawn the character.</summary>
     /// <param name="Spawn">The selected character.</param>
     /// <param name="Zone">The zone the client reported ready.</param>
     /// <param name="Content">The content snapshot pinned for the whole handshake.</param>
-    public sealed record Completed(
-        CharacterSpawnRequest Spawn,
-        ZoneId Zone,
-        ContentSnapshot Content) : SessionHandshakeOutcome;
+    public sealed record Completed(CharacterSpawnRequest Spawn, ZoneId Zone, ContentSnapshot Content)
+        : SessionHandshakeOutcome;
 
     /// <summary>A local rejection that must be sent as a framed <c>ProtocolError</c> before closing.</summary>
     /// <param name="Rejection">The rejection payload.</param>
@@ -224,11 +216,15 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         GameModel? game = null,
         IBanService? bans = null,
         SecureSessionClaims? secureClaims = null,
-        IPersistenceStoreFactory? stores = null)
+        IPersistenceStoreFactory? stores = null
+    )
     {
         if (sessionId.IsEmpty)
         {
-            throw new ArgumentException("A session handshake requires a non-empty session identity.", nameof(sessionId));
+            throw new ArgumentException(
+                "A session handshake requires a non-empty session identity.",
+                nameof(sessionId)
+            );
         }
 
         _sessionId = sessionId;
@@ -262,7 +258,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     public async ValueTask<SessionHandshakeOutcome> ReceiveAsync(
         ChannelKind channel,
         ReadOnlyMemory<byte> payload,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (channel != ChannelKind.Control)
         {
@@ -272,11 +269,13 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         var encoded = FrameCodec.Read(new ReadOnlySequence<byte>(payload));
         if (!encoded.Success)
         {
-            ProtocolErrorCode code = encoded.Error?.Code == FrameErrorCode.UnknownMessage
-                ? ProtocolErrorCode.UnknownMessage
-                : ProtocolErrorCode.BadFrame;
+            var code =
+                encoded.Error?.Code == FrameErrorCode.UnknownMessage
+                    ? ProtocolErrorCode.UnknownMessage
+                    : ProtocolErrorCode.BadFrame;
             return new SessionHandshakeOutcome.Reject(
-                new ProtocolRejection(code, encoded.Error?.Detail ?? "The handshake frame could not be decoded."));
+                new ProtocolRejection(code, encoded.Error?.Detail ?? "The handshake frame could not be decoded.")
+            );
         }
 
         if (encoded.Header.Channel != MessageChannel.Control)
@@ -284,42 +283,50 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             return Reject(ProtocolErrorCode.BadFrame, "Handshake messages must be framed on the control channel.");
         }
 
-        ReadOnlySpan<byte> body = encoded.Payload.IsSingleSegment
-            ? encoded.Payload.FirstSpan
-            : encoded.Payload.ToArray();
+        var body = encoded.Payload.IsSingleSegment ? encoded.Payload.FirstSpan : encoded.Payload.ToArray();
 
-        if (!MessageRegistry.TryRead(
-                encoded.Header.MessageId,
-                body,
-                out object? decoded,
-                out ProtocolDecodeError decodeError))
+        if (!MessageRegistry.TryRead(encoded.Header.MessageId, body, out var decoded, out var decodeError))
         {
-            ProtocolErrorCode code = decodeError.Code == ProtocolDecodeErrorCode.UnknownMessageId
-                ? ProtocolErrorCode.UnknownMessage
-                : ProtocolErrorCode.BadFrame;
+            var code =
+                decodeError.Code == ProtocolDecodeErrorCode.UnknownMessageId
+                    ? ProtocolErrorCode.UnknownMessage
+                    : ProtocolErrorCode.BadFrame;
             return new SessionHandshakeOutcome.Reject(
-                new ProtocolRejection(code, decodeError.Detail ?? "The handshake payload could not be decoded."));
+                new ProtocolRejection(code, decodeError.Detail ?? "The handshake payload could not be decoded.")
+            );
         }
 
         return encoded.Header.MessageId switch
         {
-            MessageIds.ClientHello when decoded is ClientHello hello =>
-                await AcceptClientHelloAsync(hello, cancellationToken).ConfigureAwait(false),
-            MessageIds.CreateCharacter when decoded is CreateCharacter create =>
-                await AcceptCreateCharacterAsync(create, cancellationToken).ConfigureAwait(false),
-            MessageIds.DeleteCharacter when decoded is DeleteCharacter delete =>
-                await AcceptDeleteCharacterAsync(delete, cancellationToken).ConfigureAwait(false),
-            MessageIds.SelectCharacter when decoded is SelectCharacter selection =>
-                await AcceptSelectCharacterAsync(selection, cancellationToken).ConfigureAwait(false),
-            MessageIds.StaffLoginConfirm when decoded is StaffLoginConfirm confirm =>
-                AcceptStaffLoginConfirm(confirm),
-            MessageIds.ZoneReady when decoded is ZoneReady ready =>
-                AcceptZoneReady(in ready),
-            MessageIds.ProtocolError when decoded is ProtocolError protocolError =>
-                AcceptProtocolError(in protocolError),
+            MessageIds.ClientHello when decoded is ClientHello hello => await AcceptClientHelloAsync(
+                    hello,
+                    cancellationToken
+                )
+                .ConfigureAwait(false),
+            MessageIds.CreateCharacter when decoded is CreateCharacter create => await AcceptCreateCharacterAsync(
+                    create,
+                    cancellationToken
+                )
+                .ConfigureAwait(false),
+            MessageIds.DeleteCharacter when decoded is DeleteCharacter delete => await AcceptDeleteCharacterAsync(
+                    delete,
+                    cancellationToken
+                )
+                .ConfigureAwait(false),
+            MessageIds.SelectCharacter when decoded is SelectCharacter selection => await AcceptSelectCharacterAsync(
+                    selection,
+                    cancellationToken
+                )
+                .ConfigureAwait(false),
+            MessageIds.StaffLoginConfirm when decoded is StaffLoginConfirm confirm => AcceptStaffLoginConfirm(confirm),
+            MessageIds.ZoneReady when decoded is ZoneReady ready => AcceptZoneReady(in ready),
+            MessageIds.ProtocolError when decoded is ProtocolError protocolError => AcceptProtocolError(
+                in protocolError
+            ),
             _ => Reject(
                 ProtocolErrorCode.InvalidState,
-                "The message is not a client handshake message the server accepts."),
+                "The message is not a client handshake message the server accepts."
+            ),
         };
     }
 
@@ -327,10 +334,13 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     public async ValueTask<bool> IsBannedAsync(
         Guid accountId,
         Guid characterId,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default
+    ) =>
         _bans is not null
-        && (await _bans.IsAccountBannedAsync(accountId, cancellationToken).ConfigureAwait(false)
-            || await _bans.IsCharacterBannedAsync(characterId, cancellationToken).ConfigureAwait(false));
+        && (
+            await _bans.IsAccountBannedAsync(accountId, cancellationToken).ConfigureAwait(false)
+            || await _bans.IsCharacterBannedAsync(characterId, cancellationToken).ConfigureAwait(false)
+        );
 
     /// <inheritdoc />
     public void ReleaseClaim() => Interlocked.Exchange(ref _claim, null)?.Dispose();
@@ -338,14 +348,11 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     /// <inheritdoc />
     public SessionHandshakeOutcome AcknowledgeContent(long now)
     {
-        HandshakeStep step = _handshake.AcknowledgeContent(
-            now,
-            NextDeadline(now, ServerHandshakeState.AwaitingZoneReady));
+        var step = _handshake.AcknowledgeContent(now, NextDeadline(now, ServerHandshakeState.AwaitingZoneReady));
         return step.Action switch
         {
             HandshakeAction.Reject => new SessionHandshakeOutcome.Reject(step.Error!.Value),
-            HandshakeAction.Terminated => new SessionHandshakeOutcome.Terminate(
-                SessionCloseReason.PeerProtocolError),
+            HandshakeAction.Terminated => new SessionHandshakeOutcome.Terminate(SessionCloseReason.PeerProtocolError),
             _ => new SessionHandshakeOutcome.None(),
         };
     }
@@ -353,32 +360,33 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     /// <inheritdoc />
     public SessionHandshakeOutcome CheckDeadline(long now)
     {
-        HandshakeStep step = _handshake.CheckDeadline(now);
+        var step = _handshake.CheckDeadline(now);
         return step.Action switch
         {
             HandshakeAction.Reject => new SessionHandshakeOutcome.Reject(step.Error!.Value),
-            HandshakeAction.Terminated => new SessionHandshakeOutcome.Terminate(
-                SessionCloseReason.PeerProtocolError),
+            HandshakeAction.Terminated => new SessionHandshakeOutcome.Terminate(SessionCloseReason.PeerProtocolError),
             _ => new SessionHandshakeOutcome.None(),
         };
     }
 
     private async ValueTask<SessionHandshakeOutcome> AcceptClientHelloAsync(
         ClientHello hello,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (_secureClaims is not { } claims)
         {
             return Reject(
                 ProtocolErrorCode.InvalidState,
-                "A game connection needs a connect token. Sign in at the TLS login endpoint.");
+                "A game connection needs a connect token. Sign in at the TLS login endpoint."
+            );
         }
 
-        long now = _clock.NowMilliseconds;
+        var now = _clock.NowMilliseconds;
 
         if (_handshake.State == ServerHandshakeState.AwaitingClientHello)
         {
-            ContentSnapshot? latest = _content.Snapshot;
+            var latest = _content.Snapshot;
             if (!ReferenceEquals(latest, _handshakeContent))
             {
                 _handshakeContent = latest;
@@ -386,10 +394,11 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             }
         }
 
-        HandshakeStep step = _handshake.AcceptClientHello(
+        var step = _handshake.AcceptClientHello(
             in hello,
             now,
-            NextDeadline(now, ServerHandshakeState.AwaitingAuthResult));
+            NextDeadline(now, ServerHandshakeState.AwaitingAuthResult)
+        );
         if (step.Action == HandshakeAction.Reject)
         {
             return new SessionHandshakeOutcome.Reject(step.Error!.Value);
@@ -412,31 +421,38 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     private async ValueTask<SessionHandshakeOutcome> AuthenticateTokenClaimsAsync(
         ServerHello serverHello,
         SecureSessionClaims claims,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        long now = _clock.NowMilliseconds;
+        var now = _clock.NowMilliseconds;
         byte accessLevel = 0;
 
         if (_stores is not null)
         {
             await using var scope = await _stores.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
             var found = await scope.Accounts.GetAsync(claims.AccountId, cancellationToken).ConfigureAwait(false);
-            if (found.IsFailure
+            if (
+                found.IsFailure
                 || found.Value.Version != claims.CredentialVersion
-                || !CryBits.Server.Accounts.AccountStatusPolicy.IsActive(found.Value.Status))
+                || !AccountStatusPolicy.IsActive(found.Value.Status)
+            )
             {
                 return await RefuseTokenAuthenticationAsync(serverHello, cancellationToken).ConfigureAwait(false);
             }
 
-            accessLevel = found.Value.Access <= 0
-                ? (byte)0
-                : (byte)Math.Min(found.Value.Access, byte.MaxValue);
+            accessLevel = found.Value.Access <= 0 ? (byte)0 : (byte)Math.Min(found.Value.Access, byte.MaxValue);
         }
 
-        if (_bans is not null
-            && (await _bans.IsAccountBannedAsync(claims.AccountId, cancellationToken).ConfigureAwait(false)
-                || (_remoteAddress is not null
-                    && await _bans.IsAddressBannedAsync(_remoteAddress, cancellationToken).ConfigureAwait(false))))
+        if (
+            _bans is not null
+            && (
+                await _bans.IsAccountBannedAsync(claims.AccountId, cancellationToken).ConfigureAwait(false)
+                || (
+                    _remoteAddress is not null
+                    && await _bans.IsAddressBannedAsync(_remoteAddress, cancellationToken).ConfigureAwait(false)
+                )
+            )
+        )
         {
             return await RefuseTokenAuthenticationAsync(serverHello, cancellationToken).ConfigureAwait(false);
         }
@@ -449,10 +465,11 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 
         var summaries = BuildCharacterSummaries(listed.Value, _handshakeContent ?? _content.Snapshot);
         var result = new AuthResult(claims.AccountId, [.. summaries], 0);
-        HandshakeStep submitted = _handshake.SubmitAuthResult(
+        var submitted = _handshake.SubmitAuthResult(
             in result,
             now,
-            NextDeadline(now, ServerHandshakeState.AwaitingSelectCharacter));
+            NextDeadline(now, ServerHandshakeState.AwaitingSelectCharacter)
+        );
         if (submitted.Action == HandshakeAction.Reject)
         {
             return new SessionHandshakeOutcome.Reject(submitted.Error!.Value);
@@ -472,44 +489,52 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             claims.CredentialVersion,
             accessLevel,
             CloseAfterSend: false,
-            SessionCloseReason.None);
+            SessionCloseReason.None
+        );
     }
 
-    private async ValueTask<SessionHandshakeOutcome> RefuseTokenAuthenticationAsync(
+    private ValueTask<SessionHandshakeOutcome> RefuseTokenAuthenticationAsync(
         ServerHello serverHello,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         _ = cancellationToken;
         var refused = new AuthResult(Guid.Empty, [.. EmptyCharacterSlots()], (ushort)AccountError.InvalidCredentials);
-        long now = _clock.NowMilliseconds;
-        HandshakeStep submitted = _handshake.SubmitAuthResult(
+        var now = _clock.NowMilliseconds;
+        var submitted = _handshake.SubmitAuthResult(
             in refused,
             now,
-            NextDeadline(now, ServerHandshakeState.AwaitingSelectCharacter));
+            NextDeadline(now, ServerHandshakeState.AwaitingSelectCharacter)
+        );
         if (submitted.Action == HandshakeAction.Reject)
         {
-            return new SessionHandshakeOutcome.Reject(submitted.Error!.Value);
+            return new ValueTask<SessionHandshakeOutcome>(new SessionHandshakeOutcome.Reject(submitted.Error!.Value));
         }
 
-        return new SessionHandshakeOutcome.ServerHelloThenAuthResult(
-            serverHello,
-            refused,
-            Guid.Empty,
-            -1,
-            0,
-            CloseAfterSend: true,
-            SessionCloseReason.AuthenticationRejected);
+        return new ValueTask<SessionHandshakeOutcome>(
+            new SessionHandshakeOutcome.ServerHelloThenAuthResult(
+                serverHello,
+                refused,
+                Guid.Empty,
+                -1,
+                0,
+                CloseAfterSend: true,
+                SessionCloseReason.AuthenticationRejected
+            )
+        );
     }
 
     private async ValueTask<SessionHandshakeOutcome> AcceptSelectCharacterAsync(
         SelectCharacter selection,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        long now = _clock.NowMilliseconds;
-        HandshakeStep step = _handshake.AcceptSelectCharacter(
+        var now = _clock.NowMilliseconds;
+        var step = _handshake.AcceptSelectCharacter(
             in selection,
             now,
-            NextDeadline(now, ServerHandshakeState.AwaitingContentAck));
+            NextDeadline(now, ServerHandshakeState.AwaitingContentAck)
+        );
 
         if (step.Action == HandshakeAction.Reject)
         {
@@ -547,13 +572,16 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             return new SessionHandshakeOutcome.Reject(MapCharacterError(loaded.Error));
         }
 
-        if (_bans is not null
-            && await _bans.IsCharacterBannedAsync(selection.CharacterId, cancellationToken).ConfigureAwait(false))
+        if (
+            _bans is not null
+            && await _bans.IsCharacterBannedAsync(selection.CharacterId, cancellationToken).ConfigureAwait(false)
+        )
         {
             ReleaseClaim();
             _handshake.Close();
             return new SessionHandshakeOutcome.Reject(
-                new ProtocolRejection(ProtocolErrorCode.AuthFailed, "The character is banned."));
+                new ProtocolRejection(ProtocolErrorCode.AuthFailed, "The character is banned.")
+            );
         }
 
         _selected = loaded.Value;
@@ -561,7 +589,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         {
             _staffConfirmationPending = true;
             var content = _handshakeContent ?? _content.Snapshot;
-            var roleName = content is not null
+            var roleName =
+                content is not null
                 && content.Localization.TryGet(role.Name, out var localized)
                 && !string.IsNullOrWhiteSpace(localized)
                     ? localized
@@ -570,12 +599,14 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
                 MessageIds.StaffLoginChallenge,
                 new StaffLoginChallenge(roleName),
                 CloseAfterSend: false,
-                SessionCloseReason.None);
+                SessionCloseReason.None
+            );
         }
 
         return new SessionHandshakeOutcome.CharacterSelected(
             _selected,
-            _handshake.CreateContentManifest(EntryZone(_selected).Value));
+            _handshake.CreateContentManifest(EntryZone(_selected).Value)
+        );
     }
 
     private StaffRoleDefinition? ExtraLoginRole(CharacterSpawnRequest spawn)
@@ -604,9 +635,11 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 
     private SessionHandshakeOutcome AcceptStaffLoginConfirm(in StaffLoginConfirm confirm)
     {
-        if (!_staffConfirmationPending
+        if (
+            !_staffConfirmationPending
             || _selected is null
-            || _handshake.State != ServerHandshakeState.AwaitingContentAck)
+            || _handshake.State != ServerHandshakeState.AwaitingContentAck
+        )
         {
             return Reject(ProtocolErrorCode.InvalidState, "There is no staff login confirmation to accept.");
         }
@@ -619,7 +652,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _staffConfirmationPending = false;
         return new SessionHandshakeOutcome.CharacterSelected(
             _selected,
-            _handshake.CreateContentManifest(EntryZone(_selected).Value));
+            _handshake.CreateContentManifest(EntryZone(_selected).Value)
+        );
     }
 
     /// <summary>
@@ -639,8 +673,10 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
                 return saved.Definition.Zone;
             }
 
-            if (content.Definitions.Classes.TryGet(state.ClassId, out var definition)
-                && content.Maps.TryGet(definition.StartMap, out var start))
+            if (
+                content.Definitions.Classes.TryGet(state.ClassId, out var definition)
+                && content.Maps.TryGet(definition.StartMap, out var start)
+            )
             {
                 return start.Definition.Zone;
             }
@@ -651,7 +687,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 
     private async ValueTask<SessionHandshakeOutcome> AcceptCreateCharacterAsync(
         CreateCharacter create,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (_handshake.State != ServerHandshakeState.AwaitingSelectCharacter)
         {
@@ -668,8 +705,10 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         if (refusal != AccountError.None || request is null)
         {
             return await SendCharacterListAsync(
-                refusal == AccountError.None ? AccountError.UnknownClass : refusal,
-                cancellationToken).ConfigureAwait(false);
+                    refusal == AccountError.None ? AccountError.UnknownClass : refusal,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
         }
 
         var created = await _characters.CreateAsync(_accountId, request, cancellationToken).ConfigureAwait(false);
@@ -687,7 +726,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 
     private async ValueTask<SessionHandshakeOutcome> AcceptDeleteCharacterAsync(
         DeleteCharacter delete,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (_handshake.State != ServerHandshakeState.AwaitingSelectCharacter)
         {
@@ -710,7 +750,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 
     private async ValueTask<SessionHandshakeOutcome> SendCharacterListAsync(
         AccountError error,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var listed = await _characters.ListAsync(_accountId, cancellationToken).ConfigureAwait(false);
         if (listed.IsFailure)
@@ -719,25 +760,27 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         }
 
         var summaries = BuildCharacterSummaries(listed.Value, _handshakeContent ?? _content.Snapshot);
-        long now = _clock.NowMilliseconds;
+        var now = _clock.NowMilliseconds;
         _handshake.ReplaceCharacters(
             [.. summaries.Select(static summary => summary.CharacterId)],
-            NextDeadline(now, ServerHandshakeState.AwaitingSelectCharacter));
+            NextDeadline(now, ServerHandshakeState.AwaitingSelectCharacter)
+        );
 
         return new SessionHandshakeOutcome.Send(
             MessageIds.CharacterList,
             new CharacterList((ushort)error, [.. summaries]),
             CloseAfterSend: false,
-            SessionCloseReason.None);
+            SessionCloseReason.None
+        );
     }
 
     private SessionHandshakeOutcome AcceptZoneReady(in ZoneReady ready)
     {
-        long now = _clock.NowMilliseconds;
+        var now = _clock.NowMilliseconds;
 
         if (_handshake.State != ServerHandshakeState.AwaitingZoneReady)
         {
-            HandshakeStep invalid = _handshake.AcceptZoneReady(in ready, now);
+            var invalid = _handshake.AcceptZoneReady(in ready, now);
             return ToRejectionOrTermination(in invalid);
         }
 
@@ -762,7 +805,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             _handshake.Close();
             return Reject(
                 ProtocolErrorCode.InvalidState,
-                "ZoneReady named a zone other than the character's entry zone.");
+                "ZoneReady named a zone other than the character's entry zone."
+            );
         }
 
         if (!_entryGate.CanEnter(expected) || _content.Snapshot is null)
@@ -771,13 +815,12 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             return new SessionHandshakeOutcome.LocalClose(SessionCloseReason.NotReady);
         }
 
-        HandshakeStep step = _handshake.AcceptZoneReady(in ready, now);
+        var step = _handshake.AcceptZoneReady(in ready, now);
         return step.Action switch
         {
             HandshakeAction.Completed => Complete(expected),
             HandshakeAction.Reject => new SessionHandshakeOutcome.Reject(step.Error!.Value),
-            HandshakeAction.Terminated => new SessionHandshakeOutcome.Terminate(
-                SessionCloseReason.PeerProtocolError),
+            HandshakeAction.Terminated => new SessionHandshakeOutcome.Terminate(SessionCloseReason.PeerProtocolError),
             _ => Reject(ProtocolErrorCode.Internal, "The handshake machine did not accept the zone readiness."),
         };
     }
@@ -791,14 +834,15 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             return Reject(ProtocolErrorCode.InvalidState, "ZoneReady arrived before a character was selected.");
         }
 
-        ContentSnapshot? pinned = _handshakeContent;
-        ContentSnapshot? live = _content.Snapshot;
+        var pinned = _handshakeContent;
+        var live = _content.Snapshot;
         if (pinned is null || live is null || live.Revision != pinned.Revision)
         {
             _handshake.Close();
             return Reject(
                 ProtocolErrorCode.ContentMismatch,
-                "Live content changed while the handshake was in progress; open a new session.");
+                "Live content changed while the handshake was in progress; open a new session."
+            );
         }
 
         if (_world.FindZone(zone) is null)
@@ -810,32 +854,32 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         return new SessionHandshakeOutcome.Completed(selected, zone, pinned);
     }
 
-    private SessionHandshakeOutcome AcceptProtocolError(in ProtocolError message)
+    private SessionHandshakeOutcome.Terminate AcceptProtocolError(in ProtocolError message)
     {
-        ProtocolRejection rejection = ProtocolRejection.FromMessage(in message);
+        var rejection = ProtocolRejection.FromMessage(in message);
         _ = _handshake.AcceptProtocolError(in message);
         _logger.LogWarning(
             "Session {SessionId} received a peer protocol error with code {Code}.",
             _sessionId,
-            (ushort)rejection.Code);
-        return new SessionHandshakeOutcome.Terminate(SessionCloseReason.PeerProtocolError);
+            (ushort)rejection.Code
+        );
+        return new(SessionCloseReason.PeerProtocolError);
     }
 
-    private SessionHandshakeOutcome ToRejectionOrTermination(in HandshakeStep step) =>
+    private static SessionHandshakeOutcome ToRejectionOrTermination(in HandshakeStep step) =>
         step.Action switch
         {
             HandshakeAction.Reject => new SessionHandshakeOutcome.Reject(step.Error!.Value),
-            HandshakeAction.Terminated => new SessionHandshakeOutcome.Terminate(
-                SessionCloseReason.PeerProtocolError),
+            HandshakeAction.Terminated => new SessionHandshakeOutcome.Terminate(SessionCloseReason.PeerProtocolError),
             _ => new SessionHandshakeOutcome.None(),
         };
 
     private static SessionHandshakeOutcome.Reject Reject(ProtocolErrorCode code, string detail) =>
         new(new ProtocolRejection(code, detail));
 
-    private static ProtocolRejection MapCharacterError(CryBits.Core.Results.Error error)
+    private static ProtocolRejection MapCharacterError(Core.Results.Error error)
     {
-        ProtocolErrorCode code = error.Code is CharacterErrors.NotFound or CharacterErrors.NotOwned
+        var code = error.Code is CharacterErrors.NotFound or CharacterErrors.NotOwned
             ? ProtocolErrorCode.CharacterNotFound
             : ProtocolErrorCode.Internal;
         return new ProtocolRejection(code, error.Message);
@@ -854,7 +898,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 
     private static CharacterSummary[] BuildCharacterSummaries(
         System.Collections.Immutable.ImmutableArray<CharacterListEntry> entries,
-        ContentSnapshot? content)
+        ContentSnapshot? content
+    )
     {
         var summaries = new CharacterSummary[CharacterSlotCount];
 
@@ -869,7 +914,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
                     entry.ClassId.Value,
                     (ushort)Math.Clamp(entry.Level, 0, ushort.MaxValue),
                     ShownLook(entry, content),
-                    ShownEquipment(entry, content));
+                    ShownEquipment(entry, content)
+                );
             }
             else
             {
@@ -893,7 +939,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     // Only items that change the look are listed, as other players are told in the world.
     private static System.Collections.Immutable.ImmutableArray<Guid> ShownEquipment(
         CharacterListEntry entry,
-        ContentSnapshot? content)
+        ContentSnapshot? content
+    )
     {
         if (content is null)
         {
@@ -905,9 +952,12 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 
         void Wear(int index, ContentId<ItemDefinition> item)
         {
-            if (index >= 0 && index < slots.Length
+            if (
+                index >= 0
+                && index < slots.Length
                 && content.Definitions.Items.TryGet(item, out var definition)
-                && definition.Appearance is not null)
+                && definition.Appearance is not null
+            )
             {
                 slots[index] = item.Value;
                 used = Math.Max(used, index + 1);
@@ -929,37 +979,43 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 
     private ServerHandshake BuildHandshake(ContentSnapshot? content, long deadline)
     {
-        Guid revision = content?.Revision.Value ?? Guid.Empty;
+        var revision = content?.Revision.Value ?? Guid.Empty;
         // The protocol carries a manifest hash, while the content snapshot exposes no bundle hash today.
         // Derive a deterministic identity from the pinned revision and schema so the field is stable for
         // one pinned handshake; this fabricated value is recorded for the orchestrator as a follow-up.
-        ContentHash manifestHash = content is null
+        var manifestHash = content is null
             ? ContentHash.FromUtf8("crybits-content:none")
             : ContentHash.FromUtf8(
-                "crybits-content:" + revision.ToString("D", CultureInfo.InvariantCulture)
-                + ":" + content.SchemaVersion.Value.ToString(CultureInfo.InvariantCulture));
+                "crybits-content:"
+                    + revision.ToString("D", CultureInfo.InvariantCulture)
+                    + ":"
+                    + content.SchemaVersion.Value.ToString(CultureInfo.InvariantCulture)
+            );
         var assetCount = content is null ? 0u : (uint)content.Assets.Count;
 
-        return new ServerHandshake(new ServerHandshakeOptions(
-            ProtocolVersion.Current,
-            _contractHash,
-            _sessionId.Value,
-            (ushort)_options.TickRate,
-            (ushort)_options.SnapshotRate,
-            revision,
-            manifestHash,
-            assetCount,
-            ServerTick: 0,
-            Capabilities: (ulong)ProtocolCapabilities.Snapshots,
-            RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
-            Deadline: deadline,
-            Contract: _contractSummary,
-            ClockOffset: _options.ClockOffset));
+        return new ServerHandshake(
+            new ServerHandshakeOptions(
+                ProtocolVersion.Current,
+                _contractHash,
+                _sessionId.Value,
+                (ushort)_options.TickRate,
+                (ushort)_options.SnapshotRate,
+                revision,
+                manifestHash,
+                assetCount,
+                ServerTick: 0,
+                Capabilities: (ulong)ProtocolCapabilities.Snapshots,
+                RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
+                Deadline: deadline,
+                Contract: _contractSummary,
+                ClockOffset: _options.ClockOffset
+            )
+        );
     }
 
     private long NextDeadline(long now, ServerHandshakeState next)
     {
-        int timeout = next switch
+        var timeout = next switch
         {
             ServerHandshakeState.AwaitingClientHello => _timeouts.ConnectingMilliseconds,
             ServerHandshakeState.AwaitingAuthResult => _timeouts.AuthenticatingMilliseconds,
@@ -974,7 +1030,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             return long.MaxValue;
         }
 
-        long deadline = now + timeout;
+        var deadline = now + timeout;
         return deadline < now ? long.MaxValue : deadline;
     }
 }

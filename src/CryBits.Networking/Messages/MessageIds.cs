@@ -21,9 +21,7 @@ public static class MessageIds
     // 12 to 64 were the engine's commands and events, retired when features registered their own.
 
     /// <summary>Use a map event.</summary>
-
     /// <summary>Answer a map event.</summary>
-
     /// <summary>Show a visual effect.</summary>
     public const ushort Register = 100;
     public const ushort RegisterResult = 101;

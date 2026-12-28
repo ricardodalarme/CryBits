@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -25,7 +24,8 @@ public sealed record AgentProblem(
     string? RecordingPath,
     string? PicturePath,
     int Occurrences,
-    IReadOnlyList<string> SeenInMissions);
+    IReadOnlyList<string> SeenInMissions
+);
 
 /// <summary>Execution summary of one mission inside an agent test run.</summary>
 /// <param name="MissionId">The mission slug.</param>
@@ -48,7 +48,8 @@ public sealed record AgentMissionOutcome(
     long DurationMs,
     decimal CostUsd,
     int ProblemsFound,
-    string? RecordingPath);
+    string? RecordingPath
+);
 
 /// <summary>The full report produced by one scheduled or manual agent test run.</summary>
 /// <param name="Game">Relative or absolute game folder tested.</param>
@@ -65,7 +66,8 @@ public sealed record AgentRunReport(
     long DurationMs,
     decimal TotalCostUsd,
     IReadOnlyList<AgentMissionOutcome> Missions,
-    IReadOnlyList<AgentProblem> Problems)
+    IReadOnlyList<AgentProblem> Problems
+)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -79,8 +81,8 @@ public sealed record AgentRunReport(
     public (string JsonPath, string MarkdownPath) Save(string outputDirectory)
     {
         Directory.CreateDirectory(outputDirectory);
-        string jsonPath = Path.Combine(outputDirectory, "report.json");
-        string mdPath = Path.Combine(outputDirectory, "report.md");
+        var jsonPath = Path.Combine(outputDirectory, "report.json");
+        var mdPath = Path.Combine(outputDirectory, "report.md");
         File.WriteAllText(jsonPath, JsonSerializer.Serialize(this, JsonOptions) + "\n");
         File.WriteAllText(mdPath, ToMarkdown());
         return (jsonPath, mdPath);
@@ -103,13 +105,17 @@ public sealed record AgentRunReport(
         text.AppendLine();
         text.AppendLine("| Mission | Status | Steps | Duration | Cost | Problems |");
         text.AppendLine("|---|---|---:|---:|---:|---:|");
-        foreach (AgentMissionOutcome mission in Missions)
+        foreach (var mission in Missions)
         {
-            string status = mission.BudgetExceeded
-                ? $"Budget exceeded ({mission.BudgetReason})"
-                : mission.Succeeded ? "Pass" : "Problems found";
-            text.AppendLine(FormattableString.Invariant(
-                $"| `{mission.MissionId}` | {status} | {mission.StepsExecuted} | {mission.DurationMs} ms | ${mission.CostUsd:0.0000} | {mission.ProblemsFound} |"));
+            var status =
+                mission.BudgetExceeded ? $"Budget exceeded ({mission.BudgetReason})"
+                : mission.Succeeded ? "Pass"
+                : "Problems found";
+            text.AppendLine(
+                FormattableString.Invariant(
+                    $"| `{mission.MissionId}` | {status} | {mission.StepsExecuted} | {mission.DurationMs} ms | ${mission.CostUsd:0.0000} | {mission.ProblemsFound} |"
+                )
+            );
         }
 
         text.AppendLine();
@@ -123,12 +129,16 @@ public sealed record AgentRunReport(
 
         for (var i = 0; i < Problems.Count; i++)
         {
-            AgentProblem problem = Problems[i];
+            var problem = Problems[i];
             text.AppendLine(FormattableString.Invariant($"### {i + 1}. {problem.Title}"));
             text.AppendLine();
             text.AppendLine(FormattableString.Invariant($"- **Fingerprint:** `{problem.Fingerprint}`"));
             text.AppendLine(FormattableString.Invariant($"- **Category:** `{problem.Category}`"));
-            text.AppendLine(FormattableString.Invariant($"- **Occurrences:** {problem.Occurrences} (missions: {string.Join(", ", problem.SeenInMissions)})"));
+            text.AppendLine(
+                FormattableString.Invariant(
+                    $"- **Occurrences:** {problem.Occurrences} (missions: {string.Join(", ", problem.SeenInMissions)})"
+                )
+            );
             text.AppendLine(FormattableString.Invariant($"- **Summary:** {problem.Summary}"));
             if (!string.IsNullOrWhiteSpace(problem.RecordingPath))
             {
@@ -167,8 +177,8 @@ public static partial class AgentProblemDeduplicator
     /// <returns>A 12-character lowercase hex fingerprint.</returns>
     public static string Fingerprint(string category, string title, string summary)
     {
-        string normalized = Normalize($"{category}|{title}|{summary}");
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));
+        var normalized = Normalize($"{category}|{title}|{summary}");
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));
         return Convert.ToHexStringLower(hash)[..12];
     }
 
@@ -178,33 +188,39 @@ public static partial class AgentProblemDeduplicator
     public static IReadOnlyList<AgentProblem> Merge(IEnumerable<AgentProblem> raw)
     {
         var merged = new Dictionary<string, AgentProblem>(StringComparer.Ordinal);
-        foreach (AgentProblem item in raw)
+        foreach (var item in raw)
         {
-            string key = string.IsNullOrWhiteSpace(item.Fingerprint)
+            var key = string.IsNullOrWhiteSpace(item.Fingerprint)
                 ? Fingerprint(item.Category, item.Title, item.Summary)
                 : item.Fingerprint;
-            if (!merged.TryGetValue(key, out AgentProblem? existing))
+            if (!merged.TryGetValue(key, out var existing))
             {
                 merged[key] = item with
                 {
                     Fingerprint = key,
                     Occurrences = Math.Max(1, item.Occurrences),
-                    SeenInMissions = item.SeenInMissions.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray(),
+                    SeenInMissions = item
+                        .SeenInMissions.Distinct(StringComparer.Ordinal)
+                        .Order(StringComparer.Ordinal)
+                        .ToArray(),
                 };
                 continue;
             }
 
             // Keep the shortest repro steps while preserving any recording and picture we captured.
-            IReadOnlyList<string> bestSteps = item.Steps.Count > 0 && (existing.Steps.Count == 0 || item.Steps.Count < existing.Steps.Count)
-                ? item.Steps
-                : existing.Steps;
-            string? recording = existing.RecordingPath ?? item.RecordingPath;
-            string? picture = existing.PicturePath ?? item.PicturePath;
-            string[] missions = existing.SeenInMissions
-                .Concat(item.SeenInMissions)
-                .Distinct(StringComparer.Ordinal)
-                .Order(StringComparer.Ordinal)
-                .ToArray();
+            var bestSteps =
+                item.Steps.Count > 0 && (existing.Steps.Count == 0 || item.Steps.Count < existing.Steps.Count)
+                    ? item.Steps
+                    : existing.Steps;
+            var recording = existing.RecordingPath ?? item.RecordingPath;
+            var picture = existing.PicturePath ?? item.PicturePath;
+            string[] missions =
+            [
+                .. existing
+                    .SeenInMissions.Concat(item.SeenInMissions)
+                    .Distinct(StringComparer.Ordinal)
+                    .Order(StringComparer.Ordinal),
+            ];
 
             merged[key] = existing with
             {
@@ -216,15 +232,15 @@ public static partial class AgentProblemDeduplicator
             };
         }
 
-        return merged.Values
-            .OrderByDescending(static p => p.Occurrences)
+        return merged
+            .Values.OrderByDescending(static p => p.Occurrences)
             .ThenBy(static p => p.Fingerprint, StringComparer.Ordinal)
             .ToArray();
     }
 
     private static string Normalize(string input)
     {
-        string text = input.Trim().ToLowerInvariant();
+        var text = input.Trim().ToLowerInvariant();
         text = GuidPattern().Replace(text, "<id>");
         text = HexPattern().Replace(text, "<hex>");
         text = NumberPattern().Replace(text, "<n>");

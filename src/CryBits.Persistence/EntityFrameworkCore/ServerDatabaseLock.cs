@@ -16,7 +16,10 @@ public sealed class ServerDatabaseLock : IDisposable
 
     private readonly FileStream? _file;
 
-    private ServerDatabaseLock(FileStream? file) => _file = file;
+    private ServerDatabaseLock(FileStream? file)
+    {
+        _file = file;
+    }
 
     /// <summary>Takes the database for this process until the lock is disposed.</summary>
     /// <param name="connectionString">The database connection string.</param>
@@ -39,7 +42,9 @@ public sealed class ServerDatabaseLock : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         try
         {
-            return new ServerDatabaseLock(new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
+            return new ServerDatabaseLock(
+                new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)
+            );
         }
         catch (IOException)
         {

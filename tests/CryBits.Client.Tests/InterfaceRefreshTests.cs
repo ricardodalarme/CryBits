@@ -1,4 +1,3 @@
-using CryBits.Client;
 using CryBits.Client.Interface;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
@@ -21,7 +20,7 @@ public sealed class InterfaceRefreshTests
         var writes = new int[100];
         for (var index = 0; index < writes.Length; index++)
         {
-            int slot = index;
+            var slot = index;
             refresh.AddText(() => "unchanged text", value => writes[slot]++);
         }
 
@@ -29,13 +28,13 @@ public sealed class InterfaceRefreshTests
         refresh.Run(version);
         Assert.All(writes, static count => Assert.Equal(1, count));
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        var before = GC.GetAllocatedBytesForCurrentThread();
         for (var frame = 0; frame < 100; frame++)
         {
             refresh.Run(version);
         }
 
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.Equal(0, allocated);
         Assert.All(writes, static count => Assert.Equal(1, count));
     }
@@ -48,7 +47,7 @@ public sealed class InterfaceRefreshTests
         var writes = new int[100];
         for (var index = 0; index < writes.Length; index++)
         {
-            int slot = index;
+            var slot = index;
             refresh.AddText(() => values[slot], value => writes[slot]++);
         }
 
@@ -71,7 +70,7 @@ public sealed class InterfaceRefreshTests
     {
         var refresh = new InterfaceRefresh();
         double percent = 50;
-        bool visible = true;
+        var visible = true;
         var percentWrites = 0;
         var visibleWrites = 0;
         refresh.AddPercent(() => percent, _ => percentWrites++);
@@ -102,11 +101,13 @@ public sealed class InterfaceRefreshTests
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,
             new ClientUiLocalPlayer(),
-            () => ContentSnapshot.Empty);
+            () => ContentSnapshot.Empty
+        );
 
         Assert.Equal(
             InterfaceBindingNames.Values,
-            screens.Bindings.Values.Keys.Concat(screens.Bindings.Percents.Keys).Order(StringComparer.Ordinal));
+            screens.Bindings.Values.Keys.Concat(screens.Bindings.Percents.Keys).Order(StringComparer.Ordinal)
+        );
         Assert.Equal(InterfaceBindingNames.Percents, screens.Bindings.Percents.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(InterfaceBindingNames.VisibleFlags, screens.Bindings.Flags.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(InterfaceBindingNames.Actions, screens.Bindings.Actions.Keys.Order(StringComparer.Ordinal));
@@ -123,20 +124,21 @@ public sealed class InterfaceRefreshTests
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,
             new ClientUiLocalPlayer { Name = "Hero" },
-            () => ContentSnapshot.Empty);
+            () => ContentSnapshot.Empty
+        );
 
         var refresh = new InterfaceRefresh();
-        foreach (Func<string> reader in screens.Bindings.Values.Values)
+        foreach (var reader in screens.Bindings.Values.Values)
         {
             refresh.AddText(reader, static _ => { });
         }
 
-        foreach (Func<double> reader in screens.Bindings.Percents.Values)
+        foreach (var reader in screens.Bindings.Percents.Values)
         {
             refresh.AddPercent(reader, static _ => { });
         }
 
-        foreach (Func<bool> reader in screens.Bindings.Flags.Values)
+        foreach (var reader in screens.Bindings.Flags.Values)
         {
             refresh.AddVisible(reader, static _ => { });
         }
@@ -145,15 +147,15 @@ public sealed class InterfaceRefreshTests
         screens.Update();
         refresh.Run(screens.Bindings.Version);
 
-        long versionBefore = screens.Bindings.Version;
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        var versionBefore = screens.Bindings.Version;
+        var before = GC.GetAllocatedBytesForCurrentThread();
         for (var frame = 0; frame < 100; frame++)
         {
             screens.Update();
             refresh.Run(screens.Bindings.Version);
         }
 
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.Equal(versionBefore, screens.Bindings.Version);
         Assert.Equal(0, allocated);
     }

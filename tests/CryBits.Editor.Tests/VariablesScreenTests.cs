@@ -1,15 +1,13 @@
-using CryBits.Content.Catalogs;
 using Avalonia.Headless;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Editor.Composition;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
 using CryBits.Editor.Views;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -22,54 +20,57 @@ public sealed class VariablesScreenTests : IDisposable
 
     /// <summary>A maker can create a world variable on the Variables tab, save, reopen, and see it in formula completions.</summary>
     [Fact]
-    public Task Variables_tab_creates_edits_saves_and_feeds_formula_completions() => AvaloniaTestHost.RunAsync(async () =>
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var services = new ServiceCollection();
-        services.AddEditors(new EditorShellOptions
+    public Task Variables_tab_creates_edits_saves_and_feeds_formula_completions() =>
+        AvaloniaTestHost.RunAsync(async () =>
         {
-            ValidationDebounce = TimeSpan.Zero,
-            RecentProjectsFile = Path.Combine(_game, ".recent"),
+            var ct = TestContext.Current.CancellationToken;
+            var services = new ServiceCollection();
+            services.AddEditors(
+                new EditorShellOptions
+                {
+                    ValidationDebounce = TimeSpan.Zero,
+                    RecentProjectsFile = Path.Combine(_game, ".recent"),
+                }
+            );
+            services.AddSingleton<IEditorDialogs>(new FakeEditorDialogs());
+            using var provider = services.BuildServiceProvider();
+            var shell = provider.GetRequiredService<ShellViewModel>();
+            var window = provider.GetRequiredService<ShellWindow>();
+            window.Show();
+
+            await shell.OpenProjectAsync(_game, ct);
+            AvaloniaTestHost.Pump();
+
+            var defs = (DefinitionEditorViewModel)shell.Modules.Single(m => m.Id == "definitions");
+            shell.SelectedModule = defs;
+            defs.SelectedKind = ContentType.Of<VariableDefinition>();
+            AvaloniaTestHost.Pump();
+
+            defs.StartNew();
+            AvaloniaTestHost.Pump();
+
+            defs.Form<VariableDefinition>().SetValue("Name", "Guild banner");
+            defs.Form<VariableDefinition>().SetValue("Key", "guild_banner");
+            defs.Form<VariableDefinition>().SetValue("Kind", VariableType.Number);
+            defs.Form<VariableDefinition>().SetValue("Scope", VariableScope.World);
+            defs.Form<VariableDefinition>().SetValue("DefaultNumber", 0);
+            defs.Save();
+            AvaloniaTestHost.Pump();
+
+            Assert.NotNull(window.CaptureRenderedFrame());
+
+            await shell.SaveAsync(ct);
+            Assert.Equal("Saved.", shell.StatusMessage);
+
+            var reopened = EditorProjects.Open(_game).Snapshot;
+            var variable = Assert.Single(reopened.Definitions.Variables.Items, v => v.Key == "guild_banner");
+            Assert.Equal(VariableScope.World, variable.Scope);
+            Assert.Equal(VariableType.Number, variable.Kind);
+
+            var rules = (RulesEditorViewModel)shell.Modules.Single(m => m.Id == "rules");
+            rules.DamageFormulaInput = "world.guild";
+            Assert.Contains(rules.SuggestedCompletions, c => c.Name == "world.guild_banner");
+
+            window.Close();
         });
-        services.AddSingleton<IEditorDialogs>(new FakeEditorDialogs());
-        using var provider = services.BuildServiceProvider();
-        var shell = provider.GetRequiredService<ShellViewModel>();
-        var window = provider.GetRequiredService<ShellWindow>();
-        window.Show();
-
-        await shell.OpenProjectAsync(_game, ct);
-        AvaloniaTestHost.Pump();
-
-        var defs = (DefinitionEditorViewModel)shell.Modules.Single(m => m.Id == "definitions");
-        shell.SelectedModule = defs;
-        defs.SelectedKind = ContentType.Of<VariableDefinition>();
-        AvaloniaTestHost.Pump();
-
-        defs.StartNew();
-        AvaloniaTestHost.Pump();
-
-        defs.Form<VariableDefinition>().SetValue("Name", "Guild banner");
-        defs.Form<VariableDefinition>().SetValue("Key", "guild_banner");
-        defs.Form<VariableDefinition>().SetValue("Kind", VariableType.Number);
-        defs.Form<VariableDefinition>().SetValue("Scope", VariableScope.World);
-        defs.Form<VariableDefinition>().SetValue("DefaultNumber", 0);
-        defs.Save();
-        AvaloniaTestHost.Pump();
-
-        Assert.NotNull(window.CaptureRenderedFrame());
-
-        await shell.SaveAsync(ct);
-        Assert.Equal("Saved.", shell.StatusMessage);
-
-        var reopened = EditorProjects.Open(_game).Snapshot;
-        var variable = Assert.Single(reopened.Definitions.Variables.Items, v => v.Key == "guild_banner");
-        Assert.Equal(VariableScope.World, variable.Scope);
-        Assert.Equal(VariableType.Number, variable.Kind);
-
-        var rules = (RulesEditorViewModel)shell.Modules.Single(m => m.Id == "rules");
-        rules.DamageFormulaInput = "world.guild";
-        Assert.Contains(rules.SuggestedCompletions, c => c.Name == "world.guild_banner");
-
-        window.Close();
-    });
 }

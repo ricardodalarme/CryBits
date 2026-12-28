@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
-
 namespace CryBits.Gameplay.Server.Requests;
 
 /// <summary>
@@ -25,7 +24,8 @@ public readonly record struct EffectRequest(
     Effect Effect,
     int Depth = 0,
     ConsumedItem Consumed = default,
-    EffectAction? Action = null);
+    EffectAction? Action = null
+);
 
 /// <summary>
 /// One thing a player did that carries several effects, such as using an item or choosing an answer. The

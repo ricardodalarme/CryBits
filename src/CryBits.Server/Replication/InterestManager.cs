@@ -38,17 +38,19 @@ public sealed class InterestManager
 
     private readonly Dictionary<ZoneId, ZoneInterest> _zones = [];
     private readonly Dictionary<SessionId, ObserverInterest> _observers = [];
-    private InterestPolicy _policy;
 
     /// <summary>Creates an interest manager.</summary>
     /// <param name="policy">
     /// The default policy for zones registered afterwards; <see cref="InterestPolicy.Default"/> when
     /// omitted.
     /// </param>
-    public InterestManager(InterestPolicy? policy = null) => _policy = policy ?? InterestPolicy.Default;
+    public InterestManager(InterestPolicy? policy = null)
+    {
+        Policy = policy ?? InterestPolicy.Default;
+    }
 
     /// <summary>The default policy applied to zones registered from now on.</summary>
-    public InterestPolicy Policy => _policy;
+    public InterestPolicy Policy { get; private set; }
 
     /// <summary>The number of registered zones.</summary>
     public int ZoneCount => _zones.Count;
@@ -73,13 +75,14 @@ public sealed class InterestManager
             {
                 throw new ArgumentException(
                     $"The zone {zone.Id} is already registered against a different world.",
-                    nameof(zone));
+                    nameof(zone)
+                );
             }
 
             return existing;
         }
 
-        var interest = new ZoneInterest(zone, _policy);
+        var interest = new ZoneInterest(zone, Policy);
         _zones.Add(zone.Id, interest);
         return interest;
     }
@@ -104,13 +107,14 @@ public sealed class InterestManager
             {
                 throw new ArgumentException(
                     $"The zone {zone} is already registered against a different world.",
-                    nameof(zone));
+                    nameof(zone)
+                );
             }
 
             return existing;
         }
 
-        var interest = new ZoneInterest(zone, world, spatial, _policy);
+        var interest = new ZoneInterest(zone, world, spatial, Policy);
         _zones.Add(zone, interest);
         return interest;
     }
@@ -171,7 +175,8 @@ public sealed class InterestManager
         ZoneId zone,
         EntityHandle localPlayer,
         Position position,
-        int aliasCapacity = DefaultAliasCapacity)
+        int aliasCapacity = DefaultAliasCapacity
+    )
     {
         if (_observers.ContainsKey(session))
         {
@@ -183,13 +188,7 @@ public sealed class InterestManager
             throw new ArgumentException($"The zone {zone} is not registered.", nameof(zone));
         }
 
-        var observer = new ObserverInterest(
-            session,
-            interest,
-            localPlayer,
-            position,
-            interest.Policy,
-            aliasCapacity);
+        var observer = new ObserverInterest(session, interest, localPlayer, position, interest.Policy, aliasCapacity);
 
         _observers.Add(session, observer);
         return observer;
@@ -304,8 +303,7 @@ public sealed class InterestManager
     /// <param name="session">The session identity.</param>
     /// <param name="handle">The new handle.</param>
     /// <exception cref="ArgumentException">The session is not registered.</exception>
-    public void SetLocalPlayer(SessionId session, EntityHandle handle) =>
-        GetObserver(session).SetLocalPlayer(handle);
+    public void SetLocalPlayer(SessionId session, EntityHandle handle) => GetObserver(session).SetLocalPlayer(handle);
 
     /// <summary>Replaces an observer's party membership.</summary>
     /// <param name="session">The session identity.</param>
@@ -328,7 +326,7 @@ public sealed class InterestManager
     {
         ArgumentNullException.ThrowIfNull(policy);
 
-        _policy = policy;
+        Policy = policy;
         foreach (var zone in _zones.Values)
         {
             zone.SetPolicy(policy);
@@ -379,8 +377,7 @@ public sealed class InterestManager
     /// <param name="session">The session identity.</param>
     /// <param name="slowClient">Whether the client is slow.</param>
     /// <exception cref="ArgumentException">The session is not registered.</exception>
-    public void SetSlowClient(SessionId session, bool slowClient) =>
-        GetObserver(session).SetSlowClient(slowClient);
+    public void SetSlowClient(SessionId session, bool slowClient) => GetObserver(session).SetSlowClient(slowClient);
 
     /// <summary>Recomputes and returns the current interest set of one observer.</summary>
     /// <param name="session">The session identity.</param>
@@ -399,12 +396,11 @@ public sealed class InterestManager
     /// grown, and it never returns an entity outside the base square, outside the party ring, or on
     /// another map.
     /// </remarks>
-    public int Query(SessionId session, List<EntityHandle> results)
+    public int Query(SessionId session, ICollection<EntityHandle> results)
     {
         ArgumentNullException.ThrowIfNull(results);
 
-        if (!_observers.TryGetValue(session, out var observer)
-            || !_zones.TryGetValue(observer.Zone, out var zone))
+        if (!_observers.TryGetValue(session, out var observer) || !_zones.TryGetValue(observer.Zone, out var zone))
         {
             results.Clear();
             return 0;

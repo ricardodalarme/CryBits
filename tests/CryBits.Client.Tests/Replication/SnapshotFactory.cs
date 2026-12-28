@@ -1,6 +1,7 @@
+using System.Buffers;
+using System.Buffers.Binary;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -8,8 +9,6 @@ using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Networking.Snapshots;
-using System.Buffers;
-using System.Buffers.Binary;
 
 namespace CryBits.Client.Tests.Replication;
 
@@ -35,7 +34,8 @@ internal static class SnapshotFactory
         EntityUpdateSnapshot[]? updates = null,
         EntityDespawnSnapshot[]? despawns = null,
         ZoneId? zone = null,
-        MapId? map = null)
+        MapId? map = null
+    )
     {
         var writer = new ArrayBufferWriter<byte>();
         SnapshotCodec.Write(
@@ -47,10 +47,12 @@ internal static class SnapshotFactory
                 ackInputSequence,
                 zone ?? Zone,
                 keyframe ? SnapshotFlags.Keyframe : SnapshotFlags.None,
-                map ?? default),
+                map ?? default
+            ),
             spawns ?? [],
             updates ?? [],
-            despawns ?? []);
+            despawns ?? []
+        );
 
         return writer.WrittenSpan.ToArray();
     }
@@ -58,9 +60,7 @@ internal static class SnapshotFactory
     public static SnapshotReadResult Decode(byte[] payload, SnapshotAliasTable? aliases = null)
     {
         var sequence = new ReadOnlySequence<byte>(payload);
-        return aliases is null
-            ? SnapshotCodec.Read(sequence)
-            : SnapshotCodec.Read(sequence, aliases);
+        return aliases is null ? SnapshotCodec.Read(sequence) : SnapshotCodec.Read(sequence, aliases);
     }
 
     public static EntitySpawnSnapshot PlayerSpawn(uint alias, EntityKey key, int tileX, int tileY)
@@ -70,11 +70,25 @@ internal static class SnapshotFactory
             key,
             EntityKind.Player,
             Set(
-                (1, Position(tileX, tileY, (tileX * WorldUnits.PerTile) + 512, (tileY * WorldUnits.PerTile) + 512, Direction.Down)),
+                (
+                    1,
+                    Position(
+                        tileX,
+                        tileY,
+                        (tileX * WorldUnits.PerTile) + 512,
+                        (tileY * WorldUnits.PerTile) + 512,
+                        Direction.Down
+                    )
+                ),
                 (2, Movement()),
-                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), Vitals(100, 50, 100, 50)),
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    Vitals(100, 50, 100, 50)
+                ),
                 (3, Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (99, [0x01, 0x02])));
+                (99, [0x01, 0x02])
+            )
+        );
     }
 
     public static EntitySpawnSnapshot GroundItemSpawn(uint alias, EntityKey key, int tileX, int tileY)
@@ -86,7 +100,12 @@ internal static class SnapshotFactory
             Set(
                 (1, Position(tileX, tileY, tileX * WorldUnits.PerTile, tileY * WorldUnits.PerTile, Direction.None)),
                 (3, Appearance(Guid.Parse("33333333-3333-3333-3333-333333333333"), 0, 0, 0, 0)),
-                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.GroundItems.GroundItem>(), [0x00])));
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.GroundItems.GroundItem>(),
+                    [0x00]
+                )
+            )
+        );
     }
 
     /// <summary>Builds a spawn from a caller-supplied component set.</summary>
@@ -105,14 +124,14 @@ internal static class SnapshotFactory
     public static byte[] Set(params (ushort Id, byte[] Body)[] entries)
     {
         var length = 0;
-        foreach ((_, byte[] body) in entries)
+        foreach ((_, var body) in entries)
         {
             length += 4 + body.Length;
         }
 
         var set = new byte[length];
         var offset = 0;
-        foreach ((ushort id, byte[] body) in entries)
+        foreach ((var id, var body) in entries)
         {
             BinaryPrimitives.WriteUInt16LittleEndian(set.AsSpan(offset), id);
             BinaryPrimitives.WriteUInt16LittleEndian(set.AsSpan(offset + 2), (ushort)body.Length);
@@ -123,6 +142,7 @@ internal static class SnapshotFactory
         return set;
     }
 
+#pragma warning disable IDE0060 // The wire carries no tile; the arguments keep fixture call sites explicit.
     public static byte[] Position(int tileX, int tileY, int worldX, int worldY, Direction facing)
     {
         // The wire carries no tile: the client works it out from x and y.
@@ -132,6 +152,7 @@ internal static class SnapshotFactory
         body[8] = (byte)facing;
         return body;
     }
+#pragma warning restore IDE0060
 
     public static byte[] Vitals(int hp, int mp, int maxHp, int maxMp)
     {
@@ -143,20 +164,16 @@ internal static class SnapshotFactory
         return body;
     }
 
-    public static byte[] Profile(
-        Guid classId,
-        string name,
-        string mark = "",
-        uint color = 0,
-        byte staffFlags = 0)
+    public static byte[] Profile(Guid classId, string name, string mark = "", uint color = 0, byte staffFlags = 0)
     {
-        var profile = new CryBits.Gameplay.Shared.Characters.PlayerProfile(
-            CryBits.Core.Collections.FixedString64.From(name),
+        var profile = new Gameplay.Shared.Characters.PlayerProfile(
+            Core.Collections.FixedString64.From(name),
             new(classId),
             0,
-            string.IsNullOrEmpty(mark) ? default : CryBits.Core.Collections.FixedString64.From(mark),
+            string.IsNullOrEmpty(mark) ? default : Core.Collections.FixedString64.From(mark),
             color,
-            staffFlags);
+            staffFlags
+        );
         return ComponentBytes.Of(in profile).ToArray();
     }
 
@@ -199,7 +216,7 @@ internal static class SnapshotFactory
         where T : unmanaged
     {
         var writer = new ArrayBufferWriter<byte>();
-        CryBits.Contracts.Modules.ClientWire<T>.Instance.Write(writer, in value, ulong.MaxValue);
+        ClientWire<T>.Instance.Write(writer, in value, ulong.MaxValue);
         return writer.WrittenSpan.ToArray();
     }
 
@@ -219,7 +236,7 @@ internal static class SnapshotFactory
 
     public static byte[] Spellbook(params Guid[] known)
     {
-        var book = CryBits.Gameplay.Shared.Spells.Spellbook.Empty;
+        var book = Gameplay.Shared.Spells.Spellbook.Empty;
         foreach (var spell in known)
         {
             _ = book.TryLearn(new ContentId<SpellDefinition>(spell), out book);
@@ -230,13 +247,13 @@ internal static class SnapshotFactory
 
     public static byte[] Hotbar(params (int Index, Guid Item, SlotType Type)[] entries)
     {
-        HotbarState hotbar = HotbarState.Empty;
-        foreach ((int index, Guid item, SlotType type) in entries)
+        var hotbar = HotbarState.Empty;
+        foreach ((var index, var item, var type) in entries)
         {
             hotbar = hotbar.With(index, new HotbarSlot(new ContentId<ItemDefinition>(item), type));
         }
 
-        return CryBits.Contracts.Modules.ComponentBytes.Of(in hotbar).ToArray();
+        return ComponentBytes.Of(in hotbar).ToArray();
     }
 
     public static EntityKey NewKey(byte seed)
@@ -255,35 +272,59 @@ internal readonly record struct ReplicaComponentMask(byte[] Body)
     public static ReplicaComponentMask Position(int tileX, int tileY, int worldX, int worldY, Direction facing)
     {
         return new ReplicaComponentMask(
-            SnapshotFactory.Set((SnapshotComponentId.Position, SnapshotFactory.Position(tileX, tileY, worldX, worldY, facing))));
+            SnapshotFactory.Set(
+                (SnapshotComponentId.Position, SnapshotFactory.Position(tileX, tileY, worldX, worldY, facing))
+            )
+        );
     }
 
     public static ReplicaComponentMask Vitals(int hp, int mp, int maxHp, int maxMp)
     {
         return new ReplicaComponentMask(
-            SnapshotFactory.Set((CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(hp, mp, maxHp, maxMp))));
+            SnapshotFactory.Set(
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    SnapshotFactory.Vitals(hp, mp, maxHp, maxMp)
+                )
+            )
+        );
     }
 
     public static ReplicaComponentMask Inventory(params (Guid? Item, int Amount)[] slots)
     {
         return new ReplicaComponentMask(
-            SnapshotFactory.Set((SnapshotComponentId.Inventory, SnapshotFactory.Inventory(slots))));
+            SnapshotFactory.Set((SnapshotComponentId.Inventory, SnapshotFactory.Inventory(slots)))
+        );
     }
 
     public static ReplicaComponentMask Equipment(params (Guid? Item, int Amount)[] slots)
     {
         return new ReplicaComponentMask(
-            SnapshotFactory.Set((SnapshotComponentId.Equipment, SnapshotFactory.Equipment(slots))));
+            SnapshotFactory.Set((SnapshotComponentId.Equipment, SnapshotFactory.Equipment(slots)))
+        );
     }
 
     public static ReplicaComponentMask Hotbar(params (int Index, Guid Item, SlotType Type)[] slots)
     {
         return new ReplicaComponentMask(
-            SnapshotFactory.Set((CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Hotbar.HotbarState>(), SnapshotFactory.Hotbar(slots))));
+            SnapshotFactory.Set(
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<HotbarState>(),
+                    SnapshotFactory.Hotbar(slots)
+                )
+            )
+        );
     }
 
-    public static ReplicaComponentMask Spellbook(params Guid[] known) => new(
-        SnapshotFactory.Set((CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spells.Spellbook>(), SnapshotFactory.Spellbook(known))));
+    public static ReplicaComponentMask Spellbook(params Guid[] known) =>
+        new(
+            SnapshotFactory.Set(
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Spells.Spellbook>(),
+                    SnapshotFactory.Spellbook(known)
+                )
+            )
+        );
 
     public static ReplicaComponentMask Unknown(ushort id, byte[] body)
     {

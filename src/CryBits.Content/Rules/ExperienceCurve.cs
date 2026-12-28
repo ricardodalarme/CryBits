@@ -21,10 +21,7 @@ public static class ExperienceCurve
     /// <param name="characterClass">The character's class, or <see langword="null"/> for global rules.</param>
     /// <param name="level">The target level. Level 1 or lower returns <c>0</c>.</param>
     /// <returns>The accumulated experience needed to reach <paramref name="level"/>.</returns>
-    public static long ExperienceForLevel(
-        in ProgressionRules rules,
-        ClassDefinition? characterClass,
-        int level)
+    public static long ExperienceForLevel(in ProgressionRules rules, ClassDefinition? characterClass, int level)
     {
         if (level <= 1)
         {
@@ -33,14 +30,18 @@ public static class ExperienceCurve
 
         if (characterClass is not null)
         {
-            if (!characterClass.ExperienceTable.IsDefaultOrEmpty
-                && TryFromTable(characterClass.ExperienceTable, level, out var classTableXp))
+            if (
+                !characterClass.ExperienceTable.IsDefaultOrEmpty
+                && TryFromTable(characterClass.ExperienceTable, level, out var classTableXp)
+            )
             {
                 return classTableXp;
             }
 
-            if (!string.IsNullOrWhiteSpace(characterClass.ExperienceFormula)
-                && TryFromFormula(characterClass.ExperienceFormula, level, rules.BaseExperience, out var classFormulaXp))
+            if (
+                !string.IsNullOrWhiteSpace(characterClass.ExperienceFormula)
+                && TryFromFormula(characterClass.ExperienceFormula, level, rules.BaseExperience, out var classFormulaXp)
+            )
             {
                 return classFormulaXp;
             }
@@ -129,11 +130,7 @@ public static class ExperienceCurve
     /// up to +100%; player advantage reduces XP down to a minimum of 10% (at least 1 XP when baseXp &gt; 0).
     /// </param>
     /// <returns>The scaled integer experience amount.</returns>
-    public static long ScaleForLevelDifference(
-        long baseXp,
-        int playerLevel,
-        int enemyLevel,
-        int scalePercentPerLevel)
+    public static long ScaleForLevelDifference(long baseXp, int playerLevel, int enemyLevel, int scalePercentPerLevel)
     {
         if (baseXp <= 0 || scalePercentPerLevel <= 0)
         {
@@ -167,7 +164,8 @@ public static class ExperienceCurve
         int globalBonusPerMille,
         int partyMemberCount,
         int partyBonusPerMemberPerMille,
-        int restedBonusPerMille)
+        int restedBonusPerMille
+    )
     {
         if (baseXp <= 0)
         {
@@ -176,7 +174,7 @@ public static class ExperienceCurve
 
         var extraMembers = Math.Max(0, partyMemberCount - 1);
         var totalBonusPerMille =
-            (long)Math.Max(0, globalBonusPerMille)
+            Math.Max(0, globalBonusPerMille)
             + ((long)extraMembers * Math.Max(0, partyBonusPerMemberPerMille))
             + Math.Max(0, restedBonusPerMille);
 
@@ -234,23 +232,25 @@ public static class ExperienceCurve
 
         var levelValue = (long)level;
         var baseValue = (long)baseExperience;
-        var context = new FormulaContext((ReadOnlySpan<char> name, out long value) =>
-        {
-            if (name.SequenceEqual("level"))
+        var context = new FormulaContext(
+            (name, out value) =>
             {
-                value = levelValue;
-                return true;
-            }
+                if (name.SequenceEqual("level"))
+                {
+                    value = levelValue;
+                    return true;
+                }
 
-            if (name.SequenceEqual("base"))
-            {
-                value = baseValue;
-                return true;
-            }
+                if (name.SequenceEqual("base"))
+                {
+                    value = baseValue;
+                    return true;
+                }
 
-            value = 0;
-            return false;
-        });
+                value = 0;
+                return false;
+            }
+        );
 
         var result = formula.Evaluate(in context).Value;
         required = result < 1 ? 1 : result;

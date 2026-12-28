@@ -1,18 +1,18 @@
-using CryBits.Gameplay.Shared.Death;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Server.Events;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Gameplay.Shared.Events;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Events;
 using CryBits.Gameplay.Server.Tests.Systems.Dialogues;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Events;
 
@@ -208,18 +208,13 @@ public sealed partial class EventTriggerTests
             Commands =
             [
                 new NoticeCommand(new("event.gift")),
-                new EffectsCommand(
-                [
+                new EffectsCommand([
                     new GiveItemEffect(DialogueQuestTestKit.Pelt, 1),
                     new SetVariableEffect("self.taken"),
                 ]),
             ],
         };
-        var taken = new EventPage
-        {
-            Trigger = EventTrigger.Login,
-            Conditions = [new VariableCondition("self.taken")],
-        };
+        var taken = new EventPage { Trigger = EventTrigger.Login, Conditions = [new VariableCondition("self.taken")] };
         var game = new Game(gift with { Pages = [first, taken] });
         var player = game.Join(1);
         game.LogIn(player, isNew: false);
@@ -241,10 +236,18 @@ public sealed partial class EventTriggerTests
     public void A_cost_that_could_not_be_paid_is_not_taken_later()
     {
         var fee = Counting(EventTrigger.LevelUp);
-        var game = new Game(fee with
-        {
-            Pages = [fee.Pages[0] with { Commands = [new EffectsCommand([new TakeItemEffect(DialogueQuestTestKit.Gold, 5)])] }],
-        });
+        var game = new Game(
+            fee with
+            {
+                Pages =
+                [
+                    fee.Pages[0] with
+                    {
+                        Commands = [new EffectsCommand([new TakeItemEffect(DialogueQuestTestKit.Gold, 5)])],
+                    },
+                ],
+            }
+        );
         var player = game.Join(1);
 
         game.SetLevel(player, 2);
@@ -256,27 +259,29 @@ public sealed partial class EventTriggerTests
     }
 
     // Counts its runs in a variable named after what starts it.
-    private static EventDefinition Counting(EventTrigger trigger, string about = "") => new()
-    {
-        Id = new(Guid.Parse($"e0000000-0000-4000-8000-0000000000{(int)trigger + 16:x2}")),
-        Name = new("event.name"),
-        Pages =
-        [
-            new EventPage
-            {
-                Trigger = trigger,
-                About = about,
-                Commands =
-                [
-                    new EffectsCommand(
+    private static EventDefinition Counting(EventTrigger trigger, string about = "") =>
+        new()
+        {
+            Id = new(Guid.Parse($"e0000000-0000-4000-8000-0000000000{(int)trigger + 16:x2}")),
+            Name = new("event.name"),
+            Pages =
+            [
+                new EventPage
+                {
+                    Trigger = trigger,
+                    About = about,
+                    Commands =
                     [
-                        new SetVariableEffect(
-                            trigger.ToString().ToLowerInvariant(), Operation: VariableOperation.Add),
-                    ]),
-                ],
-            },
-        ],
-    };
+                        new EffectsCommand([
+                            new SetVariableEffect(
+                                trigger.ToString().ToLowerInvariant(),
+                                Operation: VariableOperation.Add
+                            ),
+                        ]),
+                    ],
+                },
+            ],
+        };
 
     private sealed partial class Game
     {
@@ -285,14 +290,20 @@ public sealed partial class EventTriggerTests
         public Game(params EventDefinition[] events)
         {
             var content = DialogueQuestTestKit.NewContent();
-            World = new DialogueQuestZone(new ContentSnapshot(
-                content.Revision,
-                content.SchemaVersion,
-                content.Definitions with { Events = new DefinitionCatalog<EventDefinition>(events) },
-                content.Maps,
-                content.Assets,
-                content.Rules,
-                content.Localization));
+            World = new DialogueQuestZone(
+                new ContentSnapshot(
+                    content.Revision,
+                    content.SchemaVersion,
+                    content.Definitions with
+                    {
+                        Events = new DefinitionCatalog<EventDefinition>(events),
+                    },
+                    content.Maps,
+                    content.Assets,
+                    content.Rules,
+                    content.Localization
+                )
+            );
         }
 
         public DialogueQuestZone World { get; }

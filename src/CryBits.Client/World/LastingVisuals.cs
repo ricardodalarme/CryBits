@@ -1,9 +1,10 @@
-using CryBits.Gameplay.Shared.Spells;
+using System.Collections.ObjectModel;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Rendering.Effects;
 using CryBits.Rendering.Views;
 
@@ -31,10 +32,9 @@ public readonly record struct BegunVisual(EntityKey Owner, VisualEffectDefinitio
 public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
 {
     /// <summary>How many ticks the server runs in a second.</summary>
-    public int TickRate { get; set; } = CryBits.Core.Time.TickRate.DefaultHertz;
+    public int TickRate { get; set; } = Core.Time.TickRate.DefaultHertz;
 
     /// <summary>How often the server moves a shot, in steps per second.</summary>
-
     // Never drawn further ahead of the server than this.
     private const double MaxAheadTicks = 2;
 
@@ -51,7 +51,7 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
     public IReadOnlyList<ShownShot> Shots => _shots;
 
     /// <summary>The effects that began since the list was last cleared.</summary>
-    public List<BegunVisual> Begun { get; } = [];
+    public Collection<BegunVisual> Begun { get; } = [];
 
     /// <summary>Forgets every shot and effect.</summary>
     public void Clear()
@@ -82,17 +82,25 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
         foreach (var entity in entities)
         {
             var casting = entity.Get<Casting>();
-            if (casting.IsCasting
+            if (
+                casting.IsCasting
                 && content.Definitions.Spells.TryGet(casting.Spell, out var spell)
-                && spell.CastingVisual is { } preparing)
+                && spell.CastingVisual is { } preparing
+            )
             {
-                Hold(new VisualHoldKey(entity.Key, casting.Spell.Value, casting.StartTick), preparing, locate(entity.Key));
+                Hold(
+                    new VisualHoldKey(entity.Key, casting.Spell.Value, casting.StartTick),
+                    preparing,
+                    locate(entity.Key)
+                );
             }
 
             foreach (var status in entity.ActiveStatuses)
             {
-                if (content.Definitions.Get<StatusDefinition>().TryGet(status.StatusId, out var definition)
-                    && definition.Visual is { } lasting)
+                if (
+                    content.Definitions.Get<StatusDefinition>().TryGet(status.StatusId, out var definition)
+                    && definition.Visual is { } lasting
+                )
                 {
                     Hold(new VisualHoldKey(entity.Key, status.StatusId.Value), lasting, locate(entity.Key));
                 }
@@ -116,7 +124,12 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
         var track = Find(owner, shot);
         if (track is null)
         {
-            track = new Track { Owner = owner, Shot = shot, Id = ++_nextShot };
+            track = new Track
+            {
+                Owner = owner,
+                Shot = shot,
+                Id = ++_nextShot,
+            };
             _tracks.Add(track);
         }
         else if (track.Shot != shot)
@@ -131,7 +144,9 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
 
         track.Seen = true;
         var at = new WorldPosition(
-            shot.X + (int)(shot.VelocityX * track.Ahead), shot.Y + (int)(shot.VelocityY * track.Ahead));
+            shot.X + (int)(shot.VelocityX * track.Ahead),
+            shot.Y + (int)(shot.VelocityY * track.Ahead)
+        );
         _shots.Add(new ShownShot(owner, shot, at, track.Id));
 
         if (ShotVisual(shot) is { } trail)
@@ -139,8 +154,12 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
             var facing = Heading.FromVector(shot.VelocityX, shot.VelocityY).Facing;
             var anchors = new VisualAnchors(at, at, at) { Angle = VisualAnchors.AngleOf(facing) };
             Hold(
-                new VisualHoldKey(owner, shot.Source, -track.Id), trail, anchors,
-                shot.VelocityX * TickRate / 1000.0, shot.VelocityY * TickRate / 1000.0);
+                new VisualHoldKey(owner, shot.Source, -track.Id),
+                trail,
+                anchors,
+                shot.VelocityX * TickRate / 1000.0,
+                shot.VelocityY * TickRate / 1000.0
+            );
         }
     }
 
@@ -178,21 +197,25 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
     /// <summary>The weapon that fired a shot, which travels under the identity of its item or its monster.</summary>
     /// <param name="shot">The shot.</param>
     public WeaponProfile? Weapon(Projectile shot) =>
-        content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(shot.Source), out var item)
-            ? item.Weapon
-            : content.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(shot.Source), out var archer)
-                ? archer.Weapon
-                : null;
+        content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(shot.Source), out var item) ? item.Weapon
+        : content.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(shot.Source), out var archer) ? archer.Weapon
+        : null;
 
     private void Hold(
-        in VisualHoldKey key, ContentId<VisualEffectDefinition> visual, VisualAnchors? at,
-        double driftX = 0, double driftY = 0)
+        in VisualHoldKey key,
+        ContentId<VisualEffectDefinition> visual,
+        VisualAnchors? at,
+        double driftX = 0,
+        double driftY = 0
+    )
     {
-        if (at is { } anchors
+        if (
+            at is { } anchors
             && content.Definitions.VisualEffects.TryGet(visual, out var effect)
             && stage.Hold(key, effect, anchors, driftX, driftY)
             && _held.Add(key)
-            && !_before.Contains(key))
+            && !_before.Contains(key)
+        )
         {
             Begun.Add(new BegunVisual(key.Owner, effect, anchors.Feet));
         }

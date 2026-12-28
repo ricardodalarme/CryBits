@@ -50,9 +50,7 @@ internal static class CryBitsModel
         entity.ToTable("accounts", table =>
         {
             table.HasCheckConstraint("ck_accounts_version", "\"Version\" >= 0");
-            table.HasCheckConstraint(
-                "ck_accounts_username_normalized",
-                "length(\"UsernameNormalized\") > 0");
+            table.HasCheckConstraint("ck_accounts_username_normalized", "length(\"UsernameNormalized\") > 0");
         });
 
         entity.HasKey(account => account.Id).HasName("pk_accounts");
@@ -73,7 +71,8 @@ internal static class CryBitsModel
         entity.Property(account => account.PasswordResetTokenExpiresAt).HasColumnType(types.Timestamp);
         entity.Property(account => account.MuteExpiresAt).HasColumnType(types.Timestamp);
 
-        entity.HasIndex(account => account.UsernameNormalized)
+        entity
+            .HasIndex(account => account.UsernameNormalized)
             .IsUnique()
             .HasDatabaseName("ux_accounts_username_normalized");
     }
@@ -83,21 +82,20 @@ internal static class CryBitsModel
         var entity = modelBuilder.Entity<StaffRoleAssignmentEntity>();
         entity.ToTable("staff_role_assignments", table =>
         {
-            table.HasCheckConstraint(
-                "ck_staff_role_assignments_assigned_by",
-                "length(\"AssignedBy\") > 0");
+            table.HasCheckConstraint("ck_staff_role_assignments_assigned_by", "length(\"AssignedBy\") > 0");
         });
 
         entity.HasKey(assignment => assignment.AccountId).HasName("pk_staff_role_assignments");
         entity.Property(assignment => assignment.AccountId).ValueGeneratedNever();
         entity.Property(assignment => assignment.RoleId);
-        entity.Property(assignment => assignment.AssignedBy)
+        entity
+            .Property(assignment => assignment.AssignedBy)
             .HasMaxLength(StaffRoleAssignmentRecord.MaxAssignedByLength)
             .IsRequired();
         entity.Property(assignment => assignment.AssignedAt).HasColumnType(types.Timestamp);
-        entity.HasIndex(assignment => assignment.RoleId)
-            .HasDatabaseName("ix_staff_role_assignments_role_id");
-        entity.HasOne<AccountEntity>()
+        entity.HasIndex(assignment => assignment.RoleId).HasDatabaseName("ix_staff_role_assignments_role_id");
+        entity
+            .HasOne<AccountEntity>()
             .WithOne()
             .HasForeignKey<StaffRoleAssignmentEntity>(assignment => assignment.AccountId)
             .HasConstraintName("fk_staff_role_assignments_accounts")
@@ -135,13 +133,14 @@ internal static class CryBitsModel
         entity.Property(character => character.UpdatedAt).HasColumnType(types.Timestamp);
         entity.Property(character => character.LastSeenAt).HasColumnType(types.Timestamp);
 
-        entity.HasIndex(character => character.NameNormalized)
+        entity
+            .HasIndex(character => character.NameNormalized)
             .IsUnique()
             .HasDatabaseName("ux_characters_name_normalized");
-        entity.HasIndex(character => character.AccountId)
-            .HasDatabaseName("ix_characters_account_id");
+        entity.HasIndex(character => character.AccountId).HasDatabaseName("ix_characters_account_id");
 
-        entity.HasOne<AccountEntity>()
+        entity
+            .HasOne<AccountEntity>()
             .WithMany()
             .HasForeignKey(character => character.AccountId)
             .HasConstraintName("fk_characters_accounts")
@@ -153,15 +152,9 @@ internal static class CryBitsModel
         var entity = modelBuilder.Entity<BanEntity>();
         entity.ToTable("bans", table =>
         {
-            table.HasCheckConstraint(
-                "ck_bans_kind",
-                "\"Kind\" IN (0, 1, 2)");
-            table.HasCheckConstraint(
-                "ck_bans_target",
-                "length(\"Target\") > 0");
-            table.HasCheckConstraint(
-                "ck_bans_banned_by",
-                "length(\"BannedBy\") > 0");
+            table.HasCheckConstraint("ck_bans_kind", "\"Kind\" IN (0, 1, 2)");
+            table.HasCheckConstraint("ck_bans_target", "length(\"Target\") > 0");
+            table.HasCheckConstraint("ck_bans_banned_by", "length(\"BannedBy\") > 0");
         });
 
         entity.HasKey(ban => ban.Id).HasName("pk_bans");
@@ -173,9 +166,7 @@ internal static class CryBitsModel
         entity.Property(ban => ban.CreatedAt).HasColumnType(types.Timestamp);
         entity.Property(ban => ban.ExpiresAt).HasColumnType(types.Timestamp);
 
-        entity.HasIndex(ban => new { ban.Kind, ban.Target })
-            .IsUnique()
-            .HasDatabaseName("ux_bans_kind_target");
+        entity.HasIndex(ban => new { ban.Kind, ban.Target }).IsUnique().HasDatabaseName("ux_bans_kind_target");
     }
 
     private static void ConfigureAdminAudit(ModelBuilder modelBuilder, ColumnTypes types)
@@ -183,15 +174,9 @@ internal static class CryBitsModel
         var entity = modelBuilder.Entity<AdminAuditEntity>();
         entity.ToTable("admin_audit", table =>
         {
-            table.HasCheckConstraint(
-                "ck_admin_audit_requester",
-                "length(\"Requester\") > 0");
-            table.HasCheckConstraint(
-                "ck_admin_audit_command",
-                "length(\"Command\") > 0");
-            table.HasCheckConstraint(
-                "ck_admin_audit_outcome",
-                "length(\"Outcome\") > 0");
+            table.HasCheckConstraint("ck_admin_audit_requester", "length(\"Requester\") > 0");
+            table.HasCheckConstraint("ck_admin_audit_command", "length(\"Command\") > 0");
+            table.HasCheckConstraint("ck_admin_audit_outcome", "length(\"Outcome\") > 0");
         });
 
         entity.HasKey(entry => entry.Id).HasName("pk_admin_audit");
@@ -207,8 +192,7 @@ internal static class CryBitsModel
         entity.Property(entry => entry.Outcome).HasMaxLength(AdminAuditRecord.MaxTextLength).IsRequired();
         entity.Property(entry => entry.ErrorCode).HasMaxLength(AdminAuditRecord.MaxTextLength).IsRequired();
 
-        entity.HasIndex(entry => new { entry.OccurredAt, entry.Id })
-            .HasDatabaseName("ix_admin_audit_occurred_at");
+        entity.HasIndex(entry => new { entry.OccurredAt, entry.Id }).HasDatabaseName("ix_admin_audit_occurred_at");
     }
 
     private static void ConfigureContentRevisions(ModelBuilder modelBuilder, ColumnTypes types)
@@ -218,22 +202,22 @@ internal static class CryBitsModel
         {
             table.HasCheckConstraint(
                 "ck_content_revisions_status",
-                "\"Status\" IN ('Draft', 'Validated', 'Published', 'Live', 'Archived')");
+                "\"Status\" IN ('Draft', 'Validated', 'Published', 'Live', 'Archived')"
+            );
             table.HasCheckConstraint(
                 "ck_content_revisions_draft_has_no_promotion",
-                "\"Status\" <> 'Draft' OR \"PromotedAt\" IS NULL");
+                "\"Status\" <> 'Draft' OR \"PromotedAt\" IS NULL"
+            );
             table.HasCheckConstraint(
                 "ck_content_revisions_live_has_promotion",
-                "\"Status\" <> 'Live' OR \"PromotedAt\" IS NOT NULL");
+                "\"Status\" <> 'Live' OR \"PromotedAt\" IS NOT NULL"
+            );
             table.HasCheckConstraint(
                 "ck_content_revisions_parent_not_self",
-                "\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\"");
-            table.HasCheckConstraint(
-                "ck_content_revisions_schema_hash",
-                "length(\"SchemaHash\") = 64");
-            table.HasCheckConstraint(
-                "ck_content_revisions_manifest_hash",
-                "length(\"ManifestHash\") = 64");
+                "\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\""
+            );
+            table.HasCheckConstraint("ck_content_revisions_schema_hash", "length(\"SchemaHash\") = 64");
+            table.HasCheckConstraint("ck_content_revisions_manifest_hash", "length(\"ManifestHash\") = 64");
         });
 
         entity.HasKey(revision => revision.Id).HasName("pk_content_revisions");
@@ -245,19 +229,18 @@ internal static class CryBitsModel
         entity.Property(revision => revision.CreatedAt).HasColumnType(types.Timestamp);
         entity.Property(revision => revision.PromotedAt).HasColumnType(types.Timestamp);
 
-        entity.HasOne(revision => revision.Parent)
+        entity
+            .HasOne(revision => revision.Parent)
             .WithMany()
             .HasForeignKey(revision => revision.ParentId)
             .HasConstraintName("fk_content_revisions_parent")
             .OnDelete(DeleteBehavior.Restrict);
-        entity.HasIndex(revision => revision.ParentId)
-            .HasDatabaseName("ix_content_revisions_parent_id");
+        entity.HasIndex(revision => revision.ParentId).HasDatabaseName("ix_content_revisions_parent_id");
 
-        entity.HasIndex(revision => revision.Status)
-            .HasDatabaseName("ix_content_revisions_status");
-        entity.HasIndex(revision => revision.CreatedAt)
-            .HasDatabaseName("ix_content_revisions_created_at");
-        entity.HasIndex(revision => revision.Status)
+        entity.HasIndex(revision => revision.Status).HasDatabaseName("ix_content_revisions_status");
+        entity.HasIndex(revision => revision.CreatedAt).HasDatabaseName("ix_content_revisions_created_at");
+        entity
+            .HasIndex(revision => revision.Status)
             .IsUnique()
             .HasFilter("\"Status\" = 'Live'")
             .HasDatabaseName("ux_content_revisions_live");
@@ -274,7 +257,10 @@ internal static class CryBitsModel
             table.HasCheckConstraint("ck_item_history_tick", "\"Tick\" >= 0");
             table.HasCheckConstraint("ck_item_history_reference", "\"Reference\" >= 0");
             table.HasCheckConstraint("ck_item_history_kind", "\"Kind\" IN (0, 1, 2)");
-            table.HasCheckConstraint("ck_item_history_reason", "\"Reason\" IN (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)");
+            table.HasCheckConstraint(
+                "ck_item_history_reason",
+                "\"Reason\" IN (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)"
+            );
         });
 
         entity.HasKey(row => row.Id).HasName("pk_item_history");
@@ -287,16 +273,32 @@ internal static class CryBitsModel
         entity.Property(row => row.Reference);
         entity.Property(row => row.GroundKey);
 
-        entity.HasIndex(row => new { row.CharacterId, row.Tick, row.Id })
+        entity
+            .HasIndex(row => new
+            {
+                row.CharacterId,
+                row.Tick,
+                row.Id,
+            })
             .HasDatabaseName("ix_item_history_character_tick");
-        entity.HasIndex(row => new { row.TraceId, row.Tick, row.Id })
+        entity
+            .HasIndex(row => new
+            {
+                row.TraceId,
+                row.Tick,
+                row.Id,
+            })
             .HasDatabaseName("ix_item_history_trace_tick");
-        entity.HasIndex(row => new { row.ItemId, row.Tick, row.Id })
+        entity
+            .HasIndex(row => new
+            {
+                row.ItemId,
+                row.Tick,
+                row.Id,
+            })
             .HasDatabaseName("ix_item_history_item_tick");
-        entity.HasIndex(row => new { row.Reference, row.Tick })
-            .HasDatabaseName("ix_item_history_reference_tick");
-        entity.HasIndex(row => row.OccurredAt)
-            .HasDatabaseName("ix_item_history_occurred_at");
+        entity.HasIndex(row => new { row.Reference, row.Tick }).HasDatabaseName("ix_item_history_reference_tick");
+        entity.HasIndex(row => row.OccurredAt).HasDatabaseName("ix_item_history_occurred_at");
     }
 
     private static void ConfigureWorldVariables(ModelBuilder modelBuilder, ColumnTypes types)
@@ -331,9 +333,7 @@ internal static class CryBitsModel
         entity.ToTable("outbox_messages", table =>
         {
             table.HasCheckConstraint("ck_outbox_messages_attempts", "\"Attempts\" >= 0");
-            table.HasCheckConstraint(
-                "ck_outbox_messages_attempts_max",
-                $"\"Attempts\" <= {OutboxMessage.MaxAttempts}");
+            table.HasCheckConstraint("ck_outbox_messages_attempts_max", $"\"Attempts\" <= {OutboxMessage.MaxAttempts}");
         });
 
         entity.HasKey(message => message.Id).HasName("pk_outbox_messages");
@@ -346,14 +346,15 @@ internal static class CryBitsModel
         entity.Property(message => message.LastError).HasMaxLength(2048);
         entity.Property(message => message.DeadLetteredAt).HasColumnType(types.Timestamp);
 
-        entity.HasIndex(message => new
-        {
-            message.ProcessedAt,
-            message.DeadLetteredAt,
-            message.NextAttemptAt,
-            message.OccurredAt,
-            message.Id,
-        })
+        entity
+            .HasIndex(message => new
+            {
+                message.ProcessedAt,
+                message.DeadLetteredAt,
+                message.NextAttemptAt,
+                message.OccurredAt,
+                message.Id,
+            })
             .HasDatabaseName("ix_outbox_messages_pending");
     }
 

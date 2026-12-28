@@ -2,7 +2,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Tests.Validation;
 
@@ -45,12 +44,12 @@ public sealed class ValidationReportTests
     [Fact]
     public void Report_exposes_counts_and_validity()
     {
-        var entries = ValidationTestData.CreateEntries()
-            .SetItem(ValidationTestData.ItemNameKey, " ");
+        var entries = ValidationTestData.CreateEntries().SetItem(ValidationTestData.ItemNameKey, " ");
 
         var snapshot = ValidationTestData.CreateSnapshot(
             items: [ValidationTestData.CreateItem() with { Icon = ValidationTestData.UnknownAssetId }],
-            localization: ValidationTestData.CreateLocalization(entries));
+            localization: ValidationTestData.CreateLocalization(entries)
+        );
 
         var report = ContentValidator.Validate(snapshot);
 
@@ -87,7 +86,8 @@ public sealed class ValidationReportTests
                     Drops = [new LootEntry(ValidationTestData.ItemId, 2000, 5, 1)],
                 },
             ],
-            localization: ValidationTestData.CreateLocalization(entries));
+            localization: ValidationTestData.CreateLocalization(entries)
+        );
 
         var report = ContentValidator.Validate(snapshot);
 
@@ -116,7 +116,8 @@ public sealed class ValidationReportTests
                     Shop = ValidationTestData.UnknownShopId,
                     Drops = [new LootEntry(ValidationTestData.UnknownItemId, 0, 0, 0)],
                 },
-            ]);
+            ]
+        );
 
         var first = ContentValidator.Validate(snapshot);
         var second = ContentValidator.Validate(snapshot);
@@ -154,8 +155,7 @@ public sealed class ValidationReportTests
     [Fact]
     public void Invalid_data_inside_definitions_never_throws()
     {
-        var entries = ValidationTestData.CreateEntries()
-            .SetItem(ValidationTestData.ItemNameKey, null!);
+        var entries = ValidationTestData.CreateEntries().SetItem(ValidationTestData.ItemNameKey, null!);
 
         var snapshot = ValidationTestData.CreateSnapshot(
             classes:
@@ -165,7 +165,7 @@ public sealed class ValidationReportTests
                     Name = default,
                     Description = null,
                     StartingItems = default,
-                    StartDirection = (CryBits.Core.Math.Direction)42,
+                    StartDirection = (Core.Math.Direction)42,
                     AllowedGenders = 0,
                 },
             ],
@@ -191,44 +191,39 @@ public sealed class ValidationReportTests
                 },
             ],
             shops: [ValidationTestData.CreateShop() with { Items = default }],
-            tilesets:
-            [
-                ValidationTestData.CreateTileset() with
-                {
-                    Tiles = default,
-                    TileWidth = 0,
-                    Texture = default,
-                },
-            ],
+            tilesets: [ValidationTestData.CreateTileset() with { Tiles = default, TileWidth = 0, Texture = default }],
             maps:
             [
                 ValidationTestData.CreateFirstMap(
                     ValidationTestData.CreateFirstDefinition() with
                     {
-                        Bounds = new CryBits.Core.Math.TileRect(0, 0, int.MaxValue, int.MaxValue),
+                        Bounds = new Core.Math.TileRect(0, 0, int.MaxValue, int.MaxValue),
                         AssetPalette = default,
                         Spawns = default,
                         Npcs = default,
                         Warps = default,
                         Name = default,
-                    }),
+                    }
+                ),
                 ValidationTestData.CreateSecondMap(),
             ],
             assets:
             [
                 .. ValidationTestData.CreateAssets(),
-                new CryBits.Content.Assets.AssetDescriptor(
+                new Content.Assets.AssetDescriptor(
                     ValidationTestData.UnknownAssetId,
-                    CryBits.Content.Assets.AssetKind.Animation,
-                    CryBits.Core.Hashing.ContentHash.FromUtf8("garbage"),
+                    Content.Assets.AssetKind.Animation,
+                    Core.Hashing.ContentHash.FromUtf8("garbage"),
                     0,
                     0,
                     0,
                     0,
                     0,
-                    [new CryBits.Content.Assets.AnimationFrame(0, 0, 32, 32, 4)]),
+                    [new Content.Assets.AnimationFrame(0, 0, 32, 32, 4)]
+                ),
             ],
-            localization: ValidationTestData.CreateLocalization(entries));
+            localization: ValidationTestData.CreateLocalization(entries)
+        );
 
         var report = ContentValidator.Validate(snapshot);
 
@@ -247,7 +242,9 @@ public sealed class ValidationReportTests
     {
         var snapshot = ValidationTestData.CreateSnapshot(
             localization: ValidationTestData.CreateLocalization(
-                ValidationTestData.CreateEntries().Remove(ValidationTestData.ItemNameKey)));
+                ValidationTestData.CreateEntries().Remove(ValidationTestData.ItemNameKey)
+            )
+        );
 
         var report = ContentValidator.Validate(snapshot);
 
@@ -263,12 +260,15 @@ public sealed class ValidationReportTests
     {
         var report = ContentValidator.Validate(
             ValidationTestData.CreateSnapshot(
-                items: [ValidationTestData.CreateItem() with { Icon = ValidationTestData.UnknownAssetId }]));
+                items: [ValidationTestData.CreateItem() with { Icon = ValidationTestData.UnknownAssetId }]
+            )
+        );
 
         var diagnostics = Assert.IsAssignableFrom<IList<Diagnostic>>(report.Diagnostics);
 
         Assert.True(diagnostics.IsReadOnly);
-        Assert.Throws<NotSupportedException>(
-            () => diagnostics.Add(new Diagnostic("content.test", DiagnosticSeverity.Error, "message")));
+        Assert.Throws<NotSupportedException>(() =>
+            diagnostics.Add(new Diagnostic("content.test", DiagnosticSeverity.Error, "message"))
+        );
     }
 }

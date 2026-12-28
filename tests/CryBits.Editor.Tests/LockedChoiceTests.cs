@@ -1,7 +1,7 @@
-using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Folders;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Services;
 
@@ -22,11 +22,13 @@ public sealed class LockedChoiceTests : IDisposable
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<DialogueDefinition>();
-        module.SelectedDefinition = module.Definitions.First(
-            entry => module.DialogueForm.Id == entry.Id || Dialogue(folder, entry.Id).Nodes.Any(static n => n.Choices.Length > 0));
+        module.SelectedDefinition = module.Definitions.First(entry =>
+            module.DialogueForm.Id == entry.Id || Dialogue(folder, entry.Id).Nodes.Any(static n => n.Choices.Length > 0)
+        );
         var id = module.DialogueForm.Id;
 
-        module.DialogueForm.Nodes.First(static node => node.Choices.Count > 0).Choices[0].LockedText = "needs Strength 15";
+        module.DialogueForm.Nodes.First(static node => node.Choices.Count > 0).Choices[0].LockedText =
+            "needs Strength 15";
         Assert.True(module.DialogueForm.Commit());
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
         Assert.Equal(SaveOutcome.Saved, saved.Outcome);

@@ -1,10 +1,9 @@
-using CryBits.Content.Definitions;
-using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
 using System.Reflection;
-using CryBits.Simulation.Scheduling;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
-using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Simulation.Modules;
 
@@ -42,7 +41,8 @@ public sealed class ServerBuilder : GamePartBuilder
         if (!Registry<ClientViews>().TryAdd(view))
         {
             throw new ModuleException(
-                $"{Game.CurrentModule?.Name ?? "(program)"}: {typeof(T).Name} already has a client view.");
+                $"{Game.CurrentModule?.Name ?? "(program)"}: {typeof(T).Name} already has a client view."
+            );
         }
 
         return this;
@@ -74,10 +74,9 @@ public sealed class ServerBuilder : GamePartBuilder
     {
         ArgumentNullException.ThrowIfNull(delivery);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxPerTick);
-        _deliveries.Add((
-            Game.CurrentModule?.Name ?? "(program)",
-            typeof(TSent),
-            visitor => visitor.Delivery(delivery, maxPerTick)));
+        _deliveries.Add(
+            (Game.CurrentModule?.Name ?? "(program)", typeof(TSent), visitor => visitor.Delivery(delivery, maxPerTick))
+        );
         return this;
     }
 
@@ -88,11 +87,13 @@ public sealed class ServerBuilder : GamePartBuilder
         where TEvent : struct, IWireContract<TEvent>
     {
         ArgumentNullException.ThrowIfNull(audience);
-        return SendEvent((in TEvent fact, IEventViewer viewer, out TEvent sent) =>
-        {
-            sent = fact;
-            return audience(in fact, viewer);
-        });
+        return SendEvent(
+            (in TEvent fact, IEventViewer viewer, out TEvent sent) =>
+            {
+                sent = fact;
+                return audience(in fact, viewer);
+            }
+        );
     }
 
     /// <summary>
@@ -123,7 +124,8 @@ public sealed class ServerBuilder : GamePartBuilder
     public ServerBuilder AddSystem<TSystem>(
         Func<IServiceProvider, TSystem> create,
         string? name = null,
-        string? stage = null)
+        string? stage = null
+    )
         where TSystem : ISystem => Add(typeof(TSystem), services => create(services), true, name, stage);
 
     /// <summary>The registry of one feature, made on first use.</summary>
@@ -153,7 +155,8 @@ public sealed class ServerBuilder : GamePartBuilder
                 {
                     throw new ModuleException(
                         $"{system.Module}: {system.Type.Name} uses {component.Name}, which no module registers with AddComponent. "
-                        + "Built-in components come with the shared part of the built-in gameplay.");
+                            + "Built-in components come with the shared part of the built-in gameplay."
+                    );
                 }
             }
 
@@ -162,7 +165,8 @@ public sealed class ServerBuilder : GamePartBuilder
                 if (!model.Commands.Contains(handles.Command))
                 {
                     throw new ModuleException(
-                        $"{system.Module}: {system.Type.Name} handles {handles.Command.Name}, which no module registers with AddCommand, so it would never receive one.");
+                        $"{system.Module}: {system.Type.Name} handles {handles.Command.Name}, which no module registers with AddCommand, so it would never receive one."
+                    );
                 }
 
                 handled.Add(handles.Command);
@@ -173,10 +177,14 @@ public sealed class ServerBuilder : GamePartBuilder
         {
             if (!_systems.Exists(s => s.Name == then || s.Stage == then))
             {
-                var known = _systems.SelectMany(s => new[] { s.Name, s.Stage }).OfType<string>()
-                    .Distinct().Order(StringComparer.Ordinal);
+                var known = _systems
+                    .SelectMany(s => new[] { s.Name, s.Stage })
+                    .OfType<string>()
+                    .Distinct()
+                    .Order(StringComparer.Ordinal);
                 throw new ModuleException(
-                    $"Cannot run '{then}' after '{first}': no module adds '{then}'. Known names: {string.Join(", ", known)}.");
+                    $"Cannot run '{then}' after '{first}': no module adds '{then}'. Known names: {string.Join(", ", known)}."
+                );
             }
         }
 
@@ -186,9 +194,13 @@ public sealed class ServerBuilder : GamePartBuilder
         }
 
         // The engine's own effects are handled by the built-in feature, which a test world may leave out.
-        foreach (var (kind, name, type) in model.Effects.Of<Effect>().Select(e => ("effect", e.Name, e.Type))
-            .Concat(model.Effects.Of<Condition>().Select(e => ("condition", e.Name, e.Type)))
-            .Concat(model.Effects.Of<EventCommand>().Select(e => ("event command", e.Name, e.Type))))
+        foreach (
+            var (kind, name, type) in model
+                .Effects.Of<Effect>()
+                .Select(e => ("effect", e.Name, e.Type))
+                .Concat(model.Effects.Of<Condition>().Select(e => ("condition", e.Name, e.Type)))
+                .Concat(model.Effects.Of<EventCommand>().Select(e => ("event command", e.Name, e.Type)))
+        )
         {
             if (!ContentVocabulary.BuiltIn.TryGetName(type, out _) && !_registries.Values.Any(r => r.Handles(type)))
             {
@@ -201,7 +213,8 @@ public sealed class ServerBuilder : GamePartBuilder
             if (!model.Events.Contains(delivery.Sent))
             {
                 throw new ModuleException(
-                    $"{delivery.Module}: {delivery.Sent.Name} is sent but no module registers it with AddEvent.");
+                    $"{delivery.Module}: {delivery.Sent.Name} is sent but no module registers it with AddEvent."
+                );
             }
         }
 
@@ -209,15 +222,23 @@ public sealed class ServerBuilder : GamePartBuilder
             model,
             [
                 .. _systems
-                    .Select(s => s with
-                    {
-                        After = [.. _orders.Where(o => o.Then == s.Name || o.Then == s.Stage)
-                            .Select(o => o.First).Order(StringComparer.Ordinal)],
-                    })
+                    .Select(s =>
+                        s with
+                        {
+                            After =
+                            [
+                                .. _orders
+                                    .Where(o => o.Then == s.Name || o.Then == s.Stage)
+                                    .Select(o => o.First)
+                                    .Order(StringComparer.Ordinal),
+                            ],
+                        }
+                    )
                     .OrderBy(s => s.Name, StringComparer.Ordinal),
             ],
-            new Dictionary<Type, IServerRegistry>(_registries),
-            [.. _deliveries.Select(d => d.Visit)]);
+            [with(_registries)],
+            [.. _deliveries.Select(d => d.Visit)]
+        );
 
         // Fails at startup, not on the first zone. Systems that need services are checked with the first zone.
         if (!_systems.Exists(s => s.NeedsServices))
@@ -242,20 +263,23 @@ public sealed class ServerBuilder : GamePartBuilder
         Func<IServiceProvider, ISystem> create,
         bool needsServices,
         string? name,
-        string? stage)
+        string? stage
+    )
     {
         var module = Game.CurrentModule;
         var owner = module?.Name ?? "(program)";
         var attribute = type.GetCustomAttribute<SystemAttribute>()
             ?? throw new ModuleException($"{owner}: {type.Name} needs a [System] attribute.");
-        var systemName = name ?? attribute.Name
+        var systemName = name
+            ?? attribute.Name
             ?? throw new ModuleException($"{owner}: {type.Name} needs a name: [System(Name = \"mygame.thing\")].");
         ModuleNames.Check("system", systemName, module);
 
         if (_systems.Find(s => s.Type == type || s.Name == systemName) is { } other)
         {
             throw new ModuleException(
-                $"{owner}: system '{systemName}' ({type.Name}) clashes with '{other.Name}' ({other.Type.Name}) added by {other.Module}.");
+                $"{owner}: system '{systemName}' ({type.Name}) clashes with '{other.Name}' ({other.Type.Name}) added by {other.Module}."
+            );
         }
 
         _systems.Add(new SystemRegistration(type, systemName, stage ?? attribute.Stage, owner, create, needsServices));
@@ -269,7 +293,8 @@ internal sealed record SystemRegistration(
     string? Stage,
     string Module,
     Func<IServiceProvider, ISystem> Create,
-    bool NeedsServices)
+    bool NeedsServices
+)
 {
     /// <summary>Names the program asked this system to run after.</summary>
     public ImmutableArray<string> After { get; init; } = [];

@@ -9,7 +9,6 @@ public sealed class DeathModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game
-            .AddEvent<EntityDiedEvent>();
+        game.AddEvent<EntityDiedEvent>();
     }
 }

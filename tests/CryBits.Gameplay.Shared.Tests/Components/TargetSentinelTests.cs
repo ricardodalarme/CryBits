@@ -1,6 +1,6 @@
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Combat;
-using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Shared.Tests.Components;
 

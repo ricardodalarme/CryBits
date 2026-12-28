@@ -1,10 +1,10 @@
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Chat;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Chat;
 using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Chat;
@@ -28,7 +28,8 @@ internal static class Emotes
         }
 
         var stored = FixedString32.From(name);
-        return !SpriteSheetDefinition.IsPlayedByGame(name) && stored.ToString() == name && Has(content, world, actor, name)
+        return
+            !SpriteSheetDefinition.IsPlayedByGame(name) && stored.ToString() == name && Has(content, world, actor, name)
             ? stored
             : null;
     }
@@ -56,8 +57,10 @@ internal static class Emotes
         }
 
         var appearance = world.Read<Appearance>(actor);
-        if (content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(actor).Class, out var found)
-            && found.TryGetLook(appearance.Look.Value, out LookDefinition? look))
+        if (
+            content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(actor).Class, out var found)
+            && found.TryGetLook(appearance.Look.Value, out var look)
+        )
         {
             foreach (var layer in look!.Layers)
             {

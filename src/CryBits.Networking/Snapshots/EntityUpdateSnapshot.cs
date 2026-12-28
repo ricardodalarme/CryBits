@@ -14,6 +14,4 @@ namespace CryBits.Networking.Snapshots;
 /// The alias must already be known from an earlier spawn or alias record; an
 /// unknown alias is a protocol error rather than an implicit spawn.
 /// </remarks>
-public readonly record struct EntityUpdateSnapshot(
-    WireEntityId Id,
-    ReadOnlyMemory<byte> Components);
+public readonly record struct EntityUpdateSnapshot(WireEntityId Id, ReadOnlyMemory<byte> Components);

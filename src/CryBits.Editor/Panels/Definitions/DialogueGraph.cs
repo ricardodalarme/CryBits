@@ -1,8 +1,8 @@
+using System.Collections.Immutable;
 using Avalonia;
 using CryBits.Content.Definitions;
 using CryBits.Editor.Panels.Graph;
 using CryBits.Editor.ViewModels;
-using System.Collections.Immutable;
 
 namespace CryBits.Editor.Panels.Definitions;
 
@@ -70,14 +70,10 @@ public sealed class DialogueGraph : ViewModelBase
     private readonly Func<string?> _project;
     private readonly Dictionary<Guid, Dictionary<string, Point>> _places = [];
     private readonly Dictionary<DialogueNodeRow, string> _ids = [];
-    private Dictionary<string, DialogueNodeRow> _rows = new(StringComparer.Ordinal);
+    private Dictionary<string, DialogueNodeRow> _rows = [with(StringComparer.Ordinal)];
     private IReadOnlyList<GraphNode> _nodes = [];
     private DialogueNodeRow? _selected;
-    private Guid _dialogue;
-    private string? _selectedId;
     private Point? _nextPlace;
-    private bool _isShown;
-    private string _summary = string.Empty;
 
     internal DialogueGraph(DialogueEditorForm form, Func<string?> project)
     {
@@ -92,10 +88,10 @@ public sealed class DialogueGraph : ViewModelBase
     /// <summary>Whether the graph is shown instead of the list.</summary>
     public bool IsShown
     {
-        get => _isShown;
+        get;
         set
         {
-            if (SetProperty(ref _isShown, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(IsListShown));
                 OnPropertyChanged(nameof(ListNodes));
@@ -105,17 +101,17 @@ public sealed class DialogueGraph : ViewModelBase
     }
 
     /// <summary>The lines the list draws; none while the graph is shown, so it is not built twice.</summary>
-    public IReadOnlyList<DialogueNodeRow>? ListNodes => _isShown ? null : _form.Nodes;
+    public IReadOnlyList<DialogueNodeRow>? ListNodes => IsShown ? null : _form.Nodes;
 
     /// <summary>Whether the list is shown.</summary>
     public bool IsListShown
     {
-        get => !_isShown;
+        get => !IsShown;
         set => IsShown = !value;
     }
 
     /// <summary>The identity of the dialogue the last build drew.</summary>
-    public Guid Dialogue => _dialogue;
+    public Guid Dialogue { get; private set; }
 
     /// <summary>The line whose full form is beside the graph.</summary>
     public DialogueNodeRow? Selected
@@ -134,36 +130,35 @@ public sealed class DialogueGraph : ViewModelBase
     public bool HasSelection => _selected is not null;
 
     /// <summary>The node id of the selected line.</summary>
-    public string? SelectedId => _selectedId;
+    public string? SelectedId { get; private set; }
 
     /// <summary>How many lines there are, and how many are never reached.</summary>
     public string Summary
     {
-        get => _summary;
-        private set => SetProperty(ref _summary, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = string.Empty;
 
     /// <summary>Where each node stands.</summary>
-    public IReadOnlyDictionary<string, Point> Places =>
-        _places.TryGetValue(_dialogue, out var places) ? places : new Dictionary<string, Point>();
+    public IReadOnlyDictionary<string, Point> Places => _places.TryGetValue(Dialogue, out var places) ? places : [];
 
     /// <summary>Drops what was read from the open game, when it is closed or read again.</summary>
     public void Forget()
     {
         _places.Clear();
         _ids.Clear();
-        _dialogue = Guid.Empty;
-        _selectedId = null;
+        Dialogue = Guid.Empty;
+        SelectedId = null;
         Selected = null;
     }
 
     /// <summary>Reads the form and returns its nodes, placing the ones that have no place yet.</summary>
     public IReadOnlyList<GraphNode> Build()
     {
-        if (_dialogue != _form.Id)
+        if (Dialogue != _form.Id)
         {
-            _dialogue = _form.Id;
-            _selectedId = null;
+            Dialogue = _form.Id;
+            SelectedId = null;
             _ids.Clear();
         }
 
@@ -172,7 +167,7 @@ public sealed class DialogueGraph : ViewModelBase
         var starts = DialogueReach.Starts(rows).ToArray();
 
         // Keys are unique in a valid dialogue; a half-typed one must not break the drawing.
-        _rows = new Dictionary<string, DialogueNodeRow>(StringComparer.Ordinal);
+        _rows = [with(StringComparer.Ordinal)];
         var idOfKey = new Dictionary<string, string>(StringComparer.Ordinal);
         var ids = new List<string>(rows.Count);
         foreach (var row in rows)
@@ -203,45 +198,56 @@ public sealed class DialogueGraph : ViewModelBase
                 title += "  · ! never reached";
             }
 
-            var ports = row.Choices.Select((choice, index) =>
-            {
-                var text = choice.Text.Length == 0 ? "(no words yet)" : choice.Text;
-                var next = choice.Next.Id;
-                var target = next is null ? null : idOfKey.GetValueOrDefault(next);
-                var end = next is null ? " [ends]" : target is null ? FormattableString.Invariant($" [missing: {next}]") : string.Empty;
-                return new GraphPort(FormattableString.Invariant($"{index + 1}.{end} {text}"), target);
-            }).ToImmutableArray();
+            var ports = row
+                .Choices.Select(
+                    (choice, index) =>
+                    {
+                        var text = choice.Text.Length == 0 ? "(no words yet)" : choice.Text;
+                        var next = choice.Next.Id;
+                        var target = next is null ? null : idOfKey.GetValueOrDefault(next);
+                        var end =
+                            next is null ? " [ends]"
+                            : target is null ? FormattableString.Invariant($" [missing: {next}]")
+                            : string.Empty;
+                        return new GraphPort(FormattableString.Invariant($"{index + 1}.{end} {text}"), target);
+                    }
+                )
+                .ToImmutableArray();
 
-            nodes.Add(new GraphNode(
-                id,
-                title,
-                row.Text.Length == 0 ? "(nothing said yet)" : row.Text,
-                ports,
-                Marked: unreachable.Contains(row),
-                CanAddPort: row.Choices.Count < DialogueDefinition.MaxChoices));
+            nodes.Add(
+                new GraphNode(
+                    id,
+                    title,
+                    row.Text.Length == 0 ? "(nothing said yet)" : row.Text,
+                    ports,
+                    Marked: unreachable.Contains(row),
+                    CanAddPort: row.Choices.Count < DialogueDefinition.MaxChoices
+                )
+            );
         }
 
         _nodes = nodes;
         Place(rows, ids);
-        _selectedId = _selected is not null && _ids.TryGetValue(_selected, out var kept) ? kept : _selectedId;
-        Selected = _selectedId is not null ? _rows.GetValueOrDefault(_selectedId) : null;
-        _selectedId = Selected is null ? null : _selectedId;
+        SelectedId = _selected is not null && _ids.TryGetValue(_selected, out var kept) ? kept : SelectedId;
+        Selected = SelectedId is not null ? _rows.GetValueOrDefault(SelectedId) : null;
+        SelectedId = Selected is null ? null : SelectedId;
         foreach (var gone in _ids.Keys.Where(row => !rows.Contains(row)).ToArray())
         {
             _ids.Remove(gone);
         }
 
-        Summary = unreachable.Count == 0
-            ? FormattableString.Invariant($"{rows.Count} lines")
-            : FormattableString.Invariant($"{rows.Count} lines, ! {unreachable.Count} never reached");
+        Summary =
+            unreachable.Count == 0
+                ? FormattableString.Invariant($"{rows.Count} lines")
+                : FormattableString.Invariant($"{rows.Count} lines, ! {unreachable.Count} never reached");
         return nodes;
     }
 
     /// <summary>Selects a node, or none.</summary>
     public void Select(string? id)
     {
-        _selectedId = id is not null && _rows.ContainsKey(id) ? id : null;
-        Selected = _selectedId is null ? null : _rows[_selectedId];
+        SelectedId = id is not null && _rows.ContainsKey(id) ? id : null;
+        Selected = SelectedId is null ? null : _rows[SelectedId];
     }
 
     /// <summary>Makes a choice lead to a line, or end the conversation.</summary>
@@ -263,7 +269,7 @@ public sealed class DialogueGraph : ViewModelBase
             key = line.Key;
         }
 
-        row.Next = _form.NextChoiceFor(key);
+        row.Next = DialogueEditorForm.NextChoiceFor(key);
         _form.Commit();
     }
 
@@ -284,7 +290,7 @@ public sealed class DialogueGraph : ViewModelBase
         _form.AddNode(null);
         if (_form.Nodes.Count > 0)
         {
-            _selectedId = _form.Nodes[^1].Key;
+            SelectedId = _form.Nodes[^1].Key;
             _selected = _form.Nodes[^1];
             Build();
             OnPropertyChanged(nameof(Selected));
@@ -306,7 +312,7 @@ public sealed class DialogueGraph : ViewModelBase
     /// <summary>Keeps where the maker left a node.</summary>
     public void Move(string node, Point to)
     {
-        if (_places.TryGetValue(_dialogue, out var places) && places.ContainsKey(node))
+        if (_places.TryGetValue(Dialogue, out var places) && places.ContainsKey(node))
         {
             places[node] = to;
             Persist();
@@ -317,7 +323,7 @@ public sealed class DialogueGraph : ViewModelBase
     public void Tidy()
     {
         var starts = DialogueReach.Starts(_form.Nodes).Select(row => _ids.GetValueOrDefault(row)).OfType<string>();
-        _places[_dialogue] = GraphLayout.Arrange(_nodes, starts);
+        _places[Dialogue] = GraphLayout.Arrange(_nodes, starts);
         Persist();
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -327,16 +333,20 @@ public sealed class DialogueGraph : ViewModelBase
 
     private void Place(IReadOnlyList<DialogueNodeRow> rows, List<string> ids)
     {
-        if (!_places.TryGetValue(_dialogue, out var places))
+        if (!_places.TryGetValue(Dialogue, out var places))
         {
-            _places[_dialogue] = places = GraphLayoutStore.Load(_project(), _dialogue);
+            _places[Dialogue] = places = GraphLayoutStore.Load(_project(), Dialogue);
         }
 
         // A renamed line stays where it was.
         for (var index = 0; index < rows.Count; index++)
         {
-            if (_ids.TryGetValue(rows[index], out var before) && before != ids[index]
-                && !places.ContainsKey(ids[index]) && places.TryGetValue(before, out var at))
+            if (
+                _ids.TryGetValue(rows[index], out var before)
+                && before != ids[index]
+                && !places.ContainsKey(ids[index])
+                && places.TryGetValue(before, out var at)
+            )
             {
                 places[ids[index]] = at;
             }
@@ -364,7 +374,8 @@ public sealed class DialogueGraph : ViewModelBase
             // What is already there does not move: a new line goes where it was dropped, or underneath.
             foreach (var id in unplaced)
             {
-                var below = _nodes.Where(node => places.ContainsKey(node.Id))
+                var below = _nodes
+                    .Where(node => places.ContainsKey(node.Id))
                     .Select(node => places[node.Id].Y + node.Height + 36)
                     .DefaultIfEmpty(0)
                     .Max();
@@ -378,10 +389,11 @@ public sealed class DialogueGraph : ViewModelBase
 
     private void Persist()
     {
-        var places = _places[_dialogue];
+        var places = _places[Dialogue];
         GraphLayoutStore.Save(
             _project(),
-            _dialogue,
-            _nodes.Where(node => places.ContainsKey(node.Id)).ToDictionary(node => node.Id, node => places[node.Id]));
+            Dialogue,
+            _nodes.Where(node => places.ContainsKey(node.Id)).ToDictionary(node => node.Id, node => places[node.Id])
+        );
     }
 }

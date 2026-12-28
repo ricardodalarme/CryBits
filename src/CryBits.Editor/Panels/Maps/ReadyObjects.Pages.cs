@@ -17,7 +17,8 @@ public static partial class ReadyObjects
         MapDefinition map,
         TilePosition tile,
         ReadyObject form,
-        Func<string, string, string, LocalizationKey> line)
+        Func<string, string, string, LocalizationKey> line
+    )
     {
         var after = form.PictureAfter.IsEmpty ? form.Picture : form.PictureAfter;
         var switchName = GameText.Slug(form.Switch, "gate").Replace('-', '_');
@@ -32,7 +33,8 @@ public static partial class ReadyObjects
                 line,
                 new SetVariableEffect("self.opened", VariableScope.Character, VariableOperation.Set, 1),
                 opened,
-                "It is empty."),
+                "It is empty."
+            ),
             ReadyObjectKind.DailyChest => BuildChestPages(
                 form,
                 after,
@@ -42,14 +44,16 @@ public static partial class ReadyObjects
                     AmountFormula = "day",
                 },
                 new FormulaCondition("var.self.day == day"),
-                "Come back tomorrow."),
+                "Come back tomorrow."
+            ),
             ReadyObjectKind.SharedChest => BuildChestPages(
                 form,
                 after,
                 line,
                 new SetVariableEffect("self.opened", VariableScope.World, VariableOperation.Set, 1),
                 new VariableCondition("self.opened", VariableScope.World),
-                "It is empty."),
+                "It is empty."
+            ),
             ReadyObjectKind.Pickup => BuildPickupPages(form, line),
             ReadyObjectKind.QuestBoard => BuildBoardPages(content, form, line),
             ReadyObjectKind.PressurePlate =>
@@ -62,8 +66,9 @@ public static partial class ReadyObjects
                     Picture = form.Picture,
                     Commands =
                     [
-                        new EffectsCommand(
-                            [new SetVariableEffect(switchName, VariableScope.World, VariableOperation.Set, 1)]),
+                        new EffectsCommand([
+                            new SetVariableEffect(switchName, VariableScope.World, VariableOperation.Set, 1),
+                        ]),
                     ],
                 },
                 new EventPage
@@ -75,8 +80,9 @@ public static partial class ReadyObjects
                     Picture = after,
                     Commands =
                     [
-                        new EffectsCommand(
-                            [new SetVariableEffect(switchName, VariableScope.World, VariableOperation.Set, 0)]),
+                        new EffectsCommand([
+                            new SetVariableEffect(switchName, VariableScope.World, VariableOperation.Set, 0),
+                        ]),
                     ],
                 },
             ],
@@ -144,8 +150,7 @@ public static partial class ReadyObjects
                     Layer = EventLayer.Below,
                     Commands =
                     [
-                        new EffectsCommand(
-                        [
+                        new EffectsCommand([
                             new GiveItemEffect(form.Item, form.Amount),
                             new SetVariableEffect("self.welcomed", VariableScope.Character, VariableOperation.Set, 1),
                         ]),
@@ -190,16 +195,26 @@ public static partial class ReadyObjects
                         new IfCommand(
                             [new HasItemCondition(form.Item)],
                             [
-                                new EffectsCommand(
-                                [
+                                new EffectsCommand([
                                     new SetVariableEffect(
-                                        "self.opened", VariableScope.Character, VariableOperation.Set, 1),
+                                        "self.opened",
+                                        VariableScope.Character,
+                                        VariableOperation.Set,
+                                        1
+                                    ),
                                 ]),
                             ],
-                            [new SayCommand(line(form.Text, "It is locked.", "locked"))]),
+                            [new SayCommand(line(form.Text, "It is locked.", "locked"))]
+                        ),
                     ],
                 },
-                new EventPage { Conditions = [opened], Blocks = false, Layer = EventLayer.Below, Picture = after },
+                new EventPage
+                {
+                    Conditions = [opened],
+                    Blocks = false,
+                    Layer = EventLayer.Below,
+                    Picture = after,
+                },
             ],
             ReadyObjectKind.Lever =>
             [
@@ -209,8 +224,9 @@ public static partial class ReadyObjects
                     Blocks = true,
                     Commands =
                     [
-                        new EffectsCommand(
-                            [new SetVariableEffect(switchName, VariableScope.World, VariableOperation.Set, 1)]),
+                        new EffectsCommand([
+                            new SetVariableEffect(switchName, VariableScope.World, VariableOperation.Set, 1),
+                        ]),
                     ],
                 },
                 new EventPage
@@ -229,14 +245,21 @@ public static partial class ReadyObjects
                     Blocks = true,
                     Commands = [new SayCommand(line(form.Text, "The gate is closed.", "closed"))],
                 },
-                new EventPage { Conditions = [switchOn], Blocks = false, Layer = EventLayer.Below, Picture = after },
+                new EventPage
+                {
+                    Conditions = [switchOn],
+                    Blocks = false,
+                    Layer = EventLayer.Below,
+                    Picture = after,
+                },
             ],
         };
     }
 
     private static ImmutableArray<EventPage> BuildLadderPages(
         ReadyObject form,
-        Func<string, string, string, LocalizationKey> line)
+        Func<string, string, string, LocalizationKey> line
+    )
     {
         var commands = ImmutableArray.CreateBuilder<EventCommand>(2);
         commands.Add(new EffectsCommand([new WarpEffect(form.TargetMap, form.TargetPosition)]));
@@ -259,11 +282,13 @@ public static partial class ReadyObjects
 
     private static ImmutableArray<EventPage> BuildHiddenPassagePages(
         ReadyObject form,
-        Func<string, string, string, LocalizationKey> line)
+        Func<string, string, string, LocalizationKey> line
+    )
     {
         var commands = ImmutableArray.CreateBuilder<EventCommand>(2);
-        commands.Add(new EffectsCommand(
-            [new SetVariableEffect("self.found", VariableScope.Character, VariableOperation.Set, 1)]));
+        commands.Add(
+            new EffectsCommand([new SetVariableEffect("self.found", VariableScope.Character, VariableOperation.Set, 1)])
+        );
         if (!string.IsNullOrWhiteSpace(form.Text))
         {
             commands.Add(new NoticeCommand(line(form.Text, string.Empty, "passage")));
@@ -295,20 +320,16 @@ public static partial class ReadyObjects
         Func<string, string, string, LocalizationKey> line,
         SetVariableEffect markOpened,
         Condition openedCondition,
-        string emptyFallback)
+        string emptyFallback
+    )
     {
         // One command: a full bag leaves the chest closed, and a shared chest can never pay twice.
         ImmutableArray<EventCommand> openCommands =
         [
-            new EffectsCommand(
-            [
-                new GiveItemEffect(form.Item, form.Amount),
-                markOpened,
-            ]),
-            new SayCommand(line(
-                form.Text,
-                form.Key.IsEmpty ? "You open the chest." : "You unlock the chest.",
-                "found")),
+            new EffectsCommand([new GiveItemEffect(form.Item, form.Amount), markOpened]),
+            new SayCommand(
+                line(form.Text, form.Key.IsEmpty ? "You open the chest." : "You unlock the chest.", "found")
+            ),
         ];
 
         var emptyPage = new EventPage
@@ -354,18 +375,20 @@ public static partial class ReadyObjects
 
     private static ImmutableArray<EventPage> BuildPickupPages(
         ReadyObject form,
-        Func<string, string, string, LocalizationKey> line)
+        Func<string, string, string, LocalizationKey> line
+    )
     {
         var delay = string.Create(CultureInfo.InvariantCulture, $"{form.Seconds} * hertz");
         var commands = ImmutableArray.CreateBuilder<EventCommand>(2);
-        commands.Add(new EffectsCommand(
-        [
-            new GiveItemEffect(form.Item, form.Amount),
-            new SetVariableEffect("self.ready", VariableScope.World, VariableOperation.Set, 1)
-            {
-                AmountFormula = $"tick + {delay}",
-            },
-        ]));
+        commands.Add(
+            new EffectsCommand([
+                new GiveItemEffect(form.Item, form.Amount),
+                new SetVariableEffect("self.ready", VariableScope.World, VariableOperation.Set, 1)
+                {
+                    AmountFormula = $"tick + {delay}",
+                },
+            ])
+        );
         if (!string.IsNullOrWhiteSpace(form.Text))
         {
             commands.Add(new NoticeCommand(line(form.Text, string.Empty, "pickup")));
@@ -393,7 +416,8 @@ public static partial class ReadyObjects
     private static ImmutableArray<EventPage> BuildBoardPages(
         ContentSnapshot content,
         ReadyObject form,
-        Func<string, string, string, LocalizationKey> line)
+        Func<string, string, string, LocalizationKey> line
+    )
     {
         var choices = ImmutableArray.CreateBuilder<EventChoice>();
         var taken = line(string.Empty, "You already took that one.", "taken");
@@ -401,15 +425,19 @@ public static partial class ReadyObjects
         {
             if (content.Definitions.Quests.TryGet(id, out var quest))
             {
-                choices.Add(new EventChoice(
-                    quest.Name,
-                    [],
-                    [
-                        new IfCommand(
-                            [new QuestStateCondition(id, QuestState.Available)],
-                            [new QuestCommand(id, Finish: false)],
-                            [new SayCommand(taken)]),
-                    ]));
+                choices.Add(
+                    new EventChoice(
+                        quest.Name,
+                        [],
+                        [
+                            new IfCommand(
+                                [new QuestStateCondition(id, QuestState.Available)],
+                                [new QuestCommand(id, Finish: false)],
+                                [new SayCommand(taken)]
+                            ),
+                        ]
+                    )
+                );
             }
         }
 
@@ -420,10 +448,7 @@ public static partial class ReadyObjects
             {
                 Picture = form.Picture,
                 Blocks = true,
-                Commands =
-                [
-                    new ChoicesCommand(line(form.Text, "Notices", "board"), choices.ToImmutable()),
-                ],
+                Commands = [new ChoicesCommand(line(form.Text, "Notices", "board"), choices.ToImmutable())],
             },
         ];
     }
@@ -431,7 +456,8 @@ public static partial class ReadyObjects
     private static TilePosition ChooseShrineReturnTile(
         ContentSnapshot content,
         MapDefinition map,
-        TilePosition shrineTile)
+        TilePosition shrineTile
+    )
     {
         content.Maps.TryGet(map.Id, out var mapContent);
         foreach (var direction in RespawnSearchOrder)

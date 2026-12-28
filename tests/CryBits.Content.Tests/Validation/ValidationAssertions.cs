@@ -16,13 +16,16 @@ internal static class ValidationAssertions
         ValidationReport report,
         string code,
         DiagnosticSeverity? severity = null,
-        string? source = null)
+        string? source = null
+    )
     {
         foreach (var diagnostic in report.Diagnostics)
         {
-            if (diagnostic.Code != code
+            if (
+                diagnostic.Code != code
                 || (severity is not null && diagnostic.Severity != severity)
-                || (source is not null && diagnostic.Source != source))
+                || (source is not null && diagnostic.Source != source)
+            )
             {
                 continue;
             }
@@ -32,9 +35,10 @@ internal static class ValidationAssertions
 
         Assert.Fail(
             $"Expected a diagnostic with code '{code}'"
-            + (severity is null ? string.Empty : $", severity '{severity}'")
-            + (source is null ? string.Empty : $", source '{source}'")
-            + $", but the report contained: {Describe(report)}");
+                + (severity is null ? string.Empty : $", severity '{severity}'")
+                + (source is null ? string.Empty : $", source '{source}'")
+                + $", but the report contained: {Describe(report)}"
+        );
         return default;
     }
 
@@ -47,7 +51,9 @@ internal static class ValidationAssertions
         {
             if (diagnostic.Code == code)
             {
-                Assert.Fail($"Did not expect a diagnostic with code '{code}', but the report contained: {Describe(report)}");
+                Assert.Fail(
+                    $"Did not expect a diagnostic with code '{code}', but the report contained: {Describe(report)}"
+                );
             }
         }
     }
@@ -64,7 +70,8 @@ internal static class ValidationAssertions
             var severity = ((int)previous.Severity).CompareTo((int)current.Severity);
             Assert.True(
                 severity >= 0,
-                $"Diagnostic {i} '{current.Code}' is more severe than its predecessor '{previous.Code}'.");
+                $"Diagnostic {i} '{current.Code}' is more severe than its predecessor '{previous.Code}'."
+            );
 
             if (severity > 0)
             {
@@ -72,9 +79,7 @@ internal static class ValidationAssertions
             }
 
             var code = string.CompareOrdinal(previous.Code, current.Code);
-            Assert.True(
-                code <= 0,
-                $"Diagnostic {i} code '{current.Code}' sorts before '{previous.Code}'.");
+            Assert.True(code <= 0, $"Diagnostic {i} code '{current.Code}' sorts before '{previous.Code}'.");
         }
     }
 
@@ -84,5 +89,7 @@ internal static class ValidationAssertions
             : string.Join(
                 "; ",
                 report.Diagnostics.Select(diagnostic =>
-                    FormattableString.Invariant($"{diagnostic.Severity} {diagnostic.Code} @ {diagnostic.Source}")));
+                    FormattableString.Invariant($"{diagnostic.Severity} {diagnostic.Code} @ {diagnostic.Source}")
+                )
+            );
 }

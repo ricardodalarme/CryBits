@@ -89,9 +89,7 @@ public static class AdminPermissions
         | AdminPermission.Development;
 
     private const AdminPermission OwnerRolePermissions =
-        AdminRolePermissions
-        | AdminPermission.ReadReports
-        | AdminPermission.AssignRoles;
+        AdminRolePermissions | AdminPermission.ReadReports | AdminPermission.AssignRoles;
 
     /// <summary>Every permission the engine defines; the host and an owner hold all of them.</summary>
     public const AdminPermission All = OwnerRolePermissions;
@@ -99,35 +97,38 @@ public static class AdminPermissions
     /// <summary>Resolves the role from a durable account access value.</summary>
     /// <param name="access">The durable account access value.</param>
     /// <returns>The corresponding role.</returns>
-    public static AdminRole RoleFor(short access) => access switch
-    {
-        <= 0 => AdminRole.Player,
-        1 => AdminRole.Moderator,
-        2 => AdminRole.Admin,
-        _ => AdminRole.Owner,
-    };
+    public static AdminRole RoleFor(short access) =>
+        access switch
+        {
+            <= 0 => AdminRole.Player,
+            1 => AdminRole.Moderator,
+            2 => AdminRole.Admin,
+            _ => AdminRole.Owner,
+        };
 
     /// <summary>Resolves the role from a session's byte-sized access level.</summary>
     /// <param name="accessLevel">The access level copied into the session.</param>
     /// <returns>The corresponding role.</returns>
-    public static AdminRole RoleFor(byte accessLevel) => accessLevel switch
-    {
-        0 => AdminRole.Player,
-        1 => AdminRole.Moderator,
-        2 => AdminRole.Admin,
-        _ => AdminRole.Owner,
-    };
+    public static AdminRole RoleFor(byte accessLevel) =>
+        accessLevel switch
+        {
+            0 => AdminRole.Player,
+            1 => AdminRole.Moderator,
+            2 => AdminRole.Admin,
+            _ => AdminRole.Owner,
+        };
 
     /// <summary>Returns the permissions a built-in role holds.</summary>
     /// <param name="role">The role.</param>
     /// <returns>The permission flags.</returns>
-    public static AdminPermission ForRole(AdminRole role) => role switch
-    {
-        AdminRole.Moderator => ModeratorPermissions,
-        AdminRole.Admin => AdminRolePermissions,
-        AdminRole.Owner => OwnerRolePermissions,
-        _ => AdminPermission.None,
-    };
+    public static AdminPermission ForRole(AdminRole role) =>
+        role switch
+        {
+            AdminRole.Moderator => ModeratorPermissions,
+            AdminRole.Admin => AdminRolePermissions,
+            AdminRole.Owner => OwnerRolePermissions,
+            _ => AdminPermission.None,
+        };
 
     /// <summary>Converts the rights of a content-defined staff role into permissions.</summary>
     /// <param name="rights">The role's rights.</param>
@@ -141,8 +142,7 @@ public static class AdminPermissions
     public static AdminPermission RightsOf(AdminCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
-        return command.ResolvedRights
-            ?? ForRole(RoleFor(command.AccessLevel));
+        return command.ResolvedRights ?? ForRole(RoleFor(command.AccessLevel));
     }
 }
 
@@ -159,7 +159,10 @@ public sealed class RoleAdminAuthorization : IAdminAuthorization
 
     /// <summary>Creates the policy.</summary>
     /// <param name="content">The live content, used to localize refusals when available, or <see langword="null"/>.</param>
-    public RoleAdminAuthorization(ContentHost? content = null) => _content = content;
+    public RoleAdminAuthorization(ContentHost? content = null)
+    {
+        _content = content;
+    }
 
     /// <inheritdoc />
     public Result Authorize(AdminCommand command, AdminPermission required)
@@ -183,7 +186,7 @@ public sealed class RoleAdminAuthorization : IAdminAuthorization
             return Result.Fail(AdminRefusals.MissingRole(command, _content?.Snapshot));
         }
 
-        AdminPermission held = AdminPermissions.RightsOf(command);
+        var held = AdminPermissions.RightsOf(command);
         if ((held & required) == required)
         {
             return Result.Ok();

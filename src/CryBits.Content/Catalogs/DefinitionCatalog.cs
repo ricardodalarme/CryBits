@@ -1,7 +1,7 @@
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Catalogs;
 
@@ -43,9 +43,7 @@ public sealed class DefinitionCatalog<T> : IDefinitionCatalog
         {
             if (definition is null)
             {
-                throw new ArgumentException(
-                    "A definition catalog cannot contain null entries.",
-                    nameof(definitions));
+                throw new ArgumentException("A definition catalog cannot contain null entries.", nameof(definitions));
             }
 
             buffer.Add(definition);
@@ -62,15 +60,18 @@ public sealed class DefinitionCatalog<T> : IDefinitionCatalog
             {
                 throw new ArgumentException(
                     "A definition catalog cannot contain an empty content identity.",
-                    nameof(definitions));
+                    nameof(definitions)
+                );
             }
 
             if (i > 0 && sorted[i - 1].Id == definition.Id)
             {
                 throw new ArgumentException(
                     FormattableString.Invariant(
-                        $"Duplicate definition id '{definition.Id.Value:D}' in a {typeof(T).Name} catalog."),
-                    nameof(definitions));
+                        $"Duplicate definition id '{definition.Id.Value:D}' in a {typeof(T).Name} catalog."
+                    ),
+                    nameof(definitions)
+                );
             }
 
             byId.Add(definition.Id, definition);
@@ -117,8 +118,8 @@ public sealed class DefinitionCatalog<T> : IDefinitionCatalog
         _byId.TryGetValue(id, out var definition)
             ? definition
             : throw new KeyNotFoundException(
-                FormattableString.Invariant(
-                    $"No {typeof(T).Name} with id '{id.Value:D}' exists in the catalog."));
+                FormattableString.Invariant($"No {typeof(T).Name} with id '{id.Value:D}' exists in the catalog.")
+            );
 
     /// <summary>Attempts to get one definition by identity.</summary>
     /// <param name="id">The identity to look up.</param>

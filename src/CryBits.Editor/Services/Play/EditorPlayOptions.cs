@@ -62,7 +62,7 @@ public static class PlayPaths
             Environment.CurrentDirectory,
             AppContext.BaseDirectory,
         ];
-        foreach (string? start in starts)
+        foreach (var start in starts)
         {
             if (string.IsNullOrWhiteSpace(start))
             {

@@ -1,4 +1,3 @@
-using Avalonia;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using Avalonia.Automation;
@@ -23,8 +22,10 @@ public sealed class CommitIntegerCellEditFactory : AbstractCellEditFactory
     /// <inheritdoc />
     public override Control? HandleNewProperty(PropertyCellContext context)
     {
-        if (context.Property is not IImmutablePropertyDescriptor
-            || context.Property.PropertyType != typeof(int) && context.Property.PropertyType != typeof(long))
+        if (
+            context.Property is not IImmutablePropertyDescriptor
+            || context.Property.PropertyType != typeof(int) && context.Property.PropertyType != typeof(long)
+        )
         {
             return null;
         }
@@ -47,7 +48,8 @@ public sealed class CommitIntegerCellEditFactory : AbstractCellEditFactory
             Convert.ToString(context.Property.GetValue(context.Target), CultureInfo.InvariantCulture),
             NumberStyles.Integer,
             CultureInfo.InvariantCulture,
-            out var initial)
+            out var initial
+        )
             ? initial
             : 0;
 
@@ -70,9 +72,10 @@ public sealed class CommitIntegerCellEditFactory : AbstractCellEditFactory
                 return;
             }
 
-            var next = context.Property.PropertyType == typeof(long)
-                ? (object)decimal.ToInt64(decimal.Truncate(decimalValue))
-                : decimal.ToInt32(decimal.Truncate(decimalValue));
+            var next =
+                context.Property.PropertyType == typeof(long)
+                    ? (object)decimal.ToInt64(decimal.Truncate(decimalValue))
+                    : decimal.ToInt32(decimal.Truncate(decimalValue));
             var currentValue = context.Property.GetValue(context.Target);
             if (Equals(currentValue, next))
             {
@@ -94,16 +97,16 @@ public sealed class CommitIntegerCellEditFactory : AbstractCellEditFactory
         return control;
     }
 
-    private static decimal Limit(object limit) => (decimal)Math.Clamp(
-        Convert.ToDouble(limit, CultureInfo.InvariantCulture),
-        -1e28,
-        1e28);
+    private static decimal Limit(object limit) =>
+        (decimal)Math.Clamp(Convert.ToDouble(limit, CultureInfo.InvariantCulture), -1e28, 1e28);
 
     /// <inheritdoc />
     public override bool HandlePropertyChanged(PropertyCellContext context)
     {
-        if (context.Property is not IImmutablePropertyDescriptor
-            || context.Property.PropertyType != typeof(int) && context.Property.PropertyType != typeof(long))
+        if (
+            context.Property is not IImmutablePropertyDescriptor
+            || context.Property.PropertyType != typeof(int) && context.Property.PropertyType != typeof(long)
+        )
         {
             return false;
         }

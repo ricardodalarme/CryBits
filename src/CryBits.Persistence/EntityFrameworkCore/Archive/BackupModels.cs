@@ -1,7 +1,6 @@
-using CryBits.Persistence.EntityFrameworkCore;
 using System.Collections.Immutable;
 
-namespace CryBits.Persistence.Backup;
+namespace CryBits.Persistence.EntityFrameworkCore.Archive;
 
 /// <summary>The file name extension of a CryBits backup package.</summary>
 public static class BackupFormat
@@ -57,7 +56,8 @@ public sealed record BackupManifest(
     string DatabaseEntry,
     string GameFolder,
     string GameFingerprint,
-    BackupFileEntry[] Files)
+    ImmutableArray<BackupFileEntry> Files
+)
 {
     /// <summary>The package format version this build writes and reads.</summary>
     public const int CurrentFormatVersion = 1;
@@ -126,7 +126,8 @@ public sealed record BackupVerification(
     int Accounts,
     int Characters,
     bool DatabaseChecked,
-    string Summary);
+    string Summary
+);
 
 /// <summary>The outcome of taking a backup.</summary>
 /// <param name="Path">The created backup file.</param>
@@ -143,7 +144,8 @@ public sealed record BackupResult(
     int Kept,
     int RemovedOld,
     string? CopiedTo,
-    BackupVerification Verification);
+    BackupVerification Verification
+);
 
 /// <summary>A request to restore a backup into a new or empty folder.</summary>
 public sealed record RestoreToFolderRequest
@@ -174,7 +176,8 @@ public sealed record RestoreToFolderResult(
     int GameFiles,
     int Accounts,
     int Characters,
-    BackupVerification Verification);
+    BackupVerification Verification
+);
 
 /// <summary>A request to restore a backup over a live database in place.</summary>
 public sealed record RestoreInPlaceRequest
@@ -211,7 +214,8 @@ public sealed record RestoreInPlaceResult(
     string? DatabaseTarget,
     string? SafetyCopyPath,
     int GameFilesRestored,
-    BackupVerification Verification);
+    BackupVerification Verification
+);
 
 /// <summary>The readable comparison of one character's state at two moments.</summary>
 /// <param name="CharacterId">The character identity.</param>
@@ -236,7 +240,8 @@ public sealed record CharacterStateSummary(
     DateTimeOffset UpdatedAt,
     string Zone,
     string Map,
-    ImmutableDictionary<string, string> Sections);
+    ImmutableDictionary<string, string> Sections
+);
 
 /// <summary>A request to compare or restore one character from a backup.</summary>
 public sealed record CharacterRestoreRequest
@@ -273,11 +278,12 @@ public sealed record CharacterRestoreResult(
     Guid CharacterId,
     CharacterStateSummary Backup,
     CharacterStateSummary? Current,
-    string[] Changes,
+    ImmutableArray<string> Changes,
     string Warning,
     bool Applied,
     long? NewVersion,
-    BackupVerification Verification);
+    BackupVerification Verification
+);
 
 /// <summary>One backup file found in a folder.</summary>
 /// <param name="Path">The backup file path.</param>

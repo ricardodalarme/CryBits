@@ -1,9 +1,13 @@
-using CryBits.Gameplay.Shared.Movement;
+using System.Collections.Immutable;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
-using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.GroundItems;
@@ -13,11 +17,6 @@ using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
-using System.Collections.Immutable;
-using CryBits.Content.Definitions;
-using CryBits.Contracts.Movement;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
 
 namespace CryBits.Rendering.Views;
 
@@ -76,7 +75,10 @@ public sealed class ReplicaEntity
     /// <summary>The latest authoritative placement.</summary>
     public PositionView Position { get; private set; }
 
-    private static readonly ImmutableArray<QuestEntry> NoQuests = [.. new QuestEntry[CryBits.Gameplay.Shared.Quests.QuestLog.Capacity]];
+    private static readonly ImmutableArray<QuestEntry> NoQuests =
+    [
+        .. new QuestEntry[Gameplay.Shared.Quests.QuestLog.Capacity],
+    ];
 
     /// <summary>The health and mana pools.</summary>
     public VitalPools Vitals => Get<VitalPools>();
@@ -100,18 +102,18 @@ public sealed class ReplicaEntity
 
                 return active.ToImmutable();
             },
-            out var shown) ? shown : [];
+            out var shown
+        )
+            ? shown
+            : [];
 
     /// <summary>A player's name, class and staff look.</summary>
     public ProfileView? Profile =>
         Shown<PlayerProfile, ProfileView>(
-            static profile => new(
-                profile.Name.ToString(),
-                profile.Class,
-                profile.Mark.ToString(),
-                profile.Color,
-                profile.StaffFlags),
-            out var shown)
+            static profile =>
+                new(profile.Name.ToString(), profile.Class, profile.Mark.ToString(), profile.Color, profile.StaffFlags),
+            out var shown
+        )
             ? shown
             : null;
 
@@ -132,15 +134,18 @@ public sealed class ReplicaEntity
         Shown<QuestLog, ImmutableArray<QuestEntry>>(
             static quests =>
             {
-                var entries = ImmutableArray.CreateBuilder<QuestEntry>(CryBits.Gameplay.Shared.Quests.QuestLog.Capacity);
-                for (var slot = 0; slot < CryBits.Gameplay.Shared.Quests.QuestLog.Capacity; slot++)
+                var entries = ImmutableArray.CreateBuilder<QuestEntry>(Gameplay.Shared.Quests.QuestLog.Capacity);
+                for (var slot = 0; slot < Gameplay.Shared.Quests.QuestLog.Capacity; slot++)
                 {
                     entries.Add(quests[slot]);
                 }
 
                 return entries.MoveToImmutable();
             },
-            out var shown) ? shown : NoQuests;
+            out var shown
+        )
+            ? shown
+            : NoQuests;
 
     /// <summary>The owner's hotbar, or <see langword="null"/> when none is replicated.</summary>
     public ImmutableArray<HotbarSlot>? Hotbar =>
@@ -173,7 +178,10 @@ public sealed class ReplicaEntity
 
                 return values.MoveToImmutable();
             },
-            out var shown) ? shown : [];
+            out var shown
+        )
+            ? shown
+            : [];
 
     /// <summary>What the player sees of map events.</summary>
     public EventViewsView Events =>
@@ -189,7 +197,10 @@ public sealed class ReplicaEntity
                 var prompt = events.Prompt;
                 return new(events.Map, seen.MoveToImmutable(), prompt.Event, prompt.Page, prompt.Step, prompt.Choices);
             },
-            out var shown) ? shown : EventViewsView.Empty;
+            out var shown
+        )
+            ? shown
+            : EventViewsView.Empty;
 
     /// <summary>A component the server declares as seen, or its default when none has arrived.</summary>
     /// <remarks>One the owner alone sees never arrives for another player's character.</remarks>
@@ -215,7 +226,10 @@ public sealed class ReplicaEntity
     public AppearanceView Appearance =>
         Shown<Appearance, AppearanceView>(
             static a => new(a.Sprite, a.Palette, a.Gender, a.Hair, a.Body, a.Look),
-            out var shown) ? shown : AppearanceView.Blank;
+            out var shown
+        )
+            ? shown
+            : AppearanceView.Blank;
 
     /// <summary>The latest replicated inventory, or <see langword="null"/> when none is replicated.</summary>
     public InventoryView? Inventory =>
@@ -225,7 +239,10 @@ public sealed class ReplicaEntity
     public MovementView? Movement =>
         Shown<MovementState, MovementView>(
             static m => new(m.Heading, m.Mode == MovementMode.Run ? MovementPace.Run : MovementPace.Walk, m.Moving),
-            out var shown) ? shown : null;
+            out var shown
+        )
+            ? shown
+            : null;
 
     /// <summary>Experience and attributes; only replicated for the owner.</summary>
     public ProgressionView? Progression =>
@@ -247,9 +264,13 @@ public sealed class ReplicaEntity
                     p.Intelligence,
                     p.Agility,
                     p.Will,
-                    custom.MoveToImmutable());
+                    custom.MoveToImmutable()
+                );
             },
-            out var shown) ? shown : null;
+            out var shown
+        )
+            ? shown
+            : null;
 
     /// <summary>Worn items by equipment slot.</summary>
     public InventoryView? Equipment =>
@@ -311,19 +332,19 @@ public sealed class ReplicaEntity
             return Math.Max(0, Distance(Position.World, shown));
         }
 
-        int count = PositionHistory.Count;
+        var count = PositionHistory.Count;
         if (count < 2)
         {
             return Math.Max(0, TravelledUnits + Distance(PositionHistory.Newest.Value.World, shown));
         }
 
-        long cumulativeAtNext = TravelledUnits;
+        var cumulativeAtNext = TravelledUnits;
         for (var index = count - 2; index >= 0; index--)
         {
-            WorldPosition from = PositionHistory.Samples[index].Value.World;
-            WorldPosition to = PositionHistory.Samples[index + 1].Value.World;
-            long segment = Distance(from, to);
-            long cumulativeAtFrom = Math.Max(0, cumulativeAtNext - segment);
+            var from = PositionHistory.Samples[index].Value.World;
+            var to = PositionHistory.Samples[index + 1].Value.World;
+            var segment = Distance(from, to);
+            var cumulativeAtFrom = Math.Max(0, cumulativeAtNext - segment);
             if (IsOnSegment(from, to, shown))
             {
                 return Math.Max(0, cumulativeAtFrom + Distance(from, shown));
@@ -332,16 +353,16 @@ public sealed class ReplicaEntity
             cumulativeAtNext = cumulativeAtFrom;
         }
 
-        WorldPosition previous = PositionHistory.Samples[count - 2].Value.World;
-        WorldPosition newest = PositionHistory.Samples[count - 1].Value.World;
-        long lastSegment = Distance(previous, newest);
-        long newestCumulative = Math.Max(0, TravelledUnits);
+        var previous = PositionHistory.Samples[count - 2].Value.World;
+        var newest = PositionHistory.Samples[count - 1].Value.World;
+        var lastSegment = Distance(previous, newest);
+        var newestCumulative = Math.Max(0, TravelledUnits);
         if (IsBeyond(previous, newest, shown))
         {
             return Math.Max(0, newestCumulative + Distance(newest, shown));
         }
 
-        long previousCumulative = Math.Max(0, newestCumulative - lastSegment);
+        var previousCumulative = Math.Max(0, newestCumulative - lastSegment);
         return Math.Max(0, previousCumulative + Distance(previous, shown));
     }
 
@@ -354,7 +375,11 @@ public sealed class ReplicaEntity
     /// <param name="walked">How far it has walked, in world units.</param>
     /// <returns>The character.</returns>
     public static ReplicaEntity Puppet(
-        EntityKey key, EntityKind kind, in ReplicaComponentSet components, long walked = 0)
+        EntityKey key,
+        EntityKind kind,
+        in ReplicaComponentSet components,
+        long walked = 0
+    )
     {
         var entity = new ReplicaEntity(new WireEntityId(1), key, kind);
         entity.ApplySpawn(components, serverTick: 0, sequence: 0);
@@ -372,15 +397,22 @@ public sealed class ReplicaEntity
     /// <param name="walked">How far it has walked, in world units.</param>
     /// <returns>The character.</returns>
     public static ReplicaEntity NpcPuppet(
-        EntityKey key, NpcDefinition npc, MapId map, WorldPosition at, Direction facing, bool walking = false,
-        long walked = 0)
+        EntityKey key,
+        NpcDefinition npc,
+        MapId map,
+        WorldPosition at,
+        Direction facing,
+        bool walking = false,
+        long walked = 0
+    )
     {
         ArgumentNullException.ThrowIfNull(npc);
         var look = ReplicaComponentSet.Of(
             new Position(map, at, facing),
             new MovementState(0, MovementMode.Walk, 0, walking),
             new Appearance(npc.Sprite, 0, 0, 0, 0),
-            new NpcState(npc.Id, default, -1, 0));
+            new NpcState(npc.Id, default, -1, 0)
+        );
         return Puppet(key, EntityKind.Npc, look, walked);
     }
 
@@ -389,7 +421,8 @@ public sealed class ReplicaEntity
         ContentId<ClassDefinition> characterClass,
         AssetId sprite,
         ContentId<LookDefinition> look,
-        IReadOnlyList<Guid> equipment)
+        IReadOnlyList<Guid> equipment
+    )
     {
         var worn = EquipmentState.Empty;
         for (var index = 0; index < equipment.Count && index < EquipmentState.Capacity; index++)
@@ -405,9 +438,11 @@ public sealed class ReplicaEntity
             ReplicaComponentSet.Of(
                 new PlayerProfile(default, characterClass, 0),
                 new Appearance(sprite, 0, 0, 0, 0, look),
-                worn),
+                worn
+            ),
             serverTick: 0,
-            sequence: 0);
+            sequence: 0
+        );
         return entity;
     }
 
@@ -436,7 +471,8 @@ public sealed class ReplicaEntity
         in ReplicaComponentSet components,
         ulong serverTick,
         uint sequence,
-        bool resetHistory = false)
+        bool resetHistory = false
+    )
     {
         if (resetHistory)
         {
@@ -461,8 +497,8 @@ public sealed class ReplicaEntity
 
     private static long Distance(WorldPosition from, WorldPosition to)
     {
-        long deltaX = Math.Abs((long)to.X - from.X);
-        long deltaY = Math.Abs((long)to.Y - from.Y);
+        var deltaX = Math.Abs((long)to.X - from.X);
+        var deltaY = Math.Abs((long)to.Y - from.Y);
         if (deltaX > int.MaxValue / 2L || deltaY > int.MaxValue / 2L)
         {
             // Extreme hostile coordinates cannot be squared into a long; keep a monotonic bound.
@@ -474,33 +510,33 @@ public sealed class ReplicaEntity
 
     private static bool IsOnSegment(WorldPosition from, WorldPosition to, WorldPosition point)
     {
-        long deltaX = (long)to.X - from.X;
-        long deltaY = (long)to.Y - from.Y;
-        Int128 lengthSquared = ((Int128)deltaX * deltaX) + ((Int128)deltaY * deltaY);
+        var deltaX = (long)to.X - from.X;
+        var deltaY = (long)to.Y - from.Y;
+        var lengthSquared = ((Int128)deltaX * deltaX) + ((Int128)deltaY * deltaY);
         if (lengthSquared <= 0)
         {
             return false;
         }
 
-        long offsetX = (long)point.X - from.X;
-        long offsetY = (long)point.Y - from.Y;
-        Int128 along = ((Int128)offsetX * deltaX) + ((Int128)offsetY * deltaY);
+        var offsetX = (long)point.X - from.X;
+        var offsetY = (long)point.Y - from.Y;
+        var along = ((Int128)offsetX * deltaX) + ((Int128)offsetY * deltaY);
         return along >= 0 && along <= lengthSquared;
     }
 
     private static bool IsBeyond(WorldPosition from, WorldPosition to, WorldPosition point)
     {
-        long deltaX = (long)to.X - from.X;
-        long deltaY = (long)to.Y - from.Y;
-        Int128 lengthSquared = ((Int128)deltaX * deltaX) + ((Int128)deltaY * deltaY);
+        var deltaX = (long)to.X - from.X;
+        var deltaY = (long)to.Y - from.Y;
+        var lengthSquared = ((Int128)deltaX * deltaX) + ((Int128)deltaY * deltaY);
         if (lengthSquared <= 0)
         {
             return false;
         }
 
-        long offsetX = (long)point.X - from.X;
-        long offsetY = (long)point.Y - from.Y;
-        Int128 along = ((Int128)offsetX * deltaX) + ((Int128)offsetY * deltaY);
+        var offsetX = (long)point.X - from.X;
+        var offsetY = (long)point.Y - from.Y;
+        var along = ((Int128)offsetX * deltaX) + ((Int128)offsetY * deltaY);
         return along > lengthSquared;
     }
 
@@ -518,17 +554,21 @@ public sealed class ReplicaEntity
             _shown.Remove(component.Type);
             if (value is Position position)
             {
-                Sample(new PositionView(position.World.ToTile(), position.World, position.Facing, position.Floor), serverTick, sequence);
+                Sample(
+                    new PositionView(position.World.ToTile(), position.World, position.Facing, position.Floor),
+                    serverTick,
+                    sequence
+                );
             }
         }
     }
 
     private void Sample(PositionView position, ulong serverTick, uint sequence)
     {
-        WorldPosition next = position.World;
+        var next = position.World;
         if (PositionHistory.HasSamples)
         {
-            WorldPosition newest = PositionHistory.Newest.Value.World;
+            var newest = PositionHistory.Newest.Value.World;
             if (serverTick > PositionHistory.NewestTick)
             {
                 TravelledUnits += Distance(newest, next);
@@ -537,9 +577,9 @@ public sealed class ReplicaEntity
             {
                 // A duplicate or regressing tick replaces the newest sample, so swap that segment's
                 // contribution instead of keeping the old path length beside a new endpoint.
-                WorldPosition older = PositionHistory.Samples[^2].Value.World;
-                long replaced = Distance(older, newest);
-                long replacement = Distance(older, next);
+                var older = PositionHistory.Samples[^2].Value.World;
+                var replaced = Distance(older, newest);
+                var replacement = Distance(older, next);
                 TravelledUnits = Math.Max(0, TravelledUnits - replaced + replacement);
             }
         }

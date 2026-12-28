@@ -1,9 +1,8 @@
-using CryBits.Content.Reading;
-using CryBits.Content.Pipeline.Diagnostics;
-using CryBits.Content.Rules;
-using CryBits.Content.Serialization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CryBits.Content.Pipeline.Diagnostics;
+using CryBits.Content.Reading;
+using CryBits.Content.Rules;
 
 namespace CryBits.Content.Pipeline.Authoring;
 
@@ -43,7 +42,8 @@ internal static class RulesDocument
                 CompileDiagnosticCodes.InvalidDocument,
                 "The rules document is not a JSON object.",
                 source,
-                "Replace the document with a JSON object.");
+                "Replace the document with a JSON object."
+            );
             return Default;
         }
 
@@ -60,7 +60,8 @@ internal static class RulesDocument
             if (rules.TryGetPropertyValue(FallbackLocale, out var node))
             {
                 rules.Remove(FallbackLocale);
-                fallback = node?.GetValue<string>() is { } text && !string.IsNullOrWhiteSpace(text) ? text.Trim() : "en";
+                fallback =
+                    node?.GetValue<string>() is { } text && !string.IsNullOrWhiteSpace(text) ? text.Trim() : "en";
             }
 
             return new Content(RulesJson.Read(rules), fallback);
@@ -71,7 +72,8 @@ internal static class RulesDocument
                 CompileDiagnosticCodes.InvalidValue,
                 FormattableString.Invariant($"A rule is out of range: {exception.Message}"),
                 source,
-                "Correct the value named in the message and recompile.");
+                "Correct the value named in the message and recompile."
+            );
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
@@ -79,7 +81,8 @@ internal static class RulesDocument
                 CompileDiagnosticCodes.InvalidDocument,
                 FormattableString.Invariant($"The rules document is not valid: {exception.Message}"),
                 source,
-                "Add every rule group with its values, and remove unknown fields.");
+                "Add every rule group with its values, and remove unknown fields."
+            );
         }
 
         return new Content(GameRules.Default, fallback);

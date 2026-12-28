@@ -1,7 +1,7 @@
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Spells;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Spells;
@@ -44,7 +44,7 @@ public static class SpellRules
     }
 
     /// <summary>The spell with a key, or <see langword="null"/>.</summary>
-    public static SpellDefinition? ByKey(CryBits.Content.Catalogs.ContentSnapshot content, string key)
+    public static SpellDefinition? ByKey(Content.Catalogs.ContentSnapshot content, string key)
     {
         ArgumentNullException.ThrowIfNull(content);
         foreach (var spell in content.Definitions.Spells.Items)

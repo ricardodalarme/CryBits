@@ -22,4 +22,5 @@ public readonly partial record struct PartyRosterNotice(
     ulong Party,
     EntityKey Leader,
     ImmutableArray<PartyMemberLine> Members,
-    Tick Tick);
+    Tick Tick
+);

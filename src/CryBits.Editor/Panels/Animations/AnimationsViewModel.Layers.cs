@@ -1,10 +1,10 @@
+using System.Collections.ObjectModel;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.ViewModels;
-using System.Collections.ObjectModel;
 
 namespace CryBits.Editor.Panels.Animations;
 
@@ -62,8 +62,6 @@ public sealed partial class AnimationsViewModel
     private readonly ObservableCollection<WearChoice> _wearables = [];
     private DefinitionSet? _definitions;
     private LookChoice? _look;
-    private IReadOnlyList<PreviewLayer> _layers = [];
-    private IReadOnlyList<string> _report = [];
 
     /// <summary>The class looks of the game, after no look at all.</summary>
     public IReadOnlyList<LookChoice> Looks => _looks;
@@ -87,18 +85,18 @@ public sealed partial class AnimationsViewModel
     /// <summary>What the preview draws.</summary>
     public IReadOnlyList<PreviewLayer> Layers
     {
-        get => _layers;
-        private set => SetProperty(ref _layers, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = [];
 
     /// <summary>What does not fit, one sentence each.</summary>
     public IReadOnlyList<string> Report
     {
-        get => _report;
-        private set => SetProperty(ref _report, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = [];
 
-    private void ShowWearables(DefinitionSet definitions, CryBits.Content.Localization.LocalizationSet text)
+    private void ShowWearables(DefinitionSet definitions, Content.Localization.LocalizationSet text)
     {
         _definitions = definitions;
         var worn = _wearables.Where(static choice => choice.IsWorn).Select(static choice => choice.Id).ToHashSet();
@@ -112,9 +110,12 @@ public sealed partial class AnimationsViewModel
             var name = DefinitionLabel.For(characterClass.Id.Value, characterClass.Name, text);
             for (var index = 0; index < characterClass.Looks.Length; index++)
             {
-                _looks.Add(new LookChoice(
-                    characterClass.Looks[index],
-                    FormattableString.Invariant($"{name}, look {index + 1}")));
+                _looks.Add(
+                    new LookChoice(
+                        characterClass.Looks[index],
+                        FormattableString.Invariant($"{name}, look {index + 1}")
+                    )
+                );
             }
         }
 
@@ -126,12 +127,15 @@ public sealed partial class AnimationsViewModel
         {
             if (item.Appearance is { } appearance && !appearance.AddLayers.IsEmpty)
             {
-                _wearables.Add(new WearChoice(
-                    item.Id.Value,
-                    DefinitionLabel.For(item.Id.Value, item.Name, text),
-                    appearance,
-                    worn.Contains(item.Id.Value),
-                    Dress));
+                _wearables.Add(
+                    new WearChoice(
+                        item.Id.Value,
+                        DefinitionLabel.For(item.Id.Value, item.Name, text),
+                        appearance,
+                        worn.Contains(item.Id.Value),
+                        Dress
+                    )
+                );
             }
         }
 
@@ -151,12 +155,16 @@ public sealed partial class AnimationsViewModel
         var layers = LayerPreview.Dress(
             entry.Id,
             _look?.Look,
-            _wearables.Where(static choice => choice.IsWorn).Select(static choice => choice.Appearance));
+            _wearables.Where(static choice => choice.IsWorn).Select(static choice => choice.Appearance)
+        );
         Layers =
         [
-            .. layers.Select(layer => layer.Sheet == entry.Id
-                    ? new PreviewLayer(ImagePath, body, layer)
-                    : AsPlayed(layer.Sheet) is { } asset ? new PreviewLayer(_images.FileOf(layer.Sheet), asset, layer) : null)
+            .. layers
+                .Select(layer =>
+                    layer.Sheet == entry.Id ? new PreviewLayer(ImagePath, body, layer)
+                    : AsPlayed(layer.Sheet) is { } asset ? new PreviewLayer(_images.FileOf(layer.Sheet), asset, layer)
+                    : null
+                )
                 .OfType<PreviewLayer>(),
         ];
         Report = BuildReport(entry, body, layers);
@@ -193,12 +201,15 @@ public sealed partial class AnimationsViewModel
 
         var lines = new List<string>();
         // A held picture follows the hand or head, so it need not match this sheet.
-        var held = _looks.SelectMany(static choice => choice.Look?.Layers ?? [])
+        var held = _looks
+            .SelectMany(static choice => choice.Look?.Layers ?? [])
             .Concat(_wearables.SelectMany(static item => item.Appearance.AddLayers))
             .Where(static layer => layer.HeldAt != AnchorPoint.None)
             .Select(static layer => layer.Sheet)
             .ToHashSet();
-        var others = worn.Where(sheet => sheet.Sheet != entry.Id && !held.Contains(sheet.Sheet)).DistinctBy(static sheet => sheet.Sheet).ToArray();
+        var others = worn.Where(sheet => sheet.Sheet != entry.Id && !held.Contains(sheet.Sheet))
+            .DistinctBy(static sheet => sheet.Sheet)
+            .ToArray();
         foreach (var other in others)
         {
             var file = Path.GetFileName(_images.FileOf(other.Sheet)) ?? "a missing file";
@@ -210,7 +221,10 @@ public sealed partial class AnimationsViewModel
 
         if (lines.Count > 0)
         {
-            lines.Insert(0, "Each sheet worn with this one plays its own animations. Make the same change on the sheets below.");
+            lines.Insert(
+                0,
+                "Each sheet worn with this one plays its own animations. Make the same change on the sheets below."
+            );
         }
         else if (others.Length > 0)
         {
@@ -221,7 +235,7 @@ public sealed partial class AnimationsViewModel
     }
 
     // An uncut 3 by 4 sheet is played as the game plays it.
-    private AssetDescriptor? AsPlayed(CryBits.Core.Ids.AssetId id)
+    private AssetDescriptor? AsPlayed(Core.Ids.AssetId id)
     {
         if (!_assets.TryGet(id, out var asset))
         {

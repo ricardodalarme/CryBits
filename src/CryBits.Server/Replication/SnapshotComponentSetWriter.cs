@@ -1,6 +1,6 @@
-using CryBits.Core.Collections;
 using System.Buffers;
 using System.Buffers.Binary;
+using CryBits.Core.Collections;
 
 namespace CryBits.Server.Replication;
 
@@ -48,7 +48,7 @@ public sealed class SnapshotComponentSetWriter
     /// <param name="componentId">The component number of the body.</param>
     public void EndBody(ushort componentId)
     {
-        Span<byte> header = _buffer.GetSpan(EntryHeaderSize);
+        var header = _buffer.GetSpan(EntryHeaderSize);
         BinaryPrimitives.WriteUInt16LittleEndian(header, componentId);
         BinaryPrimitives.WriteUInt16LittleEndian(header[sizeof(ushort)..], checked((ushort)_body.WrittenCount));
         _buffer.Advance(EntryHeaderSize);
@@ -61,7 +61,5 @@ public sealed class SnapshotComponentSetWriter
     /// <summary>Returns an exact-size copy of the encoded set.</summary>
     /// <returns>The component set bytes, or an empty memory when no entry was written.</returns>
     public ReadOnlyMemory<byte> ToMemory() =>
-        _buffer.WrittenCount == 0
-            ? ReadOnlyMemory<byte>.Empty
-            : _buffer.WrittenSpan.ToArray();
+        _buffer.WrittenCount == 0 ? ReadOnlyMemory<byte>.Empty : _buffer.WrittenSpan.ToArray();
 }

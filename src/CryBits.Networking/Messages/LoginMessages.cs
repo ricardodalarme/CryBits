@@ -23,15 +23,18 @@ public enum LoginPurpose : byte
 [Message("net.login_hello")]
 public readonly partial record struct LoginHello(
     ProtocolVersion Version,
-    CryBits.Core.Hashing.ContentHash ContractHash,
+    Core.Hashing.ContentHash ContractHash,
     string ClientVersion,
-    LoginPurpose Purpose) : IBoundedMessage
+    LoginPurpose Purpose
+) : IBoundedMessage
 {
     string? IBoundedMessage.Violation() =>
         MessageLimits.Text(ClientVersion, MessageLimits.LoginClientVersionBytes)
-        ?? (Purpose is LoginPurpose.SignIn or LoginPurpose.AccountAction or LoginPurpose.Recovery
-            ? null
-            : "The login purpose is not defined.");
+        ?? (
+            Purpose is LoginPurpose.SignIn or LoginPurpose.AccountAction or LoginPurpose.Recovery
+                ? null
+                : "The login purpose is not defined."
+        );
 }
 
 /// <summary>The outcome of a sign-in: a connect token and root keys on success, an error code otherwise.</summary>
@@ -52,7 +55,8 @@ public readonly partial record struct LoginResult(
     ReadOnlyMemory<byte> ClientToServerRootKey,
     ReadOnlyMemory<byte> ServerToClientRootKey,
     string GameHost,
-    ushort GamePort) : IBoundedMessage
+    ushort GamePort
+) : IBoundedMessage
 {
     string? IBoundedMessage.Violation() => MessageLimits.LoginResultViolation(this);
 
@@ -66,10 +70,8 @@ public readonly partial record struct LoginResult(
 /// <param name="Password">The current password.</param>
 /// <param name="ClientNonce">The client's correlation nonce.</param>
 [Message("net.account_action_authenticate")]
-public readonly partial record struct AccountActionAuthenticate(
-    string Username,
-    string Password,
-    Guid ClientNonce) : IBoundedMessage
+public readonly partial record struct AccountActionAuthenticate(string Username, string Password, Guid ClientNonce)
+    : IBoundedMessage
 {
     string? IBoundedMessage.Violation() =>
         MessageLimits.Text(Username, MessageLimits.LoginUsernameBytes)
@@ -85,10 +87,8 @@ public readonly partial record struct AccountActionAuthenticate(
 /// <param name="AccountId">The authenticated account, or empty on error.</param>
 /// <param name="ClientNonce">The client's correlation nonce, echoed verbatim.</param>
 [Message("net.account_action_authenticated")]
-public readonly partial record struct AccountActionAuthenticated(
-    ushort ErrorCode,
-    Guid AccountId,
-    Guid ClientNonce) : IBoundedMessage
+public readonly partial record struct AccountActionAuthenticated(ushort ErrorCode, Guid AccountId, Guid ClientNonce)
+    : IBoundedMessage
 {
     string? IBoundedMessage.Violation() =>
         ErrorCode != 0 && AccountId != Guid.Empty
@@ -97,6 +97,5 @@ public readonly partial record struct AccountActionAuthenticated(
 
     /// <summary>Names the error only.</summary>
     /// <returns>The redacted description.</returns>
-    public override string ToString() =>
-        $"{nameof(AccountActionAuthenticated)}({nameof(ErrorCode)}={ErrorCode})";
+    public override string ToString() => $"{nameof(AccountActionAuthenticated)}({nameof(ErrorCode)}={ErrorCode})";
 }

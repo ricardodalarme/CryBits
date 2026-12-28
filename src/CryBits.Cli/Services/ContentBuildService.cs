@@ -2,7 +2,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Interface;
 using CryBits.Content.Pipeline;
-using CryBits.Content.Pipeline.Tools;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
@@ -24,7 +23,8 @@ public sealed record ContentBuildOutcome(
     ContentRevision Revision,
     ContentHash BundleHash,
     string? BundlePath,
-    IReadOnlyList<Diagnostic> Diagnostics);
+    IReadOnlyList<Diagnostic> Diagnostics
+);
 
 /// <summary>
 /// Runs the W2-F compiler for the CLI without contacting a server.
@@ -48,10 +48,18 @@ public sealed class ContentBuildService
     /// <param name="assetRoot">The directory source asset paths resolve against.</param>
     /// <param name="revision">The revision to validate under, or empty to allocate a temporary one.</param>
     /// <returns>The outcome.</returns>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public ContentBuildOutcome Validate(string authoringRoot, string assetRoot, ContentRevision revision)
     {
         var effective = revision.IsEmpty ? ContentRevision.New() : revision;
-        if (!TryLoadModules(Path.Combine(authoringRoot, ModuleFolder.Name), out var effects, out var types, out var broken))
+        if (
+            !TryLoadModules(
+                Path.Combine(authoringRoot, ModuleFolder.Name),
+                out var effects,
+                out var types,
+                out var broken
+            )
+        )
         {
             return Failed(effective, broken);
         }
@@ -64,7 +72,9 @@ public sealed class ContentBuildService
                 ContentSchemaVersion.Current,
                 Strict: false,
                 Effects: effects,
-                ModuleDefinitionTypes: types));
+                ModuleDefinitionTypes: types
+            )
+        );
 
         var success = result.Success;
         return new ContentBuildOutcome(
@@ -73,8 +83,10 @@ public sealed class ContentBuildService
             effective,
             result.BundleHash,
             null,
-            result.Diagnostics);
+            result.Diagnostics
+        );
     }
+#pragma warning restore CA1822
 
     /// <summary>Builds a deterministic bundle to a file.</summary>
     /// <param name="authoringRoot">The authoring root.</param>
@@ -88,12 +100,14 @@ public sealed class ContentBuildService
     /// The module assemblies run with full trust while the game is built.
     /// </param>
     /// <returns>The outcome.</returns>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public ContentBuildOutcome Build(
         string authoringRoot,
         string assetRoot,
         string outputPath,
         ContentRevision revision,
-        string? modulesDirectory = null)
+        string? modulesDirectory = null
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
@@ -106,11 +120,15 @@ public sealed class ContentBuildService
         var effective = revision.IsEmpty ? ContentRevision.New() : revision;
         if (modulesDirectory is not null && !Directory.Exists(modulesDirectory))
         {
-            return Failed(effective, new Diagnostic(
-                "cli.modules.missing",
-                DiagnosticSeverity.Error,
-                $"The modules folder '{modulesDirectory}' does not exist.",
-                "modules"));
+            return Failed(
+                effective,
+                new Diagnostic(
+                    "cli.modules.missing",
+                    DiagnosticSeverity.Error,
+                    $"The modules folder '{modulesDirectory}' does not exist.",
+                    "modules"
+                )
+            );
         }
 
         var outputDirectory = Path.GetDirectoryName(Path.GetFullPath(outputPath))!;
@@ -118,28 +136,35 @@ public sealed class ContentBuildService
         try
         {
             // The bundle itself may be a link, so the folder it leads to is checked too.
-            var bundleDirectory = Path.GetDirectoryName(
-                ContentPaths.ResolveRealPath(Path.GetFullPath(outputPath)))!;
+            var bundleDirectory = Path.GetDirectoryName(ContentPaths.ResolveRealPath(Path.GetFullPath(outputPath)))!;
             source = Overlapped(outputDirectory, authoringRoot, modulesDirectory)
                 ?? Overlapped(bundleDirectory, authoringRoot, modulesDirectory);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return Failed(effective, new Diagnostic(
-                "cli.output.invalid",
-                DiagnosticSeverity.Error,
-                $"The output folder '{outputDirectory}' could not be checked: {exception.Message}",
-                "output"));
+            return Failed(
+                effective,
+                new Diagnostic(
+                    "cli.output.invalid",
+                    DiagnosticSeverity.Error,
+                    $"The output folder '{outputDirectory}' could not be checked: {exception.Message}",
+                    "output"
+                )
+            );
         }
 
         if (source is not null)
         {
-            return Failed(effective, new Diagnostic(
-                "cli.output.overlaps",
-                DiagnosticSeverity.Error,
-                $"The output folder '{outputDirectory}' overlaps the source folder '{source}'. "
-                + "Build into a folder of its own.",
-                "output"));
+            return Failed(
+                effective,
+                new Diagnostic(
+                    "cli.output.overlaps",
+                    DiagnosticSeverity.Error,
+                    $"The output folder '{outputDirectory}' overlaps the source folder '{source}'. "
+                        + "Build into a folder of its own.",
+                    "output"
+                )
+            );
         }
 
         // A project may keep its built modules inside itself; its module definitions then sit in definitions/.
@@ -161,7 +186,9 @@ public sealed class ContentBuildService
                 OutputPath: outputPath,
                 Effects: effects,
                 Overlays: modulesDirectory is null ? null : [modulesDirectory],
-                ModuleDefinitionTypes: types));
+                ModuleDefinitionTypes: types
+            )
+        );
 
         if (result.Success)
         {
@@ -169,28 +196,36 @@ public sealed class ContentBuildService
             {
                 File.WriteAllText(
                     Path.Combine(outputDirectory, "interface-bindings.json"),
-                    InterfaceBindingNames.ToJson());
+                    InterfaceBindingNames.ToJson()
+                );
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                return Failed(effective, new Diagnostic(
-                    "cli.export.failed",
-                    DiagnosticSeverity.Error,
-                    $"The interface binding list could not be written: {exception.Message}",
-                    "output"));
+                return Failed(
+                    effective,
+                    new Diagnostic(
+                        "cli.export.failed",
+                        DiagnosticSeverity.Error,
+                        $"The interface binding list could not be written: {exception.Message}",
+                        "output"
+                    )
+                );
             }
         }
 
         Diagnostic[] trust = assemblies is null
             ? []
-            : [new Diagnostic(
-                "cli.modules.full_trust",
-                DiagnosticSeverity.Warning,
-                $"The module assemblies in '{assemblies}' run with full trust, here and in the server and client "
-                + "(ADR-074). Only use modules whose source you trust.",
-                "modules")];
-        if (result.Success && assemblies is not null
-            && CopyModules(assemblies, outputDirectory) is { } copied)
+            :
+            [
+                new Diagnostic(
+                    "cli.modules.full_trust",
+                    DiagnosticSeverity.Warning,
+                    $"The module assemblies in '{assemblies}' run with full trust, here and in the server and client "
+                        + "(ADR-074). Only use modules whose source you trust.",
+                    "modules"
+                ),
+            ];
+        if (result.Success && assemblies is not null && CopyModules(assemblies, outputDirectory) is { } copied)
         {
             return new ContentBuildOutcome(
                 copied.Severity != DiagnosticSeverity.Error,
@@ -198,7 +233,8 @@ public sealed class ContentBuildService
                 effective,
                 result.BundleHash,
                 result.BundlePath,
-                [.. result.Diagnostics, .. trust, copied]);
+                [.. result.Diagnostics, .. trust, copied]
+            );
         }
 
         return new ContentBuildOutcome(
@@ -207,8 +243,10 @@ public sealed class ContentBuildService
             effective,
             result.BundleHash,
             result.BundlePath,
-            [.. result.Diagnostics, .. trust]);
+            [.. result.Diagnostics, .. trust]
+        );
     }
+#pragma warning restore CA1822
 
     private static ContentBuildOutcome Failed(ContentRevision revision, Diagnostic diagnostic) =>
         new(false, 1, revision, ContentHash.Empty, null, [diagnostic]);
@@ -221,7 +259,8 @@ public sealed class ContentBuildService
         string? modulesDirectory,
         out ContentVocabulary effects,
         out IReadOnlyList<Type> definitionTypes,
-        out Diagnostic failure)
+        out Diagnostic failure
+    )
     {
         effects = ContentVocabulary.BuiltIn;
         definitionTypes = [];
@@ -250,7 +289,14 @@ public sealed class ContentBuildService
 
     /// <summary>The folders of an authoring root or a module folder that hold source files.</summary>
     private static readonly string[] SourceFolders =
-        ["definitions", "maps", "localization", "ui", "assets", ModuleFolder.Name];
+    [
+        "definitions",
+        "maps",
+        "localization",
+        "ui",
+        "assets",
+        ModuleFolder.Name,
+    ];
 
     /// <summary>
     /// Returns the source folder the output folder would write into: the output is that folder, holds it,
@@ -264,7 +310,11 @@ public sealed class ContentBuildService
     {
         // The output has to exist to be recognized. What is created for that is removed again.
         var missing = new List<string>();
-        for (var folder = output; folder is not null && !Directory.Exists(folder); folder = Path.GetDirectoryName(folder))
+        for (
+            var folder = output;
+            folder is not null && !Directory.Exists(folder);
+            folder = Path.GetDirectoryName(folder)
+        )
         {
             missing.Add(folder);
         }
@@ -279,11 +329,13 @@ public sealed class ContentBuildService
                     continue;
                 }
 
-                if (Holds(output, source)
+                if (
+                    Holds(output, source)
                     || SourceFolders
                         .Select(folder => Path.Combine(source, folder))
                         .Where(Directory.Exists)
-                        .Any(folder => Holds(output, folder) || Holds(folder, output)))
+                        .Any(folder => Holds(output, folder) || Holds(folder, output))
+                )
                 {
                     return Path.GetFullPath(source);
                 }
@@ -308,7 +360,11 @@ public sealed class ContentBuildService
         File.WriteAllBytes(written, []);
         try
         {
-            for (var above = ContentPaths.ResolveRealPath(path); above is not null; above = Path.GetDirectoryName(above))
+            for (
+                var above = ContentPaths.ResolveRealPath(path);
+                above is not null;
+                above = Path.GetDirectoryName(above)
+            )
             {
                 if (File.Exists(Path.Combine(above, probe)))
                 {
@@ -360,21 +416,27 @@ public sealed class ContentBuildService
 
             var copiedBefore = File.Exists(list)
                 ? File.ReadAllLines(list)
-                    .Where(line => (line.StartsWith("definitions/", StringComparison.Ordinal)
-                            || line.StartsWith(ModuleFolder.Name + "/", StringComparison.Ordinal))
-                        && !line.Contains('\\')
-                        && !line.Contains(':')
+                    .Where(line =>
+                        (
+                            line.StartsWith("definitions/", StringComparison.Ordinal)
+                            || line.StartsWith(ModuleFolder.Name + "/", StringComparison.Ordinal)
+                        )
+                        && !line.Contains('\\', StringComparison.Ordinal)
+                        && !line.Contains(':', StringComparison.Ordinal)
                         && !line.Split('/').Contains("..")
-                        && IsUnlinked(outputDirectory, line))
+                        && IsUnlinked(outputDirectory, line)
+                    )
                     .ToHashSet(StringComparer.Ordinal)
                 : [];
 
             // A module renamed only in case (or Unicode form) is the same file under a new name.
             var renamed = copiedBefore
                 .Where(old => !files.ContainsKey(old))
-                .SelectMany(old => files.Keys
-                    .Where(name => IsRespelling(outputDirectory, old, name))
-                    .Select(name => (Old: old, New: name)))
+                .SelectMany(old =>
+                    files
+                        .Keys.Where(name => IsRespelling(outputDirectory, old, name))
+                        .Select(name => (Old: old, New: name))
+                )
                 .ToList();
 
             // Check every target before changing anything. A target that already holds the source's bytes
@@ -417,8 +479,11 @@ public sealed class ContentBuildService
                 File.Copy(files[name], target, overwrite: true);
             }
 
-            foreach (var name in copiedBefore.Where(name =>
-                !files.ContainsKey(name) && !renamed.Exists(pair => pair.Old == name)))
+            foreach (
+                var name in copiedBefore.Where(name =>
+                    !files.ContainsKey(name) && !renamed.Exists(pair => pair.Old == name)
+                )
+            )
             {
                 var target = Path.Combine(outputDirectory, name);
                 if (File.Exists(target))
@@ -432,11 +497,15 @@ public sealed class ContentBuildService
 
             var modules = Path.Combine(outputDirectory, ModuleFolder.Name);
             var kept = Directory.Exists(modules)
-                ? Directory.GetFiles(modules, "*.dll")
+                ? Directory
+                    .GetFiles(modules, "*.dll")
                     .Select(Path.GetFileName)
-                    .Where(name => !files.ContainsKey($"{ModuleFolder.Name}/{name}")
+                    .Where(name =>
+                        !files.ContainsKey($"{ModuleFolder.Name}/{name}")
                         && !files.Keys.Any(copied =>
-                            IsRespelling(outputDirectory, $"{ModuleFolder.Name}/{name}", copied)))
+                            IsRespelling(outputDirectory, $"{ModuleFolder.Name}/{name}", copied)
+                        )
+                    )
                     .Order(StringComparer.Ordinal)
                     .ToArray()
                 : [];
@@ -446,17 +515,18 @@ public sealed class ContentBuildService
                     "cli.modules.kept",
                     DiagnosticSeverity.Warning,
                     $"'{modules}' also holds {string.Join(", ", kept)}, which this build did not copy. "
-                    + "The server and client load them.",
-                    "modules");
+                        + "The server and client load them.",
+                    "modules"
+                );
         }
-        catch (Exception exception) when (
-            exception is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
             return new Diagnostic(
                 "cli.modules.copy_failed",
                 DiagnosticSeverity.Error,
                 $"The modules folder '{modulesDirectory}' could not be copied: {exception.Message}",
-                "modules");
+                "modules"
+            );
         }
     }
 
@@ -465,7 +535,8 @@ public sealed class ContentBuildService
             "cli.modules.output_conflict",
             DiagnosticSeverity.Error,
             $"'{target}' {reason}. Delete it, or build into another folder.",
-            "modules");
+            "modules"
+        );
 
     /// <summary>Whether no link stands between a resolved folder and a file below it, the file included.</summary>
     private static bool IsUnlinked(string realFolder, string name)
@@ -487,8 +558,11 @@ public sealed class ContentBuildService
     {
         foreach (var segment in name.Split('/'))
         {
-            if (!Directory.EnumerateFileSystemEntries(folder)
-                .Any(entry => string.Equals(Path.GetFileName(entry), segment, StringComparison.Ordinal)))
+            if (
+                !Directory
+                    .EnumerateFileSystemEntries(folder)
+                    .Any(entry => string.Equals(Path.GetFileName(entry), segment, StringComparison.Ordinal))
+            )
             {
                 return false;
             }

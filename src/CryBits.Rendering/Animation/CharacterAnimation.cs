@@ -61,17 +61,18 @@ public static class CharacterAnimationNames
     /// <param name="animation">The animation.</param>
     /// <returns>The lowercase clip name.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="animation"/> is unknown.</exception>
-    public static string NameOf(CharacterAnimation animation) => animation switch
-    {
-        CharacterAnimation.Idle => Idle,
-        CharacterAnimation.Walk => Walk,
-        CharacterAnimation.Run => Run,
-        CharacterAnimation.Attack => Attack,
-        CharacterAnimation.Cast => Cast,
-        CharacterAnimation.Hurt => Hurt,
-        CharacterAnimation.Death => Death,
-        _ => throw new ArgumentOutOfRangeException(nameof(animation), animation, "Unknown character animation."),
-    };
+    public static string NameOf(CharacterAnimation animation) =>
+        animation switch
+        {
+            CharacterAnimation.Idle => Idle,
+            CharacterAnimation.Walk => Walk,
+            CharacterAnimation.Run => Run,
+            CharacterAnimation.Attack => Attack,
+            CharacterAnimation.Cast => Cast,
+            CharacterAnimation.Hurt => Hurt,
+            CharacterAnimation.Death => Death,
+            _ => throw new ArgumentOutOfRangeException(nameof(animation), animation, "Unknown character animation."),
+        };
 }
 
 /// <summary>
@@ -85,7 +86,8 @@ public static class CharacterAnimationNames
 public readonly record struct CharacterAnimationCue(
     CharacterAnimation Animation,
     ulong StartTick,
-    ulong? AttackStartTick = null)
+    ulong? AttackStartTick = null
+)
 {
     /// <summary>The animation the player started by name, shown while standing.</summary>
     public string? Emote { get; init; }

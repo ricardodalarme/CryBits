@@ -1,18 +1,18 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Equipment;
 
@@ -68,7 +68,8 @@ namespace CryBits.Gameplay.Server.Equipment;
     ],
     Writes = [typeof(InventoryState), typeof(EquipmentState), typeof(VitalPools)],
     RunsAfter = ["rpg.inventory"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class EquipmentSystem : ISystem
 {
     private readonly IInventoryReservationQuery? _reservations;
@@ -77,7 +78,10 @@ public sealed class EquipmentSystem : ISystem
     /// <param name="reservations">
     /// The trade reservation seam, or <see langword="null"/> when W4-J is not merged.
     /// </param>
-    public EquipmentSystem(IInventoryReservationQuery? reservations = null) => _reservations = reservations;
+    public EquipmentSystem(IInventoryReservationQuery? reservations = null)
+    {
+        _reservations = reservations;
+    }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -112,8 +116,7 @@ public sealed class EquipmentSystem : ISystem
             return;
         }
 
-        if (!context.Content.Rules.FairPlay.EquipInCombat
-            && FightRules.InCombat(world, context.Tick, command.Actor))
+        if (!context.Content.Rules.FairPlay.EquipInCombat && FightRules.InCombat(world, context.Tick, command.Actor))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat);
             return;
@@ -184,9 +187,10 @@ public sealed class EquipmentSystem : ISystem
 
         var previous = equipment.Get(destination);
 
-        var nextInventory = stack.Amount == 1
-            ? inventory.ClearSlot(command.Command.InventorySlot)
-            : inventory.WithAmount(command.Command.InventorySlot, stack.Amount - 1);
+        var nextInventory =
+            stack.Amount == 1
+                ? inventory.ClearSlot(command.Command.InventorySlot)
+                : inventory.WithAmount(command.Command.InventorySlot, stack.Amount - 1);
         var nextEquipment = equipment.With(destination, new ItemStack(stack.Item, 1));
         if (BreaksRequirement(context.Content, profile, progression, equipment, nextEquipment))
         {
@@ -245,7 +249,8 @@ public sealed class EquipmentSystem : ISystem
         in ProgressionState progression,
         in EquipmentState equipment,
         out int destination,
-        out CommandRejectionReason refusal)
+        out CommandRejectionReason refusal
+    )
     {
         destination = -1;
         refusal = CommandRejectionReason.InvalidState;
@@ -258,11 +263,14 @@ public sealed class EquipmentSystem : ISystem
 
             if (context.Content.Definitions.EquipmentSlots.TryGet(customId, out var slotDefinition))
             {
-                if (slotDefinition is null
+                if (
+                    slotDefinition is null
                     || !ItemCategoryRules.Fits(
                         context.Content.Definitions,
                         slotDefinition.Categories,
-                        definition.Category))
+                        definition.Category
+                    )
+                )
                 {
                     return false;
                 }
@@ -279,14 +287,19 @@ public sealed class EquipmentSystem : ISystem
             }
 
             // The item leaving the slot does not count toward what the slot asks.
-            if (slotDefinition is not null
-                && (progression.Level < slotDefinition.RequiredLevel
+            if (
+                slotDefinition is not null
+                && (
+                    progression.Level < slotDefinition.RequiredLevel
                     || !MeetsRequiredStat(
                         context.Content,
                         profile,
                         progression,
                         equipment.With(destination, ItemStack.Empty),
-                        slotDefinition)))
+                        slotDefinition
+                    )
+                )
+            )
             {
                 refusal = CommandRejectionReason.RequirementNotMet;
                 return false;
@@ -309,7 +322,8 @@ public sealed class EquipmentSystem : ISystem
         in PlayerProfile profile,
         in ProgressionState progression,
         in EquipmentState equipment,
-        EquipmentSlotDefinition slot)
+        EquipmentSlotDefinition slot
+    )
     {
         if (slot.RequiredStatKey is not { } key)
         {
@@ -365,24 +379,30 @@ public sealed class EquipmentSystem : ISystem
         in PlayerProfile profile,
         in ProgressionState progression,
         in EquipmentState before,
-        in EquipmentState after)
+        in EquipmentState after
+    )
     {
         for (var index = EquipmentSlotCatalog.BuiltInCapacity; index < EquipmentState.Capacity; index++)
         {
-            if (after.Get(index).IsEmpty
+            if (
+                after.Get(index).IsEmpty
                 || !after.Get(index).Equals(before.Get(index))
                 || !EquipmentSlotCatalog.TryGet(
                     content.Definitions,
                     index - EquipmentSlotCatalog.BuiltInCapacity,
                     out var slot,
-                    out _)
-                || slot is null)
+                    out _
+                )
+                || slot is null
+            )
             {
                 continue;
             }
 
-            if (MeetsRequiredStat(content, profile, progression, before.With(index, ItemStack.Empty), slot)
-                && !MeetsRequiredStat(content, profile, progression, after.With(index, ItemStack.Empty), slot))
+            if (
+                MeetsRequiredStat(content, profile, progression, before.With(index, ItemStack.Empty), slot)
+                && !MeetsRequiredStat(content, profile, progression, after.With(index, ItemStack.Empty), slot)
+            )
             {
                 return true;
             }
@@ -392,9 +412,7 @@ public sealed class EquipmentSystem : ISystem
     }
 
     private static EquipmentSlot EventSlot(int index) =>
-        index >= 0 && index < EquipmentSlotCatalog.BuiltInCapacity
-            ? (EquipmentSlot)index
-            : EquipmentSlot.Accessory;
+        index is >= 0 and < EquipmentSlotCatalog.BuiltInCapacity ? (EquipmentSlot)index : EquipmentSlot.Accessory;
 
     /// <summary>Resolves one unequip request, returning the worn stack to the first free slot.</summary>
     private void Unequip(in SystemContext context, in PlayerCommand<UnequipItem> command)
@@ -407,8 +425,7 @@ public sealed class EquipmentSystem : ISystem
             return;
         }
 
-        if (!context.Content.Rules.FairPlay.EquipInCombat
-            && FightRules.InCombat(world, context.Tick, command.Actor))
+        if (!context.Content.Rules.FairPlay.EquipInCombat && FightRules.InCombat(world, context.Tick, command.Actor))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat);
             return;
@@ -420,9 +437,10 @@ public sealed class EquipmentSystem : ISystem
             return;
         }
 
-        var slotIndex = command.Command.SlotIndex == UnequipItem.NoSlotIndex
-            ? (int)command.Command.Slot
-            : command.Command.SlotIndex;
+        var slotIndex =
+            command.Command.SlotIndex == UnequipItem.NoSlotIndex
+                ? (int)command.Command.Slot
+                : command.Command.SlotIndex;
         if ((uint)slotIndex >= EquipmentState.Capacity)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRange);
@@ -450,14 +468,17 @@ public sealed class EquipmentSystem : ISystem
 
         var nextInventory = inventory.WithSlot(free, worn);
         var nextEquipment = equipment.With(slotIndex, ItemStack.Empty);
-        if (world.Has<PlayerProfile>(command.Actor)
+        if (
+            world.Has<PlayerProfile>(command.Actor)
             && world.Has<ProgressionState>(command.Actor)
             && BreaksRequirement(
                 context.Content,
                 world.Read<PlayerProfile>(command.Actor),
                 world.Read<ProgressionState>(command.Actor),
                 equipment,
-                nextEquipment))
+                nextEquipment
+            )
+        )
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.RequirementNotMet);
             return;
@@ -494,7 +515,8 @@ public sealed class EquipmentSystem : ISystem
         World world,
         EntityHandle actor,
         in EquipmentState equipment,
-        in VitalPools current)
+        in VitalPools current
+    )
     {
         if (!world.Has<ProgressionState>(actor) || !world.Has<PlayerProfile>(actor))
         {
@@ -528,6 +550,6 @@ public sealed class EquipmentSystem : ISystem
         in SystemContext context,
         EntityHandle actor,
         uint sequence,
-        CommandRejectionReason reason) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 }

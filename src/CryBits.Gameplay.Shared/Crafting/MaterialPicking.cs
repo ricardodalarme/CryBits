@@ -2,7 +2,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Inventory;
-using System.Collections.Immutable;
 
 namespace CryBits.Gameplay.Shared.Crafting;
 
@@ -26,7 +25,12 @@ public static class MaterialPicking
     /// <param name="missing">Empty, or one entry per material, which receives how many of it were not found.</param>
     /// <returns>Whether every material was found.</returns>
     public static bool Take(
-        DefinitionSet definitions, RecipeDefinition recipe, Span<ItemStack> usable, int times, Span<long> missing)
+        DefinitionSet definitions,
+        RecipeDefinition recipe,
+        Span<ItemStack> usable,
+        int times,
+        Span<long> missing
+    )
     {
         ArgumentNullException.ThrowIfNull(definitions);
         ArgumentNullException.ThrowIfNull(recipe);
@@ -55,15 +59,19 @@ public static class MaterialPicking
                 for (var slot = 0; slot < usable.Length && left > 0; slot++)
                 {
                     var stack = usable[slot];
-                    if (stack.IsEmpty || !Matches(definitions, materials[index], stack.Item)
-                        || (pass == 0 && Wanted(definitions, recipe, ranks, index, stack.Item)))
+                    if (
+                        stack.IsEmpty
+                        || !Matches(definitions, materials[index], stack.Item)
+                        || (pass == 0 && Wanted(definitions, recipe, ranks, index, stack.Item))
+                    )
                     {
                         continue;
                     }
 
                     var taken = (int)Math.Min(stack.Amount, left);
                     left -= taken;
-                    usable[slot] = taken == stack.Amount ? ItemStack.Empty : new ItemStack(stack.Item, stack.Amount - taken);
+                    usable[slot] =
+                        taken == stack.Amount ? ItemStack.Empty : new ItemStack(stack.Item, stack.Amount - taken);
                 }
             }
 
@@ -99,9 +107,11 @@ public static class MaterialPicking
         }
 
         var depth = 0;
-        while (depth <= ItemCategoryDefinition.MaxCount
+        while (
+            depth <= ItemCategoryDefinition.MaxCount
             && definitions.ItemCategories.TryGet(category, out var definition)
-            && definition.Parent is { } parent)
+            && definition.Parent is { } parent
+        )
         {
             category = parent;
             depth++;
@@ -115,7 +125,8 @@ public static class MaterialPicking
         RecipeDefinition recipe,
         ReadOnlySpan<int> ranks,
         int material,
-        ContentId<ItemDefinition> item)
+        ContentId<ItemDefinition> item
+    )
     {
         foreach (var tool in recipe.Tools)
         {

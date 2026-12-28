@@ -41,7 +41,8 @@ public sealed class AccountMigrationTests
                         ({accountId}, {"ALICE"}, {"Alice"}, {passwordHash}, {hasher.Scheme},
                          {(short)0}, {(short)0}, {0L}, {createdTicks}, {createdTicks});
                     """,
-                    ct);
+                    ct
+                );
             }
 
             await using (var context = new SqliteCryBitsDbContext(connection))
@@ -49,8 +50,7 @@ public sealed class AccountMigrationTests
                 await EfPersistenceSchema.ApplyMigrationsAsync(context, ct);
             }
 
-            var factory = new EfPersistenceStoreFactory(
-                () => EfPersistenceStore.CreateSqlite(connection));
+            var factory = new EfPersistenceStoreFactory(() => EfPersistenceStore.CreateSqlite(connection));
             var authentication = new AuthenticationService(factory, hasher);
 
             var result = await authentication.AuthenticateAsync("alice", "secret", cancellationToken: ct);

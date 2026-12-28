@@ -15,7 +15,11 @@ public sealed class Argon2IdPasswordHasherTests
         var hash = await hasher.HashAsync("correct horse battery staple", TestContext.Current.CancellationToken);
 
         Assert.StartsWith("$argon2id$v=19$", hash, StringComparison.Ordinal);
-        Assert.True((await hasher.VerifyAsync(hash, "correct horse battery staple", TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True(
+            (
+                await hasher.VerifyAsync(hash, "correct horse battery staple", TestContext.Current.CancellationToken)
+            ).Succeeded
+        );
         Assert.False((await hasher.VerifyAsync(hash, "wrong", TestContext.Current.CancellationToken)).Succeeded);
     }
 
@@ -24,7 +28,10 @@ public sealed class Argon2IdPasswordHasherTests
     {
         var hasher = new Argon2IdPasswordHasher(Fast);
 
-        Assert.NotEqual((await hasher.HashAsync("same", TestContext.Current.CancellationToken)), (await hasher.HashAsync("same", TestContext.Current.CancellationToken)));
+        Assert.NotEqual(
+            await hasher.HashAsync("same", TestContext.Current.CancellationToken),
+            await hasher.HashAsync("same", TestContext.Current.CancellationToken)
+        );
     }
 
     [Fact]
@@ -33,34 +40,38 @@ public sealed class Argon2IdPasswordHasherTests
         var oldHasher = new Argon2IdPasswordHasher(Fast);
         var newHasher = new Argon2IdPasswordHasher(Fast with { MemorySizeKb = 16, Iterations = 2 });
 
-        var verdict = await newHasher.VerifyAsync(await oldHasher.HashAsync("secret", TestContext.Current.CancellationToken), "secret", TestContext.Current.CancellationToken);
+        var verdict = await newHasher.VerifyAsync(
+            await oldHasher.HashAsync("secret", TestContext.Current.CancellationToken),
+            "secret",
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(verdict.Succeeded);
         Assert.True(verdict.NeedsRehash);
     }
 
     [Fact]
-    public async Task Configured_costs_above_the_decode_bound_are_rejected()
+    public Task Configured_costs_above_the_decode_bound_are_rejected()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new Argon2IdPasswordHasher(
-                new Argon2Parameters(CryBits.Server.Accounts.Argon2Parameters.MaxDecodedMemorySizeKb + 1, 1, 1)));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new Argon2IdPasswordHasher(
-                new Argon2Parameters(8, CryBits.Server.Accounts.Argon2Parameters.MaxDecodedIterations + 1, 1)));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new Argon2IdPasswordHasher(
-                new Argon2Parameters(8, 1, CryBits.Server.Accounts.Argon2Parameters.MaxDecodedParallelism + 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new Argon2IdPasswordHasher(new Argon2Parameters(Argon2Parameters.MaxDecodedMemorySizeKb + 1, 1, 1))
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new Argon2IdPasswordHasher(new Argon2Parameters(8, Argon2Parameters.MaxDecodedIterations + 1, 1))
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new Argon2IdPasswordHasher(new Argon2Parameters(8, 1, Argon2Parameters.MaxDecodedParallelism + 1))
+        );
+        return Task.CompletedTask;
     }
 
     [Fact]
     public async Task Stored_cost_above_the_decode_bound_is_rejected_without_deriving()
     {
         var hasher = new Argon2IdPasswordHasher(Fast);
-        const string oversized =
-            "$argon2id$v=19$m=268435456,t=1,p=1$c2FsdHNhbHRzYWx0c2FsdA$aGFzaGhhc2hoYXNoaGFzaA";
+        const string Oversized = "$argon2id$v=19$m=268435456,t=1,p=1$c2FsdHNhbHRzYWx0c2FsdA$aGFzaGhhc2hoYXNoaGFzaA";
 
-        Assert.False((await hasher.VerifyAsync(oversized, "secret", TestContext.Current.CancellationToken)).Succeeded);
+        Assert.False((await hasher.VerifyAsync(Oversized, "secret", TestContext.Current.CancellationToken)).Succeeded);
     }
 
     [Fact]

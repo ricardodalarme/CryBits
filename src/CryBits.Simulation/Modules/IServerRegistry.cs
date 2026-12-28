@@ -20,7 +20,5 @@ public interface IServerRegistry
 
     /// <summary>Shares with a new world what systems look up there.</summary>
     /// <param name="world">The world of one zone.</param>
-    void Attach(World world)
-    {
-    }
+    void Attach(World world) { }
 }

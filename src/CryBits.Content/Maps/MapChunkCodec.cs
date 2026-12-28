@@ -1,9 +1,9 @@
-using CryBits.Content.Definitions;
-using CryBits.Core.Hashing;
-using CryBits.Core.Math;
 using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Text;
+using CryBits.Content.Definitions;
+using CryBits.Core.Hashing;
+using CryBits.Core.Math;
 
 namespace CryBits.Content.Maps;
 
@@ -37,10 +37,10 @@ public static class MapChunkCodec
     private const int HeaderSize = 20;
     private const int LayerPrefixSize = 2;
     private const int FourLayerArraysSize =
-        (TileGeometry.TilesPerChunk * sizeof(ushort)) +
-        (TileGeometry.TilesPerChunk * sizeof(ushort)) +
-        (TileGeometry.TilesPerChunk * sizeof(ushort)) +
-        (TileGeometry.TilesPerChunk * sizeof(byte));
+        (TileGeometry.TilesPerChunk * sizeof(ushort))
+        + (TileGeometry.TilesPerChunk * sizeof(ushort))
+        + (TileGeometry.TilesPerChunk * sizeof(ushort))
+        + (TileGeometry.TilesPerChunk * sizeof(byte));
 
     /// <summary>Encodes a chunk, ignoring its stored hash.</summary>
     /// <param name="chunk">The chunk to encode.</param>
@@ -67,7 +67,8 @@ public static class MapChunkCodec
         TileLayer ground,
         TileLayer fringe,
         CollisionMask collision,
-        ImmutableDictionary<int, TileAttribute>? attributes)
+        ImmutableDictionary<int, TileAttribute>? attributes
+    )
     {
         ArgumentNullException.ThrowIfNull(ground);
         ArgumentNullException.ThrowIfNull(fringe);
@@ -184,10 +185,7 @@ public static class MapChunkCodec
     /// <param name="chunk">The decoded chunk when successful.</param>
     /// <param name="error">The failure description when unsuccessful.</param>
     /// <returns><see langword="true"/> when the payload decoded.</returns>
-    public static bool TryDecode(
-        ReadOnlySpan<byte> payload,
-        out MapChunk chunk,
-        out string? error)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, out MapChunk chunk, out string? error)
     {
         try
         {
@@ -219,7 +217,8 @@ public static class MapChunkCodec
         if (version != CurrentVersion)
         {
             throw new InvalidDataException(
-                FormattableString.Invariant($"The chunk payload version {version} is not supported."));
+                FormattableString.Invariant($"The chunk payload version {version} is not supported.")
+            );
         }
 
         var flags = (ChunkFlags)BinaryPrimitives.ReadUInt16LittleEndian(payload[6..]);
@@ -230,16 +229,13 @@ public static class MapChunkCodec
 
         var coord = new ChunkCoord(
             BinaryPrimitives.ReadInt32LittleEndian(payload[8..]),
-            BinaryPrimitives.ReadInt32LittleEndian(payload[12..]));
+            BinaryPrimitives.ReadInt32LittleEndian(payload[12..])
+        );
         var revision = BinaryPrimitives.ReadInt32LittleEndian(payload[16..]);
 
         var offset = HeaderSize;
-        var ground = (flags & ChunkFlags.Ground) != 0
-            ? ReadLayer(payload, ref offset)
-            : TileLayer.Empty;
-        var fringe = (flags & ChunkFlags.Fringe) != 0
-            ? ReadLayer(payload, ref offset)
-            : TileLayer.Empty;
+        var ground = (flags & ChunkFlags.Ground) != 0 ? ReadLayer(payload, ref offset) : TileLayer.Empty;
+        var fringe = (flags & ChunkFlags.Fringe) != 0 ? ReadLayer(payload, ref offset) : TileLayer.Empty;
 
         var collision = CollisionMask.Empty;
         if ((flags & ChunkFlags.Collision) != 0)
@@ -265,7 +261,8 @@ public static class MapChunkCodec
             if (count > TileGeometry.TilesPerChunk)
             {
                 throw new InvalidDataException(
-                    FormattableString.Invariant($"The chunk payload declares {count} attributes, above 1024."));
+                    FormattableString.Invariant($"The chunk payload declares {count} attributes, above 1024.")
+                );
             }
 
             var previous = -1;
@@ -294,7 +291,8 @@ public static class MapChunkCodec
             ground,
             fringe,
             collision,
-            attributes.ToImmutable());
+            attributes.ToImmutable()
+        );
     }
 
     private static int WriteLayer(Span<byte> destination, int offset, TileLayer layer)
@@ -304,7 +302,10 @@ public static class MapChunkCodec
 
         for (var i = 0; i < TileLayer.Length; i++)
         {
-            BinaryPrimitives.WriteUInt16LittleEndian(destination[(offset + (i * sizeof(ushort)))..], layer.AssetIndex[i]);
+            BinaryPrimitives.WriteUInt16LittleEndian(
+                destination[(offset + (i * sizeof(ushort)))..],
+                layer.AssetIndex[i]
+            );
         }
 
         offset += TileLayer.Length * sizeof(ushort);
@@ -350,7 +351,8 @@ public static class MapChunkCodec
         if (length != TileLayer.Length)
         {
             throw new InvalidDataException(
-                FormattableString.Invariant($"A chunk layer declares {length} tiles instead of {TileLayer.Length}."));
+                FormattableString.Invariant($"A chunk layer declares {length} tiles instead of {TileLayer.Length}.")
+            );
         }
 
         EnsureAvailable(payload, offset, FourLayerArraysSize);
@@ -367,14 +369,17 @@ public static class MapChunkCodec
         var sourceY = ReadOffsets(payload, ref offset);
 
         var flags = new TileFlags[TileLayer.Length];
-        const byte DefinedFlags = (byte)(TileFlags.FlipX | TileFlags.FlipY | TileFlags.Rotate90 | TileFlags.Autotile | TileFlags.Animated);
+        const byte DefinedFlags = (byte)(
+            TileFlags.FlipX | TileFlags.FlipY | TileFlags.Rotate90 | TileFlags.Autotile | TileFlags.Animated
+        );
         for (var i = 0; i < TileLayer.Length; i++)
         {
             var raw = payload[offset + i];
             if ((raw & ~DefinedFlags) != 0)
             {
                 throw new InvalidDataException(
-                    FormattableString.Invariant($"A chunk layer tile flag value {raw} is not defined."));
+                    FormattableString.Invariant($"A chunk layer tile flag value {raw} is not defined.")
+                );
             }
 
             flags[i] = (TileFlags)raw;
@@ -386,7 +391,8 @@ public static class MapChunkCodec
             ImmutableArray.Create(assetIndex),
             ImmutableArray.Create(sourceX),
             ImmutableArray.Create(sourceY),
-            ImmutableArray.Create(flags));
+            ImmutableArray.Create(flags)
+        );
     }
 
     private static int AttributeLength(TileAttribute attribute)
@@ -532,7 +538,8 @@ public static class MapChunkCodec
         if (index >= TileGeometry.TilesPerChunk)
         {
             throw new InvalidDataException(
-                FormattableString.Invariant($"The chunk attribute index {index} is outside the chunk."));
+                FormattableString.Invariant($"The chunk attribute index {index} is outside the chunk.")
+            );
         }
 
         var flags = (AttributeFlags)payload[offset];
@@ -557,13 +564,11 @@ public static class MapChunkCodec
             if (!Enum.IsDefined(typeof(Direction), (int)rawFacing))
             {
                 throw new InvalidDataException(
-                    FormattableString.Invariant($"A warp facing value {rawFacing} is not defined."));
+                    FormattableString.Invariant($"A warp facing value {rawFacing} is not defined.")
+                );
             }
 
-            warp = new WarpTarget(
-                new CryBits.Core.Ids.MapId(map),
-                new TilePosition(x, y),
-                (Direction)rawFacing);
+            warp = new WarpTarget(new Core.Ids.MapId(map), new TilePosition(x, y), (Direction)rawFacing);
         }
 
         SpawnPoint? spawn = null;
@@ -583,20 +588,18 @@ public static class MapChunkCodec
             if (!Enum.IsDefined(typeof(Direction), (int)rawFacing))
             {
                 throw new InvalidDataException(
-                    FormattableString.Invariant($"A spawn facing value {rawFacing} is not defined."));
+                    FormattableString.Invariant($"A spawn facing value {rawFacing} is not defined.")
+                );
             }
 
             if (!Enum.IsDefined(typeof(SpawnKind), (int)rawKind))
             {
                 throw new InvalidDataException(
-                    FormattableString.Invariant($"A spawn kind value {rawKind} is not defined."));
+                    FormattableString.Invariant($"A spawn kind value {rawKind} is not defined.")
+                );
             }
 
-            spawn = new SpawnPoint(
-                id,
-                new TilePosition(x, y),
-                (Direction)rawFacing,
-                (SpawnKind)rawKind);
+            spawn = new SpawnPoint(id, new TilePosition(x, y), (Direction)rawFacing, (SpawnKind)rawKind);
         }
 
         var light = 0;
@@ -625,7 +628,12 @@ public static class MapChunkCodec
             flickers = (style & 2) != 0;
             if ((style & 1) != 0)
             {
-                lightColor = new LookTint(payload[offset + 1], payload[offset + 2], payload[offset + 3], payload[offset + 4]);
+                lightColor = new LookTint(
+                    payload[offset + 1],
+                    payload[offset + 2],
+                    payload[offset + 3],
+                    payload[offset + 4]
+                );
             }
 
             offset += 5 * sizeof(byte);
@@ -638,9 +646,7 @@ public static class MapChunkCodec
             var length = BinaryPrimitives.ReadUInt16LittleEndian(payload[offset..]);
             offset += sizeof(ushort);
             EnsureAvailable(payload, offset, length);
-            trigger = length == 0
-                ? null
-                : Encoding.UTF8.GetString(payload.Slice(offset, length));
+            trigger = length == 0 ? null : Encoding.UTF8.GetString(payload.Slice(offset, length));
             offset += length;
         }
 
@@ -657,7 +663,8 @@ public static class MapChunkCodec
                 LightColor = lightColor,
                 LightFlickers = flickers,
                 Trigger = trigger,
-            });
+            }
+        );
     }
 
     private static bool HasLightStyle(TileAttribute attribute) =>
@@ -668,7 +675,8 @@ public static class MapChunkCodec
         string.IsNullOrEmpty(attribute.Trigger) ? null : attribute.Trigger;
 
     private static KeyValuePair<int, TileAttribute>[] SortAttributes(
-        ImmutableDictionary<int, TileAttribute>? attributes)
+        ImmutableDictionary<int, TileAttribute>? attributes
+    )
     {
         if (attributes is null || attributes.Count == 0)
         {

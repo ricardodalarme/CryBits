@@ -1,6 +1,4 @@
 using CryBits.Server.Setup;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace CryBits.Server.App;
@@ -36,7 +34,8 @@ public static class ServerEndpoints
     public static async Task<IResult> HandleHealthAsync(
         HealthCheckService health,
         ServerRuntime runtime,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(health);
         ArgumentNullException.ThrowIfNull(runtime);
@@ -60,11 +59,8 @@ public static class ServerEndpoints
             },
             checks = report.Entries.ToDictionary(
                 entry => entry.Key,
-                entry => new
-                {
-                    status = entry.Value.Status.ToString(),
-                    description = entry.Value.Description,
-                }),
+                entry => new { status = entry.Value.Status.ToString(), description = entry.Value.Description }
+            ),
         };
 
         return report.Status == HealthStatus.Healthy
@@ -80,11 +76,7 @@ public static class ServerEndpoints
         ArgumentNullException.ThrowIfNull(runtime);
         var status = runtime.Status;
         var running = IsRunning(status);
-        var payload = new
-        {
-            status = running ? "running" : "stopped",
-            running,
-        };
+        var payload = new { status = running ? "running" : "stopped", running };
 
         return running
             ? Results.Ok(payload)
@@ -108,9 +100,7 @@ public static class ServerEndpoints
             contentReady = status.ContentReady,
         };
 
-        return ready
-            ? Results.Ok(payload)
-            : Results.Json(payload, statusCode: StatusCodes.Status503ServiceUnavailable);
+        return ready ? Results.Ok(payload) : Results.Json(payload, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 
     /// <summary>Reports the degraded verdict separately from plain liveness and readiness.</summary>
@@ -143,9 +133,7 @@ public static class ServerEndpoints
     {
         ArgumentNullException.ThrowIfNull(runtime);
 
-        return Results.Text(
-            ServerMetricsText.Render(runtime.Status),
-            "text/plain; version=0.0.4");
+        return Results.Text(ServerMetricsText.Render(runtime.Status), "text/plain; version=0.0.4");
     }
 
     private static bool IsRunning(ServerRuntimeStatus status) => status.IsRunning && !status.IsStopping;
@@ -170,7 +158,8 @@ public sealed class ServerHealthCheck : IHealthCheck
     /// <inheritdoc />
     public Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var status = _runtime.Status;
         var verdict = ServerHealthPolicy.Evaluate(status);

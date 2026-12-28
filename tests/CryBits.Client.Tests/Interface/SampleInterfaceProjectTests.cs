@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Xunit;
 
 namespace CryBits.Client.Tests.Interface;
 
@@ -12,21 +11,24 @@ public sealed class SampleInterfaceProjectTests
     [InlineData("Components", "*.gucj", "ComponentReferences")]
     public void Every_interface_file_is_listed_in_the_project(string folder, string pattern, string references)
     {
-        string ui = Path.Combine(RepositoryRoot(), "samples", "StarterGame", "ui");
-        using JsonDocument project = JsonDocument.Parse(File.ReadAllText(Path.Combine(ui, "Game.gumj")));
+        var ui = Path.Combine(RepositoryRoot(), "samples", "StarterGame", "ui");
+        using var project = JsonDocument.Parse(File.ReadAllText(Path.Combine(ui, "Game.gumj")));
         string[] listed =
         [
-            .. project.RootElement.GetProperty(references).EnumerateArray()
+            .. project
+                .RootElement.GetProperty(references)
+                .EnumerateArray()
                 .Select(static entry => entry.GetProperty("Name").GetString()!),
         ];
-        string directory = Path.Combine(ui, folder);
-        IEnumerable<string> files = Directory.Exists(directory)
+        var directory = Path.Combine(ui, folder);
+        var files = Directory.Exists(directory)
             ? Directory.EnumerateFiles(directory, pattern, SearchOption.AllDirectories)
             : [];
 
         Assert.All(
             files.Select(file => Path.ChangeExtension(Path.GetRelativePath(directory, file), null).Replace('\\', '/')),
-            name => Assert.Contains(name, listed));
+            name => Assert.Contains(name, listed)
+        );
     }
 
     private static string RepositoryRoot()

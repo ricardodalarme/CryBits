@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Reflection;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
@@ -28,21 +27,20 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
 
     // Bound once per component type; null for a component that means the same everywhere.
     private static readonly Func<T, T>? AtNewPlace = BindAtNewPlace();
-
-    private readonly ushort _id;
+#pragma warning disable IDE0032 // Public get-only properties must stay read-only in reflection.
+    private int _count;
+#pragma warning restore IDE0032
     private int[] _sparse;
     private EntityHandle[] _owners;
     private T[] _values;
     private ulong[] _revisions;
-    private int _count;
-    private ulong _structuralVersion;
 
     /// <summary>Initializes an empty column. Registration through <see cref="ComponentRegistry"/> is the only entry point.</summary>
     /// <param name="id">The stable component identity.</param>
     /// <param name="declared">What the component struct declares about itself, if anything.</param>
     internal ComponentColumn(ushort id, ComponentAttribute? declared)
     {
-        _id = id;
+        Id = id;
         EveryPlayer = declared?.EveryPlayer ?? false;
         _sparse = [];
         _owners = [];
@@ -51,7 +49,7 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
     }
 
     /// <inheritdoc />
-    public ushort Id => _id;
+    public ushort Id { get; }
 
     /// <inheritdoc />
     public Type ComponentType => typeof(T);
@@ -78,7 +76,7 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
     /// <see cref="WriteScope{T}"/> captures it so that a structural change made while the scope is open
     /// is detected instead of silently committing to a moved or reallocated value slot.
     /// </remarks>
-    internal ulong StructuralVersion => _structuralVersion;
+    internal ulong StructuralVersion { get; private set; }
 
     /// <summary>Adds the component to an entity.</summary>
     /// <param name="handle">The entity handle that will own the component.</param>
@@ -99,7 +97,8 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
         if (_sparse[slot] >= 0)
         {
             throw new InvalidOperationException(
-                $"The component {_id} is already present on the entity slot {handle.Index}.");
+                $"The component {Id} is already present on the entity slot {handle.Index}."
+            );
         }
 
         EnsureDenseCapacity(_count + 1);
@@ -108,7 +107,7 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
         _revisions[_count] = 0;
         _sparse[slot] = _count;
         _count++;
-        _structuralVersion++;
+        StructuralVersion++;
     }
 
     /// <inheritdoc />
@@ -116,8 +115,7 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
     {
         if (!target.Add(to, Read(from)))
         {
-            throw new InvalidOperationException(
-                $"The component {typeof(T).Name} could not be copied to entity {to}.");
+            throw new InvalidOperationException($"The component {typeof(T).Name} could not be copied to entity {to}.");
         }
     }
 
@@ -159,7 +157,7 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
         _revisions[last] = 0;
         _sparse[(int)handle.Index] = -1;
         _count--;
-        _structuralVersion++;
+        StructuralVersion++;
         return true;
     }
 
@@ -171,8 +169,7 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
     {
         if (!TryGetDense(handle, out var dense))
         {
-            throw new InvalidOperationException(
-                $"The component {_id} is not present on the entity {handle}.");
+            throw new InvalidOperationException($"The component {Id} is not present on the entity {handle}.");
         }
 
         return ref _values[dense];
@@ -190,16 +187,14 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
     {
         if (!TryGetDense(handle, out var dense))
         {
-            throw new InvalidOperationException(
-                $"The component {_id} is not present on the entity {handle}.");
+            throw new InvalidOperationException($"The component {Id} is not present on the entity {handle}.");
         }
 
         return ref _values[dense];
     }
 
     /// <inheritdoc />
-    public ulong Revision(EntityHandle handle) =>
-        TryGetDense(handle, out var dense) ? _revisions[dense] : 0;
+    public ulong Revision(EntityHandle handle) => TryGetDense(handle, out var dense) ? _revisions[dense] : 0;
 
     /// <summary>Stores the revision of an entity's component.</summary>
     /// <param name="handle">The entity handle to update.</param>
@@ -213,8 +208,7 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
     {
         if (!TryGetDense(handle, out var dense))
         {
-            throw new InvalidOperationException(
-                $"The component {_id} is not present on the entity {handle}.");
+            throw new InvalidOperationException($"The component {Id} is not present on the entity {handle}.");
         }
 
         _revisions[dense] = revision;
@@ -227,7 +221,7 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
     /// <summary>Removes every value while keeping the allocated capacity.</summary>
     internal void Clear()
     {
-        _structuralVersion++;
+        StructuralVersion++;
 
         for (var i = 0; i < _count; i++)
         {
@@ -253,8 +247,7 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
     {
         if (!TryGetDense(handle, out var dense))
         {
-            throw new InvalidOperationException(
-                $"The component {_id} is not present on the entity {handle}.");
+            throw new InvalidOperationException($"The component {Id} is not present on the entity {handle}.");
         }
 
         return dense;
@@ -269,13 +262,14 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
     /// </exception>
     internal void ThrowIfScopeIsStale(EntityHandle handle, int denseIndex, ulong structuralVersion)
     {
-        if (_structuralVersion == structuralVersion && DenseIndex(handle) == denseIndex)
+        if (StructuralVersion == structuralVersion && DenseIndex(handle) == denseIndex)
         {
             return;
         }
 
         throw new InvalidOperationException(
-            $"The component column {_id} changed structurally while a write scope for {handle} was open; the write was not committed.");
+            $"The component column {Id} changed structurally while a write scope for {handle} was open; the write was not committed."
+        );
     }
 
     /// <inheritdoc />
@@ -284,7 +278,11 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
     // Bound through the interface, so an explicitly implemented reset is found too.
     private static Func<T, T>? BindAtNewPlace()
     {
-        if (!typeof(T).GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IPlaceBound<>)))
+        if (
+            !typeof(T)
+                .GetInterfaces()
+                .Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IPlaceBound<>))
+        )
         {
             return null;
         }
@@ -326,7 +324,8 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
             throw new ArgumentOutOfRangeException(
                 nameof(index),
                 index,
-                "The entity slot index is too large for a component column.");
+                "The entity slot index is too large for a component column."
+            );
         }
 
         var capacity = Math.Max(MinimumCapacity, _sparse.Length);
@@ -338,7 +337,7 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
         var previous = _sparse.Length;
         Array.Resize(ref _sparse, capacity);
         _sparse.AsSpan(previous).Fill(-1);
-        _structuralVersion++;
+        StructuralVersion++;
     }
 
     /// <summary>Grows the dense arrays so that one more value fits.</summary>
@@ -363,7 +362,7 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
         Array.Resize(ref _owners, capacity);
         Array.Resize(ref _values, capacity);
         Array.Resize(ref _revisions, capacity);
-        _structuralVersion++;
+        StructuralVersion++;
     }
 }
 

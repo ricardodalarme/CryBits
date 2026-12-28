@@ -1,4 +1,3 @@
-using CryBits.Gameplay.Shared.Registration;
 using CryBits.Client.Interface;
 using CryBits.Client.Modules;
 using CryBits.Client.Replication;
@@ -9,6 +8,7 @@ using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Screens;
@@ -18,7 +18,7 @@ public sealed class ModuleWindowTests
     [Fact]
     public void A_module_window_binds_its_names_and_closes_with_the_others()
     {
-        ScreenList screens = Screens(Model(new DiceModule()));
+        var screens = Screens(Model(new DiceModule()));
         var window = screens.Get<DiceWindow>();
 
         screens.Bindings.Actions["mygame.roll"]();
@@ -32,7 +32,7 @@ public sealed class ModuleWindowTests
     [Fact]
     public void Two_windows_cannot_share_a_name()
     {
-        ModuleException error = Assert.Throws<ModuleException>(() => Model(new DiceModule(), new SecondDiceModule()));
+        var error = Assert.Throws<ModuleException>(() => Model(new DiceModule(), new SecondDiceModule()));
 
         Assert.Contains("mygame.dice", error.Message, StringComparison.Ordinal);
     }
@@ -40,7 +40,7 @@ public sealed class ModuleWindowTests
     private static ClientModel Model(params IClientModule[] modules)
     {
         var game = new GameBuilder().Add<RpgShared>();
-        foreach (IClientModule module in modules)
+        foreach (var module in modules)
         {
             game.AddClient(module);
         }
@@ -52,14 +52,15 @@ public sealed class ModuleWindowTests
     {
         var world = new ReplicaWorld();
         var runtime = new ClientRuntime(new ReplicaSynchronizer(world, SnapshotFactory.Zone));
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         return new ScreenList(
             session,
             runtime,
             world,
             new ClientUiLocalPlayer(),
             () => ContentSnapshot.Empty,
-            modules: model);
+            modules: model
+        );
     }
 
     private sealed class DiceModule : IClientModule

@@ -1,12 +1,9 @@
-using CryBits.Client.Events;
+using System.Globalization;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Statuses;
-using CryBits.Core.Ids;
-using CryBits.Rendering.Views;
-using System.Globalization;
 
 namespace CryBits.Client.Party;
 
@@ -32,7 +29,7 @@ public sealed class PartyWindow(ScreenContext context) : ClientWindow(context)
     /// <summary>The list name of nearby players the player can invite or accept.</summary>
     public const string PartyNearbyList = "party.nearby";
 
-    private IReadOnlyList<ListEntry> PartyMemberRows()
+    private List<ListEntry> PartyMemberRows()
     {
         if (Party.Members.Count == 0)
         {
@@ -40,69 +37,70 @@ public sealed class PartyWindow(ScreenContext context) : ClientWindow(context)
         }
 
         var rows = new List<ListEntry>(Party.Members.Count);
-        foreach (EntityKey member in Party.Members)
+        foreach (var member in Party.Members)
         {
-            EntityKey key = member;
-            string role = member == Party.Leader
-                ? Context.Texts.Local("ui.party.leader", "leader")
-                : Context.Texts.Local("ui.party.member", "member");
-            string suffix = member == Context.Player.Key
-                ? Context.Texts.Local("ui.party.you", " (you)")
-                : string.Empty;
+            var key = member;
+            var role =
+                member == Party.Leader
+                    ? Context.Texts.Local("ui.party.leader", "leader")
+                    : Context.Texts.Local("ui.party.member", "member");
+            var suffix = member == Context.Player.Key ? Context.Texts.Local("ui.party.you", " (you)") : string.Empty;
             string health;
-            if (Party.TryGetRosterMember(member, out ClientPartyMember rosterMember) && rosterMember.MaxHp == 0)
+            if (Party.TryGetRosterMember(member, out var rosterMember) && rosterMember.MaxHp == 0)
             {
                 health = Context.Texts.Local("ui.party.offline", "offline");
             }
             else if (Party.TryGetRosterMember(member, out rosterMember))
             {
-                health = string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"HP {rosterMember.Hp}/{rosterMember.MaxHp}");
+                health = string.Create(CultureInfo.InvariantCulture, $"HP {rosterMember.Hp}/{rosterMember.MaxHp}");
             }
-            else if (Context.World.TryGet(member, out ReplicaEntity? entity))
+            else if (Context.World.TryGet(member, out var entity))
             {
                 Names.Remember(member);
-                health = string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"HP {entity.Vitals.Hp}/{entity.Vitals.MaxHp}");
+                health = string.Create(CultureInfo.InvariantCulture, $"HP {entity.Vitals.Hp}/{entity.Vitals.MaxHp}");
             }
             else
             {
                 health = Context.Texts.Local("ui.party.health_unknown", "HP --");
             }
 
-            string statuses = StatusText.Summary(Context, member);
-            rows.Add(new ListEntry(
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{role}: {Names.Name(member)}{suffix}  {health}{statuses}"),
-                () =>
-                {
-                    if (key != Context.Player.Key)
+            var statuses = StatusText.Summary(Context, member);
+            rows.Add(
+                new ListEntry(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{role}: {Names.Name(member)}{suffix}  {health}{statuses}"
+                    ),
+                    () =>
                     {
-                        Party.Select(key);
+                        if (key != Context.Player.Key)
+                        {
+                            Party.Select(key);
+                        }
                     }
-                }));
+                )
+            );
         }
 
         return rows;
     }
 
-    private IReadOnlyList<ListEntry> PartyNearbyRows()
+    private List<ListEntry> PartyNearbyRows()
     {
         var rows = new List<ListEntry>();
-        foreach (EntityKey key in Names.Nearby())
+        foreach (var key in Names.Nearby())
         {
-            EntityKey at = key;
+            var at = key;
             Names.Remember(key);
-            string marker = key == Party.Selected ? "> " : "  ";
-            string health = Context.World.TryGet(key, out ReplicaEntity? entity)
+            var marker = key == Party.Selected ? "> " : "  ";
+            var health = Context.World.TryGet(key, out var entity)
                 ? string.Create(CultureInfo.InvariantCulture, $"HP {entity.Vitals.Hp}/{entity.Vitals.MaxHp}")
                 : Context.Texts.Local("ui.party.health_unknown", "HP --");
-            rows.Add(new ListEntry(
-                string.Create(CultureInfo.InvariantCulture, $"{marker}{Names.Name(key)}  {health}"),
-                () => Party.Select(at)));
+            rows.Add(
+                new ListEntry(string.Create(CultureInfo.InvariantCulture, $"{marker}{Names.Name(key)}  {health}"), () =>
+                    Party.Select(at)
+                )
+            );
         }
 
         if (rows.Count == 0)
@@ -114,22 +112,22 @@ public sealed class PartyWindow(ScreenContext context) : ClientWindow(context)
     }
 
     /// <inheritdoc />
-    public override void Bind(InterfaceBindings b)
+    public override void Bind(InterfaceBindings bindings)
     {
-        b.Values["hud.party_button"] = () => Context.Texts.Local("ui.hud.party_button", "Party (P)");
-        b.Flags["window.party"] = () => IsOpen;
-        b.Flags["party.waiting"] = () => Party.Waiting;
-        b.Values["party.title"] = () => Context.Texts.Local("ui.party.title", "Party");
-        b.Values["party.status"] = () => Party.Summary;
-        b.Values["party.members_title"] = () => Context.Texts.Local("ui.party.members_title", "Members");
-        b.Values["party.nearby_title"] = () => Context.Texts.Local("ui.party.nearby_title", "Nearby players");
-        b.Lists[PartyMembersList] = PartyMemberRows;
-        b.Lists[PartyNearbyList] = PartyNearbyRows;
-        b.Actions["rpg.toggle_party"] = () => IsOpen = !IsOpen;
-        b.Actions["rpg.close_party"] = () => IsOpen = false;
-        b.Actions["rpg.party_invite"] = () => _ = Party.InviteSelected();
-        b.Actions["rpg.party_accept"] = () => _ = Party.AcceptSelected();
-        b.Actions["rpg.party_leave"] = () => _ = Party.Leave();
-        b.Actions["rpg.party_decline"] = () => _ = Party.DeclineInvite();
+        bindings.Values["hud.party_button"] = () => Context.Texts.Local("ui.hud.party_button", "Party (P)");
+        bindings.Flags["window.party"] = () => IsOpen;
+        bindings.Flags["party.waiting"] = () => Party.Waiting;
+        bindings.Values["party.title"] = () => Context.Texts.Local("ui.party.title", "Party");
+        bindings.Values["party.status"] = () => Party.Summary;
+        bindings.Values["party.members_title"] = () => Context.Texts.Local("ui.party.members_title", "Members");
+        bindings.Values["party.nearby_title"] = () => Context.Texts.Local("ui.party.nearby_title", "Nearby players");
+        bindings.Lists[PartyMembersList] = PartyMemberRows;
+        bindings.Lists[PartyNearbyList] = PartyNearbyRows;
+        bindings.Actions["rpg.toggle_party"] = () => IsOpen = !IsOpen;
+        bindings.Actions["rpg.close_party"] = () => IsOpen = false;
+        bindings.Actions["rpg.party_invite"] = () => _ = Party.InviteSelected();
+        bindings.Actions["rpg.party_accept"] = () => _ = Party.AcceptSelected();
+        bindings.Actions["rpg.party_leave"] = () => _ = Party.Leave();
+        bindings.Actions["rpg.party_decline"] = () => _ = Party.DeclineInvite();
     }
 }

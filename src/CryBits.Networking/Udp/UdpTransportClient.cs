@@ -1,4 +1,3 @@
-using System.Net;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Security;
 
@@ -13,7 +12,10 @@ public sealed class UdpTransportClient : ITransportClient
 
     /// <summary>Creates a client.</summary>
     /// <param name="options">The transport settings.</param>
-    public UdpTransportClient(UdpTransportOptions? options = null) => _options = options ?? new UdpTransportOptions();
+    public UdpTransportClient(UdpTransportOptions? options = null)
+    {
+        _options = options ?? new UdpTransportOptions();
+    }
 
     /// <summary>Refused: a game connection over UDP needs a connect token.</summary>
     /// <inheritdoc />
@@ -22,21 +24,22 @@ public sealed class UdpTransportClient : ITransportClient
         ObjectDisposedException.ThrowIf(_disposed, this);
         ct.ThrowIfCancellationRequested();
 
-        throw new TransportException(new TransportError(
-            TransportErrorCode.Unsupported,
-            "A UDP session needs a connect token."));
+        throw new TransportException(
+            new TransportError(TransportErrorCode.Unsupported, "A UDP session needs a connect token.")
+        );
     }
 
     /// <inheritdoc />
     public async ValueTask<ISessionChannel> ConnectSecureAsync(
         TransportAddress address,
         ConnectTokenCredential credential,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ct.ThrowIfCancellationRequested();
 
-        UdpSession session = await ConnectRawAsync(address, ct).ConfigureAwait(false);
+        var session = await ConnectRawAsync(address, ct).ConfigureAwait(false);
         var attached = false;
         try
         {
@@ -46,20 +49,25 @@ public sealed class UdpTransportClient : ITransportClient
 
             try
             {
-                await session.SendAsync(
+                await session
+                    .SendAsync(
                         handshake.CreateRequest(),
                         new SendOptions(ChannelKind.Control, DeliveryMode.ReliableOrdered),
-                        timeout.Token)
+                        timeout.Token
+                    )
                     .ConfigureAwait(false);
 
                 while (true)
                 {
-                    TransportReceiveResult received = await session.ReceiveAsync(timeout.Token).ConfigureAwait(false);
+                    var received = await session.ReceiveAsync(timeout.Token).ConfigureAwait(false);
                     if (!received.Success)
                     {
-                        throw new TransportException(new TransportError(
-                            TransportErrorCode.Security,
-                            "The connection closed before the token handshake completed."));
+                        throw new TransportException(
+                            new TransportError(
+                                TransportErrorCode.Security,
+                                "The connection closed before the token handshake completed."
+                            )
+                        );
                     }
 
                     if (received.Channel != ChannelKind.Control)
@@ -67,21 +75,24 @@ public sealed class UdpTransportClient : ITransportClient
                         continue;
                     }
 
-                    ClientTokenHandshakeStatus status = handshake.HandleChallenge(
-                        received.Payload.Span,
-                        out byte[]? response);
+                    var status = handshake.HandleChallenge(received.Payload.Span, out var response);
                     if (status == ClientTokenHandshakeStatus.Rejected || response is null)
                     {
                         await session.CloseAsync(TransportCloseReason.TokenRejected).ConfigureAwait(false);
-                        throw new TransportException(new TransportError(
-                            TransportErrorCode.Security,
-                            "The server token challenge could not be verified."));
+                        throw new TransportException(
+                            new TransportError(
+                                TransportErrorCode.Security,
+                                "The server token challenge could not be verified."
+                            )
+                        );
                     }
 
-                    await session.SendAsync(
+                    await session
+                        .SendAsync(
                             response,
                             new SendOptions(ChannelKind.Control, DeliveryMode.ReliableOrdered),
-                            timeout.Token)
+                            timeout.Token
+                        )
                         .ConfigureAwait(false);
                     ISessionChannel channel = handshake.CreateChannel(session);
                     attached = true;
@@ -91,9 +102,12 @@ public sealed class UdpTransportClient : ITransportClient
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
                 await session.CloseAsync(TransportCloseReason.TokenRejected).ConfigureAwait(false);
-                throw new TransportException(new TransportError(
-                    TransportErrorCode.Timeout,
-                    "The token handshake did not complete before its deadline."));
+                throw new TransportException(
+                    new TransportError(
+                        TransportErrorCode.Timeout,
+                        "The token handshake did not complete before its deadline."
+                    )
+                );
             }
         }
         finally
@@ -133,7 +147,9 @@ public sealed class UdpTransportClient : ITransportClient
         {
             if (!host.Manager.Start())
             {
-                throw new TransportException(new TransportError(TransportErrorCode.Internal, "Could not open a UDP port."));
+                throw new TransportException(
+                    new TransportError(TransportErrorCode.Internal, "Could not open a UDP port.")
+                );
             }
 
             var peer = host.Manager.Connect(address.Host, address.Port, _options.ProtocolKey);

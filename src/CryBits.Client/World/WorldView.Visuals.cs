@@ -32,8 +32,10 @@ internal sealed partial class WorldView
         }
 
         // Its own player saw the swing on the key press.
-        if ((raised.Swing && raised.Subject == _player)
-            || !_content.Definitions.VisualEffects.TryGet(raised.Visual, out var effect))
+        if (
+            (raised.Swing && raised.Subject == _player)
+            || !_content.Definitions.VisualEffects.TryGet(raised.Visual, out var effect)
+        )
         {
             return;
         }
@@ -53,7 +55,12 @@ internal sealed partial class WorldView
         Math.Abs(drawn.X - told.X) + Math.Abs(drawn.Y - told.Y) < 3 * WorldUnits.PerTile;
 
     private void Feel(
-        VisualEffectDefinition effect, EntityKey victim, in VisualAnchors at, EntityKey attacker, VisualAnchors? from)
+        VisualEffectDefinition effect,
+        EntityKey victim,
+        in VisualAnchors at,
+        EntityKey attacker,
+        VisualAnchors? from
+    )
     {
         if (victim == EntityKey.Empty)
         {
@@ -103,14 +110,18 @@ internal sealed partial class WorldView
             LevelUpRaised => (VisualEffectMoment.LevelUp, raised.Subject, default),
             EntityDiedRaised => (VisualEffectMoment.Death, raised.Subject, default),
             PickUpRaised => (VisualEffectMoment.PickUp, raised.Subject, default),
-            DamageRaised => ((HitOutcome)raised.Detail switch
-            {
-                HitOutcome.Heal => VisualEffectMoment.Heal,
-                HitOutcome.Critical => VisualEffectMoment.Critical,
-                HitOutcome.Block => VisualEffectMoment.Block,
-                HitOutcome.Miss or HitOutcome.Dodge => VisualEffectMoment.Miss,
-                _ => VisualEffectMoment.None,
-            }, raised.Target, raised.Subject),
+            DamageRaised => (
+                (HitOutcome)raised.Detail switch
+                {
+                    HitOutcome.Heal => VisualEffectMoment.Heal,
+                    HitOutcome.Critical => VisualEffectMoment.Critical,
+                    HitOutcome.Block => VisualEffectMoment.Block,
+                    HitOutcome.Miss or HitOutcome.Dodge => VisualEffectMoment.Miss,
+                    _ => VisualEffectMoment.None,
+                },
+                raised.Target,
+                raised.Subject
+            ),
             _ => default,
         };
 
@@ -144,12 +155,14 @@ internal sealed partial class WorldView
     // What a spell shows on its caster as it goes off.
     private void StartCast(in ClientEvent raised)
     {
-        if ((SpellEventKind)raised.Detail != SpellEventKind.Cast
+        if (
+            (SpellEventKind)raised.Detail != SpellEventKind.Cast
             || !Guid.TryParse(raised.Message, out var id)
             || !_content.Definitions.Spells.TryGet(new ContentId<SpellDefinition>(id), out var spell)
             || spell.CastVisual is not { } visual
             || !_content.Definitions.VisualEffects.TryGet(visual, out var effect)
-            || Anchors(raised.Subject) is not { } at)
+            || Anchors(raised.Subject) is not { } at
+        )
         {
             return;
         }
@@ -199,14 +212,15 @@ internal sealed partial class WorldView
 
     private VisualAnchors? Anchors(EntityKey key)
     {
-        if (key == EntityKey.Empty || !_replica.TryGet(key, out ReplicaEntity? entity))
+        if (key == EntityKey.Empty || !_replica.TryGet(key, out var entity))
         {
             return null;
         }
 
-        var height = entity.Appearance.HasSprite && _content.Assets.TryGet(entity.Appearance.Sprite, out var sprite)
-            ? sprite.PivotY
-            : PlainHeight;
+        var height =
+            entity.Appearance.HasSprite && _content.Assets.TryGet(entity.Appearance.Sprite, out var sprite)
+                ? sprite.PivotY
+                : PlainHeight;
         return VisualAnchors.Standing(Placement(entity), height * ArtPixel) with
         {
             Angle = VisualAnchors.AngleOf(entity.Position.Facing),

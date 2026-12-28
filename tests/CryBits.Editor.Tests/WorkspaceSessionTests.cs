@@ -1,8 +1,6 @@
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
-using CryBits.Editor.Services;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -47,7 +45,13 @@ public sealed class WorkspaceSessionTests
         var gateway = new FakeContentStore();
         using var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
         session.Apply(EditorTestData.LocalizationEdit());
-        session.Apply(new CryBits.Content.Pipeline.Workspace.Editing.SetLocalizationEdit("en", new CryBits.Content.Localization.LocalizationKey("item.other"), "Shield"));
+        session.Apply(
+            new Content.Pipeline.Workspace.Editing.SetLocalizationEdit(
+                "en",
+                new Content.Localization.LocalizationKey("item.other"),
+                "Shield"
+            )
+        );
 
         session.RevertAll();
 
@@ -65,12 +69,16 @@ public sealed class WorkspaceSessionTests
         using var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
 
         Assert.Throws<ArgumentException>(() =>
-            session.Apply(new CryBits.Content.Pipeline.Workspace.Editing.SetTileEdit(
-                new CryBits.Core.Ids.MapId(Guid.NewGuid()),
-                new CryBits.Core.Math.ChunkCoord(0, 0),
-                MapTileLayer.Ground,
-                0,
-                new CryBits.Content.Maps.MapTile(0, 1, 0, CryBits.Content.Maps.TileFlags.None))));
+            session.Apply(
+                new Content.Pipeline.Workspace.Editing.SetTileEdit(
+                    new Core.Ids.MapId(Guid.NewGuid()),
+                    new Core.Math.ChunkCoord(0, 0),
+                    MapTileLayer.Ground,
+                    0,
+                    new Content.Maps.MapTile(0, 1, 0, Content.Maps.TileFlags.None)
+                )
+            )
+        );
 
         Assert.False(session.HasChanges);
         Assert.False(session.CanUndo);
@@ -96,7 +104,12 @@ public sealed class WorkspaceSessionTests
         using var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
         session.Apply(EditorTestData.LocalizationEdit());
 
-        var diagnostic = new Diagnostic("content.localization.missing", DiagnosticSeverity.Warning, "Missing text.", "item.test.name");
+        var diagnostic = new Diagnostic(
+            "content.localization.missing",
+            DiagnosticSeverity.Warning,
+            "Missing text.",
+            "item.test.name"
+        );
 
         Assert.True(session.TryResolveDiagnostic(diagnostic, out var path));
         Assert.Equal(DocumentKind.Localization, path.Kind);

@@ -1,5 +1,5 @@
-using CryBits.Contracts.Common;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Equipment;

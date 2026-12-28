@@ -67,19 +67,21 @@ public sealed class ServerRuntimeHealthTests
         Assert.Contains("crybits_server_commands_ready 0", text, StringComparison.Ordinal);
     }
 
-    private static ServerRuntimeStatus Status(long tickFaults, bool decoderBound) => new(
-        IsRunning: true,
-        IsStopping: false,
-        ActiveSessions: 1,
-        ContentReady: true,
-        SavedCharacters: 0,
-        FailedCharacters: 0,
-        ProtocolErrors: 0,
-        PersistenceFailures: 0,
-        FaultedSessions: 0,
-        Accepting: true)
-    {
-        TickFaults = tickFaults,
-        CommandDecoderBound = decoderBound,
-    };
+    private static ServerRuntimeStatus Status(long tickFaults, bool decoderBound) =>
+        new(
+            IsRunning: true,
+            IsStopping: false,
+            ActiveSessions: 1,
+            ContentReady: true,
+            SavedCharacters: 0,
+            FailedCharacters: 0,
+            ProtocolErrors: 0,
+            PersistenceFailures: 0,
+            FaultedSessions: 0,
+            Accepting: true
+        )
+        {
+            TickFaults = tickFaults,
+            CommandDecoderBound = decoderBound,
+        };
 }

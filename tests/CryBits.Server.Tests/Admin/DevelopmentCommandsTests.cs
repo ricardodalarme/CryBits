@@ -13,20 +13,23 @@ public sealed class DevelopmentCommandsTests
     [Fact]
     public async Task Normal_server_refuses_pause_resume_and_step()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         var control = new RecordingTickControl();
         var admin = new AdminService(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             tickControl: control,
-            development: false);
+            development: false
+        );
 
-        foreach (var command in new[]
-                 {
-                     new AdminCommand("pause", []),
-                     new AdminCommand("resume", []),
-                     new AdminCommand("step", ["5"]),
-                 })
+        foreach (
+            var command in new[]
+            {
+                new AdminCommand("pause", []),
+                new AdminCommand("resume", []),
+                new AdminCommand("step", ["5"]),
+            }
+        )
         {
             var result = await admin.ExecuteAsync(command, ct);
             Assert.True(result.IsFailure, $"{command.Name} should be refused on a normal server.");
@@ -41,13 +44,14 @@ public sealed class DevelopmentCommandsTests
     [Fact]
     public async Task Development_server_pauses_resumes_and_steps_then_resumes_the_loop()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         var control = new RecordingTickControl();
         var admin = new AdminService(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             tickControl: control,
-            development: true);
+            development: true
+        );
 
         var paused = await admin.ExecuteAsync(new AdminCommand("pause", []), ct);
         Assert.True(paused.IsSuccess, paused.IsFailure ? paused.Error.Message : null);
@@ -72,13 +76,14 @@ public sealed class DevelopmentCommandsTests
     [InlineData("step lots")]
     public async Task Development_step_requires_a_positive_whole_number(string line)
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         var control = new RecordingTickControl();
         var admin = new AdminService(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             tickControl: control,
-            development: true);
+            development: true
+        );
         AdminConsoleParser.TryParse(line, out var command, out _);
 
         var result = await admin.ExecuteAsync(command, ct);
@@ -90,11 +95,9 @@ public sealed class DevelopmentCommandsTests
 
     private sealed class RecordingTickControl : ITickControl
     {
-        private Tick _lastTick = new(40);
-
         public bool IsPaused { get; private set; }
 
-        public Tick LastTick => _lastTick;
+        public Tick LastTick { get; private set; } = new(40);
 
         public int PauseCalls { get; private set; }
 
@@ -120,8 +123,8 @@ public sealed class DevelopmentCommandsTests
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticks);
             Steps.Add(ticks);
             IsPaused = true;
-            _lastTick = new Tick(_lastTick.Value + ticks);
-            return Task.FromResult(_lastTick);
+            LastTick = new Tick(LastTick.Value + ticks);
+            return Task.FromResult(LastTick);
         }
     }
 }

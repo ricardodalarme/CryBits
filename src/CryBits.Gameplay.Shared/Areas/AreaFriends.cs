@@ -1,8 +1,8 @@
-using CryBits.Contracts.Modules;
-using CryBits.Core.Ids;
 using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Shared.Areas;
 
@@ -17,16 +17,15 @@ namespace CryBits.Gameplay.Shared.Areas;
 /// travel, so an empty list costs one body byte instead of the whole inline buffer.
 /// </remarks>
 [Component("rpg.area_friends", SeenBy = Audience.Owner, EveryPlayer = true)]
-public readonly struct AreaFriends :
-    IEquatable<AreaFriends>,
-    IPlaceBound<AreaFriends>,
-    IClientCodec<AreaFriends>
+public readonly struct AreaFriends : IEquatable<AreaFriends>, IPlaceBound<AreaFriends>, IClientCodec<AreaFriends>
 {
     /// <summary>The most friendly areas one player tracks for drawing.</summary>
     public const int Capacity = 32;
 
     private readonly AreaKeyBuffer _areas;
+#pragma warning disable IDE0032 // _count must keep its field position in the component layout.
     private readonly int _count;
+#pragma warning restore IDE0032
     private readonly int _serial;
 
     private AreaFriends(AreaKeyBuffer areas, int count, int serial = 0)
@@ -114,10 +113,7 @@ public readonly struct AreaFriends :
 
     /// <summary>Returns a changed empty list when any area is tracked.</summary>
     /// <returns>An empty list that still travels to clear the client.</returns>
-    public AreaFriends WithoutAll() =>
-        _count == 0
-            ? this
-            : new AreaFriends(default, 0, NextSerial(_serial));
+    public AreaFriends WithoutAll() => _count == 0 ? this : new AreaFriends(default, 0, NextSerial(_serial));
 
     /// <summary>A friendly-area list does not cross a place change.</summary>
     /// <param name="value">The value before the move.</param>
@@ -204,7 +200,7 @@ public readonly struct AreaFriends :
     /// <inheritdoc />
     public override int GetHashCode()
     {
-        ulong hash = (ulong)_count;
+        var hash = (ulong)_count;
         var areas = Areas;
         for (var index = 0; index < areas.Length; index++)
         {

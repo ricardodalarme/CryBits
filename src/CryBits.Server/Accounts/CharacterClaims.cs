@@ -30,7 +30,8 @@ public sealed class CharacterClaims
     public CharacterClaims(
         Func<Guid, bool>? hasPendingSave = null,
         TimeSpan? saveWait = null,
-        Func<Guid, bool>? isLingering = null)
+        Func<Guid, bool>? isLingering = null
+    )
     {
         _isLingering = isLingering ?? (static _ => false);
         _hasPendingSave = hasPendingSave ?? (static _ => false);

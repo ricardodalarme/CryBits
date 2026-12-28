@@ -37,13 +37,17 @@ public sealed class TileAttributeTests
     [Fact]
     public void Warp_and_spawn_payloads_are_retained()
     {
-        var target = new WarpTarget(new MapId(Guid.Parse("77777777-7777-7777-7777-777777777777")), new TilePosition(10, -2), Direction.Left);
+        var target = new WarpTarget(
+            new MapId(Guid.Parse("77777777-7777-7777-7777-777777777777")),
+            new TilePosition(10, -2),
+            Direction.Left
+        );
         var spawn = new SpawnPoint(3, new TilePosition(4, 5), Direction.Up, SpawnKind.Npc);
 
         var attribute = new TileAttribute { Warp = target, Spawn = spawn };
 
-        Assert.Equal<WarpTarget?>(target, attribute.Warp);
-        Assert.Equal<SpawnPoint?>(spawn, attribute.Spawn);
+        Assert.Equal(target, attribute.Warp);
+        Assert.Equal(spawn, attribute.Spawn);
         Assert.False(attribute.IsEmpty);
     }
 
@@ -81,11 +85,29 @@ public sealed class TileAttributeTests
     [Fact]
     public void Attributes_compare_by_value()
     {
-        var first = new TileAttribute { Blocked = true, Light = 2, Trigger = "a" };
-        var second = new TileAttribute { Blocked = true, Light = 2, Trigger = "a" };
+        var first = new TileAttribute
+        {
+            Blocked = true,
+            Light = 2,
+            Trigger = "a",
+        };
+        var second = new TileAttribute
+        {
+            Blocked = true,
+            Light = 2,
+            Trigger = "a",
+        };
 
         Assert.Equal(first, second);
-        Assert.NotEqual(first, new TileAttribute { Blocked = true, Light = 3, Trigger = "a" });
+        Assert.NotEqual(
+            first,
+            new TileAttribute
+            {
+                Blocked = true,
+                Light = 3,
+                Trigger = "a",
+            }
+        );
     }
 
     /// <summary>A default warp target is representable but is not an absence marker.</summary>
@@ -101,7 +123,7 @@ public sealed class TileAttributeTests
         var attribute = new TileAttribute { Warp = target };
 
         Assert.True(attribute.Warp.HasValue);
-        Assert.Equal(target, attribute.Warp!.Value);
+        Assert.Equal(target, attribute.Warp.Value);
         Assert.False(attribute.IsEmpty);
     }
 }

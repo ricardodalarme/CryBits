@@ -3,7 +3,6 @@ using CryBits.Persistence.EntityFrameworkCore.Transactions;
 using CryBits.Persistence.Outbox;
 using CryBits.Persistence.Repositories;
 using CryBits.Persistence.Transactions;
-using Microsoft.EntityFrameworkCore;
 
 namespace CryBits.Persistence.EntityFrameworkCore;
 
@@ -28,7 +27,6 @@ namespace CryBits.Persistence.EntityFrameworkCore;
 /// </remarks>
 public sealed class EfPersistenceStore : IAsyncDisposable
 {
-    private readonly CryBitsDbContext _context;
     private bool _isDisposed;
 
     /// <summary>Creates a store over an existing context.</summary>
@@ -38,7 +36,7 @@ public sealed class EfPersistenceStore : IAsyncDisposable
     public EfPersistenceStore(CryBitsDbContext context, TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(context);
-        _context = context;
+        Context = context;
         var clock = timeProvider ?? TimeProvider.System;
         Accounts = new EfAccountRepository(context);
         StaffRoles = new EfStaffRoleRepository(context);
@@ -87,10 +85,10 @@ public sealed class EfPersistenceStore : IAsyncDisposable
     public IUnitOfWork UnitOfWork { get; }
 
     /// <summary>The provider this store was built for.</summary>
-    public PersistenceProvider Provider => _context.Provider;
+    public PersistenceProvider Provider => Context.Provider;
 
     /// <summary>The context of this scope, for provider-internal maintenance.</summary>
-    internal CryBitsDbContext Context => _context;
+    internal CryBitsDbContext Context { get; }
 
     /// <summary>Creates a store for a provider and connection string.</summary>
     /// <param name="provider">The provider to use.</param>
@@ -100,15 +98,18 @@ public sealed class EfPersistenceStore : IAsyncDisposable
     public static EfPersistenceStore Create(
         PersistenceProvider provider,
         string connectionString,
-        TimeProvider? timeProvider = null) =>
+        TimeProvider? timeProvider = null
+    ) =>
         provider switch
         {
             PersistenceProvider.Postgres => new EfPersistenceStore(
                 new PostgresCryBitsDbContext(connectionString),
-                timeProvider),
+                timeProvider
+            ),
             PersistenceProvider.Sqlite => new EfPersistenceStore(
                 new SqliteCryBitsDbContext(connectionString),
-                timeProvider),
+                timeProvider
+            ),
             _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Unknown provider."),
         };
 
@@ -116,18 +117,14 @@ public sealed class EfPersistenceStore : IAsyncDisposable
     /// <param name="connectionString">The PostgreSQL connection string.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     /// <returns>A new store that owns its context.</returns>
-    public static EfPersistenceStore CreatePostgres(
-        string connectionString,
-        TimeProvider? timeProvider = null) =>
+    public static EfPersistenceStore CreatePostgres(string connectionString, TimeProvider? timeProvider = null) =>
         new(new PostgresCryBitsDbContext(connectionString), timeProvider);
 
     /// <summary>Creates a SQLite store.</summary>
     /// <param name="connectionString">The SQLite connection string.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     /// <returns>A new store that owns its context.</returns>
-    public static EfPersistenceStore CreateSqlite(
-        string connectionString,
-        TimeProvider? timeProvider = null) =>
+    public static EfPersistenceStore CreateSqlite(string connectionString, TimeProvider? timeProvider = null) =>
         new(new SqliteCryBitsDbContext(connectionString), timeProvider);
 
     /// <summary>Releases the context and its connection.</summary>
@@ -140,6 +137,6 @@ public sealed class EfPersistenceStore : IAsyncDisposable
         }
 
         _isDisposed = true;
-        await _context.DisposeAsync().ConfigureAwait(false);
+        await Context.DisposeAsync().ConfigureAwait(false);
     }
 }

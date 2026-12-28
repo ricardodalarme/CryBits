@@ -14,7 +14,8 @@ public interface IItemHistoryRepository
     /// <returns>Success, or a stable persistence failure.</returns>
     Task<Result> AppendBatchAsync(
         ImmutableArray<ItemHistoryRecord> records,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Lists one character's entries in time order.</summary>
     /// <param name="characterId">The character identity.</param>
@@ -26,7 +27,8 @@ public interface IItemHistoryRepository
         Guid characterId,
         DateTimeOffset? from = null,
         DateTimeOffset? to = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Lists every entry of one item lot trace, in time order.</summary>
     /// <param name="traceId">The trace identity.</param>
@@ -34,7 +36,8 @@ public interface IItemHistoryRepository
     /// <returns>The entries, oldest first.</returns>
     Task<Result<ImmutableArray<ItemHistoryRecord>>> ListByTraceAsync(
         Guid traceId,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Lists the newest entries of one item definition.</summary>
     /// <param name="itemId">The item definition identity.</param>
@@ -44,7 +47,8 @@ public interface IItemHistoryRepository
     Task<Result<ImmutableArray<ItemHistoryRecord>>> ListByItemAsync(
         Guid itemId,
         int limit = 200,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Lists every entry belonging to one trade reference.</summary>
     /// <param name="reference">The trade identity.</param>
@@ -52,7 +56,8 @@ public interface IItemHistoryRepository
     /// <returns>The entries, oldest first.</returns>
     Task<Result<ImmutableArray<ItemHistoryRecord>>> ListByReferenceAsync(
         long reference,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Lists all entries, optionally bounded by time.</summary>
     /// <param name="from">The inclusive lower bound, or <see langword="null"/>.</param>
@@ -62,7 +67,8 @@ public interface IItemHistoryRepository
     Task<Result<ImmutableArray<ItemHistoryRecord>>> ListAllAsync(
         DateTimeOffset? from = null,
         DateTimeOffset? to = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Removes entries older than a cutoff, optionally only one kind, for the retention policy.</summary>
     /// <param name="cutoff">Entries recorded before this time are removed.</param>
@@ -72,5 +78,6 @@ public interface IItemHistoryRepository
     Task<Result<int>> PruneBeforeAsync(
         DateTimeOffset cutoff,
         ItemHistoryKind? kind = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }

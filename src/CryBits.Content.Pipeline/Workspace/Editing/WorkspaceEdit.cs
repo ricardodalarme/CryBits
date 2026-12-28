@@ -30,9 +30,7 @@ public abstract record WorkspaceEdit
     /// <see cref="ArgumentNullException"/>. The workspace calls it before touching the path, so a null
     /// payload never surfaces as a <see cref="NullReferenceException"/>.
     /// </remarks>
-    internal virtual void Validate()
-    {
-    }
+    internal virtual void Validate() { }
 
     /// <summary>Computes the new value of the edited document.</summary>
     /// <param name="context">The current document lookup.</param>

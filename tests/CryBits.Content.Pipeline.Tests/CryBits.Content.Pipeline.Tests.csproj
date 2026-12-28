@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <ItemGroup>
     <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../../src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
@@ -8,7 +7,9 @@
 
   <ItemGroup>
     <!-- Test data shared with the Content tests. -->
-    <Compile Include="../CryBits.Content.Tests/Validation/ValidationTestData.cs;../CryBits.Content.Tests/Validation/ValidationAssertions.cs;../CryBits.Content.Tests/Definitions/DefinitionTestData.cs;../CryBits.Content.Tests/Maps/MapTestData.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile
+      Include="../CryBits.Content.Tests/Validation/ValidationTestData.cs;../CryBits.Content.Tests/Validation/ValidationAssertions.cs;../CryBits.Content.Tests/Definitions/DefinitionTestData.cs;../CryBits.Content.Tests/Maps/MapTestData.cs"
+      Link="Shared/%(Filename)%(Extension)"
+    />
   </ItemGroup>
-
 </Project>

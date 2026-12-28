@@ -1,5 +1,5 @@
-using CryBits.Core.Diagnostics;
 using System.Collections.Immutable;
+using CryBits.Core.Diagnostics;
 
 namespace CryBits.Content.Pipeline.Scripts;
 
@@ -18,11 +18,15 @@ public sealed record ScriptCompilationResult
         bool success,
         ImmutableArray<byte> assemblyBytes,
         ImmutableArray<ScriptDiagnostic> diagnostics,
-        bool fromCache)
+        bool fromCache
+    )
     {
         if (assemblyBytes.IsDefault)
         {
-            throw new ArgumentException("A script compilation result must carry an assembly byte array.", nameof(assemblyBytes));
+            throw new ArgumentException(
+                "A script compilation result must carry an assembly byte array.",
+                nameof(assemblyBytes)
+            );
         }
 
         if (diagnostics.IsDefault)
@@ -59,6 +63,5 @@ public sealed record ScriptCompilationResult
     /// <summary>Returns <see langword="true"/> when at least one diagnostic is an error.</summary>
     public bool HasErrors => Diagnostics.Any(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 
-    internal ScriptCompilationResult WithFromCache() =>
-        new(Success, AssemblyBytes, Diagnostics, true);
+    internal ScriptCompilationResult WithFromCache() => new(Success, AssemblyBytes, Diagnostics, true);
 }

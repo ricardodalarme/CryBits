@@ -1,7 +1,6 @@
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Math;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Tests.Systems.GroundItems;
 using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 using CryBits.Gameplay.Shared.Characters;
@@ -39,10 +38,7 @@ public sealed class StaffCharacterRulesTests
     public void A_staff_character_cannot_drop_an_item()
     {
         var zone = new GroundZone(GroundItemTestKit.NewContent());
-        var staff = zone.AddPlayer(
-            1,
-            new TilePosition(2, 2),
-            GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 3)));
+        var staff = zone.AddPlayer(1, new TilePosition(2, 2), GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 3)));
         using (var write = zone.World.Write<PlayerProfile>(staff))
         {
             write.Value = write.Value with { StaffFlags = StaffCharacterFlags.CannotTradeOrDrop };

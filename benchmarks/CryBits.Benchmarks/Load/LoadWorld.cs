@@ -1,4 +1,5 @@
-using CryBits.Contracts;
+using System.Buffers;
+using System.Globalization;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Contracts.Movement;
@@ -28,8 +29,6 @@ using CryBits.Simulation.State;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using System.Buffers;
-using System.Globalization;
 
 namespace CryBits.Benchmarks.Load;
 
@@ -115,7 +114,12 @@ internal sealed class LoadWorld : IAsyncDisposable
         for (var index = 0; index < _actors.Length; index++)
         {
             var sequence = ++_sequences[index];
-            Queue(index, MessageIds.Move, new Move(_aliases[index].Value, sequence, heading, MovementMode.Walk), sequence);
+            Queue(
+                index,
+                MessageIds.Move,
+                new Move(_aliases[index].Value, sequence, heading, MovementMode.Walk),
+                sequence
+            );
         }
     }
 
@@ -154,22 +158,22 @@ internal sealed class LoadWorld : IAsyncDisposable
                 index,
                 MessageIds.ModuleCommand,
                 new ModuleCommand(_aliases[index].Value, sequence, AttackContract, attack),
-                sequence);
+                sequence
+            );
         }
     }
 
     /// <summary>Acknowledges the newest snapshot of every player so deltas follow.</summary>
     internal void Acknowledge()
     {
-        if (!Host.Replicator.TryGetBuilder(BenchmarkContent.ZoneId, out SnapshotBuilder builder))
+        if (!Host.Replicator.TryGetBuilder(BenchmarkContent.ZoneId, out var builder))
         {
             return;
         }
 
         for (var index = 0; index < _actors.Length; index++)
         {
-            if (!builder.TryGetLedger(_actors[index].Id, out ObserverReplicationLedger ledger)
-                || ledger.NextSequence <= 1)
+            if (!builder.TryGetLedger(_actors[index].Id, out var ledger) || ledger.NextSequence <= 1)
             {
                 continue;
             }
@@ -193,6 +197,7 @@ internal sealed class LoadWorld : IAsyncDisposable
         }
 
         _metrics.Dispose();
+        _queue.Dispose();
     }
 
     private void Queue<TMessage>(int index, ushort messageId, TMessage message, uint sequence)
@@ -208,11 +213,21 @@ internal sealed class LoadWorld : IAsyncDisposable
         writer.Frame.Clear();
         FrameCodec.Write(
             writer.Frame,
-            FrameCodec.CreateHeader(messageId, FrameFlags.None, MessageChannel.Commands, sequence, writer.Payload.WrittenSpan),
-            writer.Payload.WrittenSpan);
+            FrameCodec.CreateHeader(
+                messageId,
+                FrameFlags.None,
+                MessageChannel.Commands,
+                sequence,
+                writer.Payload.WrittenSpan
+            ),
+            writer.Payload.WrittenSpan
+        );
 
-        if (!_queue.TryEnqueue(
-                new SessionCommand(_actors[index].Id, ChannelKind.Commands, sequence, writer.Frame.WrittenMemory)))
+        if (
+            !_queue.TryEnqueue(
+                new SessionCommand(_actors[index].Id, ChannelKind.Commands, sequence, writer.Frame.WrittenMemory)
+            )
+        )
         {
             throw new InvalidOperationException($"The command queue refused player {index} at tick {_tick}.");
         }
@@ -234,11 +249,8 @@ internal sealed class LoadWorld : IAsyncDisposable
         var persistence = new TickCharacterPersistence(
             _worker,
             rate,
-            new TickPersistenceOptions
-            {
-                Capacity = Math.Max(1024, scenario.Players * 2),
-                DebounceSeconds = 1,
-            });
+            new TickPersistenceOptions { Capacity = Math.Max(1024, scenario.Players * 2), DebounceSeconds = 1 }
+        );
         var readiness = new ContentHost();
         var snapshots = new SnapshotService();
         var world = new WorldRuntime(readiness, snapshots);
@@ -249,7 +261,8 @@ internal sealed class LoadWorld : IAsyncDisposable
             tradeJournal: persistence.Trades,
             partyRegistry: parties,
             content: content,
-            itemCustody: persistence.Ledger);
+            itemCustody: persistence.Ledger
+        );
         readiness.Publish(content);
 
         var interest = Interest = new InterestManager(new InterestPolicy(options.InterestRadiusChunks));
@@ -282,7 +295,8 @@ internal sealed class LoadWorld : IAsyncDisposable
             claims: null,
             variables: null,
             states: new SavedStates([]),
-            game: RpgServer.CreateDefaultGame().Server());
+            game: RpgServer.CreateDefaultGame().Server()
+        );
 
         // The first tick builds the production zone before any session or character exists.
         ExecuteTick();
@@ -292,20 +306,22 @@ internal sealed class LoadWorld : IAsyncDisposable
         var handles = new EntityHandle[scenario.Players];
         for (var index = 0; index < scenario.Players; index++)
         {
-            TilePosition tile = Placement(index, scenario.Clustered);
-            CharacterRecord record = BenchmarkContent.CreateRecord(index, tile);
+            var tile = Placement(index, scenario.Clustered);
+            var record = BenchmarkContent.CreateRecord(index, tile);
             var spawn = new CharacterSpawnRequest(record, new EntityKey(record.Id), AccessLevel: 0);
 
             var spawned = spawner.Spawn(Zone, content, spawn, new Tick(_tick));
             if (spawned.IsFailure)
             {
                 throw new InvalidOperationException(
-                    $"Player {index} could not spawn: {spawned.Error.Code} {spawned.Error.Message}");
+                    $"Player {index} could not spawn: {spawned.Error.Code} {spawned.Error.Message}"
+                );
             }
 
             handles[index] = spawned.Value;
             _transports[index] = new CountingSessionTransport();
-            _actors[index] = await CreateActiveActorAsync(index, record, _queue, _transports[index]).ConfigureAwait(false);
+            _actors[index] = await CreateActiveActorAsync(index, record, _queue, _transports[index])
+                .ConfigureAwait(false);
             _sessions.Add(_actors[index]);
             _writers[index] = new FrameWriter();
         }
@@ -316,9 +332,11 @@ internal sealed class LoadWorld : IAsyncDisposable
 
         for (var index = 0; index < scenario.Players; index++)
         {
-            if (!Interest.TryGetObserver(_actors[index].Id, out var observer)
+            if (
+                !Interest.TryGetObserver(_actors[index].Id, out var observer)
                 || !observer.Aliases.TryGetAlias(handles[index], out var alias)
-                || alias.IsNone)
+                || alias.IsNone
+            )
             {
                 throw new InvalidOperationException($"Player {index} received no wire alias after its keyframe.");
             }
@@ -332,9 +350,9 @@ internal sealed class LoadWorld : IAsyncDisposable
         if (clustered)
         {
             // One 32x32-tile chunk fits all 500 players, so every observer sees every entity.
-            const int clusterChunk = 7;
-            var x = (clusterChunk * ChunkTiles) + (index % ChunkTiles);
-            var y = (clusterChunk * ChunkTiles) + ((index / ChunkTiles) % ChunkTiles);
+            const int ClusterChunk = 7;
+            var x = (ClusterChunk * ChunkTiles) + (index % ChunkTiles);
+            var y = (ClusterChunk * ChunkTiles) + (index / ChunkTiles % ChunkTiles);
             return new TilePosition(x, y);
         }
 
@@ -345,14 +363,16 @@ internal sealed class LoadWorld : IAsyncDisposable
         var chunkY = chunk / ChunksPerSide;
         return new TilePosition(
             (chunkX * ChunkTiles) + (ChunkTiles / 2) + (layer * 4),
-            (chunkY * ChunkTiles) + (ChunkTiles / 2));
+            (chunkY * ChunkTiles) + (ChunkTiles / 2)
+        );
     }
 
     private static async Task<SessionActor> CreateActiveActorAsync(
         int index,
         CharacterRecord record,
         SessionCommandQueue queue,
-        CountingSessionTransport transport)
+        CountingSessionTransport transport
+    )
     {
         var actor = new SessionActor(
             new SessionId(BenchmarkContent.DeterministicGuid(3, index)),
@@ -363,7 +383,8 @@ internal sealed class LoadWorld : IAsyncDisposable
             new AlwaysEntryGate(),
             new SessionTimeoutOptions(),
             inboxCapacity: 32,
-            snapshots: transport);
+            snapshots: transport
+        );
 
         var spawn = new CharacterSpawnRequest(record, new EntityKey(record.Id), AccessLevel: 0);
 
@@ -379,7 +400,11 @@ internal sealed class LoadWorld : IAsyncDisposable
 
         actor.TryEnqueue(new SessionMessage.ContentLoaded());
         await actor.ProcessAllAsync().ConfigureAwait(false);
-        actor.TryEnqueue(new SessionMessage.ZoneReadyReceived(new ZoneReady(BenchmarkContent.ZoneId.Value, BenchmarkContent.Revision.Value)));
+        actor.TryEnqueue(
+            new SessionMessage.ZoneReadyReceived(
+                new ZoneReady(BenchmarkContent.ZoneId.Value, BenchmarkContent.Revision.Value)
+            )
+        );
         await actor.ProcessAllAsync().ConfigureAwait(false);
         if (actor.State != SessionState.Active)
         {

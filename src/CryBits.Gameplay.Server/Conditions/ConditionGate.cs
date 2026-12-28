@@ -20,16 +20,17 @@ internal static class ConditionGate
         return [.. conditions.Where(ReadsVariables)];
     }
 
-    private static bool ReadsVariables(Condition condition) => condition switch
-    {
-        VariableCondition => true,
-        FormulaCondition formula => Mentions(formula.Expression),
-        StatCondition stat => Mentions(stat.StatKey),
-        AllCondition all => all.Conditions.Any(ReadsVariables),
-        AnyCondition any => any.Conditions.Any(ReadsVariables),
-        NoneCondition none => none.Conditions.Any(ReadsVariables),
-        _ => false,
-    };
+    private static bool ReadsVariables(Condition condition) =>
+        condition switch
+        {
+            VariableCondition => true,
+            FormulaCondition formula => Mentions(formula.Expression),
+            StatCondition stat => Mentions(stat.StatKey),
+            AllCondition all => all.Conditions.Any(ReadsVariables),
+            AnyCondition any => any.Conditions.Any(ReadsVariables),
+            NoneCondition none => none.Conditions.Any(ReadsVariables),
+            _ => false,
+        };
 
     private static bool Mentions(string formula) =>
         formula.Contains("var.", StringComparison.Ordinal) || formula.Contains("world.", StringComparison.Ordinal);

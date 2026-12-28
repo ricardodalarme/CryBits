@@ -15,7 +15,10 @@ public sealed class OutboxMessageTests
         Assert.Null(message.ProcessedAt);
         Assert.Equal(0, message.Attempts);
         Assert.Equal("trade.committed", message.Type);
-        Assert.Equal("{\"trade\":1}", message.PayloadJson);
+        Assert.Equal( /*lang=json,strict*/
+            "{\"trade\":1}",
+            message.PayloadJson
+        );
         Assert.Equal(TestData.Created, message.OccurredAt);
     }
 
@@ -54,8 +57,7 @@ public sealed class OutboxMessageTests
     [Fact]
     public void Invalid_shape_is_rejected()
     {
-        Assert.Throws<ArgumentException>(() =>
-            new OutboxMessage(Guid.Empty, "type", "{}", TestData.Created, null, 0));
+        Assert.Throws<ArgumentException>(() => new OutboxMessage(Guid.Empty, "type", "{}", TestData.Created, null, 0));
         Assert.Throws<ArgumentException>(() => TestData.Outbox(type: " "));
         Assert.Throws<ArgumentException>(() => TestData.Outbox() with { PayloadJson = "" });
         Assert.Throws<ArgumentOutOfRangeException>(() => TestData.Outbox() with { Attempts = -1 });
@@ -68,7 +70,7 @@ public sealed class OutboxMessageTests
     {
         var processed = TestData.Outbox().MarkProcessed(TestData.Updated);
 
-        Assert.Throws<InvalidOperationException>(() => processed.RecordFailedAttempt());
+        Assert.Throws<InvalidOperationException>(processed.RecordFailedAttempt);
         Assert.Throws<InvalidOperationException>(() => processed.RecordFailedAttempt(TestData.Updated));
         Assert.Equal(0, processed.Attempts);
     }
@@ -79,10 +81,7 @@ public sealed class OutboxMessageTests
     {
         var message = TestData.Outbox();
 
-        var retried = message.RecordFailedAttempt(
-            TestData.Updated,
-            TestData.Updated.AddMinutes(1),
-            "broker offline");
+        var retried = message.RecordFailedAttempt(TestData.Updated, TestData.Updated.AddMinutes(1), "broker offline");
 
         Assert.Equal(1, retried.Attempts);
         Assert.Equal(TestData.Updated.AddMinutes(1), retried.NextAttemptAt);

@@ -1,3 +1,4 @@
+using System.Buffers;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
@@ -8,7 +9,6 @@ using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Server.Tests;
-using System.Buffers;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -23,37 +23,28 @@ internal static class SnapshotTestKit
             new SnapshotHeader(tick, sequence, 0, 0, new ZoneId(zone), SnapshotFlags.Keyframe),
             [],
             [],
-            []);
+            []
+        );
         return writer.WrittenSpan.ToArray();
     }
 
-    internal static byte[] PlayerKeyframe(
-        Guid zone,
-        EntityKey key,
-        uint wireId,
-        uint sequence,
-        ulong tick = 1)
+    internal static byte[] PlayerKeyframe(Guid zone, EntityKey key, uint wireId, uint sequence, ulong tick = 1)
     {
         var components = new SnapshotComponentSetWriter();
         var tile = new TilePosition(10, 10);
         var position = new Position(
             new MapId(Guid.Parse("0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d")),
             WorldPosition.FromTile(tile),
-            Direction.Down);
+            Direction.Down
+        );
 
         components.Write(position);
-        components.Write(
-            new MovementState(0, MovementMode.Walk, 32, false));
+        components.Write(new MovementState(0, MovementMode.Walk, 32, false));
         components.Write(new VitalPools(100, 50, 100, 50));
-        components.Write(
-            new Appearance(new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")), 2, 1, 2, 3));
+        components.Write(new Appearance(new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")), 2, 1, 2, 3));
         components.Write(new PlayerProfile(FixedString64.From("Hero"), default, 0));
 
-        var spawn = new EntitySpawnSnapshot(
-            new WireEntityId(wireId),
-            key,
-            EntityKind.Player,
-            components.ToMemory());
+        var spawn = new EntitySpawnSnapshot(new WireEntityId(wireId), key, EntityKind.Player, components.ToMemory());
 
         var writer = new ArrayBufferWriter<byte>();
         SnapshotCodec.Write(
@@ -61,7 +52,8 @@ internal static class SnapshotTestKit
             new SnapshotHeader(tick, sequence, 0, 0, new ZoneId(zone), SnapshotFlags.Keyframe),
             [spawn],
             [],
-            []);
+            []
+        );
         return writer.WrittenSpan.ToArray();
     }
 
@@ -73,16 +65,15 @@ internal static class SnapshotTestKit
             new SnapshotHeader(1, zoneSequence, baselineSequence, 0, new ZoneId(zone), SnapshotFlags.None),
             [],
             [],
-            []);
+            []
+        );
         return writer.WrittenSpan.ToArray();
     }
 
     internal static byte[] KeyframeResponse(Guid zone, uint sequence, byte[] snapshot)
     {
         var writer = new ArrayBufferWriter<byte>();
-        KeyframeCodec.WriteResponse(
-            writer,
-            new KeyframeResponseData(new ZoneId(zone), sequence, snapshot));
+        KeyframeCodec.WriteResponse(writer, new KeyframeResponseData(new ZoneId(zone), sequence, snapshot));
         return writer.WrittenSpan.ToArray();
     }
 }

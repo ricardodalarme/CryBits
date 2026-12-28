@@ -15,13 +15,14 @@ public sealed partial class EventEditorForm
     /// <summary>The kind of NPC.</summary>
     public int NpcIndex
     {
-        get => Line?.Command switch
-        {
-            SpawnNpcCommand spawn => _npcs.IndexOf(spawn.Npc),
-            RemoveNpcCommand remove => _npcs.IndexOf(remove.Npc),
-            HideNpcCommand hide => _npcs.IndexOf(hide.Npc),
-            _ => -1,
-        };
+        get =>
+            Line?.Command switch
+            {
+                SpawnNpcCommand spawn => _npcs.IndexOf(spawn.Npc),
+                RemoveNpcCommand remove => _npcs.IndexOf(remove.Npc),
+                HideNpcCommand hide => _npcs.IndexOf(hide.Npc),
+                _ => -1,
+            };
         set
         {
             if (_loading || !HasNpc || (uint)value >= (uint)_npcs.Length || value == NpcIndex || Line is not { } line)

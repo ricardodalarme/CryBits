@@ -1,9 +1,9 @@
+using System.Data.Common;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using System.Data.Common;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Infrastructure;
 
@@ -44,42 +44,48 @@ internal static class StorageErrors
         {
             if (IsDuplicate(inner))
             {
-                return PersistenceErrors.DuplicateError(
-                    $"{operation} conflicts with an existing unique key.");
+                return PersistenceErrors.DuplicateError($"{operation} conflicts with an existing unique key.");
             }
 
             if (IsInvariantViolation(inner))
             {
                 return PersistenceErrors.InvalidStateError(
-                    $"{operation} violates a durable invariant: {inner.Message}");
+                    $"{operation} violates a durable invariant: {inner.Message}"
+                );
             }
         }
 
-        return PersistenceErrors.UnavailableError(
-            $"{operation} could not reach durable storage: {exception.Message}");
+        return PersistenceErrors.UnavailableError($"{operation} could not reach durable storage: {exception.Message}");
     }
 
-    private static bool IsDuplicate(Exception exception) => exception switch
-    {
-        PostgresException postgres => postgres.SqlState == PostgresUniqueViolation,
-        SqliteException sqlite => sqlite.SqliteExtendedErrorCode is
-            SqliteConstraintUnique or SqliteConstraintPrimaryKey,
-        _ => false,
-    };
+    private static bool IsDuplicate(Exception exception) =>
+        exception switch
+        {
+            PostgresException postgres => postgres.SqlState == PostgresUniqueViolation,
+            SqliteException sqlite => sqlite.SqliteExtendedErrorCode
+                is SqliteConstraintUnique
+                    or SqliteConstraintPrimaryKey,
+            _ => false,
+        };
 
-    private static bool IsInvariantViolation(Exception exception) => exception switch
-    {
-        PostgresException postgres => postgres.SqlState is
-            PostgresForeignKeyViolation or PostgresCheckViolation or PostgresNotNullViolation,
-        SqliteException sqlite => sqlite.SqliteExtendedErrorCode is
-            SqliteConstraintForeignKey or SqliteConstraintCheck or SqliteConstraintNotNull
-            || (sqlite.SqliteErrorCode == SqliteConstraint && sqlite.SqliteExtendedErrorCode == 0),
-        _ => false,
-    };
+    private static bool IsInvariantViolation(Exception exception) =>
+        exception switch
+        {
+            PostgresException postgres => postgres.SqlState
+                is PostgresForeignKeyViolation
+                    or PostgresCheckViolation
+                    or PostgresNotNullViolation,
+            SqliteException sqlite => sqlite.SqliteExtendedErrorCode
+                is SqliteConstraintForeignKey
+                    or SqliteConstraintCheck
+                    or SqliteConstraintNotNull
+                || (sqlite.SqliteErrorCode == SqliteConstraint && sqlite.SqliteExtendedErrorCode == 0),
+            _ => false,
+        };
 
     private static IEnumerable<Exception> Flatten(Exception exception)
     {
-        for (Exception? current = exception; current is not null; current = current.InnerException)
+        for (var current = exception; current is not null; current = current.InnerException)
         {
             yield return current;
         }

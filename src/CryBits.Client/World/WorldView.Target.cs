@@ -1,10 +1,8 @@
 using CryBits.Client.Game;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.World;
 
@@ -22,18 +20,20 @@ internal sealed partial class WorldView
     public EntityKey At(int x, int y, int width, int height)
     {
         var scale = Display.WorldScale(width, height, _content.Rules.TileSize);
-        CameraView camera = Camera(_player, width, height, scale);
+        var camera = Camera(_player, width, height, scale);
         var worldX = camera.OriginX + (int)((long)x * camera.ZoomDenominator / camera.ZoomNumerator);
         var worldY = camera.OriginY + (int)((long)y * camera.ZoomDenominator / camera.ZoomNumerator);
         var found = EntityKey.Empty;
         var front = int.MinValue;
-        foreach (ReplicaEntity entity in _replica.Entities)
+        foreach (var entity in _replica.Entities)
         {
-            WorldPosition at = Placement(entity);
-            if (entity.Key != _player
+            var at = Placement(entity);
+            if (
+                entity.Key != _player
                 && Math.Abs(at.X - worldX) <= WorldUnits.PerTile / 2
                 && Math.Abs(at.Y - worldY) <= WorldUnits.PerTile * 3 / 4
-                && at.Y > front)
+                && at.Y > front
+            )
             {
                 (found, front) = (entity.Key, at.Y);
             }
@@ -46,15 +46,15 @@ internal sealed partial class WorldView
     private void AddTargetMark(DrawListBuilder overlays)
     {
         var (key, friendly) = Target();
-        if (key.IsEmpty || !_replica.TryGet(key, out ReplicaEntity? entity))
+        if (key.IsEmpty || !_replica.TryGet(key, out var entity))
         {
             return;
         }
 
-        WorldPosition at = Placement(entity);
+        var at = Placement(entity);
         var color = friendly ? new Rgba(90, 230, 120, 255) : new Rgba(240, 70, 60, 255);
-        void Bar(int x, int y, int width, int height) => overlays.Add(new DrawQuad(
-            new RectF(x, y, width, height), color, SceneLayers.GroundEntities, at.Y - 1));
+        void Bar(int x, int y, int width, int height) =>
+            overlays.Add(new DrawQuad(new RectF(x, y, width, height), color, SceneLayers.GroundEntities, at.Y - 1));
 
         foreach (var side in (ReadOnlySpan<int>)[-1, 1])
         {

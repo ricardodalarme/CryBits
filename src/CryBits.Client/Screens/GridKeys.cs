@@ -1,5 +1,5 @@
-using CryBits.Client.Inventory;
 using CryBits.Client.Interface;
+using CryBits.Client.Inventory;
 using Microsoft.Xna.Framework.Input;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
@@ -10,7 +10,7 @@ internal static class GridKeys
 {
     public static void Read(ScreenKeys keys, ItemGrids grids)
     {
-        GumInterface ui = keys.Ui;
+        var ui = keys.Ui;
         if (keys.Pressed(Keys.Tab) || keys.PadPressed(Buttons.RightShoulder))
         {
             ui.NextGrid();
@@ -53,7 +53,8 @@ internal static class GridKeys
 
         if (keys.Pressed(Keys.Enter) || keys.Pressed(Keys.Space) || keys.PadPressed(Buttons.A))
         {
-            bool split = !keys.PadPressed(Buttons.A)
+            var split =
+                !keys.PadPressed(Buttons.A)
                 && (keys.Keyboard.IsKeyDown(Keys.LeftShift) || keys.Keyboard.IsKeyDown(Keys.RightShift));
             ui.ActivateGrid(split);
         }
@@ -64,15 +65,18 @@ internal static class GridKeys
         }
 
         // A number key over a bag square binds it to that hotbar slot.
-        int hotbarSlot = keys.PressedHotbarSlot();
+        var hotbarSlot = keys.PressedHotbarSlot();
         if (hotbarSlot >= 0 && ui.ActiveGridName == ItemGridNames.Inventory && ui.SelectedCell >= 0)
         {
-            grids.Apply(new ItemGridDrop(
-                ItemGridNames.Inventory,
-                ui.SelectedCell,
-                ItemGridNames.Hotbar,
-                hotbarSlot,
-                Split: false));
+            grids.Apply(
+                new ItemGridDrop(
+                    ItemGridNames.Inventory,
+                    ui.SelectedCell,
+                    ItemGridNames.Hotbar,
+                    hotbarSlot,
+                    Split: false
+                )
+            );
         }
     }
 }

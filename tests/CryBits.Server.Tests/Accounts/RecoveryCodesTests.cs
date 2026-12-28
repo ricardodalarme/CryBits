@@ -1,5 +1,5 @@
-using CryBits.Server.Accounts;
 using System.Text.RegularExpressions;
+using CryBits.Server.Accounts;
 
 namespace CryBits.Server.Tests.Accounts;
 
@@ -13,7 +13,10 @@ public sealed class RecoveryCodesTests
         {
             var code = RecoveryCodes.Generate();
 
-            Assert.Matches(new Regex("^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$"), code);
+            Assert.Matches(
+                new Regex("^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$"),
+                code
+            );
             Assert.Equal(RecoveryCodes.CharacterCount, RecoveryCodes.Normalize(code).Length);
         }
     }

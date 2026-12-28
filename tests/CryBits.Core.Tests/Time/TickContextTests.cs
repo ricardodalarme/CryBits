@@ -26,7 +26,7 @@ public sealed class TickContextTests
         Assert.True(context.ContentRevision.IsEmpty);
         Assert.Equal(0UL, context.WorldSeed);
         Assert.False(context.IsValid);
-        Assert.Throws<InvalidOperationException>(() => context.ThrowIfInvalid());
+        Assert.Throws<InvalidOperationException>(context.ThrowIfInvalid);
     }
 
     [Fact]
@@ -45,16 +45,18 @@ public sealed class TickContextTests
     [Fact]
     public void Create_RejectsAnUninitializedRate()
     {
-        Assert.Throws<InvalidOperationException>(
-            () => TickContext.Create(new Tick(0), default, ContentRevision.New(), 0UL));
+        Assert.Throws<InvalidOperationException>(() =>
+            TickContext.Create(new Tick(0), default, ContentRevision.New(), 0UL)
+        );
         Assert.False(new TickContext(new Tick(0), default, ContentRevision.New(), 0UL).IsValid);
     }
 
     [Fact]
     public void Create_RejectsAnEmptyContentRevision()
     {
-        Assert.Throws<InvalidOperationException>(
-            () => TickContext.Create(new Tick(0), new TickRate(60), ContentRevision.Empty, 0UL));
+        Assert.Throws<InvalidOperationException>(() =>
+            TickContext.Create(new Tick(0), new TickRate(60), ContentRevision.Empty, 0UL)
+        );
         Assert.False(new TickContext(new Tick(0), new TickRate(60), ContentRevision.Empty, 0UL).IsValid);
     }
 

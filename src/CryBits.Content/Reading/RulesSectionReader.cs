@@ -1,5 +1,5 @@
-using CryBits.Content.Rules;
 using System.Text.Json;
+using CryBits.Content.Rules;
 
 namespace CryBits.Content.Reading;
 

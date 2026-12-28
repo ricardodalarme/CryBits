@@ -1,12 +1,10 @@
-using System.Collections.Generic;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
 namespace CryBits.CodeGen.Contracts;
 
 /// <summary>What one contract type turns into. Compared by value, so unchanged types are not emitted again.</summary>
-internal sealed class ContractModel : System.IEquatable<ContractModel>
+internal sealed class ContractModel : IEquatable<ContractModel>
 {
     public ContractModel(string hintName, string? source, IReadOnlyList<ContractProblem> problems)
     {
@@ -22,7 +20,9 @@ internal sealed class ContractModel : System.IEquatable<ContractModel>
     public IReadOnlyList<ContractProblem> Problems { get; }
 
     public bool Equals(ContractModel? other) =>
-        other is not null && HintName == other.HintName && Source == other.Source
+        other is not null
+        && HintName == other.HintName
+        && Source == other.Source
         && Problems.SequenceEqual(other.Problems);
 
     public override bool Equals(object? obj) => Equals(obj as ContractModel);
@@ -31,7 +31,7 @@ internal sealed class ContractModel : System.IEquatable<ContractModel>
 }
 
 /// <summary>One error and where it is.</summary>
-internal sealed class ContractProblem : System.IEquatable<ContractProblem>
+internal sealed class ContractProblem : IEquatable<ContractProblem>
 {
     private readonly DiagnosticDescriptor _descriptor;
     private readonly string _message;
@@ -49,12 +49,15 @@ internal sealed class ContractProblem : System.IEquatable<ContractProblem>
         _lines = line.Span;
     }
 
-    public Diagnostic ToDiagnostic() =>
-        Diagnostic.Create(_descriptor, Location.Create(_path, _span, _lines), _message);
+    public Diagnostic ToDiagnostic() => Diagnostic.Create(_descriptor, Location.Create(_path, _span, _lines), _message);
 
     public bool Equals(ContractProblem? other) =>
-        other is not null && _descriptor.Id == other._descriptor.Id && _message == other._message
-        && _path == other._path && _span == other._span && _lines == other._lines;
+        other is not null
+        && _descriptor.Id == other._descriptor.Id
+        && _message == other._message
+        && _path == other._path
+        && _span == other._span
+        && _lines == other._lines;
 
     public override bool Equals(object? obj) => Equals(obj as ContractProblem);
 

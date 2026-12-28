@@ -13,8 +13,9 @@ namespace CryBits.Client.Tests.World;
 public sealed class GroundAreaOverlayTests
 {
     private static readonly MapId Map = new(Guid.Parse("11111111-2222-4333-8444-555555555555"));
-    private static readonly ContentId<AreaDefinition> Definition =
-        new(Guid.Parse("a2200000-0000-4000-8000-000000000001"));
+    private static readonly ContentId<AreaDefinition> Definition = new(
+        Guid.Parse("a2200000-0000-4000-8000-000000000001")
+    );
 
     /// <summary>Each shape draws ground-layer commands and a runway bar.</summary>
     [Theory]
@@ -25,7 +26,7 @@ public sealed class GroundAreaOverlayTests
     public void Every_shape_draws_ground_commands(AreaShape shape)
     {
         var list = new DrawListBuilder();
-        Position anchor = At(10_000, 10_000, Direction.Right);
+        var anchor = At(10_000, 10_000, Direction.Right);
 
         GroundAreaOverlay.Draw(list, anchor, Area(shape), friendly: false, nowTick: 20);
 
@@ -39,7 +40,7 @@ public sealed class GroundAreaOverlayTests
     public void Raised_floor_warning_draws_above_the_fringe_and_below_characters()
     {
         var list = new DrawListBuilder();
-        Position anchor = At(10_000, 10_000, Direction.Down, floor: 1);
+        var anchor = At(10_000, 10_000, Direction.Down, floor: 1);
 
         GroundAreaOverlay.Draw(list, anchor, Area(AreaShape.Circle), friendly: false, nowTick: 20);
 
@@ -54,7 +55,7 @@ public sealed class GroundAreaOverlayTests
     [Fact]
     public void Friendly_and_enemy_areas_look_different_without_colour()
     {
-        Position anchor = At(10_000, 10_000, Direction.Down);
+        var anchor = At(10_000, 10_000, Direction.Down);
         var friendly = new DrawListBuilder();
         var enemy = new DrawListBuilder();
 
@@ -70,21 +71,24 @@ public sealed class GroundAreaOverlayTests
         Assert.Contains(friendlyQuads, quad => quad.Color == new Rgba(205, 248, 255, 245));
         Assert.Contains(enemyQuads, quad => quad.Color == new Rgba(255, 232, 210, 250));
         Assert.NotEqual(
-            friendlyQuads.Select(static quad => quad.Destination).ToArray(),
-            enemyQuads.Select(static quad => quad.Destination).ToArray());
+            [.. friendlyQuads.Select(static quad => quad.Destination)],
+            [.. enemyQuads.Select(static quad => quad.Destination)]
+        );
     }
 
     /// <summary>The enemy exclamation mark keeps a visible gap between its bar and dot.</summary>
     [Fact]
     public void Enemy_exclamation_mark_has_a_visible_gap()
     {
-        Position anchor = At(10_000, 10_000, Direction.Down);
+        var anchor = At(10_000, 10_000, Direction.Down);
         var list = new DrawListBuilder();
 
         GroundAreaOverlay.Draw(list, anchor, Area(AreaShape.Circle), friendly: false, nowTick: 20);
 
-        DrawQuad[] marks = [.. list.Build().Items.OfType<DrawQuad>()
-            .Where(static quad => quad.Color == new Rgba(255, 232, 210, 250))];
+        DrawQuad[] marks =
+        [
+            .. list.Build().Items.OfType<DrawQuad>().Where(static quad => quad.Color == new Rgba(255, 232, 210, 250)),
+        ];
         Assert.True(marks.Length >= 4);
         Assert.True(marks[0].Destination.Height > marks[0].Destination.Width);
         Assert.True(marks[1].Destination.Y - marks[0].Destination.Bottom >= 64f);
@@ -98,7 +102,7 @@ public sealed class GroundAreaOverlayTests
         var own = new EntityKey(Guid.Parse("10000000-0000-4000-8000-000000000001"));
         var party = new EntityKey(Guid.Parse("10000000-0000-4000-8000-000000000002"));
         var stranger = new EntityKey(Guid.Parse("10000000-0000-4000-8000-000000000003"));
-        AreaFriends friends = AreaFriends.Empty.With(own).With(party);
+        var friends = AreaFriends.Empty.With(own).With(party);
 
         Assert.True(GroundAreaOverlay.IsFriendly(friends, own));
         Assert.True(GroundAreaOverlay.IsFriendly(friends, party));
@@ -114,30 +118,34 @@ public sealed class GroundAreaOverlayTests
     [Fact]
     public void Friendly_list_keeps_at_most_32_areas()
     {
-        AreaFriends friends = AreaFriends.Empty;
+        var friends = AreaFriends.Empty;
         for (var index = 0; index < AreaFriends.Capacity + 4; index++)
         {
             friends = friends.With(new EntityKey(Guid.Parse($"20000000-0000-4000-8000-{index:D12}")));
         }
 
         Assert.Equal(AreaFriends.Capacity, friends.Count);
-        Assert.True(GroundAreaOverlay.IsFriendly(friends, new EntityKey(Guid.Parse("20000000-0000-4000-8000-000000000000"))));
-        Assert.False(GroundAreaOverlay.IsFriendly(friends, new EntityKey(Guid.Parse("20000000-0000-4000-8000-000000000032"))));
+        Assert.True(
+            GroundAreaOverlay.IsFriendly(friends, new EntityKey(Guid.Parse("20000000-0000-4000-8000-000000000000")))
+        );
+        Assert.False(
+            GroundAreaOverlay.IsFriendly(friends, new EntityKey(Guid.Parse("20000000-0000-4000-8000-000000000032")))
+        );
     }
 
     /// <summary>The runway bar gets shorter as the warning time passes.</summary>
     [Fact]
     public void Runway_shrinks_as_the_warning_time_passes()
     {
-        Position anchor = At(10_000, 10_000, Direction.Down);
-        AreaView area = Area(AreaShape.Circle) with { StartTick = 10, WarningUntilTick = 110 };
+        var anchor = At(10_000, 10_000, Direction.Down);
+        var area = Area(AreaShape.Circle) with { StartTick = 10, WarningUntilTick = 110 };
 
         double AreaAt(long tick)
         {
             var list = new DrawListBuilder();
             GroundAreaOverlay.Draw(list, anchor, area, friendly: false, nowTick: tick);
             double total = 0;
-            foreach (DrawQuad quad in list.Build().Items.OfType<DrawQuad>())
+            foreach (var quad in list.Build().Items.OfType<DrawQuad>())
             {
                 total += (double)quad.Destination.Width * quad.Destination.Height;
             }
@@ -145,9 +153,9 @@ public sealed class GroundAreaOverlayTests
             return total;
         }
 
-        double start = AreaAt(10);
-        double middle = AreaAt(60);
-        double end = AreaAt(110);
+        var start = AreaAt(10);
+        var middle = AreaAt(60);
+        var end = AreaAt(110);
 
         Assert.True(start > middle);
         Assert.True(middle > end);
@@ -157,7 +165,7 @@ public sealed class GroundAreaOverlayTests
     [Fact]
     public void Directional_shapes_without_a_cardinal_facing_draw_nothing()
     {
-        Position anchor = At(10_000, 10_000, Direction.None);
+        var anchor = At(10_000, 10_000, Direction.None);
         var line = new DrawListBuilder();
         var cone = new DrawListBuilder();
 
@@ -172,60 +180,74 @@ public sealed class GroundAreaOverlayTests
     [Fact]
     public void Drawn_fill_matches_server_geometry_samples()
     {
-        Position anchor = At(10_000, 10_000, Direction.Right);
-        const float tile = WorldUnits.PerTile;
+        var anchor = At(10_000, 10_000, Direction.Right);
+        const float Tile = WorldUnits.PerTile;
 
         CompareSamples(
             anchor,
             Area(AreaShape.Cone),
-            [(0.25f, 0.30f), (0.25f, 0.50f), (0.50f, 0.80f), (0.50f, 0.95f), (0.75f, 0.60f), (0.75f, 0.80f), (0.90f, 0.20f), (0.90f, 0.50f), (1.05f, 0f)],
-            static (f, s) => (f * 3f * tile, s * 3f * tile));
+            [
+                (0.25f, 0.30f),
+                (0.25f, 0.50f),
+                (0.50f, 0.80f),
+                (0.50f, 0.95f),
+                (0.75f, 0.60f),
+                (0.75f, 0.80f),
+                (0.90f, 0.20f),
+                (0.90f, 0.50f),
+                (1.05f, 0f),
+            ],
+            static (f, s) => (f * 3f * Tile, s * 3f * Tile)
+        );
         CompareSamples(
             anchor,
             Area(AreaShape.Circle),
             [(1.2f, 1.2f), (0f, 1.5f), (1.8f, 1.3f), (2.2f, 0f)],
-            static (x, y) => (x * tile, y * tile));
-        CompareSamples(
-            anchor,
-            Area(AreaShape.Rectangle),
-            [(0.8f, 0.8f), (1.1f, 0f), (0f, 1.1f)],
-            static (x, y) => (x * tile, y * tile));
+            static (x, y) => (x * Tile, y * Tile)
+        );
+        CompareSamples(anchor, Area(AreaShape.Rectangle), [(0.8f, 0.8f), (1.1f, 0f), (0f, 1.1f)], static (x, y) =>
+            (x * Tile, y * Tile)
+        );
         CompareSamples(
             anchor,
             Area(AreaShape.Line),
             [(2.5f, 0.8f), (3.1f, 0f), (-0.1f, 0f), (1f, 1.1f)],
-            static (forward, side) => (forward * tile, side * tile));
+            static (forward, side) => (forward * Tile, side * Tile)
+        );
     }
 
     private static void CompareSamples(
         Position anchor,
         AreaView area,
         (float Forward, float Side)[] samples,
-        Func<float, float, (float X, float Y)> offset)
+        Func<float, float, (float X, float Y)> offset
+    )
     {
         var list = new DrawListBuilder();
         GroundAreaOverlay.Draw(list, anchor, area, friendly: false, nowTick: 20);
-        DrawQuad[] fill = [.. list.Build().Items.OfType<DrawQuad>()
-            .Where(static quad => quad.Color.A == 62)];
+        DrawQuad[] fill = [.. list.Build().Items.OfType<DrawQuad>().Where(static quad => quad.Color.A == 62)];
         Assert.NotEmpty(fill);
 
         foreach (var sample in samples)
         {
-            (float x, float y) = offset(sample.Forward, sample.Side);
+            (var x, var y) = offset(sample.Forward, sample.Side);
             var target = new WorldPosition(anchor.World.X + (int)x, anchor.World.Y + (int)y);
-            bool expected = AreaGeometry.Contains(
+            var expected = AreaGeometry.Contains(
                 area.Shape,
                 anchor,
                 area.RadiusTiles,
                 area.LengthTiles,
                 area.WidthTiles,
                 area.HeightTiles,
-                target);
-            bool drawn = fill.Any(quad => Contains(quad.Destination, target.X, target.Y));
+                target
+            );
+            var drawn = fill.Any(quad => Contains(quad.Destination, target.X, target.Y));
             Assert.True(
                 expected == drawn,
                 FormattableString.Invariant(
-                    $"Shape {area.Shape} sample ({sample.Forward}, {sample.Side}) expected {expected}, drawn {drawn}."));
+                    $"Shape {area.Shape} sample ({sample.Forward}, {sample.Side}) expected {expected}, drawn {drawn}."
+                )
+            );
         }
     }
 
@@ -248,5 +270,6 @@ public sealed class GroundAreaOverlayTests
             NextPulseTick: 70,
             PulseIntervalTicks: 30,
             PulsesLeft: 2,
-            AreaTargets.Enemies);
+            AreaTargets.Enemies
+        );
 }

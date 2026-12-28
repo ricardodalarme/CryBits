@@ -20,4 +20,5 @@ public readonly partial record struct EventShown(
     int Page,
     int Step,
     Tick Tick,
-    ImmutableArray<string> Values);
+    ImmutableArray<string> Values
+);

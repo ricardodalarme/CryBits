@@ -1,7 +1,7 @@
-using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Party;
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Shared.Party;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Domain.Party;
@@ -29,10 +29,9 @@ public sealed class PartySystemTests
 
         Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
         Assert.Equal(0, zone.Party.PendingInviteCount);
-        Assert.Contains(
-            zone.Party.PendingChanges.ToArray(),
-            change => change.Kind == PartyChangeKind.Declined
-                && change.Member.Equals(zone.World.Entities.Key(target)));
+        Assert.Contains(zone.Party.PendingChanges.ToArray(), change =>
+            change.Kind == PartyChangeKind.Declined && change.Member.Equals(zone.World.Entities.Key(target))
+        );
     }
 
     /// <summary>A leave with an expired invite rejects explicitly and records no decline.</summary>
@@ -52,8 +51,6 @@ public sealed class PartySystemTests
         var rejection = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
         Assert.Equal(CommandRejectionReason.InvalidState, rejection.Reason);
         Assert.Equal(0, zone.Party.PendingInviteCount);
-        Assert.DoesNotContain(
-            zone.Party.PendingChanges.ToArray(),
-            change => change.Kind == PartyChangeKind.Declined);
+        Assert.DoesNotContain(zone.Party.PendingChanges.ToArray(), change => change.Kind == PartyChangeKind.Declined);
     }
 }

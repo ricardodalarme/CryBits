@@ -1,16 +1,16 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
-using CryBits.Persistence.Backup;
 using CryBits.Persistence.EntityFrameworkCore;
+using CryBits.Persistence.EntityFrameworkCore.Archive;
 using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Tests.EfCore;
+using CryBits.Persistence.Tests.Models;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
-using System.Collections.Immutable;
 
-namespace CryBits.Persistence.Tests.Backup;
+namespace CryBits.Persistence.Tests.Archive;
 
 /// <summary>
 /// Covers taking, verifying, retaining and restoring backups: whole-server folder restores, in-place
@@ -33,12 +33,17 @@ public sealed class BackupServiceTests
             state: TestData.State(
                 displayName: "Aria",
                 level: 7,
-                inventory:
+                inventory: [new InventorySlotState(0, TestData.ItemId, 42), new InventorySlotState(4, SecondItem, 1)],
+                sections:
                 [
-                    new InventorySlotState(0, TestData.ItemId, 42),
-                    new InventorySlotState(4, SecondItem, 1),
-                ],
-                sections: [new ModuleSaveSection("mygame.mining", 2, """{"ore":3}""")]));
+                    new ModuleSaveSection(
+                        "mygame.mining",
+                        2, /*lang=json,strict*/
+                        """{"ore":3}"""
+                    ),
+                ]
+            )
+        );
         var second = TestData.Character(
             id: TestData.OtherCharacterId,
             accountId: TestData.OtherAccountId,
@@ -47,7 +52,9 @@ public sealed class BackupServiceTests
             state: TestData.State(
                 displayName: "Bruna",
                 level: 12,
-                inventory: [new InventorySlotState(1, TestData.ItemId, 9)]));
+                inventory: [new InventorySlotState(1, TestData.ItemId, 9)]
+            )
+        );
         await SeedAsync(connection, first, second);
         await WriteGameAsync(workspace.Root, "game");
         var gameFolder = Path.Combine(workspace.Root, "game");
@@ -63,7 +70,8 @@ public sealed class BackupServiceTests
                 Keep = 5,
                 Password = "open-sesame-1",
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
         Assert.True(created.Value.Encrypted);
@@ -86,45 +94,47 @@ public sealed class BackupServiceTests
                 Password = "open-sesame-1",
                 TargetFolder = Path.Combine(workspace.Root, "restored"),
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(restored.IsSuccess, restored.IsFailure ? restored.Error.Message : null);
         Assert.Equal(2, restored.Value.Characters);
         Assert.Equal(2, restored.Value.Accounts);
         Assert.Equal(2, restored.Value.GameFiles);
-        Assert.Equal("map", File.ReadAllText(Path.Combine(workspace.Root, "restored", "game", "maps", "village.json")).Trim());
+        Assert.Equal(
+            "map",
+            File.ReadAllText(Path.Combine(workspace.Root, "restored", "game", "maps", "village.json")).Trim()
+        );
 
         var restoredConnection = Connection(restored.Value.DatabasePath!);
-        await using (var store = EfPersistenceStore.CreateSqlite(restoredConnection))
-        {
-            var loadedFirst = await store.Characters.GetAsync(first.Id, TestContext.Current.CancellationToken);
-            Assert.True(loadedFirst.IsSuccess, loadedFirst.IsFailure ? loadedFirst.Error.Message : null);
-            Assert.True(first.State.ContentEquals(loadedFirst.Value.State));
-            Assert.Single(loadedFirst.Value.State.Sections);
-            Assert.Equal("mygame.mining", loadedFirst.Value.State.Sections[0].Name);
-            Assert.Equal("""{"ore":3}""", loadedFirst.Value.State.Sections[0].Data);
+        await using var store = EfPersistenceStore.CreateSqlite(restoredConnection);
+        var loadedFirst = await store.Characters.GetAsync(first.Id, TestContext.Current.CancellationToken);
+        Assert.True(loadedFirst.IsSuccess, loadedFirst.IsFailure ? loadedFirst.Error.Message : null);
+        Assert.True(first.State.ContentEquals(loadedFirst.Value.State));
+        Assert.Single(loadedFirst.Value.State.Sections);
+        Assert.Equal("mygame.mining", loadedFirst.Value.State.Sections[0].Name);
+        Assert.Equal( /*lang=json,strict*/
+            """{"ore":3}""",
+            loadedFirst.Value.State.Sections[0].Data
+        );
 
-            var loadedSecond = await store.Characters.GetAsync(second.Id, TestContext.Current.CancellationToken);
-            Assert.True(loadedSecond.IsSuccess, loadedSecond.IsFailure ? loadedSecond.Error.Message : null);
-            Assert.True(second.State.ContentEquals(loadedSecond.Value.State));
+        var loadedSecond = await store.Characters.GetAsync(second.Id, TestContext.Current.CancellationToken);
+        Assert.True(loadedSecond.IsSuccess, loadedSecond.IsFailure ? loadedSecond.Error.Message : null);
+        Assert.True(second.State.ContentEquals(loadedSecond.Value.State));
 
-            // Both characters continue: a save advances the version and survives a fresh read.
-            var updatedState = loadedFirst.Value.State with { Level = 8 };
-            var saved = await store.Characters.UpdateAsync(
-                loadedFirst.Value.WithState(
-                    updatedState,
-                    loadedFirst.Value.ContentRevision,
-                    TestData.Updated,
-                    null),
-                loadedFirst.Value.Version,
-                TestContext.Current.CancellationToken);
-            Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Message : null);
-            Assert.Equal(first.Version + 1, saved.Value.Version);
+        // Both characters continue: a save advances the version and survives a fresh read.
+        var updatedState = loadedFirst.Value.State with { Level = 8 };
+        var saved = await store.Characters.UpdateAsync(
+            loadedFirst.Value.WithState(updatedState, loadedFirst.Value.ContentRevision, TestData.Updated, null),
+            loadedFirst.Value.Version,
+            TestContext.Current.CancellationToken
+        );
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Message : null);
+        Assert.Equal(first.Version + 1, saved.Value.Version);
 
-            var reloaded = await store.Characters.GetAsync(first.Id, TestContext.Current.CancellationToken);
-            Assert.True(reloaded.IsSuccess);
-            Assert.Equal(8, reloaded.Value.State.Level);
-        }
+        var reloaded = await store.Characters.GetAsync(first.Id, TestContext.Current.CancellationToken);
+        Assert.True(reloaded.IsSuccess);
+        Assert.Equal(8, reloaded.Value.State.Level);
     }
 
     [Fact]
@@ -144,14 +154,23 @@ public sealed class BackupServiceTests
                 OutputFolder = Path.Combine(workspace.Root, "backups"),
                 Password = "correct-horse",
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
 
-        var missingPassword = await service.VerifyAsync(created.Value.Path, null, TestContext.Current.CancellationToken);
+        var missingPassword = await service.VerifyAsync(
+            created.Value.Path,
+            null,
+            TestContext.Current.CancellationToken
+        );
         Assert.True(missingPassword.IsFailure);
         Assert.Equal(BackupErrors.WrongPassword, missingPassword.Error.Code);
 
-        var wrongPassword = await service.VerifyAsync(created.Value.Path, "wrong-horse", TestContext.Current.CancellationToken);
+        var wrongPassword = await service.VerifyAsync(
+            created.Value.Path,
+            "wrong-horse",
+            TestContext.Current.CancellationToken
+        );
         Assert.True(wrongPassword.IsFailure);
         Assert.Equal(BackupErrors.WrongPassword, wrongPassword.Error.Code);
 
@@ -159,7 +178,11 @@ public sealed class BackupServiceTests
         var bytes = await File.ReadAllBytesAsync(created.Value.Path, TestContext.Current.CancellationToken);
         bytes[bytes.Length / 2] ^= 0x40;
         await File.WriteAllBytesAsync(created.Value.Path, bytes, TestContext.Current.CancellationToken);
-        var tampered = await service.VerifyAsync(created.Value.Path, "correct-horse", TestContext.Current.CancellationToken);
+        var tampered = await service.VerifyAsync(
+            created.Value.Path,
+            "correct-horse",
+            TestContext.Current.CancellationToken
+        );
         Assert.True(tampered.IsFailure);
     }
 
@@ -174,12 +197,9 @@ public sealed class BackupServiceTests
 
         var service = new BackupService();
         var created = await service.CreateAsync(
-            new BackupRequest
-            {
-                Database = connection,
-                OutputFolder = Path.Combine(workspace.Root, "backups"),
-            },
-            TestContext.Current.CancellationToken);
+            new BackupRequest { Database = connection, OutputFolder = Path.Combine(workspace.Root, "backups") },
+            TestContext.Current.CancellationToken
+        );
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
         Assert.False(created.Value.Encrypted);
         Assert.Equal(1, created.Value.Verification.Characters);
@@ -220,7 +240,8 @@ public sealed class BackupServiceTests
                     Keep = 2,
                     CopyTo = copy,
                 },
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
             Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
             latest = created.Value.Path;
             Assert.Equal(index == 2 ? 1 : 0, created.Value.RemovedOld);
@@ -247,7 +268,8 @@ public sealed class BackupServiceTests
                 Database = Connection(Path.Combine(workspace.Root, "missing.db")),
                 OutputFolder = backups,
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal(BackupErrors.DatabaseFailed, result.Error.Code);
@@ -268,7 +290,9 @@ public sealed class BackupServiceTests
             state: TestData.State(
                 displayName: "Aria",
                 level: 5,
-                inventory: [new InventorySlotState(0, TestData.ItemId, 5)]));
+                inventory: [new InventorySlotState(0, TestData.ItemId, 5)]
+            )
+        );
         // Aria had dropped two that still lay on the ground when the backup was taken.
         aria = aria.WithState(
             aria.State with
@@ -277,7 +301,8 @@ public sealed class BackupServiceTests
             },
             aria.ContentRevision,
             aria.UpdatedAt,
-            aria.LastSeenAt);
+            aria.LastSeenAt
+        );
         var bruna = TestData.Character(
             id: TestData.OtherCharacterId,
             accountId: TestData.OtherAccountId,
@@ -286,17 +311,16 @@ public sealed class BackupServiceTests
             state: TestData.State(
                 displayName: "Bruna",
                 level: 9,
-                inventory: [new InventorySlotState(0, TestData.ItemId, 1)]));
+                inventory: [new InventorySlotState(0, TestData.ItemId, 1)]
+            )
+        );
         await SeedAsync(connection, aria, bruna);
 
         var service = new BackupService(new FakeTimeProvider(new DateTimeOffset(2026, 12, 23, 4, 0, 0, TimeSpan.Zero)));
         var created = await service.CreateAsync(
-            new BackupRequest
-            {
-                Database = connection,
-                OutputFolder = Path.Combine(workspace.Root, "backups"),
-            },
-            TestContext.Current.CancellationToken);
+            new BackupRequest { Database = connection, OutputFolder = Path.Combine(workspace.Root, "backups") },
+            TestContext.Current.CancellationToken
+        );
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
 
         // Aria changes after the backup; Bruna stays as she was.
@@ -313,8 +337,13 @@ public sealed class BackupServiceTests
                 },
                 current.Value.ContentRevision,
                 TestData.Updated,
-                null);
-            var saved = await store.Characters.UpdateAsync(changed, current.Value.Version, TestContext.Current.CancellationToken);
+                null
+            );
+            var saved = await store.Characters.UpdateAsync(
+                changed,
+                current.Value.Version,
+                TestContext.Current.CancellationToken
+            );
             Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Message : null);
         }
 
@@ -326,7 +355,8 @@ public sealed class BackupServiceTests
                 Character = "Aria",
                 Apply = false,
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         Assert.True(compared.IsSuccess, compared.IsFailure ? compared.Error.Message : null);
         Assert.False(compared.Value.Applied);
         Assert.NotNull(compared.Value.Current);
@@ -351,7 +381,8 @@ public sealed class BackupServiceTests
                 Character = aria.Id.ToString("D"),
                 Apply = true,
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         Assert.True(applied.IsSuccess, applied.IsFailure ? applied.Error.Message : null);
         Assert.True(applied.Value.Applied);
         Assert.Equal(aria.Version + 2, applied.Value.NewVersion);
@@ -376,7 +407,8 @@ public sealed class BackupServiceTests
                 Character = "Nobody",
                 Apply = false,
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         Assert.True(missing.IsFailure);
         Assert.Equal(BackupErrors.CharacterNotFound, missing.Error.Code);
     }
@@ -392,18 +424,16 @@ public sealed class BackupServiceTests
             id: TestData.CharacterId,
             nameNormalized: "ARIA",
             nameDisplay: "Aria",
-            state: TestData.State(displayName: "Aria", level: 5));
+            state: TestData.State(displayName: "Aria", level: 5)
+        );
         await SeedAsync(connection, aria);
 
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 23, 4, 0, 0, TimeSpan.Zero));
         var service = new BackupService(clock);
         var created = await service.CreateAsync(
-            new BackupRequest
-            {
-                Database = connection,
-                OutputFolder = Path.Combine(workspace.Root, "backups"),
-            },
-            TestContext.Current.CancellationToken);
+            new BackupRequest { Database = connection, OutputFolder = Path.Combine(workspace.Root, "backups") },
+            TestContext.Current.CancellationToken
+        );
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
 
         // The live database moves on after the backup.
@@ -411,27 +441,51 @@ public sealed class BackupServiceTests
         {
             var current = await store.Characters.GetAsync(aria.Id, TestContext.Current.CancellationToken);
             Assert.True(current.IsSuccess);
-            Assert.True((await store.Characters.UpdateAsync(
-                current.Value.WithState(
-                    current.Value.State with { Level = 14 },
-                    current.Value.ContentRevision,
-                    TestData.Updated,
-                    null),
-                current.Value.Version,
-                TestContext.Current.CancellationToken)).IsSuccess);
+            Assert.True(
+                (
+                    await store.Characters.UpdateAsync(
+                        current.Value.WithState(
+                            current.Value.State with
+                            {
+                                Level = 14,
+                            },
+                            current.Value.ContentRevision,
+                            TestData.Updated,
+                            null
+                        ),
+                        current.Value.Version,
+                        TestContext.Current.CancellationToken
+                    )
+                ).IsSuccess
+            );
             var account = await store.Accounts.GetAsync(TestData.OtherAccountId, TestContext.Current.CancellationToken);
             Assert.True(account.IsFailure);
-            Assert.True((await store.Accounts.CreateAsync(
-                TestData.Account(usernameNormalized: "BRUNA", usernameDisplay: "Bruna", id: TestData.OtherAccountId),
-                TestContext.Current.CancellationToken)).IsSuccess);
-            Assert.True((await store.Characters.CreateAsync(
-                TestData.Character(
-                    id: TestData.OtherCharacterId,
-                    accountId: TestData.OtherAccountId,
-                    nameNormalized: "BRUNA",
-                    nameDisplay: "Bruna",
-                    state: TestData.State(displayName: "Bruna", level: 3)),
-                TestContext.Current.CancellationToken)).IsSuccess);
+            Assert.True(
+                (
+                    await store.Accounts.CreateAsync(
+                        TestData.Account(
+                            usernameNormalized: "BRUNA",
+                            usernameDisplay: "Bruna",
+                            id: TestData.OtherAccountId
+                        ),
+                        TestContext.Current.CancellationToken
+                    )
+                ).IsSuccess
+            );
+            Assert.True(
+                (
+                    await store.Characters.CreateAsync(
+                        TestData.Character(
+                            id: TestData.OtherCharacterId,
+                            accountId: TestData.OtherAccountId,
+                            nameNormalized: "BRUNA",
+                            nameDisplay: "Bruna",
+                            state: TestData.State(displayName: "Bruna", level: 3)
+                        ),
+                        TestContext.Current.CancellationToken
+                    )
+                ).IsSuccess
+            );
         }
 
         var planned = await service.RestoreInPlaceAsync(
@@ -441,7 +495,8 @@ public sealed class BackupServiceTests
                 TargetDatabase = connection,
                 Force = false,
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         Assert.True(planned.IsSuccess, planned.IsFailure ? planned.Error.Message : null);
         Assert.False(planned.Value.Applied);
         Assert.Contains("Aria", planned.Value.Warning, StringComparison.Ordinal);
@@ -458,8 +513,14 @@ public sealed class BackupServiceTests
         using (var server = ServerDatabaseLock.TryAcquire(connection, PersistenceProvider.Sqlite))
         {
             var refused = await service.RestoreInPlaceAsync(
-                new RestoreInPlaceRequest { BackupPath = created.Value.Path, TargetDatabase = connection, Force = true },
-                TestContext.Current.CancellationToken);
+                new RestoreInPlaceRequest
+                {
+                    BackupPath = created.Value.Path,
+                    TargetDatabase = connection,
+                    Force = true,
+                },
+                TestContext.Current.CancellationToken
+            );
             Assert.Equal(BackupErrors.RestoreFailed, refused.Error.Code);
         }
 
@@ -471,7 +532,8 @@ public sealed class BackupServiceTests
                 TargetDatabase = connection,
                 Force = true,
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         Assert.True(applied.IsSuccess, applied.IsFailure ? applied.Error.Message : null);
         Assert.True(applied.Value.Applied);
         Assert.NotNull(applied.Value.SafetyCopyPath);
@@ -482,17 +544,18 @@ public sealed class BackupServiceTests
             var restored = await store.Characters.GetAsync(aria.Id, TestContext.Current.CancellationToken);
             Assert.True(restored.IsSuccess);
             Assert.Equal(5, restored.Value.State.Level);
-            var removed = await store.Characters.GetAsync(TestData.OtherCharacterId, TestContext.Current.CancellationToken);
+            var removed = await store.Characters.GetAsync(
+                TestData.OtherCharacterId,
+                TestContext.Current.CancellationToken
+            );
             Assert.True(removed.IsFailure);
         }
 
         // The safety copy still holds the state that was replaced.
-        await using (var safety = EfPersistenceStore.CreateSqlite(Connection(applied.Value.SafetyCopyPath!)))
-        {
-            var replaced = await safety.Characters.GetAsync(aria.Id, TestContext.Current.CancellationToken);
-            Assert.True(replaced.IsSuccess);
-            Assert.Equal(14, replaced.Value.State.Level);
-        }
+        await using var safety = EfPersistenceStore.CreateSqlite(Connection(applied.Value.SafetyCopyPath!));
+        var replaced = await safety.Characters.GetAsync(aria.Id, TestContext.Current.CancellationToken);
+        Assert.True(replaced.IsSuccess);
+        Assert.Equal(14, replaced.Value.State.Level);
     }
 
     [Fact]
@@ -502,7 +565,9 @@ public sealed class BackupServiceTests
         var psql = FindOnPath("psql");
         if (pgDump is null || psql is null)
         {
-            Assert.Skip("The PostgreSQL client tools (pg_dump and psql) are not on PATH; SQLite covers the backup logic.");
+            Assert.Skip(
+                "The PostgreSQL client tools (pg_dump and psql) are not on PATH; SQLite covers the backup logic."
+            );
             return;
         }
 
@@ -518,7 +583,8 @@ public sealed class BackupServiceTests
                 Provider = PersistenceProvider.Postgres,
                 OutputFolder = Path.Combine(workspace.Root, "backups"),
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
         Assert.False(created.Value.Verification.DatabaseChecked);
         Assert.Equal("postgres", created.Value.Verification.Manifest.Provider);
@@ -536,7 +602,8 @@ public sealed class BackupServiceTests
         var service = new BackupService();
         var created = await service.CreateAsync(
             new BackupRequest { Database = Connection(live), OutputFolder = Path.Combine(workspace.Root, "backups") },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
 
         // What a killed server leaves behind: a committed account that only the log holds.
@@ -549,9 +616,18 @@ public sealed class BackupServiceTests
             await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
             await using (var store = EfPersistenceStore.CreateSqlite(Connection(live)))
             {
-                Assert.True((await store.Accounts.CreateAsync(
-                    TestData.Account(usernameNormalized: "alice", usernameDisplay: "Alice", id: TestData.AccountId),
-                    TestContext.Current.CancellationToken)).IsSuccess);
+                Assert.True(
+                    (
+                        await store.Accounts.CreateAsync(
+                            TestData.Account(
+                                usernameNormalized: "alice",
+                                usernameDisplay: "Alice",
+                                id: TestData.AccountId
+                            ),
+                            TestContext.Current.CancellationToken
+                        )
+                    ).IsSuccess
+                );
             }
 
             Assert.True(new FileInfo(live + "-wal").Length > 0);
@@ -567,7 +643,8 @@ public sealed class BackupServiceTests
                 TargetDatabase = $"Data Source={database}",
                 Force = true,
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         Assert.True(applied.IsSuccess, applied.IsFailure ? applied.Error.Message : null);
 
         await using var safety = EfPersistenceStore.CreateSqlite(Connection(applied.Value.SafetyCopyPath!));
@@ -595,14 +672,20 @@ public sealed class BackupServiceTests
             Assert.NotNull(server);
             Assert.Equal(alone, BackupService.FingerprintGameFolder(game, databaseFile: database));
             created = await service.CreateAsync(
-                new BackupRequest { Database = connection, GameFolder = game, OutputFolder = Path.Combine(workspace.Root, "backups") },
-                TestContext.Current.CancellationToken);
+                new BackupRequest
+                {
+                    Database = connection,
+                    GameFolder = game,
+                    OutputFolder = Path.Combine(workspace.Root, "backups"),
+                },
+                TestContext.Current.CancellationToken
+            );
         }
 
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
-        Assert.DoesNotContain(
-            created.Value.Verification.Manifest.Files,
-            file => file.Path.StartsWith("game/single-player.db", StringComparison.Ordinal));
+        Assert.DoesNotContain(created.Value.Verification.Manifest.Files, file =>
+            file.Path.StartsWith("game/single-player.db", StringComparison.Ordinal)
+        );
         Assert.Equal(alone, created.Value.Verification.Manifest.GameFingerprint);
 
         var restored = await service.RestoreInPlaceAsync(
@@ -613,7 +696,8 @@ public sealed class BackupServiceTests
                 TargetGameFolder = game,
                 Force = true,
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         Assert.True(restored.IsSuccess, restored.IsFailure ? restored.Error.Message : null);
     }
 
@@ -629,7 +713,10 @@ public sealed class BackupServiceTests
         await MigrateAsync(connection);
         Directory.CreateDirectory(Path.Combine(game, "old"));
         await File.WriteAllTextAsync(
-            Path.Combine(game, "old", "backup-1" + BackupFormat.Extension), "older", TestContext.Current.CancellationToken);
+            Path.Combine(game, "old", "backup-1" + BackupFormat.Extension),
+            "older",
+            TestContext.Current.CancellationToken
+        );
 
         using var server = ServerDatabaseLock.TryAcquire(connection, PersistenceProvider.Sqlite);
         Assert.NotNull(server);
@@ -653,8 +740,14 @@ public sealed class BackupServiceTests
         await SeedAsync(elsewhere, aria);
         var service = new BackupService();
         var created = await service.CreateAsync(
-            new BackupRequest { Database = elsewhere, GameFolder = game, OutputFolder = Path.Combine(workspace.Root, "backups") },
-            TestContext.Current.CancellationToken);
+            new BackupRequest
+            {
+                Database = elsewhere,
+                GameFolder = game,
+                OutputFolder = Path.Combine(workspace.Root, "backups"),
+            },
+            TestContext.Current.CancellationToken
+        );
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
 
         File.Delete(database);
@@ -666,15 +759,17 @@ public sealed class BackupServiceTests
                 TargetGameFolder = game,
                 Force = true,
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         Assert.True(restored.IsSuccess, restored.IsFailure ? restored.Error.Message : null);
 
         await using var store = EfPersistenceStore.CreateSqlite(Connection(database));
         Assert.True((await store.Characters.GetAsync(aria.Id, TestContext.Current.CancellationToken)).IsSuccess);
     }
 
-    private static readonly ContentId<ItemDefinition> SecondItem =
-        new(Guid.Parse("88888888-0000-0000-0000-000000000002"));
+    private static readonly ContentId<ItemDefinition> SecondItem = new(
+        Guid.Parse("88888888-0000-0000-0000-000000000002")
+    );
 
     private static string Connection(string path) => $"Data Source={path};Pooling=False";
 
@@ -703,8 +798,10 @@ public sealed class BackupServiceTests
                     TestData.Account(
                         usernameNormalized: name,
                         usernameDisplay: char.ToUpperInvariant(name[0]) + name[1..],
-                        id: accountId),
-                    TestContext.Current.CancellationToken);
+                        id: accountId
+                    ),
+                    TestContext.Current.CancellationToken
+                );
                 Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
             }
         }
@@ -723,11 +820,9 @@ public sealed class BackupServiceTests
         await File.WriteAllTextAsync(
             Path.Combine(folder, "maps", "village.json"),
             "map",
-            TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(
-            Path.Combine(folder, "rules.json"),
-            "{}",
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
+        await File.WriteAllTextAsync(Path.Combine(folder, "rules.json"), "{}", TestContext.Current.CancellationToken);
     }
 
     private sealed class Workspace : IDisposable

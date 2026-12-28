@@ -1,8 +1,8 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Shared.Tests.Components;
 
@@ -16,8 +16,8 @@ public sealed class SlotSnapshotTests
     [Fact]
     public void Inventory_slots_agree_with_get_slot()
     {
-        var inventory = InventoryState.Empty
-            .WithSlot(0, new ItemStack(Sword, 1))
+        var inventory = InventoryState
+            .Empty.WithSlot(0, new ItemStack(Sword, 1))
             .WithSlot(15, new ItemStack(Potion, 7))
             .WithSlot(InventoryState.Capacity - 1, new ItemStack(Sword, 3));
         var slots = inventory.Slots;
@@ -34,8 +34,8 @@ public sealed class SlotSnapshotTests
     [Fact]
     public void Equipment_slots_agree_with_get()
     {
-        var equipment = EquipmentState.Empty
-            .With(EquipmentSlot.Weapon, new ItemStack(Sword, 1))
+        var equipment = EquipmentState
+            .Empty.With(EquipmentSlot.Weapon, new ItemStack(Sword, 1))
             .With(EquipmentSlot.Accessory, new ItemStack(Potion, 2));
         var slots = equipment.Slots;
 
@@ -51,8 +51,8 @@ public sealed class SlotSnapshotTests
     [Fact]
     public void Hotbar_slots_agree_with_get()
     {
-        var hotbar = HotbarState.Empty
-            .With(0, new HotbarSlot(Sword, SlotType.Inventory))
+        var hotbar = HotbarState
+            .Empty.With(0, new HotbarSlot(Sword, SlotType.Inventory))
             .With(9, new HotbarSlot(Potion, SlotType.Hotbar));
         var slots = hotbar.Slots;
 
@@ -131,12 +131,13 @@ public sealed class SlotSnapshotTests
     [Fact]
     public void Copy_slots_rejects_a_short_destination()
     {
-        Assert.Throws<ArgumentException>(
-            () => InventoryState.Empty.CopySlotsTo(new ItemStack[InventoryState.Capacity - 1]));
-        Assert.Throws<ArgumentException>(
-            () => EquipmentState.Empty.CopySlotsTo(new ItemStack[EquipmentState.Capacity - 1]));
-        Assert.Throws<ArgumentException>(
-            () => HotbarState.Empty.CopySlotsTo(new HotbarSlot[HotbarState.Capacity - 1]));
+        Assert.Throws<ArgumentException>(() =>
+            InventoryState.Empty.CopySlotsTo(new ItemStack[InventoryState.Capacity - 1])
+        );
+        Assert.Throws<ArgumentException>(() =>
+            EquipmentState.Empty.CopySlotsTo(new ItemStack[EquipmentState.Capacity - 1])
+        );
+        Assert.Throws<ArgumentException>(() => HotbarState.Empty.CopySlotsTo(new HotbarSlot[HotbarState.Capacity - 1]));
     }
 
     /// <summary>Copying a default value still fills every destination slot with an empty value.</summary>
@@ -158,15 +159,15 @@ public sealed class SlotSnapshotTests
     [Fact]
     public void Used_slot_count_matches_the_occupied_slots()
     {
-        var inventory = InventoryState.Empty
-            .WithSlot(0, new ItemStack(Sword, 1))
+        var inventory = InventoryState
+            .Empty.WithSlot(0, new ItemStack(Sword, 1))
             .WithSlot(10, new ItemStack(Potion, 2))
             .WithSlot(29, new ItemStack(Sword, 3));
-        var equipment = EquipmentState.Empty
-            .With(EquipmentSlot.Weapon, new ItemStack(Sword, 1))
+        var equipment = EquipmentState
+            .Empty.With(EquipmentSlot.Weapon, new ItemStack(Sword, 1))
             .With(EquipmentSlot.Boots, new ItemStack(Potion, 2));
-        var hotbar = HotbarState.Empty
-            .With(1, new HotbarSlot(Sword, SlotType.Inventory))
+        var hotbar = HotbarState
+            .Empty.With(1, new HotbarSlot(Sword, SlotType.Inventory))
             .With(9, new HotbarSlot(Potion, SlotType.Equipment));
 
         Assert.Equal(3, inventory.UsedSlotCount);

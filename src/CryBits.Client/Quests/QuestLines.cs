@@ -25,4 +25,5 @@ public sealed record QuestLine(
     bool Done,
     bool Ready,
     IReadOnlyList<QuestObjectiveLine> Objectives,
-    string Rewards);
+    string Rewards
+);

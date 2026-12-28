@@ -1,10 +1,10 @@
+using System.Runtime.InteropServices;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Sessions;
-using System.Runtime.InteropServices;
 
 namespace CryBits.Server.Replication;
 
@@ -43,24 +43,16 @@ namespace CryBits.Server.Replication;
 /// </remarks>
 public sealed class ObserverInterest
 {
-    private List<EntityHandle> _current = [];
-    private List<EntityHandle> _next = [];
     private readonly List<EntityHandle> _entered = [];
     private readonly List<EntityHandle> _left = [];
     private readonly List<EntityHandle> _unaliased = [];
     private readonly List<EntityHandle> _pendingSpawns = [];
     private readonly List<EntityKey> _partyKeys = [];
-    private readonly List<EntityHandle> _partyHandles = [];
     private readonly List<WireEntityId> _partyAliases = [];
     private ChunkCoord[] _baseChunks;
     private ChunkCoord[] _partyChunks;
-    private int _baseChunkCount;
-    private int _partyChunkCount;
     private InterestRecomputeReason _pending = InterestRecomputeReason.Initial;
     private ZoneInterest? _zone;
-    private ContentRevision _contentRevision;
-    private uint _ackedSnapshot;
-    private uint _ackedInput;
 
     /// <summary>Creates the interest state of one observer.</summary>
     /// <param name="session">The session the observer belongs to.</param>
@@ -75,7 +67,8 @@ public sealed class ObserverInterest
         EntityHandle localPlayer,
         Position position,
         InterestPolicy policy,
-        int aliasCapacity)
+        int aliasCapacity
+    )
     {
         ArgumentNullException.ThrowIfNull(zone);
 
@@ -86,7 +79,7 @@ public sealed class ObserverInterest
         CenterChunk = ChunkCoord.FromTile(position.Tile);
         Zone = zone.Zone;
         _zone = zone;
-        _contentRevision = zone.ContentRevision;
+        ContentRevision = zone.ContentRevision;
         Aliases = new ObserverAliasTable(aliasCapacity);
         _baseChunks = new ChunkCoord[policy.VisibleChunkCount];
         _partyChunks = new ChunkCoord[policy.PartyRingCount];
@@ -108,7 +101,7 @@ public sealed class ObserverInterest
     public InterestPolicy Policy { get; private set; }
 
     /// <summary>The content revision the current chunk set was computed against.</summary>
-    public ContentRevision ContentRevision => _contentRevision;
+    public ContentRevision ContentRevision { get; private set; }
 
     /// <summary>The session-scoped alias bindings of this observer.</summary>
     public ObserverAliasTable Aliases { get; }
@@ -117,10 +110,10 @@ public sealed class ObserverInterest
     public EntityHandle LocalPlayerHandle { get; private set; }
 
     /// <summary>The base chunk square around the observer, ascending on Y then X.</summary>
-    public ReadOnlySpan<ChunkCoord> BaseChunks => _baseChunks.AsSpan(0, _baseChunkCount);
+    public ReadOnlySpan<ChunkCoord> BaseChunks => _baseChunks.AsSpan(0, BaseChunkCount);
 
     /// <summary>The number of chunks in the base square.</summary>
-    public int BaseChunkCount => _baseChunkCount;
+    public int BaseChunkCount { get; private set; }
 
     /// <summary>The party extension ring, ascending on Y then X; empty when party visibility is off.</summary>
     /// <remarks>
@@ -128,13 +121,13 @@ public sealed class ObserverInterest
     /// scanned: each party member is resolved by key and its own chunk is tested against the ring, so
     /// the entity set is always the base square union the members actually inside the ring.
     /// </remarks>
-    public ReadOnlySpan<ChunkCoord> PartyChunks => _partyChunks.AsSpan(0, _partyChunkCount);
+    public ReadOnlySpan<ChunkCoord> PartyChunks => _partyChunks.AsSpan(0, PartyChunkCount);
 
     /// <summary>The number of chunks in the party extension ring.</summary>
-    public int PartyChunkCount => _partyChunkCount;
+    public int PartyChunkCount { get; private set; }
 
     /// <summary>The number of entities in the current interest set.</summary>
-    public int VisibleEntityCount => _current.Count;
+    public int VisibleEntityCount => CurrentEntities.Count;
 
     /// <summary>
     /// Entities that entered the interest set in the last query, ascending by entity index.
@@ -172,14 +165,14 @@ public sealed class ObserverInterest
 
     /// <summary>The last snapshot sequence the session acknowledged, or zero when none.</summary>
     /// <remarks>This is a mirror. The session actor's observer state is the authority.</remarks>
-    public uint LastAckedSnapshot => _ackedSnapshot;
+    public uint LastAckedSnapshot { get; private set; }
 
     /// <summary>The last input sequence the session acknowledged, or zero when none.</summary>
     /// <remarks>This is a mirror. The session actor's observer state is the authority.</remarks>
-    public uint LastAckedInput => _ackedInput;
+    public uint LastAckedInput { get; private set; }
 
     /// <summary>Returns whether the session acknowledged a snapshot.</summary>
-    public bool HasAckedSnapshot => _ackedSnapshot != 0;
+    public bool HasAckedSnapshot => LastAckedSnapshot != 0;
 
     /// <summary>Whether the next snapshot must be a keyframe.</summary>
     /// <remarks>
@@ -193,8 +186,7 @@ public sealed class ObserverInterest
     public SnapshotBandwidthPolicy Budget => Policy.Budget;
 
     /// <summary>The budget actually available: the slow-client budget when the client lags.</summary>
-    public int EffectiveBudgetBytes =>
-        IsSlowClient ? Budget.SlowClientBytes : Budget.MaxSnapshotBytes;
+    public int EffectiveBudgetBytes => IsSlowClient ? Budget.SlowClientBytes : Budget.MaxSnapshotBytes;
 
     /// <summary>Whether the observer is on the reduced snapshot budget.</summary>
     public bool IsSlowClient { get; private set; }
@@ -253,12 +245,12 @@ public sealed class ObserverInterest
     /// The visible set is the base chunk square union the party members inside the extension ring.
     /// This is the authoritative membership test; chunk coordinates alone are not.
     /// </remarks>
-    public bool IsVisible(EntityHandle handle) => _current.BinarySearch(handle) >= 0;
+    public bool IsVisible(EntityHandle handle) => CurrentEntities.BinarySearch(handle) >= 0;
 
     /// <summary>Returns whether a handle belongs to the observer's party.</summary>
     /// <param name="handle">The entity handle.</param>
     /// <returns><see langword="true"/> when the handle was resolved from a party key in this zone.</returns>
-    public bool IsPartyMember(EntityHandle handle) => _partyHandles.BinarySearch(handle) >= 0;
+    public bool IsPartyMember(EntityHandle handle) => PartyHandles.BinarySearch(handle) >= 0;
 
     /// <summary>The durable keys of the observer's party members, sorted ascending.</summary>
     /// <remarks>Meant for world-scoped checks such as trap visibility, where the owner's handle may not be in this zone or interest set.</remarks>
@@ -317,12 +309,10 @@ public sealed class ObserverInterest
 
         // Size the buffers before mutating anything, so a failed allocation leaves the observer on its
         // previous, consistent policy.
-        var baseChunks = _baseChunks.Length < policy.VisibleChunkCount
-            ? new ChunkCoord[policy.VisibleChunkCount]
-            : _baseChunks;
-        var partyChunks = _partyChunks.Length < policy.PartyRingCount
-            ? new ChunkCoord[policy.PartyRingCount]
-            : _partyChunks;
+        var baseChunks =
+            _baseChunks.Length < policy.VisibleChunkCount ? new ChunkCoord[policy.VisibleChunkCount] : _baseChunks;
+        var partyChunks =
+            _partyChunks.Length < policy.PartyRingCount ? new ChunkCoord[policy.PartyRingCount] : _partyChunks;
 
         _baseChunks = baseChunks;
         _partyChunks = partyChunks;
@@ -382,14 +372,14 @@ public sealed class ObserverInterest
     /// <param name="input">The acknowledged input sequence.</param>
     internal void SyncBaseline(uint snapshot, uint input)
     {
-        if (snapshot > _ackedSnapshot)
+        if (snapshot > LastAckedSnapshot)
         {
-            _ackedSnapshot = snapshot;
+            LastAckedSnapshot = snapshot;
         }
 
-        if (input > _ackedInput)
+        if (input > LastAckedInput)
         {
-            _ackedInput = input;
+            LastAckedInput = input;
         }
     }
 
@@ -412,24 +402,25 @@ public sealed class ObserverInterest
         Zone = zone.Zone;
         Position = position;
         CenterChunk = ChunkCoord.FromTile(position.Tile);
-        _contentRevision = zone.ContentRevision;
+        ContentRevision = zone.ContentRevision;
 
         Aliases.Clear();
-        _current.Clear();
-        _next.Clear();
+        CurrentEntities.Clear();
+        NextEntities.Clear();
         _entered.Clear();
         _left.Clear();
         _unaliased.Clear();
         _pendingSpawns.Clear();
-        _partyHandles.Clear();
+        PartyHandles.Clear();
         _partyAliases.Clear();
-        _baseChunkCount = 0;
-        _partyChunkCount = 0;
-        _ackedSnapshot = 0;
-        _ackedInput = 0;
+        BaseChunkCount = 0;
+        PartyChunkCount = 0;
+        LastAckedSnapshot = 0;
+        LastAckedInput = 0;
         IsSlowClient = false;
         RequiresKeyframe = true;
-        _pending = InterestRecomputeReason.ZoneChange
+        _pending =
+            InterestRecomputeReason.ZoneChange
             | (_partyKeys.Count > 0 ? InterestRecomputeReason.Party : InterestRecomputeReason.None);
     }
 
@@ -439,19 +430,19 @@ public sealed class ObserverInterest
         _zone = null;
         Zone = ZoneId.Empty;
         Aliases.Clear();
-        _current.Clear();
-        _next.Clear();
+        CurrentEntities.Clear();
+        NextEntities.Clear();
         _entered.Clear();
         _left.Clear();
         _unaliased.Clear();
         _pendingSpawns.Clear();
         _partyKeys.Clear();
-        _partyHandles.Clear();
+        PartyHandles.Clear();
         _partyAliases.Clear();
-        _baseChunkCount = 0;
-        _partyChunkCount = 0;
-        _ackedSnapshot = 0;
-        _ackedInput = 0;
+        BaseChunkCount = 0;
+        PartyChunkCount = 0;
+        LastAckedSnapshot = 0;
+        LastAckedInput = 0;
         IsSlowClient = false;
         RequiresKeyframe = true;
         _pending = InterestRecomputeReason.None;
@@ -466,7 +457,7 @@ public sealed class ObserverInterest
 
         _zone = zone;
         var revision = zone.ContentRevision;
-        var revisionChanged = revision != _contentRevision;
+        var revisionChanged = revision != ContentRevision;
 
         if (!revisionChanged && _pending == InterestRecomputeReason.None)
         {
@@ -476,18 +467,15 @@ public sealed class ObserverInterest
 
         if (revisionChanged)
         {
-            _contentRevision = revision;
+            ContentRevision = revision;
             _pending |= InterestRecomputeReason.ContentRevision;
         }
 
-        _baseChunkCount = zone.ComputeVisibleChunks(Position, Policy.RadiusChunks, _baseChunks);
-        _partyChunkCount = Policy.PartyExtensionChunks == 0
-            ? 0
-            : zone.ComputePartyChunks(
-                Position,
-                Policy.RadiusChunks,
-                Policy.PartyExtensionChunks,
-                _partyChunks);
+        BaseChunkCount = zone.ComputeVisibleChunks(Position, Policy.RadiusChunks, _baseChunks);
+        PartyChunkCount =
+            Policy.PartyExtensionChunks == 0
+                ? 0
+                : zone.ComputePartyChunks(Position, Policy.RadiusChunks, Policy.PartyExtensionChunks, _partyChunks);
         CenterChunk = ChunkCoord.FromTile(Position.Tile);
         LastRecompute = _pending;
         _pending = InterestRecomputeReason.None;
@@ -506,7 +494,7 @@ public sealed class ObserverInterest
     {
         ArgumentNullException.ThrowIfNull(zone);
 
-        _partyHandles.Clear();
+        PartyHandles.Clear();
         if (_partyKeys.Count == 0)
         {
             return;
@@ -515,9 +503,11 @@ public sealed class ObserverInterest
         var extendedRadius = Policy.ExtendedRadiusChunks;
         for (var i = 0; i < _partyKeys.Count; i++)
         {
-            if (!zone.TryResolveHandle(_partyKeys[i], out var handle)
+            if (
+                !zone.TryResolveHandle(_partyKeys[i], out var handle)
                 || !zone.TryGetPosition(handle, out var position)
-                || position.Map != Position.Map)
+                || position.Map != Position.Map
+            )
             {
                 continue;
             }
@@ -527,20 +517,20 @@ public sealed class ObserverInterest
                 continue;
             }
 
-            _partyHandles.Add(handle);
+            PartyHandles.Add(handle);
         }
 
-        _partyHandles.Sort();
+        PartyHandles.Sort();
     }
 
     /// <summary>The buffer the manager fills with the next interest set, ascending.</summary>
-    internal List<EntityHandle> NextEntities => _next;
+    internal List<EntityHandle> NextEntities { get; private set; } = [];
 
     /// <summary>The current interest set, ascending.</summary>
-    internal List<EntityHandle> CurrentEntities => _current;
+    internal List<EntityHandle> CurrentEntities { get; private set; } = [];
 
     /// <summary>The resolved party handles of the current query, ascending.</summary>
-    internal List<EntityHandle> PartyHandles => _partyHandles;
+    internal List<EntityHandle> PartyHandles { get; } = [];
 
     /// <summary>
     /// Diffs the freshly queried set against the previous one, releases departed aliases, assigns
@@ -559,16 +549,16 @@ public sealed class ObserverInterest
     /// </remarks>
     internal void CommitView()
     {
-        _next.Sort();
-        CompactDuplicates(_next);
+        NextEntities.Sort();
+        CompactDuplicates(NextEntities);
 
         _entered.Clear();
         _left.Clear();
 
-        for (var i = 0; i < _current.Count; i++)
+        for (var i = 0; i < CurrentEntities.Count; i++)
         {
-            var handle = _current[i];
-            if (!ContainsSorted(_next, handle))
+            var handle = CurrentEntities[i];
+            if (!ContainsSorted(NextEntities, handle))
             {
                 _left.Add(handle);
             }
@@ -581,9 +571,9 @@ public sealed class ObserverInterest
             RemoveSorted(_pendingSpawns, handle);
         }
 
-        for (var i = 0; i < _next.Count; i++)
+        for (var i = 0; i < NextEntities.Count; i++)
         {
-            var handle = _next[i];
+            var handle = NextEntities[i];
             if (Aliases.TryGetAlias(handle, out _))
             {
                 continue;
@@ -597,11 +587,11 @@ public sealed class ObserverInterest
             _ = Aliases.TryAssign(handle, key, out _);
         }
 
-        for (var i = 0; i < _next.Count; i++)
+        for (var i = 0; i < NextEntities.Count; i++)
         {
-            var handle = _next[i];
+            var handle = NextEntities[i];
             var aliased = Aliases.TryGetAlias(handle, out _);
-            var wasVisible = ContainsSorted(_current, handle);
+            var wasVisible = ContainsSorted(CurrentEntities, handle);
             if (aliased && !wasVisible)
             {
                 _entered.Add(handle);
@@ -610,16 +600,16 @@ public sealed class ObserverInterest
         }
 
         _unaliased.Clear();
-        for (var i = 0; i < _next.Count; i++)
+        for (var i = 0; i < NextEntities.Count; i++)
         {
-            if (!Aliases.TryGetAlias(_next[i], out _))
+            if (!Aliases.TryGetAlias(NextEntities[i], out _))
             {
-                _unaliased.Add(_next[i]);
+                _unaliased.Add(NextEntities[i]);
             }
         }
 
-        (_current, _next) = (_next, _current);
-        _next.Clear();
+        (CurrentEntities, NextEntities) = (NextEntities, CurrentEntities);
+        NextEntities.Clear();
         RefreshPartyAliases();
     }
 
@@ -627,9 +617,9 @@ public sealed class ObserverInterest
     private void RefreshPartyAliases()
     {
         _partyAliases.Clear();
-        for (var i = 0; i < _partyHandles.Count; i++)
+        for (var i = 0; i < PartyHandles.Count; i++)
         {
-            if (Aliases.TryGetAlias(_partyHandles[i], out var alias))
+            if (Aliases.TryGetAlias(PartyHandles[i], out var alias))
             {
                 _partyAliases.Add(alias);
             }

@@ -1,7 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 
 namespace CryBits.Content.Pipeline.Tools;
@@ -72,14 +71,17 @@ public sealed partial class ContentProject
 
         if (ContentType.Find(kind, ModuleTypes) is { } type)
         {
-            if (type.RecordType == typeof(StatDefinition)
-                && (!Guid.TryParse(target, out var statId) || statId == Guid.Empty))
+            if (
+                type.RecordType == typeof(StatDefinition)
+                && (!Guid.TryParse(target, out var statId) || statId == Guid.Empty)
+            )
             {
                 if (string.IsNullOrWhiteSpace(target) || target.Length > StatDefinition.MaxCount * 32)
                 {
                     throw new ContentToolException(
                         "content.stat.invalid-key",
-                        "A stat target must be a UUID or a stat key such as 'luck'.");
+                        "A stat target must be a UUID or a stat key such as 'luck'."
+                    );
                 }
 
                 var key = target.Trim();
@@ -92,10 +94,13 @@ public sealed partial class ContentProject
                 {
                     if (FormulaNames(definition.Formula, key))
                     {
-                        references.Add(new ReferenceUsage(
-                            FormattableString.Invariant($"stat/{definition.Id.Value:D}.formula"),
-                            "stat",
-                            definition.Id.Value.ToString("D")));
+                        references.Add(
+                            new ReferenceUsage(
+                                FormattableString.Invariant($"stat/{definition.Id.Value:D}.formula"),
+                                "stat",
+                                definition.Id.Value.ToString("D")
+                            )
+                        );
                     }
                 }
             }
@@ -105,8 +110,7 @@ public sealed partial class ContentProject
                 var targetType = type.RecordType;
                 foreach (var root in Roots(snapshot))
                 {
-                    Walk(root, value =>
-                        MatchesContentId(value, targetType, id), references);
+                    Walk(root, value => MatchesContentId(value, targetType, id), references);
                 }
             }
         }
@@ -132,14 +136,14 @@ public sealed partial class ContentProject
             {
                 throw new ContentToolException(
                     "content.localization.invalid-key",
-                    "A localization key must be non-empty.");
+                    "A localization key must be non-empty."
+                );
             }
 
             var key = new LocalizationKey(target);
             foreach (var root in Roots(snapshot))
             {
-                Walk(root, value =>
-                    value is LocalizationKey candidate && candidate == key, references);
+                Walk(root, value => value is LocalizationKey candidate && candidate == key, references);
             }
         }
         else
@@ -147,7 +151,9 @@ public sealed partial class ContentProject
             throw new ContentToolException(
                 "content.kind.unknown",
                 FormattableString.Invariant(
-                    $"'{kind}' is not a reference kind. Use a definition kind, map, asset, or localization."));
+                    $"'{kind}' is not a reference kind. Use a definition kind, map, asset, or localization."
+                )
+            );
         }
 
         return references
@@ -163,8 +169,8 @@ public sealed partial class ContentProject
         {
             throw new ContentToolException(
                 "content.id.invalid",
-                FormattableString.Invariant(
-                    $"'{target}' is not a non-empty UUID for kind '{kind}'."));
+                FormattableString.Invariant($"'{target}' is not a non-empty UUID for kind '{kind}'.")
+            );
         }
 
         return id;

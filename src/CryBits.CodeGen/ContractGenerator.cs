@@ -1,4 +1,3 @@
-using System.Linq;
 using System.Text;
 using CryBits.CodeGen.Contracts;
 using Microsoft.CodeAnalysis;
@@ -32,11 +31,12 @@ public sealed class ContractGenerator : IIncrementalGenerator
 
     private static void Register(IncrementalGeneratorInitializationContext context, string attribute, string step)
     {
-        var models = context.SyntaxProvider
-            .ForAttributeWithMetadataName(
+        var models = context
+            .SyntaxProvider.ForAttributeWithMetadataName(
                 attribute,
                 static (_, _) => true,
-                (target, _) => Model((INamedTypeSymbol)target.TargetSymbol, attribute))
+                (target, _) => Model((INamedTypeSymbol)target.TargetSymbol, attribute)
+            )
             .Where(static model => model is not null)
             .WithTrackingName(step);
 
@@ -57,8 +57,9 @@ public sealed class ContractGenerator : IIncrementalGenerator
     private static ContractModel? Model(INamedTypeSymbol type, string attribute)
     {
         // A type with two of the attributes is generated once, by the first of this order.
-        var first = new[] { Command, Event, Message, Component }
-            .First(name => type.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == name));
+        var first = new[] { Command, Event, Message, Component }.First(name =>
+            type.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == name)
+        );
         return first == attribute ? ContractWriter.Build(type, partialRequired: attribute != Component) : null;
     }
 }

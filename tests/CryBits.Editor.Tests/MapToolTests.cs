@@ -1,20 +1,13 @@
-using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Assets;
-using CryBits.Content.Catalogs;
+using System.Collections.Immutable;
 using CryBits.Content.Maps;
-using CryBits.Content.Validation;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
-using CryBits.Content.Pipeline.Workspace.Validation;
-using CryBits.Core.Diagnostics;
-using CryBits.Core.Hashing;
+using CryBits.Content.Validation;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Maps;
-using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
-using System.Collections.Immutable;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -60,7 +53,7 @@ public sealed class MapToolTests
         module.Spot.ApplyRespawnCommand.Execute(null);
 
         var area = module.Inspector.Selection!.Npc!;
-        Assert.Equal((3, 4, (int?)6, 45), (area.Radius, area.Count, area.NightCount, area.RespawnSeconds));
+        Assert.Equal((3, 4, 6, 45), (area.Radius, area.Count, area.NightCount, area.RespawnSeconds));
         module.Spot.RemoveSelectedNpcCommand.Execute(null);
         Assert.False(module.Spot.HasNpcSelection);
     }
@@ -73,11 +66,11 @@ public sealed class MapToolTests
         var tile = new TilePosition(1, 1);
 
         Assert.True(module.Tiles.Paint(tile, continueStroke: false));
-        MapChunk painted = Chunk(session);
+        var painted = Chunk(session);
         Assert.Equal((ushort)1, painted.Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
 
         session.Undo();
-        MapChunk undone = Chunk(session);
+        var undone = Chunk(session);
         Assert.Equal((ushort)0, undone.Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
         Assert.Equal((ushort)7, undone.Ground[TileGeometry.LocalIndex(tile)].SourceX);
 
@@ -99,7 +92,7 @@ public sealed class MapToolTests
         Assert.Equal((ushort)2, Chunk(session).Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
 
         Assert.True(module.Tiles.Erase(tile, continueStroke: false));
-        MapTile erased = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
+        var erased = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
         Assert.Equal(MapEditFactory.EmptyTile, erased);
         Assert.Equal(0, erased.AssetIndex);
         Assert.True(Map(session).Definition.AssetPalette[erased.AssetIndex].IsEmpty);
@@ -129,12 +122,12 @@ public sealed class MapToolTests
         var tile = new TilePosition(4, 4);
 
         Assert.True(module.Tiles.SetCollision(tile, blocked: true));
-        MapChunk blocked = Chunk(session);
+        var blocked = Chunk(session);
         Assert.True(blocked.Collision.IsBlocked(4, 4));
 
         Assert.True(module.Tiles.SetAttribute(tile, new TileAttribute { Blocked = true, Light = 7 }));
-        MapChunk attributed = Chunk(session);
-        Assert.True(attributed.TryGetAttribute(TileGeometry.LocalIndex(tile), out TileAttribute? attribute));
+        var attributed = Chunk(session);
+        Assert.True(attributed.TryGetAttribute(TileGeometry.LocalIndex(tile), out var attribute));
         Assert.Equal(7, attribute!.Light);
     }
 
@@ -148,13 +141,13 @@ public sealed class MapToolTests
         Assert.True(module.Tiles.Paint(new TilePosition(1, 0), continueStroke: true));
         Assert.True(module.Tiles.Paint(new TilePosition(2, 0), continueStroke: true));
 
-        MapChunk chunk = Chunk(session);
+        var chunk = Chunk(session);
         Assert.Equal((ushort)1, chunk.Ground[0].AssetIndex);
         Assert.Equal((ushort)1, chunk.Ground[1].AssetIndex);
         Assert.Equal((ushort)1, chunk.Ground[2].AssetIndex);
 
         session.Undo();
-        MapChunk undone = Chunk(session);
+        var undone = Chunk(session);
         Assert.Equal((ushort)0, undone.Ground[0].AssetIndex);
         Assert.Equal((ushort)7, undone.Ground[0].SourceX);
 
@@ -174,12 +167,12 @@ public sealed class MapToolTests
         module.Tiles.Paint(new TilePosition(2, 0), continueStroke: true);
 
         var edits = session.Edits;
-        SaveResult result = await session.SaveAsync(TestContext.Current.CancellationToken);
+        var result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(SaveOutcome.Saved, result.Outcome);
-        SetTileEdit[] tiles = edits.OfType<SetTileEdit>().ToArray();
+        var tiles = edits.OfType<SetTileEdit>().ToArray();
         Assert.Equal(3, tiles.Length);
-        Assert.Equal([0, 1, 2], tiles.Select(static edit => edit.LocalIndex).Order().ToArray());
+        Assert.Equal([0, 1, 2], [.. tiles.Select(static edit => edit.LocalIndex).Order()]);
     }
 
     [Fact]
@@ -191,13 +184,13 @@ public sealed class MapToolTests
 
         Assert.True(module.Placements.PlaceSpawn(tile, SpawnKind.Player, Direction.Left));
 
-        MapDefinition definition = Map(session).Definition;
-        SpawnPoint spawn = Assert.Single(definition.Spawns);
+        var definition = Map(session).Definition;
+        var spawn = Assert.Single(definition.Spawns);
         Assert.Equal(tile, spawn.Position);
         Assert.Equal(Direction.Left, spawn.Facing);
 
-        MapChunk chunk = Chunk(session);
-        Assert.True(chunk.TryGetAttribute(TileGeometry.LocalIndex(tile), out TileAttribute? attribute));
+        var chunk = Chunk(session);
+        Assert.True(chunk.TryGetAttribute(TileGeometry.LocalIndex(tile), out var attribute));
         Assert.Equal(spawn, attribute!.Spawn);
 
         session.Undo();
@@ -221,7 +214,7 @@ public sealed class MapToolTests
         var to = new TilePosition(7, 6);
 
         Assert.True(module.Placements.PlaceNpc(from, MapTestData.Npc()));
-        NpcPlacement placement = Assert.Single(Map(session).Definition.Npcs);
+        var placement = Assert.Single(Map(session).Definition.Npcs);
         Assert.Equal(from, placement.Position);
         Assert.Equal(SpawnKind.Npc, Chunk(session).GetAttribute(TileGeometry.LocalIndex(from)).Spawn!.Value.Kind);
 
@@ -232,7 +225,7 @@ public sealed class MapToolTests
         module.Spot.ApplyRespawnCommand.Execute(null);
 
         Assert.True(module.Placements.MoveNpc(from, to));
-        NpcPlacement moved = Assert.Single(Map(session).Definition.Npcs);
+        var moved = Assert.Single(Map(session).Definition.Npcs);
         Assert.Equal(to, moved.Position);
         Assert.Equal((3, 4), (moved.Radius, moved.Count));
         Assert.Equal(new TilePosition(5, 6), moved.NightPosition);
@@ -253,7 +246,7 @@ public sealed class MapToolTests
         var target = new WarpTarget(EditorTestData.MapId, new TilePosition(9, 9), Direction.Down);
 
         Assert.True(module.Placements.AddWarp(from, target));
-        WarpEdge warp = Assert.Single(Map(session).Definition.Warps);
+        var warp = Assert.Single(Map(session).Definition.Warps);
         Assert.Equal(target, warp.Target);
         Assert.Equal(target, Chunk(session).GetAttribute(TileGeometry.LocalIndex(from)).Warp!.Value);
 
@@ -270,8 +263,8 @@ public sealed class MapToolTests
         var tile = new TilePosition(6, 6);
 
         Assert.True(module.Placements.PlaceNpc(tile, MapTestData.Npc()));
-        TileAttribute before = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
-        int changes = session.Diff().Changes.Length;
+        var before = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        var changes = session.Diff().Changes.Length;
 
         Assert.False(module.Placements.PlaceSpawn(tile, SpawnKind.Player, Direction.Down));
 
@@ -296,7 +289,7 @@ public sealed class MapToolTests
 
         Assert.True(module.Attribute.Apply());
 
-        TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        var attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         Assert.True(attribute.Blocked);
         Assert.Equal(5, attribute.Light);
         Assert.Equal("trap", attribute.Trigger);
@@ -309,7 +302,7 @@ public sealed class MapToolTests
         module.ActiveTool = MapToolKind.Attribute;
 
         Assert.True(module.Canvas.ApplyToolAt(32 * 4 + 1, 32 * 4 + 1, beginStroke: true));
-        TileAttribute toolAttribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(new TilePosition(4, 4)));
+        var toolAttribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(new TilePosition(4, 4)));
         Assert.False(toolAttribute.Blocked);
         Assert.Equal(2, toolAttribute.Light);
         Assert.Null(toolAttribute.Trigger);
@@ -329,7 +322,7 @@ public sealed class MapToolTests
 
         Assert.True(module.Tiles.Paint(tile, continueStroke: false));
 
-        MapTile painted = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
+        var painted = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
         Assert.Equal((ushort)1, painted.AssetIndex);
         Assert.Equal((ushort)64, painted.SourceX);
         Assert.Equal((ushort)32, painted.SourceY);
@@ -353,7 +346,7 @@ public sealed class MapToolTests
 
         Assert.True(module.Canvas.ApplyToolAt(32 + 1, 32 + 1, beginStroke: true));
 
-        SpawnPoint spawn = Assert.Single(Map(session).Definition.Spawns);
+        var spawn = Assert.Single(Map(session).Definition.Spawns);
         Assert.Equal(new TilePosition(1, 1), spawn.Position);
         Assert.Equal(SpawnKind.Event, spawn.Kind);
         Assert.Equal(Direction.Left, spawn.Facing);
@@ -367,7 +360,7 @@ public sealed class MapToolTests
 
         Assert.True(module.Canvas.ApplyToolAt(32 * 2 + 1, 32 * 2 + 1, beginStroke: true));
 
-        WarpEdge warp = Assert.Single(Map(session).Definition.Warps);
+        var warp = Assert.Single(Map(session).Definition.Warps);
         Assert.Equal(new TilePosition(2, 2), warp.From);
         Assert.Equal(MapTestData.SecondMapId, warp.Target.Map);
         Assert.Equal(new TilePosition(3, 4), warp.Target.Position);
@@ -386,7 +379,7 @@ public sealed class MapToolTests
 
         Assert.True(module.Canvas.ApplyToolAt(32 * 5 + 1, 32 * 5 + 1, beginStroke: true));
 
-        WarpEdge warp = Assert.Single(Map(session).Definition.Warps);
+        var warp = Assert.Single(Map(session).Definition.Warps);
         Assert.Equal(MapTestData.SecondMapId, warp.Target.Map);
         Assert.Equal(new TilePosition(0, 0), warp.Target.Position);
         Assert.NotEqual(warp.From, warp.Target.Position);
@@ -401,12 +394,14 @@ public sealed class MapToolTests
             EditorTestData.MapId,
             new TilePosition(1, 1),
             MapTileLayer.Ground,
-            new MapTile(1, 0, 0, TileFlags.None));
+            new MapTile(1, 0, 0, TileFlags.None)
+        );
         var invalid = MapEditFactory.Paint(
             MapId.Empty,
             new TilePosition(2, 2),
             MapTileLayer.Ground,
-            new MapTile(1, 0, 0, TileFlags.None));
+            new MapTile(1, 0, 0, TileFlags.None)
+        );
 
         Assert.False(module.Draft.ApplySequence([valid, invalid]));
 
@@ -422,24 +417,40 @@ public sealed class MapToolTests
         var spawnTile = new TilePosition(9, 3);
         var warpTile = new TilePosition(9, 4);
 
-        Assert.True(module.Tiles.SetAttribute(
-            spawnTile,
-            new TileAttribute { Blocked = true, Light = 3, Trigger = "spawn-trigger" }));
+        Assert.True(
+            module.Tiles.SetAttribute(
+                spawnTile,
+                new TileAttribute
+                {
+                    Blocked = true,
+                    Light = 3,
+                    Trigger = "spawn-trigger",
+                }
+            )
+        );
         Assert.True(module.Placements.PlaceSpawn(spawnTile, SpawnKind.Player, Direction.Down));
 
-        TileAttribute spawnAttribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(spawnTile));
+        var spawnAttribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(spawnTile));
         Assert.NotNull(spawnAttribute.Spawn);
         Assert.True(spawnAttribute.Blocked);
         Assert.Equal(3, spawnAttribute.Light);
         Assert.Equal("spawn-trigger", spawnAttribute.Trigger);
 
         var target = new WarpTarget(EditorTestData.MapId, new TilePosition(1, 2), Direction.Up);
-        Assert.True(module.Tiles.SetAttribute(
-            warpTile,
-            new TileAttribute { Blocked = true, Light = 4, Trigger = "warp-trigger" }));
+        Assert.True(
+            module.Tiles.SetAttribute(
+                warpTile,
+                new TileAttribute
+                {
+                    Blocked = true,
+                    Light = 4,
+                    Trigger = "warp-trigger",
+                }
+            )
+        );
         Assert.True(module.Placements.AddWarp(warpTile, target));
 
-        TileAttribute warpAttribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(warpTile));
+        var warpAttribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(warpTile));
         Assert.Equal(target, warpAttribute.Warp!.Value);
         Assert.True(warpAttribute.Blocked);
         Assert.Equal(4, warpAttribute.Light);
@@ -482,85 +493,84 @@ public sealed class MapToolTests
     public async Task Shell_MergesMapEditorDiagnosticsIntoTheDiagnosticsPanel()
     {
         var gateway = new FakeContentStore { BaseSnapshot = MapTestData.ValidationBase() };
-        using var shell = new ShellViewModel(
-            new FakeEditorDialogs(),
-            EditorTestData.Options());
+        using var shell = new ShellViewModel(new FakeEditorDialogs(), EditorTestData.Options());
 
-        await shell.ShowAsync(new ProjectSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
+        await shell.ShowAsync(
+            new ProjectSession(gateway.BaseSnapshot, gateway),
+            "test",
+            TestContext.Current.CancellationToken
+        );
 
-        Assert.Contains(
-            shell.Diagnostics,
-            diagnostic => diagnostic.Code == MapValidationScanner.DuplicatePaletteAsset);
+        Assert.Contains(shell.Diagnostics, diagnostic => diagnostic.Code == MapValidationScanner.DuplicatePaletteAsset);
     }
 
     [Fact]
     public void PaletteValidation_ReportsEditorOnlyPaletteAndSourceIssues()
     {
         var palette = ImmutableArray.Create(AssetId.Empty, EditorTestData.TextureId, EditorTestData.TextureId);
-        var chunk = MapTestData.ChunkWithTiles(
-            new MapTestData.TileValue(0, 1),
-            new MapTestData.TileValue(1, 250));
-        MapDefinition definition = MapTestData.Definition(palette) with
+        var chunk = MapTestData.ChunkWithTiles(new MapTestData.TileValue(0, 1), new MapTestData.TileValue(1, 250));
+        var definition = MapTestData.Definition(palette) with
         {
             Chunks = new ChunkIndex([new ChunkEntry(MapTestData.FirstChunk, chunk.Hash)]),
         };
         var map = new MapContent(
             definition,
-            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(MapTestData.FirstChunk, chunk));
+            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(MapTestData.FirstChunk, chunk)
+        );
 
-        ImmutableArray<Diagnostic> diagnostics = MapValidationScanner.Scan(map, MapTestData.Assets());
+        var diagnostics = MapValidationScanner.Scan(map, MapTestData.Assets());
 
         Assert.Contains(diagnostics, diagnostic => diagnostic.Code == MapValidationScanner.DuplicatePaletteAsset);
         Assert.Contains(diagnostics, diagnostic => diagnostic.Code == MapValidationScanner.EmptyPaletteTile);
         Assert.Contains(diagnostics, diagnostic => diagnostic.Code == MapValidationScanner.TileSourceOutOfBounds);
         Assert.Equal(3, diagnostics.Length);
-        Assert.Contains(
-            diagnostics,
-            diagnostic => diagnostic.Code == MapValidationScanner.DuplicatePaletteAsset &&
-                string.Equals(
-                    diagnostic.Source,
-                    FormattableString.Invariant($"map/{EditorTestData.MapId.Value:D}"),
-                    StringComparison.Ordinal));
-        Assert.All(
-            diagnostics.Where(static diagnostic =>
-                diagnostic.Code != MapValidationScanner.DuplicatePaletteAsset),
-            diagnostic => Assert.Contains(
-                FormattableString.Invariant($"map/{EditorTestData.MapId.Value:D}/chunk/0,0"),
+        Assert.Contains(diagnostics, diagnostic =>
+            diagnostic.Code == MapValidationScanner.DuplicatePaletteAsset
+            && string.Equals(
                 diagnostic.Source,
-                StringComparison.Ordinal));
+                FormattableString.Invariant($"map/{EditorTestData.MapId.Value:D}"),
+                StringComparison.Ordinal
+            )
+        );
+        Assert.All(
+            diagnostics.Where(static diagnostic => diagnostic.Code != MapValidationScanner.DuplicatePaletteAsset),
+            diagnostic =>
+                Assert.Contains(
+                    FormattableString.Invariant($"map/{EditorTestData.MapId.Value:D}/chunk/0,0"),
+                    diagnostic.Source,
+                    StringComparison.Ordinal
+                )
+        );
     }
 
     [Fact]
     public void Scanner_TreatsADefaultEmptySlotAtAnyIndexAsIntentional()
     {
         ImmutableArray<AssetId> palette = [EditorTestData.TextureId, AssetId.Empty];
-        MapContent intentional = MapWithPalette(
-            palette,
-            MapTestData.ChunkWithTiles(new MapTestData.TileValue(1, 0)));
-        MapContent accidental = MapWithPalette(
-            palette,
-            MapTestData.ChunkWithTiles(new MapTestData.TileValue(1, 4)));
+        var intentional = MapWithPalette(palette, MapTestData.ChunkWithTiles(new MapTestData.TileValue(1, 0)));
+        var accidental = MapWithPalette(palette, MapTestData.ChunkWithTiles(new MapTestData.TileValue(1, 4)));
 
-        Assert.DoesNotContain(
-            MapValidationScanner.Scan(intentional, MapTestData.Assets()),
-            diagnostic => diagnostic.Code == MapValidationScanner.EmptyPaletteTile);
-        Assert.Contains(
-            MapValidationScanner.Scan(accidental, MapTestData.Assets()),
-            diagnostic => diagnostic.Code == MapValidationScanner.EmptyPaletteTile);
+        Assert.DoesNotContain(MapValidationScanner.Scan(intentional, MapTestData.Assets()), diagnostic =>
+            diagnostic.Code == MapValidationScanner.EmptyPaletteTile
+        );
+        Assert.Contains(MapValidationScanner.Scan(accidental, MapTestData.Assets()), diagnostic =>
+            diagnostic.Code == MapValidationScanner.EmptyPaletteTile
+        );
     }
 
     [Fact]
     public void Scanner_DoesNotRepeatValidatorOwnedRules()
     {
-        MapChunk chunk = MapTestData.FilledChunk(MapTestData.FirstChunk, assetIndex: 9, source: 0);
-        MapDefinition definition = MapTestData.Definition([EditorTestData.TextureId]) with
+        var chunk = MapTestData.FilledChunk(MapTestData.FirstChunk, assetIndex: 9, source: 0);
+        var definition = MapTestData.Definition([EditorTestData.TextureId]) with
         {
             Chunks = new ChunkIndex([new ChunkEntry(MapTestData.FirstChunk, chunk.Hash)]),
             Spawns = [new SpawnPoint(0, new TilePosition(-1, -1), Direction.Down, SpawnKind.Player)],
         };
         var map = new MapContent(
             definition,
-            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(MapTestData.FirstChunk, chunk));
+            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(MapTestData.FirstChunk, chunk)
+        );
 
         Assert.Empty(MapValidationScanner.Scan(map, MapTestData.Assets()));
     }
@@ -574,13 +584,14 @@ public sealed class MapToolTests
         module.AttachSession(session);
 
         Assert.Equal(EditorTestData.MapId, module.Draft.Map!.Definition.Id);
-        Assert.Contains(
-            module.EditorDiagnostics,
-            diagnostic => diagnostic.Code == MapValidationScanner.DuplicatePaletteAsset &&
-                diagnostic.Source is { } source &&
-                source.Contains(
-                    FormattableString.Invariant($"map/{MapTestData.SecondMapId.Value:D}"),
-                    StringComparison.Ordinal));
+        Assert.Contains(module.EditorDiagnostics, diagnostic =>
+            diagnostic.Code == MapValidationScanner.DuplicatePaletteAsset
+            && diagnostic.Source is { } source
+            && source.Contains(
+                FormattableString.Invariant($"map/{MapTestData.SecondMapId.Value:D}"),
+                StringComparison.Ordinal
+            )
+        );
     }
 
     [Fact]
@@ -592,11 +603,11 @@ public sealed class MapToolTests
         Assert.Equal(1, module.Canvas.CachedChunkCount);
         module.Tiles.Paint(new TilePosition(1, 1), continueStroke: false);
 
-        int invalidations = 0;
+        var invalidations = 0;
         module.Canvas.FrameInvalidated += (_, _) => invalidations++;
-        ContentRevision before = module.Draft.Revision;
+        var before = module.Draft.Revision;
 
-        SaveResult result = await session.SaveAsync(TestContext.Current.CancellationToken);
+        var result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(SaveOutcome.Saved, result.Outcome);
         Assert.NotEqual(before, module.Draft.Revision);
@@ -644,12 +655,7 @@ public sealed class MapToolTests
     {
         using var session = Session(out _);
         using var module = Module(session);
-        var area = new MapArea(
-            1,
-            MapAreaKind.Event,
-            new WorldRect(32, 64, 96, 48),
-            name: "gate",
-            trigger: "open");
+        var area = new MapArea(1, MapAreaKind.Event, new WorldRect(32, 64, 96, 48), name: "gate", trigger: "open");
 
         Assert.True(module.Areas.Add(area));
         var saved = Assert.Single(Map(session).Definition.Areas);
@@ -677,23 +683,22 @@ public sealed class MapToolTests
 
     private static MapContent MapWithPalette(ImmutableArray<AssetId> palette, MapChunk chunk)
     {
-        MapDefinition definition = MapTestData.Definition(palette) with
+        var definition = MapTestData.Definition(palette) with
         {
             Chunks = new ChunkIndex([new ChunkEntry(MapTestData.FirstChunk, chunk.Hash)]),
         };
 
         return new MapContent(
             definition,
-            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(MapTestData.FirstChunk, chunk));
+            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(MapTestData.FirstChunk, chunk)
+        );
     }
 
     [Fact]
     public void Erase_UsesAnEmptyPaletteSlotAtAnyIndex()
     {
         var gateway = new FakeContentStore();
-        using var session = new ProjectSession(
-            MapTestData.EraseBaseWithEmptyAtOne(),
-            gateway);
+        using var session = new ProjectSession(MapTestData.EraseBaseWithEmptyAtOne(), gateway);
         using var module = Module(session);
         module.Brush.SelectedIndex = 2;
         var tile = new TilePosition(2, 2);
@@ -704,7 +709,7 @@ public sealed class MapToolTests
 
         Assert.True(module.Tiles.Erase(tile, continueStroke: false));
 
-        MapTile erased = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
+        var erased = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
         Assert.Equal(1, erased.AssetIndex);
         Assert.True(Map(session).Definition.AssetPalette[erased.AssetIndex].IsEmpty);
     }
@@ -722,9 +727,9 @@ public sealed class MapToolTests
 
         Assert.True(module.Attribute.Apply());
 
-        TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        var attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         Assert.True(attribute.Blocked);
-        SpawnPoint authored = Assert.Single(Map(session).Definition.Spawns);
+        var authored = Assert.Single(Map(session).Definition.Spawns);
         Assert.Equal(authored, attribute.Spawn!.Value);
         await AssertNoInvalidAttributeAsync(session);
     }
@@ -742,9 +747,9 @@ public sealed class MapToolTests
 
         Assert.True(module.Canvas.ApplyToolAt((32 * tile.X) + 1, (32 * tile.Y) + 1, beginStroke: true));
 
-        TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        var attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         Assert.True(attribute.Blocked);
-        SpawnPoint authored = Assert.Single(Map(session).Definition.Spawns);
+        var authored = Assert.Single(Map(session).Definition.Spawns);
         Assert.Equal(authored, attribute.Spawn!.Value);
         await AssertNoInvalidAttributeAsync(session);
     }
@@ -763,7 +768,7 @@ public sealed class MapToolTests
 
         Assert.True(module.Attribute.Apply());
 
-        TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        var attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         Assert.True(attribute.Blocked);
         Assert.Equal(target, attribute.Warp!.Value);
         await AssertNoInvalidAttributeAsync(session);
@@ -783,7 +788,7 @@ public sealed class MapToolTests
 
         Assert.True(module.Canvas.ApplyToolAt((32 * tile.X) + 1, (32 * tile.Y) + 1, beginStroke: true));
 
-        TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        var attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         Assert.True(attribute.Blocked);
         Assert.Equal(target, attribute.Warp!.Value);
         await AssertNoInvalidAttributeAsync(session);
@@ -802,7 +807,7 @@ public sealed class MapToolTests
 
         Assert.True(module.Attribute.Apply());
 
-        TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        var attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         Assert.True(attribute.Blocked);
         Assert.Equal(SpawnKind.Npc, attribute.Spawn!.Value.Kind);
         await AssertNoInvalidAttributeAsync(session);
@@ -821,7 +826,7 @@ public sealed class MapToolTests
 
         Assert.True(module.Canvas.ApplyToolAt((32 * tile.X) + 1, (32 * tile.Y) + 1, beginStroke: true));
 
-        TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        var attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         Assert.True(attribute.Blocked);
         Assert.Equal(SpawnKind.Npc, attribute.Spawn!.Value.Kind);
         await AssertNoInvalidAttributeAsync(session);
@@ -851,10 +856,8 @@ public sealed class MapToolTests
 
     private static async Task AssertNoInvalidAttributeAsync(ProjectSession session)
     {
-        WorkspaceValidationResult result = await session.ValidateAsync(TestContext.Current.CancellationToken);
-        Assert.DoesNotContain(
-            result.Diagnostics,
-            diagnostic => diagnostic.Code == ValidationCodes.InvalidAttribute);
+        var result = await session.ValidateAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code == ValidationCodes.InvalidAttribute);
     }
 
     private static ProjectSession Session(out FakeContentStore gateway)
@@ -879,8 +882,8 @@ public sealed class MapToolTests
 
     private static MapChunk Chunk(ProjectSession session)
     {
-        MapContent map = Map(session);
-        Assert.True(map.TryGetChunk(MapTestData.FirstChunk, out MapChunk? chunk));
-        return chunk!;
+        var map = Map(session);
+        Assert.True(map.TryGetChunk(MapTestData.FirstChunk, out var chunk));
+        return chunk;
     }
 }

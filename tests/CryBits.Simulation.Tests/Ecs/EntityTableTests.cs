@@ -1,6 +1,6 @@
+using System.Reflection;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
-using System.Reflection;
 
 namespace CryBits.Simulation.Tests.Ecs;
 
@@ -111,9 +111,10 @@ public sealed class EntityTableTests
 
         // Force the free slot to the last generation value. Reaching it through create/destroy would
         // need 2^32 iterations, so the test seeds the slot state directly.
-        var generations = (uint[])typeof(EntityTable)
-            .GetField("_generations", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(table)!;
+        var generations = (uint[])
+            typeof(EntityTable)
+                .GetField("_generations", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(table)!;
         generations[0] = uint.MaxValue;
 
         var last = world.CreateExternal();
@@ -254,13 +255,13 @@ public sealed class EntityTableTests
         EntityTable table,
         string methodName,
         EntityHandle handle,
-        ushort componentId)
+        ushort componentId
+    )
     {
         var method = typeof(EntityTable).GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(method);
 
-        var exception = Assert.Throws<TargetInvocationException>(
-            () => method.Invoke(table, [handle, componentId]));
+        var exception = Assert.Throws<TargetInvocationException>(() => method.Invoke(table, [handle, componentId]));
         return exception.InnerException!;
     }
 }

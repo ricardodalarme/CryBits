@@ -21,7 +21,8 @@ public readonly record struct PartyRosterEvent(
     EntityKey Leader,
     PartyMemberList Members,
     int MemberCount,
-    Tick Tick)
+    Tick Tick
+)
 {
     /// <summary>The largest roster an event carries.</summary>
     public const int MaxMembers = 8;

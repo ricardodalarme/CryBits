@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using CryBits.Core.Ids;
-using CryBits.Networking.Messages;
 
 namespace CryBits.Client.Session;
 
@@ -50,7 +49,8 @@ public sealed record ClientPasswordResetRequest(
     bool Succeeded,
     string? Error,
     string? ResetToken,
-    string? NewRecoveryCode)
+    string? NewRecoveryCode
+)
 {
     /// <summary>Creates a successful result.</summary>
     /// <param name="resetToken">The reset token.</param>
@@ -64,6 +64,7 @@ public sealed record ClientPasswordResetRequest(
     /// <returns>The result.</returns>
     public static ClientPasswordResetRequest Fail(string error) => new(false, error, null, null);
 
+#pragma warning disable IDE0051 // The compiler calls PrintMembers from ToString; it redacts the reset token and recovery code.
     /// <summary>Writes the outcome and redacts the reset token and recovery code.</summary>
     /// <param name="builder">The record text builder.</param>
     /// <returns>Always <see langword="true"/> so the base record prints its suffix.</returns>
@@ -76,6 +77,7 @@ public sealed record ClientPasswordResetRequest(
         builder.Append(", ResetToken = ***, NewRecoveryCode = ***");
         return true;
     }
+#pragma warning restore IDE0051
 }
 
 /// <summary>One character of the account.</summary>
@@ -91,7 +93,8 @@ public sealed record AccountCharacter(
     int Level,
     string ClassId,
     Guid LookId = default,
-    ImmutableArray<Guid> Equipment = default);
+    ImmutableArray<Guid> Equipment = default
+);
 
 /// <summary>The characters of the account, or why they could not be listed.</summary>
 /// <param name="Characters">The characters.</param>
@@ -111,7 +114,6 @@ public sealed record CharacterListResult(IReadOnlyList<AccountCharacter> Charact
     /// <returns>The result.</returns>
     public static CharacterListResult Fail(string error) => new([], error);
 }
-
 
 /// <summary>The local player's identity as character select resolved it.</summary>
 public sealed class ClientUiLocalPlayer

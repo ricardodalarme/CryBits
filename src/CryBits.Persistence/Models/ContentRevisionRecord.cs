@@ -36,41 +36,33 @@ public sealed record ContentRevisionRecord(
     string BundleUri,
     Guid CreatedBy,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? PromotedAt)
+    DateTimeOffset? PromotedAt
+)
 {
-    private readonly Guid _id = ModelValidation.RequireId(Id, nameof(Id));
-    private readonly Guid? _parentId = ValidateParent(ParentId, Id);
-    private readonly string _status = ValidateStatus(Status, PromotedAt);
-    private readonly ContentHash _schemaHash = RequireHash(SchemaHash, nameof(SchemaHash));
-    private readonly ContentHash _manifestHash = RequireHash(ManifestHash, nameof(ManifestHash));
-    private readonly string _bundleUri = ModelValidation.RequireText(BundleUri, nameof(BundleUri));
-    private readonly Guid _createdBy = ModelValidation.RequireId(CreatedBy, nameof(CreatedBy));
-    private readonly DateTimeOffset? _promotedAt = PromotedAt;
-
     /// <summary>The revision identity.</summary>
     /// <exception cref="ArgumentException">The identity is empty or equals <see cref="ParentId"/>.</exception>
     public Guid Id
     {
-        get => _id;
+        get;
         init
         {
             var id = ModelValidation.RequireId(value, nameof(Id));
-            if (_parentId == id)
+            if (ParentId == id)
             {
                 throw new ArgumentException("A content revision cannot be its own parent.", nameof(Id));
             }
 
-            _id = id;
+            field = id;
         }
-    }
+    } = ModelValidation.RequireId(Id, nameof(Id));
 
     /// <summary>The revision this one was staged from, or <see langword="null"/> for the root.</summary>
     /// <exception cref="ArgumentException">The value is <see cref="Guid.Empty"/> or equals <see cref="Id"/>.</exception>
     public Guid? ParentId
     {
-        get => _parentId;
-        init => _parentId = ValidateParent(value, Id);
-    }
+        get;
+        init => field = ValidateParent(value, Id);
+    } = ValidateParent(ParentId, Id);
 
     /// <summary>One of the <see cref="ContentRevisionStatus"/> names.</summary>
     /// <exception cref="ArgumentException">
@@ -79,13 +71,13 @@ public sealed record ContentRevisionRecord(
     /// </exception>
     public string Status
     {
-        get => _status;
+        get;
         init
         {
-            var status = ValidateStatus(value, _promotedAt);
-            _status = status;
+            var status = ValidateStatus(value, PromotedAt);
+            field = status;
         }
-    }
+    } = ValidateStatus(Status, PromotedAt);
 
     /// <summary>When the revision was promoted to its current status, or <see langword="null"/>.</summary>
     /// <exception cref="ArgumentException">
@@ -93,41 +85,41 @@ public sealed record ContentRevisionRecord(
     /// </exception>
     public DateTimeOffset? PromotedAt
     {
-        get => _promotedAt;
-        init => _promotedAt = ValidatePromotedAt(value, _status);
-    }
+        get;
+        init => field = ValidatePromotedAt(value, Status);
+    } = PromotedAt;
 
     /// <summary>The hash of the content schema.</summary>
     /// <exception cref="ArgumentException">The hash is <see cref="ContentHash.Empty"/>.</exception>
     public ContentHash SchemaHash
     {
-        get => _schemaHash;
-        init => _schemaHash = RequireHash(value, nameof(SchemaHash));
-    }
+        get;
+        init => field = RequireHash(value, nameof(SchemaHash));
+    } = RequireHash(SchemaHash, nameof(SchemaHash));
 
     /// <summary>The hash of the content manifest.</summary>
     /// <exception cref="ArgumentException">The hash is <see cref="ContentHash.Empty"/>.</exception>
     public ContentHash ManifestHash
     {
-        get => _manifestHash;
-        init => _manifestHash = RequireHash(value, nameof(ManifestHash));
-    }
+        get;
+        init => field = RequireHash(value, nameof(ManifestHash));
+    } = RequireHash(ManifestHash, nameof(ManifestHash));
 
     /// <summary>The immutable location of the compiled content bundle.</summary>
     /// <exception cref="ArgumentException">The value is blank.</exception>
     public string BundleUri
     {
-        get => _bundleUri;
-        init => _bundleUri = ModelValidation.RequireText(value, nameof(BundleUri));
-    }
+        get;
+        init => field = ModelValidation.RequireText(value, nameof(BundleUri));
+    } = ModelValidation.RequireText(BundleUri, nameof(BundleUri));
 
     /// <summary>The operator or service that created the revision.</summary>
     /// <exception cref="ArgumentException">The identity is empty.</exception>
     public Guid CreatedBy
     {
-        get => _createdBy;
-        init => _createdBy = ModelValidation.RequireId(value, nameof(CreatedBy));
-    }
+        get;
+        init => field = ModelValidation.RequireId(value, nameof(CreatedBy));
+    } = ModelValidation.RequireId(CreatedBy, nameof(CreatedBy));
 
     /// <summary>Returns <see langword="true"/> when the revision is the live one.</summary>
     public bool IsLive => string.Equals(Status, ContentRevisionStatus.Live, StringComparison.Ordinal);
@@ -143,38 +135,23 @@ public sealed record ContentRevisionRecord(
     /// </remarks>
     /// <exception cref="ArgumentException">The status or lifecycle pair is invalid.</exception>
     public ContentRevisionRecord WithPromotion(string status, DateTimeOffset? promotedAt) =>
-        new(
-            Id,
-            ParentId,
-            status,
-            SchemaHash,
-            ManifestHash,
-            BundleUri,
-            CreatedBy,
-            CreatedAt,
-            promotedAt);
+        new(Id, ParentId, status, SchemaHash, ManifestHash, BundleUri, CreatedBy, CreatedAt, promotedAt);
 
     private static string ValidateStatus(string value, DateTimeOffset? promotedAt)
     {
         if (!ContentRevisionStatus.IsKnown(value))
         {
-            throw new ArgumentException(
-                $"'{value}' is not a defined content revision status.",
-                nameof(Status));
+            throw new ArgumentException($"'{value}' is not a defined content revision status.", nameof(Status));
         }
 
         if (string.Equals(value, ContentRevisionStatus.Draft, StringComparison.Ordinal) && promotedAt is not null)
         {
-            throw new ArgumentException(
-                "A draft content revision cannot carry a promotion timestamp.",
-                nameof(Status));
+            throw new ArgumentException("A draft content revision cannot carry a promotion timestamp.", nameof(Status));
         }
 
         if (string.Equals(value, ContentRevisionStatus.Live, StringComparison.Ordinal) && promotedAt is null)
         {
-            throw new ArgumentException(
-                "A live content revision must carry a promotion timestamp.",
-                nameof(Status));
+            throw new ArgumentException("A live content revision must carry a promotion timestamp.", nameof(Status));
         }
 
         return value;
@@ -183,14 +160,14 @@ public sealed record ContentRevisionRecord(
     private static DateTimeOffset? ValidatePromotedAt(DateTimeOffset? value, string status) =>
         status switch
         {
-            ContentRevisionStatus.Draft when value is not null =>
-                throw new ArgumentException(
-                    "A draft content revision cannot carry a promotion timestamp.",
-                    nameof(PromotedAt)),
-            ContentRevisionStatus.Live when value is null =>
-                throw new ArgumentException(
-                    "A live content revision must carry a promotion timestamp.",
-                    nameof(PromotedAt)),
+            ContentRevisionStatus.Draft when value is not null => throw new ArgumentException(
+                "A draft content revision cannot carry a promotion timestamp.",
+                nameof(PromotedAt)
+            ),
+            ContentRevisionStatus.Live when value is null => throw new ArgumentException(
+                "A live content revision must carry a promotion timestamp.",
+                nameof(PromotedAt)
+            ),
             _ => value,
         };
 

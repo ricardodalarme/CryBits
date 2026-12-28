@@ -14,12 +14,9 @@ public sealed class ContentBundleRoundTripTests
     public void Read_round_trips_a_single_section()
     {
         var payload = "single-section-payload"u8.ToArray();
-        var bundle = BundleTestData.CreateSingle(
-            new ContentSection(ContentSectionId.Rules, 2, payload, false));
+        var bundle = BundleTestData.CreateSingle(new ContentSection(ContentSectionId.Rules, 2, payload, false));
 
-        var result = ContentBundleReader.Read(
-            ContentBundleWriter.Write(bundle),
-            BundleTestData.SchemaHash);
+        var result = ContentBundleReader.Read(ContentBundleWriter.Write(bundle), BundleTestData.SchemaHash);
 
         Assert.True(result.Success);
         var read = Assert.IsType<ContentBundle>(result.Bundle);
@@ -43,13 +40,12 @@ public sealed class ContentBundleRoundTripTests
             new ContentSection(ContentSectionId.Rules, 4, "rules"u8.ToArray(), false),
             new ContentSection(ContentSectionId.Localization, 5, "localization"u8.ToArray(), false),
             new ContentSection(ContentSectionId.UiDocuments, 6, "ui"u8.ToArray(), false),
-            new ContentSection(ContentSectionId.Metadata, 7, "metadata"u8.ToArray(), false));
+            new ContentSection(ContentSectionId.Metadata, 7, "metadata"u8.ToArray(), false)
+        );
 
         var bundle = new ContentBundle(BundleTestData.Revision, BundleTestData.SchemaHash, sections);
 
-        var result = ContentBundleReader.Read(
-            ContentBundleWriter.Write(bundle),
-            BundleTestData.SchemaHash);
+        var result = ContentBundleReader.Read(ContentBundleWriter.Write(bundle), BundleTestData.SchemaHash);
 
         Assert.True(result.Success);
         var read = Assert.IsType<ContentBundle>(result.Bundle);
@@ -68,11 +64,10 @@ public sealed class ContentBundleRoundTripTests
     public void Read_round_trips_an_empty_payload()
     {
         var bundle = BundleTestData.CreateSingle(
-            new ContentSection(ContentSectionId.Localization, 1, ReadOnlyMemory<byte>.Empty, false));
+            new ContentSection(ContentSectionId.Localization, 1, ReadOnlyMemory<byte>.Empty, false)
+        );
 
-        var result = ContentBundleReader.Read(
-            ContentBundleWriter.Write(bundle),
-            BundleTestData.SchemaHash);
+        var result = ContentBundleReader.Read(ContentBundleWriter.Write(bundle), BundleTestData.SchemaHash);
 
         Assert.True(result.Success);
         var section = Assert.Single(Assert.IsType<ContentBundle>(result.Bundle).Sections);
@@ -84,17 +79,12 @@ public sealed class ContentBundleRoundTripTests
     [Fact]
     public void Read_round_trips_a_bundle_with_no_sections()
     {
-        var bundle = new ContentBundle(
-            BundleTestData.Revision,
-            BundleTestData.SchemaHash,
-            ImmutableArray<ContentSection>.Empty);
+        var bundle = new ContentBundle(BundleTestData.Revision, BundleTestData.SchemaHash, []);
 
         var bytes = ContentBundleWriter.Write(bundle);
         var result = ContentBundleReader.Read(bytes, BundleTestData.SchemaHash);
 
-        Assert.Equal(
-            (long)ContentBundleFormat.HeaderSize + ContentBundleFormat.FooterSize,
-            bytes.Length);
+        Assert.Equal((long)ContentBundleFormat.HeaderSize + ContentBundleFormat.FooterSize, bytes.Length);
         Assert.True(result.Success);
         var read = Assert.IsType<ContentBundle>(result.Bundle);
         Assert.Empty(read.Sections);
@@ -127,14 +117,11 @@ public sealed class ContentBundleRoundTripTests
             payload[i] = (byte)(i % 251);
         }
 
-        var bundle = BundleTestData.CreateSingle(
-            new ContentSection(ContentSectionId.Maps, 1, payload, false));
+        var bundle = BundleTestData.CreateSingle(new ContentSection(ContentSectionId.Maps, 1, payload, false));
 
         var bytes = ContentBundleWriter.Write(bundle);
 
-        Assert.Equal(
-            ContentBundleFormat.SectionFlagCompressed,
-            BundleTestData.SectionFlags(bytes, 0));
+        Assert.Equal(ContentBundleFormat.SectionFlagCompressed, BundleTestData.SectionFlags(bytes, 0));
 
         var result = ContentBundleReader.Read(bytes, BundleTestData.SchemaHash);
 
@@ -158,10 +145,9 @@ public sealed class ContentBundleRoundTripTests
         Assert.True(fromSpan.Success);
         Assert.Equal(
             Assert.IsType<ContentBundle>(fromSpan.Bundle).Sections.Length,
-            Assert.IsType<ContentBundle>(fromStream.Bundle).Sections.Length);
-        Assert.Equal(
-            bytes,
-            ContentBundleWriter.Write(Assert.IsType<ContentBundle>(fromStream.Bundle)));
+            Assert.IsType<ContentBundle>(fromStream.Bundle).Sections.Length
+        );
+        Assert.Equal(bytes, ContentBundleWriter.Write(Assert.IsType<ContentBundle>(fromStream.Bundle)));
     }
 
     /// <summary>A non-seekable stream is read with the same result as the span overload.</summary>
@@ -178,7 +164,8 @@ public sealed class ContentBundleRoundTripTests
         Assert.True(fromSpan.Success);
         Assert.Equal(
             Assert.IsType<ContentBundle>(fromSpan.Bundle).Sections.Length,
-            Assert.IsType<ContentBundle>(fromStream.Bundle).Sections.Length);
+            Assert.IsType<ContentBundle>(fromStream.Bundle).Sections.Length
+        );
         Assert.Equal(bytes, ContentBundleWriter.Write(Assert.IsType<ContentBundle>(fromStream.Bundle)));
     }
 
@@ -192,7 +179,7 @@ public sealed class ContentBundleRoundTripTests
 
         Assert.False(result.Success);
         Assert.Equal(ContentBundleErrorCode.LengthMismatch, Assert.NotNull(result.Error).Code);
-        Assert.Equal(0, result.Error!.Value.Offset);
+        Assert.Equal(0, result.Error.Value.Offset);
         Assert.False(stream.ReadAttempted);
     }
 
@@ -204,11 +191,8 @@ public sealed class ContentBundleRoundTripTests
 
         Assert.False(result.Success);
         Assert.Equal(ContentBundleErrorCode.LengthMismatch, Assert.NotNull(result.Error).Code);
-        Assert.Equal(0, result.Error!.Value.Offset);
-        Assert.Contains(
-            $"{ContentBundleFormat.MaxBundleLength}",
-            result.Error!.Value.Message,
-            StringComparison.Ordinal);
+        Assert.Equal(0, result.Error.Value.Offset);
+        Assert.Contains($"{ContentBundleFormat.MaxBundleLength}", result.Error.Value.Message, StringComparison.Ordinal);
     }
 
     /// <summary>The revision and schema identity survive the round trip exactly.</summary>
@@ -217,9 +201,7 @@ public sealed class ContentBundleRoundTripTests
     {
         var bundle = BundleTestData.CreateSample();
 
-        var result = ContentBundleReader.Read(
-            ContentBundleWriter.Write(bundle),
-            BundleTestData.SchemaHash);
+        var result = ContentBundleReader.Read(ContentBundleWriter.Write(bundle), BundleTestData.SchemaHash);
 
         var read = Assert.IsType<ContentBundle>(result.Bundle);
         Assert.Equal(bundle.Revision.Value, read.Revision.Value);
@@ -237,8 +219,8 @@ public sealed class ContentBundleRoundTripTests
         var bundle = new ContentBundle(
             revision,
             BundleTestData.SchemaHash,
-            ImmutableArray.Create(
-                new ContentSection(ContentSectionId.Rules, 1, "rules"u8.ToArray(), false)));
+            [new ContentSection(ContentSectionId.Rules, 1, "rules"u8.ToArray(), false)]
+        );
 
         var bytes = ContentBundleWriter.Write(bundle);
         var result = ContentBundleReader.Read(bytes, BundleTestData.SchemaHash);
@@ -248,9 +230,24 @@ public sealed class ContentBundleRoundTripTests
         Assert.Equal(
             new byte[]
             {
-                0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
-                0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF,
+                0x00,
+                0x11,
+                0x22,
+                0x33,
+                0x44,
+                0x55,
+                0x66,
+                0x77,
+                0x88,
+                0x99,
+                0xAA,
+                0xBB,
+                0xCC,
+                0xDD,
+                0xEE,
+                0xFF,
             },
-            bytes.AsSpan(ContentBundleFormat.RevisionOffset, 16).ToArray());
+            bytes.AsSpan(ContentBundleFormat.RevisionOffset, 16).ToArray()
+        );
     }
 }

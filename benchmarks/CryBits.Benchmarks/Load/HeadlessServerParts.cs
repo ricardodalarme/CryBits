@@ -27,7 +27,8 @@ internal sealed class CountingSessionTransport : ISessionTransport
         ReadOnlyMemory<byte> payload,
         ChannelKind channel,
         DeliveryMode delivery,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (channel == ChannelKind.Snapshots)
         {
@@ -92,7 +93,8 @@ internal sealed class InMemoryPersistenceWorker : ICharacterPersistenceWorker
         string changeType,
         string changeJson,
         Guid changeId,
-        System.Collections.Immutable.ImmutableArray<ItemHistoryRecord> history = default) => true;
+        System.Collections.Immutable.ImmutableArray<ItemHistoryRecord> history = default
+    ) => true;
 
     /// <inheritdoc />
     public bool IsJointSavePending(Guid changeId) => false;
@@ -184,18 +186,26 @@ internal sealed class NoopDrainSteps : ISessionDrainSteps
         ValueTask.CompletedTask;
 
     /// <inheritdoc />
-    public ValueTask EnqueueCharacterSnapshotAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
-        ValueTask.CompletedTask;
+    public ValueTask EnqueueCharacterSnapshotAsync(
+        SessionDrainContext context,
+        CancellationToken cancellationToken = default
+    ) => ValueTask.CompletedTask;
 
     /// <inheritdoc />
     public ValueTask ReleaseAliasesAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
         ValueTask.CompletedTask;
 
     /// <inheritdoc />
+#pragma warning disable IDE0060 // Signature is required by ISessionDrainSteps.
+#pragma warning disable CA1822 // Interface implementation keeps its instance method.
     public ValueTask LeavePartyAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
         ValueTask.CompletedTask;
+#pragma warning restore CA1822
 
     /// <inheritdoc />
+#pragma warning disable CA1822 // Interface implementation keeps its instance method.
     public ValueTask CancelTradeAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
         ValueTask.CompletedTask;
+#pragma warning restore CA1822
+#pragma warning restore IDE0060
 }

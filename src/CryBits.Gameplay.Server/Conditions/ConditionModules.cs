@@ -17,10 +17,11 @@ public static class ConditionModules
             where TCondition : Condition
         {
             ArgumentNullException.ThrowIfNull(handler);
-            server.Registry<ConditionRegistrations>().Add(
-                server.Game.CurrentModule?.Name ?? "(program)",
-                typeof(TCondition),
-                handlers => handlers.Register(handler));
+            server
+                .Registry<ConditionRegistrations>()
+                .Add(server.Game.CurrentModule?.Name ?? "(program)", typeof(TCondition), handlers =>
+                    handlers.Register(handler)
+                );
             return server;
         }
     }
@@ -34,7 +35,11 @@ public static class ConditionModules
 
 internal sealed class ConditionRegistrations : IServerRegistry
 {
-    private readonly List<(string Module, Type Type, Func<ConditionHandlerRegistry, ConditionHandlerRegistry> Register)> _added = [];
+    private readonly List<(
+        string Module,
+        Type Type,
+        Func<ConditionHandlerRegistry, ConditionHandlerRegistry> Register
+    )> _added = [];
     public ConditionHandlerRegistry Handlers { get; private set; } = ConditionHandlerRegistry.BuiltIn;
 
     public void Add(string module, Type type, Func<ConditionHandlerRegistry, ConditionHandlerRegistry> register) =>

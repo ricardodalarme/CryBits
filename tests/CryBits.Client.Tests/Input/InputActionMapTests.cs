@@ -8,10 +8,13 @@ public sealed class InputActionMapTests
     [Fact]
     public void A_saved_file_that_still_names_the_key_screen_keeps_its_other_bindings()
     {
-        InputActionMap map = InputActionMap.Parse("Attack = Q\nKeyBindings = K");
+        var map = InputActionMap.Parse("Attack = Q\nKeyBindings = K");
 
         Assert.Equal(InputControl.Q, Assert.Single(map[InputAction.Attack].ToArray()).Control);
-        Assert.DoesNotContain(InputControl.K, map.BoundActions.SelectMany(action => map[action].ToArray()).Select(binding => binding.Control));
+        Assert.DoesNotContain(
+            InputControl.K,
+            map.BoundActions.SelectMany(action => map[action].ToArray()).Select(binding => binding.Control)
+        );
     }
 
     [Fact]
@@ -24,13 +27,14 @@ public sealed class InputActionMapTests
     [Fact]
     public void Parse_ReadsActionsAndControlsInOrder()
     {
-        InputActionMap map = InputActionMap.Parse(
+        var map = InputActionMap.Parse(
             """
             MoveUp = W, Up
             Attack = Mouse1, GamepadX
-            """);
+            """
+        );
 
-        ReadOnlySpan<InputBinding> move = map[InputAction.MoveUp];
+        var move = map[InputAction.MoveUp];
         Assert.Equal(2, move.Length);
         Assert.Equal(InputControl.W, move[0].Control);
         Assert.Equal(InputControl.ArrowUp, move[1].Control);
@@ -41,11 +45,12 @@ public sealed class InputActionMapTests
     [Fact]
     public void Parse_IsCaseInsensitiveAndAcceptsAliases()
     {
-        InputActionMap map = InputActionMap.Parse(
+        var map = InputActionMap.Parse(
             """
             moveup = w, up
             Interact = return, esc, ctrl
-            """);
+            """
+        );
 
         Assert.Equal(InputControl.W, map[InputAction.MoveUp][0].Control);
         Assert.Equal(InputControl.ArrowUp, map[InputAction.MoveUp][1].Control);
@@ -57,11 +62,12 @@ public sealed class InputActionMapTests
     [Fact]
     public void Parse_ReadsTheDeadzone()
     {
-        InputActionMap map = InputActionMap.Parse(
+        var map = InputActionMap.Parse(
             """
             deadzone = 0.35
             Attack = Space
-            """);
+            """
+        );
 
         Assert.Equal(0.35f, map.Deadzone);
     }
@@ -69,13 +75,14 @@ public sealed class InputActionMapTests
     [Fact]
     public void Parse_LastLineWinsWhenAnActionRepeats()
     {
-        InputActionMap map = InputActionMap.Parse(
+        var map = InputActionMap.Parse(
             """
             Attack = Q
             Attack = E, F
-            """);
+            """
+        );
 
-        ReadOnlySpan<InputBinding> bindings = map[InputAction.Attack];
+        var bindings = map[InputAction.Attack];
         Assert.Equal(2, bindings.Length);
         Assert.Equal(InputControl.E, bindings[0].Control);
         Assert.Equal(InputControl.F, bindings[1].Control);
@@ -84,11 +91,12 @@ public sealed class InputActionMapTests
     [Fact]
     public void Parse_AnEmptyRightSideUnbindsTheAction()
     {
-        InputActionMap map = InputActionMap.Parse(
+        var map = InputActionMap.Parse(
             """
             Attack = Q
             Attack =
-            """);
+            """
+        );
 
         Assert.False(map.IsBound(InputAction.Attack));
         Assert.True(map[InputAction.Attack].IsEmpty);
@@ -102,7 +110,9 @@ public sealed class InputActionMapTests
                 """
                 Attack = Q
                 this line has no separator
-                """));
+                """
+            )
+        );
 
         Assert.Contains("Line 2", exception.Message, StringComparison.Ordinal);
     }
@@ -146,18 +156,16 @@ public sealed class InputActionMapTests
         Assert.False(InputControlExtensions.TryParse("A,B", out _));
         Assert.False(InputControlExtensions.TryParse("23", out _));
         Assert.False(InputControlExtensions.TryParse("MoveUp", out _));
-        Assert.True(InputControlExtensions.TryParse("GamepadA", out InputControl gamepad));
+        Assert.True(InputControlExtensions.TryParse("GamepadA", out var gamepad));
         Assert.Equal(InputControl.GamepadA, gamepad);
     }
 
     [Fact]
     public void ToText_RoundTripsADeadzoneExactly()
     {
-        InputActionMap map = InputActionMap.Empty.WithDeadzone(0.123456789f).WithBinding(
-            InputAction.Attack,
-            InputControl.Q);
+        var map = InputActionMap.Empty.WithDeadzone(0.123456789f).WithBinding(InputAction.Attack, InputControl.Q);
 
-        InputActionMap reparsed = InputActionMap.Parse(map.ToText());
+        var reparsed = InputActionMap.Parse(map.ToText());
 
         Assert.Equal(map.Deadzone, reparsed.Deadzone);
         Assert.Equal(map.ToText(), reparsed.ToText());
@@ -166,7 +174,7 @@ public sealed class InputActionMapTests
     [Fact]
     public void TryParse_ReturnsAnErrorInsteadOfThrowing()
     {
-        bool parsed = InputActionMap.TryParse("Attack = Q\nbad line", out InputActionMap? map, out string? error);
+        var parsed = InputActionMap.TryParse("Attack = Q\nbad line", out var map, out var error);
 
         Assert.False(parsed);
         Assert.Null(map);
@@ -176,9 +184,9 @@ public sealed class InputActionMapTests
     [Fact]
     public void ToText_RoundTripsTheDefaultMap()
     {
-        InputActionMap map = InputActionMap.Default;
+        var map = InputActionMap.Default;
 
-        InputActionMap reparsed = InputActionMap.Parse(map.ToText());
+        var reparsed = InputActionMap.Parse(map.ToText());
 
         Assert.Equal(map.Deadzone, reparsed.Deadzone);
         Assert.Equal(map.ToText(), reparsed.ToText());
@@ -188,7 +196,7 @@ public sealed class InputActionMapTests
     [Fact]
     public void Default_BindsMovementAttackAndTheHotbar()
     {
-        InputActionMap map = InputActionMap.Default;
+        var map = InputActionMap.Default;
 
         Assert.True(map.IsBound(InputAction.MoveUp));
         Assert.True(map.IsBound(InputAction.Attack));
@@ -196,17 +204,17 @@ public sealed class InputActionMapTests
         Assert.True(map.IsBound(InputAction.Hotbar0));
         Assert.Equal(10, InputActions.Hotbar.Length);
         Assert.Equal(InputControl.Digit0, map[InputAction.Hotbar0][0].Control);
-        Assert.Contains(
-            map[InputAction.MoveUp].ToArray(),
-            binding => binding.Control == InputControl.GamepadLeftStickUp);
+        Assert.Contains(map[InputAction.MoveUp].ToArray(), binding =>
+            binding.Control == InputControl.GamepadLeftStickUp
+        );
     }
 
     [Fact]
     public void WithBinding_ReturnsANewMap()
     {
-        InputActionMap map = InputActionMap.Empty;
+        var map = InputActionMap.Empty;
 
-        InputActionMap bound = map.WithBinding(InputAction.Attack, InputControl.Q);
+        var bound = map.WithBinding(InputAction.Attack, InputControl.Q);
 
         Assert.False(map.IsBound(InputAction.Attack));
         Assert.True(bound.IsBound(InputAction.Attack));
@@ -216,7 +224,7 @@ public sealed class InputActionMapTests
     [Fact]
     public void WithBinding_RejectsNoneAndDuplicates()
     {
-        InputActionMap map = InputActionMap.Empty.WithBinding(InputAction.Attack, InputControl.Q);
+        var map = InputActionMap.Empty.WithBinding(InputAction.Attack, InputControl.Q);
 
         Assert.Throws<ArgumentException>(() => map.WithBinding(InputAction.None, InputControl.Q));
         Assert.Throws<ArgumentException>(() => map.WithBinding(InputAction.Attack, InputControl.None));
@@ -226,15 +234,17 @@ public sealed class InputActionMapTests
     [Fact]
     public void ReplaceBinding_ReplacesEveryControlOfOneActionOnly()
     {
-        InputActionMap map = InputActionMap.Default;
+        var map = InputActionMap.Default;
 
-        InputActionMap replaced = map.ReplaceBinding(InputAction.Attack, InputControl.Q);
+        var replaced = map.ReplaceBinding(InputAction.Attack, InputControl.Q);
 
         Assert.NotSame(map, replaced);
-        InputBinding binding = Assert.Single(replaced[InputAction.Attack].ToArray());
+        var binding = Assert.Single(replaced[InputAction.Attack].ToArray());
         Assert.Equal(InputControl.Q, binding.Control);
         Assert.Contains(map[InputAction.Attack].ToArray(), binding => binding.Control == InputControl.MouseLeft);
-        Assert.DoesNotContain(replaced[InputAction.Attack].ToArray(), binding => binding.Control == InputControl.MouseLeft);
+        Assert.DoesNotContain(replaced[InputAction.Attack].ToArray(), binding =>
+            binding.Control == InputControl.MouseLeft
+        );
         Assert.True(replaced.IsBound(InputAction.MoveUp));
         Assert.Equal(map[InputAction.MoveUp].ToArray(), replaced[InputAction.MoveUp].ToArray());
         Assert.Throws<ArgumentException>(() => map.ReplaceBinding(InputAction.None, InputControl.Q));
@@ -244,9 +254,9 @@ public sealed class InputActionMapTests
     [Fact]
     public void WithoutBindings_ReturnsANewMap()
     {
-        InputActionMap map = InputActionMap.Default;
+        var map = InputActionMap.Default;
 
-        InputActionMap unbound = map.WithoutBindings(InputAction.Attack);
+        var unbound = map.WithoutBindings(InputAction.Attack);
 
         Assert.True(map.IsBound(InputAction.Attack));
         Assert.False(unbound.IsBound(InputAction.Attack));
@@ -255,9 +265,9 @@ public sealed class InputActionMapTests
     [Fact]
     public void WithDeadzone_ReturnsANewValidatedMap()
     {
-        InputActionMap map = InputActionMap.Empty;
+        var map = InputActionMap.Empty;
 
-        InputActionMap changed = map.WithDeadzone(0.5f);
+        var changed = map.WithDeadzone(0.5f);
 
         Assert.Equal(InputActionMap.DefaultDeadzone, map.Deadzone);
         Assert.Equal(0.5f, changed.Deadzone);
@@ -267,7 +277,7 @@ public sealed class InputActionMapTests
     [Fact]
     public void IsActive_UsesAnyBinding()
     {
-        InputActionMap map = InputActionMap.Parse("Attack = Q, GamepadX");
+        var map = InputActionMap.Parse("Attack = Q, GamepadX");
         var sample = new InputSample([InputControl.GamepadX]);
 
         Assert.True(map.IsActive(InputAction.Attack, sample));

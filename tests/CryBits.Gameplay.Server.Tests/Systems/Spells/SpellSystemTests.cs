@@ -1,40 +1,39 @@
-using CryBits.Gameplay.Shared.Effects;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Common;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Gameplay.Server.Spells;
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Spells;
-using CryBits.Contracts.Movement.Free;
-using CryBits.Content.Maps;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Gameplay.Shared.Events;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Ecs;
 using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Spells;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
-using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Effects;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Spells;
+using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Spells;
 
 /// <summary>Covers casting, its costs and refusals, areas, projectiles and dashing.</summary>
 public sealed class SpellSystemTests
 {
-    private static SpellDefinition Spell(int number, string key) => new()
-    {
-        Id = new ContentId<SpellDefinition>(Guid.Parse($"22222222-2222-4222-8222-{number:D12}")),
-        Name = new LocalizationKey("spell." + key),
-        Key = key,
-        RangeTiles = 5,
-        Effects = [new DamageEffect(7)],
-    };
+    private static SpellDefinition Spell(int number, string key) =>
+        new()
+        {
+            Id = new ContentId<SpellDefinition>(Guid.Parse($"22222222-2222-4222-8222-{number:D12}")),
+            Name = new LocalizationKey("spell." + key),
+            Key = key,
+            RangeTiles = 5,
+            Effects = [new DamageEffect(7)],
+        };
 
     private static readonly SpellDefinition Bolt = Spell(1, "bolt") with { ManaCost = 10, CooldownTicks = 60 };
     private static readonly SpellDefinition Slow = Spell(2, "slow") with { CastTicks = 10, ManaCost = 10 };
@@ -67,8 +66,9 @@ public sealed class SpellSystemTests
         Effects = [new HealEffect(20)],
     };
 
-    private static readonly ContentId<VisualEffectDefinition> Boom =
-        new(Guid.Parse("7e000000-0000-4000-8000-000000000001"));
+    private static readonly ContentId<VisualEffectDefinition> Boom = new(
+        Guid.Parse("7e000000-0000-4000-8000-000000000001")
+    );
 
     private sealed class Field
     {
@@ -76,7 +76,8 @@ public sealed class SpellSystemTests
             Func<TilePosition, bool>? blocked = null,
             bool duel = true,
             ImmutableArray<WarpEdge> warps = default,
-            Func<ContentSnapshot, ContentSnapshot>? change = null)
+            Func<ContentSnapshot, ContentSnapshot>? change = null
+        )
         {
             var rules = GameRules.Default with
             {
@@ -84,11 +85,19 @@ public sealed class SpellSystemTests
             };
             var content = CoreSystemTestKit.NewContent(rules, blocked: blocked, includeWarpMap: true, warps: warps);
             content = change?.Invoke(content) ?? content;
-            content = content.WithDefinitions(content.Definitions with
-            {
-                Spells = new DefinitionCatalog<SpellDefinition>(
-                    [.. new[] { Bolt, Slow, Whirl, Arrow, Dash, Mend, Dart }.Select(spell => spell with { ImpactVisual = Boom })]),
-            });
+            content = content.WithDefinitions(
+                content.Definitions with
+                {
+                    Spells = new DefinitionCatalog<SpellDefinition>([
+                        .. new[] { Bolt, Slow, Whirl, Arrow, Dash, Mend, Dart }.Select(spell =>
+                            spell with
+                            {
+                                ImpactVisual = Boom,
+                            }
+                        ),
+                    ]),
+                }
+            );
             Zone = CoreSystemTestKit.NewZone(content, withSystems: false);
         }
 
@@ -134,9 +143,9 @@ public sealed class SpellSystemTests
 
         internal void Walk(EntityHandle entity, long tick)
         {
-            Zone.AddCommand(new MoveCommand(entity, (uint)tick, CryBits.Contracts.Movement.Free.Heading.Down.Value, MovementMode.Walk));
+            Zone.AddCommand(new MoveCommand(entity, (uint)tick, Heading.Down.Value, MovementMode.Walk));
             Zone.Boundary.Events.BeginPhase();
-            new CryBits.Gameplay.Server.Movement.MovementSystem().Execute(Zone.Context(tick));
+            new Server.Movement.MovementSystem().Execute(Zone.Context(tick));
             Zone.Boundary.Commands.Clear();
             Zone.Boundary.Events.EndPhase();
         }
@@ -350,7 +359,11 @@ public sealed class SpellSystemTests
     {
         var door = new TilePosition(2, 3);
         var field = new Field(
-            warps: [new WarpEdge(door, new WarpTarget(CoreSystemTestKit.WarpMap, new TilePosition(5, 5), Direction.Down))]);
+            warps:
+            [
+                new WarpEdge(door, new WarpTarget(CoreSystemTestKit.WarpMap, new TilePosition(5, 5), Direction.Down)),
+            ]
+        );
         var alice = field.Caster(1, 2, 1);
 
         field.Cast(alice, Dash, EntityHandle.None, 1000);
@@ -370,10 +383,14 @@ public sealed class SpellSystemTests
             Restrictions = StatusRestriction.CannotMove,
             DurationTicks = 100,
         };
-        var field = new Field(change: content => content.WithDefinitions(content.Definitions with
-        {
-            Statuses = new DefinitionCatalog<StatusDefinition>([stun]),
-        }));
+        var field = new Field(change: content =>
+            content.WithDefinitions(
+                content.Definitions with
+                {
+                    Statuses = new DefinitionCatalog<StatusDefinition>([stun]),
+                }
+            )
+        );
         var alice = field.Caster(1, 2, 1);
         field.World.Add(alice, ActiveStatuses.Empty.WithSlot(0, new StatusInstance(stun.Id, default, 0, 0, 0, 1)));
 
@@ -384,8 +401,7 @@ public sealed class SpellSystemTests
 
     private static ContentSnapshot WithEvent(ContentSnapshot content, ContentId<EventDefinition> id, TilePosition tile)
     {
-        var events = new DefinitionCatalog<EventDefinition>(
-        [
+        var events = new DefinitionCatalog<EventDefinition>([
             new EventDefinition
             {
                 Id = id,
@@ -393,19 +409,29 @@ public sealed class SpellSystemTests
                 Pages = [new EventPage { Blocks = true }],
             },
         ]);
-        var maps = content.Maps.Items.Select(map => map.Definition.Id != CoreSystemTestKit.Map
-            ? map
-            : new MapContent(
-                map.Definition with { Events = [new EventPlacement(Guid.Parse("e7e70000-0000-4000-8000-0000000000ab"), id, tile)] },
-                map.Chunks));
+        var maps = content.Maps.Items.Select(map =>
+            map.Definition.Id != CoreSystemTestKit.Map
+                ? map
+                : new MapContent(
+                    map.Definition with
+                    {
+                        Events = [new EventPlacement(Guid.Parse("e7e70000-0000-4000-8000-0000000000ab"), id, tile)],
+                    },
+                    map.Chunks
+                )
+        );
         return new ContentSnapshot(
             content.Revision,
             content.SchemaVersion,
-            content.Definitions with { Events = events },
+            content.Definitions with
+            {
+                Events = events,
+            },
             new MapCatalog([.. maps]),
             content.Assets,
             content.Rules,
-            content.Localization);
+            content.Localization
+        );
     }
 
     [Fact]

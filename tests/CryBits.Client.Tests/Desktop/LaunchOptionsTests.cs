@@ -7,13 +7,16 @@ public sealed class LaunchOptionsTests
     [Fact]
     public void Single_player_is_a_flag_and_keeps_the_other_options()
     {
-        LaunchOptions options = LaunchOptions.Parse(
-        [
-            "--game", "artifacts/game",
+        var options = LaunchOptions.Parse([
+            "--game",
+            "artifacts/game",
             "--single-player",
-            "--database", "saves/hero.db",
-            "--server-program", "artifacts/bin/CryBits.Server.App/debug/CryBits.Server.App.dll",
-            "--volume", "0",
+            "--database",
+            "saves/hero.db",
+            "--server-program",
+            "artifacts/bin/CryBits.Server.App/debug/CryBits.Server.App.dll",
+            "--volume",
+            "0",
         ]);
 
         Assert.True(options.SinglePlayer);
@@ -26,8 +29,15 @@ public sealed class LaunchOptionsTests
     [Fact]
     public void A_remote_server_is_given_with_its_pin_and_login_port()
     {
-        LaunchOptions options = LaunchOptions.Parse(
-            ["--server", "game.example.org:9000", "--login-port", "9001", "--pin", "ab12", "--trust-ca"]);
+        var options = LaunchOptions.Parse([
+            "--server",
+            "game.example.org:9000",
+            "--login-port",
+            "9001",
+            "--pin",
+            "ab12",
+            "--trust-ca",
+        ]);
 
         Assert.Equal("game.example.org", options.Host);
         Assert.Equal(9001, options.LoginPort);
@@ -38,7 +48,7 @@ public sealed class LaunchOptionsTests
     [Fact]
     public void An_unknown_option_still_fails_with_the_usage()
     {
-        ArgumentException error = Assert.Throws<ArgumentException>(() => LaunchOptions.Parse(["--nope", "1"]));
+        var error = Assert.Throws<ArgumentException>(() => LaunchOptions.Parse(["--nope", "1"]));
 
         Assert.Contains("Unknown option", error.Message, StringComparison.Ordinal);
         Assert.Contains("--single-player", error.Message, StringComparison.Ordinal);

@@ -22,19 +22,14 @@ public class SystemGraphException : InvalidOperationException
     /// <param name="code">The stable failure category.</param>
     /// <param name="message">A human-readable description; never parsed by a client.</param>
     public SystemGraphException(SystemGraphErrorCode code, string message)
-        : this(code, message, [])
-    {
-    }
+        : this(code, message, []) { }
 
     /// <summary>Creates a graph build failure that names the types involved.</summary>
     /// <param name="code">The stable failure category.</param>
     /// <param name="message">A human-readable description; never parsed by a client.</param>
     /// <param name="participants">The types involved in the failure, in a deterministic order.</param>
     /// <exception cref="ArgumentNullException"><paramref name="participants"/> is <see langword="null"/>.</exception>
-    public SystemGraphException(
-        SystemGraphErrorCode code,
-        string message,
-        IReadOnlyList<Type> participants)
+    public SystemGraphException(SystemGraphErrorCode code, string message, IReadOnlyList<Type> participants)
         : base(message)
     {
         ArgumentNullException.ThrowIfNull(participants);

@@ -1,4 +1,3 @@
-using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
@@ -36,10 +35,13 @@ public static class LootTest
             }
         }
 
-        return [.. totals
-            .Select(static pair => new LootTally(pair.Key, pair.Value.Uses, pair.Value.Amount))
-            .OrderByDescending(static tally => tally.Uses)
-            .ThenBy(static tally => tally.Item.Value)];
+        return
+        [
+            .. totals
+                .Select(static pair => new LootTally(pair.Key, pair.Value.Uses, pair.Value.Amount))
+                .OrderByDescending(static tally => tally.Uses)
+                .ThenBy(static tally => tally.Item.Value),
+        ];
     }
 }
 

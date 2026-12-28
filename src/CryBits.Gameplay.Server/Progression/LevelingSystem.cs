@@ -1,14 +1,14 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Progression;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Vitals;
 
 namespace CryBits.Gameplay.Server.Progression;
 
@@ -43,7 +43,8 @@ namespace CryBits.Gameplay.Server.Progression;
         typeof(PendingLevelReward),
     ],
     Writes = [typeof(ProgressionState), typeof(VitalPools), typeof(PendingLevelReward)],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class LevelingSystem : ISystem
 {
     /// <inheritdoc />
@@ -73,10 +74,12 @@ public sealed class LevelingSystem : ISystem
     {
         var world = context.World;
         var handle = command.Actor;
-        if (!world.Entities.IsAlive(handle)
+        if (
+            !world.Entities.IsAlive(handle)
             || !world.Has<ProgressionState>(handle)
             || !world.Has<VitalPools>(handle)
-            || !world.Has<PlayerProfile>(handle))
+            || !world.Has<PlayerProfile>(handle)
+        )
         {
             return;
         }
@@ -85,11 +88,14 @@ public sealed class LevelingSystem : ISystem
         var vitals = world.Read<VitalPools>(handle);
         if (progression.StatPoints <= 0 || vitals.IsDead)
         {
-            context.Events?.Emit(new CommandRejectedEvent(
-                handle,
-                command.Sequence,
-                CommandRejectionReason.InvalidState,
-                context.Tick.Tick));
+            context.Events?.Emit(
+                new CommandRejectedEvent(
+                    handle,
+                    command.Sequence,
+                    CommandRejectionReason.InvalidState,
+                    context.Tick.Tick
+                )
+            );
             return;
         }
 
@@ -104,7 +110,10 @@ public sealed class LevelingSystem : ISystem
         {
             AttributeKind.Strength => spent with { Strength = DerivedVitals.SaturatingAdd(spent.Strength, 1) },
             AttributeKind.Endurance => spent with { Endurance = DerivedVitals.SaturatingAdd(spent.Endurance, 1) },
-            AttributeKind.Intelligence => spent with { Intelligence = DerivedVitals.SaturatingAdd(spent.Intelligence, 1) },
+            AttributeKind.Intelligence => spent with
+            {
+                Intelligence = DerivedVitals.SaturatingAdd(spent.Intelligence, 1),
+            },
             AttributeKind.Agility => spent with { Agility = DerivedVitals.SaturatingAdd(spent.Agility, 1) },
             AttributeKind.Will => spent with { Will = DerivedVitals.SaturatingAdd(spent.Will, 1) },
             _ => progression,
@@ -121,11 +130,12 @@ public sealed class LevelingSystem : ISystem
     private static void AllocateNamed(
         in SystemContext context,
         World world,
-        CryBits.Core.Ids.EntityHandle handle,
+        Core.Ids.EntityHandle handle,
         in PlayerCommand<AllocateStat> command,
         in ProgressionState progression,
         in VitalPools vitals,
-        string statKey)
+        string statKey
+    )
     {
         var stats = context.Content.Definitions.Stats;
         var all = stats.All;
@@ -141,29 +151,34 @@ public sealed class LevelingSystem : ISystem
 
         if (index < 0 || !all[index].Spendable || all[index].IsDerived)
         {
-            context.Events?.Emit(new CommandRejectedEvent(
-                handle,
-                command.Sequence,
-                CommandRejectionReason.InvalidState,
-                context.Tick.Tick));
+            context.Events?.Emit(
+                new CommandRejectedEvent(
+                    handle,
+                    command.Sequence,
+                    CommandRejectionReason.InvalidState,
+                    context.Tick.Tick
+                )
+            );
             return;
         }
 
-        var equipment = world.Has<EquipmentState>(handle)
-            ? world.Read<EquipmentState>(handle)
-            : EquipmentState.Empty;
+        var equipment = world.Has<EquipmentState>(handle) ? world.Read<EquipmentState>(handle) : EquipmentState.Empty;
         var effective = DerivedVitals.ResolveCustomStats(
             context.Content,
             progression,
             equipment,
-            world.Read<PlayerProfile>(handle));
+            world.Read<PlayerProfile>(handle)
+        );
         if (effective.Get(index) >= all[index].Maximum)
         {
-            context.Events?.Emit(new CommandRejectedEvent(
-                handle,
-                command.Sequence,
-                CommandRejectionReason.InvalidState,
-                context.Tick.Tick));
+            context.Events?.Emit(
+                new CommandRejectedEvent(
+                    handle,
+                    command.Sequence,
+                    CommandRejectionReason.InvalidState,
+                    context.Tick.Tick
+                )
+            );
             return;
         }
 
@@ -184,22 +199,23 @@ public sealed class LevelingSystem : ISystem
     private static void Recompute(
         in SystemContext context,
         World world,
-        CryBits.Core.Ids.EntityHandle handle,
+        Core.Ids.EntityHandle handle,
         in ProgressionState progression,
-        in VitalPools vitals)
+        in VitalPools vitals
+    )
     {
-        var equipment = world.Has<EquipmentState>(handle)
-            ? world.Read<EquipmentState>(handle)
-            : EquipmentState.Empty;
+        var equipment = world.Has<EquipmentState>(handle) ? world.Read<EquipmentState>(handle) : EquipmentState.Empty;
 
-        if (DerivedVitals.TryRecompute(
+        if (
+            DerivedVitals.TryRecompute(
                 context.Content,
                 world.Read<PlayerProfile>(handle),
                 progression,
                 equipment,
                 vitals,
-                out var updated)
-            && !updated.Equals(vitals))
+                out var updated
+            ) && !updated.Equals(vitals)
+        )
         {
             using var write = world.Write<VitalPools>(handle);
             write.Value = updated;
@@ -214,14 +230,16 @@ public sealed class LevelingSystem : ISystem
     /// A producer that runs in the same phase as this system calls this directly, because the event it
     /// emits only becomes readable in the next phase.
     /// </remarks>
-    internal static void Award(in SystemContext context, CryBits.Core.Ids.EntityHandle handle, long amount)
+    internal static void Award(in SystemContext context, Core.Ids.EntityHandle handle, long amount)
     {
         var world = context.World;
-        if (amount <= 0
+        if (
+            amount <= 0
             || !world.Entities.IsAlive(handle)
             || !world.Has<ProgressionState>(handle)
             || !world.Has<VitalPools>(handle)
-            || !world.Has<PlayerProfile>(handle))
+            || !world.Has<PlayerProfile>(handle)
+        )
         {
             return;
         }
@@ -233,9 +251,10 @@ public sealed class LevelingSystem : ISystem
     private static void Apply(
         in SystemContext context,
         World world,
-        CryBits.Core.Ids.EntityHandle handle,
+        Core.Ids.EntityHandle handle,
         long amount,
-        in ProgressionRules rules)
+        in ProgressionRules rules
+    )
     {
         context.Content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(handle).Class, out var definition);
         var perLevel = definition?.StatPointsPerLevel ?? rules.StatPointsPerLevel;
@@ -253,12 +272,7 @@ public sealed class LevelingSystem : ISystem
         }
 
         var leveled = level != progression.Level;
-        var updatedProgression = progression with
-        {
-            Experience = experience,
-            Level = level,
-            StatPoints = statPoints,
-        };
+        var updatedProgression = progression with { Experience = experience, Level = level, StatPoints = statPoints };
 
         using (var write = world.Write<ProgressionState>(handle))
         {

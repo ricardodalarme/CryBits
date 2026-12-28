@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using CryBits.Contracts.Common;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
@@ -6,6 +5,7 @@ using CryBits.Networking.Messages;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Ticking;
 using CryBits.Simulation.Game;
+using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Tests.Sessions;
 
@@ -41,9 +41,7 @@ public sealed class ServerIngressTests
             .SelectMany(actor => new[] { 1u, 2u }.Select(sequence => (actor.Id, sequence)))
             .ToArray();
 
-        Assert.Equal(
-            expected,
-            decoder.Frames.Select(frame => (frame.SessionId, frame.Sequence)).ToArray());
+        Assert.Equal(expected, decoder.Frames.Select(frame => (frame.SessionId, frame.Sequence)).ToArray());
     }
 
     [Fact]
@@ -70,7 +68,7 @@ public sealed class ServerIngressTests
 
         ingress.Drain(Tick.Zero);
 
-        Assert.Equal([low.Id, high.Id], decoder.Frames.Select(frame => frame.SessionId).ToArray());
+        Assert.Equal([low.Id, high.Id], [.. decoder.Frames.Select(frame => frame.SessionId)]);
     }
 
     [Fact]
@@ -93,16 +91,21 @@ public sealed class ServerIngressTests
             var zone = index % 2 == 0 ? zoneA : zoneB;
             var record = TestData.Character();
             record = record.WithState(
-                record.State with { Zone = zone.Id },
+                record.State with
+                {
+                    Zone = zone.Id,
+                },
                 record.ContentRevision,
                 record.UpdatedAt,
-                record.LastSeenAt);
+                record.LastSeenAt
+            );
 
             var actor = await IngressTestKit.CreateActiveSessionAsync(
                 queue,
                 zone: zone.Id,
-                sessionId: new SessionId(new Guid($"00000000-0000-0000-0000-{(index + 1):D12}")),
-                record: record);
+                sessionId: new SessionId(new Guid($"00000000-0000-0000-0000-{index + 1:D12}")),
+                record: record
+            );
             manager.Live.Add(actor);
             queue.TryEnqueue(IngressTestKit.Command(actor.Id, 1));
         }
@@ -112,7 +115,8 @@ public sealed class ServerIngressTests
             manager,
             [IngressTestKit.NewPlan(zoneA), IngressTestKit.NewPlan(zoneB)],
             decoder,
-            IngressTestKit.Transitional);
+            IngressTestKit.Transitional
+        );
 
         ingress.Drain(Tick.Zero);
 
@@ -155,19 +159,15 @@ public sealed class ServerIngressTests
             new RecordingDrainSteps(),
             blocking,
             new FakeEntryGate(),
-            new CryBits.Server.Setup.SessionTimeoutOptions(),
-            8);
+            new Server.Setup.SessionTimeoutOptions(),
+            8
+        );
 
         blocking.TryEnqueue(IngressTestKit.Command(actor.Id, 1));
 
         var manager = new TestSessionManager();
         manager.Live.Add(actor);
-        var ingress = NewIngress(
-            blocking,
-            manager,
-            [],
-            new RecordingCommandDecoder(),
-            IngressTestKit.Transitional);
+        var ingress = NewIngress(blocking, manager, [], new RecordingCommandDecoder(), IngressTestKit.Transitional);
 
         var result = ingress.Drain(Tick.Zero);
 
@@ -187,15 +187,22 @@ public sealed class ServerIngressTests
             new RecordingDrainSteps(),
             queue,
             new FakeEntryGate(),
-            new CryBits.Server.Setup.SessionTimeoutOptions(),
-            8);
+            new Server.Setup.SessionTimeoutOptions(),
+            8
+        );
         queue.TryEnqueue(IngressTestKit.Command(actor.Id, 1));
         actor.RequestAbort(SessionCloseReason.ServerShutdown);
         var manager = new TestSessionManager();
         manager.Live.Add(actor);
         var logger = new WarningLogger();
         var ingress = NewIngress(
-            queue, manager, [], new RecordingCommandDecoder(), IngressTestKit.Transitional, logger: logger);
+            queue,
+            manager,
+            [],
+            new RecordingCommandDecoder(),
+            IngressTestKit.Transitional,
+            logger: logger
+        );
 
         _ = ingress.Drain(Tick.Zero);
 
@@ -218,7 +225,8 @@ public sealed class ServerIngressTests
             EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter)
+            Func<TState, Exception?, string> formatter
+        )
         {
             if (logLevel >= LogLevel.Warning)
             {
@@ -307,7 +315,8 @@ public sealed class ServerIngressTests
             new ZoneTickRegistry([IngressTestKit.NewPlan(zone)]),
             decoder,
             rejections,
-            ThirtyHertz);
+            ThirtyHertz
+        );
 
         // ProtocolError is declared on the control channel; wrapping it in a command frame must not turn
         // it into a game command.
@@ -361,11 +370,8 @@ public sealed class ServerIngressTests
             decoder,
             new RecordingRejectionSink(),
             ThirtyHertz,
-            new ServerIngressOptions
-            {
-                RequireDeclaredCommandChannel = false,
-                MaxPayloadBytes = 8,
-            });
+            new ServerIngressOptions { RequireDeclaredCommandChannel = false, MaxPayloadBytes = 8 }
+        );
 
         queue.TryEnqueue(IngressTestKit.Command(actor.Id, 1));
 
@@ -388,11 +394,19 @@ public sealed class ServerIngressTests
         {
             ThrowOnDecode = _ => new CommandValidationException(
                 CommandRejectionReason.OutOfRange,
-                "The slot is outside the inventory."),
+                "The slot is outside the inventory."
+            ),
         };
         var zone = IngressTestKit.NewZone();
         zone.World.Create(IngressTestKit.PlayerKey);
-        var ingress = NewIngress(queue, manager, [IngressTestKit.NewPlan(zone)], decoder, IngressTestKit.Transitional, rejections);
+        var ingress = NewIngress(
+            queue,
+            manager,
+            [IngressTestKit.NewPlan(zone)],
+            decoder,
+            IngressTestKit.Transitional,
+            rejections
+        );
 
         queue.TryEnqueue(IngressTestKit.Command(actor.Id, 1));
 
@@ -416,7 +430,8 @@ public sealed class ServerIngressTests
         {
             ThrowOnDecode = _ => new CommandValidationException(
                 CommandRejectionReason.Unauthorized,
-                "The acting entity alias belongs to the zone the session left."),
+                "The acting entity alias belongs to the zone the session left."
+            ),
         };
         var zone = IngressTestKit.NewZone();
         zone.World.Create(IngressTestKit.PlayerKey);
@@ -425,10 +440,7 @@ public sealed class ServerIngressTests
         // The client already acknowledged the new zone's snapshot, yet a packet sent before the warp
         // still arrives on the commands channel.
         Assert.True(actor.Observer.AcknowledgeSnapshot(4));
-        queue.TryEnqueue(IngressTestKit.Command(
-            actor.Id,
-            1,
-            IngressTestKit.FrameBytes(1, MessageIds.Move)));
+        queue.TryEnqueue(IngressTestKit.Command(actor.Id, 1, IngressTestKit.FrameBytes(1, MessageIds.Move)));
 
         var result = ingress.Drain(Tick.Zero);
 
@@ -450,17 +462,15 @@ public sealed class ServerIngressTests
         {
             ThrowOnDecode = _ => new CommandValidationException(
                 CommandRejectionReason.Unauthorized,
-                "The acting entity alias is not this session's character."),
+                "The acting entity alias is not this session's character."
+            ),
         };
         var zone = IngressTestKit.NewZone();
         zone.World.Create(IngressTestKit.PlayerKey);
         var ingress = NewIngress(queue, manager, [IngressTestKit.NewPlan(zone)], decoder, null, rejections);
 
         Assert.True(actor.Observer.AcknowledgeSnapshot(4));
-        queue.TryEnqueue(IngressTestKit.Command(
-            actor.Id,
-            1,
-            IngressTestKit.FrameBytes(1, MessageIds.ModuleCommand)));
+        queue.TryEnqueue(IngressTestKit.Command(actor.Id, 1, IngressTestKit.FrameBytes(1, MessageIds.ModuleCommand)));
 
         var result = ingress.Drain(Tick.Zero);
 
@@ -514,7 +524,8 @@ public sealed class ServerIngressTests
                 CommandsPerSecond = 30,
                 BurstCapacity = 1,
                 MaxCommandsPerSessionPerTick = 8,
-            });
+            }
+        );
 
         for (uint sequence = 1; sequence <= 5; sequence++)
         {
@@ -551,7 +562,8 @@ public sealed class ServerIngressTests
                 CommandsPerSecond = 30,
                 BurstCapacity = 1,
                 MaxCommandsPerSessionPerTick = 8,
-            });
+            }
+        );
 
         queue.TryEnqueue(IngressTestKit.Command(actor.Id, 1));
         queue.TryEnqueue(IngressTestKit.Command(actor.Id, 2));
@@ -573,7 +585,9 @@ public sealed class ServerIngressTests
         zone.World.Create(IngressTestKit.PlayerKey);
         var hashBefore = ZoneStateHash.Compute(zone);
 
-        actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Commands, IngressTestKit.FrameBytes(1).ToArray()));
+        actor.TryEnqueue(
+            SessionMessage.CommandPayload.CopyOf(ChannelKind.Commands, IngressTestKit.FrameBytes(1).ToArray())
+        );
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, queue.Count);
@@ -630,7 +644,8 @@ public sealed class ServerIngressTests
                 CommandsPerSecond = 120,
                 BurstCapacity = 60,
             },
-            metrics);
+            metrics
+        );
 
         for (uint sequence = 1; sequence <= 5; sequence++)
         {
@@ -653,7 +668,13 @@ public sealed class ServerIngressTests
         var manager = new TestSessionManager();
         manager.Live.Add(actor);
         var zone = IngressTestKit.NewZone();
-        var ingress = NewIngress(queue, manager, [IngressTestKit.NewPlan(zone)], new RecordingCommandDecoder(), IngressTestKit.Transitional);
+        var ingress = NewIngress(
+            queue,
+            manager,
+            [IngressTestKit.NewPlan(zone)],
+            new RecordingCommandDecoder(),
+            IngressTestKit.Transitional
+        );
 
         queue.TryEnqueue(IngressTestKit.Command(actor.Id, 1));
 
@@ -687,7 +708,8 @@ public sealed class ServerIngressTests
                 MaxSaturatedTicks = 2,
                 CommandsPerSecond = 1000,
                 BurstCapacity = 1000,
-            });
+            }
+        );
 
         for (uint sequence = 1; sequence <= 8; sequence++)
         {
@@ -711,7 +733,13 @@ public sealed class ServerIngressTests
         var manager = new TestSessionManager();
         var zone = IngressTestKit.NewZone();
         zone.World.Create(IngressTestKit.PlayerKey);
-        var ingress = NewIngress(queue, manager, [IngressTestKit.NewPlan(zone)], new RecordingCommandDecoder(), IngressTestKit.Transitional);
+        var ingress = NewIngress(
+            queue,
+            manager,
+            [IngressTestKit.NewPlan(zone)],
+            new RecordingCommandDecoder(),
+            IngressTestKit.Transitional
+        );
 
         // First drain sees the session and accepts its command.
         manager.Live.Add(actor);
@@ -739,7 +767,13 @@ public sealed class ServerIngressTests
 
         // The actor never enters the manager, so ingress has no live session and no state entry for it.
         var manager = new TestSessionManager();
-        var ingress = NewIngress(queue, manager, [IngressTestKit.NewPlan(zone)], new RecordingCommandDecoder(), IngressTestKit.Transitional);
+        var ingress = NewIngress(
+            queue,
+            manager,
+            [IngressTestKit.NewPlan(zone)],
+            new RecordingCommandDecoder(),
+            IngressTestKit.Transitional
+        );
 
         queue.TryEnqueue(IngressTestKit.Command(actor.Id, 1));
         queue.TryEnqueue(IngressTestKit.Command(actor.Id, 2));
@@ -772,7 +806,8 @@ public sealed class ServerIngressTests
         ICommandMessageDecoder decoder,
         ServerIngressOptions? options = null,
         ICommandRejectionSink? rejections = null,
-        ILogger<ServerIngress>? logger = null) =>
+        ILogger<ServerIngress>? logger = null
+    ) =>
         new(
             source,
             sessions,
@@ -781,5 +816,6 @@ public sealed class ServerIngressTests
             rejections ?? new RecordingRejectionSink(),
             ThirtyHertz,
             options,
-            logger: logger);
+            logger: logger
+        );
 }

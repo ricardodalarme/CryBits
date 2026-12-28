@@ -1,11 +1,11 @@
+using System.Collections.Immutable;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
-namespace CryBits.Simulation.Tests.Motion;
+namespace CryBits.Simulation.Tests.Movement;
 
 /// <summary>Builds published map content for the movement and pathfinding tests.</summary>
 internal static class TestMapCatalog
@@ -42,7 +42,8 @@ internal static class TestMapCatalog
         Func<TilePosition, TileAttribute?>? attributes = null,
         Func<TilePosition, ushort>? groundAsset = null,
         int paletteLength = 1,
-        Func<ChunkCoord, bool>? publishChunk = null)
+        Func<ChunkCoord, bool>? publishChunk = null
+    )
     {
         var chunks = ImmutableDictionary.CreateBuilder<ChunkCoord, MapChunk>();
         var manifest = new List<ChunkEntry>();
@@ -90,7 +91,8 @@ internal static class TestMapCatalog
         ChunkCoord coord,
         Func<TilePosition, bool>? blocked,
         Func<TilePosition, TileAttribute?>? attributes,
-        Func<TilePosition, ushort>? groundAsset)
+        Func<TilePosition, ushort>? groundAsset
+    )
     {
         var collision = CollisionMask.Empty;
         var authored = ImmutableDictionary.CreateBuilder<int, TileAttribute>();
@@ -130,7 +132,8 @@ internal static class TestMapCatalog
                 ImmutableArray.Create(ground!),
                 ImmutableArray.Create(sourceX!),
                 ImmutableArray.Create(sourceY!),
-                ImmutableArray.Create(flags!));
+                ImmutableArray.Create(flags!)
+            );
 
         return new MapChunk(
             coord,
@@ -139,6 +142,7 @@ internal static class TestMapCatalog
             groundLayer,
             TileLayer.Empty,
             collision,
-            authored.ToImmutable());
+            authored.ToImmutable()
+        );
     }
 }

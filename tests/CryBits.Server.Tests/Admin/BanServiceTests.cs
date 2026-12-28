@@ -1,12 +1,11 @@
+using System.Collections.Immutable;
 using CryBits.Core.Results;
 using CryBits.Networking.Messages;
-using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
 using CryBits.Server.Accounts;
 using CryBits.Server.Admin;
 using CryBits.Server.Saving;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Admin;
 
@@ -40,25 +39,13 @@ public sealed class BanServiceTests
     {
         var ct = TestContext.Current.CancellationToken;
         var accounts = new FakeAccountRepository();
-        var store = new FakePersistenceStoreFactory(
-            accounts,
-            new FakeCharacterRepository());
+        var store = new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository());
         var bans = new BanService(store);
-        var banned = await bans.BanAsync(
-            BanKind.Address,
-            "2001:db8:1:2:aaaa::1",
-            null,
-            "host",
-            ct);
+        var banned = await bans.BanAsync(BanKind.Address, "2001:db8:1:2:aaaa::1", null, "host", ct);
         Assert.True(banned.IsSuccess, banned.IsFailure ? banned.Error.Message : null);
 
         var hasher = new Argon2IdPasswordHasher(Fast);
-        var service = new RegistrationService(
-            store,
-            hasher,
-            timeProvider: null,
-            logger: null,
-            bans: bans);
+        var service = new RegistrationService(store, hasher, timeProvider: null, logger: null, bans: bans);
 
         for (var index = 0; index < RegistrationService.AttemptsPerAddressPerMinute; index++)
         {
@@ -66,7 +53,8 @@ public sealed class BanServiceTests
                 $"hero{index}",
                 "password-1",
                 address: "2001:db8:1:2:bbbb::2",
-                cancellationToken: ct);
+                cancellationToken: ct
+            );
             Assert.Equal(AccountError.RegistrationClosed, refused.Error);
         }
 
@@ -74,7 +62,8 @@ public sealed class BanServiceTests
             "hero_extra",
             "password-1",
             address: "2001:db8:1:2:bbbb::2",
-            cancellationToken: ct);
+            cancellationToken: ct
+        );
         Assert.Equal(AccountError.TooManyAttempts, limited.Error);
     }
 
@@ -82,11 +71,13 @@ public sealed class BanServiceTests
     {
         public Task<IPersistenceScope> OpenScopeAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IPersistenceScope>(
-                new CryBits.Server.Tests.FakePersistenceScope(
+                new FakePersistenceScope(
                     new FakeAccountRepository(),
                     new FakeCharacterRepository(),
                     new FailingBanRepository(),
-                    new FakeAdminAuditRepository()));
+                    new FakeAdminAuditRepository()
+                )
+            );
     }
 
     private sealed class FailingBanRepository : IBanRepository
@@ -94,23 +85,18 @@ public sealed class BanServiceTests
         public Task<Result<BanRecord>> GetAsync(
             BanKind kind,
             string target,
-            CancellationToken cancellationToken = default) =>
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(Result<BanRecord>.Fail(PersistenceErrors.InvalidStateError("ban store down")));
+
+        public Task<Result<BanRecord>> CreateAsync(BanRecord ban, CancellationToken cancellationToken = default) =>
             Task.FromResult(Result<BanRecord>.Fail(PersistenceErrors.InvalidStateError("ban store down")));
 
-        public Task<Result<BanRecord>> CreateAsync(
-            BanRecord ban,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result<BanRecord>.Fail(PersistenceErrors.InvalidStateError("ban store down")));
-
-        public Task<Result> DeleteAsync(
-            BanKind kind,
-            string target,
-            CancellationToken cancellationToken = default) =>
+        public Task<Result> DeleteAsync(BanKind kind, string target, CancellationToken cancellationToken = default) =>
             Task.FromResult(Result.Fail(PersistenceErrors.InvalidStateError("ban store down")));
 
-        public Task<Result<ImmutableArray<BanRecord>>> ListAsync(
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result<ImmutableArray<BanRecord>>.Fail(
-                PersistenceErrors.InvalidStateError("ban store down")));
+        public Task<Result<ImmutableArray<BanRecord>>> ListAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(
+                Result<ImmutableArray<BanRecord>>.Fail(PersistenceErrors.InvalidStateError("ban store down"))
+            );
     }
 }

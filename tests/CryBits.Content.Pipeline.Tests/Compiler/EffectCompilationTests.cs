@@ -1,12 +1,10 @@
 using System.Text.Json.Nodes;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Diagnostics;
-using CryBits.Content.Pipeline.Tests.Compiler;
 using CryBits.Content.Reading;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
-using Xunit;
 
 namespace CryBits.Content.Pipeline.Tests.Compiler;
 
@@ -28,7 +26,8 @@ public sealed class EffectCompilationTests
                   { "type": "give_item", "item": "{{CompilerTestWorkspace.ItemId}}", "amount": 2 },
                   { "type": "give_experience", "amount": 7 }
                 ]
-                """);
+                """
+            );
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
         });
 
@@ -44,7 +43,8 @@ public sealed class EffectCompilationTests
                 new GiveItemEffect(new ContentId<ItemDefinition>(CompilerTestWorkspace.ItemId), 2),
                 new GiveExperienceEffect(7),
             ],
-            item.Effects);
+            item.Effects
+        );
     }
 
     /// <summary>An unregistered effect type fails with the file, item, effect path, and known names.</summary>
@@ -55,16 +55,17 @@ public sealed class EffectCompilationTests
         {
             var definitions = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.DefinitionsPath])!.AsObject();
             definitions["items"]![0]!.AsObject()["effects"] = JsonNode.Parse(
-                """[ { "type": "mygame.unknown", "amount": 3 } ]""");
+                """[ { "type": "mygame.unknown", "amount": 3 } ]"""
+            );
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
         });
 
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        var diagnostic = Assert.Single(
-            result.Diagnostics,
-            static candidate => candidate.Code == CompileDiagnosticCodes.UnknownEffectType);
+        var diagnostic = Assert.Single(result.Diagnostics, static candidate =>
+            candidate.Code == CompileDiagnosticCodes.UnknownEffectType
+        );
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
         Assert.Contains("definitions/core.json", diagnostic.Source, StringComparison.Ordinal);
         Assert.Contains("items[0]", diagnostic.Source, StringComparison.Ordinal);
@@ -79,17 +80,16 @@ public sealed class EffectCompilationTests
         using var workspace = CompilerTestWorkspace.Create(static files =>
         {
             var definitions = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.DefinitionsPath])!.AsObject();
-            definitions["items"]![0]!.AsObject()["effects"] = JsonNode.Parse(
-                """[ { "type": "heal" } ]""");
+            definitions["items"]![0]!.AsObject()["effects"] = JsonNode.Parse("""[ { "type": "heal" } ]""");
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
         });
 
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        var diagnostic = Assert.Single(
-            result.Diagnostics,
-            static candidate => candidate.Message.Contains("effects[0].amount", StringComparison.Ordinal));
+        var diagnostic = Assert.Single(result.Diagnostics, static candidate =>
+            candidate.Message.Contains("effects[0].amount", StringComparison.Ordinal)
+        );
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
     }
 
@@ -101,7 +101,8 @@ public sealed class EffectCompilationTests
         {
             var definitions = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.DefinitionsPath])!.AsObject();
             definitions["items"]![0]!.AsObject()["effects"] = JsonNode.Parse(
-                """[ { "type": "heal", "amount": -5 } ]""");
+                """[ { "type": "heal", "amount": -5 } ]"""
+            );
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
         });
 
@@ -109,9 +110,9 @@ public sealed class EffectCompilationTests
 
         Assert.False(result.Success);
         var source = FormattableString.Invariant($"item/{CompilerTestWorkspace.ItemId:D}");
-        var diagnostic = Assert.Single(
-            result.Diagnostics,
-            candidate => candidate.Code == ValidationCodes.InvalidEffect && candidate.Source == source);
+        var diagnostic = Assert.Single(result.Diagnostics, candidate =>
+            candidate.Code == ValidationCodes.InvalidEffect && candidate.Source == source
+        );
         Assert.Contains("effects[0].amount", diagnostic.Message, StringComparison.Ordinal);
     }
 
@@ -124,7 +125,8 @@ public sealed class EffectCompilationTests
         {
             var definitions = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.DefinitionsPath])!.AsObject();
             definitions["items"]![0]!.AsObject()["effects"] = JsonNode.Parse(
-                $$"""[ { "type": "give_item", "item": "{{missing}}", "amount": 1 } ]""");
+                $$"""[ { "type": "give_item", "item": "{{missing}}", "amount": 1 } ]"""
+            );
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
         });
 
@@ -132,9 +134,9 @@ public sealed class EffectCompilationTests
 
         Assert.False(result.Success);
         var source = FormattableString.Invariant($"item/{CompilerTestWorkspace.ItemId:D}");
-        var diagnostic = Assert.Single(
-            result.Diagnostics,
-            candidate => candidate.Code == ValidationCodes.MissingItem && candidate.Source == source);
+        var diagnostic = Assert.Single(result.Diagnostics, candidate =>
+            candidate.Code == ValidationCodes.MissingItem && candidate.Source == source
+        );
         Assert.Contains("effects[0].item", diagnostic.Message, StringComparison.Ordinal);
         Assert.Contains(missing.ToString("D"), diagnostic.Message, StringComparison.Ordinal);
     }

@@ -35,7 +35,8 @@ public sealed class EventRouter : IEventFanOutStep, ICommandRejectionSink, IProt
         ObserverDirectory observers,
         OutboundSends sends,
         ServerMetrics metrics,
-        ModuleEventDispatcher events)
+        ModuleEventDispatcher events
+    )
     {
         _sessions = sessions;
         _content = content;
@@ -116,10 +117,12 @@ public sealed class EventRouter : IEventFanOutStep, ICommandRejectionSink, IProt
         {
             var actor = _tickSessions.Found[index];
 
-            if (actor.State != SessionState.Active
+            if (
+                actor.State != SessionState.Active
                 || actor.HasDisconnected
                 || !_observers.TryGetValue(actor.Id, out var entry)
-                || entry.Zone != plan.Zone.Id)
+                || entry.Zone != plan.Zone.Id
+            )
             {
                 // The session has no observer in this zone yet, or it belongs to another zone: it has no
                 // alias table to resolve the facts against, so it must not receive them.
@@ -209,11 +212,19 @@ public sealed class EventRouter : IEventFanOutStep, ICommandRejectionSink, IProt
                 }
 
                 var fact = new VisualCueEvent(
-                    arrival.Who, effect.Id, arrival.At.Map, arrival.At.World, tick, arrival.Who);
+                    arrival.Who,
+                    effect.Id,
+                    arrival.At.Map,
+                    arrival.At.World,
+                    tick,
+                    arrival.Who
+                );
                 for (var session = 0; session < count; session++)
                 {
-                    if (_observers.TryGetValue(_tickSessions.Found[session].Id, out var entry)
-                        && entry.Zone == plan.Zone.Id)
+                    if (
+                        _observers.TryGetValue(_tickSessions.Found[session].Id, out var entry)
+                        && entry.Zone == plan.Zone.Id
+                    )
                     {
                         Offer(entry, in fact, tick);
                     }
@@ -233,7 +244,8 @@ public sealed class EventRouter : IEventFanOutStep, ICommandRejectionSink, IProt
                 batch,
                 (ulong)tick.Value,
                 message => _sends.SendEvent(entry, entry.Emitter.EmitModuleAsync(message)),
-                entry.CharacterKey);
+                entry.CharacterKey
+            );
             _metrics.EventsSkipped(skipped);
         }
     }
@@ -244,13 +256,9 @@ public sealed class EventRouter : IEventFanOutStep, ICommandRejectionSink, IProt
     {
         if (entry.Observer is { } observer)
         {
-            _events.Offer(
-                in fact,
-                observer,
-                entry.LocalPlayer,
-                entry.CharacterKey,
-                (ulong)tick.Value,
-                message => _sends.SendEvent(entry, entry.Emitter.EmitModuleAsync(message)));
+            _events.Offer(in fact, observer, entry.LocalPlayer, entry.CharacterKey, (ulong)tick.Value, message =>
+                _sends.SendEvent(entry, entry.Emitter.EmitModuleAsync(message))
+            );
         }
     }
 
@@ -280,10 +288,12 @@ public sealed class EventRouter : IEventFanOutStep, ICommandRejectionSink, IProt
     /// because a rejection names the actor that must learn about it.
     /// </para>
     /// </remarks>
-    public void Reject(in CryBits.Contracts.Common.CommandRejectedEvent rejection)
+    public void Reject(in Contracts.Common.CommandRejectedEvent rejection)
     {
-        if (!_observers.TryFindSession(rejection.Actor, out var session)
-            || !_observers.TryGetValue(session, out var entry))
+        if (
+            !_observers.TryFindSession(rejection.Actor, out var session)
+            || !_observers.TryGetValue(session, out var entry)
+        )
         {
             // A rejection for a session that is not replicated (or names no actor) has nowhere to go; the
             // ingress metrics and the log already recorded it.

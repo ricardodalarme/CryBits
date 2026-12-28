@@ -19,7 +19,6 @@ namespace CryBits.Server.Sessions;
 public sealed class SessionInbox
 {
     private readonly Channel<SessionMessage> _channel;
-    private readonly int _capacity;
 
     /// <summary>Creates an inbox.</summary>
     /// <param name="capacity">The maximum number of queued messages; must be greater than zero.</param>
@@ -27,7 +26,7 @@ public sealed class SessionInbox
     public SessionInbox(int capacity)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
-        _capacity = capacity;
+        Capacity = capacity;
         _channel = Channel.CreateBounded<SessionMessage>(
             new BoundedChannelOptions(capacity)
             {
@@ -35,11 +34,12 @@ public sealed class SessionInbox
                 SingleReader = true,
                 SingleWriter = false,
                 AllowSynchronousContinuations = false,
-            });
+            }
+        );
     }
 
     /// <summary>The configured capacity.</summary>
-    public int Capacity => _capacity;
+    public int Capacity { get; }
 
     /// <summary>The number of queued messages.</summary>
     public int Count => _channel.Reader.Count;

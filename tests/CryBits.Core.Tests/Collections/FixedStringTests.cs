@@ -43,7 +43,7 @@ public sealed class FixedStringTests
         Assert.Equal(0, empty.Length);
         Assert.Equal(string.Empty, empty.ToString());
         Assert.Empty(empty.AsSpan().ToArray());
-        Assert.Equal(default(FixedString32), empty);
+        Assert.Equal(default, empty);
     }
 
     [Fact]
@@ -142,15 +142,12 @@ public sealed class FixedStringTests
 
         foreach (var source in sources)
         {
-            Assert.Equal(
-                ExpectedPrefix(source, FixedString32.Capacity),
-                FixedString32.From(source).AsSpan().ToArray());
-            Assert.Equal(
-                ExpectedPrefix(source, FixedString64.Capacity),
-                FixedString64.From(source).AsSpan().ToArray());
+            Assert.Equal(ExpectedPrefix(source, FixedString32.Capacity), FixedString32.From(source).AsSpan().ToArray());
+            Assert.Equal(ExpectedPrefix(source, FixedString64.Capacity), FixedString64.From(source).AsSpan().ToArray());
             Assert.Equal(
                 ExpectedPrefix(source, FixedString256.Capacity),
-                FixedString256.From(source).AsSpan().ToArray());
+                FixedString256.From(source).AsSpan().ToArray()
+            );
         }
     }
 
@@ -194,9 +191,7 @@ public sealed class FixedStringTests
     [Fact]
     public void HashCode_DependsOnlyOnTheBytes()
     {
-        Assert.Equal(
-            FixedString32.From("shared").GetHashCode(),
-            FixedString256.From("shared").GetHashCode());
+        Assert.Equal(FixedString32.From("shared").GetHashCode(), FixedString256.From("shared").GetHashCode());
     }
 
     [Fact]
@@ -336,11 +331,9 @@ public sealed class FixedStringTests
             }
         }
 
-        return prefix.ToArray();
+        return [.. prefix];
     }
 
     private static void AssertUnmanaged<T>()
-        where T : unmanaged
-    {
-    }
+        where T : unmanaged { }
 }

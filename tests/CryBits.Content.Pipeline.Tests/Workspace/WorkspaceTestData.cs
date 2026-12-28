@@ -1,18 +1,14 @@
-using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Tests;
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Pipeline;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Session;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Rules;
 using CryBits.Content.Tests.Validation;
-using CryBits.Content.Pipeline.Workspace;
-using CryBits.Content.Pipeline.Workspace.Documents;
-using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Tests.Workspace;
 
@@ -23,20 +19,18 @@ internal static class WorkspaceTestData
     public static readonly ContentRevision BaseRevision = ValidationTestData.Revision;
 
     /// <summary>The revision a test candidate is compiled under.</summary>
-    public static readonly ContentRevision CandidateRevision =
-        new(Guid.Parse("d0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d0d0"));
+    public static readonly ContentRevision CandidateRevision = new(Guid.Parse("d0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d0d0"));
 
     /// <summary>A published revision that is newer than the fixture base.</summary>
-    public static readonly ContentRevision RemoteRevision =
-        new(Guid.Parse("e0e0e0e0-e0e0-e0e0-e0e0-e0e0e0e0e0e0"));
+    public static readonly ContentRevision RemoteRevision = new(Guid.Parse("e0e0e0e0-e0e0-e0e0-e0e0-e0e0e0e0e0e0"));
 
     /// <summary>The identity of an item the workspace fixtures add.</summary>
-    public static readonly ContentId<ItemDefinition> NewItemId =
-        new(Guid.Parse("22222222-0000-0000-0000-0000000000aa"));
+    public static readonly ContentId<ItemDefinition> NewItemId = new(
+        Guid.Parse("22222222-0000-0000-0000-0000000000aa")
+    );
 
     /// <summary>The identity of a UI document the workspace fixtures add.</summary>
-    public static readonly UiDocumentId UiDocumentId =
-        new(Guid.Parse("99999999-0000-0000-0000-0000000000aa"));
+    public static readonly UiDocumentId UiDocumentId = new(Guid.Parse("99999999-0000-0000-0000-0000000000aa"));
 
     /// <summary>The chunk coordinate shared by the fixture maps.</summary>
     public static readonly ChunkCoord ChunkCoord = new(0, 0);
@@ -72,9 +66,12 @@ internal static class WorkspaceTestData
     /// <returns>A localization set that satisfies the fallback invariant.</returns>
     public static LocalizationSet LocalizationSet(
         string fallbackLocale,
-        params (string Locale, LocalizationKey Key, string Text)[] entries)
+        params (string Locale, LocalizationKey Key, string Text)[] entries
+    )
     {
-        var locales = new Dictionary<string, ImmutableDictionary<LocalizationKey, string>.Builder>(StringComparer.Ordinal);
+        var locales = new Dictionary<string, ImmutableDictionary<LocalizationKey, string>.Builder>(
+            StringComparer.Ordinal
+        );
         foreach (var entry in entries)
         {
             if (!locales.TryGetValue(entry.Locale, out var catalog))
@@ -100,22 +97,19 @@ internal static class WorkspaceTestData
         return new LocalizationSet(builder.ToImmutable(), fallbackLocale);
     }
 
-
     /// <summary>Opens an empty workspace over the fixture snapshot.</summary>
     /// <returns>The workspace.</returns>
-    public static ProjectSession Open() => new ProjectSession(Snapshot());
+    public static ProjectSession Open() => new(Snapshot());
 
     /// <summary>Creates a non-empty tile value using a defined palette entry.</summary>
-    /// <param name="SourceX">The horizontal source offset, which distinguishes tiles.</param>
+    /// <param name="sourceX">The horizontal source offset, which distinguishes tiles.</param>
     /// <returns>The tile.</returns>
-    public static MapTile Tile(byte SourceX = 1) =>
-        new(0, SourceX, 0, TileFlags.None);
+    public static MapTile Tile(byte sourceX = 1) => new(0, sourceX, 0, TileFlags.None);
 
     /// <summary>Creates a tile that selects an arbitrary palette index.</summary>
-    /// <param name="AssetIndex">The palette index of the tile.</param>
+    /// <param name="assetIndex">The palette index of the tile.</param>
     /// <returns>The tile.</returns>
-    public static MapTile PaletteTile(ushort AssetIndex) =>
-        new(AssetIndex, 0, 0, TileFlags.None);
+    public static MapTile PaletteTile(ushort assetIndex) => new(assetIndex, 0, 0, TileFlags.None);
 
     /// <summary>Creates a new, otherwise valid item definition.</summary>
     /// <param name="name">The name localization key.</param>
@@ -130,13 +124,11 @@ internal static class WorkspaceTestData
     /// <summary>Creates a rule set from the defaults with a different loot limit.</summary>
     /// <param name="perMille">The loot multiplier per mille.</param>
     /// <returns>An initialized and valid rule set.</returns>
-    public static GameRules Rules(int perMille) =>
-        GameRules.Default with { Loot = new LootRules(perMille) };
+    public static GameRules Rules(int perMille) => GameRules.Default with { Loot = new LootRules(perMille) };
 
     /// <summary>Creates a UI document.</summary>
     /// <param name="payload">The canonical payload.</param>
     /// <returns>The UI document.</returns>
     public static UiDocument UiDocument(string payload) =>
         new(UiDocumentId, [.. System.Text.Encoding.UTF8.GetBytes(payload)]);
-
 }

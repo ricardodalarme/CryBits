@@ -1,10 +1,9 @@
-using CryBits.Core.Time;
 using System.Collections.Immutable;
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Screens;
@@ -24,7 +23,7 @@ internal sealed class HudWatch(ScreenContext context)
         }
 
         _snapshots = snapshots;
-        HudStamp stamp = Capture(nearby);
+        var stamp = Capture(nearby);
         if (_captured && stamp.Equals(_last))
         {
             return false;
@@ -37,14 +36,14 @@ internal sealed class HudWatch(ScreenContext context)
 
     private HudStamp Capture(bool nearby)
     {
-        ReplicaEntity? self = context.Self;
-        ReplicaEntity? target = context.Game.Target.Entity;
-        int nearbyHash = 0;
+        var self = context.Self;
+        var target = context.Game.Target.Entity;
+        var nearbyHash = 0;
         if (nearby)
         {
-            foreach (ReplicaEntity entity in context.World.Entities)
+            foreach (var entity in context.World.Entities)
             {
-                if (entity.Kind == CryBits.Contracts.Common.EntityKind.Player && entity.Key != context.Player.Key)
+                if (entity.Kind == Contracts.Common.EntityKind.Player && entity.Key != context.Player.Key)
                 {
                     nearbyHash = HashCode.Combine(nearbyHash, entity.Key, entity.Profile, entity.Vitals);
                 }
@@ -71,7 +70,8 @@ internal sealed class HudWatch(ScreenContext context)
             (self is not null && !self.ActiveStatuses.IsEmpty) || (target is not null && !target.ActiveStatuses.IsEmpty)
                 ? (long)(context.World.LastServerTick / (ulong)context.Session.Link.TickRate)
                 : 0L,
-            nearbyHash);
+            nearbyHash
+        );
     }
 
     private readonly record struct HudStamp(
@@ -92,5 +92,6 @@ internal sealed class HudWatch(ScreenContext context)
         ProfileView? TargetProfile,
         ImmutableArray<StatusInstance>? TargetStatuses,
         long StatusSecondBucket,
-        int NearbyHash);
+        int NearbyHash
+    );
 }

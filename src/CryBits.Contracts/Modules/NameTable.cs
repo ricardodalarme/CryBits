@@ -33,7 +33,8 @@ public sealed class NameTable
 
     /// <summary>The number of a registered type.</summary>
     /// <exception cref="KeyNotFoundException">The type is not registered.</exception>
-    public ushort NumberOf<T>() => _numbers.TryGetValue(typeof(T), out var number)
-        ? number
-        : throw new KeyNotFoundException($"{typeof(T).Name} is not a registered {_kind}.");
+    public ushort NumberOf<T>() =>
+        _numbers.TryGetValue(typeof(T), out var number)
+            ? number
+            : throw new KeyNotFoundException($"{typeof(T).Name} is not a registered {_kind}.");
 }

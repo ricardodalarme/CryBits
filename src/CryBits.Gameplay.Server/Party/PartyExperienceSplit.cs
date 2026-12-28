@@ -42,7 +42,8 @@ public static class PartyExperienceSplit
             throw new ArgumentOutOfRangeException(
                 nameof(sharePercent),
                 sharePercent,
-                "The party share percentage must be between 0 and 100.");
+                "The party share percentage must be between 0 and 100."
+            );
         }
 
         if (award <= 0 || sharePercent == 0)
@@ -83,11 +84,7 @@ public static class PartyExperienceSplit
     /// The caller filters eligibility (liveness, zone, level range) before calling: this method performs no
     /// world access and knows nothing about components or zones.
     /// </remarks>
-    public static int Split(
-        long award,
-        int sharePercent,
-        ReadOnlySpan<EntityKey> members,
-        Span<long> shares)
+    public static int Split(long award, int sharePercent, ReadOnlySpan<EntityKey> members, Span<long> shares)
     {
         var pool = PartyPool(award, sharePercent);
         var limit = Math.Min(members.Length, shares.Length);

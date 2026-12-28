@@ -1,6 +1,4 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Maps;
 
 namespace CryBits.Content.Pipeline.Workspace.Documents;
 
@@ -25,7 +23,10 @@ internal sealed class DocumentSet
 {
     private readonly Dictionary<DocumentPath, object?> _documents;
 
-    private DocumentSet(Dictionary<DocumentPath, object?> documents) => _documents = documents;
+    private DocumentSet(Dictionary<DocumentPath, object?> documents)
+    {
+        _documents = documents;
+    }
 
     /// <summary>The document entries, keyed by path.</summary>
     internal IReadOnlyDictionary<DocumentPath, object?> Documents => _documents;
@@ -83,6 +84,5 @@ internal sealed class DocumentSet
     /// <param name="path">The document path.</param>
     /// <param name="value">The document value when present.</param>
     /// <returns><see langword="true"/> when the snapshot holds the document.</returns>
-    internal bool TryGetValue(DocumentPath path, out object? value) =>
-        _documents.TryGetValue(path, out value);
+    internal bool TryGetValue(DocumentPath path, out object? value) => _documents.TryGetValue(path, out value);
 }

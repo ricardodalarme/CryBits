@@ -75,7 +75,8 @@ public sealed class ConnectTokenHistory
         int capacity = DefaultCapacity,
         int maxPendingPerAccount = DefaultMaxPendingPerAccount,
         long lifetimeMilliseconds = ConnectTokenKeyRing.DefaultMaxLifetimeMilliseconds,
-        long serverStartUtcMs = 0)
+        long serverStartUtcMs = 0
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxPendingPerAccount);
@@ -151,7 +152,8 @@ public sealed class ConnectTokenHistory
         long nowUtcMs,
         long monotonicMs,
         Func<byte[]> createChallenge,
-        out byte[] challenge)
+        out byte[] challenge
+    )
     {
         ArgumentException.ThrowIfNullOrEmpty(endpointKey);
         ArgumentNullException.ThrowIfNull(createChallenge);
@@ -163,7 +165,7 @@ public sealed class ConnectTokenHistory
         challenge = [];
         lock (_gate)
         {
-            long effectiveNow = AdvanceAndGet(nowUtcMs);
+            var effectiveNow = AdvanceAndGet(nowUtcMs);
             PruneExpiredLocked(effectiveNow, monotonicMs);
 
             if (!IsExpiryPlausible(expiresAtUtcMs, effectiveNow))
@@ -182,7 +184,7 @@ public sealed class ConnectTokenHistory
                 return TokenRequestAdmission.Refused;
             }
 
-            if (_entries.TryGetValue(tokenId, out Entry? existing))
+            if (_entries.TryGetValue(tokenId, out var existing))
             {
                 if (existing.State == TokenState.Consumed)
                 {
@@ -191,9 +193,11 @@ public sealed class ConnectTokenHistory
 
                 if (existing.IsPending)
                 {
-                    if (existing.OwnerEndpoint == endpointKey
+                    if (
+                        existing.OwnerEndpoint == endpointKey
                         && existing.OwnerSalt.AsSpan().SequenceEqual(clientSalt)
-                        && existing.CachedChallenge is { } cachedChallenge)
+                        && existing.CachedChallenge is { } cachedChallenge
+                    )
                     {
                         challenge = cachedChallenge;
                         return TokenRequestAdmission.Retransmit;
@@ -213,7 +217,7 @@ public sealed class ConnectTokenHistory
                 return TokenRequestAdmission.Refused;
             }
 
-            byte[] built = createChallenge();
+            var built = createChallenge();
             var entry = new Entry
             {
                 TokenId = tokenId,
@@ -243,14 +247,15 @@ public sealed class ConnectTokenHistory
         string endpointKey,
         ReadOnlySpan<byte> clientSalt,
         long nowUtcMs,
-        long monotonicMs)
+        long monotonicMs
+    )
     {
         lock (_gate)
         {
-            long effectiveNow = AdvanceAndGet(nowUtcMs);
+            var effectiveNow = AdvanceAndGet(nowUtcMs);
             PruneExpiredLocked(effectiveNow, monotonicMs);
 
-            if (!_entries.TryGetValue(tokenId, out Entry? entry))
+            if (!_entries.TryGetValue(tokenId, out var entry))
             {
                 return TokenConsumeResult.Refused;
             }
@@ -260,9 +265,11 @@ public sealed class ConnectTokenHistory
                 return TokenConsumeResult.AlreadyConsumed;
             }
 
-            if (entry.State == TokenState.Expired
+            if (
+                entry.State == TokenState.Expired
                 || entry.MonotonicDeadlineMs <= monotonicMs
-                || entry.ExpiresAtUtcMs <= unchecked((ulong)effectiveNow))
+                || entry.ExpiresAtUtcMs <= unchecked((ulong)effectiveNow)
+            )
             {
                 Clear(entry);
                 _entries.Remove(tokenId);
@@ -289,7 +296,7 @@ public sealed class ConnectTokenHistory
     {
         lock (_gate)
         {
-            if (_entries.TryGetValue(tokenId, out Entry? entry) && entry.State == TokenState.Consumed)
+            if (_entries.TryGetValue(tokenId, out var entry) && entry.State == TokenState.Consumed)
             {
                 entry.AcceptedResponse = responseBytes.ToArray();
             }
@@ -304,7 +311,7 @@ public sealed class ConnectTokenHistory
     {
         lock (_gate)
         {
-            return _entries.TryGetValue(tokenId, out Entry? entry)
+            return _entries.TryGetValue(tokenId, out var entry)
                 && entry.State == TokenState.Consumed
                 && entry.AcceptedResponse is { } accepted
                 && CryptographicOperations.FixedTimeEquals(accepted, responseBytes);
@@ -318,19 +325,19 @@ public sealed class ConnectTokenHistory
     {
         lock (_gate)
         {
-            long effectiveNow = AdvanceAndGet(nowUtcMs);
+            var effectiveNow = AdvanceAndGet(nowUtcMs);
             PruneExpiredLocked(effectiveNow, monotonicMs);
         }
     }
 
     private bool IsExpiryPlausible(ulong expiresAtUtcMs, long effectiveNow)
     {
-        if (expiresAtUtcMs > (ulong)long.MaxValue)
+        if (expiresAtUtcMs > long.MaxValue)
         {
             return false;
         }
 
-        long expiry = (long)expiresAtUtcMs;
+        var expiry = (long)expiresAtUtcMs;
         if (expiry - _lifetimeMilliseconds <= _serverStartUtcMs)
         {
             return false;
@@ -344,9 +351,8 @@ public sealed class ConnectTokenHistory
         List<Guid>? remove = null;
         foreach (var pair in _entries)
         {
-            Entry entry = pair.Value;
-            if (entry.MonotonicDeadlineMs <= monotonicMs
-                || entry.ExpiresAtUtcMs <= unchecked((ulong)effectiveNowUtcMs))
+            var entry = pair.Value;
+            if (entry.MonotonicDeadlineMs <= monotonicMs || entry.ExpiresAtUtcMs <= unchecked((ulong)effectiveNowUtcMs))
             {
                 (remove ??= []).Add(pair.Key);
             }
@@ -357,9 +363,9 @@ public sealed class ConnectTokenHistory
             return;
         }
 
-        foreach (Guid key in remove)
+        foreach (var key in remove)
         {
-            if (_entries.Remove(key, out Entry? entry))
+            if (_entries.Remove(key, out var entry))
             {
                 entry.State = TokenState.Expired;
                 Clear(entry);
@@ -370,7 +376,7 @@ public sealed class ConnectTokenHistory
     private int CountPending(Guid accountId)
     {
         var count = 0;
-        foreach (Entry entry in _entries.Values)
+        foreach (var entry in _entries.Values)
         {
             if (entry.AccountId == accountId && entry.State == TokenState.Pending)
             {

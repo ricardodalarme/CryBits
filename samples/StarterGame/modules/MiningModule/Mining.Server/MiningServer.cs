@@ -1,23 +1,23 @@
-using CryBits.Gameplay.Server.Effects;
-using CryBits.Gameplay.Server.Conditions;
-using CryBits.Gameplay.Server.Events;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Events;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using Mining.Shared;
-using CryBits.Gameplay.Shared.Vitals;
 
 namespace Mining.Server;
 
@@ -34,7 +34,8 @@ public sealed record MiningOptions(int ExperiencePerLevel = 100, int ReachInTile
     Name = "mygame.ore_spawn",
     Phase = SystemPhase.PreSimulation,
     Reads = [],
-    Writes = [typeof(Position), typeof(MovementState), typeof(VitalPools), typeof(NpcState), typeof(OreNode)])]
+    Writes = [typeof(Position), typeof(MovementState), typeof(VitalPools), typeof(NpcState), typeof(OreNode)]
+)]
 public sealed class OreNodeSpawnSystem : ISystem
 {
     private const int FirstSpawnIndex = 100_000;
@@ -79,8 +80,10 @@ public sealed class OreNodeSpawnSystem : ISystem
                     var ore = ores.All[nextOre % ores.Count];
                     nextOre++;
                     var tile = new TilePosition(origin.X + offset, origin.Y);
-                    if (!map.Definition.Contains(tile)
-                        || collision.IsBlocked(map.Definition.Id, tile, EntityHandle.None))
+                    if (
+                        !map.Definition.Contains(tile)
+                        || collision.IsBlocked(map.Definition.Id, tile, EntityHandle.None)
+                    )
                     {
                         continue;
                     }
@@ -89,7 +92,8 @@ public sealed class OreNodeSpawnSystem : ISystem
                         context.Tick.WorldSeed,
                         context.Random.Zone,
                         Tick.Zero,
-                        FirstSpawnIndex + index);
+                        FirstSpawnIndex + index
+                    );
                     if (existing.Contains(key))
                     {
                         continue;
@@ -144,7 +148,8 @@ public sealed class OreNodeSpawnSystem : ISystem
     Name = "mygame.starter_hammer",
     Phase = SystemPhase.PreSimulation,
     Reads = [typeof(PlayerProfile), typeof(MiningSkill), typeof(InventoryState)],
-    Writes = [typeof(InventoryState)])]
+    Writes = [typeof(InventoryState)]
+)]
 public sealed class StarterHammerSystem : ISystem
 {
     public void Execute(in SystemContext context)
@@ -192,7 +197,8 @@ public sealed class StarterHammerSystem : ISystem
     // Events train miners too, with TrainMiningCommand, so the two writers of MiningSkill need an order.
     // Running before the simulation gives one without naming a system a game may leave out.
     Phase = SystemPhase.PreSimulation,
-    After = [typeof(StarterHammerSystem)])]
+    After = [typeof(StarterHammerSystem)]
+)]
 [Handles(typeof(Mine))]
 public sealed class MiningSystem(MiningOptions options) : ISystem
 {
@@ -234,10 +240,12 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
             // and close enough, and that they are not mining faster than the game allows. A refusal is a
             // CommandRejectedEvent, never a silent skip.
             var node = sent.Command.Node;
-            if (!world.Entities.IsAlive(sent.Actor)
+            if (
+                !world.Entities.IsAlive(sent.Actor)
                 || !world.Has<MiningSkill>(sent.Actor)
                 || !world.Has<Position>(sent.Actor)
-                || (world.Has<VitalPools>(sent.Actor) && world.Read<VitalPools>(sent.Actor).Hp <= 0))
+                || (world.Has<VitalPools>(sent.Actor) && world.Read<VitalPools>(sent.Actor).Hp <= 0)
+            )
             {
                 ModuleCommands.Reject(context, sent, CommandRejectionReason.InvalidState);
                 continue;
@@ -279,11 +287,15 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
             skill.Value = new MiningSkill(
                 skill.Value.Level + (experience / options.ExperiencePerLevel),
                 experience % options.ExperiencePerLevel,
-                options.CooldownTicks);
+                options.CooldownTicks
+            );
 
-            context.Events?.Emit(new ToPlayer<Mined>(
-                sent.Actor,
-                new Mined(skill.Value.Level, skill.Value.Experience, ore.Experience, oreId)));
+            context.Events?.Emit(
+                new ToPlayer<Mined>(
+                    sent.Actor,
+                    new Mined(skill.Value.Level, skill.Value.Experience, ore.Experience, oreId)
+                )
+            );
         }
     }
 
@@ -297,8 +309,7 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
         }
 
         long reach = options.ReachInTiles;
-        return Math.Abs((long)from.Tile.X - to.Tile.X) <= reach
-            && Math.Abs((long)from.Tile.Y - to.Tile.Y) <= reach;
+        return Math.Abs((long)from.Tile.X - to.Tile.X) <= reach && Math.Abs((long)from.Tile.Y - to.Tile.Y) <= reach;
     }
 }
 
@@ -335,18 +346,14 @@ public sealed class TrainMiningHandler(MiningOptions options) : IEventCommandHan
 public sealed class MiningServer(MiningOptions options) : IServerModule
 {
     public MiningServer()
-        : this(new MiningOptions())
-    {
-    }
+        : this(new MiningOptions()) { }
 
-    public void Configure(ServerBuilder server) => server
-        .AddSystem(() => new MiningSystem(options))
-        .AddSystem<OreNodeSpawnSystem>()
-        .AddSystem<StarterHammerSystem>()
-        .AddConditionHandler(new MiningLevelHandler())
-        .AddEventCommandHandler(new TrainMiningHandler(options), typeof(MiningSkill))
-        .AddEffectHandler(
-            new KnockbackHandler(),
-            reads: [typeof(Position)],
-            writes: [typeof(Position)]);
+    public void Configure(ServerBuilder server) =>
+        server
+            .AddSystem(() => new MiningSystem(options))
+            .AddSystem<OreNodeSpawnSystem>()
+            .AddSystem<StarterHammerSystem>()
+            .AddConditionHandler(new MiningLevelHandler())
+            .AddEventCommandHandler(new TrainMiningHandler(options), typeof(MiningSkill))
+            .AddEffectHandler(new KnockbackHandler(), reads: [typeof(Position)], writes: [typeof(Position)]);
 }

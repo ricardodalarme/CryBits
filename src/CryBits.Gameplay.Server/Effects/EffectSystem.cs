@@ -1,3 +1,4 @@
+using System.Text;
 using CryBits.Content.Definitions;
 using CryBits.Content.Formulas;
 using CryBits.Contracts.Common;
@@ -30,7 +31,6 @@ using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using System.Text;
 
 namespace CryBits.Gameplay.Server.Effects;
 
@@ -43,7 +43,7 @@ namespace CryBits.Gameplay.Server.Effects;
 /// path does so after consuming a consumable, and future spells and dialogue rewards use the same
 /// seam. The system drains the requests in insertion order, resolves the registered handler for
 /// each effect record, and lets a handler append follow-up requests through
-/// <see cref="EffectContext.Enqueue(CryBits.Core.Ids.EntityHandle, CryBits.Content.Definitions.Effect)"/>. Because every handler runs sequentially against the live
+/// <see cref="EffectContext.Enqueue(EntityHandle, Effect)"/>. Because every handler runs sequentially against the live
 /// world in that fixed order, two effects never race and a replay applies the same sequence.
 /// </para>
 /// <para>
@@ -71,10 +71,10 @@ namespace CryBits.Gameplay.Server.Effects;
 /// an amount formula; the system resolves them before the handler runs, so module effects get them too.
 /// </para>
 /// <para>
-/// Built-in handlers only write <see cref="CryBits.Contracts.Movement.Position"/>,
-/// <see cref="CryBits.Gameplay.Shared.Progression.ProgressionState"/>,
-/// <see cref="CryBits.Gameplay.Shared.Vitals.VitalPools"/>, <see cref="CryBits.Gameplay.Shared.Combat.AttackState"/>, and
-/// <see cref="CryBits.Gameplay.Shared.Inventory.InventoryState"/>;
+/// Built-in handlers only write <see cref="Position"/>,
+/// <see cref="ProgressionState"/>,
+/// <see cref="VitalPools"/>, <see cref="AttackState"/>, and
+/// <see cref="InventoryState"/>;
 /// module components come from the handler registry declarations.
 /// </para>
 /// </remarks>
@@ -117,7 +117,8 @@ namespace CryBits.Gameplay.Server.Effects;
     ],
     RunsAfter = ["rpg.dialogue"],
     RunsBefore = ["rpg.chat"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class EffectSystem : IDescribedSystem
 {
     /// <summary>The default maximum zero-based chain depth one root request may reach.</summary>
@@ -136,7 +137,7 @@ public sealed class EffectSystem : IDescribedSystem
     private readonly VariableStore? _variables;
     private readonly IGameDay? _day;
     private readonly List<EntityHandle> _recipients = [];
-    private readonly Dictionary<string, Formula?> _formulas = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Formula?> _formulas = [with(StringComparer.Ordinal)];
     private DeterministicRandom _random;
     private int _applications;
     private readonly List<(EntityHandle Actor, ConsumedItem Consumed)> _spent = [];
@@ -177,7 +178,8 @@ public sealed class EffectSystem : IDescribedSystem
         int maxApplicationsPerTick = DefaultMaxApplicationsPerTick,
         VariableStore? variables = null,
         IPartyQuery? parties = null,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxChainDepth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxApplicationsPerTick);
@@ -214,8 +216,10 @@ public sealed class EffectSystem : IDescribedSystem
         bool enforceWrites = false,
         string? name = null,
         string? stage = null,
-        IReadOnlyList<string>? afterNames = null) =>
-        SystemDescriptor.FromInstance(this, name, stage, enforceWrites, afterNames)
+        IReadOnlyList<string>? afterNames = null
+    ) =>
+        SystemDescriptor
+            .FromInstance(this, name, stage, enforceWrites, afterNames)
             .WithAdditionalAccess(_handlers.Reads, _handlers.Writes);
 
     /// <inheritdoc />
@@ -240,7 +244,7 @@ public sealed class EffectSystem : IDescribedSystem
         _spent.Clear();
         _applied.Clear();
         _refused.Clear();
-        for (var first = 0; first < _dispatch.Count;)
+        for (var first = 0; first < _dispatch.Count; )
         {
             var action = _dispatch[first].Action;
             var end = first + 1;
@@ -316,8 +320,7 @@ public sealed class EffectSystem : IDescribedSystem
             {
                 used = true;
                 var eff = planned.Request.Effect;
-                if (eff is { RepeatCount: > 0, RepeatIntervalTicks: > 0 }
-                    && _repeated.Add(planned.RequestIndex))
+                if (eff is { RepeatCount: > 0, RepeatIntervalTicks: > 0 } && _repeated.Add(planned.RequestIndex))
                 {
                     Schedule(context, planned.Request, eff.RepeatIntervalTicks, eff.RepeatCount - 1);
                 }
@@ -354,25 +357,35 @@ public sealed class EffectSystem : IDescribedSystem
             return;
         }
 
-        _due.Sort(static (a, b) =>
-        {
-            var tickCmp = a.ExecuteTick.CompareTo(b.ExecuteTick);
-            return tickCmp != 0 ? tickCmp : a.Sequence.CompareTo(b.Sequence);
-        });
+        _due.Sort(
+            static (a, b) =>
+            {
+                var tickCmp = a.ExecuteTick.CompareTo(b.ExecuteTick);
+                return tickCmp != 0 ? tickCmp : a.Sequence.CompareTo(b.Sequence);
+            }
+        );
 
         var world = context.World;
         foreach (var entry in _due)
         {
-            if (!entry.Request.Source.IsNone
-                && (!world.Entities.IsAlive(entry.Request.Source)
-                    || world.Entities.Key(entry.Request.Source) != entry.SourceKey))
+            if (
+                !entry.Request.Source.IsNone
+                && (
+                    !world.Entities.IsAlive(entry.Request.Source)
+                    || world.Entities.Key(entry.Request.Source) != entry.SourceKey
+                )
+            )
             {
                 continue;
             }
 
-            if (!entry.Request.Target.IsNone
-                && (!world.Entities.IsAlive(entry.Request.Target)
-                    || world.Entities.Key(entry.Request.Target) != entry.TargetKey))
+            if (
+                !entry.Request.Target.IsNone
+                && (
+                    !world.Entities.IsAlive(entry.Request.Target)
+                    || world.Entities.Key(entry.Request.Target) != entry.TargetKey
+                )
+            )
             {
                 continue;
             }
@@ -389,30 +402,27 @@ public sealed class EffectSystem : IDescribedSystem
         }
 
         var world = context.World;
-        var sourceKey = !request.Source.IsNone && world.Entities.IsAlive(request.Source)
-            ? world.Entities.Key(request.Source)
-            : default;
-        var targetKey = !request.Target.IsNone && world.Entities.IsAlive(request.Target)
-            ? world.Entities.Key(request.Target)
-            : default;
+        var sourceKey =
+            !request.Source.IsNone && world.Entities.IsAlive(request.Source)
+                ? world.Entities.Key(request.Source)
+                : default;
+        var targetKey =
+            !request.Target.IsNone && world.Entities.IsAlive(request.Target)
+                ? world.Entities.Key(request.Target)
+                : default;
 
-        var nextEffect = request.Effect with
-        {
-            DelayTicks = 0,
-            RepeatCount = Math.Max(0, remainingRepeats),
-        };
-        var nextRequest = new EffectRequest(
-            request.Source,
-            request.Target,
-            nextEffect,
-            request.Depth);
+        var nextEffect = request.Effect with { DelayTicks = 0, RepeatCount = Math.Max(0, remainingRepeats) };
+        var nextRequest = new EffectRequest(request.Source, request.Target, nextEffect, request.Depth);
 
-        _scheduled.Add(new ScheduledEffect(
-            context.Tick.Tick.Value + delayTicks,
-            ++_nextScheduleSequence,
-            nextRequest,
-            sourceKey,
-            targetKey));
+        _scheduled.Add(
+            new ScheduledEffect(
+                context.Tick.Tick.Value + delayTicks,
+                ++_nextScheduleSequence,
+                nextRequest,
+                sourceKey,
+                targetKey
+            )
+        );
         return true;
     }
 
@@ -427,8 +437,14 @@ public sealed class EffectSystem : IDescribedSystem
             return;
         }
 
-        context.Events?.Emit(new CommandRejectedEvent(
-            request.Action!.Actor ?? request.Source, request.Action.Sequence, reason, context.Tick.Tick));
+        context.Events?.Emit(
+            new CommandRejectedEvent(
+                request.Action!.Actor ?? request.Source,
+                request.Action.Sequence,
+                reason,
+                context.Tick.Tick
+            )
+        );
     }
 
     private bool GateHolds(in SystemContext context, EntityHandle actor, EffectAction action)
@@ -451,7 +467,8 @@ public sealed class EffectSystem : IDescribedSystem
             parties: _parties,
             random: DeterministicRandom.Create(action.GateSeed),
             tick: context.Tick,
-            day: _day);
+            day: _day
+        );
         return ConditionEvaluator.EvaluateAll(in conditions, action.Gate).Passed;
     }
 
@@ -464,17 +481,21 @@ public sealed class EffectSystem : IDescribedSystem
         {
             var recipient = planned.Recipient;
             // A refused class change must keep the items the same action would take.
-            if (planned.Effect is ChangeClassEffect change
-                && !CryBits.Gameplay.Server.Progression.ClassChange.Allows(world, context.Content, recipient, change.ClassId))
+            if (
+                planned.Effect is ChangeClassEffect change
+                && !Progression.ClassChange.Allows(world, context.Content, recipient, change.ClassId)
+            )
             {
                 return CommandRejectionReason.RequirementNotMet;
             }
 
             // Nor may a paid reset take the price when there is nothing to give back.
-            if (planned.Effect is ResetStatsEffect
+            if (
+                planned.Effect is ResetStatsEffect
                 && world.Has<ProgressionState>(recipient)
-                && CryBits.Gameplay.Server.Progression.ClassChange.Refund(world.Read<ProgressionState>(recipient)).StatPoints
-                    == world.Read<ProgressionState>(recipient).StatPoints)
+                && Progression.ClassChange.Refund(world.Read<ProgressionState>(recipient)).StatPoints
+                    == world.Read<ProgressionState>(recipient).StatPoints
+            )
             {
                 return CommandRejectionReason.InvalidState;
             }
@@ -485,7 +506,11 @@ public sealed class EffectSystem : IDescribedSystem
                 TakeItemEffect take => (take.Item, take.Amount),
                 _ => (default, 0),
             };
-            if (amount <= 0 || !world.Has<InventoryState>(recipient) || !context.Content.Definitions.Items.TryGet(item, out _))
+            if (
+                amount <= 0
+                || !world.Has<InventoryState>(recipient)
+                || !context.Content.Definitions.Items.TryGet(item, out _)
+            )
             {
                 continue;
             }
@@ -499,14 +524,18 @@ public sealed class EffectSystem : IDescribedSystem
             InventoryState next;
             if (planned.Effect is GiveItemEffect)
             {
-                if (InventoryOperations.TryAdd(context.Content, bag, item, amount, _reservations, owner, out next)
-                    != InventoryFailure.None)
+                if (
+                    InventoryOperations.TryAdd(context.Content, bag, item, amount, _reservations, owner, out next)
+                    != InventoryFailure.None
+                )
                 {
                     return CommandRejectionReason.InventoryFull;
                 }
             }
-            else if (InventoryOperations.TryRemove(context.Content, bag, item, amount, _reservations, owner, out next)
-                != InventoryFailure.None)
+            else if (
+                InventoryOperations.TryRemove(context.Content, bag, item, amount, _reservations, owner, out next)
+                != InventoryFailure.None
+            )
             {
                 return CommandRejectionReason.InvalidState;
             }
@@ -523,24 +552,31 @@ public sealed class EffectSystem : IDescribedSystem
         var world = context.World;
         foreach (var planned in _planned)
         {
-            if (planned.Effect is LearnRecipeEffect taught
+            if (
+                planned.Effect is LearnRecipeEffect taught
                 && world.Has<RecipeBook>(planned.Recipient)
-                && !RecipeRules.CanTeach(world, context.Content, planned.Recipient, taught.Recipe))
+                && !RecipeRules.CanTeach(world, context.Content, planned.Recipient, taught.Recipe)
+            )
             {
                 return world.Read<RecipeBook>(planned.Recipient).Knows(taught.Recipe)
                     ? CommandRejectionReason.AlreadyKnown
                     : CommandRejectionReason.RequirementNotMet;
             }
 
-            if (planned.Effect is LearnSpellEffect learn
+            if (
+                planned.Effect is LearnSpellEffect learn
                 && world.Has<Spellbook>(planned.Recipient)
-                && (SpellRules.ByKey(context.Content, learn.Spell) is not { } spell
-                    || !SpellRules.CanTeach(world, planned.Recipient, spell)))
+                && (
+                    SpellRules.ByKey(context.Content, learn.Spell) is not { } spell
+                    || !SpellRules.CanTeach(world, planned.Recipient, spell)
+                )
+            )
             {
-                return SpellRules.ByKey(context.Content, learn.Spell) is { } known
+                return
+                    SpellRules.ByKey(context.Content, learn.Spell) is { } known
                     && world.Read<Spellbook>(planned.Recipient).IndexOf(known.Id) >= 0
-                        ? CommandRejectionReason.AlreadyKnown
-                        : CommandRejectionReason.RequirementNotMet;
+                    ? CommandRejectionReason.AlreadyKnown
+                    : CommandRejectionReason.RequirementNotMet;
             }
         }
 
@@ -563,11 +599,20 @@ public sealed class EffectSystem : IDescribedSystem
         {
             updated = inventory.WithSlot(
                 consumed.Slot,
-                new ItemStack(consumed.Item, stack.IsEmpty ? 1 : stack.Amount + 1));
+                new ItemStack(consumed.Item, stack.IsEmpty ? 1 : stack.Amount + 1)
+            );
         }
-        else if (InventoryOperations.TryAdd(
-                     context.Content, inventory, consumed.Item, 1, _reservations, world.Entities.Key(actor), out updated)
-                 != InventoryFailure.None)
+        else if (
+            InventoryOperations.TryAdd(
+                context.Content,
+                inventory,
+                consumed.Item,
+                1,
+                _reservations,
+                world.Entities.Key(actor),
+                out updated
+            ) != InventoryFailure.None
+        )
         {
             return;
         }
@@ -577,11 +622,14 @@ public sealed class EffectSystem : IDescribedSystem
             write.Value = updated;
         }
 
-        context.Events?.Emit(new CommandRejectedEvent(
-            actor,
-            consumed.Sequence,
-            _refused.GetValueOrDefault((actor, consumed), CommandRejectionReason.InvalidState),
-            context.Tick.Tick));
+        context.Events?.Emit(
+            new CommandRejectedEvent(
+                actor,
+                consumed.Sequence,
+                _refused.GetValueOrDefault((actor, consumed), CommandRejectionReason.InvalidState),
+                context.Tick.Tick
+            )
+        );
     }
 
     // Decides who one request reaches. True when a chance was rolled and missed: the request still did its part.
@@ -589,14 +637,20 @@ public sealed class EffectSystem : IDescribedSystem
     {
         var world = context.World;
 
-        if (request.Effect is null
-            || (!request.Source.IsNone
-                && (!world.Entities.IsAlive(request.Source)
-                    || (request.Effect is not ReviveEffect && IsDead(world, request.Source))))
+        if (
+            request.Effect is null
+            || (
+                !request.Source.IsNone
+                && (
+                    !world.Entities.IsAlive(request.Source)
+                    || (request.Effect is not ReviveEffect && IsDead(world, request.Source))
+                )
+            )
             || !_handlers.TryGet(request.Effect.GetType(), out var handler)
             // EffectAppliedEvent stores the discriminator inline in FixedString64. The registry refuses a
             // longer registered name; an oversized custom discriminator is rejected, not truncated.
-            || Encoding.UTF8.GetByteCount(request.Effect.Type) > FixedString64.Capacity)
+            || Encoding.UTF8.GetByteCount(request.Effect.Type) > FixedString64.Capacity
+        )
         {
             return false;
         }
@@ -633,8 +687,10 @@ public sealed class EffectSystem : IDescribedSystem
     {
         var (request, handler, effect, recipient, seed, _) = planned;
         // An earlier effect of the same action may have killed the recipient.
-        if (_applications >= _dispatch.MaxApplications
-            || IsDead(context.World, recipient) != request.Effect is ReviveEffect)
+        if (
+            _applications >= _dispatch.MaxApplications
+            || IsDead(context.World, recipient) != request.Effect is ReviveEffect
+        )
         {
             return false;
         }
@@ -654,7 +710,8 @@ public sealed class EffectSystem : IDescribedSystem
             _parties,
             _variables,
             seed,
-            _day);
+            _day
+        );
 
         if (!handler.Apply(effectContext, effect))
         {
@@ -669,7 +726,9 @@ public sealed class EffectSystem : IDescribedSystem
                 FixedString64.From(effect.Type),
                 AmountOf(effect),
                 request.Depth,
-                context.Tick.Tick));
+                context.Tick.Tick
+            )
+        );
         return true;
     }
 
@@ -693,7 +752,8 @@ public sealed class EffectSystem : IDescribedSystem
             _parties,
             DeterministicRandom.Create(_random.NextUInt64()),
             context.Tick,
-            _day);
+            _day
+        );
         return ConditionEvaluator.EvaluateAll(in conditions, request.Effect.Conditions).Passed;
     }
 
@@ -717,25 +777,38 @@ public sealed class EffectSystem : IDescribedSystem
         }
 
         var user = request.Source.IsNone ? recipient : request.Source;
-        var variables = _variables is null ? null : _variables.CreateFormulaResolver(context.World.Entities.Key(user));
-        var value = SimulationFormulaContext.Evaluate(
-            formula, context.World, context.Content, user, recipient, ref _random, _parties, variables, context.Tick, _day).Value;
+        var variables = _variables?.CreateFormulaResolver(context.World.Entities.Key(user));
+        var value = SimulationFormulaContext
+            .Evaluate(
+                formula,
+                context.World,
+                context.Content,
+                user,
+                recipient,
+                ref _random,
+                _parties,
+                variables,
+                context.Tick,
+                _day
+            )
+            .Value;
         return EffectResolution.WithAmount(request.Effect, value);
     }
 
-    private static long AmountOf(Effect effect) => effect switch
-    {
-        DamageEffect damage => damage.Amount,
-        HealEffect heal => heal.Amount,
-        ChangeVitalEffect change => change.Amount,
-        GiveItemEffect give => give.Amount,
-        TakeItemEffect take => take.Amount,
-        GiveExperienceEffect experience => experience.Amount,
-        DrainEffect drain => drain.Amount,
-        GiveStatPointsEffect points => points.Amount,
-        ApplyStatusEffect apply => apply.DurationTicks,
-        _ => 0,
-    };
+    private static long AmountOf(Effect effect) =>
+        effect switch
+        {
+            DamageEffect damage => damage.Amount,
+            HealEffect heal => heal.Amount,
+            ChangeVitalEffect change => change.Amount,
+            GiveItemEffect give => give.Amount,
+            TakeItemEffect take => take.Amount,
+            GiveExperienceEffect experience => experience.Amount,
+            DrainEffect drain => drain.Amount,
+            GiveStatPointsEffect points => points.Amount,
+            ApplyStatusEffect apply => apply.DurationTicks,
+            _ => 0,
+        };
 
     private readonly record struct Planned(
         EffectRequest Request,
@@ -743,12 +816,14 @@ public sealed class EffectSystem : IDescribedSystem
         Effect Effect,
         EntityHandle Recipient,
         ulong Seed,
-        int RequestIndex);
+        int RequestIndex
+    );
 
     private readonly record struct ScheduledEffect(
         long ExecuteTick,
         long Sequence,
         EffectRequest Request,
         EntityKey SourceKey,
-        EntityKey TargetKey);
+        EntityKey TargetKey
+    );
 }

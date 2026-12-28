@@ -34,7 +34,7 @@ public sealed class LoginTrustStore
 {
     private readonly string? _path;
     private readonly Lock _gate = new();
-    private readonly Dictionary<string, LoginTrustRecord> _records = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, LoginTrustRecord> _records = [with(StringComparer.Ordinal)];
 
     /// <summary>Opens a trust store from <paramref name="path"/>, or an empty in-memory store when blank.</summary>
     /// <param name="path">The owner-only file path, or blank/empty for in-memory only.</param>
@@ -53,8 +53,8 @@ public sealed class LoginTrustStore
     /// <returns>The canonical key.</returns>
     public static string CanonicalEndpointKey(string host, int port)
     {
-        string trimmed = (host ?? string.Empty).Trim().TrimEnd('.').ToLowerInvariant();
-        if (trimmed.StartsWith('[') && trimmed.EndsWith(']'))
+        var trimmed = (host ?? string.Empty).Trim().TrimEnd('.').ToLowerInvariant();
+        if (trimmed.StartsWith('[', StringComparison.Ordinal) && trimmed.EndsWith(']', StringComparison.Ordinal))
         {
             trimmed = trimmed[1..^1];
         }
@@ -121,7 +121,7 @@ public sealed class LoginTrustStore
             return false;
         }
 
-        foreach (char character in pin)
+        foreach (var character in pin)
         {
             if (character is not (>= '0' and <= '9') and not (>= 'a' and <= 'f'))
             {
@@ -144,13 +144,13 @@ public sealed class LoginTrustStore
             return null;
         }
 
-        string compact = new string(pin.Where(static character => character != ':' && !char.IsWhiteSpace(character)).ToArray());
+        var compact = new string([.. pin.Where(static character => character != ':' && !char.IsWhiteSpace(character))]);
         if (compact.Length != 64)
         {
             return null;
         }
 
-        foreach (char character in compact)
+        foreach (var character in compact)
         {
             if (!Uri.IsHexDigit(character))
             {
@@ -172,7 +172,7 @@ public sealed class LoginTrustStore
             return false;
         }
 
-        byte[] expected = Convert.FromHexString(expectedPin!);
+        var expected = Convert.FromHexString(expectedPin!);
         Span<byte> actual = stackalloc byte[32];
         SHA256.HashData(certificateDer, actual);
         return CryptographicOperations.FixedTimeEquals(actual, expected);
@@ -198,15 +198,15 @@ public sealed class LoginTrustStore
 
     private void Load(string path)
     {
-        foreach (string rawLine in File.ReadAllLines(path))
+        foreach (var rawLine in File.ReadAllLines(path))
         {
-            string line = rawLine.Trim();
-            if (line.Length == 0 || line.StartsWith('#'))
+            var line = rawLine.Trim();
+            if (line.Length == 0 || line.StartsWith('#', StringComparison.Ordinal))
             {
                 continue;
             }
 
-            string[] parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length != 3)
             {
                 throw new InvalidOperationException("The login trust store is malformed; refusing to trust it.");
@@ -222,15 +222,17 @@ public sealed class LoginTrustStore
             }
             else
             {
-                throw new InvalidOperationException("The login trust store contains an invalid record; refusing to trust it.");
+                throw new InvalidOperationException(
+                    "The login trust store contains an invalid record; refusing to trust it."
+                );
             }
         }
     }
 
     private void Persist()
     {
-        string target = _path!;
-        string? directory = Path.GetDirectoryName(target);
+        var target = _path!;
+        var directory = Path.GetDirectoryName(target);
         if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
         {
             if (OperatingSystem.IsWindows())
@@ -241,21 +243,32 @@ public sealed class LoginTrustStore
             {
                 Directory.CreateDirectory(
                     directory,
-                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                );
             }
         }
 
         var builder = new StringBuilder();
         foreach (var pair in _records.OrderBy(static pair => pair.Key, StringComparer.Ordinal))
         {
-            builder.Append(pair.Key).Append(' ').Append(pair.Value.Mode.ToString()).Append(' ')
-                .Append(pair.Value.Mode == LoginTrustMode.Pinned ? pair.Value.Pin : "-").Append('\n');
+            builder
+                .Append(pair.Key)
+                .Append(' ')
+                .Append(pair.Value.Mode.ToString())
+                .Append(' ')
+                .Append(pair.Value.Mode == LoginTrustMode.Pinned ? pair.Value.Pin : "-")
+                .Append('\n');
         }
 
-        string temporary = target + ".tmp-" + Path.GetRandomFileName();
+        var temporary = target + ".tmp-" + Path.GetRandomFileName();
         try
         {
-            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+            var options = new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.None,
+            };
             if (!OperatingSystem.IsWindows())
             {
                 options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;

@@ -1,8 +1,7 @@
-using CryBits.Client.Screens;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
-using CryBits.Client.Screens.Shared;
+using CryBits.Client.Screens;
 
 namespace CryBits.Client.Combat;
 
@@ -48,12 +47,14 @@ public sealed class CombatLogWindow(ScreenContext context) : ClientWindow(contex
     public string Text()
     {
         var lines = _lines
-            .Where(line => _filter switch
-            {
-                CombatLogFilter.Done => line.Done,
-                CombatLogFilter.Taken => line.Taken,
-                _ => true,
-            })
+            .Where(line =>
+                _filter switch
+                {
+                    CombatLogFilter.Done => line.Done,
+                    CombatLogFilter.Taken => line.Taken,
+                    _ => true,
+                }
+            )
             .TakeLast(VisibleLines)
             .Select(static line => line.Text)
             .ToArray();
@@ -89,26 +90,33 @@ public sealed class CombatLogWindow(ScreenContext context) : ClientWindow(contex
     }
 
     /// <inheritdoc />
-    public override void Bind(InterfaceBindings b)
+    public override void Bind(InterfaceBindings bindings)
     {
-        ScreenTexts texts = Context.Texts;
-        b.Flags["window.combat_log"] = () => IsOpen;
-        b.Values["combat.log"] = Text;
-        b.Values["combat.log.title"] = () => texts.Local("ui.combat.title", "Combat log");
-        b.Values["combat.log.hint"] = () => texts.Local("ui.combat.close_hint", "Press L to close.");
-        b.Values["combat.log.filter"] = () => Filter switch
-        {
-            CombatLogFilter.Done => texts.Local("ui.combat.filter_done", "Show: my hits"),
-            CombatLogFilter.Taken => texts.Local("ui.combat.filter_taken", "Show: hits on me"),
-            _ => texts.Local("ui.combat.filter_all", "Show: all"),
-        };
-        b.Values["combat.log.numbers"] = () => Context.Options.Current.HideSmallNumbers
-            ? texts.Local("ui.combat.numbers_big", "Small numbers: hidden")
-            : texts.Local("ui.combat.numbers_all", "Small numbers: shown");
-        b.Actions["rpg.toggle_combat_log"] = () => IsOpen = !IsOpen;
-        b.Actions["rpg.close_combat_log"] = () => IsOpen = false;
-        b.Actions["rpg.combat_log_filter"] = () => Filter = (CombatLogFilter)(((int)Filter + 1) % 3);
-        b.Actions["rpg.combat_small_numbers"] = () => Context.Options.Apply(
-            Context.Options.Current with { HideSmallNumbers = !Context.Options.Current.HideSmallNumbers });
+        var texts = Context.Texts;
+        bindings.Flags["window.combat_log"] = () => IsOpen;
+        bindings.Values["combat.log"] = Text;
+        bindings.Values["combat.log.title"] = () => texts.Local("ui.combat.title", "Combat log");
+        bindings.Values["combat.log.hint"] = () => texts.Local("ui.combat.close_hint", "Press L to close.");
+        bindings.Values["combat.log.filter"] = () =>
+            Filter switch
+            {
+                CombatLogFilter.Done => texts.Local("ui.combat.filter_done", "Show: my hits"),
+                CombatLogFilter.Taken => texts.Local("ui.combat.filter_taken", "Show: hits on me"),
+                _ => texts.Local("ui.combat.filter_all", "Show: all"),
+            };
+        bindings.Values["combat.log.numbers"] = () =>
+            Context.Options.Current.HideSmallNumbers
+                ? texts.Local("ui.combat.numbers_big", "Small numbers: hidden")
+                : texts.Local("ui.combat.numbers_all", "Small numbers: shown");
+        bindings.Actions["rpg.toggle_combat_log"] = () => IsOpen = !IsOpen;
+        bindings.Actions["rpg.close_combat_log"] = () => IsOpen = false;
+        bindings.Actions["rpg.combat_log_filter"] = () => Filter = (CombatLogFilter)(((int)Filter + 1) % 3);
+        bindings.Actions["rpg.combat_small_numbers"] = () =>
+            Context.Options.Apply(
+                Context.Options.Current with
+                {
+                    HideSmallNumbers = !Context.Options.Current.HideSmallNumbers,
+                }
+            );
     }
 }

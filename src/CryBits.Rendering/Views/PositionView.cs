@@ -12,7 +12,7 @@ namespace CryBits.Rendering.Views;
 /// </para>
 /// <para>
 /// The view is immutable and integer-only. Remote entities interpolate between two samples in
-/// <see cref="CryBits.Rendering.Interpolation.PositionInterpolator"/>; the local player is drawn
+/// <see cref="Interpolation.PositionInterpolator"/>; the local player is drawn
 /// from its predicted state instead.
 /// </para>
 /// </remarks>

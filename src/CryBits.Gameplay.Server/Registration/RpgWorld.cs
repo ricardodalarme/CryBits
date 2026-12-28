@@ -1,7 +1,7 @@
-using CryBits.Gameplay.Shared.Registration;
 using System.Reflection;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Registration;
@@ -38,6 +38,7 @@ public static class RpgWorld
             // components that persist have their own place in the character save.
             registry.Register<T>(
                 number,
-                typeof(T).GetCustomAttribute<ComponentAttribute>() is { Saved: true } ? name : null);
+                typeof(T).GetCustomAttribute<ComponentAttribute>() is { Saved: true } ? name : null
+            );
     }
 }

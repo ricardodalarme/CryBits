@@ -34,7 +34,8 @@ public sealed class BackupScheduler : IHostedService, IAsyncDisposable
         ServerBackupService backups,
         ServerOptions options,
         ILogger<BackupScheduler>? logger = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null
+    )
     {
         _backups = backups ?? throw new ArgumentNullException(nameof(backups));
         _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -58,7 +59,8 @@ public sealed class BackupScheduler : IHostedService, IAsyncDisposable
                 _logger.LogWarning(
                     "The pre-version backup failed with {ErrorCode}: {Message}; the server keeps running and health reports the problem.",
                     result.Error.Code,
-                    result.Error.Message);
+                    result.Error.Message
+                );
             }
         }
         catch (OperationCanceledException)

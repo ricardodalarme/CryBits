@@ -1,14 +1,13 @@
+using System.Text;
+using System.Text.Json.Nodes;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
-using System.Text;
-using System.Text.Json.Nodes;
 using ModuleSaveSection = CryBits.Persistence.Models.ModuleSaveSection;
 
 namespace CryBits.Server.Tests;
@@ -38,8 +37,13 @@ internal static class TestSections
         {
             get
             {
-                Assert.True(new ModuleData().TryRead<VitalPools>(
-                    Encoding.UTF8.GetBytes(state.Data("rpg.vitals")), Tick.Zero, out var vitals));
+                Assert.True(
+                    new ModuleData().TryRead<VitalPools>(
+                        Encoding.UTF8.GetBytes(state.Data("rpg.vitals")),
+                        Tick.Zero,
+                        out var vitals
+                    )
+                );
                 return vitals;
             }
         }
@@ -52,7 +56,10 @@ internal static class TestSections
 
         /// <summary>The state with one section added or replaced.</summary>
         public CharacterState With(ModuleSaveSection section) =>
-            state with { Sections = [.. state.Sections.Where(old => old.Name != section.Name), section] };
+            state with
+            {
+                Sections = [.. state.Sections.Where(old => old.Name != section.Name), section],
+            };
 
         public CharacterState WithLook(Guid look) =>
             state.With(new ModuleSaveSection("rpg.appearance", 1, $$"""{"look":"{{look}}"}"""));

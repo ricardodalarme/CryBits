@@ -1,7 +1,5 @@
 using CryBits.Core.Results;
-using CryBits.Persistence;
 using CryBits.Persistence.Models;
-using CryBits.Persistence.Repositories;
 using CryBits.Server.Accounts;
 using CryBits.Server.Saving;
 
@@ -75,7 +73,8 @@ public interface IBanService
         string target,
         string? reason,
         string bannedBy,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Stores a ban that ends at <paramref name="expiresAt"/>, keeping an existing active ban.</summary>
     /// <param name="kind">The ban kind.</param>
@@ -91,7 +90,8 @@ public interface IBanService
         string? reason,
         string bannedBy,
         DateTimeOffset? expiresAt,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return BanAsync(kind, target, reason, bannedBy, cancellationToken);
     }
@@ -101,10 +101,7 @@ public interface IBanService
     /// <param name="target">The normalized subject key.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
     /// <returns>Success, or a stable failure when no ban existed.</returns>
-    Task<Result> UnbanAsync(
-        BanKind kind,
-        string target,
-        CancellationToken cancellationToken = default);
+    Task<Result> UnbanAsync(BanKind kind, string target, CancellationToken cancellationToken = default);
 
     /// <summary>Lists every stored ban.</summary>
     /// <param name="cancellationToken">Cancels the database call.</param>
@@ -174,9 +171,7 @@ public sealed class BanService : IBanService
             : characterId.ToString("D");
 
     /// <inheritdoc />
-    public async Task<bool> IsAddressBannedAsync(
-        string? address,
-        CancellationToken cancellationToken = default)
+    public async Task<bool> IsAddressBannedAsync(string? address, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(address))
         {
@@ -205,8 +200,8 @@ public sealed class BanService : IBanService
         string target,
         string? reason,
         string bannedBy,
-        CancellationToken cancellationToken = default) =>
-        BanUntilAsync(kind, target, reason, bannedBy, null, cancellationToken);
+        CancellationToken cancellationToken = default
+    ) => BanUntilAsync(kind, target, reason, bannedBy, null, cancellationToken);
 
     /// <inheritdoc />
     public async Task<Result<BanRecord>> BanUntilAsync(
@@ -215,12 +210,11 @@ public sealed class BanService : IBanService
         string? reason,
         string bannedBy,
         DateTimeOffset? expiresAt,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var normalized = Normalize(kind, target);
-        var cleanReason = string.IsNullOrWhiteSpace(reason)
-            ? null
-            : reason.Trim();
+        var cleanReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
         if (cleanReason is not null && cleanReason.Length > BanRecord.MaxReasonLength)
         {
             cleanReason = cleanReason[..BanRecord.MaxReasonLength];
@@ -233,7 +227,7 @@ public sealed class BanService : IBanService
         }
 
         var now = _timeProvider.GetUtcNow();
-        DateTimeOffset? cleanExpires = expiresAt?.ToUniversalTime();
+        var cleanExpires = expiresAt?.ToUniversalTime();
         if (cleanExpires is { } ends && ends <= now)
         {
             return Result<BanRecord>.Fail(BanErrors.InvalidTargetError("A ban must end after it starts."));
@@ -257,14 +251,7 @@ public sealed class BanService : IBanService
             return Result<BanRecord>.Fail(BanErrors.PersistenceFailedError(existing.Error));
         }
 
-        var ban = new BanRecord(
-            Guid.CreateVersion7(),
-            kind,
-            normalized,
-            cleanReason,
-            cleanBy,
-            now,
-            cleanExpires);
+        var ban = new BanRecord(Guid.CreateVersion7(), kind, normalized, cleanReason, cleanBy, now, cleanExpires);
         var created = await scope.Bans.CreateAsync(ban, cancellationToken).ConfigureAwait(false);
         if (created.IsSuccess)
         {
@@ -280,10 +267,7 @@ public sealed class BanService : IBanService
     }
 
     /// <inheritdoc />
-    public async Task<Result> UnbanAsync(
-        BanKind kind,
-        string target,
-        CancellationToken cancellationToken = default)
+    public async Task<Result> UnbanAsync(BanKind kind, string target, CancellationToken cancellationToken = default)
     {
         var normalized = Normalize(kind, target);
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
@@ -299,8 +283,7 @@ public sealed class BanService : IBanService
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<BanRecord>>> ListAsync(
-        CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<BanRecord>>> ListAsync(CancellationToken cancellationToken = default)
     {
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
         var listed = await scope.Bans.ListAsync(cancellationToken).ConfigureAwait(false);
@@ -309,10 +292,7 @@ public sealed class BanService : IBanService
             : Result<IReadOnlyList<BanRecord>>.Fail(BanErrors.PersistenceFailedError(listed.Error));
     }
 
-    private async Task<bool> ExistsAsync(
-        BanKind kind,
-        string target,
-        CancellationToken cancellationToken)
+    private async Task<bool> ExistsAsync(BanKind kind, string target, CancellationToken cancellationToken)
     {
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
         var found = await scope.Bans.GetAsync(kind, target, cancellationToken).ConfigureAwait(false);

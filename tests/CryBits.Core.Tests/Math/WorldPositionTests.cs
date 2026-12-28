@@ -111,9 +111,15 @@ public sealed class WorldPositionTests
         int numerator,
         int denominator,
         int expectedX,
-        int expectedY)
+        int expectedY
+    )
     {
-        var actual = WorldPosition.Lerp(new WorldPosition(fromX, fromY), new WorldPosition(toX, toY), numerator, denominator);
+        var actual = WorldPosition.Lerp(
+            new WorldPosition(fromX, fromY),
+            new WorldPosition(toX, toY),
+            numerator,
+            denominator
+        );
 
         Assert.Equal(new WorldPosition(expectedX, expectedY), actual);
     }
@@ -122,19 +128,37 @@ public sealed class WorldPositionTests
     public void Lerp_RoundsHalvesAwayFromZero()
     {
         Assert.Equal(new WorldPosition(1, 1), WorldPosition.Lerp(WorldPosition.Zero, new WorldPosition(1, 1), 1, 2));
-        Assert.Equal(new WorldPosition(-1, -1), WorldPosition.Lerp(WorldPosition.Zero, new WorldPosition(-1, -1), 1, 2));
+        Assert.Equal(
+            new WorldPosition(-1, -1),
+            WorldPosition.Lerp(WorldPosition.Zero, new WorldPosition(-1, -1), 1, 2)
+        );
         Assert.Equal(new WorldPosition(2, 2), WorldPosition.Lerp(WorldPosition.Zero, new WorldPosition(3, 3), 1, 2));
-        Assert.Equal(new WorldPosition(-2, -2), WorldPosition.Lerp(WorldPosition.Zero, new WorldPosition(-3, -3), 1, 2));
+        Assert.Equal(
+            new WorldPosition(-2, -2),
+            WorldPosition.Lerp(WorldPosition.Zero, new WorldPosition(-3, -3), 1, 2)
+        );
     }
 
     [Fact]
     public void Lerp_ResolvesTiesTowardTheTarget()
     {
         // The scaled delta, not the final coordinate, is rounded half away from zero.
-        Assert.Equal(new WorldPosition(2, 2), WorldPosition.Lerp(new WorldPosition(1, 1), new WorldPosition(2, 2), 1, 2));
-        Assert.Equal(new WorldPosition(-2, -2), WorldPosition.Lerp(new WorldPosition(-1, -1), new WorldPosition(-2, -2), 1, 2));
-        Assert.Equal(new WorldPosition(2, 2), WorldPosition.Lerp(new WorldPosition(3, 3), new WorldPosition(2, 2), 1, 2));
-        Assert.Equal(new WorldPosition(-2, -2), WorldPosition.Lerp(new WorldPosition(-3, -3), new WorldPosition(-2, -2), 1, 2));
+        Assert.Equal(
+            new WorldPosition(2, 2),
+            WorldPosition.Lerp(new WorldPosition(1, 1), new WorldPosition(2, 2), 1, 2)
+        );
+        Assert.Equal(
+            new WorldPosition(-2, -2),
+            WorldPosition.Lerp(new WorldPosition(-1, -1), new WorldPosition(-2, -2), 1, 2)
+        );
+        Assert.Equal(
+            new WorldPosition(2, 2),
+            WorldPosition.Lerp(new WorldPosition(3, 3), new WorldPosition(2, 2), 1, 2)
+        );
+        Assert.Equal(
+            new WorldPosition(-2, -2),
+            WorldPosition.Lerp(new WorldPosition(-3, -3), new WorldPosition(-2, -2), 1, 2)
+        );
     }
 
     [Theory]
@@ -143,14 +167,16 @@ public sealed class WorldPositionTests
     [InlineData(int.MinValue)]
     public void Lerp_RejectsNonPositiveDenominator(int denominator)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => WorldPosition.Lerp(WorldPosition.Zero, new WorldPosition(1, 1), 1, denominator));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            WorldPosition.Lerp(WorldPosition.Zero, new WorldPosition(1, 1), 1, denominator)
+        );
     }
 
     [Fact]
     public void Lerp_RejectsResultsOutsideTheIntRange()
     {
-        Assert.Throws<OverflowException>(
-            () => WorldPosition.Lerp(new WorldPosition(int.MinValue, 0), new WorldPosition(int.MaxValue, 0), 2, 1));
+        Assert.Throws<OverflowException>(() =>
+            WorldPosition.Lerp(new WorldPosition(int.MinValue, 0), new WorldPosition(int.MaxValue, 0), 2, 1)
+        );
     }
 }

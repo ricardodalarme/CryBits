@@ -5,5 +5,4 @@
     <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
     <ProjectReference Include="../../src/CryBits.Gameplay.Shared/CryBits.Gameplay.Shared.csproj" />
   </ItemGroup>
-
 </Project>

@@ -200,7 +200,7 @@ public struct StateHasher
     /// <param name="tag">The tag, typically a stream id or a field discriminator.</param>
     /// <remarks>
     /// A tag keeps two otherwise identical field sequences apart, for example the same entity state
-    /// hashed for a different <see cref="CryBits.Core.Determinism.RandomStream"/>. It appends exactly
+    /// hashed for a different <see cref="Determinism.RandomStream"/>. It appends exactly
     /// the four little-endian bytes of <see cref="Append(uint)"/>; the separate name records the intent
     /// at the call site so unframed field sequences are easy to spot in review.
     /// </remarks>

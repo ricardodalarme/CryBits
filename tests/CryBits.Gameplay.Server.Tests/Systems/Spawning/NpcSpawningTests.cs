@@ -1,8 +1,11 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.GroundItems;
-using CryBits.Gameplay.Shared.Maps;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
 using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Ai;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Combat;
@@ -13,24 +16,20 @@ using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Progression;
 using CryBits.Gameplay.Server.Spawning;
+using CryBits.Gameplay.Server.Tests.Systems.Ai;
+using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Vitals;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
-using CryBits.Content.Maps;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Core.Time;
-using CryBits.Simulation.Buffers;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Tests.Systems.Ai;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Spawning;
 
@@ -44,11 +43,20 @@ public sealed class NpcSpawningTests
     public void Spawn_system_brings_the_night_folk_out_at_dusk_and_home_at_dawn()
     {
         // A day of 24 minutes starting at 18:00: a game hour is 1800 ticks.
-        var clock = new CryBits.Content.Rules.ClockRules { DayMinutes = 24, StartHour = 18, DawnHour = 6, DuskHour = 19 };
-        var zone = new SpawnZone(AiTestKit.NewContent(
-            placements: [new NpcPlacement(AiTestKit.AggressiveNpc, PlacementTile)],
-            clock: clock,
-            aggressiveAppears: NpcPresence.ByNight));
+        var clock = new Content.Rules.ClockRules
+        {
+            DayMinutes = 24,
+            StartHour = 18,
+            DawnHour = 6,
+            DuskHour = 19,
+        };
+        var zone = new SpawnZone(
+            AiTestKit.NewContent(
+                placements: [new NpcPlacement(AiTestKit.AggressiveNpc, PlacementTile)],
+                clock: clock,
+                aggressiveAppears: NpcPresence.ByNight
+            )
+        );
 
         zone.RunTick(0);
         Assert.Empty(zone.Npcs());
@@ -76,8 +84,18 @@ public sealed class NpcSpawningTests
             {
                 for (var slot = 0; slot < NpcPlacement.MaxCount; slot++)
                 {
-                    Assert.True(keys.Add(DeterministicEntityKeys.ForPlacedNpc(
-                        AiTestKit.WorldSeed, AiTestKit.Zone, new Tick(0), map, placement, slot)));
+                    Assert.True(
+                        keys.Add(
+                            DeterministicEntityKeys.ForPlacedNpc(
+                                AiTestKit.WorldSeed,
+                                AiTestKit.Zone,
+                                new Tick(0),
+                                map,
+                                placement,
+                                slot
+                            )
+                        )
+                    );
                 }
             }
         }
@@ -87,10 +105,11 @@ public sealed class NpcSpawningTests
     [Fact]
     public void Spawn_area_never_appears_beside_a_player()
     {
-        var zone = new SpawnZone(AiTestKit.NewContent(placements:
-        [
-            new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(3, 3)) { Radius = 2 },
-        ]));
+        var zone = new SpawnZone(
+            AiTestKit.NewContent(
+                placements: [new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(3, 3)) { Radius = 2 }]
+            )
+        );
         var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 9, new TilePosition(3, 4));
 
         zone.RunTick(0);
@@ -107,34 +126,49 @@ public sealed class NpcSpawningTests
     public void A_kill_between_npcs_rewards_only_a_player_who_helped(int? damage, bool helped)
     {
         var gold = new ContentId<ItemDefinition>(Guid.Parse("44444444-4444-4444-8444-000000000001"));
-        var content = AiTestKit.NewContent(placements:
-        [
-            new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(2, 2)),
-            new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(3, 2)),
-        ]);
+        var content = AiTestKit.NewContent(
+            placements:
+            [
+                new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(2, 2)),
+                new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(3, 2)),
+            ]
+        );
         var guard = content.Definitions.Npcs.Get(AiTestKit.AggressiveNpc);
         var wolf = content.Definitions.Npcs.Get(AiTestKit.IdleNpc);
-        content = content.WithDefinitions(new DefinitionSet(
-            content.Definitions.Classes,
-            new DefinitionCatalog<ItemDefinition>(
-            [
-                new ItemDefinition
-                {
-                    Id = gold, Name = new LocalizationKey("item.gold.name"), Icon = CoreSystemTestKit.Asset,
-                    Kind = ItemKind.Currency, Stackable = true, MaxStack = 999, Price = 1,
-                },
-            ]),
-            new DefinitionCatalog<NpcDefinition>(
-            [
-                guard with
-                {
-                    Behavior = NpcBehavior.Idle, Faction = "town", Enemies = ["beasts"],
-                    Rules = BehaviorRules.Preset(BehaviorPreset.Brawler), Stats = new StatBlock(30, 1, 1, 30, 1),
-                },
-                wolf with { Faction = "beasts", Drops = [new LootEntry(gold, 1000, 1, 1)] },
-            ]),
-            content.Definitions.Shops,
-            content.Definitions.Tilesets));
+        content = content.WithDefinitions(
+            new DefinitionSet(
+                content.Definitions.Classes,
+                new DefinitionCatalog<ItemDefinition>([
+                    new ItemDefinition
+                    {
+                        Id = gold,
+                        Name = new LocalizationKey("item.gold.name"),
+                        Icon = CoreSystemTestKit.Asset,
+                        Kind = ItemKind.Currency,
+                        Stackable = true,
+                        MaxStack = 999,
+                        Price = 1,
+                    },
+                ]),
+                new DefinitionCatalog<NpcDefinition>([
+                    guard with
+                    {
+                        Behavior = NpcBehavior.Idle,
+                        Faction = "town",
+                        Enemies = ["beasts"],
+                        Rules = BehaviorRules.Preset(BehaviorPreset.Brawler),
+                        Stats = new StatBlock(30, 1, 1, 30, 1),
+                    },
+                    wolf with
+                    {
+                        Faction = "beasts",
+                        Drops = [new LootEntry(gold, 1000, 1, 1)],
+                    },
+                ]),
+                content.Definitions.Shops,
+                content.Definitions.Tilesets
+            )
+        );
         var zone = new SpawnZone(content);
         var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 9, new TilePosition(7, 7));
         zone.World.Add(player, new ProgressionState(0, 1, 0, 0, 0, 0, 0, 0));
@@ -160,10 +194,25 @@ public sealed class NpcSpawningTests
     [Fact]
     public void A_merchant_goes_to_its_night_tile_and_comes_back()
     {
-        var clock = new CryBits.Content.Rules.ClockRules { DayMinutes = 24, StartHour = 18, DawnHour = 6, DuskHour = 19 };
-        var zone = new SpawnZone(AiTestKit.NewContent(
-            placements: [new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(2, 2)) { NightPosition = new TilePosition(6, 5) }],
-            clock: clock));
+        var clock = new Content.Rules.ClockRules
+        {
+            DayMinutes = 24,
+            StartHour = 18,
+            DawnHour = 6,
+            DuskHour = 19,
+        };
+        var zone = new SpawnZone(
+            AiTestKit.NewContent(
+                placements:
+                [
+                    new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(2, 2))
+                    {
+                        NightPosition = new TilePosition(6, 5),
+                    },
+                ],
+                clock: clock
+            )
+        );
 
         zone.RunTick(0);
         var merchant = Assert.Single(zone.Npcs());
@@ -186,40 +235,51 @@ public sealed class NpcSpawningTests
     [Fact]
     public void A_guards_swing_at_a_wolf_leaves_the_player_beside_it_alone()
     {
-        var content = AiTestKit.NewContent(placements:
-        [
-            new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(2, 2)),
-            new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(3, 2)),
-        ]);
+        var content = AiTestKit.NewContent(
+            placements:
+            [
+                new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(2, 2)),
+                new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(3, 2)),
+            ]
+        );
         var guard = content.Definitions.Npcs.Get(AiTestKit.AggressiveNpc);
         var wolf = content.Definitions.Npcs.Get(AiTestKit.IdleNpc);
-        content = content.WithDefinitions(new DefinitionSet(
-            content.Definitions.Classes,
-            content.Definitions.Items,
-            new DefinitionCatalog<NpcDefinition>(
-            [
-                guard with
-                {
-                    Behavior = NpcBehavior.Idle, Faction = "town", Enemies = ["beasts"],
-                    Rules = BehaviorRules.Preset(BehaviorPreset.Brawler), Stats = new StatBlock(10, 1, 1, 10, 1),
-                },
-                wolf with { Faction = "beasts", Vitals = new CryBits.Content.Definitions.Vitals(9000, 0, 9000, 0) },
-            ]),
-            content.Definitions.Shops,
-            content.Definitions.Tilesets));
+        content = content.WithDefinitions(
+            new DefinitionSet(
+                content.Definitions.Classes,
+                content.Definitions.Items,
+                new DefinitionCatalog<NpcDefinition>([
+                    guard with
+                    {
+                        Behavior = NpcBehavior.Idle,
+                        Faction = "town",
+                        Enemies = ["beasts"],
+                        Rules = BehaviorRules.Preset(BehaviorPreset.Brawler),
+                        Stats = new StatBlock(10, 1, 1, 10, 1),
+                    },
+                    wolf with
+                    {
+                        Faction = "beasts",
+                        Vitals = new Content.Definitions.Vitals(9000, 0, 9000, 0),
+                    },
+                ]),
+                content.Definitions.Shops,
+                content.Definitions.Tilesets
+            )
+        );
         var zone = new SpawnZone(content);
         var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 9, new TilePosition(3, 2));
-        var before = zone.World.Read<CryBits.Gameplay.Shared.Vitals.VitalPools>(player).Hp;
+        var before = zone.World.Read<VitalPools>(player).Hp;
 
         var lowest = before;
         for (var tick = 0; tick < 200; tick++)
         {
             zone.RunTick(tick);
-            lowest = Math.Min(lowest, zone.World.Read<CryBits.Gameplay.Shared.Vitals.VitalPools>(player).Hp);
+            lowest = Math.Min(lowest, zone.World.Read<VitalPools>(player).Hp);
         }
 
         var prey = zone.Npcs().Single(npc => zone.World.Read<NpcState>(npc).Definition == AiTestKit.IdleNpc);
-        Assert.True(zone.World.Read<CryBits.Gameplay.Shared.Vitals.VitalPools>(prey).Hp < 9000);
+        Assert.True(zone.World.Read<VitalPools>(prey).Hp < 9000);
         Assert.Equal(before, lowest);
     }
 
@@ -227,19 +287,28 @@ public sealed class NpcSpawningTests
     [Fact]
     public void Spawn_area_keeps_its_count_of_each_time_of_day()
     {
-        var clock = new CryBits.Content.Rules.ClockRules { DayMinutes = 24, StartHour = 12, DawnHour = 6, DuskHour = 19 };
-        var zone = new SpawnZone(AiTestKit.NewContent(
-            placements:
-            [
-                new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(4, 4))
-                {
-                    Radius = 3,
-                    Count = 4,
-                    NightCount = 7,
-                    Others = [new SpawnChoice(AiTestKit.WanderNpc, 1), new SpawnChoice(AiTestKit.IdleNpc, 1)],
-                },
-            ],
-            clock: clock));
+        var clock = new Content.Rules.ClockRules
+        {
+            DayMinutes = 24,
+            StartHour = 12,
+            DawnHour = 6,
+            DuskHour = 19,
+        };
+        var zone = new SpawnZone(
+            AiTestKit.NewContent(
+                placements:
+                [
+                    new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(4, 4))
+                    {
+                        Radius = 3,
+                        Count = 4,
+                        NightCount = 7,
+                        Others = [new SpawnChoice(AiTestKit.WanderNpc, 1), new SpawnChoice(AiTestKit.IdleNpc, 1)],
+                    },
+                ],
+                clock: clock
+            )
+        );
 
         zone.RunTick(0);
         var day = zone.Npcs().ToArray();
@@ -315,9 +384,8 @@ public sealed class NpcSpawningTests
     public void Placement_on_a_blocked_tile_is_deferred()
     {
         var zone = new SpawnZone(
-            Content(
-                new NpcPlacement(AiTestKit.AggressiveNpc, PlacementTile),
-                blocked: tile => tile == PlacementTile));
+            Content(new NpcPlacement(AiTestKit.AggressiveNpc, PlacementTile), blocked: tile => tile == PlacementTile)
+        );
 
         zone.RunTick(0);
 
@@ -331,7 +399,8 @@ public sealed class NpcSpawningTests
         var content = AiTestKit.NewContent(
             placements: [new NpcPlacement(AiTestKit.AggressiveNpc, PlacementTile)],
             includeSecondMap: true,
-            secondPlacements: [new NpcPlacement(AiTestKit.WanderNpc, new TilePosition(5, 5))]);
+            secondPlacements: [new NpcPlacement(AiTestKit.WanderNpc, new TilePosition(5, 5))]
+        );
         var zone = new SpawnZone(content);
 
         zone.RunTick(0);
@@ -378,7 +447,8 @@ public sealed class NpcSpawningTests
             new TilePosition(2, 2),
             AiTestKit.AggressiveNpc,
             hp: 0,
-            map: AiTestKit.SecondMap);
+            map: AiTestKit.SecondMap
+        );
 
         using (var write = zone.World.Write<Spawn>(npc))
         {
@@ -405,7 +475,8 @@ public sealed class NpcSpawningTests
     {
         var content = AiTestKit.NewContent(
             placements: [new NpcPlacement(AiTestKit.AggressiveNpc, PlacementTile)],
-            includeSecondMap: true);
+            includeSecondMap: true
+        );
         var zone = new SpawnZone(content);
 
         zone.RunTick(0);
@@ -431,11 +502,15 @@ public sealed class NpcSpawningTests
     {
         var zone = new SpawnZone(Content());
         var npc = AiTestKit.AddNpc(zone.World, zone.Spatial, 1, new TilePosition(2, 2), AiTestKit.AggressiveNpc, hp: 0);
-        zone.World.Add(npc, new ZoneTransfer(
-            new ZoneId(Guid.Parse("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee")),
-            AiTestKit.Map,
-            new TilePosition(1, 1),
-            TransferState.Committed));
+        zone.World.Add(
+            npc,
+            new ZoneTransfer(
+                new ZoneId(Guid.Parse("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee")),
+                AiTestKit.Map,
+                new TilePosition(1, 1),
+                TransferState.Committed
+            )
+        );
 
         using (var write = zone.World.Write<NpcState>(npc))
         {
@@ -520,17 +595,13 @@ public sealed class NpcSpawningTests
         Assert.Equal(0, zone.World.Read<VitalPools>(player).Hp);
     }
 
-    private static CryBits.Content.Catalogs.ContentSnapshot Content(
-        params NpcPlacement[] placements) =>
+    private static ContentSnapshot Content(params NpcPlacement[] placements) =>
         AiTestKit.NewContent(placements: [.. placements]);
 
-    private static CryBits.Content.Catalogs.ContentSnapshot Content(
-        NpcPlacement placement,
-        Func<TilePosition, bool> blocked) =>
+    private static ContentSnapshot Content(NpcPlacement placement, Func<TilePosition, bool> blocked) =>
         AiTestKit.NewContent(blocked, [placement]);
 
-    private static CryBits.Content.Catalogs.ContentSnapshot Content(Func<TilePosition, bool> blocked) =>
-        AiTestKit.NewContent(blocked);
+    private static ContentSnapshot Content(Func<TilePosition, bool> blocked) => AiTestKit.NewContent(blocked);
 }
 
 /// <summary>One spawn lifecycle fixture: movement, combat transition, death, respawn, and placement spawning.</summary>
@@ -539,9 +610,7 @@ internal sealed class SpawnZone
     /// <summary>Creates the fixture.</summary>
     /// <param name="content">The pinned content snapshot.</param>
     /// <param name="groundDespawnTicks">The ground-stack lifetime used by the fixture.</param>
-    internal SpawnZone(
-        CryBits.Content.Catalogs.ContentSnapshot content,
-        int groundDespawnTicks = GroundItemSystem.DefaultDespawnTicks)
+    internal SpawnZone(ContentSnapshot content, int groundDespawnTicks = GroundItemSystem.DefaultDespawnTicks)
     {
         Content = content;
         World = AiTestKit.NewWorld();
@@ -579,11 +648,11 @@ internal sealed class SpawnZone
     internal NpcSpawnSystem Spawner { get; } = new();
 
     /// <summary>The pinned content snapshot.</summary>
-    internal CryBits.Content.Catalogs.ContentSnapshot Content { get; private set; }
+    internal ContentSnapshot Content { get; private set; }
 
     /// <summary>Replaces the content snapshot pinned for the following ticks.</summary>
     /// <param name="content">The new immutable content snapshot.</param>
-    internal void SwapContent(CryBits.Content.Catalogs.ContentSnapshot content)
+    internal void SwapContent(ContentSnapshot content)
     {
         ArgumentNullException.ThrowIfNull(content);
         Content = content;
@@ -634,7 +703,8 @@ internal sealed class SpawnZone
         TilePosition tile,
         ContentId<ItemDefinition> item,
         int amount,
-        long despawnTick = 0)
+        long despawnTick = 0
+    )
     {
         var handle = World.Create(AiTestKit.Key(key));
         var position = new Position(AiTestKit.Map, tile.ToWorldCenter(), Direction.Down);
@@ -670,14 +740,11 @@ internal sealed class SpawnZone
         new(
             World,
             Content,
-            new TickContext(
-                new Tick(tick),
-                new TickRate(30),
-                CoreSystemTestKit.Revision,
-                CoreSystemTestKit.WorldSeed),
+            new TickContext(new Tick(tick), new TickRate(30), CoreSystemTestKit.Revision, CoreSystemTestKit.WorldSeed),
             Spatial,
             Random,
             Boundary.Commands,
             Boundary.Events,
-            Boundary.Structural);
+            Boundary.Structural
+        );
 }

@@ -24,7 +24,8 @@ public sealed record LoginCertificateMaterial(
     X509Certificate2 Certificate,
     LoginCertificateMode Mode,
     string Fingerprint,
-    string PublicLoginHost) : IDisposable
+    string PublicLoginHost
+) : IDisposable
 {
     /// <summary>Disposes the certificate and its private key.</summary>
     public void Dispose() => Certificate.Dispose();
@@ -55,7 +56,8 @@ public static class LoginCertificateProfile
         X509Certificate2 certificate,
         string publicLoginHost,
         DateTime utcNow,
-        bool requireNotCa)
+        bool requireNotCa
+    )
     {
         ArgumentNullException.ThrowIfNull(certificate);
 
@@ -64,8 +66,7 @@ public static class LoginCertificateProfile
             return "A public login host is required for the certificate profile.";
         }
 
-        if (utcNow < certificate.NotBefore.ToUniversalTime()
-            || utcNow > certificate.NotAfter.ToUniversalTime())
+        if (utcNow < certificate.NotBefore.ToUniversalTime() || utcNow > certificate.NotAfter.ToUniversalTime())
         {
             return "The login certificate is outside its validity window.";
         }
@@ -103,8 +104,9 @@ public static class LoginCertificateProfile
     /// <returns><see langword="true"/> when the OID is present.</returns>
     public static bool HasServerAuthEku(X509Certificate2 certificate)
     {
-        X509Extension? extension = certificate.Extensions
-            .FirstOrDefault(static candidate => string.Equals(candidate.Oid?.Value, "2.5.29.37", StringComparison.Ordinal));
+        var extension = certificate.Extensions.FirstOrDefault(static candidate =>
+            string.Equals(candidate.Oid?.Value, "2.5.29.37", StringComparison.Ordinal)
+        );
         if (extension is null)
         {
             return false;
@@ -113,8 +115,9 @@ public static class LoginCertificateProfile
         try
         {
             var parsed = new X509EnhancedKeyUsageExtension(extension, extension.Critical);
-            return parsed.EnhancedKeyUsages.Cast<Oid>().Any(static oid =>
-                string.Equals(oid.Value, ServerAuthOid, StringComparison.Ordinal));
+            return parsed
+                .EnhancedKeyUsages.Cast<Oid>()
+                .Any(static oid => string.Equals(oid.Value, ServerAuthOid, StringComparison.Ordinal));
         }
         catch (CryptographicException)
         {
@@ -127,8 +130,9 @@ public static class LoginCertificateProfile
     /// <returns><see langword="true"/> when digitalSignature is asserted.</returns>
     public static bool HasDigitalSignatureUsage(X509Certificate2 certificate)
     {
-        X509Extension? extension = certificate.Extensions
-            .FirstOrDefault(static candidate => string.Equals(candidate.Oid?.Value, "2.5.29.15", StringComparison.Ordinal));
+        var extension = certificate.Extensions.FirstOrDefault(static candidate =>
+            string.Equals(candidate.Oid?.Value, "2.5.29.15", StringComparison.Ordinal)
+        );
         if (extension is null)
         {
             return false;
@@ -150,8 +154,9 @@ public static class LoginCertificateProfile
     /// <returns><see langword="true"/> when basic constraints declare a CA.</returns>
     public static bool IsCertificateAuthority(X509Certificate2 certificate)
     {
-        X509Extension? extension = certificate.Extensions
-            .FirstOrDefault(static candidate => string.Equals(candidate.Oid?.Value, "2.5.29.19", StringComparison.Ordinal));
+        var extension = certificate.Extensions.FirstOrDefault(static candidate =>
+            string.Equals(candidate.Oid?.Value, "2.5.29.19", StringComparison.Ordinal)
+        );
         if (extension is null)
         {
             return false;
@@ -173,13 +178,13 @@ public static class LoginCertificateProfile
     /// <returns><see langword="true"/> for ECDSA P-256/P-384 or RSA 2048+.</returns>
     public static bool HasAllowedKey(X509Certificate2 certificate)
     {
-        using ECDsa? ecdsa = certificate.GetECDsaPublicKey();
+        using var ecdsa = certificate.GetECDsaPublicKey();
         if (ecdsa is not null)
         {
             return ecdsa.KeySize is 256 or 384;
         }
 
-        using RSA? rsa = certificate.GetRSAPublicKey();
+        using var rsa = certificate.GetRSAPublicKey();
         return rsa is not null && rsa.KeySize >= 2048;
     }
 
@@ -189,9 +194,10 @@ public static class LoginCertificateProfile
     /// <returns><see langword="true"/> when a matching SAN entry exists.</returns>
     public static bool MatchesSan(X509Certificate2 certificate, string publicLoginHost)
     {
-        string host = publicLoginHost.Trim().TrimEnd('.').ToLowerInvariant();
-        X509Extension? extension = certificate.Extensions
-            .FirstOrDefault(static candidate => string.Equals(candidate.Oid?.Value, "2.5.29.17", StringComparison.Ordinal));
+        var host = publicLoginHost.Trim().TrimEnd('.').ToLowerInvariant();
+        var extension = certificate.Extensions.FirstOrDefault(static candidate =>
+            string.Equals(candidate.Oid?.Value, "2.5.29.17", StringComparison.Ordinal)
+        );
         if (extension is null)
         {
             return false;
@@ -202,8 +208,8 @@ public static class LoginCertificateProfile
             var san = new X509SubjectAlternativeNameExtension(extension.RawData, extension.Critical);
             if (IPAddress.TryParse(host, out var expectedIp))
             {
-                byte[] expectedBytes = expectedIp.GetAddressBytes();
-                foreach (IPAddress address in san.EnumerateIPAddresses())
+                var expectedBytes = expectedIp.GetAddressBytes();
+                foreach (var address in san.EnumerateIPAddresses())
                 {
                     if (address.GetAddressBytes().AsSpan().SequenceEqual(expectedBytes))
                     {
@@ -214,7 +220,7 @@ public static class LoginCertificateProfile
                 return false;
             }
 
-            foreach (string dns in san.EnumerateDnsNames())
+            foreach (var dns in san.EnumerateDnsNames())
             {
                 if (string.Equals(dns.TrimEnd('.'), host, StringComparison.OrdinalIgnoreCase))
                 {
@@ -238,16 +244,16 @@ public static class LoginCertificateProfile
     public static X509Certificate2 GenerateSelfSigned(
         string publicLoginHost,
         DateTime utcNow,
-        bool includeLoopbackNames)
+        bool includeLoopbackNames
+    )
     {
-        using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var request = new CertificateRequest(
-            "CN=" + publicLoginHost,
-            key,
-            HashAlgorithmName.SHA256);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest("CN=" + publicLoginHost, key, HashAlgorithmName.SHA256);
 
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, critical: true));
-        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, critical: true));
+        request.CertificateExtensions.Add(
+            new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, critical: true)
+        );
         var eku = new OidCollection { new Oid(ServerAuthOid) };
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(eku, critical: false));
 
@@ -263,8 +269,8 @@ public static class LoginCertificateProfile
 
         if (includeLoopbackNames)
         {
-            bool publicIsLoopbackV4 = ip is not null && ip.Equals(IPAddress.Loopback);
-            bool publicIsLoopbackV6 = ip is not null && ip.Equals(IPAddress.IPv6Loopback);
+            var publicIsLoopbackV4 = ip is not null && ip.Equals(IPAddress.Loopback);
+            var publicIsLoopbackV6 = ip is not null && ip.Equals(IPAddress.IPv6Loopback);
             if (!string.Equals(publicLoginHost, "localhost", StringComparison.OrdinalIgnoreCase))
             {
                 san.AddDnsName("localhost");
@@ -283,9 +289,9 @@ public static class LoginCertificateProfile
 
         request.CertificateExtensions.Add(san.Build());
 
-        DateTime notBefore = utcNow.AddMinutes(-5);
+        var notBefore = utcNow.AddMinutes(-5);
         // Players trust the fingerprint, not the date: an expiry would stop the server and make everyone re-pin.
-        DateTime notAfter = utcNow.AddYears(20);
+        var notAfter = utcNow.AddYears(20);
 
         return request.CreateSelfSigned(notBefore, notAfter);
     }

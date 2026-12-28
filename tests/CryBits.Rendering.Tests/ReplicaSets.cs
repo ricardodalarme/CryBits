@@ -14,14 +14,21 @@ internal static class ReplicaSets
         PositionView? position,
         AppearanceView? appearance = null,
         InventoryView? inventory = null,
-        MovementView? movement = null) =>
+        MovementView? movement = null
+    ) =>
         ReplicaComponentSet.Of(
             position is { } p ? new Position(MapId.Empty, p.World, p.Facing) : null,
             appearance is { } a ? new Appearance(a.Sprite, a.Palette, a.Gender, a.Hair, a.Body, a.Look) : null,
             inventory is null ? null : Bag(inventory),
             movement is { } m
-                ? new MovementState(m.Heading, m.Pace == MovementPace.Run ? MovementMode.Run : MovementMode.Walk, 0, m.Moving)
-                : null);
+                ? new MovementState(
+                    m.Heading,
+                    m.Pace == MovementPace.Run ? MovementMode.Run : MovementMode.Walk,
+                    0,
+                    m.Moving
+                )
+                : null
+        );
 
     public static ReplicaComponentSet With(this ReplicaComponentSet set, params object?[] components) =>
         new([.. set.Components, .. ReplicaComponentSet.Of(components).Components]);

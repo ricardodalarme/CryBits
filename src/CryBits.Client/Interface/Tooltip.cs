@@ -9,10 +9,17 @@ namespace CryBits.Client.Interface;
 internal sealed class Tooltip
 {
     private const int Padding = 6;
+
     /// <summary>The font of the starter interface, for widgets built in code.</summary>
     public const string Font = "Fonts/LiberationSans-Regular.ttf";
 
-    private readonly TextRuntime _text = new() { X = Padding, Y = Padding, Font = Font, FontSize = 14 };
+    private readonly TextRuntime _text = new()
+    {
+        X = Padding,
+        Y = Padding,
+        Font = Font,
+        FontSize = 14,
+    };
 
     public Tooltip()
     {

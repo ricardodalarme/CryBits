@@ -1,3 +1,4 @@
+using System.Buffers;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
@@ -38,7 +39,6 @@ using CryBits.Simulation.State;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using System.Buffers;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -73,7 +73,7 @@ internal sealed class MoveCommandProbeSystem : ISystem
                 continue;
             }
 
-            var (dx, dy) = Offset(new CryBits.Contracts.Movement.Free.Heading(command.Heading).Facing);
+            var (dx, dy) = Offset(new Contracts.Movement.Free.Heading(command.Heading).Facing);
             using var writer = context.World.Write<Position>(command.Actor);
             var position = writer.Value;
             var tile = new TilePosition(position.Tile.X + dx, position.Tile.Y + dy);
@@ -82,14 +82,15 @@ internal sealed class MoveCommandProbeSystem : ISystem
         }
     }
 
-    private static (int X, int Y) Offset(Direction direction) => direction switch
-    {
-        Direction.Up => (0, -1),
-        Direction.Right => (1, 0),
-        Direction.Down => (0, 1),
-        Direction.Left => (-1, 0),
-        _ => (0, 0),
-    };
+    private static (int X, int Y) Offset(Direction direction) =>
+        direction switch
+        {
+            Direction.Up => (0, -1),
+            Direction.Right => (1, 0),
+            Direction.Down => (0, 1),
+            Direction.Left => (-1, 0),
+            _ => (0, 0),
+        };
 }
 
 /// <summary>A probe system that emits a dialogue fact for each player on every enabled tick.</summary>
@@ -109,7 +110,8 @@ internal sealed class DialogueFactProbeSystem : ISystem
         ContentId<NpcDefinition> speaker,
         ContentId<DialogueDefinition> dialogue,
         int node,
-        int choices)
+        int choices
+    )
     {
         Speaker = speaker;
         Dialogue = dialogue;
@@ -198,18 +200,26 @@ internal sealed class ChatFactProbeSystem : ISystem
 
         foreach (var command in commands.Get<PlayerCommand<SendChat>>())
         {
-            var target = command.Command.Channel == ChatChannel.Private
+            var target =
+                command.Command.Channel == ChatChannel.Private
                 && TryResolve(context.World, FixedString64.From(command.Command.TargetName), out var recipient)
                     ? recipient
                     : EntityKey.Empty;
 
             context.Events?.Emit(
-                new ChatMessageEvent(command.Actor, command.Command.Channel, FixedString256.From(command.Command.Message), context.Tick.Tick, target));
+                new ChatMessageEvent(
+                    command.Actor,
+                    command.Command.Channel,
+                    FixedString256.From(command.Command.Message),
+                    context.Tick.Tick,
+                    target
+                )
+            );
         }
     }
 
     /// <summary>Finds the live player whose durable name matches the command target.</summary>
-    private static bool TryResolve(Simulation.Ecs.World world, FixedString64 name, out EntityKey key)
+    private static bool TryResolve(World world, FixedString64 name, out EntityKey key)
     {
         key = EntityKey.Empty;
 
@@ -251,29 +261,31 @@ internal sealed class SuppressedFactProbeSystem : ISystem
 
         events.Emit(new EntityDiedEvent(EntityHandle.None, null, context.Tick.Tick));
         events.Emit(new EntityRespawnedEvent(EntityHandle.None, default, context.Tick.Tick));
-        events.Emit(new CommandRejectedEvent(EntityHandle.None, 1, CommandRejectionReason.InvalidState, context.Tick.Tick));
+        events.Emit(
+            new CommandRejectedEvent(EntityHandle.None, 1, CommandRejectionReason.InvalidState, context.Tick.Tick)
+        );
     }
 }
 
 /// <summary>A zone layout that hands the host the zones a test defines.</summary>
 internal sealed class TestServerZoneLayout : IZoneLayout
 {
-    private readonly IReadOnlyList<ZoneDefinition> _zones;
     private readonly Func<ZoneDefinition, int, ZoneDefinition>? _rebuild;
     private readonly Func<ZoneId, MapId, ZoneDefinition>? _copy;
 
     public TestServerZoneLayout(
         IReadOnlyList<ZoneDefinition> zones,
         Func<ZoneDefinition, int, ZoneDefinition>? rebuild = null,
-        Func<ZoneId, MapId, ZoneDefinition>? copy = null)
+        Func<ZoneId, MapId, ZoneDefinition>? copy = null
+    )
     {
         _copy = copy;
-        _zones = zones;
+        Zones = zones;
         _rebuild = rebuild;
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<ZoneDefinition> Zones => _zones;
+    public IReadOnlyList<ZoneDefinition> Zones { get; }
 
     /// <inheritdoc />
     public ZoneDefinition? CreateCopy(ZoneId zone, MapId map) => _copy?.Invoke(zone, map);
@@ -283,7 +295,8 @@ internal sealed class TestServerZoneLayout : IZoneLayout
         _rebuild is not null
             ? _rebuild(definition, restart)
             : throw new InvalidOperationException(
-                "This test layout declares no rebuild strategy; supply a fresh zone/world factory and a rebuild callback.");
+                "This test layout declares no rebuild strategy; supply a fresh zone/world factory and a rebuild callback."
+            );
 }
 
 /// <summary>
@@ -316,15 +329,14 @@ internal sealed class RuntimeHarness : IDisposable
         int? eventBatchCapacity = null,
         ISessionPresenceSink? presence = null,
         PartyRegistry? parties = null,
-        int snapshotRate = 30)
+        int snapshotRate = 30
+    )
     {
         Content = ReplicationTestKit.NewContent();
         ZoneId = TestData.Zone;
         _initialZone = ReplicationTestKit.NewZone(Content, zoneId: ZoneId);
         SecondZoneId = new ZoneId(Guid.Parse("12121212-1212-1212-1212-121212121212"));
-        _initialSecondZone = withSecondZone
-            ? ReplicationTestKit.NewZone(Content, zoneId: SecondZoneId)
-            : null;
+        _initialSecondZone = withSecondZone ? ReplicationTestKit.NewZone(Content, zoneId: SecondZoneId) : null;
         _usesSubmittedLayout = layout is not null;
         Readiness = new ContentHost();
         Snapshots = new SnapshotService();
@@ -345,11 +357,10 @@ internal sealed class RuntimeHarness : IDisposable
         Persistence = new TickCharacterPersistence(
             Worker,
             new TickRate(30),
-            persistenceOptions ?? new TickPersistenceOptions { DebounceSeconds = 1 });
+            persistenceOptions ?? new TickPersistenceOptions { DebounceSeconds = 1 }
+        );
         Sessions = new TestSessionManager();
-        Decoder = new GameplayCommandMessageDecoder(
-            Interest,
-            new ModuleCommandDecoder(CryBits.Gameplay.Server.Registration.RpgServer.CreateDefaultGame()));
+        Decoder = new GameplayCommandMessageDecoder(Interest, new ModuleCommandDecoder(RpgServer.CreateDefaultGame()));
         Probe = new MoveCommandProbeSystem();
 
         var scheduled = systems ?? [Probe];
@@ -361,26 +372,21 @@ internal sealed class RuntimeHarness : IDisposable
 
         var definitions = new List<ZoneDefinition>(2)
         {
-            ZoneDefinition.Create(
-                ZoneId,
-                worldSeed,
-                descriptors,
-                content => World.FindZone(ZoneId) ?? ReplicationTestKit.NewZone(content, zoneId: ZoneId)),
+            ZoneDefinition.Create(ZoneId, worldSeed, descriptors, content =>
+                World.FindZone(ZoneId) ?? ReplicationTestKit.NewZone(content, zoneId: ZoneId)
+            ),
         };
 
         if (_initialSecondZone is not null)
         {
             definitions.Add(
-                ZoneDefinition.Create(
-                    SecondZoneId,
-                    worldSeed,
-                    descriptors,
-                    content => World.FindZone(SecondZoneId) ?? ReplicationTestKit.NewZone(content, zoneId: SecondZoneId)));
+                ZoneDefinition.Create(SecondZoneId, worldSeed, descriptors, content =>
+                    World.FindZone(SecondZoneId) ?? ReplicationTestKit.NewZone(content, zoneId: SecondZoneId)
+                )
+            );
         }
 
-        var composed = layout ?? new TestServerZoneLayout(
-            [.. definitions],
-            (definition, _) => definition);
+        var composed = layout ?? new TestServerZoneLayout([.. definitions], (definition, _) => definition);
 
         Host = new TickLoop(
             Sessions,
@@ -395,7 +401,8 @@ internal sealed class RuntimeHarness : IDisposable
             new ManualMonotonicClock(),
             Metrics,
             Microsoft.Extensions.Options.Options.Create(
-                new ServerOptions { TickRate = 30, SnapshotRate = snapshotRate }),
+                new ServerOptions { TickRate = 30, SnapshotRate = snapshotRate }
+            ),
             loggerFactory ?? NullLoggerFactory.Instance,
             tickMetrics: tickMetrics ?? new TickMetrics(),
             presence: presence,
@@ -415,7 +422,8 @@ internal sealed class RuntimeHarness : IDisposable
                 FlowPolicy = flowPolicy,
                 AliasCapacity = aliasCapacity ?? InterestManager.DefaultAliasCapacity,
                 EventBatchCapacity = eventBatchCapacity ?? TickEventAccumulator.DefaultCapacity,
-            });
+            }
+        );
 
         Readiness.Publish(Content);
     }
@@ -446,7 +454,8 @@ internal sealed class RuntimeHarness : IDisposable
             if (Host.Directory.Zones.Count == 0)
             {
                 throw new InvalidOperationException(
-                    "The submitted layout has not built a zone yet; run one tick before spawning into LiveZone.");
+                    "The submitted layout has not built a zone yet; run one tick before spawning into LiveZone."
+                );
             }
 
             return Host.Directory.Zones[0].Zone;
@@ -457,9 +466,8 @@ internal sealed class RuntimeHarness : IDisposable
     public ZoneId SecondZoneId { get; }
 
     /// <summary>The optional second zone state, or <see langword="null"/> when the harness has one zone.</summary>
-    public ZoneState? SecondZone => _initialSecondZone is null
-        ? null
-        : World.FindZone(SecondZoneId) ?? _initialSecondZone;
+    public ZoneState? SecondZone =>
+        _initialSecondZone is null ? null : World.FindZone(SecondZoneId) ?? _initialSecondZone;
 
     /// <summary>The live content snapshot.</summary>
     public ContentSnapshot Content { get; }
@@ -512,7 +520,7 @@ internal sealed class RuntimeHarness : IDisposable
     public EntityHandle SpawnPlayer(int x = 10, int y = 10, EntityKey? key = null, string name = "Hero")
     {
         var handle = ReplicationTestKit.NewPlayer(LiveZone, x, y, name, key ?? IngressTestKit.PlayerKey);
-        _ = LiveZone.World.Add(handle, default(CryBits.Gameplay.Shared.Quests.QuestLog));
+        _ = LiveZone.World.Add(handle, default(Gameplay.Shared.Quests.QuestLog));
         return handle;
     }
 
@@ -524,9 +532,10 @@ internal sealed class RuntimeHarness : IDisposable
     /// </param>
     /// <returns>The joined session.</returns>
     public async Task<JoinedSession> JoinAsync(
-        CryBits.Persistence.Models.CharacterRecord? record = null,
+        Persistence.Models.CharacterRecord? record = null,
         EntityKey? key = null,
-        bool supportsUnreliableSnapshots = false)
+        bool supportsUnreliableSnapshots = false
+    )
     {
         record ??= TestData.Character();
         var sessionId = new SessionId(Guid.CreateVersion7());
@@ -541,7 +550,8 @@ internal sealed class RuntimeHarness : IDisposable
             new FakeEntryGate { Baselines = { ZoneId.Value } },
             new SessionTimeoutOptions(),
             inboxCapacity: 32,
-            snapshots: transport);
+            snapshots: transport
+        );
 
         var spawn = TestSpawns.Spawn(record, key ?? IngressTestKit.PlayerKey);
 
@@ -554,8 +564,8 @@ internal sealed class RuntimeHarness : IDisposable
         actor.TryEnqueue(new SessionMessage.ContentLoaded());
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
         actor.TryEnqueue(
-            new SessionMessage.ZoneReadyReceived(
-                new ZoneReady(record.State.Zone.Value, Guid.CreateVersion7())));
+            new SessionMessage.ZoneReadyReceived(new ZoneReady(record.State.Zone.Value, Guid.CreateVersion7()))
+        );
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(SessionState.Active, actor.State);
@@ -598,14 +608,10 @@ internal sealed class RuntimeHarness : IDisposable
         JoinedSession session,
         ReadOnlyMemory<byte> frame,
         uint sequence,
-        ChannelKind channel = ChannelKind.Commands) =>
-        Queue.TryEnqueue(new SessionCommand(session.Id, channel, sequence, frame));
+        ChannelKind channel = ChannelKind.Commands
+    ) => Queue.TryEnqueue(new SessionCommand(session.Id, channel, sequence, frame));
 
-    private static ReadOnlyMemory<byte> Frame(
-        ushort messageId,
-        MessageChannel channel,
-        object payload,
-        uint sequence)
+    private static ReadOnlyMemory<byte> Frame(ushort messageId, MessageChannel channel, object payload, uint sequence)
     {
         var writer = new ArrayBufferWriter<byte>();
         Assert.True(MessageRegistry.TryWrite(messageId, payload, writer));
@@ -614,7 +620,8 @@ internal sealed class RuntimeHarness : IDisposable
         FrameCodec.Write(
             framed,
             FrameCodec.CreateHeader(messageId, FrameFlags.None, channel, sequence, writer.WrittenSpan),
-            writer.WrittenSpan);
+            writer.WrittenSpan
+        );
 
         return framed.WrittenMemory;
     }

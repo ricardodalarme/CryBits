@@ -16,7 +16,6 @@ namespace CryBits.Editor.Panels.Properties;
 public sealed class ImmutableRecordAdapter : ICustomTypeDescriptor
 {
     private readonly PropertyDescriptorCollection _properties;
-    private object _value;
 
     /// <summary>Creates an adapter over an immutable value and its fields.</summary>
     /// <param name="value">The current immutable record.</param>
@@ -28,7 +27,7 @@ public sealed class ImmutableRecordAdapter : ICustomTypeDescriptor
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(fields);
 
-        _value = value;
+        Value = value;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var descriptors = new List<PropertyDescriptor>();
         foreach (var field in fields)
@@ -39,7 +38,8 @@ public sealed class ImmutableRecordAdapter : ICustomTypeDescriptor
             {
                 throw new ArgumentException(
                     FormattableString.Invariant($"The property '{field.Name}' is described twice."),
-                    nameof(fields));
+                    nameof(fields)
+                );
             }
 
             descriptors.Add(new FieldDescriptor(field));
@@ -49,7 +49,7 @@ public sealed class ImmutableRecordAdapter : ICustomTypeDescriptor
     }
 
     /// <summary>The immutable record the grid currently shows.</summary>
-    public object Value => _value;
+    public object Value { get; private set; }
 
     /// <summary>Replaces the record the grid reads without raising an edit.</summary>
     /// <param name="value">The current immutable record.</param>
@@ -57,7 +57,7 @@ public sealed class ImmutableRecordAdapter : ICustomTypeDescriptor
     public void UpdateValue(object value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        _value = value;
+        Value = value;
     }
 
     /// <inheritdoc />
@@ -98,34 +98,32 @@ public sealed class ImmutableRecordAdapter : ICustomTypeDescriptor
 
     private sealed class FieldDescriptor : PropertyDescriptor, IImmutablePropertyDescriptor
     {
-        private readonly PropertyGridField _field;
-
         public FieldDescriptor(PropertyGridField field)
             : base(field.Name, BuildAttributes(field))
         {
-            _field = field;
+            Field = field;
         }
 
-        public PropertyGridField Field => _field;
+        public PropertyGridField Field { get; }
 
         public override Type ComponentType => typeof(ImmutableRecordAdapter);
 
-        public override bool IsReadOnly => _field.Setter is null;
+        public override bool IsReadOnly => Field.Setter is null;
 
-        public override Type PropertyType => _field.ValueType;
+        public override Type PropertyType => Field.ValueType;
 
-        public override string DisplayName => _field.DisplayName;
+        public override string DisplayName => Field.DisplayName;
 
-        public override string Description => _field.Description;
+        public override string Description => Field.Description;
 
-        public override string Category => _field.Category;
+        public override string Category => Field.Category;
 
         public override bool CanResetValue(object component) => false;
 
         public override object? GetValue(object? component)
         {
             var adapter = RequireAdapter(component);
-            return _field.Getter(adapter.Value);
+            return Field.Getter(adapter.Value);
         }
 
         public override void ResetValue(object component) =>
@@ -134,15 +132,17 @@ public sealed class ImmutableRecordAdapter : ICustomTypeDescriptor
         public override void SetValue(object? component, object? value)
         {
             var adapter = RequireAdapter(component);
-            if (_field.Setter is null)
+            if (Field.Setter is null)
             {
                 throw new NotSupportedException(
-                    FormattableString.Invariant($"The property '{_field.DisplayName}' is read-only."));
+                    FormattableString.Invariant($"The property '{Field.DisplayName}' is read-only.")
+                );
             }
 
-            var next = _field.Setter(adapter.Value, value)
+            var next = Field.Setter(adapter.Value, value)
                 ?? throw new InvalidOperationException(
-                    FormattableString.Invariant($"The setter for '{_field.DisplayName}' returned no record."));
+                    FormattableString.Invariant($"The setter for '{Field.DisplayName}' returned no record.")
+                );
             adapter.UpdateValue(next);
         }
 
@@ -152,7 +152,8 @@ public sealed class ImmutableRecordAdapter : ICustomTypeDescriptor
             component as ImmutableRecordAdapter
             ?? throw new ArgumentException(
                 "An immutable property descriptor edits only its " + nameof(ImmutableRecordAdapter) + ".",
-                nameof(component));
+                nameof(component)
+            );
 
         private static Attribute[] BuildAttributes(PropertyGridField field)
         {

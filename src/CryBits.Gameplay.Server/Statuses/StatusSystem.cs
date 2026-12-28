@@ -1,6 +1,6 @@
-using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Party;
@@ -36,21 +36,20 @@ namespace CryBits.Gameplay.Server.Statuses;
         typeof(DialogueSession),
         typeof(ShopSession),
     ],
-    Writes = [
-        typeof(ActiveStatuses),
-        typeof(StatusImmunity),
-        typeof(VitalPools),
-        typeof(AttackState),
-    ],
+    Writes = [typeof(ActiveStatuses), typeof(StatusImmunity), typeof(VitalPools), typeof(AttackState)],
     RunsBefore = ["rpg.movement", "rpg.aggro", "rpg.npc_brain"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class StatusSystem : ISystem
 {
     private readonly IPartyQuery? _parties;
 
     /// <summary>Initializes the status system.</summary>
     /// <param name="parties">The parties, or <see langword="null"/> when the host has none.</param>
-    public StatusSystem(IPartyQuery? parties = null) => _parties = parties;
+    public StatusSystem(IPartyQuery? parties = null)
+    {
+        _parties = parties;
+    }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -74,14 +73,30 @@ public sealed class StatusSystem : ISystem
             var cmd = commands[i];
             if (!world.Entities.IsAlive(cmd.Actor) || !world.Has<ActiveStatuses>(cmd.Actor))
             {
-                context.Events?.Emit(new CommandRejectedEvent(cmd.Actor, cmd.Sequence, CommandRejectionReason.InvalidState, context.Tick.Tick));
+                context.Events?.Emit(
+                    new CommandRejectedEvent(
+                        cmd.Actor,
+                        cmd.Sequence,
+                        CommandRejectionReason.InvalidState,
+                        context.Tick.Tick
+                    )
+                );
                 continue;
             }
 
-            if (!context.Content.Definitions.Statuses.TryGet(cmd.Command.Status, out var def)
-                || def.Polarity != StatusPolarity.Positive)
+            if (
+                !context.Content.Definitions.Statuses.TryGet(cmd.Command.Status, out var def)
+                || def.Polarity != StatusPolarity.Positive
+            )
             {
-                context.Events?.Emit(new CommandRejectedEvent(cmd.Actor, cmd.Sequence, CommandRejectionReason.InvalidState, context.Tick.Tick));
+                context.Events?.Emit(
+                    new CommandRejectedEvent(
+                        cmd.Actor,
+                        cmd.Sequence,
+                        CommandRejectionReason.InvalidState,
+                        context.Tick.Tick
+                    )
+                );
                 continue;
             }
 
@@ -89,7 +104,14 @@ public sealed class StatusSystem : ISystem
             var slotIndex = statuses.FindByStatus(cmd.Command.Status);
             if (slotIndex < 0)
             {
-                context.Events?.Emit(new CommandRejectedEvent(cmd.Actor, cmd.Sequence, CommandRejectionReason.InvalidState, context.Tick.Tick));
+                context.Events?.Emit(
+                    new CommandRejectedEvent(
+                        cmd.Actor,
+                        cmd.Sequence,
+                        CommandRejectionReason.InvalidState,
+                        context.Tick.Tick
+                    )
+                );
                 continue;
             }
 
@@ -98,7 +120,9 @@ public sealed class StatusSystem : ISystem
                 write.Value = statuses.ClearSlot(slotIndex);
             }
 
-            context.Events?.Emit(new StatusChangedEvent(cmd.Actor, cmd.Actor, def.Id, StatusChangeKind.Removed, 0, context.Tick.Tick));
+            context.Events?.Emit(
+                new StatusChangedEvent(cmd.Actor, cmd.Actor, def.Id, StatusChangeKind.Removed, 0, context.Tick.Tick)
+            );
             for (var e = 0; e < def.OnEndEffects.Length; e++)
             {
                 context.Commands.Add(new EffectRequest(cmd.Actor, cmd.Actor, def.OnEndEffects[e]));
@@ -137,12 +161,23 @@ public sealed class StatusSystem : ISystem
                     continue;
                 }
 
-                if ((isDead && (def.EndTriggers & StatusEndTrigger.Death) != 0)
-                    || (slot.ExpiresAtTick > 0 && slot.ExpiresAtTick <= now))
+                if (
+                    (isDead && (def.EndTriggers & StatusEndTrigger.Death) != 0)
+                    || (slot.ExpiresAtTick > 0 && slot.ExpiresAtTick <= now)
+                )
                 {
                     statuses = statuses.ClearSlot(i);
                     changed = true;
-                    context.Events?.Emit(new StatusChangedEvent(entity, EntityHandle.None, def.Id, StatusChangeKind.Removed, 0, context.Tick.Tick));
+                    context.Events?.Emit(
+                        new StatusChangedEvent(
+                            entity,
+                            EntityHandle.None,
+                            def.Id,
+                            StatusChangeKind.Removed,
+                            0,
+                            context.Tick.Tick
+                        )
+                    );
                     if (context.Commands is not null)
                     {
                         for (var e = 0; e < def.OnEndEffects.Length; e++)
@@ -181,7 +216,8 @@ public sealed class StatusSystem : ISystem
         StatusInstance slot,
         StatusDefinition def,
         ref ActiveStatuses statuses,
-        ref bool statusesChanged)
+        ref bool statusesChanged
+    )
     {
         if (!world.Has<VitalPools>(target))
         {
@@ -198,9 +234,11 @@ public sealed class StatusSystem : ISystem
 
         // Damage over time obeys the fight rules on every pulse: safety and protection stop it. A caster
         // who is gone cannot be judged, so shelter alone decides.
-        if (def.PeriodicDamage > 0
+        if (
+            def.PeriodicDamage > 0
             && !StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Invulnerable)
-            && (slot.Caster.IsEmpty || MayPulse(context, world, casterHandle, target)))
+            && (slot.Caster.IsEmpty || MayPulse(context, world, casterHandle, target))
+        )
         {
             var rawDamage = DerivedVitals.SaturatingMultiply(def.PeriodicDamage, slot.Stacks);
 
@@ -214,7 +252,8 @@ public sealed class StatusSystem : ISystem
                 rawDamage,
                 def.PeriodicDamageType,
                 periodic: true,
-                shieldAvailable: statuses.TotalShield);
+                shieldAvailable: statuses.TotalShield
+            );
             var result = DamageResolver.ResolveFixed(in input, context.Content.Rules.Combat);
 
             var remaining = result.ShieldAbsorbed;
@@ -243,7 +282,8 @@ public sealed class StatusSystem : ISystem
                 context.Tick.Tick,
                 in result,
                 DamageSource.Effect,
-                credit == casterHandle ? null : credit);
+                credit == casterHandle ? null : credit
+            );
         }
 
         if (def.PeriodicHeal > 0 && !vitals.IsDead)
@@ -264,7 +304,8 @@ public sealed class StatusSystem : ISystem
                     target,
                     context.Tick.Tick,
                     nextHp - vitals.Hp,
-                    healCredit == casterHandle ? null : healCredit);
+                    healCredit == casterHandle ? null : healCredit
+                );
             }
         }
     }

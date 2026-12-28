@@ -1,11 +1,10 @@
-using CryBits.Content.Definitions;
+using System.Text.Json;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore.Entities;
 using CryBits.Persistence.EntityFrameworkCore.Json;
 using CryBits.Persistence.Models;
-using System.Text.Json;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Mapping;
 
@@ -68,7 +67,8 @@ internal static class RecordMapping
             entity.PasswordResetTokenHash,
             entity.PasswordResetTokenScheme,
             entity.PasswordResetTokenExpiresAt,
-            entity.MuteExpiresAt);
+            entity.MuteExpiresAt
+        );
     }
 
     /// <summary>Maps a character record to its stored row.</summary>
@@ -95,7 +95,10 @@ internal static class RecordMapping
             Level = saved.Level,
             PlayedTicks = saved.PlayedTicks,
             GoodsJson = JsonSerializer.Serialize(saved.Goods, CharacterStateJsonContext.Default.SavedGoods),
-            SectionsJson = JsonSerializer.Serialize(saved.Sections, CharacterStateJsonContext.Default.SavedSectionArray),
+            SectionsJson = JsonSerializer.Serialize(
+                saved.Sections,
+                CharacterStateJsonContext.Default.SavedSectionArray
+            ),
             ContentRevision = record.ContentRevision.Value,
             Version = record.Version,
             CreatedAt = record.CreatedAt.ToUniversalTime(),
@@ -113,20 +116,23 @@ internal static class RecordMapping
 
         return CharacterStateJson.Read(() =>
         {
-            var state = CharacterStateJson.FromSaved(new SavedCharacter(
-                entity.ZoneId,
-                entity.MapId,
-                entity.WorldX,
-                entity.WorldY,
-                entity.Facing,
-                entity.ClassId,
-                entity.NameDisplay,
-                entity.Level,
-                entity.PlayedTicks,
-                entity.LastSeenAt ?? entity.UpdatedAt,
-                CharacterStateJson.Parse(entity.GoodsJson, CharacterStateJsonContext.Default.SavedGoods),
-                CharacterStateJson.Parse(entity.SectionsJson, CharacterStateJsonContext.Default.SavedSectionArray),
-                entity.Floor));
+            var state = CharacterStateJson.FromSaved(
+                new SavedCharacter(
+                    entity.ZoneId,
+                    entity.MapId,
+                    entity.WorldX,
+                    entity.WorldY,
+                    entity.Facing,
+                    entity.ClassId,
+                    entity.NameDisplay,
+                    entity.Level,
+                    entity.PlayedTicks,
+                    entity.LastSeenAt ?? entity.UpdatedAt,
+                    CharacterStateJson.Parse(entity.GoodsJson, CharacterStateJsonContext.Default.SavedGoods),
+                    CharacterStateJson.Parse(entity.SectionsJson, CharacterStateJsonContext.Default.SavedSectionArray),
+                    entity.Floor
+                )
+            );
             return new CharacterRecord(
                 entity.Id,
                 entity.AccountId,
@@ -138,7 +144,8 @@ internal static class RecordMapping
                 entity.Version,
                 entity.CreatedAt,
                 entity.UpdatedAt,
-                entity.LastSeenAt);
+                entity.LastSeenAt
+            );
         });
     }
 
@@ -161,13 +168,17 @@ internal static class RecordMapping
                     entity.BundleUri,
                     entity.CreatedBy,
                     entity.CreatedAt,
-                    entity.PromotedAt));
+                    entity.PromotedAt
+                )
+            );
         }
         catch (Exception exception) when (exception is ArgumentException or FormatException)
         {
             return Result<ContentRevisionRecord>.Fail(
                 PersistenceErrors.InvalidStateError(
-                    $"Content revision {entity.Id} violates a durable invariant: {exception.Message}"));
+                    $"Content revision {entity.Id} violates a durable invariant: {exception.Message}"
+                )
+            );
         }
     }
 
@@ -186,7 +197,8 @@ internal static class RecordMapping
             entity.Attempts,
             entity.NextAttemptAt,
             entity.LastError,
-            entity.DeadLetteredAt);
+            entity.DeadLetteredAt
+        );
     }
 
     /// <summary>Maps an outbox message to its stored row.</summary>

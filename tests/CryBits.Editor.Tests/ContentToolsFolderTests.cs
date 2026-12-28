@@ -1,23 +1,25 @@
-using CryBits.Editor.Services;
+using System.Text.Json.Nodes;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Tools;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Text.Json.Nodes;
-using Xunit;
+using CryBits.Editor.Services;
 
 namespace CryBits.Editor.Tests;
 
 /// <summary>Tool writes use the folder format the editor opens, and tool undo reverts it.</summary>
 public sealed class ContentToolsFolderTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "crybits-tool-editor-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = Path.Combine(
+        Path.GetTempPath(),
+        "crybits-tool-editor-" + Guid.NewGuid().ToString("N")
+    );
 
     public void Dispose()
     {
@@ -34,7 +36,11 @@ public sealed class ContentToolsFolderTests : IDisposable
         var project = ContentProject.Create(game, ContentProjectTemplate.Starter);
         var itemId = Guid.Parse("7c1a2d9e-3b84-4c55-8f16-9a0d4e2b6c02");
 
-        var changed = project.ChangeDefinition(ContentType.Of<ItemDefinition>(), itemId, new JsonObject { ["price"] = 40 });
+        var changed = project.ChangeDefinition(
+            ContentType.Of<ItemDefinition>(),
+            itemId,
+            new JsonObject { ["price"] = 40 }
+        );
 
         Assert.True(changed.Saved);
         Assert.False(changed.Validation.HasErrors);
@@ -76,31 +82,36 @@ public sealed class ContentToolsFolderTests : IDisposable
         folder.EnsureBlankTile();
         var before = folder.Snapshot.Assets.Items.Select(static asset => asset.Id).ToHashSet();
         var image = Path.Combine(_root, "tiles.png");
-        File.WriteAllBytes(image, CryBits.Content.Pipeline.Folders.BlankTileAsset.Png());
-        var texture = folder.Import(image, Content.Pipeline.Folders.AssetUse.Tiles).Items.Single(asset => !before.Contains(asset.Id)).Id;
+        File.WriteAllBytes(image, BlankTileAsset.Png());
+        var texture = folder.Import(image, AssetUse.Tiles).Items.Single(asset => !before.Contains(asset.Id)).Id;
         project = ContentProject.Open(game);
         var tilesetId = Guid.Parse("aaaaaaaa-1111-4111-8111-111111111111");
         project.SetLocalization("en", "tileset.test.name", "Test tileset");
         project.SetLocalization("en", "map.editor.name", "Editor map");
-        var added = project.AddDefinition(ContentType.Of<TilesetDefinition>(), new JsonObject
-        {
-            ["id"] = tilesetId.ToString("D"),
-            ["name"] = "tileset.test.name",
-            ["texture"] = texture.Value.ToString("D"),
-            ["tileWidth"] = 16,
-            ["tileHeight"] = 16,
-            ["tiles"] = new JsonArray(new JsonObject
+        var added = project.AddDefinition(
+            ContentType.Of<TilesetDefinition>(),
+            new JsonObject
             {
-                ["index"] = 0,
-                ["sourceX"] = 0,
-                ["sourceY"] = 0,
-                ["width"] = 16,
-                ["height"] = 16,
-                ["blocked"] = false,
-                ["flags"] = new JsonArray(),
-            }),
-            ["autotiles"] = new JsonArray(),
-        });
+                ["id"] = tilesetId.ToString("D"),
+                ["name"] = "tileset.test.name",
+                ["texture"] = texture.Value.ToString("D"),
+                ["tileWidth"] = 16,
+                ["tileHeight"] = 16,
+                ["tiles"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["index"] = 0,
+                        ["sourceX"] = 0,
+                        ["sourceY"] = 0,
+                        ["width"] = 16,
+                        ["height"] = 16,
+                        ["blocked"] = false,
+                        ["flags"] = new JsonArray(),
+                    }
+                ),
+                ["autotiles"] = new JsonArray(),
+            }
+        );
         Assert.True(added.Result.IsValid);
 
         var mapId = new MapId(Guid.Parse("bbbbbbbb-2222-4222-8222-222222222222"));
@@ -111,7 +122,7 @@ public sealed class ContentToolsFolderTests : IDisposable
             Name = new LocalizationKey("map.editor.name"),
             Bounds = new TileRect(0, 0, 4, 4),
             Environment = MapEnvironment.Default,
-            AssetPalette = [CryBits.Content.Pipeline.Folders.BlankTileAsset.Id],
+            AssetPalette = [BlankTileAsset.Id],
             Revision = 1,
         };
         var placed = project.ApplyEdits([new SetMapEdit(mapId, definition)]);
@@ -122,7 +133,7 @@ public sealed class ContentToolsFolderTests : IDisposable
         Assert.True(painted.Saved, string.Join("; ", painted.Validation.Diagnostics));
         var opened = EditorProjects.Open(game);
         var map = opened.Snapshot.Maps.Get(mapId);
-        Assert.Equal(CryBits.Content.Pipeline.Folders.BlankTileAsset.Id, map.Definition.AssetPalette[0]);
+        Assert.Equal(BlankTileAsset.Id, map.Definition.AssetPalette[0]);
         Assert.Equal(texture, map.Definition.AssetPalette[1]);
         var chunk = map.GetChunk(new ChunkCoord(0, 0));
         Assert.Equal((ushort)1, chunk.Ground.GetTile(0, 0).AssetIndex);

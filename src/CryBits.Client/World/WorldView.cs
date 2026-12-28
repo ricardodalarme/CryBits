@@ -1,15 +1,15 @@
-using CryBits.Client.Modules;
-using CryBits.Content.Definitions;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Areas;
 using CryBits.Client.Events;
 using CryBits.Client.Game;
+using CryBits.Client.Modules;
 using CryBits.Client.MonoGame;
 using CryBits.Client.Prediction;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Areas;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.Atmosphere;
@@ -28,7 +28,6 @@ namespace CryBits.Client.World;
 /// <summary>Draws the map and the replicated entities with a camera that follows the player.</summary>
 internal sealed partial class WorldView : IDisposable
 {
-
     private readonly ContentSnapshot _content;
     private readonly ReplicaWorld _replica;
     private readonly SceneBuilder _scenes;
@@ -65,7 +64,8 @@ internal sealed partial class WorldView : IDisposable
         ReplicaWorld replica,
         ClientEventStream events,
         Interface.InterfaceFiles interfaceFiles,
-        Func<PredictionQueue?>? prediction = null)
+        Func<PredictionQueue?>? prediction = null
+    )
     {
         var (font, page) = LoadFont(device, interfaceFiles);
         _labels = new WorldLabels(FontPage, font.LineHeight);
@@ -81,7 +81,8 @@ internal sealed partial class WorldView : IDisposable
         _scenes = new SceneBuilder(
             new MapSceneBuilder(content.Assets, content.Rules.TileSize),
             content.Assets,
-            content.Definitions);
+            content.Definitions
+        );
         _batch = new SpriteBatch(device);
         _adapter = new SpriteBatchAdapter(_batch);
         _textures = new TextureCache(images, new MonoGameTextureFactory(device));
@@ -89,7 +90,11 @@ internal sealed partial class WorldView : IDisposable
         _renderer = new MonoGameRenderer(_adapter, _textures, new GraphicsState(device), new FontAtlasCatalog([font]));
         _minimap = new MinimapRenderer(device, _scenes, _renderer, _batch);
         _portraits = new PortraitRenderer(
-            device, _renderer, content, new MapSceneBuilder(content.Assets, content.Rules.TileSize).ToWorldUnits(1));
+            device,
+            _renderer,
+            content,
+            new MapSceneBuilder(content.Assets, content.Rules.TileSize).ToWorldUnits(1)
+        );
     }
 
     /// <summary>Interpolates the other characters, advances the prediction, and collects world feedback.</summary>
@@ -116,7 +121,7 @@ internal sealed partial class WorldView : IDisposable
         FollowScene(seconds);
 
         _labels.Update(seconds);
-        while (_events.TryRead(out ClientEvent raised))
+        while (_events.TryRead(out var raised))
         {
             if (raised is ReplicaResetRaised)
             {
@@ -147,7 +152,7 @@ internal sealed partial class WorldView : IDisposable
         Land(seconds, player);
 
         ulong newest = 0;
-        foreach (ReplicaEntity entity in _replica.Entities)
+        foreach (var entity in _replica.Entities)
         {
             if (entity.PositionHistory.HasSamples && entity.PositionHistory.NewestTick > newest)
             {
@@ -168,7 +173,7 @@ internal sealed partial class WorldView : IDisposable
 
             _newestTick = newest;
             _tickRemainder += seconds * TickRate;
-            int ticks = (int)_tickRemainder;
+            var ticks = (int)_tickRemainder;
             if (ticks > 0)
             {
                 _tickRemainder -= ticks;
@@ -176,10 +181,16 @@ internal sealed partial class WorldView : IDisposable
             }
         }
 
-        foreach (ReplicaEntity entity in _replica.Entities)
+        foreach (var entity in _replica.Entities)
         {
             _animationCues.Observe(entity.Key, entity.Vitals is { MaxHp: > 0, Hp: <= 0 });
-            _animationCues.Follow(entity.Key, entity.Movement is { Moving: true }, entity.Emote, _animationTick, _replica.LastServerTick);
+            _animationCues.Follow(
+                entity.Key,
+                entity.Movement is { Moving: true },
+                entity.Emote,
+                _animationTick,
+                _replica.LastServerTick
+            );
             if (_clockStarted && entity.PositionHistory.HasSamples)
             {
                 _shown[entity.Key] = _clock.Resolve(entity.PositionHistory.Samples).World;
@@ -190,7 +201,7 @@ internal sealed partial class WorldView : IDisposable
             }
         }
 
-        foreach (ReplicaEntity entity in _replica.Entities)
+        foreach (var entity in _replica.Entities)
         {
             ObserveMarks(entity);
         }
@@ -212,35 +223,43 @@ internal sealed partial class WorldView : IDisposable
         _map = map;
         _visuals.Viewer = player;
         var scale = Display.WorldScale(width, height, _content.Rules.TileSize);
-        CameraView camera = SceneShake(Shaken(Camera(player, width, height, scale)));
+        var camera = SceneShake(Shaken(Camera(player, width, height, scale)));
 
         var overlays = new DrawListBuilder();
-        foreach (ReplicaEntity entity in _replica.Entities)
+        foreach (var entity in _replica.Entities)
         {
             // Ground items carry no appearance; they show their item's icon.
-            if (entity.GroundItem is { } ground
+            if (
+                entity.GroundItem is { } ground
                 && !entity.Appearance.HasSprite
-                && _content.Definitions.Items.TryGet(ground.Item, out var item))
+                && _content.Definitions.Items.TryGet(ground.Item, out var item)
+            )
             {
-                WorldPosition at = Placement(entity);
+                var at = Placement(entity);
                 var lightRadius = RarityFeedback.GroundLightRadius(_content.Definitions, item);
                 if (lightRadius > 0 && RarityFeedback.GroundLightColor(_content.Definitions, item) is { } light)
                 {
-                    overlays.Add(new DrawQuad(
-                        new RectF(at.X - lightRadius, at.Y - lightRadius, lightRadius * 2, lightRadius * 2),
-                        light,
-                        entity.Position.Floor != 0 ? SceneLayers.RaisedCharacters : SceneLayers.GroundEntities,
-                        at.Y - 1));
+                    overlays.Add(
+                        new DrawQuad(
+                            new RectF(at.X - lightRadius, at.Y - lightRadius, lightRadius * 2, lightRadius * 2),
+                            light,
+                            entity.Position.Floor != 0 ? SceneLayers.RaisedCharacters : SceneLayers.GroundEntities,
+                            at.Y - 1
+                        )
+                    );
                 }
 
-                overlays.Add(new DrawSprite(
-                    item.Icon,
-                    new RectF(at.X - 384, at.Y - 384, 768, 768),
-                    null,
-                    entity.Position.Floor != 0 ? SceneLayers.RaisedCharacters : SceneLayers.GroundEntities,
-                    at.Y,
-                    Rgba.White,
-                    SpriteFlip.None));
+                overlays.Add(
+                    new DrawSprite(
+                        item.Icon,
+                        new RectF(at.X - 384, at.Y - 384, 768, 768),
+                        null,
+                        entity.Position.Floor != 0 ? SceneLayers.RaisedCharacters : SceneLayers.GroundEntities,
+                        at.Y,
+                        Rgba.White,
+                        SpriteFlip.None
+                    )
+                );
             }
         }
 
@@ -253,21 +272,23 @@ internal sealed partial class WorldView : IDisposable
         _visuals.Draw(overlays, ArtPixel, _content.Assets, new RectF(seen.X, seen.Y, seen.Width, seen.Height));
         AddAtmosphere(overlays, map, camera);
         AddEffectFlash(overlays, camera);
-        SceneFrame frame = _scenes.Build(new SceneBuildRequest
-        {
-            Map = map,
-            Revision = _content.Revision,
-            Camera = camera,
-            Replica = _replica,
-            AnimationTick = _animationTick,
-            AnimationCue = CueFor,
-            Placement = Pushed,
-            Floor = FloorOf,
-            Flash = entity => _feel.FlashOf(entity.Key),
-            Overlays = overlays.Build(),
-            Puppets = _puppets,
-            Hidden = HiddenByScene,
-        });
+        var frame = _scenes.Build(
+            new SceneBuildRequest
+            {
+                Map = map,
+                Revision = _content.Revision,
+                Camera = camera,
+                Replica = _replica,
+                AnimationTick = _animationTick,
+                AnimationCue = CueFor,
+                Placement = Pushed,
+                Floor = FloorOf,
+                Flash = entity => _feel.FlashOf(entity.Key),
+                Overlays = overlays.Build(),
+                Puppets = _puppets,
+                Hidden = HiddenByScene,
+            }
+        );
         _renderer.Draw(frame);
         if (Scene is { } scene)
         {
@@ -282,7 +303,7 @@ internal sealed partial class WorldView : IDisposable
     private void AddGroundAreas(DrawListBuilder overlays)
     {
         _areaOrder.Clear();
-        foreach (ReplicaEntity entity in _replica.Entities)
+        foreach (var entity in _replica.Entities)
         {
             if (entity.Area is not null)
             {
@@ -291,13 +312,9 @@ internal sealed partial class WorldView : IDisposable
         }
 
         _areaOrder.Sort(static (left, right) => left.Key.Value.CompareTo(right.Key.Value));
-        var now = _replica.LastServerTick > (ulong)long.MaxValue
-            ? long.MaxValue
-            : (long)_replica.LastServerTick;
-        AreaFriends friends = _replica.TryGet(_player, out ReplicaEntity? self)
-            ? self.FriendlyAreas
-            : AreaFriends.Empty;
-        foreach (ReplicaEntity entity in _areaOrder)
+        var now = _replica.LastServerTick > long.MaxValue ? long.MaxValue : (long)_replica.LastServerTick;
+        var friends = _replica.TryGet(_player, out var self) ? self.FriendlyAreas : AreaFriends.Empty;
+        foreach (var entity in _areaOrder)
         {
             if (entity.Area is not { } area)
             {
@@ -320,11 +337,12 @@ internal sealed partial class WorldView : IDisposable
             return;
         }
 
-        foreach (ReplicaEntity entity in _replica.Entities)
+        foreach (var entity in _replica.Entities)
         {
             Modules.DrawEntityVisuals(
                 new EntityComponents(entity),
-                new EntityVisualContext(entity.Key, entity.Kind, Placement(entity), entity.Position.Facing, overlays));
+                new EntityVisualContext(entity.Key, entity.Kind, Placement(entity), entity.Position.Facing, overlays)
+            );
         }
     }
 
@@ -337,7 +355,7 @@ internal sealed partial class WorldView : IDisposable
     /// <summary>The camera that follows the player and stays over the map it last drew.</summary>
     public CameraView Camera(EntityKey player, int width, int height, int scale)
     {
-        WorldPosition focus = _replica.TryGet(player, out ReplicaEntity? self) ? Placement(self) : default;
+        var focus = _replica.TryGet(player, out var self) ? Placement(self) : default;
         if (Scene is { } scene)
         {
             focus = SceneFocus(scene, focus);
@@ -345,16 +363,21 @@ internal sealed partial class WorldView : IDisposable
 
         // Screen pixels per world unit, as a fraction so that any tile size stays exact.
         // A scene may bring the picture closer or farther, in percent.
-        var zoom = Scene is { } playing ? (int)Math.Round(CryBits.Rendering.Cutscenes.CutsceneStage.Zoom(playing, _sceneTicks)) : 100;
+        var zoom = Scene is { } playing
+            ? (int)Math.Round(Rendering.Cutscenes.CutsceneStage.Zoom(playing, _sceneTicks))
+            : 100;
         var numerator = scale * _content.Rules.TileSize * zoom;
         var denominator = WorldUnits.PerTile * 100;
-        return OverMap(new CameraView(
-            Snap(focus.X - (int)((long)width * denominator / numerator / 2)),
-            Snap(focus.Y - (int)((long)height * denominator / numerator / 2)),
-            numerator,
-            denominator,
-            width,
-            height));
+        return OverMap(
+            new CameraView(
+                Snap(focus.X - (int)((long)width * denominator / numerator / 2)),
+                Snap(focus.Y - (int)((long)height * denominator / numerator / 2)),
+                numerator,
+                denominator,
+                width,
+                height
+            )
+        );
     }
 
     // The one place the camera is held to the map: following, cutscenes, shakes and clicks all pass here.
@@ -367,24 +390,21 @@ internal sealed partial class WorldView : IDisposable
         _puppetCues.TryGetValue(entity.Key, out var acting) ? acting : _animationCues.CueFor(entity);
 
     /// <summary>Renders the corner minimap texture when visible, or returns <see langword="null"/>.</summary>
-    public Texture2D? Picture(CryBits.Client.Interface.Portrait portrait) => _portraits.Picture(portrait);
+    public Texture2D? Picture(Interface.Portrait portrait) => _portraits.Picture(portrait);
 
-    public Texture2D? RenderMinimap(
-        MapContent map,
-        EntityKey player,
-        CryBits.Client.Maps.MinimapWindow window,
-        int interfaceScale)
+    public Texture2D? RenderMinimap(MapContent map, EntityKey player, Maps.MinimapWindow window, int interfaceScale)
     {
-        if (!window.IsVisibleOnHud || !_replica.TryGet(player, out ReplicaEntity? self))
+        if (!window.IsVisibleOnHud || !_replica.TryGet(player, out var self))
         {
             return null;
         }
 
         _player = player;
-        WorldPosition focus = Placement(self);
-        Direction facing = _prediction() is { } predicted && predicted.Position.Facing != Direction.None
-            ? predicted.Position.Facing
-            : self.Position.Facing;
+        var focus = Placement(self);
+        var facing =
+            _prediction() is { } predicted && predicted.Position.Facing != Direction.None
+                ? predicted.Position.Facing
+                : self.Position.Facing;
         return _minimap.Render(
             map,
             _content.Revision,
@@ -394,17 +414,14 @@ internal sealed partial class WorldView : IDisposable
             window.IsRound,
             interfaceScale,
             window.Marks.Collect(QuestMark),
-            window.Marks);
+            window.Marks
+        );
     }
 
     /// <summary>Renders the map window's picture when it is open, or returns <see langword="null"/>.</summary>
-    public Texture2D? RenderWholeMap(
-        MapContent map,
-        EntityKey player,
-        CryBits.Client.Maps.MapWindow window,
-        int interfaceScale)
+    public Texture2D? RenderWholeMap(MapContent map, EntityKey player, Maps.MapWindow window, int interfaceScale)
     {
-        if (window.PictureSize(interfaceScale) is not { } size || !_replica.TryGet(player, out ReplicaEntity? self))
+        if (window.PictureSize(interfaceScale) is not { } size || !_replica.TryGet(player, out var self))
         {
             return null;
         }
@@ -421,7 +438,8 @@ internal sealed partial class WorldView : IDisposable
             interfaceScale,
             window.Marks.Collect(QuestMark),
             window.Chosen,
-            window.Marks);
+            window.Marks
+        );
     }
 
     public void Dispose()
@@ -442,11 +460,11 @@ internal sealed partial class WorldView : IDisposable
     {
         if (entity.Key == _player && _prediction() is { } predicted)
         {
-            WorldPosition predictedAt = predicted.RenderWorldPosition;
+            var predictedAt = predicted.RenderWorldPosition;
             return new WorldPosition(Snap(predictedAt.X), Snap(predictedAt.Y));
         }
 
-        return _shown.TryGetValue(entity.Key, out WorldPosition at)
+        return _shown.TryGetValue(entity.Key, out var at)
             ? new WorldPosition(Snap(at.X), Snap(at.Y))
             : entity.Position.World;
     }
@@ -470,6 +488,6 @@ internal sealed partial class WorldView : IDisposable
 
     private bool IsSmallHit(in ClientEvent raised) =>
         raised is DamageRaised
-        && _replica.TryGet(raised.Target, out ReplicaEntity? target)
+        && _replica.TryGet(raised.Target, out var target)
         && (long)raised.Amount * 20 < target.Vitals.MaxHp;
 }

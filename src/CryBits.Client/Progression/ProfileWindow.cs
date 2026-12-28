@@ -1,17 +1,12 @@
-using CryBits.Contracts.Common;
-using CryBits.Contracts.Modules;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Inventory;
 using CryBits.Client.Screens;
-using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Social;
-using CryBits.Rendering.Views;
 using Gum.Forms.Controls;
 using Microsoft.Xna.Framework.Input;
-using System.Collections.Immutable;
 
 namespace CryBits.Client.Progression;
 
@@ -88,34 +83,33 @@ public sealed class ProfileWindow(ScreenContext context) : ClientWindow(context)
     }
 
     /// <inheritdoc />
-    public override void Bind(InterfaceBindings b)
+    public override void Bind(InterfaceBindings bindings)
     {
-        b.Flags["window.profile"] = () => IsOpen;
-        b.Flags["profile.own"] = () => IsOpen && Own;
-        b.Flags["target.is_player"] = () => !Context.Game.TargetedPlayer.IsEmpty;
-        b.Actions["rpg.toggle_profile"] = Toggle;
-        b.Actions["rpg.close_profile"] = () => IsOpen = false;
-        b.Actions["rpg.profile_level"] = () => Change(!_hideLevel, _hideEquipment);
-        b.Actions["rpg.profile_equipment"] = () => Change(_hideLevel, !_hideEquipment);
-        b.Actions["rpg.profile_save"] = () => Change(_hideLevel, _hideEquipment);
-        b.Values["hud.profile_button"] = () => Context.Texts.Local("ui.hud.profile_button", "Profile (V)");
-        b.Values["hud.inspect_button"] = () => Context.Texts.Local("ui.hud.inspect_button", "Look (V)");
-        b.Values["profile.title"] = () => _seen is { } seen
-            ? seen.Name
-            : string.Empty;
-        b.Values["profile.detail"] = Detail;
-        b.Values["profile.about"] = () => _seen is { } seen && !Own ? seen.About : string.Empty;
-        b.Values["profile.level_button"] = () => _hideLevel
-            ? Context.Texts.Local("ui.profile.level_hidden", "Level: only me")
-            : Context.Texts.Local("ui.profile.level_shown", "Level: everyone");
-        b.Values["profile.equipment_button"] = () => _hideEquipment
-            ? Context.Texts.Local("ui.profile.equipment_hidden", "Equipment: only me")
-            : Context.Texts.Local("ui.profile.equipment_shown", "Equipment: everyone");
-        b.Values["profile.save_button"] = () => Context.Texts.Local("ui.profile.save", "Save words");
-        b.Values["profile.about_label"] = () => Own
-            ? Context.Texts.Local("ui.profile.about", "About you (others read this):")
-            : string.Empty;
-        b.Lists["profile.gear"] = Rows;
+        bindings.Flags["window.profile"] = () => IsOpen;
+        bindings.Flags["profile.own"] = () => IsOpen && Own;
+        bindings.Flags["target.is_player"] = () => !Context.Game.TargetedPlayer.IsEmpty;
+        bindings.Actions["rpg.toggle_profile"] = Toggle;
+        bindings.Actions["rpg.close_profile"] = () => IsOpen = false;
+        bindings.Actions["rpg.profile_level"] = () => Change(!_hideLevel, _hideEquipment);
+        bindings.Actions["rpg.profile_equipment"] = () => Change(_hideLevel, !_hideEquipment);
+        bindings.Actions["rpg.profile_save"] = () => Change(_hideLevel, _hideEquipment);
+        bindings.Values["hud.profile_button"] = () => Context.Texts.Local("ui.hud.profile_button", "Profile (V)");
+        bindings.Values["hud.inspect_button"] = () => Context.Texts.Local("ui.hud.inspect_button", "Look (V)");
+        bindings.Values["profile.title"] = () => _seen is { } seen ? seen.Name : string.Empty;
+        bindings.Values["profile.detail"] = Detail;
+        bindings.Values["profile.about"] = () => _seen is { } seen && !Own ? seen.About : string.Empty;
+        bindings.Values["profile.level_button"] = () =>
+            _hideLevel
+                ? Context.Texts.Local("ui.profile.level_hidden", "Level: only me")
+                : Context.Texts.Local("ui.profile.level_shown", "Level: everyone");
+        bindings.Values["profile.equipment_button"] = () =>
+            _hideEquipment
+                ? Context.Texts.Local("ui.profile.equipment_hidden", "Equipment: only me")
+                : Context.Texts.Local("ui.profile.equipment_shown", "Equipment: everyone");
+        bindings.Values["profile.save_button"] = () => Context.Texts.Local("ui.profile.save", "Save words");
+        bindings.Values["profile.about_label"] = () =>
+            Own ? Context.Texts.Local("ui.profile.about", "About you (others read this):") : string.Empty;
+        bindings.Lists["profile.gear"] = Rows;
     }
 
     /// <inheritdoc />
@@ -149,7 +143,8 @@ public sealed class ProfileWindow(ScreenContext context) : ClientWindow(context)
     public override void Shown(string screen, GumInterface ui)
     {
         ArgumentNullException.ThrowIfNull(ui);
-        _about = screen == "Hud" && ui.ElementOrNull("ProfileAboutBox") is not null ? ui.TextBox("ProfileAboutBox") : null;
+        _about =
+            screen == "Hud" && ui.ElementOrNull("ProfileAboutBox") is not null ? ui.TextBox("ProfileAboutBox") : null;
     }
 
     /// <inheritdoc />
@@ -223,9 +218,11 @@ public sealed class ProfileWindow(ScreenContext context) : ClientWindow(context)
             parts.Add(Context.Texts.Text(found.Name));
         }
 
-        parts.Add(seen.Level > 0
-            ? Context.Texts.Format("ui.hud.target_level", "Level {0}", seen.Level)
-            : Context.Texts.Local("ui.profile.level_private", "Level not shown"));
+        parts.Add(
+            seen.Level > 0
+                ? Context.Texts.Format("ui.hud.target_level", "Level {0}", seen.Level)
+                : Context.Texts.Local("ui.profile.level_private", "Level not shown")
+        );
         var text = string.Join(", ", parts);
         var title = seen.Title;
         if (!string.IsNullOrEmpty(title))
@@ -238,7 +235,7 @@ public sealed class ProfileWindow(ScreenContext context) : ClientWindow(context)
             : text + "\n" + Context.Texts.Local("ui.profile.equipment_private", "Equipment not shown");
     }
 
-    private IReadOnlyList<ListEntry> Rows()
+    private List<ListEntry> Rows()
     {
         if (_seen is not { } seen)
         {
@@ -250,23 +247,35 @@ public sealed class ProfileWindow(ScreenContext context) : ClientWindow(context)
         if (seen.ShowsEquipment)
         {
             var items = seen.Items;
-            for (var index = 0; index < CryBits.Gameplay.Shared.Equipment.EquipmentState.Capacity; index++)
+            for (var index = 0; index < Gameplay.Shared.Equipment.EquipmentState.Capacity; index++)
             {
                 if (!items[index].IsEmpty && Context.Content.Definitions.Items.TryGet(items[index], out var item))
                 {
                     worn.Add(item.Id.Value);
-                    rows.Add(new ListEntry(
-                        Context.Texts.Format("ui.equipment.row", "{0}: {1}", ItemText.SlotName(Context, index), Context.Texts.Text(item.Name)),
-                        static () => { }));
+                    rows.Add(
+                        new ListEntry(
+                            Context.Texts.Format(
+                                "ui.equipment.row",
+                                "{0}: {1}",
+                                ItemText.SlotName(Context, index),
+                                Context.Texts.Text(item.Name)
+                            ),
+                            static () => { }
+                        )
+                    );
                 }
             }
         }
 
-        var look = Context.World.TryGet(_asked, out ReplicaEntity? entity) ? entity.Appearance.Look : default;
-        rows.Insert(0, new ListEntry(
-            seen.Name,
-            static () => { },
-            Portrait: new Portrait(seen.Class.Value, look.Value, [.. worn], FaceSize)));
+        var look = Context.World.TryGet(_asked, out var entity) ? entity.Appearance.Look : default;
+        rows.Insert(
+            0,
+            new ListEntry(
+                seen.Name,
+                static () => { },
+                Portrait: new Portrait(seen.Class.Value, look.Value, [.. worn], FaceSize)
+            )
+        );
         return rows;
     }
 }

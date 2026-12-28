@@ -1,7 +1,7 @@
+using System.Buffers;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Server.Replication;
-using System.Buffers;
 
 namespace CryBits.Server.Tests;
 

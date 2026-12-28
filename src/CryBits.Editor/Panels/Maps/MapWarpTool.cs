@@ -10,26 +10,24 @@ public sealed class MapWarpTool : ViewModelBase
 {
     private readonly MapDraft _draft;
 
-    internal MapWarpTool(MapDraft draft) => _draft = draft;
-
-    private MapId _warpTargetMapId = MapId.Empty;
-    private int _warpTargetX = -1;
-    private int _warpTargetY = -1;
-    private Direction _warpTargetFacing = Direction.None;
+    internal MapWarpTool(MapDraft draft)
+    {
+        _draft = draft;
+    }
 
     /// <summary>The target map the warp tool stages, or <see cref="MapId.Empty"/> for the default.</summary>
     public MapId TargetMapId
     {
-        get => _warpTargetMapId;
+        get;
         set
         {
-            if (SetProperty(ref _warpTargetMapId, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(Summary));
                 OnPropertyChanged(nameof(TargetMapIndex));
             }
         }
-    }
+    } = MapId.Empty;
 
     /// <summary>The selected warp target map index, or negative when the default target is used.</summary>
     public int TargetMapIndex
@@ -47,47 +45,45 @@ public sealed class MapWarpTool : ViewModelBase
     /// <summary>The warp target tile X, or negative to use the target map origin.</summary>
     public int TargetX
     {
-        get => _warpTargetX;
+        get;
         set
         {
-            if (SetProperty(ref _warpTargetX, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(Summary));
             }
         }
-    }
+    } = -1;
 
     /// <summary>The warp target tile Y, or negative to use the target map origin.</summary>
     public int TargetY
     {
-        get => _warpTargetY;
+        get;
         set
         {
-            if (SetProperty(ref _warpTargetY, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(Summary));
             }
         }
-    }
+    } = -1;
 
     /// <summary>The warp target position, or <see langword="null"/> to use the target map origin.</summary>
-    public TilePosition? TargetPosition => TargetX >= 0 && TargetY >= 0
-        ? new TilePosition(TargetX, TargetY)
-        : null;
+    public TilePosition? TargetPosition => TargetX >= 0 && TargetY >= 0 ? new TilePosition(TargetX, TargetY) : null;
 
     /// <summary>The facing the warp target applies.</summary>
     public Direction Facing
     {
-        get => _warpTargetFacing;
+        get;
         set
         {
-            if (SetProperty(ref _warpTargetFacing, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(Summary));
                 OnPropertyChanged(nameof(FacingIndex));
             }
         }
-    }
+    } = Direction.None;
 
     /// <summary>The selected warp facing index.</summary>
     public int FacingIndex
@@ -97,11 +93,12 @@ public sealed class MapWarpTool : ViewModelBase
     }
 
     /// <summary>The target the warp tool will stage.</summary>
-    public string Summary => TargetMapId.IsEmpty
-        ? FormattableString.Invariant(
-            $"warp target: default · facing {Facing}")
-        : FormattableString.Invariant(
-            $"warp target: {MapText.Short(TargetMapId.Value)} at {TargetX},{TargetY} · facing {Facing}");
+    public string Summary =>
+        TargetMapId.IsEmpty
+            ? FormattableString.Invariant($"warp target: default · facing {Facing}")
+            : FormattableString.Invariant(
+                $"warp target: {MapText.Short(TargetMapId.Value)} at {TargetX},{TargetY} · facing {Facing}"
+            );
 
     /// <summary>Resolves the warp target the warp tool stages.</summary>
     /// <param name="from">The tile that triggers the warp.</param>
@@ -111,7 +108,7 @@ public sealed class MapWarpTool : ViewModelBase
         MapContent? targetMap = null;
         if (!TargetMapId.IsEmpty)
         {
-            foreach (MapContent candidate in _draft.Maps)
+            foreach (var candidate in _draft.Maps)
             {
                 if (candidate.Definition.Id == TargetMapId)
                 {
@@ -123,7 +120,7 @@ public sealed class MapWarpTool : ViewModelBase
 
         if (targetMap is null)
         {
-            foreach (MapContent candidate in _draft.Maps)
+            foreach (var candidate in _draft.Maps)
             {
                 if (!_draft.Map!.Definition.Id.Equals(candidate.Definition.Id))
                 {
@@ -134,8 +131,8 @@ public sealed class MapWarpTool : ViewModelBase
         }
 
         targetMap ??= _draft.Map!;
-        MapId targetId = targetMap.Definition.Id;
-        TilePosition position = TargetPosition ?? MapText.OriginOf(targetMap.Definition);
+        var targetId = targetMap.Definition.Id;
+        var position = TargetPosition ?? MapText.OriginOf(targetMap.Definition);
         if (targetId == _draft.Map!.Definition.Id && position == from)
         {
             position = NextTile(from, targetMap.Definition.Bounds);
@@ -165,6 +162,7 @@ public sealed class MapWarpTool : ViewModelBase
     }
 
     /// <summary>The facing choices the picker shows.</summary>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public IReadOnlyList<Direction> DirectionOptions => MapText.Directions;
 
     /// <summary>Raises the values that depend on the maps of the draft.</summary>
@@ -173,4 +171,5 @@ public sealed class MapWarpTool : ViewModelBase
         OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(TargetMapIndex));
     }
+#pragma warning restore CA1822
 }

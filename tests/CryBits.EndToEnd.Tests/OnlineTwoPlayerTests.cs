@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
@@ -7,13 +8,11 @@ using CryBits.Client.Screens.Menus;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests;
-using CryBits.Client.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Reading;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Hashing;
@@ -31,7 +30,6 @@ using CryBits.Server.Zones;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using System.Diagnostics;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -41,32 +39,29 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task Two_new_players_register_create_characters_join_and_see_each_other()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
-        await using LiveClientSession first = server.Client();
-        await using LiveClientSession second = server.Client();
+        await using var first = server.Client();
+        await using var second = server.Client();
 
         await JoinAsync(first, "first_player", "Alice", ct);
         await JoinAsync(second, "second_player", "Bruno", ct);
 
-        await WaitUntilAsync(
-            () => Sees(first, second) && Sees(second, first),
-            () => first.Pump() + second.Pump(),
-            ct);
+        await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
     }
 
     [Fact]
     public async Task A_player_walks_through_a_warp_and_back_and_the_other_sees_them_leave_and_arrive()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
-        await using LiveClientSession first = server.Client();
-        await using LiveClientSession second = server.Client();
+        await using var first = server.Client();
+        await using var second = server.Client();
         await JoinAsync(first, "first_player", "Alice", ct);
         await JoinAsync(second, "second_player", "Bruno", ct);
         await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
-        MapId village = first.Runtime.Synchronizer.World.CurrentMap;
-        Guid villageZone = first.Replication.Zone;
+        var village = first.Runtime.Synchronizer.World.CurrentMap;
+        var villageZone = first.Replication.Zone;
 
         await EnterWildsAsync(first, village, ct);
         Assert.NotEqual(villageZone, first.Replication.Zone);
@@ -74,7 +69,7 @@ public sealed partial class OnlineTwoPlayerTests
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
-        WorldPosition door = new TilePosition(0, 14).ToWorldCenter();
+        var door = new TilePosition(0, 14).ToWorldCenter();
         while (first.Runtime.Synchronizer.World.CurrentMap != village)
         {
             await StepAsync(first, door with { X = door.X - 1024 }, deadline.Token);
@@ -89,24 +84,28 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task Moves_in_flight_across_a_zone_change_are_dropped_without_a_refusal()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
-        await using LiveClientSession player = server.Client();
+        await using var player = server.Client();
         await JoinAsync(player, "held_key", "Alice", ct);
         await WaitUntilAsync(() => !player.LocalPlayer.Key.IsEmpty && Sees(player, player), player.Pump, ct);
-        MapId village = player.Runtime.Synchronizer.World.CurrentMap;
-        ClientEventReader events = player.Runtime.Events.Subscribe();
+        var village = player.Runtime.Synchronizer.World.CurrentMap;
+        var events = player.Runtime.Events.Subscribe();
 
         // Hold the direction through the door and only read the server now and then, as a slow link does:
         // several moves that name the village arrive after the character has left it.
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
-        WorldPosition door = new TilePosition(39, 14).ToWorldCenter();
+        var door = new TilePosition(39, 14).ToWorldCenter();
         for (var step = 1; player.Runtime.Synchronizer.World.CurrentMap == village; step++)
         {
-            WorldPosition from = Self(player).Position.World;
+            var from = Self(player).Position.World;
             var lined = Math.Abs(from.Y - door.Y) < 200;
-            await StepAsync(player, lined ? door with { X = door.X + 1024 } : door with { X = Math.Min(from.X, 37 * 1024) }, deadline.Token);
+            await StepAsync(
+                player,
+                lined ? door with { X = door.X + 1024 } : door with { X = Math.Min(from.X, 37 * 1024) },
+                deadline.Token
+            );
             await Task.Delay(33, deadline.Token);
             if (!lined || step % 15 == 0)
             {
@@ -120,7 +119,7 @@ public sealed partial class OnlineTwoPlayerTests
             player.Pump();
         }
 
-        while (events.TryRead(out ClientEvent raised))
+        while (events.TryRead(out var raised))
         {
             Assert.IsNotType<CommandRejectedRaised>(raised);
         }
@@ -129,15 +128,15 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task Two_players_walk_into_the_wilds_kill_a_spider_and_pick_up_its_drop()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
-        await using LiveClientSession first = server.Client();
-        await using LiveClientSession second = server.Client();
+        await using var first = server.Client();
+        await using var second = server.Client();
         await JoinAsync(first, "first_player", "Alice", ct);
         await JoinAsync(second, "second_player", "Bruno", ct);
         await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
 
-        MapId village = first.Runtime.Synchronizer.World.CurrentMap;
+        var village = first.Runtime.Synchronizer.World.CurrentMap;
 
         // Over the warp at the east edge of the village.
         await Task.WhenAll(EnterWildsAsync(first, village, ct), EnterWildsAsync(second, village, ct));
@@ -152,7 +151,7 @@ public sealed partial class OnlineTwoPlayerTests
         while (drop is null)
         {
             deadline.Token.ThrowIfCancellationRequested();
-            foreach (LiveClientSession client in new[] { first, second })
+            foreach (var client in new[] { first, second })
             {
                 if (Nearest(client, EntityKind.Npc) is not { } spider)
                 {
@@ -182,9 +181,9 @@ public sealed partial class OnlineTwoPlayerTests
         while (Count(first, item) == beforeFirst && Count(second, item) == beforeSecond)
         {
             deadline.Token.ThrowIfCancellationRequested();
-            foreach (LiveClientSession client in new[] { first, second })
+            foreach (var client in new[] { first, second })
             {
-                if (client.Runtime.Synchronizer.World.TryGet(drop.Key, out ReplicaEntity? lying))
+                if (client.Runtime.Synchronizer.World.TryGet(drop.Key, out var lying))
                 {
                     if (Distance(Self(client), lying) > 700)
                     {
@@ -209,21 +208,22 @@ public sealed partial class OnlineTwoPlayerTests
                 return events.Any(static raised => raised is PickUpRaised);
             },
             () => first.Pump() + second.Pump(),
-            ct);
+            ct
+        );
     }
 
     [Fact]
     public async Task A_player_who_dies_in_the_wilds_respawns_in_the_village_and_is_seen_there_again()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
-        await using LiveClientSession first = server.Client();
-        await using LiveClientSession second = server.Client();
+        await using var first = server.Client();
+        await using var second = server.Client();
         await JoinAsync(first, "first_player", "Alice", ct);
         await JoinAsync(second, "second_player", "Bruno", ct);
         await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
 
-        MapId village = first.Runtime.Synchronizer.World.CurrentMap;
+        var village = first.Runtime.Synchronizer.World.CurrentMap;
 
         await EnterWildsAsync(first, village, ct);
         Assert.NotEqual(village, first.Runtime.Synchronizer.World.CurrentMap);
@@ -232,16 +232,16 @@ public sealed partial class OnlineTwoPlayerTests
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(90));
 
-        ClientEventReader marks = first.Runtime.Events.Subscribe();
+        var marks = first.Runtime.Events.Subscribe();
         var fell = false;
 
         // Walk into the nearest wilds spider and stand still until it kills the player.
         while (first.Runtime.Synchronizer.World.CurrentMap != village)
         {
             deadline.Token.ThrowIfCancellationRequested();
-            if (first.Runtime.Synchronizer.World.TryGet(first.LocalPlayer.Key, out ReplicaEntity? self) && self is not null)
+            if (first.Runtime.Synchronizer.World.TryGet(first.LocalPlayer.Key, out var self) && self is not null)
             {
-                ReplicaEntity? spider = Nearest(first, EntityKind.Npc);
+                var spider = Nearest(first, EntityKind.Npc);
                 if (spider is not null && Distance(self, spider) > 500)
                 {
                     await StepAsync(first, spider.Position.World, deadline.Token);
@@ -250,9 +250,10 @@ public sealed partial class OnlineTwoPlayerTests
 
             await Task.Delay(33, deadline.Token);
             first.Pump();
-            while (marks.TryRead(out ClientEvent raised))
+            while (marks.TryRead(out var raised))
             {
-                fell |= raised is MapMarksRaised
+                fell |=
+                    raised is MapMarksRaised
                     && raised.Map != village
                     && raised.Marks.Any(static mark => mark.Kind == MapMarkKind.Death);
             }
@@ -261,8 +262,7 @@ public sealed partial class OnlineTwoPlayerTests
         await WaitUntilAsync(
             () =>
             {
-                if (!first.Runtime.Synchronizer.World.TryGet(first.LocalPlayer.Key, out ReplicaEntity? self)
-                    || self is null)
+                if (!first.Runtime.Synchronizer.World.TryGet(first.LocalPlayer.Key, out var self) || self is null)
                 {
                     return false;
                 }
@@ -275,13 +275,18 @@ public sealed partial class OnlineTwoPlayerTests
                 second.Pump();
                 return 0;
             },
-            deadline.Token);
+            deadline.Token
+        );
 
         Assert.Equal(village, first.Runtime.Synchronizer.World.CurrentMap);
-        ReplicaEntity respawned = Self(first);
+        var respawned = Self(first);
         Assert.Equal(new TilePosition(19, 16), respawned.Position.Tile);
         Assert.True(respawned.Vitals.Hp > 0);
-        await WaitUntilAsync(() => Sees(second, first) && Sees(first, second), () => first.Pump() + second.Pump(), deadline.Token);
+        await WaitUntilAsync(
+            () => Sees(second, first) && Sees(first, second),
+            () => first.Pump() + second.Pump(),
+            deadline.Token
+        );
 
         // The server marked where they fell, on the map they fell on.
         Assert.True(fell);
@@ -290,14 +295,14 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task Two_players_trade_gold_for_potions_through_their_trade_windows()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
-        await using LiveClientSession first = server.Client();
-        await using LiveClientSession second = server.Client();
+        await using var first = server.Client();
+        await using var second = server.Client();
         await JoinAsync(first, "first_player", "Alice", ct);
         await JoinAsync(second, "second_player", "Bruno", ct);
-        ScreenList alice = Screens(first);
-        ScreenList bruno = Screens(second);
+        var alice = Screens(first);
+        var bruno = Screens(second);
         int Frame()
         {
             var applied = first.Pump() + second.Pump();
@@ -311,7 +316,8 @@ public sealed partial class OnlineTwoPlayerTests
         await WaitUntilAsync(
             () => Sees(first, second) && Sees(second, first) && Count(first, gold) == 50 && Count(second, potion) == 3,
             Frame,
-            ct);
+            ct
+        );
 
         Assert.True(alice.Game.Trade.Invite(second.LocalPlayer.Key));
         await WaitUntilAsync(() => bruno.Game.Trade.IsOpen && !alice.Game.Trade.Waiting, Frame, ct);
@@ -325,10 +331,14 @@ public sealed partial class OnlineTwoPlayerTests
         Assert.True(bruno.Game.Trade.Confirm());
 
         await WaitUntilAsync(
-            () => Count(first, gold) == 30 && Count(first, potion) == 5
-                && Count(second, gold) == 70 && Count(second, potion) == 1,
+            () =>
+                Count(first, gold) == 30
+                && Count(first, potion) == 5
+                && Count(second, gold) == 70
+                && Count(second, potion) == 1,
             Frame,
-            ct);
+            ct
+        );
         await WaitUntilAsync(() => alice.Game.Trade.Partner.IsEmpty && bruno.Game.Trade.Partner.IsEmpty, Frame, ct);
         Assert.False(alice.Game.Trade.IsOpen);
         Assert.False(bruno.Game.Trade.IsOpen);
@@ -337,16 +347,16 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task A_player_the_server_drops_is_sent_back_to_the_login_screen()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        Server server = await Server.StartAsync(ct);
-        await using LiveClientSession client = server.Client();
-        await using (LiveClientSession setup = server.Client())
+        var ct = TestContext.Current.CancellationToken;
+        var server = await Server.StartAsync(ct);
+        await using var client = server.Client();
+        await using (var setup = server.Client())
         {
             await JoinAsync(setup, "dropped", "Alice", ct);
             AssertOk(await setup.DisconnectAsync(ct));
         }
 
-        ScreenList screens = Screens(client);
+        var screens = Screens(client);
         screens.Get<MenusWindow>().LogIn("dropped", "password-1");
         await PumpUntilAsync(screens, () => screens.Screen == ClientScreen.Characters, ct);
         screens.Get<MenusWindow>().Play("Alice");
@@ -362,24 +372,25 @@ public sealed partial class OnlineTwoPlayerTests
                 screens.Update();
                 return applied;
             },
-            ct);
+            ct
+        );
         Assert.Contains("disconnected", screens.Get<MenusWindow>().Status, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task A_new_character_enters_the_world_at_once_and_a_refused_one_stays_on_the_screen()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        await using Server server = await Server.StartAsync(ct);
-        await using (LiveClientSession setup = server.Client())
+        var ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        await using (var setup = server.Client())
         {
             await JoinAsync(setup, "first_owner", "Alice", ct);
             AssertOk(await setup.DisconnectAsync(ct));
         }
 
-        await using LiveClientSession client = server.Client();
+        await using var client = server.Client();
         AssertOk(await client.Accounts.RegisterAsync("creator", "password-1", ct));
-        ScreenList screens = Screens(client);
+        var screens = Screens(client);
         screens.Get<MenusWindow>().LogIn("creator", "password-1");
         await PumpUntilAsync(screens, () => screens.Screen == ClientScreen.Characters, ct);
 
@@ -401,17 +412,17 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task A_one_time_gift_stays_taken_after_a_relog_and_a_restart()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-gift-");
+        var ct = TestContext.Current.CancellationToken;
+        var folder = Directory.CreateTempSubdirectory("crybits-gift-");
         var potion = new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"));
         try
         {
             await using (var server = await Server.StartAsync(folder, ct))
             {
-                await using (LiveClientSession client = server.Client())
+                await using (var client = server.Client())
                 {
                     await JoinAsync(client, "gift_player", "Alice", ct);
-                    ClientEventReader events = client.Runtime.Events.Subscribe();
+                    var events = client.Runtime.Events.Subscribe();
                     var (keeper, dialogue) = await TalkToShopkeeperAsync(client, events, ct);
                     Assert.Equal(0b101111, dialogue.Detail);
                     var before = Count(client, potion);
@@ -420,17 +431,17 @@ public sealed partial class OnlineTwoPlayerTests
                     AssertOk(await client.DisconnectAsync(ct));
                 }
 
-                await using LiveClientSession again = server.Client();
+                await using var again = server.Client();
                 await LogInAndSelectAsync(again, "gift_player", ct);
-                ClientEventReader reread = again.Runtime.Events.Subscribe();
+                var reread = again.Runtime.Events.Subscribe();
                 Assert.Equal(0b101011, (await TalkToShopkeeperAsync(again, reread, ct)).Dialogue.Detail);
                 AssertOk(await again.DisconnectAsync(ct));
             }
 
             await using var restarted = await Server.StartAsync(folder, ct);
-            await using LiveClientSession last = restarted.Client();
+            await using var last = restarted.Client();
             await LogInAndSelectAsync(last, "gift_player", ct);
-            ClientEventReader after = last.Runtime.Events.Subscribe();
+            var after = last.Runtime.Events.Subscribe();
             Assert.Equal(0b101011, (await TalkToShopkeeperAsync(last, after, ct)).Dialogue.Detail);
         }
         finally
@@ -442,49 +453,53 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task A_chest_pays_each_player_once_and_a_shared_gate_stays_open_over_a_relog_and_a_restart()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-chest-");
+        var ct = TestContext.Current.CancellationToken;
+        var folder = Directory.CreateTempSubdirectory("crybits-chest-");
         var gold = new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"));
 
         // The village places the chest first and the garden lever fourth.
-        const int chest = 0;
-        const int lever = 3;
-        const int gate = 4;
+        const int Chest = 0;
+        const int Lever = 3;
+        const int Gate = 4;
         try
         {
             await using (var server = await Server.StartAsync(folder, ct))
             {
-                await using (LiveClientSession client = server.Client())
-                await using (LiveClientSession other = server.Client())
+                await using (var client = server.Client())
+                await using (var other = server.Client())
                 {
                     await JoinAsync(client, "chest_player", "Alice", ct);
                     await JoinAsync(other, "other_player", "Bruno", ct);
                     await WalkToAsync(client, new TilePosition(17, 13), ct);
                     await FaceAsync(client, new TilePosition(16, 13).ToWorldCenter(), ct);
-                    await UseAsync(client, chest, ct);
+                    await UseAsync(client, Chest, ct);
                     await WaitUntilAsync(() => Count(client, gold) == 75, client.Pump, ct);
                     await AnswerAsync(client, ct);
-                    await WaitUntilAsync(() => PageOf(client, chest) == 1 && PageOf(other, chest) == 0, () => client.Pump() + other.Pump(), ct);
+                    await WaitUntilAsync(
+                        () => PageOf(client, Chest) == 1 && PageOf(other, Chest) == 0,
+                        () => client.Pump() + other.Pump(),
+                        ct
+                    );
 
                     await WalkToAsync(client, new TilePosition(15, 21), ct);
                     await FaceAsync(client, new TilePosition(15, 22).ToWorldCenter(), ct);
-                    await client.Commands.UseEventAsync(lever, ct);
-                    await WaitUntilAsync(() => PageOf(client, gate) == 1, client.Pump, ct);
-                    await WaitUntilAsync(() => PageOf(other, gate) == 1, other.Pump, ct);
+                    await client.Commands.UseEventAsync(Lever, ct);
+                    await WaitUntilAsync(() => PageOf(client, Gate) == 1, client.Pump, ct);
+                    await WaitUntilAsync(() => PageOf(other, Gate) == 1, other.Pump, ct);
                     AssertOk(await client.DisconnectAsync(ct));
                     AssertOk(await other.DisconnectAsync(ct));
                 }
 
-                await using LiveClientSession again = server.Client();
+                await using var again = server.Client();
                 await LogInAndSelectAsync(again, "chest_player", ct);
-                await WaitUntilAsync(() => PageOf(again, chest) == 1 && PageOf(again, gate) == 1, again.Pump, ct);
+                await WaitUntilAsync(() => PageOf(again, Chest) == 1 && PageOf(again, Gate) == 1, again.Pump, ct);
                 AssertOk(await again.DisconnectAsync(ct));
             }
 
             await using var restarted = await Server.StartAsync(folder, ct);
-            await using LiveClientSession last = restarted.Client();
+            await using var last = restarted.Client();
             await LogInAndSelectAsync(last, "chest_player", ct);
-            await WaitUntilAsync(() => PageOf(last, chest) == 1 && PageOf(last, gate) == 1, last.Pump, ct);
+            await WaitUntilAsync(() => PageOf(last, Chest) == 1 && PageOf(last, Gate) == 1, last.Pump, ct);
             Assert.Equal(75, Count(last, gold));
         }
         finally
@@ -495,9 +510,9 @@ public sealed partial class OnlineTwoPlayerTests
 
     private static int PageOf(LiveClientSession client, int placement)
     {
-        if (client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out ReplicaEntity? self))
+        if (client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out var self))
         {
-            foreach (var seen in self!.Events.Seen)
+            foreach (var seen in self.Events.Seen)
             {
                 if (seen.Placement == placement)
                 {
@@ -512,10 +527,12 @@ public sealed partial class OnlineTwoPlayerTests
     private static async Task WalkToAsync(LiveClientSession client, TilePosition tile, CancellationToken ct)
     {
         await WaitUntilAsync(
-            () => client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out _), client.Pump, ct);
-        WorldPosition goal = tile.ToWorldCenter();
-        await ApproachAsync(
-            client, goal, at => Math.Abs(at.X - goal.X) + Math.Abs(at.Y - goal.Y) <= 400, ct);
+            () => client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out _),
+            client.Pump,
+            ct
+        );
+        var goal = tile.ToWorldCenter();
+        await ApproachAsync(client, goal, at => Math.Abs(at.X - goal.X) + Math.Abs(at.Y - goal.Y) <= 400, ct);
     }
 
     /// <summary>Walks until the character stands where <paramref name="arrived"/> says.</summary>
@@ -527,13 +544,14 @@ public sealed partial class OnlineTwoPlayerTests
         LiveClientSession client,
         WorldPosition goal,
         Func<WorldPosition, bool> arrived,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(60));
         while (true)
         {
-            WorldPosition from = Self(client).Position.World;
+            var from = Self(client).Position.World;
             if (from.DistanceSquared(goal) > 3072L * 3072L)
             {
                 await StepAsync(client, goal, deadline.Token);
@@ -585,16 +603,23 @@ public sealed partial class OnlineTwoPlayerTests
     private static async Task<(ReplicaEntity Keeper, ClientEvent Dialogue)> TalkToShopkeeperAsync(
         LiveClientSession client,
         ClientEventReader events,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         await WaitUntilAsync(
-            () => client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out _)
+            () =>
+                client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out _)
                 && Nearest(client, EntityKind.Npc) is not null,
             client.Pump,
-            ct);
-        ReplicaEntity keeper = Nearest(client, EntityKind.Npc)!;
+            ct
+        );
+        var keeper = Nearest(client, EntityKind.Npc)!;
         await ApproachAsync(
-            client, keeper.Position.World, at => at.DistanceSquared(keeper.Position.World) <= 1500L * 1500L, ct);
+            client,
+            keeper.Position.World,
+            at => at.DistanceSquared(keeper.Position.World) <= 1500L * 1500L,
+            ct
+        );
         await FaceAsync(client, keeper.Position.World, ct);
         await client.Commands.InteractAsync(keeper.Key, ct);
         return (keeper, await NextAsync<DialogueShownRaised>(client, events, ct));
@@ -603,31 +628,37 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task A_player_talks_to_the_shopkeeper_buys_sells_and_is_refused_what_they_cannot_afford()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
-        await using LiveClientSession client = server.Client();
+        await using var client = server.Client();
         await JoinAsync(client, "first_player", "Alice", ct);
-        ClientEventReader events = client.Runtime.Events.Subscribe();
+        var events = client.Runtime.Events.Subscribe();
         await WaitUntilAsync(
-            () => client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out _)
+            () =>
+                client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out _)
                 && Nearest(client, EntityKind.Npc) is not null,
             client.Pump,
-            ct);
+            ct
+        );
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(60));
-        ReplicaEntity keeper = Nearest(client, EntityKind.Npc)!;
+        var keeper = Nearest(client, EntityKind.Npc)!;
         await ApproachAsync(
-            client, keeper.Position.World, at => at.DistanceSquared(keeper.Position.World) <= 1500L * 1500L, ct);
+            client,
+            keeper.Position.World,
+            at => at.DistanceSquared(keeper.Position.World) <= 1500L * 1500L,
+            ct
+        );
         await FaceAsync(client, keeper.Position.World, ct);
         await client.Commands.InteractAsync(keeper.Key, ct);
-        ClientEvent dialogue = await NextAsync<DialogueShownRaised>(client, events, ct);
+        var dialogue = await NextAsync<DialogueShownRaised>(client, events, ct);
         Assert.Equal(0, dialogue.Amount);
         Assert.Equal(0b101111, dialogue.Detail);
 
         // The merchant offers Trade, Ask about the ring, a newcomer gift and Goodbye; Trade opens the shop.
         await client.Commands.ChooseDialogueAsync(dialogue.Amount, 0, ct);
-        ContentId<ShopDefinition> shop = (await NextAsync<ShopOpenedRaised>(client, events, ct)).ShopId;
+        var shop = (await NextAsync<ShopOpenedRaised>(client, events, ct)).ShopId;
         var potion = new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"));
         var gold = new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"));
         var potions = Count(client, potion);
@@ -648,11 +679,11 @@ public sealed partial class OnlineTwoPlayerTests
         await WaitUntilAsync(() => Count(client, gold) == 42, client.Pump, ct);
 
         await client.Commands.BuyAsync(shop, potion, 10, ct);
-        ClientEvent refused = await NextAsync<CommandRejectedRaised>(client, events, ct);
+        var refused = await NextAsync<CommandRejectedRaised>(client, events, ct);
         Assert.Equal((int)CommandRejectionReason.NotEnoughCurrency, refused.Detail);
 
         // Walking away closes the shop.
-        WorldPosition away = keeper.Position.World with { X = keeper.Position.World.X - (8 * 1024) };
+        var away = keeper.Position.World with { X = keeper.Position.World.X - (8 * 1024) };
         while (Distance(Self(client), keeper) < 5000)
         {
             await StepAsync(client, away, deadline.Token);
@@ -666,22 +697,27 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task A_client_with_default_options_registers_and_logs_in_on_the_server_computer()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
-        ClientCompositionOptions defaults = HostTestKit.OnlineOptions();
-        ClientCompositionOptions options = defaults with
+        var defaults = HostTestKit.OnlineOptions();
+        var options = defaults with
         {
-            Connection = new ClientConnectionOptions { Port = server.Endpoint.Port, LoginPort = server.LoginAddress.Port },
+            Connection = new ClientConnectionOptions
+            {
+                Port = server.Endpoint.Port,
+                LoginPort = server.LoginAddress.Port,
+            },
         };
         var cache = new ContentCache();
-        await using LiveClientSession client = HostTestKit.Session(
+        await using var client = HostTestKit.Session(
             options,
             new UdpClientConnectionFactory(options.Connection),
             new GameLoader(Path.Combine(server.Game, GameContent.BundleName), cache),
-            cache);
+            cache
+        );
 
-        ClientCommandResult registered = await client.Accounts.RegisterAsync("first_player", "password-1", ct);
-        ClientCommandResult loggedIn = await client.Accounts.LoginAsync("first_player", "password-1", ct);
+        var registered = await client.Accounts.RegisterAsync("first_player", "password-1", ct);
+        var loggedIn = await client.Accounts.LoginAsync("first_player", "password-1", ct);
 
         Assert.True(registered.Succeeded, registered.Error);
         Assert.True(loggedIn.Succeeded, loggedIn.Error);
@@ -690,7 +726,7 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task A_token_issued_before_a_password_change_cannot_enter_the_game()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
         var clientOptions = new ClientConnectionOptions
         {
@@ -701,46 +737,46 @@ public sealed partial class OnlineTwoPlayerTests
             TrustMode = LoginTrustMode.Pinned,
             Pin = server.LoginFingerprint,
         };
-        var login = new TlsLoginClient(clientOptions, new LoginTrustStore(), NetworkContract.HashFor(RpgShared.Model), "test-client");
-        Guid nonce = Guid.Parse("a1a1a1a1-1111-4111-8111-111111111111");
-        RegisterResult registered = await login.RegisterAsync("token_race", "password-1", ct);
+        var login = new TlsLoginClient(
+            clientOptions,
+            new LoginTrustStore(),
+            NetworkContract.HashFor(RpgShared.Model),
+            "test-client"
+        );
+        var nonce = Guid.Parse("a1a1a1a1-1111-4111-8111-111111111111");
+        var registered = await login.RegisterAsync("token_race", "password-1", ct);
         Assert.Equal((ushort)AccountError.None, registered.ErrorCode);
-        LoginResult issued = await login.SignInAsync("token_race", "password-1", nonce, ct);
+        var issued = await login.SignInAsync("token_race", "password-1", nonce, ct);
         Assert.Equal((ushort)0, issued.ErrorCode);
-        AccountActionResult changed = await login.ChangePasswordAsync(
-            "token_race",
-            "password-1",
-            "password-2",
-            nonce,
-            ct);
+        var changed = await login.ChangePasswordAsync("token_race", "password-1", "password-2", nonce, ct);
         Assert.Equal((ushort)0, changed.ErrorCode);
 
         await using var udp = new UdpTransportClient();
-        ISessionChannel channel = await udp.ConnectSecureAsync(
+        var channel = await udp.ConnectSecureAsync(
             server.Endpoint,
             new ConnectTokenCredential(issued.ConnectToken, issued.ClientToServerRootKey, issued.ServerToClientRootKey),
-            ct);
+            ct
+        );
         await using var connection = new TransportClientConnection(channel);
         var hello = new ClientHello(
             ProtocolVersion.Current,
             NetworkContract.HashFor(RpgShared.Model),
             "test-client",
             Guid.Empty,
-            (ulong)ProtocolCapabilities.Snapshots);
+            (ulong)ProtocolCapabilities.Snapshots
+        );
         var body = new System.Buffers.ArrayBufferWriter<byte>();
         Assert.True(MessageRegistry.TryWrite(MessageIds.ClientHello, hello, body));
         await connection.SendControlAsync(MessageIds.ClientHello, body.WrittenMemory, ct);
 
-        ClientReceiveResult helloReply = await connection.ReceiveAsync(ct).AsTask()
-            .WaitAsync(TimeSpan.FromSeconds(5), ct);
+        var helloReply = await connection.ReceiveAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(5), ct);
         Assert.True(helloReply.Success);
         Assert.Equal(MessageIds.ServerHello, helloReply.Frame.MessageId);
 
-        ClientReceiveResult authReply = await connection.ReceiveAsync(ct).AsTask()
-            .WaitAsync(TimeSpan.FromSeconds(5), ct);
+        var authReply = await connection.ReceiveAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(5), ct);
         Assert.True(authReply.Success);
         Assert.Equal(MessageIds.AuthResult, authReply.Frame.MessageId);
-        Assert.True(MessageRegistry.TryRead(MessageIds.AuthResult, authReply.Frame.Payload.Span, out object? decoded));
+        Assert.True(MessageRegistry.TryRead(MessageIds.AuthResult, authReply.Frame.Payload.Span, out var decoded));
         var refusal = Assert.IsType<AuthResult>(decoded);
         Assert.Equal((ushort)AccountError.InvalidCredentials, refusal.ErrorCode);
         Assert.Equal(Guid.Empty, refusal.AccountId);
@@ -749,31 +785,28 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task A_player_registers_logs_in_changes_recovers_and_deletes_over_the_tls_login_endpoint()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
-        await using LiveClientSession client = server.Client();
+        await using var client = server.Client();
 
-        ClientCommandResult registered = await client.Accounts.RegisterAsync("hero", "password-1", ct);
+        var registered = await client.Accounts.RegisterAsync("hero", "password-1", ct);
         AssertOk(registered);
         Assert.False(string.IsNullOrWhiteSpace(registered.RecoveryCode));
 
-        ClientCommandResult wrong = await client.Accounts.LoginAsync("hero", "wrong-password", ct);
+        var wrong = await client.Accounts.LoginAsync("hero", "wrong-password", ct);
         Assert.False(wrong.Succeeded);
         Assert.Contains("incorrect", wrong.Error, StringComparison.OrdinalIgnoreCase);
 
         AssertOk(await client.Accounts.LoginAsync("hero", "password-1", ct));
-        ClientCommandResult changed = await client.Accounts.ChangePasswordAsync("password-1", "password-2", ct);
+        var changed = await client.Accounts.ChangePasswordAsync("password-1", "password-2", ct);
         AssertOk(changed);
-        Assert.Equal(CryBits.Client.Connection.ClientSessionState.Disconnected, client.Session.State);
+        Assert.Equal(ClientSessionState.Disconnected, client.Session.State);
 
         Assert.False((await client.Accounts.LoginAsync("hero", "password-1", ct)).Succeeded);
         AssertOk(await client.Accounts.LoginAsync("hero", "password-2", ct));
         AssertOk(await client.DisconnectAsync(ct));
 
-        ClientPasswordResetRequest resetRequest = await client.Accounts.RequestPasswordResetAsync(
-            "hero",
-            registered.RecoveryCode,
-            ct);
+        var resetRequest = await client.Accounts.RequestPasswordResetAsync("hero", registered.RecoveryCode, ct);
         Assert.True(resetRequest.Succeeded, resetRequest.Error);
         Assert.False(string.IsNullOrWhiteSpace(resetRequest.ResetToken));
         Assert.False(string.IsNullOrWhiteSpace(resetRequest.NewRecoveryCode));
@@ -782,10 +815,7 @@ public sealed partial class OnlineTwoPlayerTests
         AssertOk(await client.Accounts.LoginAsync("hero", "password-3", ct));
         AssertOk(await client.DisconnectAsync(ct));
 
-        ClientPasswordResetRequest deleteRequest = await client.Accounts.RequestPasswordResetAsync(
-            "hero",
-            resetRequest.NewRecoveryCode,
-            ct);
+        var deleteRequest = await client.Accounts.RequestPasswordResetAsync("hero", resetRequest.NewRecoveryCode, ct);
         Assert.True(deleteRequest.Succeeded, deleteRequest.Error);
         AssertOk(await client.Accounts.DeleteAccountWithTokenAsync("hero", deleteRequest.ResetToken!, ct));
         Assert.False((await client.Accounts.LoginAsync("hero", "password-3", ct)).Succeeded);
@@ -794,28 +824,30 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task A_capture_of_two_players_shows_no_readable_credentials_chat_or_character_data()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
         await using var firstProxy = new FaultyUdpProxy(server.Endpoint, TimeSpan.Zero, 0) { Capture = true };
         await using var secondProxy = new FaultyUdpProxy(server.Endpoint, TimeSpan.Zero, 0) { Capture = true };
         await using var loginProxy = new CapturingTcpProxy(server.LoginAddress);
-        await using LiveClientSession first = server.Client(firstProxy.Address, loginProxy.Address);
-        await using LiveClientSession second = server.Client(secondProxy.Address, loginProxy.Address);
+        await using var first = server.Client(firstProxy.Address, loginProxy.Address);
+        await using var second = server.Client(secondProxy.Address, loginProxy.Address);
 
         await JoinAsync(first, "secret_account_one", "Selene", ct);
         await JoinAsync(second, "secret_account_two", "Bram", ct);
         await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
 
-        ClientEventReader events = second.Runtime.Events.Subscribe();
+        var events = second.Runtime.Events.Subscribe();
         AssertOk(await first.Commands.SendChatAsync("TopSecretChatNine", ct));
         var sawChat = false;
         await WaitUntilAsync(
             () =>
             {
-                while (events.TryRead(out ClientEvent raised))
+                while (events.TryRead(out var raised))
                 {
-                    if (raised is ChatRaised
-                        && (raised.Message ?? string.Empty).Contains("TopSecretChatNine", StringComparison.Ordinal))
+                    if (
+                        raised is ChatRaised
+                        && (raised.Message ?? string.Empty).Contains("TopSecretChatNine", StringComparison.Ordinal)
+                    )
                     {
                         sawChat = true;
                     }
@@ -823,8 +855,9 @@ public sealed partial class OnlineTwoPlayerTests
 
                 return sawChat;
             },
-            () => second.Pump(),
-            ct);
+            second.Pump,
+            ct
+        );
 
         string[] secrets =
         [
@@ -836,9 +869,9 @@ public sealed partial class OnlineTwoPlayerTests
             "TopSecretChatNine",
         ];
 
-        foreach (byte[] datagram in firstProxy.Captured.Concat(secondProxy.Captured))
+        foreach (var datagram in firstProxy.Captured.Concat(secondProxy.Captured))
         {
-            foreach (string secret in secrets)
+            foreach (var secret in secrets)
             {
                 Assert.DoesNotContain(secret, System.Text.Encoding.UTF8.GetString(datagram), StringComparison.Ordinal);
             }
@@ -847,21 +880,17 @@ public sealed partial class OnlineTwoPlayerTests
         Assert.NotEmpty(firstProxy.Captured);
         Assert.NotEmpty(secondProxy.Captured);
         Assert.NotEmpty(loginProxy.Captured);
-        foreach (byte[] chunk in loginProxy.Captured)
+        foreach (var chunk in loginProxy.Captured)
         {
-            foreach (string secret in secrets)
+            foreach (var secret in secrets)
             {
                 Assert.DoesNotContain(secret, System.Text.Encoding.UTF8.GetString(chunk), StringComparison.Ordinal);
             }
         }
     }
 
-    private static ScreenList Screens(LiveClientSession client) => new(
-        client,
-        client.Runtime,
-        client.Runtime.Synchronizer.World,
-        client.LocalPlayer,
-        () => ContentSnapshot.Empty);
+    private static ScreenList Screens(LiveClientSession client) =>
+        new(client, client.Runtime, client.Runtime.Synchronizer.World, client.LocalPlayer, () => ContentSnapshot.Empty);
 
     private static int SlotOf(LiveClientSession client, ContentId<ItemDefinition> item)
     {
@@ -882,7 +911,8 @@ public sealed partial class OnlineTwoPlayerTests
     private static async Task<ClientEvent> NextAsync<TRaised>(
         LiveClientSession client,
         ClientEventReader events,
-        CancellationToken ct)
+        CancellationToken ct
+    )
         where TRaised : ClientEvent
     {
         ClientEvent found = null!;
@@ -890,7 +920,7 @@ public sealed partial class OnlineTwoPlayerTests
         await WaitUntilAsync(
             () =>
             {
-                while (!matched && events.TryRead(out ClientEvent raised))
+                while (!matched && events.TryRead(out var raised))
                 {
                     matched = raised is TRaised;
                     found = raised;
@@ -899,33 +929,38 @@ public sealed partial class OnlineTwoPlayerTests
                 return matched;
             },
             client.Pump,
-            ct);
+            ct
+        );
         return found;
     }
 
     private static ReplicaEntity Self(LiveClientSession client)
     {
-        Assert.True(client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out ReplicaEntity? self));
+        Assert.True(client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out var self));
         return self;
     }
 
     private static double Distance(ReplicaEntity from, ReplicaEntity to) =>
         Math.Sqrt(from.Position.World.DistanceSquared(to.Position.World));
 
-    private static ReplicaEntity? Nearest(LiveClientSession client, CryBits.Contracts.Common.EntityKind kind)
+    private static ReplicaEntity? Nearest(LiveClientSession client, EntityKind kind)
     {
-        ReplicaEntity self = Self(client);
-        return client.Runtime.Synchronizer.World.Entities
-            .Where(entity => entity.Kind == kind && (kind != EntityKind.Npc || entity.Vitals.Hp > 0))
+        var self = Self(client);
+        return client
+            .Runtime.Synchronizer.World.Entities.Where(entity =>
+                entity.Kind == kind && (kind != EntityKind.Npc || entity.Vitals.Hp > 0)
+            )
             .OrderBy(entity => Distance(self, entity))
             .FirstOrDefault();
     }
 
     private static ReplicaEntity? NearestDrop(LiveClientSession client, HashSet<ContentId<ItemDefinition>> skipped)
     {
-        ReplicaEntity self = Self(client);
-        return client.Runtime.Synchronizer.World.Entities
-            .Where(entity => entity.GroundItem is { } lying && !skipped.Contains(lying.Item))
+        var self = Self(client);
+        return client
+            .Runtime.Synchronizer.World.Entities.Where(entity =>
+                entity.GroundItem is { } lying && !skipped.Contains(lying.Item)
+            )
             .OrderBy(entity => Distance(self, entity))
             .FirstOrDefault();
     }
@@ -955,22 +990,22 @@ public sealed partial class OnlineTwoPlayerTests
         // face is read again every time.
         do
         {
-            WorldPosition from = Self(client).Position.World;
-            int x = target.X - from.X;
-            int y = target.Y - from.Y;
-            heading = Math.Abs(x) > Math.Abs(y)
-                ? (x < 0 ? Heading.Left : Heading.Right)
-                : (y < 0 ? Heading.Up : Heading.Down);
+            var from = Self(client).Position.World;
+            var x = target.X - from.X;
+            var y = target.Y - from.Y;
+            heading =
+                Math.Abs(x) > Math.Abs(y)
+                    ? (x < 0 ? Heading.Left : Heading.Right)
+                    : (y < 0 ? Heading.Up : Heading.Down);
             await TapAsync(client, heading, deadline.Token);
             await Task.Delay(100, deadline.Token);
             client.Pump();
-        }
-        while (Self(client).Position.Facing != heading.Facing || Self(client).Movement is { Moving: true });
+        } while (Self(client).Position.Facing != heading.Facing || Self(client).Movement is { Moving: true });
     }
 
     private static Task<ClientCommandResult> StepAsync(LiveClientSession client, WorldPosition to, CancellationToken ct)
     {
-        WorldPosition from = Self(client).Position.World;
+        var from = Self(client).Position.World;
         return client.Commands.SendMoveAsync(Heading.FromVector(to.X - from.X, to.Y - from.Y), run: true, ct);
     }
 
@@ -985,7 +1020,7 @@ public sealed partial class OnlineTwoPlayerTests
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
-        WorldPosition approach = new TilePosition(37, 14).ToWorldCenter();
+        var approach = new TilePosition(37, 14).ToWorldCenter();
         while (client.Runtime.Synchronizer.World.CurrentMap == village)
         {
             // Line up with the doorway first, then walk through it.
@@ -1005,12 +1040,12 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task A_new_player_signs_up_with_a_one_time_recovery_code_and_logs_in()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
-        await using LiveClientSession client = server.Client();
-        await using LiveClientSession other = server.Client();
+        await using var client = server.Client();
+        await using var other = server.Client();
 
-        ClientCommandResult created = await client.Accounts.RegisterAsync("new_hero", "password-1", ct);
+        var created = await client.Accounts.RegisterAsync("new_hero", "password-1", ct);
 
         AssertOk(created);
         Assert.False(string.IsNullOrWhiteSpace(created.RecoveryCode));
@@ -1024,22 +1059,38 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task Bad_names_are_refused_with_an_explicit_reason()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
-        await using LiveClientSession client = server.Client();
+        await using var client = server.Client();
 
-        Assert.Contains("too short", (await client.Accounts.RegisterAsync("ab", "password-1", ct)).Error, StringComparison.Ordinal);
-        Assert.Contains("reserved", (await client.Accounts.RegisterAsync("admin", "password-1", ct)).Error, StringComparison.Ordinal);
-        Assert.Contains("look like", (await client.Accounts.RegisterAsync("adm1n", "password-1", ct)).Error, StringComparison.Ordinal);
-        Assert.Contains("letters, digits", (await client.Accounts.RegisterAsync("bad name", "password-1", ct)).Error, StringComparison.Ordinal);
+        Assert.Contains(
+            "too short",
+            (await client.Accounts.RegisterAsync("ab", "password-1", ct)).Error,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "reserved",
+            (await client.Accounts.RegisterAsync("admin", "password-1", ct)).Error,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "look like",
+            (await client.Accounts.RegisterAsync("adm1n", "password-1", ct)).Error,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "letters, digits",
+            (await client.Accounts.RegisterAsync("bad name", "password-1", ct)).Error,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
     public async Task Closed_server_refuses_new_accounts()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct, openRegistration: false);
-        await using LiveClientSession client = server.Client();
+        await using var client = server.Client();
 
         var result = await client.Accounts.RegisterAsync("hero", "password-1", ct);
 
@@ -1050,9 +1101,9 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task One_address_is_limited_after_ten_sign_up_attempts()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
-        await using LiveClientSession client = server.Client();
+        await using var client = server.Client();
 
         for (var index = 0; index < 10; index++)
         {
@@ -1068,14 +1119,22 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task Accounts_and_characters_are_refused_with_a_reason_and_can_be_deleted()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
-        await using LiveClientSession first = server.Client();
-        await using LiveClientSession second = server.Client();
+        await using var first = server.Client();
+        await using var second = server.Client();
 
         AssertOk(await first.Accounts.RegisterAsync("hero", "password-1", ct));
-        Assert.Contains("taken", (await second.Accounts.RegisterAsync("HERO", "password-2", ct)).Error, StringComparison.Ordinal);
-        Assert.Contains("password", (await second.Accounts.RegisterAsync("other", "short", ct)).Error, StringComparison.Ordinal);
+        Assert.Contains(
+            "taken",
+            (await second.Accounts.RegisterAsync("HERO", "password-2", ct)).Error,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "password",
+            (await second.Accounts.RegisterAsync("other", "short", ct)).Error,
+            StringComparison.Ordinal
+        );
 
         // A wrong password must not leave the client unable to try again.
         Assert.False((await first.Accounts.LoginAsync("hero", "password-9", ct)).Succeeded);
@@ -1085,7 +1144,11 @@ public sealed partial class OnlineTwoPlayerTests
         AssertOk(await second.Accounts.LoginAsync("other", "password-2", ct));
 
         AssertOk(await first.Characters.CreateCharacterAsync("Alice", ct));
-        Assert.Contains("taken", (await second.Characters.CreateCharacterAsync("alice", ct)).Error, StringComparison.Ordinal);
+        Assert.Contains(
+            "taken",
+            (await second.Characters.CreateCharacterAsync("alice", ct)).Error,
+            StringComparison.Ordinal
+        );
 
         var created = Assert.Single((await first.Characters.ListCharactersAsync(ct)).Characters);
         AssertOk(await first.Characters.DeleteCharacterAsync(created.Id, ct));
@@ -1101,9 +1164,10 @@ public sealed partial class OnlineTwoPlayerTests
     [InlineData("combined")]
     public async Task Two_players_finish_the_slice_from_sign_up_to_return_after_a_server_restart(string condition)
     {
-        FaultProfile profile = FaultProfile.ByName(condition);
+        var profile = FaultProfile.ByName(condition);
         TestContext.Current.TestOutputHelper?.WriteLine(
-            $"Slice fault matrix condition {profile} (seed=0x{profile.Seed:X16})");
+            $"Slice fault matrix condition {profile} (seed=0x{profile.Seed:X16})"
+        );
         try
         {
             await RunSliceAsync(profile, TestContext.Current.CancellationToken);
@@ -1114,9 +1178,9 @@ public sealed partial class OnlineTwoPlayerTests
         }
     }
 
-    private async Task RunSliceAsync(FaultProfile profile, CancellationToken ct)
+    private static async Task RunSliceAsync(FaultProfile profile, CancellationToken ct)
     {
-        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-slice-");
+        var folder = Directory.CreateTempSubdirectory("crybits-slice-");
         Server? server = null;
         FaultyUdpProxy? proxy = null;
         LiveClientSession? alice = null;
@@ -1128,8 +1192,8 @@ public sealed partial class OnlineTwoPlayerTests
         try
         {
             server = await Server.StartAsync(folder, ct, deleteFolder: false);
-            GameFolder gameFolder = GameFolder.Open(server.Game, new ContentCache());
-            ContentSnapshot content = gameFolder.Snapshot;
+            var gameFolder = GameFolder.Open(server.Game, new ContentCache());
+            var content = gameFolder.Snapshot;
             if (profile.HasFaults)
             {
                 proxy = new FaultyUdpProxy(server.Endpoint, profile);
@@ -1140,13 +1204,13 @@ public sealed partial class OnlineTwoPlayerTests
             await JoinAsync(alice, "first_player", "Alice", ct);
             await JoinAsync(bruno, "second_player", "Bruno", ct);
             await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice), () => alice.Pump() + bruno.Pump(), ct);
-            MapId village = alice.Runtime.Synchronizer.World.CurrentMap;
+            var village = alice.Runtime.Synchronizer.World.CurrentMap;
 
             // Shop in the village after they meet.
             var keeperId = new ContentId<NpcDefinition>(Guid.Parse("e77052b0-c925-54fd-87be-79aedd54bb49"));
             var potion = new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"));
             var gold = new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"));
-            ClientEventReader events = alice.Runtime.Events.Subscribe();
+            var events = alice.Runtime.Events.Subscribe();
             using (var shopDeadline = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
                 shopDeadline.CancelAfter(TimeSpan.FromSeconds(60));
@@ -1174,19 +1238,21 @@ public sealed partial class OnlineTwoPlayerTests
                     alice,
                     keeper.Position.World,
                     at => at.DistanceSquared(keeper.Position.World) <= 1500L * 1500L,
-                    shopDeadline.Token);
+                    shopDeadline.Token
+                );
                 await FaceAsync(alice, keeper.Position.World, shopDeadline.Token);
                 await alice.Commands.InteractAsync(keeper.Key, shopDeadline.Token);
-                ClientEvent dialogue = await NextAsync<DialogueShownRaised>(alice, events, shopDeadline.Token);
+                var dialogue = await NextAsync<DialogueShownRaised>(alice, events, shopDeadline.Token);
                 await alice.Commands.ChooseDialogueAsync(dialogue.Amount, 0, shopDeadline.Token);
-                ContentId<ShopDefinition> shop = (await NextAsync<ShopOpenedRaised>(alice, events, shopDeadline.Token)).ShopId;
-                int potionsBefore = Count(alice, potion);
-                int goldBefore = Count(alice, gold);
+                var shop = (await NextAsync<ShopOpenedRaised>(alice, events, shopDeadline.Token)).ShopId;
+                var potionsBefore = Count(alice, potion);
+                var goldBefore = Count(alice, gold);
                 await alice.Commands.BuyAsync(shop, potion, 1, shopDeadline.Token);
                 await WaitUntilAsync(
                     () => Count(alice, potion) == potionsBefore + 1 && Count(alice, gold) < goldBefore,
                     alice.Pump,
-                    shopDeadline.Token);
+                    shopDeadline.Token
+                );
                 Assert.Equal(potionsBefore + 1, Count(alice, potion));
                 Assert.True(Count(alice, gold) < goldBefore);
             }
@@ -1194,7 +1260,7 @@ public sealed partial class OnlineTwoPlayerTests
             // Warp to the wilds and fight until Alice levels.
             await WalkThroughDoorAsync(alice, content, village, new TilePosition(39, 14), 60, ct);
             await WalkThroughDoorAsync(bruno, content, village, new TilePosition(39, 14), 60, ct);
-            MapId wilds = alice.Runtime.Synchronizer.World.CurrentMap;
+            var wilds = alice.Runtime.Synchronizer.World.CurrentMap;
             Assert.NotEqual(village, wilds);
             await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice), () => alice.Pump() + bruno.Pump(), ct);
 
@@ -1206,17 +1272,24 @@ public sealed partial class OnlineTwoPlayerTests
                 while ((Self(alice).Progression?.Level ?? 0) < 2)
                 {
                     fightDeadline.Token.ThrowIfCancellationRequested();
-                    bool swing = Stopwatch.GetElapsedTime(swung) >= TimeSpan.FromMilliseconds(200);
+                    var swing = Stopwatch.GetElapsedTime(swung) >= TimeSpan.FromMilliseconds(200);
                     if (swing)
                     {
                         swung = Stopwatch.GetTimestamp();
                     }
 
-                    foreach (LiveClientSession client in new[] { alice, bruno })
+                    foreach (var client in new[] { alice, bruno })
                     {
                         if (client.Runtime.Synchronizer.World.CurrentMap != wilds)
                         {
-                            await WalkThroughDoorAsync(client, content, village, new TilePosition(39, 14), 60, fightDeadline.Token);
+                            await WalkThroughDoorAsync(
+                                client,
+                                content,
+                                village,
+                                new TilePosition(39, 14),
+                                60,
+                                fightDeadline.Token
+                            );
                             continue;
                         }
 
@@ -1249,12 +1322,14 @@ public sealed partial class OnlineTwoPlayerTests
                 lootDeadline.CancelAfter(TimeSpan.FromSeconds(90));
                 LiveClientSession[] players = [alice, bruno];
                 // A level reward can reach a bag just after the fight, so the counted drop is never one of its items.
-                HashSet<ContentId<ItemDefinition>> rewarded = content.Definitions.Classes.Items
-                    .SelectMany(static definition => definition.LevelRewards)
-                    .SelectMany(static reward => reward.Effects)
-                    .OfType<GiveItemEffect>()
-                    .Select(static effect => effect.Item)
-                    .ToHashSet();
+                HashSet<ContentId<ItemDefinition>> rewarded =
+                [
+                    .. content
+                        .Definitions.Classes.Items.SelectMany(static definition => definition.LevelRewards)
+                        .SelectMany(static reward => reward.Effects)
+                        .OfType<GiveItemEffect>()
+                        .Select(static effect => effect.Item),
+                ];
                 ReplicaEntity? drop = null;
                 while (drop is null)
                 {
@@ -1268,10 +1343,10 @@ public sealed partial class OnlineTwoPlayerTests
                     }
                 }
 
-                ContentId<ItemDefinition> lootItem = drop.GroundItem!.Value.Item;
-                int amount = drop.GroundItem!.Value.Amount;
-                int aliceBefore = Count(alice, lootItem);
-                int brunoBefore = Count(bruno, lootItem);
+                var lootItem = drop.GroundItem!.Value.Item;
+                var amount = drop.GroundItem!.Value.Amount;
+                var aliceBefore = Count(alice, lootItem);
+                var brunoBefore = Count(bruno, lootItem);
                 var ticks = 0;
 
                 // A bag count also changes for other reasons, and reads zero until a respawned player's bag
@@ -1282,16 +1357,23 @@ public sealed partial class OnlineTwoPlayerTests
                 while (!Took(alice, aliceBefore) && !Took(bruno, brunoBefore))
                 {
                     lootDeadline.Token.ThrowIfCancellationRequested();
-                    foreach (LiveClientSession client in players)
+                    foreach (var client in players)
                     {
                         // Someone who died while waiting walks back to the stack.
                         if (client.Runtime.Synchronizer.World.CurrentMap != wilds)
                         {
-                            await WalkThroughDoorAsync(client, content, village, new TilePosition(39, 14), 60, lootDeadline.Token);
+                            await WalkThroughDoorAsync(
+                                client,
+                                content,
+                                village,
+                                new TilePosition(39, 14),
+                                60,
+                                lootDeadline.Token
+                            );
                             continue;
                         }
 
-                        if (!client.Runtime.Synchronizer.World.TryGet(drop.Key, out ReplicaEntity? lying) || lying is null)
+                        if (!client.Runtime.Synchronizer.World.TryGet(drop.Key, out var lying) || lying is null)
                         {
                             continue;
                         }
@@ -1316,7 +1398,8 @@ public sealed partial class OnlineTwoPlayerTests
                 await WaitUntilAsync(
                     () => players.All(player => !player.Runtime.Synchronizer.World.TryGet(drop.Key, out _)),
                     () => alice.Pump() + bruno.Pump(),
-                    lootDeadline.Token);
+                    lootDeadline.Token
+                );
                 int[] gained = [Count(alice, lootItem) - aliceBefore, Count(bruno, lootItem) - brunoBefore];
                 Assert.Equal([0, amount], gained.Order());
             }
@@ -1329,9 +1412,9 @@ public sealed partial class OnlineTwoPlayerTests
             bruno.Pump();
             await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice), () => alice.Pump() + bruno.Pump(), ct);
 
-            MapId savedMap = alice.Runtime.Synchronizer.World.CurrentMap;
-            int savedLevel = Self(alice).Progression?.Level ?? 0;
-            int savedPotions = Count(alice, potion);
+            var savedMap = alice.Runtime.Synchronizer.World.CurrentMap;
+            var savedLevel = Self(alice).Progression?.Level ?? 0;
+            var savedPotions = Count(alice, potion);
             Assert.Equal(village, savedMap);
             Assert.True(savedLevel >= 2);
             Assert.True(savedPotions >= 2);
@@ -1369,7 +1452,10 @@ public sealed partial class OnlineTwoPlayerTests
 
             Assert.Equal(savedMap, alice.Runtime.Synchronizer.World.CurrentMap);
             Assert.True((Self(alice).Progression?.Level ?? 0) >= savedLevel);
-            Assert.True(Count(alice, potion) >= savedPotions, "the potion bought before the restart is still in the bag");
+            Assert.True(
+                Count(alice, potion) >= savedPotions,
+                "the potion bought before the restart is still in the bag"
+            );
             if (proxy is not null)
             {
                 proxyDropped += proxy.Dropped;
@@ -1416,17 +1502,22 @@ public sealed partial class OnlineTwoPlayerTests
             {
                 folder.Delete(recursive: true);
             }
-            catch (IOException)
-            {
-            }
+            catch (IOException) { }
         }
     }
 
-    private static async Task ReturnAsync(LiveClientSession client, string account, string character, CancellationToken ct)
+    private static async Task ReturnAsync(
+        LiveClientSession client,
+        string account,
+        string character,
+        CancellationToken ct
+    )
     {
         AssertOk(await client.Accounts.LoginAsync(account, "password-1", ct));
         var characters = (await client.Characters.ListCharactersAsync(ct)).Characters;
-        var chosen = Assert.Single(characters, candidate => string.Equals(candidate.Name, character, StringComparison.OrdinalIgnoreCase));
+        var chosen = Assert.Single(characters, candidate =>
+            string.Equals(candidate.Name, character, StringComparison.OrdinalIgnoreCase)
+        );
         AssertOk(await client.Characters.SelectCharacterAsync(chosen.Id, ct));
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
@@ -1443,29 +1534,34 @@ public sealed partial class OnlineTwoPlayerTests
         MapId fromMap,
         TilePosition door,
         double seconds,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var waited = System.Diagnostics.Stopwatch.StartNew();
-        bool east = door.X > 20;
-        WorldPosition approach = new TilePosition(door.X + (east ? -2 : 2), door.Y).ToWorldCenter();
+        var waited = Stopwatch.StartNew();
+        var east = door.X > 20;
+        var approach = new TilePosition(door.X + (east ? -2 : 2), door.Y).ToWorldCenter();
         while (client.Runtime.Synchronizer.World.CurrentMap == fromMap)
         {
             if (waited.Elapsed.TotalSeconds > seconds)
             {
-                ReplicaEntity? where = client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out ReplicaEntity? found) ? found : null;
+                var where = client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out var found)
+                    ? found
+                    : null;
                 throw new InvalidOperationException(
                     FormattableString.Invariant(
-                        $"Door walk from {fromMap} through {door} timed out. map={client.Runtime.Synchronizer.World.CurrentMap} tile={where?.Position.Tile} world={where?.Position.World} hp={where?.Vitals.Hp}"));
+                        $"Door walk from {fromMap} through {door} timed out. map={client.Runtime.Synchronizer.World.CurrentMap} tile={where?.Position.Tile} world={where?.Position.World} hp={where?.Vitals.Hp}"
+                    )
+                );
             }
 
-            if (!client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out ReplicaEntity? self) || self is null)
+            if (!client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out var self) || self is null)
             {
                 client.Pump();
                 await Task.Delay(25, ct);
                 continue;
             }
 
-            WorldPosition from = self.Position.World;
+            var from = self.Position.World;
             if (from.ToTile().Y == door.Y)
             {
                 await client.Commands.SendMoveAsync(Heading.FromVector(east ? 1 : -1, 0), run: true, ct);
@@ -1485,18 +1581,19 @@ public sealed partial class OnlineTwoPlayerTests
         }
     }
 
-    private static Task StepTowardAsync(
+    private static Task<ClientCommandResult> StepTowardAsync(
         LiveClientSession client,
         ContentSnapshot content,
         WorldPosition target,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        ReplicaEntity self = Self(client);
-        MapId map = client.Runtime.Synchronizer.World.CurrentMap;
-        TilePosition from = self.Position.Tile;
-        TilePosition goal = target.ToTile();
-        TilePosition? next = from == goal ? null : NextTile(content, map, from, goal);
-        WorldPosition aim = next is { } step ? step.ToWorldCenter() : target;
+        var self = Self(client);
+        var map = client.Runtime.Synchronizer.World.CurrentMap;
+        var from = self.Position.Tile;
+        var goal = target.ToTile();
+        var next = from == goal ? null : NextTile(content, map, from, goal);
+        var aim = next is { } step ? step.ToWorldCenter() : target;
         return StepAsync(client, aim, ct);
     }
 
@@ -1514,12 +1611,11 @@ public sealed partial class OnlineTwoPlayerTests
         (int X, int Y)[] steps = [(0, -1), (1, 0), (0, 1), (-1, 0)];
         while (queue.Count > 0 && seen.Count < 20_000)
         {
-            (TilePosition tile, TilePosition? first) = queue.Dequeue();
-            foreach ((int dx, int dy) in steps)
+            (var tile, var first) = queue.Dequeue();
+            foreach ((var dx, var dy) in steps)
             {
                 var next = new TilePosition(tile.X + dx, tile.Y + dy);
-                bool open = next == goal
-                    || (collision.IsInBounds(map, next) && !collision.IsBlocked(map, next));
+                var open = next == goal || (collision.IsInBounds(map, next) && !collision.IsBlocked(map, next));
                 if (!open || !seen.Add(next))
                 {
                     continue;
@@ -1538,10 +1634,14 @@ public sealed partial class OnlineTwoPlayerTests
     }
 
     private static bool Sees(LiveClientSession viewer, LiveClientSession other) =>
-        !other.LocalPlayer.Key.IsEmpty
-        && viewer.Runtime.Synchronizer.World.TryGet(other.LocalPlayer.Key, out _);
+        !other.LocalPlayer.Key.IsEmpty && viewer.Runtime.Synchronizer.World.TryGet(other.LocalPlayer.Key, out _);
 
-    private static async Task JoinAsync(LiveClientSession client, string account, string character, CancellationToken ct)
+    private static async Task JoinAsync(
+        LiveClientSession client,
+        string account,
+        string character,
+        CancellationToken ct
+    )
     {
         AssertOk(await client.Accounts.RegisterAsync(account, "password-1", ct));
         AssertOk(await client.Accounts.LoginAsync(account, "password-1", ct));
@@ -1550,10 +1650,7 @@ public sealed partial class OnlineTwoPlayerTests
         AssertOk(await client.Characters.SelectCharacterAsync(created.Id, ct));
     }
 
-    private static async Task PumpUntilAsync(
-        ScreenList screens,
-        Func<bool> done,
-        CancellationToken ct)
+    private static async Task PumpUntilAsync(ScreenList screens, Func<bool> done, CancellationToken ct)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(20));
@@ -1568,8 +1665,7 @@ public sealed partial class OnlineTwoPlayerTests
         await Task.Delay(16, deadline.Token);
     }
 
-    private static void AssertOk(ClientCommandResult result) =>
-        Assert.True(result.Succeeded, result.Error);
+    private static void AssertOk(ClientCommandResult result) => Assert.True(result.Succeeded, result.Error);
 
     private static async Task WaitUntilAsync(Func<bool> done, Func<int> pump, CancellationToken ct)
     {
@@ -1592,14 +1688,17 @@ public sealed partial class OnlineTwoPlayerTests
         }
 
         Assert.NotNull(root);
-        string source = Path.Combine(root.FullName, "samples", "StarterGame");
-        ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
-            source,
-            Path.Combine(source, "assets"),
-            ContentRevision.New(),
-            ContentSchemaVersion.Current,
-            Strict: true,
-            Path.Combine(output, GameContent.BundleName)));
+        var source = Path.Combine(root.FullName, "samples", "StarterGame");
+        var result = ContentCompiler.Compile(
+            new ContentCompileRequest(
+                source,
+                Path.Combine(source, "assets"),
+                ContentRevision.New(),
+                ContentSchemaVersion.Current,
+                Strict: true,
+                Path.Combine(output, GameContent.BundleName)
+            )
+        );
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
     }
 
@@ -1607,9 +1706,6 @@ public sealed partial class OnlineTwoPlayerTests
     {
         private readonly ServiceProvider _services;
         private readonly DirectoryInfo _folder;
-        private readonly TransportAddress _address;
-        private readonly TransportAddress _loginAddress;
-        private readonly string _loginFingerprint;
         private readonly bool _deleteFolder;
 
         private Server(
@@ -1618,13 +1714,14 @@ public sealed partial class OnlineTwoPlayerTests
             TransportAddress address,
             TransportAddress loginAddress,
             string loginFingerprint,
-            bool deleteFolder)
+            bool deleteFolder
+        )
         {
             _services = services;
             _folder = folder;
-            _address = address;
-            _loginAddress = loginAddress;
-            _loginFingerprint = loginFingerprint;
+            Endpoint = address;
+            LoginAddress = loginAddress;
+            LoginFingerprint = loginFingerprint;
             _deleteFolder = deleteFolder;
         }
 
@@ -1634,11 +1731,9 @@ public sealed partial class OnlineTwoPlayerTests
         /// <summary>The host administrative service of the running server.</summary>
         public IAdminService Admin => _services.GetRequiredService<IAdminService>();
 
-        public static async Task<Server> StartAsync(
-            CancellationToken ct,
-            bool openRegistration = true)
+        public static async Task<Server> StartAsync(CancellationToken ct, bool openRegistration = true)
         {
-            DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-online-");
+            var folder = Directory.CreateTempSubdirectory("crybits-online-");
             return await StartAsync(folder, ct, openRegistration, deleteFolder: true);
         }
 
@@ -1647,11 +1742,13 @@ public sealed partial class OnlineTwoPlayerTests
             DirectoryInfo folder,
             CancellationToken ct,
             bool openRegistration = true,
-            bool deleteFolder = false)
+            bool deleteFolder = false
+        )
         {
             var settings = new Dictionary<string, string?>
             {
-                ["Server:ConnectionString"] = "Data Source=" + Path.Combine(folder.FullName, "server.db") + ";Pooling=False",
+                ["Server:ConnectionString"] =
+                    "Data Source=" + Path.Combine(folder.FullName, "server.db") + ";Pooling=False",
                 ["Server:Game"] = folder.FullName,
                 ["Server:Network:ListenPort"] = "0",
                 ["Server:Network:LoginHost"] = "127.0.0.1",
@@ -1663,9 +1760,7 @@ public sealed partial class OnlineTwoPlayerTests
                 ["Server:OpenRegistration"] = openRegistration.ToString(),
                 ["Server:ZoneWorldSeed"] = "1",
             };
-            var configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(settings)
-                .Build();
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 
             if (!File.Exists(Path.Combine(folder.FullName, GameContent.BundleName)))
             {
@@ -1675,64 +1770,68 @@ public sealed partial class OnlineTwoPlayerTests
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddCryBitsServer(configuration);
-            ServiceProvider provider = services.BuildServiceProvider();
+            var provider = services.BuildServiceProvider();
 
             await PersistenceBootstrapper.CreateIfMissingAsync(
                 provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ServerOptions>>().Value,
-                ct);
+                ct
+            );
             // Every hosted service in registration order, as the host starts them.
-            foreach (IHostedService hosted in provider.GetServices<IHostedService>())
+            foreach (var hosted in provider.GetServices<IHostedService>())
             {
                 await hosted.StartAsync(ct);
             }
 
-            ServerRuntime runtime = provider.GetRequiredService<ServerRuntime>();
+            var runtime = provider.GetRequiredService<ServerRuntime>();
             return new Server(
                 provider,
                 folder,
                 runtime.GameAddress ?? throw new InvalidOperationException("The game listener did not bind."),
                 runtime.LoginAddress ?? throw new InvalidOperationException("The login listener did not bind."),
                 runtime.LoginFingerprint ?? string.Empty,
-                deleteFolder);
+                deleteFolder
+            );
         }
 
         /// <summary>The game folder the server runs.</summary>
         public string Game => _folder.FullName;
 
         /// <summary>Where the server listens, as <c>--server</c> takes it.</summary>
-        public string Address => _address.Host + ":" + _address.Port;
+        public string Address => Endpoint.Host + ":" + Endpoint.Port;
 
         /// <summary>The endpoint the server listens on.</summary>
-        public TransportAddress Endpoint => _address;
+        public TransportAddress Endpoint { get; }
 
         /// <summary>The TLS login endpoint the server listens on.</summary>
-        public TransportAddress LoginAddress => _loginAddress;
+        public TransportAddress LoginAddress { get; }
 
         /// <summary>The generated pinned login certificate fingerprint, or empty.</summary>
-        public string LoginFingerprint => _loginFingerprint;
+        public string LoginFingerprint { get; }
 
         public LiveClientSession Client(string? through = null, string? loginThrough = null)
         {
-            var endpoint = _address;
+            var endpoint = Endpoint;
             if (!string.IsNullOrWhiteSpace(through))
             {
-                int colon = through.LastIndexOf(':');
+                var colon = through.LastIndexOf(':');
                 endpoint = new TransportAddress(
                     through[..colon],
-                    int.Parse(through[(colon + 1)..], System.Globalization.CultureInfo.InvariantCulture));
+                    int.Parse(through[(colon + 1)..], System.Globalization.CultureInfo.InvariantCulture)
+                );
             }
 
-            TransportAddress loginEndpoint = _loginAddress;
+            var loginEndpoint = LoginAddress;
             if (!string.IsNullOrWhiteSpace(loginThrough))
             {
-                int colon = loginThrough.LastIndexOf(':');
+                var colon = loginThrough.LastIndexOf(':');
                 loginEndpoint = new TransportAddress(
                     loginThrough[..colon],
-                    int.Parse(loginThrough[(colon + 1)..], System.Globalization.CultureInfo.InvariantCulture));
+                    int.Parse(loginThrough[(colon + 1)..], System.Globalization.CultureInfo.InvariantCulture)
+                );
             }
 
-            ClientCompositionOptions defaults = HostTestKit.OnlineOptions();
-            ClientCompositionOptions options = defaults with
+            var defaults = HostTestKit.OnlineOptions();
+            var options = defaults with
             {
                 Connection = new ClientConnectionOptions
                 {
@@ -1741,7 +1840,7 @@ public sealed partial class OnlineTwoPlayerTests
                     LoginHost = loginEndpoint.Host,
                     LoginPort = loginEndpoint.Port,
                     TrustMode = LoginTrustMode.Pinned,
-                    Pin = _loginFingerprint,
+                    Pin = LoginFingerprint,
                 },
             };
             var cache = new ContentCache();
@@ -1749,12 +1848,13 @@ public sealed partial class OnlineTwoPlayerTests
                 options,
                 new UdpClientConnectionFactory(options.Connection),
                 new GameLoader(Path.Combine(_folder.FullName, GameContent.BundleName), cache),
-                cache);
+                cache
+            );
         }
 
         public async ValueTask DisposeAsync()
         {
-            foreach (IHostedService hosted in _services.GetServices<IHostedService>().Reverse())
+            foreach (var hosted in _services.GetServices<IHostedService>().Reverse())
             {
                 await hosted.StopAsync(CancellationToken.None);
             }
@@ -1772,13 +1872,14 @@ public sealed partial class OnlineTwoPlayerTests
     {
         public async Task<ContentSnapshotLoadResult> LoadAsync(ContentRevision revision, CancellationToken ct = default)
         {
-            byte[] bundle = await File.ReadAllBytesAsync(bundlePath, ct);
-            ContentHash hash = ContentHash.From(bundle);
+            var bundle = await File.ReadAllBytesAsync(bundlePath, ct);
+            var hash = ContentHash.From(bundle);
             Assert.True(cache.Store(revision, hash, bundle).Success);
             var decoded = ContentBundleSnapshotReader.Read(
                 bundle,
                 ContentSchemaIdentity.Compute(ContentSchemaVersion.Current),
-                revision);
+                revision
+            );
             Assert.True(decoded.Success, decoded.Error?.Message);
             return ContentSnapshotLoadResult.Ok(decoded.Snapshot!, hash);
         }

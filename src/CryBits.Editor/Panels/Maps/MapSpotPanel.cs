@@ -1,10 +1,10 @@
+using System.Collections.Immutable;
+using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editor.ViewModels;
-using System.Collections.Immutable;
-using System.Globalization;
 
 namespace CryBits.Editor.Panels.Maps;
 
@@ -22,22 +22,19 @@ public sealed class MapSpotPanel : ViewModelBase
         _npcs = npcs;
         RemoveSelectedNpcCommand = new RelayCommand(
             () => placements.RemoveNpc(_inspector.SelectedTile),
-            () => HasNpcSelection);
+            () => HasNpcSelection
+        );
         ApplyRespawnCommand = new RelayCommand(ApplyRespawn, () => HasNpcSelection);
         AddSpawnKindCommand = new RelayCommand(AddSpawnKind, () => HasNpcSelection);
         ClearSpawnKindsCommand = new RelayCommand(
             () => Replace(static npc => Copy(npc, npc.RespawnSeconds, others: [])),
-            () => HasNpcSelection);
+            () => HasNpcSelection
+        );
         RemoveSelectedWarpCommand = new RelayCommand(
             () => placements.RemoveWarp(_inspector.SelectedTile),
-            () => HasWarpSelection);
+            () => HasWarpSelection
+        );
     }
-
-    private string _selectedRespawn = string.Empty;
-    private string _selectedRadius = string.Empty;
-    private string _selectedCount = string.Empty;
-    private string _selectedNightCount = string.Empty;
-    private string _selectedNightTile = string.Empty;
 
     /// <summary>Whether the selected tile holds an NPC.</summary>
     public bool HasNpcSelection => _inspector.Selection?.Npc is not null;
@@ -48,45 +45,48 @@ public sealed class MapSpotPanel : ViewModelBase
     /// <summary>The respawn delay of the selected NPC in seconds; empty uses the NPC's own.</summary>
     public string SelectedRespawn
     {
-        get => _selectedRespawn;
-        set => SetProperty(ref _selectedRespawn, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = string.Empty;
 
     /// <summary>How many tiles around the selected one the NPCs appear in; empty is the tile itself.</summary>
     public string SelectedRadius
     {
-        get => _selectedRadius;
-        set => SetProperty(ref _selectedRadius, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = string.Empty;
 
     /// <summary>How many NPCs are kept alive there; empty is one.</summary>
     public string SelectedCount
     {
-        get => _selectedCount;
-        set => SetProperty(ref _selectedCount, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = string.Empty;
 
     /// <summary>How many are kept alive at night; empty is as many as by day.</summary>
     public string SelectedNightCount
     {
-        get => _selectedNightCount;
-        set => SetProperty(ref _selectedNightCount, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = string.Empty;
 
     /// <summary>Where the NPC goes at night, as <c>x,y</c>; empty stays.</summary>
     public string SelectedNightTile
     {
-        get => _selectedNightTile;
-        set => SetProperty(ref _selectedNightTile, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = string.Empty;
 
     /// <summary>The other kinds that also appear at the selected spot, one a line.</summary>
-    public string SelectedOtherKinds => _inspector.Selection?.Npc is { Others.IsDefaultOrEmpty: false } npc
-        ? "Also: " + string.Join(", ", npc.Others.Select(other => NpcName(other.Npc)))
-        : string.Empty;
+    public string SelectedOtherKinds =>
+        _inspector.Selection?.Npc is { Others.IsDefaultOrEmpty: false } npc
+            ? "Also: " + string.Join(", ", npc.Others.Select(other => NpcName(other.Npc)))
+            : string.Empty;
 
     private string NpcName(ContentId<NpcDefinition> id) =>
-        _draft.Definitions is { } definitions && definitions.Npcs.TryGet(id, out var npc) ? _draft.Text(npc.Name) : id.Value.ToString("D");
+        _draft.Definitions is { } definitions && definitions.Npcs.TryGet(id, out var npc)
+            ? _draft.Text(npc.Name)
+            : id.Value.ToString("D");
 
     /// <summary>Makes the NPC picked in the palette appear at the selected spot too.</summary>
     public RelayCommand AddSpawnKindCommand { get; }
@@ -135,13 +135,18 @@ public sealed class MapSpotPanel : ViewModelBase
         var radius = 0;
         var count = 1;
         var night = -1;
-        if ((SelectedRadius.Trim().Length > 0 && !TryWhole(SelectedRadius, NpcPlacement.MaxRadius, out radius))
+        if (
+            (SelectedRadius.Trim().Length > 0 && !TryWhole(SelectedRadius, NpcPlacement.MaxRadius, out radius))
             || (SelectedCount.Trim().Length > 0 && !TryWhole(SelectedCount, NpcPlacement.MaxCount, out count))
             || (SelectedNightCount.Trim().Length > 0 && !TryWhole(SelectedNightCount, NpcPlacement.MaxCount, out night))
-            || Math.Max(count, night) < 1)
+            || Math.Max(count, night) < 1
+        )
         {
-            _draft.Report(FormattableString.Invariant(
-                $"Radius is 0 to {NpcPlacement.MaxRadius}; counts are 0 to {NpcPlacement.MaxCount} with at least one NPC."));
+            _draft.Report(
+                FormattableString.Invariant(
+                    $"Radius is 0 to {NpcPlacement.MaxRadius}; counts are 0 to {NpcPlacement.MaxCount} with at least one NPC."
+                )
+            );
             return;
         }
 
@@ -149,9 +154,11 @@ public sealed class MapSpotPanel : ViewModelBase
         if (SelectedNightTile.Trim() is { Length: > 0 } written)
         {
             var parts = written.Split(',');
-            if (parts.Length != 2
+            if (
+                parts.Length != 2
                 || !TryWhole(parts[0], int.MaxValue, out var x)
-                || !TryWhole(parts[1], int.MaxValue, out var y))
+                || !TryWhole(parts[1], int.MaxValue, out var y)
+            )
             {
                 _draft.Report("The night tile is written as x,y.");
                 return;
@@ -171,9 +178,9 @@ public sealed class MapSpotPanel : ViewModelBase
             return;
         }
 
-        Replace(npc => npc.Includes(kind)
-            ? npc
-            : Copy(npc, npc.RespawnSeconds, others: npc.Others.Add(new SpawnChoice(kind, 1))));
+        Replace(npc =>
+            npc.Includes(kind) ? npc : Copy(npc, npc.RespawnSeconds, others: npc.Others.Add(new SpawnChoice(kind, 1)))
+        );
     }
 
     private void Replace(Func<NpcPlacement, NpcPlacement> change)
@@ -196,7 +203,8 @@ public sealed class MapSpotPanel : ViewModelBase
         int count,
         int? nightCount,
         ImmutableArray<SpawnChoice> others,
-        TilePosition? nightPosition) =>
+        TilePosition? nightPosition
+    ) =>
         new(npc.Npc, npc.Position, respawn, npc.World)
         {
             NightPosition = nightPosition,

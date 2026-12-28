@@ -15,7 +15,8 @@ public sealed class RuleField : ViewModelBase
         string label,
         Func<GameRules, int> read,
         Func<GameRules, int, GameRules> write,
-        Action<RuleField, Func<GameRules, int, GameRules>, int> apply)
+        Action<RuleField, Func<GameRules, int, GameRules>, int> apply
+    )
     {
         Group = group;
         Label = label;

@@ -15,15 +15,17 @@ public sealed class DefinitionListCellEditFactory : AbstractCellEditFactory
     /// <inheritdoc />
     public override Control? HandleNewProperty(PropertyCellContext context)
     {
-        if (context.Property is not IImmutablePropertyDescriptor descriptor
+        if (
+            context.Property is not IImmutablePropertyDescriptor descriptor
             || descriptor.Field.ListColumns is not { } columns
-            || context.Property.PropertyType != typeof(PropertyGridListValue))
+            || context.Property.PropertyType != typeof(PropertyGridListValue)
+        )
         {
             return null;
         }
 
-        var current = context.Property.GetValue(context.Target) as PropertyGridListValue
-            ?? new PropertyGridListValue([]);
+        var current =
+            context.Property.GetValue(context.Target) as PropertyGridListValue ?? new PropertyGridListValue([]);
         var control = new DefinitionListControl(descriptor.Field.DisplayName, columns, current);
         control.ValueCommitted += (_, value) =>
         {
@@ -42,9 +44,11 @@ public sealed class DefinitionListCellEditFactory : AbstractCellEditFactory
     /// <inheritdoc />
     public override bool HandlePropertyChanged(PropertyCellContext context)
     {
-        if (context.Property is not IImmutablePropertyDescriptor descriptor
+        if (
+            context.Property is not IImmutablePropertyDescriptor descriptor
             || descriptor.Field.ListColumns is null
-            || context.Property.PropertyType != typeof(PropertyGridListValue))
+            || context.Property.PropertyType != typeof(PropertyGridListValue)
+        )
         {
             return false;
         }

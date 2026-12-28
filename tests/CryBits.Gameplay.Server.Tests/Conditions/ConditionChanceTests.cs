@@ -3,7 +3,6 @@ using CryBits.Core.Determinism;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Tests.Systems.Inventory;
-using Xunit;
 
 namespace CryBits.Gameplay.Server.Tests.Conditions;
 
@@ -16,12 +15,19 @@ public sealed class ConditionChanceTests
         var zone = InventoryTestKit.NewZone(InventoryTestKit.NewContent());
         var player = zone.AddPlayer(1, new TilePosition(1, 1));
         System.Collections.Immutable.ImmutableArray<Condition> conditions =
-            [new ChanceCondition(50), new NoneCondition([new ChanceCondition(50)])];
+        [
+            new ChanceCondition(50),
+            new NoneCondition([new ChanceCondition(50)]),
+        ];
         var passed = 0;
         for (ulong seed = 0; seed < 200; seed++)
         {
             var context = new ConditionContext(
-                zone.World, zone.Content, player, random: DeterministicRandom.Create(seed));
+                zone.World,
+                zone.Content,
+                player,
+                random: DeterministicRandom.Create(seed)
+            );
             passed += ConditionEvaluator.EvaluateAll(in context, conditions).Passed ? 1 : 0;
         }
 

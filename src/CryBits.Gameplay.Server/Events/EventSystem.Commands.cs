@@ -1,12 +1,12 @@
-using CryBits.Core.Collections;
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Chat;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Server.Chat;
 using System.Globalization;
 using CryBits.Content.Definitions;
-using CryBits.Gameplay.Shared.Events;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Collections;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Events;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Events;
@@ -14,7 +14,6 @@ namespace CryBits.Gameplay.Server.Events;
 // The commands a maker adds to the chat.
 public sealed partial class EventSystem
 {
-
     // Whether the running command has done something its player could see, which keeps its cooldown.
     private const string Shown = "rpg.cmd.shown";
 
@@ -23,8 +22,10 @@ public sealed partial class EventSystem
 
     private void Typed(in SystemContext context, in PlayerCommand<SendChat> command, EntityKey key)
     {
-        if (!ChatSystem.TrySanitize(FixedString256.From(command.Command.Message), out var line)
-            || !SlashLine.TryRead(line.ToString() ?? string.Empty, out var name, out var rest))
+        if (
+            !ChatSystem.TrySanitize(FixedString256.From(command.Command.Message), out var line)
+            || !SlashLine.TryRead(line.ToString() ?? string.Empty, out var name, out var rest)
+        )
         {
             return;
         }
@@ -32,7 +33,7 @@ public sealed partial class EventSystem
         var actor = command.Actor;
         if (name == SlashLine.Help)
         {
-            ListCommands(context, actor, key);
+            ListCommands(context, actor);
             return;
         }
 
@@ -102,7 +103,7 @@ public sealed partial class EventSystem
     }
 
     // Tells the player's program which commands would do something for them now, one cue for each.
-    private void ListCommands(in SystemContext context, EntityHandle actor, EntityKey key)
+    private void ListCommands(in SystemContext context, EntityHandle actor)
     {
         var listed = new SortedDictionary<string, (ContentId<EventDefinition> Event, int Page)>(StringComparer.Ordinal);
         var decided = new HashSet<string>(StringComparer.Ordinal);
@@ -142,16 +143,17 @@ public sealed partial class EventSystem
         }
     }
 
-    private static bool AsksWhatWasTyped(Condition condition) => condition switch
-    {
-        VariableCondition variable => variable.Key.StartsWith("arg.", StringComparison.Ordinal)
-            || variable.OtherKey?.StartsWith("arg.", StringComparison.Ordinal) == true,
-        FormulaCondition formula => formula.Expression.Contains("arg.", StringComparison.Ordinal),
-        AllCondition all => all.Conditions.Any(AsksWhatWasTyped),
-        AnyCondition any => any.Conditions.Any(AsksWhatWasTyped),
-        NoneCondition none => none.Conditions.Any(AsksWhatWasTyped),
-        _ => false,
-    };
+    private static bool AsksWhatWasTyped(Condition condition) =>
+        condition switch
+        {
+            VariableCondition variable => variable.Key.StartsWith("arg.", StringComparison.Ordinal)
+                || variable.OtherKey?.StartsWith("arg.", StringComparison.Ordinal) == true,
+            FormulaCondition formula => formula.Expression.Contains("arg.", StringComparison.Ordinal),
+            AllCondition all => all.Conditions.Any(AsksWhatWasTyped),
+            AnyCondition any => any.Conditions.Any(AsksWhatWasTyped),
+            NoneCondition none => none.Conditions.Any(AsksWhatWasTyped),
+            _ => false,
+        };
 
     // Waiting and branching show nothing; an effect that was applied is known from the run itself.
     private void Remember(EntityKey key, EventCommand command)
@@ -179,7 +181,9 @@ public sealed partial class EventSystem
         for (var index = 0; index < words.Length; index++)
         {
             var variable = "arg." + page.Values[index];
-            if (long.TryParse(words[index], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number))
+            if (
+                long.TryParse(words[index], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number)
+            )
             {
                 _variables.SetNumber(VariableScope.Character, key.Value, variable, number);
             }

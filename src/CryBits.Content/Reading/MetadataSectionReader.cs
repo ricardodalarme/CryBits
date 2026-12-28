@@ -28,7 +28,8 @@ internal static class MetadataSectionReader
         {
             throw new SectionDecodeException(
                 FormattableString.Invariant($"The bundle schema version {schemaVersion} is not positive."),
-                reader.Offset);
+                reader.Offset
+            );
         }
 
         var formatVersion = reader.ReadUInt16();
@@ -36,8 +37,10 @@ internal static class MetadataSectionReader
         {
             throw new SectionDecodeException(
                 FormattableString.Invariant(
-                    $"The bundle records format version {formatVersion}; this reader accepts {ContentBundleFormat.CurrentVersion}."),
-                reader.Offset);
+                    $"The bundle records format version {formatVersion}; this reader accepts {ContentBundleFormat.CurrentVersion}."
+                ),
+                reader.Offset
+            );
         }
 
         _ = reader.ReadUInt16();
@@ -64,7 +67,8 @@ internal static class MetadataSectionReader
             ReadCount(ref reader, "locale"),
             ReadCount(ref reader, "ui document"),
             ReadCount(ref reader, "error"),
-            ReadCount(ref reader, "warning"));
+            ReadCount(ref reader, "warning")
+        );
 
         reader.EnsureEnd();
         return metadata;
@@ -77,7 +81,8 @@ internal static class MetadataSectionReader
         {
             throw new SectionDecodeException(
                 FormattableString.Invariant($"The bundle records {value} {name} entries, above the supported range."),
-                reader.Offset);
+                reader.Offset
+            );
         }
 
         return (int)value;

@@ -1,22 +1,20 @@
-using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
-using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Tests.Systems.Ai;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Social;
 using CryBits.Gameplay.Shared.Spells;
-using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Chat;
 
@@ -25,22 +23,38 @@ public sealed class SocialTests
 {
     private static readonly ContentId<EmoteDefinition> Wave = new(new Guid("e0000000-0000-4000-8000-000000000001"));
     private static readonly ContentId<EmoteDefinition> Secret = new(new Guid("e0000000-0000-4000-8000-000000000002"));
-    private static readonly ContentId<VisualEffectDefinition> Balloon = new(new Guid("e0000000-0000-4000-8000-0000000000e1"));
+    private static readonly ContentId<VisualEffectDefinition> Balloon = new(
+        new Guid("e0000000-0000-4000-8000-0000000000e1")
+    );
     private static readonly ContentId<ItemDefinition> Sword = new(new Guid("e0000000-0000-4000-8000-0000000000f1"));
 
-    private static ChatZone NewZone() => new(
-        null,
-        null,
-        emotes: true,
-        AiTestKit.NewContent().Definitions.With(new DefinitionCatalog<EmoteDefinition>(
-        [
-            new EmoteDefinition { Id = Wave, Name = new("wave"), Command = "wave", Visual = Balloon },
-            new EmoteDefinition
-            {
-                Id = Secret, Name = new("secret"), Command = "secret", Visual = Balloon,
-                Conditions = [new LevelCondition(10)],
-            },
-        ])));
+    private static ChatZone NewZone() =>
+        new(
+            null,
+            null,
+            emotes: true,
+            AiTestKit
+                .NewContent()
+                .Definitions.With(
+                    new DefinitionCatalog<EmoteDefinition>([
+                        new EmoteDefinition
+                        {
+                            Id = Wave,
+                            Name = new("wave"),
+                            Command = "wave",
+                            Visual = Balloon,
+                        },
+                        new EmoteDefinition
+                        {
+                            Id = Secret,
+                            Name = new("secret"),
+                            Command = "secret",
+                            Visual = Balloon,
+                            Conditions = [new LevelCondition(10)],
+                        },
+                    ])
+                )
+        );
 
     private static EntityHandle Player(ChatZone zone, int key, string name)
     {
@@ -116,7 +130,9 @@ public sealed class SocialTests
         Assert.Equal((alice, "Bruna", 4, true), (seen.Viewer, seen.Name.ToString(), seen.Level, seen.ShowsEquipment));
         Assert.Equal(Sword, seen.Items[(int)EquipmentSlot.Weapon]);
 
-        zone.Boundary.Commands.Add(new PlayerCommand<SetProfile>(bruna, 2, new SetProfile("  I  like fires ", true, true)));
+        zone.Boundary.Commands.Add(
+            new PlayerCommand<SetProfile>(bruna, 2, new SetProfile("  I  like fires ", true, true))
+        );
         zone.Run(101);
         zone.Boundary.Commands.Add(new PlayerCommand<InspectPlayer>(alice, 3, new InspectPlayer(bruna)));
         zone.Run(102);
@@ -136,8 +152,13 @@ public sealed class SocialTests
         var zone = NewZone();
         var player = Player(zone, 1, "Alice");
 
-        zone.Boundary.Commands.Add(new PlayerCommand<SetProfile>(
-            player, 1, new SetProfile(new string('a', ProfileCard.MaxAbout + 1), false, false)));
+        zone.Boundary.Commands.Add(
+            new PlayerCommand<SetProfile>(
+                player,
+                1,
+                new SetProfile(new string('a', ProfileCard.MaxAbout + 1), false, false)
+            )
+        );
         zone.Run(100);
 
         Assert.Equal(CommandRejectionReason.InvalidMessage, Refused(zone));
@@ -151,11 +172,15 @@ public sealed class SocialTests
         var zone = NewZone();
         var player = Player(zone, 1, "Alice");
 
-        zone.Boundary.Commands.Add(new PlayerCommand<SetProfile>(player, 1, new SetProfile(new string('\u706B', 110), false, false)));
+        zone.Boundary.Commands.Add(
+            new PlayerCommand<SetProfile>(player, 1, new SetProfile(new string('\u706B', 110), false, false))
+        );
         zone.Run(100);
         Assert.Equal(CommandRejectionReason.InvalidMessage, Refused(zone));
 
-        zone.Boundary.Commands.Add(new PlayerCommand<SetProfile>(player, 2, new SetProfile("fi\u202Ere\u200Bs", false, false)));
+        zone.Boundary.Commands.Add(
+            new PlayerCommand<SetProfile>(player, 2, new SetProfile("fi\u202Ere\u200Bs", false, false))
+        );
         zone.Run(101);
         Assert.Equal("fires", zone.World.Read<ProfileCard>(player).About.ToString());
     }
@@ -169,7 +194,12 @@ public sealed class SocialTests
 
         using (var watch = zone.World.Write<CutsceneWatch>(player))
         {
-            watch.Value = new CutsceneWatch(new(new Guid("e0000000-0000-4000-8000-0000000000c1")), default, default, default);
+            watch.Value = new CutsceneWatch(
+                new(new Guid("e0000000-0000-4000-8000-0000000000c1")),
+                default,
+                default,
+                default
+            );
         }
 
         Use(zone, player, Wave);

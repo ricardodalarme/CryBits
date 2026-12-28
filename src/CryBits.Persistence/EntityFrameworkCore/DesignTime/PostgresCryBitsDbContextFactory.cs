@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
 namespace CryBits.Persistence.EntityFrameworkCore.DesignTime;
@@ -18,9 +17,8 @@ public sealed class PostgresCryBitsDbContextFactory : IDesignTimeDbContextFactor
     /// <inheritdoc />
     public PostgresCryBitsDbContext CreateDbContext(string[] args)
     {
-        var connectionString = Environment.GetEnvironmentVariable("CRYBITS_POSTGRES_DESIGN") ??
-            DesignTimeConnectionString;
-        return new PostgresCryBitsDbContext(
-            PostgresCryBitsDbContext.BuildOptions(connectionString));
+        var connectionString = Environment.GetEnvironmentVariable("CRYBITS_POSTGRES_DESIGN")
+            ?? DesignTimeConnectionString;
+        return new PostgresCryBitsDbContext(PostgresCryBitsDbContext.BuildOptions(connectionString));
     }
 }

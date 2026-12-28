@@ -27,7 +27,8 @@ public readonly record struct ClockRules
         int startHour = 8,
         int dawnHour = 6,
         int duskHour = 19,
-        int nightDarkness = 75)
+        int nightDarkness = 75
+    )
     {
         DayMinutes = dayMinutes;
         StartHour = startHour;
@@ -39,12 +40,14 @@ public readonly record struct ClockRules
     /// <summary>Whether the values are in range. The default, with no clock, is.</summary>
     public bool IsValid =>
         this == default
-        || (DayMinutes is >= 0 and <= MaxDayMinutes
+        || (
+            DayMinutes is >= 0 and <= MaxDayMinutes
             && StartHour is >= 0 and <= 23
             && DawnHour is >= 0 and <= 23
             && DuskHour is >= 0 and <= 23
             && NightDarkness is >= 0 and <= 100
-            && DawnHour < DuskHour);
+            && DawnHour < DuskHour
+        );
 
     public int DayMinutes { get; init; }
 

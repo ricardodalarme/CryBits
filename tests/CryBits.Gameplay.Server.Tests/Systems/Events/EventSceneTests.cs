@@ -1,32 +1,31 @@
-using System.Text.Json;
-using CryBits.Simulation.Modules;
-using CryBits.Content.Serialization;
-using CryBits.Gameplay.Server.Conditions;
-using CryBits.Gameplay.Shared.Registration;
-using Mining.Server;
-using Mining.Shared;
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Effects;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Server.Events;
 using System.Collections.Immutable;
+using System.Text.Json;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Gameplay.Shared.Events;
+using CryBits.Content.Serialization;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Events;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Tests.Systems.Dialogues;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Effects;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Simulation.Modules;
+using CryBits.Simulation.Scheduling;
+using Mining.Server;
+using Mining.Shared;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Events;
 
@@ -80,7 +79,7 @@ public sealed class EventSceneTests
         Assert.Equal(from.X + (3 * WorldUnits.PerTile), game.Position(player).X);
         Assert.Equal(from.Y, game.Position(player).Y);
         Assert.False(game.Prompt(player).IsOpen);
-        Assert.False(game.World.World.Read<CryBits.Contracts.Movement.MovementState>(player).Moving);
+        Assert.False(game.World.World.Read<MovementState>(player).Moving);
     }
 
     [Fact]
@@ -90,7 +89,8 @@ public sealed class EventSceneTests
             holds: true,
             new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 2),
             new FaceCommand(DialogueQuestTestKit.Plain, Direction.None),
-            new SayCommand(new("event.hello")));
+            new SayCommand(new("event.hello"))
+        );
         var player = game.Join(1);
         var npc = game.World.AddNpc(50, new TilePosition(6, 2), DialogueQuestTestKit.Plain);
         var from = game.Position(npc);
@@ -111,7 +111,9 @@ public sealed class EventSceneTests
         game.Run(30);
         Assert.Equal(from.Y + (2 * WorldUnits.PerTile), game.Position(npc).Y);
 
-        game.World.AddCommand(new PlayerCommand<AnswerEvent>(player, 1, new AnswerEvent(game.Prompt(player).Step, AnswerEvent.Continue)));
+        game.World.AddCommand(
+            new PlayerCommand<AnswerEvent>(player, 1, new AnswerEvent(game.Prompt(player).Step, AnswerEvent.Continue))
+        );
         game.Run(90);
 
         Assert.False(game.Prompt(player).IsOpen);
@@ -121,7 +123,11 @@ public sealed class EventSceneTests
     [Fact]
     public void A_player_who_leaves_in_the_middle_of_a_scene_lets_the_npc_go()
     {
-        var game = new Game(holds: true, new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 2), new SayCommand(new("event.hello")));
+        var game = new Game(
+            holds: true,
+            new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 2),
+            new SayCommand(new("event.hello"))
+        );
         var player = game.Join(1);
         var npc = game.World.AddNpc(50, new TilePosition(6, 2), DialogueQuestTestKit.Plain);
         var home = game.Position(npc);
@@ -146,7 +152,8 @@ public sealed class EventSceneTests
             holds: true,
             new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 6),
             new SayCommand(new("event.hello")),
-            new WalkCommand(DialogueQuestTestKit.Plain, Direction.Up, 6));
+            new WalkCommand(DialogueQuestTestKit.Plain, Direction.Up, 6)
+        );
         var first = game.Join(1);
         var second = game.Join(2);
         var npc = game.World.AddNpc(50, new TilePosition(6, 1), DialogueQuestTestKit.Plain);
@@ -178,7 +185,11 @@ public sealed class EventSceneTests
     [Fact]
     public void A_scene_that_waited_too_long_goes_on_without_moving_the_npc()
     {
-        var game = new Game(holds: true, new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 2), new SayCommand(new("event.hello")));
+        var game = new Game(
+            holds: true,
+            new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 2),
+            new SayCommand(new("event.hello"))
+        );
         var first = game.Join(1);
         var second = game.Join(2);
         var npc = game.World.AddNpc(50, new TilePosition(6, 2), DialogueQuestTestKit.Plain);
@@ -197,7 +208,10 @@ public sealed class EventSceneTests
     public void An_npc_walks_back_around_the_corner_it_came()
     {
         var game = new Game(
-            holds: true, new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 2), new WalkCommand(DialogueQuestTestKit.Plain, Direction.Right, 2));
+            holds: true,
+            new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 2),
+            new WalkCommand(DialogueQuestTestKit.Plain, Direction.Right, 2)
+        );
         var player = game.Join(1);
         var npc = game.World.AddNpc(50, new TilePosition(5, 2), DialogueQuestTestKit.Plain);
         var home = game.Position(npc);
@@ -227,7 +241,11 @@ public sealed class EventSceneTests
     [InlineData(2)]
     public void An_npc_a_scene_walked_back_itself_stays_home_afterwards(int rounds)
     {
-        EventCommand[] there = [new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 3), new SayCommand(new("event.hello"))];
+        EventCommand[] there =
+        [
+            new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 3),
+            new SayCommand(new("event.hello")),
+        ];
         EventCommand[] back = [new WalkCommand(DialogueQuestTestKit.Plain, Direction.Up, 3)];
         var game = new Game(holds: true, [.. Enumerable.Repeat(there.Concat(back), rounds).SelectMany(static x => x)]);
         var player = game.Join(1);
@@ -256,7 +274,11 @@ public sealed class EventSceneTests
     [Fact]
     public void A_long_wait_that_does_not_repeat_is_left_to_finish()
     {
-        var game = new Game(holds: true, new WaitCommand(EventSystem.MaxHeldTicks + 300), new SayCommand(new("event.hello")));
+        var game = new Game(
+            holds: true,
+            new WaitCommand(EventSystem.MaxHeldTicks + 300),
+            new SayCommand(new("event.hello"))
+        );
         var player = game.Join(1);
 
         game.Use(player);
@@ -274,7 +296,8 @@ public sealed class EventSceneTests
             holds: false,
             new VisualCommand(sparkle, AtEvent: true, default),
             new VisualCommand(sparkle, AtEvent: false, DialogueQuestTestKit.Plain),
-            new MusicCommand(default));
+            new MusicCommand(default)
+        );
         var player = game.Join(1);
         var npc = game.World.AddNpc(50, new TilePosition(6, 2), DialogueQuestTestKit.Plain);
 
@@ -294,7 +317,8 @@ public sealed class EventSceneTests
             holds: false,
             new SpawnNpcCommand(DialogueQuestTestKit.Plain, 2),
             new SayCommand(new("event.hello")),
-            new RemoveNpcCommand(DialogueQuestTestKit.Plain));
+            new RemoveNpcCommand(DialogueQuestTestKit.Plain)
+        );
         var player = game.Join(1);
         var placed = game.World.AddNpc(50, new TilePosition(9, 9), DialogueQuestTestKit.Plain);
 
@@ -346,10 +370,13 @@ public sealed class EventSceneTests
         Assert.True(NpcSight.Apart(game.World.World, player, npc));
         Assert.True(NpcSight.Apart(game.World.World, npc, player));
         Assert.False(NpcSight.Apart(game.World.World, other, npc));
-        Assert.True(game.World.Variables.GetSwitch(
-            VariableScope.Character,
-            game.World.World.Entities.Key(player).Value,
-            $"npc_hidden.{DialogueQuestTestKit.Plain.Value:N}"));
+        Assert.True(
+            game.World.Variables.GetSwitch(
+                VariableScope.Character,
+                game.World.World.Entities.Key(player).Value,
+                $"npc_hidden.{DialogueQuestTestKit.Plain.Value:N}"
+            )
+        );
     }
 
     [Fact]
@@ -359,7 +386,11 @@ public sealed class EventSceneTests
         var again = new Game(holds: false, new HideNpcCommand(DialogueQuestTestKit.Plain, false));
         var back = again.World.AddPlayer(1, Start);
         again.World.Variables.SetSwitch(
-            VariableScope.Character, again.World.World.Entities.Key(back).Value, $"npc_hidden.{DialogueQuestTestKit.Plain.Value:N}", true);
+            VariableScope.Character,
+            again.World.World.Entities.Key(back).Value,
+            $"npc_hidden.{DialogueQuestTestKit.Plain.Value:N}",
+            true
+        );
         again.RunWhole(2);
         var there = again.World.AddNpc(50, new TilePosition(6, 2), DialogueQuestTestKit.Plain);
         Assert.True(NpcSight.Apart(again.World.World, back, there));
@@ -378,7 +409,9 @@ public sealed class EventSceneTests
 
         game.Use(player);
         game.Run(1);
-        game.World.AddCommand(new MoveCommand(player, 1, CryBits.Contracts.Movement.Free.Heading.Right.Value, MovementMode.Walk));
+        game.World.AddCommand(
+            new MoveCommand(player, 1, Contracts.Movement.Free.Heading.Right.Value, MovementMode.Walk)
+        );
         game.Run(5);
         Assert.Equal(from, game.Position(player));
 
@@ -390,7 +423,10 @@ public sealed class EventSceneTests
     public void An_event_changes_the_look_of_a_character_only_to_one_their_class_offers()
     {
         var game = new Game(
-            holds: false, new LookCommand(DialogueQuestTestKit.HeroLook), new LookCommand(new(Guid.Parse("10000000-0000-4000-8000-0000000000ff"))));
+            holds: false,
+            new LookCommand(DialogueQuestTestKit.HeroLook),
+            new LookCommand(new(Guid.Parse("10000000-0000-4000-8000-0000000000ff")))
+        );
         var player = game.Join(1);
 
         game.Use(player);
@@ -404,7 +440,8 @@ public sealed class EventSceneTests
         var game = new Game(
             holds: false,
             new TitleCommand(new("event.title")),
-            new NameColorCommand(new LookTint(255, 215, 0)));
+            new NameColorCommand(new LookTint(255, 215, 0))
+        );
         var player = game.Join(1);
 
         game.Use(player);
@@ -414,7 +451,8 @@ public sealed class EventSceneTests
         var character = game.World.World.Entities.Key(player);
         Assert.Equal(
             "event.title",
-            game.World.Variables.GetText(VariableScope.Character, character.Value, NameStyle.TitleVariable));
+            game.World.Variables.GetText(VariableScope.Character, character.Value, NameStyle.TitleVariable)
+        );
         Assert.Equal(0xFFFFD700L, game.World.Variables.GetCharacterNumber(character, NameStyle.ColorVariable));
     }
 
@@ -454,7 +492,8 @@ public sealed class EventSceneTests
             new NoticeCommand(new("event.gold")),
             new NoticeCommand(new("event.logs")),
             new NoticeCommand(new("event.gold")),
-            new SayCommand(new("event.logs")));
+            new SayCommand(new("event.logs"))
+        );
         var player = game.Join(1);
         var character = game.World.World.Entities.Key(player).Value;
         game.World.Variables.SetNumber(VariableScope.Character, character, "gold", 7);
@@ -464,7 +503,8 @@ public sealed class EventSceneTests
 
         Assert.Equal(
             ["7", "3", "7"],
-            game.World.Events<EventCueEvent>().ToArray().Select(static cue => cue.Values[0].ToString()));
+            game.World.Events<EventCueEvent>().ToArray().Select(static cue => cue.Values[0].ToString())
+        );
         Assert.Equal("3", game.World.World.Read<TextValues>(player)[0].ToString());
     }
 
@@ -473,10 +513,13 @@ public sealed class EventSceneTests
             "en",
             new LocalizationCatalog(
                 "en",
-                ImmutableDictionary<LocalizationKey, string>.Empty.Add(
-                    new("event.gold"), "{var.gold} gold, {name}.")
-                    .Add(new("event.logs"), "{var.logs} logs."))),
-        "en");
+                ImmutableDictionary<LocalizationKey, string>
+                    .Empty.Add(new("event.gold"), "{var.gold} gold, {name}.")
+                    .Add(new("event.logs"), "{var.logs} logs.")
+            )
+        ),
+        "en"
+    );
 
     [Fact]
     public void A_game_adds_its_own_condition_and_event_command()
@@ -513,16 +556,13 @@ public sealed class EventSceneTests
         private long _tick;
 
         public Game(bool holds, params EventCommand[] commands)
-            : this(holds, null, commands)
-        {
-        }
+            : this(holds, null, commands) { }
 
         public Game(bool holds, EventCommandHandlers? handlers, params EventCommand[] commands)
         {
             var content = DialogueQuestTestKit.NewContent();
             var map = content.Maps.Items.Single(one => one.Definition.Id == CoreSystemTestKit.Map);
-            var events = new DefinitionCatalog<EventDefinition>(
-            [
+            var events = new DefinitionCatalog<EventDefinition>([
                 new EventDefinition
                 {
                     Id = Scene,
@@ -530,37 +570,43 @@ public sealed class EventSceneTests
                     Pages = [new EventPage { HoldsPlayer = holds, Commands = [.. commands] }],
                 },
             ]);
-            World = new DialogueQuestZone(new ContentSnapshot(
-                content.Revision,
-                content.SchemaVersion,
-                content.Definitions with
-                {
-                    Events = events,
-                    VisualEffects = new DefinitionCatalog<VisualEffectDefinition>(
-                    [
-                        new VisualEffectDefinition
-                        {
-                            Id = new(Guid.Parse("e27f0000-0000-4000-8000-0000000000a1")),
-                            Name = new("effect.name"),
-                        },
+            World = new DialogueQuestZone(
+                new ContentSnapshot(
+                    content.Revision,
+                    content.SchemaVersion,
+                    content.Definitions with
+                    {
+                        Events = events,
+                        VisualEffects = new DefinitionCatalog<VisualEffectDefinition>([
+                            new VisualEffectDefinition
+                            {
+                                Id = new(Guid.Parse("e27f0000-0000-4000-8000-0000000000a1")),
+                                Name = new("effect.name"),
+                            },
+                        ]),
+                    },
+                    new MapCatalog([
+                        new MapContent(
+                            map.Definition with
+                            {
+                                Events =
+                                [
+                                    new EventPlacement(
+                                        Guid.Parse("e1000000-0000-4000-8000-0000000000a1"),
+                                        Scene,
+                                        new TilePosition(3, 3)
+                                    ),
+                                ],
+                            },
+                            map.Chunks
+                        ),
                     ]),
-                },
-                new MapCatalog(
-                [
-                    new MapContent(
-                        map.Definition with
-                        {
-                            Events =
-                            [
-                                new EventPlacement(
-                                    Guid.Parse("e1000000-0000-4000-8000-0000000000a1"), Scene, new TilePosition(3, 3)),
-                            ],
-                        },
-                        map.Chunks),
-                ]),
-                content.Assets,
-                content.Rules,
-                Words), commands: handlers);
+                    content.Assets,
+                    content.Rules,
+                    Words
+                ),
+                commands: handlers
+            );
         }
 
         public DialogueQuestZone World { get; }
@@ -592,7 +638,9 @@ public sealed class EventSceneTests
 
         public void Use(EntityHandle player)
         {
-            var map = World.Content.Maps.Items.Single(one => one.Definition.Id == World.World.Read<Position>(player).Map);
+            var map = World.Content.Maps.Items.Single(one =>
+                one.Definition.Id == World.World.Read<Position>(player).Map
+            );
             World.Face(player, map.Definition.Events[0].Position);
             World.AddCommand(new PlayerCommand<UseEvent>(player, 1, new UseEvent(0)));
             Run(1);
@@ -600,7 +648,9 @@ public sealed class EventSceneTests
 
         public void Continue(EntityHandle player)
         {
-            World.AddCommand(new PlayerCommand<AnswerEvent>(player, 2, new AnswerEvent(Prompt(player).Step, AnswerEvent.Continue)));
+            World.AddCommand(
+                new PlayerCommand<AnswerEvent>(player, 2, new AnswerEvent(Prompt(player).Step, AnswerEvent.Continue))
+            );
             Run(1);
         }
 

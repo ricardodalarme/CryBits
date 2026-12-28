@@ -8,7 +8,11 @@ namespace CryBits.Client.Inventory;
 public sealed class ProfessionClient : IClientModule
 {
     /// <inheritdoc />
-    public void Configure(ClientBuilder client) => client
-        .HandleEvent<ProfessionLevelEvent>(static (up, events) => events.Publish(
-            ClientEvent.ProfessionLevel((ulong)up.Tick.Value, events.KeyOf(up.Entity), up.Profession, up.Level)));
+    public void Configure(ClientBuilder client) =>
+        client.HandleEvent<ProfessionLevelEvent>(
+            static (up, events) =>
+                events.Publish(
+                    ClientEvent.ProfessionLevel((ulong)up.Tick.Value, events.KeyOf(up.Entity), up.Profession, up.Level)
+                )
+        );
 }

@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Definitions;
 
@@ -29,15 +29,12 @@ public sealed record StatDefinition : Definition<StatDefinition>
     /// <summary>The highest number of content-defined stats one game can hold.</summary>
     public const int MaxCount = 27;
 
-    private readonly string _key = string.Empty;
-    private readonly string? _formula;
-
     /// <summary>The stable lowercase key used in saves and formulas, such as <c>luck</c>.</summary>
     public required string Key
     {
-        get => _key;
-        init => _key = ValidateKey(value);
-    }
+        get;
+        init => field = ValidateKey(value);
+    } = string.Empty;
 
     /// <summary>The short label shown beside the number, or <see langword="null"/> for the full name.</summary>
     public LocalizationKey? ShortName { get; init; }
@@ -62,8 +59,8 @@ public sealed record StatDefinition : Definition<StatDefinition>
     /// </summary>
     public string? Formula
     {
-        get => _formula;
-        init => _formula = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        get;
+        init => field = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
     /// <summary>The order the stat appears in lists and the character window.</summary>
@@ -75,7 +72,7 @@ public sealed record StatDefinition : Definition<StatDefinition>
     private static string ValidateKey(string value)
     {
         var key = value?.Trim() ?? string.Empty;
-        if (key.Length == 0 || key.Length > 32)
+        if (key.Length is 0 or > 32)
         {
             throw new ArgumentException("A stat key must be 1 to 32 characters long.", nameof(Key));
         }
@@ -86,7 +83,8 @@ public sealed record StatDefinition : Definition<StatDefinition>
             {
                 throw new ArgumentException(
                     "A stat key may contain only lowercase ASCII letters, digits and '_'.",
-                    nameof(Key));
+                    nameof(Key)
+                );
             }
         }
 
@@ -99,11 +97,7 @@ public sealed record StatDefinition : Definition<StatDefinition>
 /// <param name="Amount">The signed change; a percent change is in parts per thousand of the flat value.</param>
 /// <param name="Percent">Whether <paramref name="Amount"/> is a percent change in per mille rather than a flat amount.</param>
 /// <param name="PerLevel">Whether the change applies once per level above 1.</param>
-public readonly record struct StatModifier(
-    string StatKey,
-    int Amount,
-    bool Percent = false,
-    bool PerLevel = false);
+public readonly record struct StatModifier(string StatKey, int Amount, bool Percent = false, bool PerLevel = false);
 
 /// <summary>
 /// The keys and display names of the engine's own five primary attributes.
@@ -115,14 +109,7 @@ public readonly record struct StatModifier(
 public static class BuiltInStats
 {
     /// <summary>The keys of the five built-in attributes, in display order.</summary>
-    public static readonly ImmutableArray<string> Keys =
-    [
-        "strength",
-        "endurance",
-        "intelligence",
-        "agility",
-        "will",
-    ];
+    public static readonly ImmutableArray<string> Keys = ["strength", "endurance", "intelligence", "agility", "will"];
 
     /// <summary>The localization key of the display name of one built-in attribute.</summary>
     /// <param name="key">A built-in stat key.</param>

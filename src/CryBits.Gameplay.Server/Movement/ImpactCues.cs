@@ -26,7 +26,8 @@ internal static class ImpactCues
         EntityHandle on,
         EntityHandle source,
         bool onBlow = false,
-        bool swing = false)
+        bool swing = false
+    )
     {
         if (visual is not { } shown || context.Events is null || !world.Has<Position>(on))
         {
@@ -35,7 +36,8 @@ internal static class ImpactCues
 
         var position = world.Read<Position>(on);
         context.Events.Emit(
-            new VisualCueEvent(on, shown, position.Map, position.World, context.Tick.Tick, source, onBlow, swing));
+            new VisualCueEvent(on, shown, position.Map, position.World, context.Tick.Tick, source, onBlow, swing)
+        );
     }
 
     /// <summary>Shows on a character the effects the game gives to someone appearing.</summary>
@@ -64,7 +66,8 @@ internal static class ImpactCues
         ContentId<VisualEffectDefinition>? visual,
         MapId map,
         WorldPosition at,
-        EntityHandle source)
+        EntityHandle source
+    )
     {
         if (visual is { } shown)
         {

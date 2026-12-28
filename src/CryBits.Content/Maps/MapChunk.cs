@@ -1,7 +1,7 @@
-using CryBits.Core.Hashing;
-using CryBits.Core.Math;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using CryBits.Core.Hashing;
+using CryBits.Core.Math;
 
 namespace CryBits.Content.Maps;
 
@@ -31,8 +31,6 @@ public sealed class MapChunk
 {
     private static readonly ImmutableArray<int> EmptyKeys = [];
     private static readonly ImmutableArray<KeyValuePair<int, TileAttribute>> EmptyAttributes = [];
-
-    private readonly ImmutableDictionary<int, TileAttribute> _attributes;
     private readonly ImmutableArray<int> _attributeKeys;
     private readonly ImmutableArray<KeyValuePair<int, TileAttribute>> _sortedAttributes;
 
@@ -61,7 +59,8 @@ public sealed class MapChunk
         TileLayer ground,
         TileLayer fringe,
         CollisionMask collision,
-        ImmutableDictionary<int, TileAttribute>? attributes = null)
+        ImmutableDictionary<int, TileAttribute>? attributes = null
+    )
     {
         ArgumentNullException.ThrowIfNull(ground);
         ArgumentNullException.ThrowIfNull(fringe);
@@ -73,7 +72,7 @@ public sealed class MapChunk
         Ground = ground;
         Fringe = fringe;
         Collision = collision;
-        _attributes = BuildAttributes(attributes, out _attributeKeys, out _sortedAttributes);
+        Attributes = BuildAttributes(attributes, out _attributeKeys, out _sortedAttributes);
     }
 
     /// <summary>The coordinate of the chunk on the chunk grid.</summary>
@@ -95,7 +94,7 @@ public sealed class MapChunk
     public CollisionMask Collision { get; }
 
     /// <summary>The sparse tile attributes keyed by chunk-local tile index.</summary>
-    public ImmutableDictionary<int, TileAttribute> Attributes => _attributes;
+    public ImmutableDictionary<int, TileAttribute> Attributes { get; }
 
     /// <summary>The authored attribute keys in ascending local-index order.</summary>
     public ImmutableArray<int> AttributeKeys => _attributeKeys;
@@ -114,11 +113,7 @@ public sealed class MapChunk
     /// An empty chunk is not published. The bundle compiler omits the payload and its manifest entry
     /// rather than storing a dense zero chunk.
     /// </remarks>
-    public bool IsEmpty =>
-        Ground.IsEmpty
-        && Fringe.IsEmpty
-        && Collision.Count == 0
-        && _attributes.Count == 0;
+    public bool IsEmpty => Ground.IsEmpty && Fringe.IsEmpty && Collision.Count == 0 && Attributes.Count == 0;
 
     /// <summary>Gets the attribute authored on a chunk-local tile.</summary>
     /// <param name="localIndex">The local tile index in the range 0 through 1023.</param>
@@ -128,10 +123,11 @@ public sealed class MapChunk
     public TileAttribute GetAttribute(int localIndex)
     {
         TileGeometry.ValidateLocalIndex(localIndex);
-        return _attributes.TryGetValue(localIndex, out var attribute)
+        return Attributes.TryGetValue(localIndex, out var attribute)
             ? attribute
             : throw new KeyNotFoundException(
-                FormattableString.Invariant($"No tile attribute is authored at local index {localIndex}."));
+                FormattableString.Invariant($"No tile attribute is authored at local index {localIndex}.")
+            );
     }
 
     /// <summary>Attempts to get the attribute authored on a chunk-local tile.</summary>
@@ -142,7 +138,7 @@ public sealed class MapChunk
     public bool TryGetAttribute(int localIndex, [MaybeNullWhen(false)] out TileAttribute attribute)
     {
         TileGeometry.ValidateLocalIndex(localIndex);
-        return _attributes.TryGetValue(localIndex, out attribute);
+        return Attributes.TryGetValue(localIndex, out attribute);
     }
 
     /// <summary>Copies, validates, and canonically orders the sparse attribute table.</summary>
@@ -153,13 +149,14 @@ public sealed class MapChunk
     private static ImmutableDictionary<int, TileAttribute> BuildAttributes(
         ImmutableDictionary<int, TileAttribute>? attributes,
         out ImmutableArray<int> keys,
-        out ImmutableArray<KeyValuePair<int, TileAttribute>> sorted)
+        out ImmutableArray<KeyValuePair<int, TileAttribute>> sorted
+    )
     {
         if (attributes is null || attributes.Count == 0)
         {
             keys = EmptyKeys;
             sorted = EmptyAttributes;
-            return ImmutableDictionary<int, TileAttribute>.Empty;
+            return [];
         }
 
         var builder = ImmutableDictionary.CreateBuilder<int, TileAttribute>();
@@ -169,15 +166,15 @@ public sealed class MapChunk
             {
                 throw new ArgumentException(
                     FormattableString.Invariant(
-                        $"A tile attribute key must be between 0 and {TileGeometry.TilesPerChunk - 1}, but it is {pair.Key}."),
-                    nameof(attributes));
+                        $"A tile attribute key must be between 0 and {TileGeometry.TilesPerChunk - 1}, but it is {pair.Key}."
+                    ),
+                    nameof(attributes)
+                );
             }
 
             if (pair.Value is null)
             {
-                throw new ArgumentException(
-                    "A tile attribute table cannot contain null values.",
-                    nameof(attributes));
+                throw new ArgumentException("A tile attribute table cannot contain null values.", nameof(attributes));
             }
 
             builder.Add(pair.Key, pair.Value);

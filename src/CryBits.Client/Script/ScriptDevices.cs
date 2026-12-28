@@ -53,11 +53,7 @@ internal sealed class ScriptKeyboard(ScriptPlayer script) : IInputReceiverKeyboa
 
     public bool KeyTyped(GumKeys key) => KeyPushed(key);
 
-    public void ShowKeyboard()
-    {
-    }
+    public void ShowKeyboard() { }
 
-    public void HideKeyboard()
-    {
-    }
+    public void HideKeyboard() { }
 }

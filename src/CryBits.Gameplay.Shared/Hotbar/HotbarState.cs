@@ -1,8 +1,8 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Components;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
+using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Shared.Components;
 
 namespace CryBits.Gameplay.Shared.Hotbar;
 
@@ -17,13 +17,16 @@ namespace CryBits.Gameplay.Shared.Hotbar;
 public readonly struct HotbarState : IEquatable<HotbarState>
 {
     /// <summary>The most bindings a hotbar can have. A game chooses its own size in its rules.</summary>
-    public const int Capacity = CryBits.Content.Rules.SizeRules.MaxHotbarSlots;
+    public const int Capacity = Content.Rules.SizeRules.MaxHotbarSlots;
 
     [JsonInclude]
     [JsonPropertyName("slots")]
     private readonly HotbarBuffer _slots;
 
-    private HotbarState(HotbarBuffer slots) => _slots = slots;
+    private HotbarState(HotbarBuffer slots)
+    {
+        _slots = slots;
+    }
 
     /// <summary>Gets the empty hotbar, in which every binding is empty.</summary>
     public static HotbarState Empty => default;
@@ -104,7 +107,8 @@ public readonly struct HotbarState : IEquatable<HotbarState>
         {
             throw new ArgumentException(
                 $"The destination must hold at least {Capacity} bindings, but it holds {destination.Length}.",
-                nameof(destination));
+                nameof(destination)
+            );
         }
 
         Slots.CopyTo(destination);
@@ -144,7 +148,8 @@ public readonly struct HotbarState : IEquatable<HotbarState>
             throw new ArgumentOutOfRangeException(
                 nameof(index),
                 index,
-                $"A hotbar binding index must be smaller than {Capacity}.");
+                $"A hotbar binding index must be smaller than {Capacity}."
+            );
         }
     }
 }

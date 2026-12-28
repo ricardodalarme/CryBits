@@ -20,8 +20,8 @@ internal static class FrameTestData
     internal static ReadOnlySequence<byte> MultiSegment(params ReadOnlyMemory<byte>[] parts)
     {
         var first = new Segment(parts[0]);
-        Segment last = first;
-        for (int i = 1; i < parts.Length; i++)
+        var last = first;
+        for (var i = 1; i < parts.Length; i++)
         {
             last = last.Append(parts[i]);
         }
@@ -61,7 +61,7 @@ internal static class FrameTestData
     internal static byte[] Payload(int length)
     {
         var payload = new byte[length];
-        for (int i = 0; i < payload.Length; i++)
+        for (var i = 0; i < payload.Length; i++)
         {
             payload[i] = (byte)(i * 31 + 7);
         }
@@ -77,7 +77,8 @@ internal static class FrameTestData
         byte channel,
         uint sequence,
         uint crc,
-        byte[] payload)
+        byte[] payload
+    )
     {
         var bytes = new byte[FrameCodec.StreamHeaderLength + payload.Length];
         Span<byte> span = bytes;
@@ -98,7 +99,8 @@ internal static class FrameTestData
         byte channel,
         uint sequence,
         uint crc,
-        byte[] payload)
+        byte[] payload
+    )
     {
         var bytes = new byte[FrameCodec.DatagramHeaderLength + payload.Length];
         Span<byte> span = bytes;
@@ -116,7 +118,8 @@ internal static class FrameTestData
         FrameFlags flags,
         byte[] payload,
         ushort messageId = MessageIds.ClientHello,
-        uint sequence = 1)
+        uint sequence = 1
+    )
     {
         return FrameCodec.CreateHeader(messageId, flags, channel, sequence, payload);
     }

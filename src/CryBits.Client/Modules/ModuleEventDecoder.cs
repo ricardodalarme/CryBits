@@ -11,7 +11,11 @@ namespace CryBits.Client.Modules;
 /// </remarks>
 public sealed class ModuleEventDecoder : IContractVisitor
 {
-    private delegate bool Decode(ReadOnlySpan<byte> payload, Func<EntityHandle, EntityHandle>? entities, out object? value);
+    private delegate bool Decode(
+        ReadOnlySpan<byte> payload,
+        Func<EntityHandle, EntityHandle>? entities,
+        out object? value
+    );
 
     private readonly Dictionary<ushort, Decode> _decoders = [];
 
@@ -34,7 +38,8 @@ public sealed class ModuleEventDecoder : IContractVisitor
         ushort number,
         ReadOnlySpan<byte> payload,
         Func<EntityHandle, EntityHandle>? entities,
-        out object? value)
+        out object? value
+    )
     {
         if (_decoders.TryGetValue(number, out var decode))
         {
@@ -48,7 +53,7 @@ public sealed class ModuleEventDecoder : IContractVisitor
     /// <inheritdoc />
     public void Contract<T>(string name, ushort number)
         where T : struct, IWireContract<T> =>
-        _decoders[number] = (ReadOnlySpan<byte> payload, Func<EntityHandle, EntityHandle>? entities, out object? value) =>
+        _decoders[number] = (payload, entities, out value) =>
         {
             if (WireContract.TryRead<T>(payload, entities, out var typed))
             {

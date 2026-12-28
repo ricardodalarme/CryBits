@@ -1,15 +1,15 @@
+using System.Collections.Immutable;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
-using System.Collections.Immutable;
 
 namespace CryBits.Persistence.Tests.Repositories.Fakes;
 
 /// <summary>An in-memory content revision repository used to test the promotion and activation contract.</summary>
 internal sealed class InMemoryContentRevisionRepository : IContentRevisionRepository
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Dictionary<Guid, ContentRevisionRecord> _revisions = [];
 
     /// <summary>Seeds a revision directly, as an imported history row would be.</summary>
@@ -25,7 +25,8 @@ internal sealed class InMemoryContentRevisionRepository : IContentRevisionReposi
     /// <inheritdoc />
     public Task<Result<ContentRevisionRecord>> GetAsync(
         ContentRevision revision,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -35,14 +36,17 @@ internal sealed class InMemoryContentRevisionRepository : IContentRevisionReposi
                 _revisions.TryGetValue(revision.Value, out var record)
                     ? Result<ContentRevisionRecord>.Ok(record)
                     : Result<ContentRevisionRecord>.Fail(
-                        PersistenceErrors.NotFoundError($"No content revision has identity '{revision.Value}'.")));
+                        PersistenceErrors.NotFoundError($"No content revision has identity '{revision.Value}'.")
+                    )
+            );
         }
     }
 
     /// <inheritdoc />
     public Task<Result<ImmutableArray<ContentRevisionRecord>>> ListAsync(
         string? status,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -52,11 +56,13 @@ internal sealed class InMemoryContentRevisionRepository : IContentRevisionReposi
             {
                 return Task.FromResult(
                     Result<ImmutableArray<ContentRevisionRecord>>.Fail(
-                        PersistenceErrors.InvalidStateError($"'{status}' is not a defined revision status.")));
+                        PersistenceErrors.InvalidStateError($"'{status}' is not a defined revision status.")
+                    )
+                );
             }
 
-            var revisions = _revisions.Values
-                .Where(revision => status is null || revision.Status == status)
+            var revisions = _revisions
+                .Values.Where(revision => status is null || revision.Status == status)
                 .OrderByDescending(revision => revision.CreatedAt)
                 .ThenBy(revision => revision.Id)
                 .ToImmutableArray();
@@ -70,7 +76,8 @@ internal sealed class InMemoryContentRevisionRepository : IContentRevisionReposi
         ContentRevision revision,
         string status,
         DateTimeOffset promotedAt,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -80,21 +87,27 @@ internal sealed class InMemoryContentRevisionRepository : IContentRevisionReposi
             {
                 return Task.FromResult(
                     Result<ContentRevisionRecord>.Fail(
-                        PersistenceErrors.NotFoundError($"No content revision has identity '{revision.Value}'.")));
+                        PersistenceErrors.NotFoundError($"No content revision has identity '{revision.Value}'.")
+                    )
+                );
             }
 
             if (!ContentRevisionStatus.IsKnown(status))
             {
                 return Task.FromResult(
                     Result<ContentRevisionRecord>.Fail(
-                        PersistenceErrors.InvalidStateError($"'{status}' is not a defined revision status.")));
+                        PersistenceErrors.InvalidStateError($"'{status}' is not a defined revision status.")
+                    )
+                );
             }
 
             if (string.Equals(status, ContentRevisionStatus.Draft, StringComparison.Ordinal))
             {
                 return Task.FromResult(
                     Result<ContentRevisionRecord>.Fail(
-                        PersistenceErrors.InvalidStateError("A live revision cannot be demoted to a draft.")));
+                        PersistenceErrors.InvalidStateError("A live revision cannot be demoted to a draft.")
+                    )
+                );
             }
 
             if (string.Equals(status, ContentRevisionStatus.Live, StringComparison.Ordinal))
@@ -112,7 +125,8 @@ internal sealed class InMemoryContentRevisionRepository : IContentRevisionReposi
     public Task<Result<ContentRevisionRecord>> ActivateAsync(
         Guid revisionId,
         DateTimeOffset activatedAt,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -122,16 +136,16 @@ internal sealed class InMemoryContentRevisionRepository : IContentRevisionReposi
             {
                 return Task.FromResult(
                     Result<ContentRevisionRecord>.Fail(
-                        PersistenceErrors.NotFoundError($"No content revision has identity '{revisionId}'.")));
+                        PersistenceErrors.NotFoundError($"No content revision has identity '{revisionId}'.")
+                    )
+                );
             }
 
             return Task.FromResult(ActivateCore(record, activatedAt));
         }
     }
 
-    private Result<ContentRevisionRecord> ActivateCore(
-        ContentRevisionRecord record,
-        DateTimeOffset activatedAt)
+    private Result<ContentRevisionRecord> ActivateCore(ContentRevisionRecord record, DateTimeOffset activatedAt)
     {
         if (record.IsLive)
         {
@@ -152,6 +166,6 @@ internal sealed class InMemoryContentRevisionRepository : IContentRevisionReposi
     private static ContentRevisionRecord Rebuild(
         ContentRevisionRecord record,
         string status,
-        DateTimeOffset promotedAt) =>
-        record.WithPromotion(status, promotedAt);
+        DateTimeOffset promotedAt
+    ) => record.WithPromotion(status, promotedAt);
 }

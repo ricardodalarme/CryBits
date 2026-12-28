@@ -1,5 +1,5 @@
-using CryBits.Simulation.Buffers;
 using System.Runtime.CompilerServices;
+using CryBits.Simulation.Buffers;
 
 namespace CryBits.Simulation.Tests.Buffers;
 

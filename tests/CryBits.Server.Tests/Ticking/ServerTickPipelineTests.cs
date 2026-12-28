@@ -31,8 +31,7 @@ public sealed class ServerTickPipelineTests
     private static TickEventAccumulator Captured()
     {
         var batch = new TickEventAccumulator();
-        new CryBits.Server.Replication.ModuleEventDispatcher(CryBits.Gameplay.Server.Registration.RpgServer.CreateDefaultGame())
-            .RegisterCaptures(batch);
+        new ModuleEventDispatcher(Gameplay.Server.Registration.RpgServer.CreateDefaultGame()).RegisterCaptures(batch);
         return batch;
     }
 
@@ -51,7 +50,8 @@ public sealed class ServerTickPipelineTests
             new ZoneTickRegistry([plan]),
             snapshots,
             new FakeContentReadiness(TickTestKit.NewContent()),
-            persistence);
+            persistence
+        );
 
         var result = pipeline.Execute(Tick.Zero);
 
@@ -69,17 +69,15 @@ public sealed class ServerTickPipelineTests
         var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
         var counter = new CountingSystem();
         var plan = ZoneTickPlan.Create(zone, [SystemDescriptor.FromInstance(counter)]);
-        var ingress = new RecordingIngressStep(new List<string>())
-        {
-            OnDrain = _ => plan.Boundary.Commands.Add(new TickProbe(42)),
-        };
+        var ingress = new RecordingIngressStep([]) { OnDrain = _ => plan.Boundary.Commands.Add(new TickProbe(42)) };
 
         var pipeline = NewPipeline(
             ingress,
             new ZoneTickRegistry([plan]),
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
-            new RecordingPersistenceStep(new List<string>()));
+            new RecordingPersistenceStep([])
+        );
 
         pipeline.Execute(Tick.Zero);
 
@@ -96,18 +94,18 @@ public sealed class ServerTickPipelineTests
         var zoneA = TickTestKit.NewZone(TickTestKit.ZoneA);
 
         // Registered in a deliberately non-ascending order.
-        var plans = new ZoneTickRegistry(
-        [
+        var plans = new ZoneTickRegistry([
             ZoneTickPlan.Create(zoneB, [SystemDescriptor.FromInstance(new ZoneOrderSystem(order, "b"))]),
             ZoneTickPlan.Create(zoneA, [SystemDescriptor.FromInstance(new ZoneOrderSystem(order, "a"))]),
         ]);
 
         var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
+            new RecordingIngressStep([]),
             plans,
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
-            new RecordingPersistenceStep(new List<string>()));
+            new RecordingPersistenceStep([])
+        );
 
         pipeline.Execute(Tick.Zero);
 
@@ -132,18 +130,18 @@ public sealed class ServerTickPipelineTests
         var healthyZone = TickTestKit.NewZone(TickTestKit.ZoneB);
         var healthySystem = new CountingSystem();
 
-        var plans = new ZoneTickRegistry(
-        [
+        var plans = new ZoneTickRegistry([
             ZoneTickPlan.Create(faultedZone, [SystemDescriptor.FromInstance(new ThrowingSystem())]),
             ZoneTickPlan.Create(healthyZone, [SystemDescriptor.FromInstance(healthySystem)]),
         ]);
 
         var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
+            new RecordingIngressStep([]),
             plans,
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
-            new RecordingPersistenceStep(new List<string>()));
+            new RecordingPersistenceStep([])
+        );
 
         var result = pipeline.Execute(Tick.Zero);
 
@@ -169,33 +167,31 @@ public sealed class ServerTickPipelineTests
         TickTestKit.AddPlayer(faultedZone, 1);
         var healthyZone = TickTestKit.NewZone(TickTestKit.ZoneB);
 
-        var plans = new ZoneTickRegistry(
-        [
+        var plans = new ZoneTickRegistry([
             ZoneTickPlan.Create(faultedZone, [SystemDescriptor.FromInstance(new MutateThenThrowSystem())]),
             ZoneTickPlan.Create(healthyZone, Array.Empty<SystemDescriptor>()),
         ]);
 
         var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
+            new RecordingIngressStep([]),
             plans,
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
-            new RecordingPersistenceStep(new List<string>()));
+            new RecordingPersistenceStep([])
+        );
 
-        TickResult result = pipeline.Execute(Tick.Zero);
+        var result = pipeline.Execute(Tick.Zero);
 
         var healthyOnlyZone = TickTestKit.NewZone(TickTestKit.ZoneB);
         var healthyOnlyPipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
-            new ZoneTickRegistry(
-            [
-                ZoneTickPlan.Create(healthyOnlyZone, Array.Empty<SystemDescriptor>()),
-            ]),
+            new RecordingIngressStep([]),
+            new ZoneTickRegistry([ZoneTickPlan.Create(healthyOnlyZone, Array.Empty<SystemDescriptor>())]),
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
-            new RecordingPersistenceStep(new List<string>()));
+            new RecordingPersistenceStep([])
+        );
 
-        TickResult expected = healthyOnlyPipeline.Execute(Tick.Zero);
+        var expected = healthyOnlyPipeline.Execute(Tick.Zero);
 
         Assert.Equal(1, result.ZonesFaulted);
         Assert.Equal(1, result.ZonesTicked);
@@ -209,11 +205,12 @@ public sealed class ServerTickPipelineTests
         var plan = ZoneTickPlan.Create(zone, [SystemDescriptor.FromInstance(new StagingThenThrowingSystem())]);
 
         var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
+            new RecordingIngressStep([]),
             new ZoneTickRegistry([plan]),
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
-            new RecordingPersistenceStep(new List<string>()));
+            new RecordingPersistenceStep([])
+        );
 
         // Stage commands the system will not consume, like ingress just filled the buffer.
         plan.Boundary.Commands.Add(new TickProbe(1));
@@ -237,27 +234,27 @@ public sealed class ServerTickPipelineTests
         var healthyZone = TickTestKit.NewZone(TickTestKit.ZoneB);
         var healthySystem = new CountingSystem();
 
-        var plans = new ZoneTickRegistry(
-        [
+        var plans = new ZoneTickRegistry([
             ZoneTickPlan.Create(faultedZone, [SystemDescriptor.FromInstance(new ThrowingSystem())]),
             ZoneTickPlan.Create(healthyZone, [SystemDescriptor.FromInstance(healthySystem)]),
         ]);
 
         var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
+            new RecordingIngressStep([]),
             plans,
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
-            new RecordingPersistenceStep(new List<string>()),
-            logger: logger);
+            new RecordingPersistenceStep([]),
+            logger: logger
+        );
 
-        TickResult result = pipeline.Execute(new Tick(42));
+        var result = pipeline.Execute(new Tick(42));
 
         Assert.Equal(1, result.ZonesFaulted);
         Assert.Equal(1, result.ZonesTicked);
         Assert.Equal(1, healthySystem.Executions);
 
-        string message = Assert.Single(logger.Messages);
+        var message = Assert.Single(logger.Messages);
         Assert.Contains(new ZoneId(TickTestKit.ZoneA).ToString(), message, StringComparison.Ordinal);
         Assert.Contains("42", message, StringComparison.Ordinal);
         Assert.Contains(nameof(ThrowingSystem), message, StringComparison.Ordinal);
@@ -270,18 +267,18 @@ public sealed class ServerTickPipelineTests
         var healthyZone = TickTestKit.NewZone(TickTestKit.ZoneB);
         var snapshots = new RecordingBaselineService();
 
-        var plans = new ZoneTickRegistry(
-        [
+        var plans = new ZoneTickRegistry([
             ZoneTickPlan.Create(faultedZone, [SystemDescriptor.FromInstance(new ThrowingSystem())]),
             ZoneTickPlan.Create(healthyZone, Array.Empty<SystemDescriptor>()),
         ]);
 
         var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
+            new RecordingIngressStep([]),
             plans,
             snapshots,
             new FakeContentReadiness(TickTestKit.NewContent()),
-            new RecordingPersistenceStep(new List<string>()));
+            new RecordingPersistenceStep([])
+        );
 
         pipeline.Execute(Tick.Zero);
 
@@ -298,11 +295,12 @@ public sealed class ServerTickPipelineTests
         var plan = ZoneTickPlan.Create(zone, Array.Empty<SystemDescriptor>());
 
         var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
+            new RecordingIngressStep([]),
             new ZoneTickRegistry([plan]),
             snapshots,
             new FakeContentReadiness(TickTestKit.NewContent()),
-            new RecordingPersistenceStep(new List<string>()));
+            new RecordingPersistenceStep([])
+        );
 
         var result = pipeline.Execute(Tick.Zero);
 
@@ -321,12 +319,13 @@ public sealed class ServerTickPipelineTests
         var plan = ZoneTickPlan.Create(zone, Array.Empty<SystemDescriptor>());
 
         var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
+            new RecordingIngressStep([]),
             new ZoneTickRegistry([plan]),
             snapshots,
             new FakeContentReadiness(TickTestKit.NewContent()),
-            new RecordingPersistenceStep(new List<string>()),
-            new ThrowingReplicationStep());
+            new RecordingPersistenceStep([]),
+            new ThrowingReplicationStep()
+        );
 
         var result = pipeline.Execute(Tick.Zero);
 
@@ -347,17 +346,15 @@ public sealed class ServerTickPipelineTests
         var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
         var counter = new CountingSystem();
         var plan = ZoneTickPlan.Create(zone, [SystemDescriptor.FromInstance(counter)]);
-        var ingress = new RecordingIngressStep(new List<string>())
-        {
-            OnDrain = _ => plan.Boundary.Commands.Add(new TickProbe(7)),
-        };
+        var ingress = new RecordingIngressStep([]) { OnDrain = _ => plan.Boundary.Commands.Add(new TickProbe(7)) };
 
         var pipeline = NewPipeline(
             ingress,
             new ZoneTickRegistry([plan]),
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()) { IsContentReady = false },
-            new RecordingPersistenceStep(new List<string>()));
+            new RecordingPersistenceStep([])
+        );
 
         var result = pipeline.Execute(Tick.Zero);
 
@@ -374,12 +371,13 @@ public sealed class ServerTickPipelineTests
         var persistence = new TickCharacterPersistence(
             worker,
             ThirtyHertz,
-            new TickPersistenceOptions { DebounceSeconds = 1 });
-        ContentSnapshot content = ReplicationTestKit.NewContent();
-        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
-        EntityHandle player = AddSnapshotPlayer(zone, 10, 10, "Alice");
+            new TickPersistenceOptions { DebounceSeconds = 1 }
+        );
+        var content = ReplicationTestKit.NewContent();
+        var zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+        var player = AddSnapshotPlayer(zone, 10, 10, "Alice");
 
-        EntityKey key = zone.World.Entities.Key(player);
+        var key = zone.World.Entities.Key(player);
         persistence.Roster.BindCharacter(key, TestData.Character());
 
         var plan = ZoneTickPlan.Create(
@@ -387,16 +385,18 @@ public sealed class ServerTickPipelineTests
             [
                 SystemDescriptor.FromInstance(new CharacterSaveSystem(persistence)),
                 SystemDescriptor.FromInstance(new ThrowingAfterSnapshotSystem()),
-            ]);
+            ]
+        );
 
         var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
+            new RecordingIngressStep([]),
             new ZoneTickRegistry([plan]),
             new RecordingBaselineService(),
             new FakeContentReadiness(content),
-            persistence);
+            persistence
+        );
 
-        TickResult result = pipeline.Execute(Tick.Zero);
+        var result = pipeline.Execute(Tick.Zero);
 
         Assert.Equal(1, result.ZonesFaulted);
         Assert.Empty(worker.Enqueued);
@@ -410,14 +410,21 @@ public sealed class ServerTickPipelineTests
         var persistence = new TickCharacterPersistence(
             worker,
             ThirtyHertz,
-            new TickPersistenceOptions { DebounceSeconds = 1 });
-        ContentSnapshot content = ReplicationTestKit.NewContent();
-        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+            new TickPersistenceOptions { DebounceSeconds = 1 }
+        );
+        var content = ReplicationTestKit.NewContent();
+        var zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
 
         EntityKey first = new(Guid.Parse("c1000000-0000-4000-8000-000000000001"));
         EntityKey second = new(Guid.Parse("c1000000-0000-4000-8000-000000000002"));
-        persistence.Roster.BindCharacter(first, TestData.Character("Alice", characterId: Guid.Parse("d1000000-0000-4000-8000-000000000001")));
-        persistence.Roster.BindCharacter(second, TestData.Character("Bruno", characterId: Guid.Parse("d1000000-0000-4000-8000-000000000002")));
+        persistence.Roster.BindCharacter(
+            first,
+            TestData.Character("Alice", characterId: Guid.Parse("d1000000-0000-4000-8000-000000000001"))
+        );
+        persistence.Roster.BindCharacter(
+            second,
+            TestData.Character("Bruno", characterId: Guid.Parse("d1000000-0000-4000-8000-000000000002"))
+        );
 
         var entry = new TradeJournalEntry(
             new TradeId(1),
@@ -425,20 +432,23 @@ public sealed class ServerTickPipelineTests
             first,
             second,
             InventoryState.Empty,
-            InventoryState.Empty);
+            InventoryState.Empty
+        );
 
         var plan = ZoneTickPlan.Create(
             zone,
-            [SystemDescriptor.FromInstance(new RecordTradeThenThrowSystem(persistence, entry))]);
+            [SystemDescriptor.FromInstance(new RecordTradeThenThrowSystem(persistence, entry))]
+        );
 
         var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
+            new RecordingIngressStep([]),
             new ZoneTickRegistry([plan]),
             new RecordingBaselineService(),
             new FakeContentReadiness(content),
-            persistence);
+            persistence
+        );
 
-        TickResult result = pipeline.Execute(Tick.Zero);
+        var result = pipeline.Execute(Tick.Zero);
 
         Assert.Equal(1, result.ZonesFaulted);
         Assert.Empty(worker.Trades);
@@ -452,14 +462,21 @@ public sealed class ServerTickPipelineTests
         var persistence = new TickCharacterPersistence(
             worker,
             ThirtyHertz,
-            new TickPersistenceOptions { DebounceSeconds = 1 });
-        ContentSnapshot content = ReplicationTestKit.NewContent();
-        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+            new TickPersistenceOptions { DebounceSeconds = 1 }
+        );
+        var content = ReplicationTestKit.NewContent();
+        var zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
 
         EntityKey first = new(Guid.Parse("e1000000-0000-4000-8000-000000000001"));
         EntityKey second = new(Guid.Parse("e1000000-0000-4000-8000-000000000002"));
-        persistence.Roster.BindCharacter(first, TestData.Character("Alice", characterId: Guid.Parse("f1000000-0000-4000-8000-000000000001")));
-        persistence.Roster.BindCharacter(second, TestData.Character("Bruno", characterId: Guid.Parse("f1000000-0000-4000-8000-000000000002")));
+        persistence.Roster.BindCharacter(
+            first,
+            TestData.Character("Alice", characterId: Guid.Parse("f1000000-0000-4000-8000-000000000001"))
+        );
+        persistence.Roster.BindCharacter(
+            second,
+            TestData.Character("Bruno", characterId: Guid.Parse("f1000000-0000-4000-8000-000000000002"))
+        );
 
         var entry = new TradeJournalEntry(
             new TradeId(1),
@@ -467,14 +484,16 @@ public sealed class ServerTickPipelineTests
             first,
             second,
             InventoryState.Empty,
-            InventoryState.Empty);
+            InventoryState.Empty
+        );
 
         var order = new List<string>();
         var snapshots = new RecordingBaselineService();
         var logger = new RecordingLogger<ServerTickPipeline>();
         var plan = ZoneTickPlan.Create(
             zone,
-            [SystemDescriptor.FromInstance(new RecordTradeSystem(persistence, entry))]);
+            [SystemDescriptor.FromInstance(new RecordTradeSystem(persistence, entry))]
+        );
 
         var pipeline = NewPipeline(
             new RecordingIngressStep(order),
@@ -484,9 +503,10 @@ public sealed class ServerTickPipelineTests
             persistence,
             new RecordingReplicationStep(order),
             new RecordingFanOutStep(order),
-            logger);
+            logger
+        );
 
-        TickResult result = pipeline.Execute(Tick.Zero);
+        var result = pipeline.Execute(Tick.Zero);
 
         Assert.Equal(1, result.ZonesFaulted);
         Assert.Equal(0, result.ZonesTicked);
@@ -499,7 +519,7 @@ public sealed class ServerTickPipelineTests
         Assert.Equal(Tick.Zero, zone.Tick);
         Assert.Null(zone.Changes.Latest);
 
-        string message = Assert.Single(logger.Messages);
+        var message = Assert.Single(logger.Messages);
         Assert.Contains("PersistenceCommit", message, StringComparison.Ordinal);
         Assert.DoesNotContain("unknown", message, StringComparison.Ordinal);
     }
@@ -511,16 +531,20 @@ public sealed class ServerTickPipelineTests
         var persistence = new TickCharacterPersistence(
             worker,
             ThirtyHertz,
-            new TickPersistenceOptions { Capacity = 1, DebounceSeconds = 1 });
-        ContentSnapshot content = ReplicationTestKit.NewContent();
-        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
-        EntityHandle player = AddSnapshotPlayer(zone, 10, 10, "Alice");
+            new TickPersistenceOptions { Capacity = 1, DebounceSeconds = 1 }
+        );
+        var content = ReplicationTestKit.NewContent();
+        var zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+        var player = AddSnapshotPlayer(zone, 10, 10, "Alice");
 
-        EntityKey key = zone.World.Entities.Key(player);
+        var key = zone.World.Entities.Key(player);
         persistence.Roster.BindCharacter(key, TestData.Character());
 
         var otherRecord = TestData.Character("Other", characterId: Guid.Parse("f2000000-0000-4000-8000-000000000002"));
-        persistence.Roster.BindCharacter(new EntityKey(Guid.Parse("e2000000-0000-4000-8000-000000000002")), otherRecord);
+        persistence.Roster.BindCharacter(
+            new EntityKey(Guid.Parse("e2000000-0000-4000-8000-000000000002")),
+            otherRecord
+        );
 
         // Fill the single queue slot with a disconnect save that drains after the zone's staged commit.
         Assert.True(persistence.RequestSave(otherRecord, CharacterSavePriority.Disconnect));
@@ -530,13 +554,14 @@ public sealed class ServerTickPipelineTests
         var plan = ZoneTickPlan.Create(zone, [SystemDescriptor.FromInstance(snapshotSystem)]);
 
         var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
+            new RecordingIngressStep([]),
             new ZoneTickRegistry([plan]),
             new RecordingBaselineService(),
             new FakeContentReadiness(content),
-            persistence);
+            persistence
+        );
 
-        TickResult first = pipeline.Execute(Tick.Zero);
+        var first = pipeline.Execute(Tick.Zero);
 
         // The queue was full at commit time: the staged snapshot was refused, not swallowed. The tick
         // itself still committed, and the boundary handed the queued disconnect save to the worker.
@@ -545,7 +570,7 @@ public sealed class ServerTickPipelineTests
         Assert.Equal(0, snapshotSystem.RejectedSaveCount);
         Assert.Equal(0, persistence.Scheduler.Queue.Count);
 
-        TickResult second = pipeline.Execute(Tick.Zero.Next);
+        var second = pipeline.Execute(Tick.Zero.Next);
 
         // The refusal is surfaced to the snapshot system, reported, and retried in the same run.
         Assert.Equal(1, second.ZonesTicked);
@@ -562,23 +587,27 @@ public sealed class ServerTickPipelineTests
         var persistence = new TickCharacterPersistence(
             worker,
             ThirtyHertz,
-            new TickPersistenceOptions { Capacity = 2, DebounceSeconds = 1 });
-        ContentSnapshot content = ReplicationTestKit.NewContent();
-        ZoneState zoneA = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
-        ZoneState zoneB = ReplicationTestKit.NewZone(
+            new TickPersistenceOptions { Capacity = 2, DebounceSeconds = 1 }
+        );
+        var content = ReplicationTestKit.NewContent();
+        var zoneA = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+        var zoneB = ReplicationTestKit.NewZone(
             content,
-            zoneId: new ZoneId(Guid.Parse("22222222-2222-4222-8222-222222222222")));
-        EntityHandle playerA = AddSnapshotPlayer(zoneA, 10, 10, "Alice");
-        EntityHandle playerB = AddSnapshotPlayer(zoneB, 10, 10, "Bruno");
+            zoneId: new ZoneId(Guid.Parse("22222222-2222-4222-8222-222222222222"))
+        );
+        var playerA = AddSnapshotPlayer(zoneA, 10, 10, "Alice");
+        var playerB = AddSnapshotPlayer(zoneB, 10, 10, "Bruno");
 
-        EntityKey keyA = zoneA.World.Entities.Key(playerA);
-        EntityKey keyB = zoneB.World.Entities.Key(playerB);
+        var keyA = zoneA.World.Entities.Key(playerA);
+        var keyB = zoneB.World.Entities.Key(playerB);
         persistence.Roster.BindCharacter(
             keyA,
-            TestData.Character("Alice", characterId: Guid.Parse("a2000000-0000-4000-8000-000000000001")));
+            TestData.Character("Alice", characterId: Guid.Parse("a2000000-0000-4000-8000-000000000001"))
+        );
         persistence.Roster.BindCharacter(
             keyB,
-            TestData.Character("Bruno", characterId: Guid.Parse("a2000000-0000-4000-8000-000000000002")));
+            TestData.Character("Bruno", characterId: Guid.Parse("a2000000-0000-4000-8000-000000000002"))
+        );
 
         // Fill the two queue slots with disconnect saves that bypass the debounce and drain at the pump.
         var blockerA = TestData.Character("OtherA", characterId: Guid.Parse("a3000000-0000-4000-8000-000000000001"));
@@ -591,19 +620,19 @@ public sealed class ServerTickPipelineTests
         var diagnosticsB = new RecordingSnapshotDiagnostics();
         var snapshotA = new CharacterSaveSystem(persistence, diagnostics: diagnosticsA);
         var snapshotB = new CharacterSaveSystem(persistence, diagnostics: diagnosticsB);
-        var plans = new ZoneTickRegistry(
-        [
+        var plans = new ZoneTickRegistry([
             ZoneTickPlan.Create(zoneA, [SystemDescriptor.FromInstance(snapshotA)]),
             ZoneTickPlan.Create(zoneB, [SystemDescriptor.FromInstance(snapshotB)]),
         ]);
         var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
+            new RecordingIngressStep([]),
             plans,
             new RecordingBaselineService(),
             new FakeContentReadiness(content),
-            persistence);
+            persistence
+        );
 
-        TickResult first = pipeline.Execute(Tick.Zero);
+        var first = pipeline.Execute(Tick.Zero);
 
         // Both staged snapshots were refused at commit because the queue was full, then the pump drained
         // the disconnect saves and left the refusals pending for the zones that produced them.
@@ -614,7 +643,7 @@ public sealed class ServerTickPipelineTests
         Assert.Equal(0, persistence.Scheduler.Queue.Count);
         Assert.Equal(2, worker.Enqueued.Count);
 
-        TickResult second = pipeline.Execute(Tick.Zero.Next);
+        var second = pipeline.Execute(Tick.Zero.Next);
 
         // Each zone's system reports only its own refusal, marks its character degraded, and retries.
         Assert.Equal(2, second.ZonesTicked);
@@ -635,18 +664,15 @@ public sealed class ServerTickPipelineTests
         var persistence = new TickCharacterPersistence(
             worker,
             ThirtyHertz,
-            new TickPersistenceOptions { DebounceSeconds = 1 });
-        ContentSnapshot content = ReplicationTestKit.NewContent();
-        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+            new TickPersistenceOptions { DebounceSeconds = 1 }
+        );
+        var content = ReplicationTestKit.NewContent();
+        var zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
 
         EntityKey firstKey = new(Guid.Parse("c3000000-0000-4000-8000-000000000001"));
         EntityKey secondKey = new(Guid.Parse("c3000000-0000-4000-8000-000000000002"));
-        CharacterRecord firstRecord = TestData.Character(
-            "Alice",
-            characterId: Guid.Parse("d3000000-0000-4000-8000-000000000001"));
-        CharacterRecord secondRecord = TestData.Character(
-            "Bruno",
-            characterId: Guid.Parse("d3000000-0000-4000-8000-000000000002"));
+        var firstRecord = TestData.Character("Alice", characterId: Guid.Parse("d3000000-0000-4000-8000-000000000001"));
+        var secondRecord = TestData.Character("Bruno", characterId: Guid.Parse("d3000000-0000-4000-8000-000000000002"));
         persistence.Roster.BindCharacter(firstKey, firstRecord);
         persistence.Roster.BindCharacter(secondKey, secondRecord);
 
@@ -657,20 +683,23 @@ public sealed class ServerTickPipelineTests
             firstKey,
             secondKey,
             InventoryState.Empty,
-            swapped);
+            swapped
+        );
         var secondEntry = new TradeJournalEntry(
             new TradeId(2),
             Tick.Zero,
             secondKey,
             firstKey,
             swapped,
-            InventoryState.Empty);
+            InventoryState.Empty
+        );
 
         var order = new List<string>();
         var snapshots = new RecordingBaselineService();
         var plan = ZoneTickPlan.Create(
             zone,
-            [SystemDescriptor.FromInstance(new RecordTradesSystem(persistence, firstEntry, secondEntry))]);
+            [SystemDescriptor.FromInstance(new RecordTradesSystem(persistence, firstEntry, secondEntry))]
+        );
         var pipeline = NewPipeline(
             new RecordingIngressStep(order),
             new ZoneTickRegistry([plan]),
@@ -678,9 +707,10 @@ public sealed class ServerTickPipelineTests
             new FakeContentReadiness(content),
             persistence,
             new RecordingReplicationStep(order),
-            new RecordingFanOutStep(order));
+            new RecordingFanOutStep(order)
+        );
 
-        TickResult result = pipeline.Execute(Tick.Zero);
+        var result = pipeline.Execute(Tick.Zero);
 
         Assert.Equal(1, result.ZonesFaulted);
         Assert.Equal(0, result.ZonesTicked);
@@ -696,13 +726,13 @@ public sealed class ServerTickPipelineTests
         // The aborted tick left both characters' durable state untouched: a disconnect drain writes the
         // original inventory, not either staged trade.
         var spawn = TestSpawns.Spawn(firstRecord, firstKey);
-        var session = new CryBits.Server.Accounts.SessionCharacter(spawn);
+        var session = new SessionCharacter(spawn);
         Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
 
         var pumped = persistence.Pump(Tick.Zero.Next);
 
         Assert.Equal(1, pumped.Enqueued);
-        CharacterRecord written = Assert.Single(worker.Enqueued);
+        var written = Assert.Single(worker.Enqueued);
         Assert.Equal(firstRecord.State.Inventory.Length, written.State.Inventory.Length);
         Assert.Equal(firstRecord.State.Inventory[0], written.State.Inventory[0]);
     }
@@ -714,19 +744,16 @@ public sealed class ServerTickPipelineTests
         var persistence = new TickCharacterPersistence(
             worker,
             ThirtyHertz,
-            new TickPersistenceOptions { DebounceSeconds = 1 });
-        ContentSnapshot content = ReplicationTestKit.NewContent();
-        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
-        EntityHandle player = AddSnapshotPlayer(zone, 10, 10, "Alice");
+            new TickPersistenceOptions { DebounceSeconds = 1 }
+        );
+        var content = ReplicationTestKit.NewContent();
+        var zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+        var player = AddSnapshotPlayer(zone, 10, 10, "Alice");
 
-        EntityKey firstKey = zone.World.Entities.Key(player);
+        var firstKey = zone.World.Entities.Key(player);
         EntityKey secondKey = new(Guid.Parse("c4000000-0000-4000-8000-000000000002"));
-        CharacterRecord firstRecord = TestData.Character(
-            "Alice",
-            characterId: Guid.Parse("d4000000-0000-4000-8000-000000000001"));
-        CharacterRecord secondRecord = TestData.Character(
-            "Bruno",
-            characterId: Guid.Parse("d4000000-0000-4000-8000-000000000002"));
+        var firstRecord = TestData.Character("Alice", characterId: Guid.Parse("d4000000-0000-4000-8000-000000000001"));
+        var secondRecord = TestData.Character("Bruno", characterId: Guid.Parse("d4000000-0000-4000-8000-000000000002"));
         persistence.Roster.BindCharacter(firstKey, firstRecord);
         persistence.Roster.BindCharacter(secondKey, secondRecord);
 
@@ -736,7 +763,8 @@ public sealed class ServerTickPipelineTests
             firstKey,
             secondKey,
             InventoryState.Empty,
-            InventoryState.Empty);
+            InventoryState.Empty
+        );
 
         var order = new List<string>();
         var snapshots = new RecordingBaselineService();
@@ -746,7 +774,8 @@ public sealed class ServerTickPipelineTests
             [
                 SystemDescriptor.FromInstance(new RecordTradeSystem(persistence, entry)),
                 SystemDescriptor.FromInstance(new CharacterSaveSystem(persistence)),
-            ]);
+            ]
+        );
 
         // The journal already consumed tick zero, so EndTick rejects the duplicate frame after both the
         // trade and the snapshot were staged.
@@ -760,9 +789,10 @@ public sealed class ServerTickPipelineTests
             persistence,
             new RecordingReplicationStep(order),
             new RecordingFanOutStep(order),
-            logger);
+            logger
+        );
 
-        TickResult result = pipeline.Execute(Tick.Zero);
+        var result = pipeline.Execute(Tick.Zero);
 
         Assert.Equal(1, result.ZonesFaulted);
         Assert.Equal(0, result.ZonesTicked);
@@ -774,33 +804,34 @@ public sealed class ServerTickPipelineTests
         Assert.DoesNotContain("fanout", order);
         Assert.False(zone.IsTickOpen);
 
-        string message = Assert.Single(logger.Messages);
+        var message = Assert.Single(logger.Messages);
         Assert.Contains(nameof(ZoneState.EndTick), message, StringComparison.Ordinal);
         Assert.DoesNotContain("unknown", message, StringComparison.Ordinal);
 
         // The staged snapshot's simulated vitals were discarded; the disconnect drain writes the original.
         var spawn = TestSpawns.Spawn(firstRecord, firstKey);
-        var session = new CryBits.Server.Accounts.SessionCharacter(spawn);
+        var session = new SessionCharacter(spawn);
         Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
 
         var pumped = persistence.Pump(Tick.Zero.Next);
 
         Assert.Equal(1, pumped.Enqueued);
-        CharacterRecord written = Assert.Single(worker.Enqueued);
+        var written = Assert.Single(worker.Enqueued);
         Assert.Equal(firstRecord.State.Vitals.Hp, written.State.Vitals.Hp);
     }
 
     [Fact]
     public void Pipeline_PropagatesADegradedPersistenceBoundary()
     {
-        var persistence = new RecordingPersistenceStep(new List<string>()) { Degraded = true };
+        var persistence = new RecordingPersistenceStep([]) { Degraded = true };
 
         var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
+            new RecordingIngressStep([]),
             new ZoneTickRegistry([TickTestKit.NewPlan()]),
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
-            persistence);
+            persistence
+        );
 
         var result = pipeline.Execute(Tick.Zero);
 
@@ -835,11 +866,12 @@ public sealed class ServerTickPipelineTests
         var plan = ZoneTickPlan.Create(zone, [SystemDescriptor.FromInstance(new MovingSystem())]);
 
         return NewPipeline(
-            new RecordingIngressStep(new List<string>()),
+            new RecordingIngressStep([]),
             new ZoneTickRegistry([plan]),
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
-            new RecordingPersistenceStep(new List<string>()));
+            new RecordingPersistenceStep([])
+        );
     }
 
     private static ServerTickPipeline NewPipeline(
@@ -850,7 +882,8 @@ public sealed class ServerTickPipelineTests
         IPersistenceTickStep persistence,
         IReplicationTickStep? replication = null,
         IEventFanOutStep? fanOut = null,
-        ILogger<ServerTickPipeline>? logger = null) =>
+        ILogger<ServerTickPipeline>? logger = null
+    ) =>
         new(
             ingress,
             zones,
@@ -860,11 +893,12 @@ public sealed class ServerTickPipelineTests
             ThirtyHertz,
             logger,
             replication: replication,
-            fanOut: fanOut);
+            fanOut: fanOut
+        );
 
     private static EntityHandle AddSnapshotPlayer(ZoneState zone, int x, int y, string name)
     {
-        EntityHandle player = ReplicationTestKit.NewPlayer(zone, x, y, name);
+        var player = ReplicationTestKit.NewPlayer(zone, x, y, name);
         _ = zone.World.Add(player, default(QuestLog));
         using (var write = zone.World.Write<PlayerProfile>(player))
         {
@@ -879,7 +913,10 @@ public sealed class ServerTickPipelineTests
     {
         private readonly List<string> _order;
 
-        public RecordingSystem(List<string> order) => _order = order;
+        public RecordingSystem(List<string> order)
+        {
+            _order = order;
+        }
 
         public void Execute(in SystemContext context) => _order.Add("zone");
     }
@@ -916,7 +953,10 @@ public sealed class ServerTickPipelineTests
     {
         private readonly List<string> _order;
 
-        public RecordingIngressStep(List<string> order) => _order = order;
+        public RecordingIngressStep(List<string> order)
+        {
+            _order = order;
+        }
 
         public Action<Tick>? OnDrain { get; init; }
 
@@ -936,7 +976,8 @@ public sealed class ServerTickPipelineTests
         var plan = ZoneTickPlan.Create(
             zone,
             [SystemDescriptor.FromInstance(new FactEmittingSystem(order))],
-            Captured());
+            Captured()
+        );
 
         var pipeline = NewPipeline(
             new RecordingIngressStep(order),
@@ -945,15 +986,14 @@ public sealed class ServerTickPipelineTests
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(order),
             new RecordingReplicationStep(order),
-            new RecordingFanOutStep(order));
+            new RecordingFanOutStep(order)
+        );
 
-        TickResult result = pipeline.Execute(Tick.Zero);
+        var result = pipeline.Execute(Tick.Zero);
 
         // The facts are drained after the replication pass refreshed the observer state, and before the
         // persistence pump runs.
-        Assert.Equal(
-            ["persistence:tick", "ingress", "zone", "replication", "fanout", "persistence"],
-            order);
+        Assert.Equal(["persistence:tick", "ingress", "zone", "replication", "fanout", "persistence"], order);
         Assert.Equal(1, result.EventsConsumed);
         Assert.Equal(0, result.EventsDropped);
         Assert.False(result.FanOutFaulted);
@@ -972,7 +1012,7 @@ public sealed class ServerTickPipelineTests
         {
             order.Add("fanout");
 
-            TickEventAccumulator? batch = plan.EventBatch;
+            var batch = plan.EventBatch;
             return new EventFanOutResult(batch?.Count ?? 0, batch?.DroppedCount ?? 0, false);
         }
     }
@@ -1021,9 +1061,7 @@ public sealed class ServerTickPipelineTests
 
     /// <summary>Stages a trade record that is committed when the zone tick commits.</summary>
     [System(Phase = SystemPhase.Simulation)]
-    private sealed class RecordTradeSystem(
-        TickCharacterPersistence persistence,
-        TradeJournalEntry entry) : ISystem
+    private sealed class RecordTradeSystem(TickCharacterPersistence persistence, TradeJournalEntry entry) : ISystem
     {
         public void Execute(in SystemContext context)
         {
@@ -1039,7 +1077,8 @@ public sealed class ServerTickPipelineTests
     private sealed class RecordTradesSystem(
         TickCharacterPersistence persistence,
         TradeJournalEntry first,
-        TradeJournalEntry second) : ISystem
+        TradeJournalEntry second
+    ) : ISystem
     {
         public void Execute(in SystemContext context)
         {
@@ -1052,9 +1091,8 @@ public sealed class ServerTickPipelineTests
 
     /// <summary>Stages a trade record and then throws, so the zone tick faults after the journal call.</summary>
     [System(Phase = SystemPhase.Simulation)]
-    private sealed class RecordTradeThenThrowSystem(
-        TickCharacterPersistence persistence,
-        TradeJournalEntry entry) : ISystem
+    private sealed class RecordTradeThenThrowSystem(TickCharacterPersistence persistence, TradeJournalEntry entry)
+        : ISystem
     {
         public void Execute(in SystemContext context)
         {
@@ -1102,7 +1140,8 @@ public sealed class ServerTickPipelineTests
             string changeType,
             string changeJson,
             Guid changeId,
-        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default)
+            System.Collections.Immutable.ImmutableArray<ItemHistoryRecord> history = default
+        )
         {
             TradeAttempts++;
 
@@ -1136,7 +1175,8 @@ public sealed class ServerTickPipelineTests
             EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter)
+            Func<TState, Exception?, string> formatter
+        )
         {
             Messages.Add(formatter(state, exception));
         }
@@ -1146,7 +1186,10 @@ public sealed class ServerTickPipelineTests
     {
         private readonly List<string> _order;
 
-        public RecordingPersistenceStep(List<string> order) => _order = order;
+        public RecordingPersistenceStep(List<string> order)
+        {
+            _order = order;
+        }
 
         public int Pumps { get; private set; }
 
@@ -1200,20 +1243,19 @@ public sealed class ServerTickPipelineTests
     {
         public int Rejected { get; private set; }
 
-        public void MissingRequiredComponent(EntityKey key, EntityHandle handle, ZoneId zone, ushort componentId)
-        {
-        }
+        public void MissingRequiredComponent(EntityKey key, EntityHandle handle, ZoneId zone, ushort componentId) { }
 
         public void SaveRejected(EntityKey key, EntityHandle handle, ZoneId zone) => Rejected++;
 
-        public void TrackingExhausted(EntityKey key, EntityHandle handle, ZoneId zone)
-        {
-        }
+        public void TrackingExhausted(EntityKey key, EntityHandle handle, ZoneId zone) { }
     }
 
     private sealed class FakeContentReadiness : IContentReadiness
     {
-        public FakeContentReadiness(ContentSnapshot? snapshot) => Snapshot = snapshot;
+        public FakeContentReadiness(ContentSnapshot? snapshot)
+        {
+            Snapshot = snapshot;
+        }
 
         public bool IsContentReady { get; init; } = true;
 

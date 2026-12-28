@@ -24,34 +24,31 @@ public readonly struct Result<T> : IEquatable<Result<T>>
 {
     private readonly T _value;
     private readonly Error _error;
-    private readonly bool _isSuccess;
 
     private Result(T value, Error error, bool isSuccess)
     {
         _value = value;
         _error = error;
-        _isSuccess = isSuccess;
+        IsSuccess = isSuccess;
     }
 
     /// <summary>Returns <see langword="true"/> when the operation succeeded.</summary>
-    public bool IsSuccess => _isSuccess;
+    public bool IsSuccess { get; }
 
     /// <summary>Returns <see langword="true"/> when the operation failed.</summary>
-    public bool IsFailure => !_isSuccess;
+    public bool IsFailure => !IsSuccess;
 
     /// <summary>The success value.</summary>
     /// <exception cref="InvalidOperationException">The result is a failure and carries no value.</exception>
     public T Value =>
-        _isSuccess
+        IsSuccess
             ? _value
             : throw new InvalidOperationException($"A failed result carries no value. Error: {_error.Code}.");
 
     /// <summary>The failure reason.</summary>
     /// <exception cref="InvalidOperationException">The result is a success and carries no error.</exception>
     public Error Error =>
-        _isSuccess
-            ? throw new InvalidOperationException("A successful result carries no error.")
-            : _error;
+        IsSuccess ? throw new InvalidOperationException("A successful result carries no error.") : _error;
 
     /// <summary>Creates a successful result.</summary>
     /// <param name="value">The success value, which may be <see langword="null"/> when <typeparamref name="T"/> allows it.</param>
@@ -65,7 +62,7 @@ public readonly struct Result<T> : IEquatable<Result<T>>
 
     /// <inheritdoc />
     public bool Equals(Result<T> other) =>
-        _isSuccess == other._isSuccess
+        IsSuccess == other.IsSuccess
         && EqualityComparer<Error>.Default.Equals(_error, other._error)
         && EqualityComparer<T>.Default.Equals(_value, other._value);
 
@@ -73,7 +70,7 @@ public readonly struct Result<T> : IEquatable<Result<T>>
     public override bool Equals(object? obj) => obj is Result<T> other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(_isSuccess, _error, _value);
+    public override int GetHashCode() => HashCode.Combine(IsSuccess, _error, _value);
 
     /// <summary>Compares two results for equality.</summary>
     /// <param name="left">The first result.</param>

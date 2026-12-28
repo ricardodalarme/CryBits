@@ -1,9 +1,9 @@
+using System.Runtime.CompilerServices;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Equipment;
-using System.Runtime.CompilerServices;
 
 namespace CryBits.Gameplay.Shared.Social;
 
@@ -33,4 +33,5 @@ public readonly record struct PlayerInspectedEvent(
     bool ShowsEquipment,
     InspectedItems Items,
     FixedString256 About,
-    Tick Tick);
+    Tick Tick
+);

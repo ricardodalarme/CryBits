@@ -1,51 +1,50 @@
-using CryBits.Gameplay.Server.Bank;
-using CryBits.Gameplay.Shared.Bank;
-using CryBits.Gameplay.Server.Registration;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Hotbar;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Server.Chat;
-using CryBits.Gameplay.Server.Combat;
-using CryBits.Gameplay.Server.Death;
-using CryBits.Gameplay.Server.Dialogues;
-using CryBits.Gameplay.Server.Equipment;
-using CryBits.Gameplay.Server.Hotbar;
-using CryBits.Gameplay.Server.Inventory;
-using CryBits.Gameplay.Server.Movement;
-using CryBits.Gameplay.Server.Progression;
-using CryBits.Gameplay.Server.Shops;
-using CryBits.Gameplay.Server.Vitals;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Bank;
+using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Crafting;
+using CryBits.Gameplay.Server.Death;
+using CryBits.Gameplay.Server.Dialogues;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Equipment;
 using CryBits.Gameplay.Server.Gathering;
-using CryBits.Simulation.Buffers;
+using CryBits.Gameplay.Server.Hotbar;
+using CryBits.Gameplay.Server.Inventory;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Progression;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Server.Shops;
+using CryBits.Gameplay.Server.Tests.Systems.Core;
+using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Bank;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Gathering;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Professions;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Effects;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Crafting;
-using CryBits.Gameplay.Shared.Gathering;
-using CryBits.Gameplay.Shared.Professions;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Inventory;
 
@@ -58,32 +57,31 @@ internal static class InventoryTestKit
     internal static readonly ContentId<ClassDefinition> HeroClass = CoreSystemTestKit.ClassId;
 
     /// <summary>A second class used to exercise the authored class restriction.</summary>
-    internal static readonly ContentId<ClassDefinition> MageClass =
-        new(Guid.Parse("77777777-8888-4999-8aaa-bbbbbbbbbbbb"));
+    internal static readonly ContentId<ClassDefinition> MageClass = new(
+        Guid.Parse("77777777-8888-4999-8aaa-bbbbbbbbbbbb")
+    );
 
     /// <summary>The currency item: the only <see cref="ItemKind.Currency"/> definition in the catalog.</summary>
-    internal static readonly ContentId<ItemDefinition> Gold =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<ItemDefinition> Gold = new(Guid.Parse("10000000-0000-4000-8000-000000000001"));
 
     /// <summary>A consumable that restores hit and magic points and grants experience.</summary>
-    internal static readonly ContentId<ItemDefinition> Elixir =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000002"));
+    internal static readonly ContentId<ItemDefinition> Elixir = new(Guid.Parse("10000000-0000-4000-8000-000000000002"));
 
     /// <summary>A weapon with positive attribute modifiers.</summary>
-    internal static readonly ContentId<ItemDefinition> Sword =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000003"));
+    internal static readonly ContentId<ItemDefinition> Sword = new(Guid.Parse("10000000-0000-4000-8000-000000000003"));
 
     /// <summary>An accessory with a negative endurance modifier, used to exercise the clamp.</summary>
-    internal static readonly ContentId<ItemDefinition> CursedCharm =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000004"));
+    internal static readonly ContentId<ItemDefinition> CursedCharm = new(
+        Guid.Parse("10000000-0000-4000-8000-000000000004")
+    );
 
     /// <summary>A weapon restricted to <see cref="MageClass"/>.</summary>
-    internal static readonly ContentId<ItemDefinition> MageStaff =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000005"));
+    internal static readonly ContentId<ItemDefinition> MageStaff = new(
+        Guid.Parse("10000000-0000-4000-8000-000000000005")
+    );
 
     /// <summary>A stackable material with a small authored stack cap.</summary>
-    internal static readonly ContentId<ItemDefinition> Rock =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000006"));
+    internal static readonly ContentId<ItemDefinition> Rock = new(Guid.Parse("10000000-0000-4000-8000-000000000006"));
 
     /// <summary>An armor piece used to test the unequip path.</summary>
     internal static readonly ContentId<ItemDefinition> Plate = new(Guid.Parse("10000000-0000-4000-8000-000000000007"));
@@ -92,99 +90,112 @@ internal static class InventoryTestKit
     internal static readonly ContentId<ItemDefinition> Gem = new(Guid.Parse("10000000-0000-4000-8000-000000000008"));
 
     /// <summary>The shop the merchant NPC opens.</summary>
-    internal static readonly ContentId<ShopDefinition> Market =
-        new(Guid.Parse("20000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<ShopDefinition> Market = new(Guid.Parse("20000000-0000-4000-8000-000000000001"));
 
     /// <summary>A bank with tabs of four squares: one own, one shared, one for sale.</summary>
-    internal static readonly ContentId<BankDefinition> Vault =
-        new(Guid.Parse("40000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<BankDefinition> Vault = new(Guid.Parse("40000000-0000-4000-8000-000000000001"));
 
     /// <summary>The crafting place of the fixture.</summary>
-    internal static readonly ContentId<CraftingStationDefinition> Forge =
-        new(Guid.Parse("50000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<CraftingStationDefinition> Forge = new(
+        Guid.Parse("50000000-0000-4000-8000-000000000001")
+    );
 
     /// <summary>Makes one plate of three rocks and two gold at the <see cref="Forge"/>.</summary>
-    internal static readonly ContentId<RecipeDefinition> ForgePlate =
-        new(Guid.Parse("51000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<RecipeDefinition> ForgePlate = new(
+        Guid.Parse("51000000-0000-4000-8000-000000000001")
+    );
 
     /// <summary>A second crafting place.</summary>
-    internal static readonly ContentId<CraftingStationDefinition> Loom =
-        new(Guid.Parse("50000000-0000-4000-8000-000000000002"));
+    internal static readonly ContentId<CraftingStationDefinition> Loom = new(
+        Guid.Parse("50000000-0000-4000-8000-000000000002")
+    );
 
     /// <summary>One plate of one rock at the forge, three ticks each.</summary>
-    internal static readonly ContentId<RecipeDefinition> SlowPlate =
-        new(Guid.Parse("51000000-0000-4000-8000-000000000002"));
+    internal static readonly ContentId<RecipeDefinition> SlowPlate = new(
+        Guid.Parse("51000000-0000-4000-8000-000000000002")
+    );
 
     /// <summary>One plate of one rock, made anywhere.</summary>
-    internal static readonly ContentId<RecipeDefinition> HandPlate =
-        new(Guid.Parse("51000000-0000-4000-8000-000000000003"));
+    internal static readonly ContentId<RecipeDefinition> HandPlate = new(
+        Guid.Parse("51000000-0000-4000-8000-000000000003")
+    );
 
     /// <summary>One plate of one rock, made anywhere with a sword at hand.</summary>
-    internal static readonly ContentId<RecipeDefinition> ToolPlate =
-        new(Guid.Parse("51000000-0000-4000-8000-000000000004"));
+    internal static readonly ContentId<RecipeDefinition> ToolPlate = new(
+        Guid.Parse("51000000-0000-4000-8000-000000000004")
+    );
 
     /// <summary>A one in a hundred chance that loses the rock.</summary>
-    internal static readonly ContentId<RecipeDefinition> LuckyPlate =
-        new(Guid.Parse("51000000-0000-4000-8000-000000000005"));
+    internal static readonly ContentId<RecipeDefinition> LuckyPlate = new(
+        Guid.Parse("51000000-0000-4000-8000-000000000005")
+    );
 
     /// <summary>A one in a hundred chance that keeps the rock.</summary>
-    internal static readonly ContentId<RecipeDefinition> SafePlate =
-        new(Guid.Parse("51000000-0000-4000-8000-000000000006"));
+    internal static readonly ContentId<RecipeDefinition> SafePlate = new(
+        Guid.Parse("51000000-0000-4000-8000-000000000006")
+    );
 
     /// <summary>One plate of one rock from level two.</summary>
-    internal static readonly ContentId<RecipeDefinition> ExpertPlate =
-        new(Guid.Parse("51000000-0000-4000-8000-000000000007"));
+    internal static readonly ContentId<RecipeDefinition> ExpertPlate = new(
+        Guid.Parse("51000000-0000-4000-8000-000000000007")
+    );
 
     /// <summary>A profession of three levels, ten experience for the second.</summary>
-    internal static readonly ContentId<ProfessionDefinition> Craft =
-        new(Guid.Parse("53000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<ProfessionDefinition> Craft = new(
+        Guid.Parse("53000000-0000-4000-8000-000000000001")
+    );
 
     /// <summary>One plate of one rock that teaches ten.</summary>
-    internal static readonly ContentId<RecipeDefinition> PracticePlate =
-        new(Guid.Parse("51000000-0000-4000-8000-000000000008"));
+    internal static readonly ContentId<RecipeDefinition> PracticePlate = new(
+        Guid.Parse("51000000-0000-4000-8000-000000000008")
+    );
 
     /// <summary>One plate of one rock from level two of <see cref="Craft"/>.</summary>
-    internal static readonly ContentId<RecipeDefinition> MasterPlate =
-        new(Guid.Parse("51000000-0000-4000-8000-000000000009"));
+    internal static readonly ContentId<RecipeDefinition> MasterPlate = new(
+        Guid.Parse("51000000-0000-4000-8000-000000000009")
+    );
 
     /// <summary>The NPC that names <see cref="Forge"/>.</summary>
-    internal static readonly ContentId<NpcDefinition> Smith =
-        new(Guid.Parse("30000000-0000-4000-8000-000000000003"));
+    internal static readonly ContentId<NpcDefinition> Smith = new(Guid.Parse("30000000-0000-4000-8000-000000000003"));
 
     /// <summary>One rock every three ticks, twice, then empty for a second.</summary>
-    internal static readonly ContentId<GatheringDefinition> RockVein =
-        new(Guid.Parse("52000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<GatheringDefinition> RockVein = new(
+        Guid.Parse("52000000-0000-4000-8000-000000000001")
+    );
 
     /// <summary>The same, with a sword at hand.</summary>
-    internal static readonly ContentId<GatheringDefinition> HardVein =
-        new(Guid.Parse("52000000-0000-4000-8000-000000000002"));
+    internal static readonly ContentId<GatheringDefinition> HardVein = new(
+        Guid.Parse("52000000-0000-4000-8000-000000000002")
+    );
 
     /// <summary>Always one gold.</summary>
-    internal static readonly ContentId<LootTableDefinition> VeinFinds =
-        new(Guid.Parse("52000000-0000-4000-8000-000000000003"));
+    internal static readonly ContentId<LootTableDefinition> VeinFinds = new(
+        Guid.Parse("52000000-0000-4000-8000-000000000003")
+    );
 
     /// <summary>The NPC that is a <see cref="RockVein"/>.</summary>
-    internal static readonly ContentId<NpcDefinition> Vein =
-        new(Guid.Parse("30000000-0000-4000-8000-000000000004"));
+    internal static readonly ContentId<NpcDefinition> Vein = new(Guid.Parse("30000000-0000-4000-8000-000000000004"));
 
     /// <summary>The NPC that is a <see cref="HardVein"/>.</summary>
-    internal static readonly ContentId<NpcDefinition> Seam =
-        new(Guid.Parse("30000000-0000-4000-8000-000000000005"));
+    internal static readonly ContentId<NpcDefinition> Seam = new(Guid.Parse("30000000-0000-4000-8000-000000000005"));
 
     /// <summary>The merchant NPC that names <see cref="Market"/>.</summary>
-    internal static readonly ContentId<NpcDefinition> Merchant =
-        new(Guid.Parse("30000000-0000-4000-8000-000000000001"));
+    internal static readonly ContentId<NpcDefinition> Merchant = new(
+        Guid.Parse("30000000-0000-4000-8000-000000000001")
+    );
 
     /// <summary>An NPC with no shop.</summary>
-    internal static readonly ContentId<NpcDefinition> PlainNpc =
-        new(Guid.Parse("30000000-0000-4000-8000-000000000002"));
+    internal static readonly ContentId<NpcDefinition> PlainNpc = new(
+        Guid.Parse("30000000-0000-4000-8000-000000000002")
+    );
 
     /// <summary>The authored stack cap of <see cref="Rock"/>.</summary>
     internal const int RockMaxStack = 5;
 
     /// <summary>The one visual effect of the fixture.</summary>
-    internal static readonly ContentId<VisualEffectDefinition> Sparkle =
-        new(Guid.Parse("e27f0000-0000-4000-8000-0000000000aa"));
+    internal static readonly ContentId<VisualEffectDefinition> Sparkle = new(
+        Guid.Parse("e27f0000-0000-4000-8000-0000000000aa")
+    );
 
     /// <summary>Creates a content snapshot with the item, shop, class, and NPC fixtures.</summary>
     /// <param name="withCurrency">Whether the catalog publishes the currency item.</param>
@@ -210,10 +221,10 @@ internal static class InventoryTestKit
         bool withShopDefinition = true,
         bool includeWarpMap = false,
         GameRules? rules = null,
-        (int Open, int Close) shopHours = default)
+        (int Open, int Close) shopHours = default
+    )
     {
-        var classes = new DefinitionCatalog<ClassDefinition>(
-        [
+        var classes = new DefinitionCatalog<ClassDefinition>([
             new ClassDefinition
             {
                 Id = HeroClass,
@@ -262,11 +273,7 @@ internal static class InventoryTestKit
                 MaxStack = 10,
                 Price = 10,
                 PotionExperience = 25,
-                Effects =
-                [
-                    new HealEffect(20),
-                    new ChangeVitalEffect(VitalKind.Mp, 10),
-                ],
+                Effects = [new HealEffect(20), new ChangeVitalEffect(VitalKind.Mp, 10)],
             },
             new()
             {
@@ -345,16 +352,18 @@ internal static class InventoryTestKit
 
         if (withSecondCurrency)
         {
-            items.Add(new ItemDefinition
-            {
-                Id = Gem,
-                Name = new LocalizationKey("item.gem.name"),
-                Icon = CoreSystemTestKit.Asset,
-                Kind = ItemKind.Currency,
-                Stackable = true,
-                MaxStack = 99,
-                Price = 1,
-            });
+            items.Add(
+                new ItemDefinition
+                {
+                    Id = Gem,
+                    Name = new LocalizationKey("item.gem.name"),
+                    Icon = CoreSystemTestKit.Asset,
+                    Kind = ItemKind.Currency,
+                    Stackable = true,
+                    MaxStack = 99,
+                    Price = 1,
+                }
+            );
         }
 
         var shopItems = new List<ShopItem>
@@ -370,8 +379,7 @@ internal static class InventoryTestKit
         }
 
         var shops = withShopDefinition
-            ? new DefinitionCatalog<ShopDefinition>(
-            [
+            ? new DefinitionCatalog<ShopDefinition>([
                 new ShopDefinition
                 {
                     Id = Market,
@@ -383,8 +391,7 @@ internal static class InventoryTestKit
             ])
             : DefinitionCatalog<ShopDefinition>.Empty;
 
-        var npcs = new DefinitionCatalog<NpcDefinition>(
-        [
+        var npcs = new DefinitionCatalog<NpcDefinition>([
             new NpcDefinition
             {
                 Id = Merchant,
@@ -438,10 +445,10 @@ internal static class InventoryTestKit
                 new DefinitionCatalog<ItemDefinition>(items),
                 npcs,
                 shops,
-                DefinitionCatalog<TilesetDefinition>.Empty)
+                DefinitionCatalog<TilesetDefinition>.Empty
+            )
             {
-                Banks = new DefinitionCatalog<BankDefinition>(
-                [
+                Banks = new DefinitionCatalog<BankDefinition>([
                     new BankDefinition
                     {
                         Id = Vault,
@@ -452,8 +459,7 @@ internal static class InventoryTestKit
                         TabPrice = 10,
                     },
                 ]),
-                LootTables = new DefinitionCatalog<LootTableDefinition>(
-                [
+                LootTables = new DefinitionCatalog<LootTableDefinition>([
                     new LootTableDefinition
                     {
                         Id = VeinFinds,
@@ -461,8 +467,7 @@ internal static class InventoryTestKit
                         Entries = [new LootTableEntry { Item = Gold, ChancePerMille = 1000 }],
                     },
                 ]),
-                Professions = new DefinitionCatalog<ProfessionDefinition>(
-                [
+                Professions = new DefinitionCatalog<ProfessionDefinition>([
                     new ProfessionDefinition
                     {
                         Id = Craft,
@@ -471,18 +476,23 @@ internal static class InventoryTestKit
                         ExperienceStep = 10,
                     },
                 ]),
-                GatheringSpots = new DefinitionCatalog<GatheringDefinition>(
-                [
-                    OneRockSpot(RockVein) with { Profession = Craft, ProfessionExperience = 10 },
-                    OneRockSpot(HardVein) with { Tool = Sword, Loot = VeinFinds },
+                GatheringSpots = new DefinitionCatalog<GatheringDefinition>([
+                    OneRockSpot(RockVein) with
+                    {
+                        Profession = Craft,
+                        ProfessionExperience = 10,
+                    },
+                    OneRockSpot(HardVein) with
+                    {
+                        Tool = Sword,
+                        Loot = VeinFinds,
+                    },
                 ]),
-                CraftingStations = new DefinitionCatalog<CraftingStationDefinition>(
-                [
+                CraftingStations = new DefinitionCatalog<CraftingStationDefinition>([
                     new CraftingStationDefinition { Id = Forge, Name = new LocalizationKey("station.forge.name") },
                     new CraftingStationDefinition { Id = Loom, Name = new LocalizationKey("station.loom.name") },
                 ]),
-                Recipes = new DefinitionCatalog<RecipeDefinition>(
-                [
+                Recipes = new DefinitionCatalog<RecipeDefinition>([
                     new RecipeDefinition
                     {
                         Id = ForgePlate,
@@ -495,57 +505,87 @@ internal static class InventoryTestKit
                         ],
                         Results = [new RecipeItem { Item = Plate }],
                     },
-                    OneRock(SlowPlate) with { Station = Forge, CraftTicks = 3 },
+                    OneRock(SlowPlate) with
+                    {
+                        Station = Forge,
+                        CraftTicks = 3,
+                    },
                     OneRock(HandPlate),
-                    OneRock(ToolPlate) with { Tools = [new RecipeItem { Item = Sword }] },
-                    OneRock(LuckyPlate) with { Chance = 1 },
-                    OneRock(SafePlate) with { Chance = 1, KeepOnFailure = true },
-                    OneRock(PracticePlate) with { Profession = Craft, ProfessionExperience = 10 },
-                    OneRock(MasterPlate) with { Profession = Craft, ProfessionLevel = 2 },
-                    OneRock(ExpertPlate) with { Conditions = [new LevelCondition(2)] },
+                    OneRock(ToolPlate) with
+                    {
+                        Tools = [new RecipeItem { Item = Sword }],
+                    },
+                    OneRock(LuckyPlate) with
+                    {
+                        Chance = 1,
+                    },
+                    OneRock(SafePlate) with
+                    {
+                        Chance = 1,
+                        KeepOnFailure = true,
+                    },
+                    OneRock(PracticePlate) with
+                    {
+                        Profession = Craft,
+                        ProfessionExperience = 10,
+                    },
+                    OneRock(MasterPlate) with
+                    {
+                        Profession = Craft,
+                        ProfessionLevel = 2,
+                    },
+                    OneRock(ExpertPlate) with
+                    {
+                        Conditions = [new LevelCondition(2)],
+                    },
                 ]),
-                VisualEffects = new DefinitionCatalog<VisualEffectDefinition>(
-                    [new VisualEffectDefinition { Id = Sparkle, Name = new LocalizationKey("effect.sparkle.name") }]),
+                VisualEffects = new DefinitionCatalog<VisualEffectDefinition>([
+                    new VisualEffectDefinition { Id = Sparkle, Name = new LocalizationKey("effect.sparkle.name") },
+                ]),
             },
             CoreSystemTestKit.NewMapCatalog(includeWarpMap: includeWarpMap),
             AssetCatalog.Empty,
             rules ?? Rules(),
-            LocalizationSet.Empty);
+            LocalizationSet.Empty
+        );
     }
 
-    private static NpcDefinition Spot(ContentId<NpcDefinition> id, ContentId<GatheringDefinition> spot) => new()
-    {
-        Id = id,
-        Name = new LocalizationKey("npc.plain.name"),
-        Sprite = CoreSystemTestKit.Asset,
-        Behavior = NpcBehavior.Idle,
-        Stats = new StatBlock(1, 1, 1, 1, 1),
-        Vitals = new Content.Definitions.Vitals(10, 0, 10, 0),
-        AggroRangeTiles = 0,
-        MovementSpeed = 0,
-        ExperienceReward = 0,
-        RespawnSeconds = 0,
-        Unattackable = true,
-        Gathering = spot,
-    };
+    private static NpcDefinition Spot(ContentId<NpcDefinition> id, ContentId<GatheringDefinition> spot) =>
+        new()
+        {
+            Id = id,
+            Name = new LocalizationKey("npc.plain.name"),
+            Sprite = CoreSystemTestKit.Asset,
+            Behavior = NpcBehavior.Idle,
+            Stats = new StatBlock(1, 1, 1, 1, 1),
+            Vitals = new Content.Definitions.Vitals(10, 0, 10, 0),
+            AggroRangeTiles = 0,
+            MovementSpeed = 0,
+            ExperienceReward = 0,
+            RespawnSeconds = 0,
+            Unattackable = true,
+            Gathering = spot,
+        };
 
-    private static GatheringDefinition OneRockSpot(ContentId<GatheringDefinition> id) => new()
-    {
-        Id = id,
-        Name = new LocalizationKey("gathering.vein.name"),
-        Ticks = 3,
-        Results = [new RecipeItem { Item = Rock }],
-        Uses = 2,
-        BackSeconds = 1,
-    };
+    private static GatheringDefinition OneRockSpot(ContentId<GatheringDefinition> id) =>
+        new()
+        {
+            Id = id,
+            Name = new LocalizationKey("gathering.vein.name"),
+            Ticks = 3,
+            Results = [new RecipeItem { Item = Rock }],
+            Uses = 2,
+            BackSeconds = 1,
+        };
 
-    private static RecipeDefinition OneRock(ContentId<RecipeDefinition> id) => new()
-    {
-        Id = id,
-        Name = new LocalizationKey("recipe.plate.name"),
-        Ingredients = [new RecipeMaterial { Item = Rock }],
-        Results = [new RecipeItem { Item = Plate }],
-    };
+    private static RecipeDefinition OneRock(ContentId<RecipeDefinition> id) =>
+        new()
+        {
+            Id = id,
+            Name = new LocalizationKey("recipe.plate.name"),
+            Ingredients = [new RecipeMaterial { Item = Rock }],
+            Results = [new RecipeItem { Item = Plate }],
+        };
 
     /// <summary>Creates the game rules the fixtures pin: no regeneration and fast movement.</summary>
     /// <param name="combat">The combat rules, or <see langword="null"/> for the default.</param>
@@ -557,7 +597,8 @@ internal static class InventoryTestKit
             new VitalsRules(0, 0, 0),
             GameRules.Default.Progression,
             GameRules.Default.Loot,
-            GameRules.Default.Shops)
+            GameRules.Default.Shops
+        )
         {
             // These fixtures hit players on purpose.
             FairPlay = new FairPlayRules { PlayersCanFight = true, ProtectionSeconds = 0 },
@@ -608,8 +649,8 @@ internal static class InventoryTestKit
         EffectHandlerRegistry? handlers = null,
         int maxChainDepth = EffectSystem.DefaultMaxChainDepth,
         int maxApplicationsPerTick = EffectSystem.DefaultMaxApplicationsPerTick,
-        CryBits.Gameplay.Server.History.IItemHistoryJournal? history = null) =>
-        new(content, reservations, handlers, maxChainDepth, maxApplicationsPerTick, history);
+        History.IItemHistoryJournal? history = null
+    ) => new(content, reservations, handlers, maxChainDepth, maxApplicationsPerTick, history);
 }
 
 /// <summary>One W4-H zone fixture: the complete core graph plus the inventory domain systems.</summary>
@@ -628,7 +669,8 @@ internal sealed class InventoryZone
         EffectHandlerRegistry? handlers = null,
         int maxChainDepth = EffectSystem.DefaultMaxChainDepth,
         int maxApplicationsPerTick = EffectSystem.DefaultMaxApplicationsPerTick,
-        CryBits.Gameplay.Server.History.IItemHistoryJournal? history = null)
+        History.IItemHistoryJournal? history = null
+    )
     {
         Banks = new MemoryBankVaults(_ => CoreSystemTestKit.Key(999));
         Content = content;
@@ -672,7 +714,7 @@ internal sealed class InventoryZone
     internal MemoryBankVaults Banks { get; }
 
     /// <summary>The map every fixture entity stands on.</summary>
-    internal MapId Map => CoreSystemTestKit.Map;
+    internal static MapId Map => CoreSystemTestKit.Map;
 
     /// <summary>The pinned content snapshot.</summary>
     internal ContentSnapshot Content { get; }
@@ -722,7 +764,8 @@ internal sealed class InventoryZone
         int endurance = 0,
         int intelligence = 0,
         int maxHp = 100,
-        int maxMp = 50)
+        int maxMp = 50
+    )
     {
         var handle = World.Create(CoreSystemTestKit.Key(key));
         var rules = Content.Rules;
@@ -735,10 +778,11 @@ internal sealed class InventoryZone
         World.Add(handle, inventory ?? InventoryState.Empty);
         World.Add(handle, equipment ?? EquipmentState.Empty);
         World.Add(handle, hotbar ?? HotbarState.Empty);
-        World.Add(handle, session ?? default(ShopSession));
+        World.Add(handle, session ?? default);
         World.Add(handle, default(DialogueSession));
         World.Add(handle, default(BankSession));
-        World.Add(handle, default(CraftingSession)); World.Add(handle, default(CraftingJob));
+        World.Add(handle, default(CraftingSession));
+        World.Add(handle, default(CraftingJob));
         World.Add(handle, default(GatheringJob));
         World.Add(handle, default(ProfessionBook));
         World.Add(handle, default(RecipeBook));
@@ -769,7 +813,8 @@ internal sealed class InventoryZone
         TilePosition tile,
         ContentId<NpcDefinition> definition,
         int hp = 10,
-        MapId? map = null)
+        MapId? map = null
+    )
     {
         var handle = World.Create(CoreSystemTestKit.Key(key));
         var rules = Content.Rules;
@@ -840,16 +885,13 @@ internal sealed class InventoryZone
         new(
             World,
             Content,
-            new TickContext(
-                new Tick(tick),
-                new TickRate(30),
-                CoreSystemTestKit.Revision,
-                CoreSystemTestKit.WorldSeed),
+            new TickContext(new Tick(tick), new TickRate(30), CoreSystemTestKit.Revision, CoreSystemTestKit.WorldSeed),
             Spatial,
             Random,
             Boundary.Commands,
             Boundary.Events,
-            Boundary.Structural);
+            Boundary.Structural
+        );
 
     /// <summary>Creates a world with every component the graph declares registered.</summary>
     private static World NewWorld()
@@ -865,13 +907,12 @@ internal sealed class InventoryZone
     Reads = [],
     Writes = [],
     RunsAfter = ["rpg.dialogue", "rpg.combat", "rpg.custom_vitals", "rpg.level_rewards"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 internal sealed class EventsStandIn : ISystem
 {
     /// <inheritdoc />
-    public void Execute(in SystemContext context)
-    {
-    }
+    public void Execute(in SystemContext context) { }
 }
 
 /// <summary>A reservation stub that marks a fixed set of inventory slots as reserved.</summary>
@@ -881,7 +922,10 @@ internal sealed class StubReservations : IInventoryReservationQuery
 
     /// <summary>Creates the stub.</summary>
     /// <param name="slots">The inventory slots that report as reserved.</param>
-    internal StubReservations(params int[] slots) => _slots = slots;
+    internal StubReservations(params int[] slots)
+    {
+        _slots = slots;
+    }
 
     /// <inheritdoc />
     public bool IsSlotReserved(EntityKey owner, int inventorySlot)

@@ -1,4 +1,3 @@
-using System.Linq;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
@@ -36,7 +35,8 @@ public sealed class EmoteWindow(ScreenContext context) : ClientWindow(context)
         bindings.Flags["window.emotes"] = () => IsOpen;
         bindings.Flags["emotes.available"] = () => Context.Content.Definitions.Emotes.All.Length > 0;
         bindings.Values["emotes.title"] = () => Context.Texts.Local("ui.emotes.title", "Gestures");
-        bindings.Values["emotes.hint"] = () => Context.Texts.Local("ui.emotes.hint", "Or type the command shown in the chat.");
+        bindings.Values["emotes.hint"] = () =>
+            Context.Texts.Local("ui.emotes.hint", "Or type the command shown in the chat.");
         bindings.Values["hud.emotes_button"] = () => Context.Texts.Local("ui.hud.emotes_button", "Gestures (G)");
         bindings.Lists["emotes.list"] = Rows;
         bindings.Actions["rpg.toggle_emotes"] = () => IsOpen = !IsOpen;
@@ -78,7 +78,7 @@ public sealed class EmoteWindow(ScreenContext context) : ClientWindow(context)
         }
     }
 
-    private IReadOnlyList<ListEntry> Rows()
+    private List<ListEntry> Rows()
     {
         var known = Known;
         var rows = new List<ListEntry>(known.Count);
@@ -86,9 +86,7 @@ public sealed class EmoteWindow(ScreenContext context) : ClientWindow(context)
         {
             var emote = known[index];
             var mark = index == Math.Clamp(_selected, 0, known.Count - 1) ? "> " : string.Empty;
-            rows.Add(new ListEntry(
-                $"{mark}{Context.Texts.Text(emote.Name)}  /{emote.Command}",
-                () => Make(emote.Id)));
+            rows.Add(new ListEntry($"{mark}{Context.Texts.Text(emote.Name)}  /{emote.Command}", () => Make(emote.Id)));
         }
 
         return rows;

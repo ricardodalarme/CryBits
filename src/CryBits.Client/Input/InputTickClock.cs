@@ -19,7 +19,11 @@ public sealed class InputTickClock
     {
         if (!double.IsFinite(ticksPerSecond) || ticksPerSecond <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(ticksPerSecond), ticksPerSecond, "The tick rate must be positive.");
+            throw new ArgumentOutOfRangeException(
+                nameof(ticksPerSecond),
+                ticksPerSecond,
+                "The tick rate must be positive."
+            );
         }
 
         _stepSeconds = 1.0 / ticksPerSecond;

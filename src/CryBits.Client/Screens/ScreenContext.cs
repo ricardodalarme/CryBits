@@ -25,7 +25,8 @@ public sealed class ScreenContext
         Func<ContentSnapshot> content,
         ClientOptionsStore? options,
         InterfaceBindings bindings,
-        Action<ScreenPart> added)
+        Action<ScreenPart> added
+    )
     {
         Session = session;
         World = world;
@@ -72,7 +73,7 @@ public sealed class ScreenContext
     public ContentSnapshot Content => _content();
 
     /// <summary>The player's replicated entity, once in the world.</summary>
-    public ReplicaEntity? Self => World.TryGet(Player.Key, out ReplicaEntity? entity) ? entity : null;
+    public ReplicaEntity? Self => World.TryGet(Player.Key, out var entity) ? entity : null;
 
     /// <summary>The player's own options.</summary>
     public ClientPreferences Options { get; }
@@ -102,7 +103,7 @@ public sealed class ScreenContext
     /// state this way without knowing its class.
     /// </summary>
     /// <param name="flag">The name the screen files use.</param>
-    public bool IsSet(string flag) => Bindings.TryGetFlag(flag, out Func<bool> value) && value();
+    public bool IsSet(string flag) => Bindings.TryGetFlag(flag, out var value) && value();
 
     /// <summary>
     /// The one instance of a small class two windows need. A <see cref="ScreenPart"/> is also fed frames
@@ -114,12 +115,12 @@ public sealed class ScreenContext
         where T : class
     {
         ArgumentNullException.ThrowIfNull(create);
-        if (_shared.TryGetValue(typeof(T), out object? existing))
+        if (_shared.TryGetValue(typeof(T), out var existing))
         {
             return (T)existing;
         }
 
-        T made = create(this);
+        var made = create(this);
         _shared.Add(typeof(T), made);
         if (made is ScreenPart part)
         {

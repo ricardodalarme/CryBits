@@ -90,8 +90,7 @@ public sealed class ClientSession
     /// <see cref="ClientSessionState.EnteringZone"/> may already receive the first keyframe, which is
     /// applied before the character is announced as placed.
     /// </remarks>
-    public bool CanApplySnapshots =>
-        State is ClientSessionState.EnteringZone or ClientSessionState.Active;
+    public bool CanApplySnapshots => State is ClientSessionState.EnteringZone or ClientSessionState.Active;
 
     /// <summary>Returns whether the session is closed and may be reconnected.</summary>
     public bool IsClosed => State == ClientSessionState.Disconnected;
@@ -126,18 +125,23 @@ public sealed class ClientSession
             return Close(ClientSessionError.ConnectionLost, @event, nowUnits);
         }
 
-        ClientSessionState from = State;
+        var from = State;
         ClientSessionState? to = @event switch
         {
             ClientSessionEvent.Connect when from == ClientSessionState.Disconnected => ClientSessionState.Connecting,
             ClientSessionEvent.Connected when from == ClientSessionState.Connecting => ClientSessionState.Handshaking,
-            ClientSessionEvent.HandshakeSucceeded when from == ClientSessionState.Handshaking => ClientSessionState.Authenticating,
-            ClientSessionEvent.Authenticated when from == ClientSessionState.Authenticating => ClientSessionState.CharacterSelect,
-            ClientSessionEvent.CharacterChosen when from == ClientSessionState.CharacterSelect => ClientSessionState.LoadingContent,
-            ClientSessionEvent.ContentLoaded when from == ClientSessionState.LoadingContent => ClientSessionState.EnteringZone,
+            ClientSessionEvent.HandshakeSucceeded when from == ClientSessionState.Handshaking =>
+                ClientSessionState.Authenticating,
+            ClientSessionEvent.Authenticated when from == ClientSessionState.Authenticating =>
+                ClientSessionState.CharacterSelect,
+            ClientSessionEvent.CharacterChosen when from == ClientSessionState.CharacterSelect =>
+                ClientSessionState.LoadingContent,
+            ClientSessionEvent.ContentLoaded when from == ClientSessionState.LoadingContent =>
+                ClientSessionState.EnteringZone,
             ClientSessionEvent.ZoneEntered when from == ClientSessionState.EnteringZone => ClientSessionState.Active,
             ClientSessionEvent.Disconnect when from == ClientSessionState.Active => ClientSessionState.Draining,
-            ClientSessionEvent.Disconnect when from != ClientSessionState.Disconnected => ClientSessionState.Disconnected,
+            ClientSessionEvent.Disconnect when from != ClientSessionState.Disconnected =>
+                ClientSessionState.Disconnected,
             ClientSessionEvent.Drained when from == ClientSessionState.Draining => ClientSessionState.Disconnected,
             _ => null,
         };
@@ -190,27 +194,25 @@ public sealed class ClientSession
 
     private ClientSessionTransition FailTimeout(long nowUnits)
     {
-        ClientSessionState from = State;
+        var from = State;
         Enter(ClientSessionState.Disconnected, nowUnits);
         LastError = ClientSessionError.Timeout;
 
         return ClientSessionTransition.Terminal(from, @event: null, ClientSessionError.Timeout);
     }
 
-    private ClientSessionTransition Close(
-        ClientSessionError error,
-        ClientSessionEvent @event,
-        long nowUnits)
+    private ClientSessionTransition Close(ClientSessionError error, ClientSessionEvent @event, long nowUnits)
     {
         if (State == ClientSessionState.Disconnected)
         {
             return ClientSessionTransition.Failure(
                 ClientSessionState.Disconnected,
                 @event,
-                ClientSessionError.InvalidTransition);
+                ClientSessionError.InvalidTransition
+            );
         }
 
-        ClientSessionState from = State;
+        var from = State;
         Enter(ClientSessionState.Disconnected, nowUnits);
         LastError = error;
         return ClientSessionTransition.Terminal(from, @event, error);

@@ -93,8 +93,7 @@ public sealed class ObserverAliasTableTests
         var key = Key(1);
         _ = table.Assign(new EntityHandle(0, 1), key);
 
-        var exception = Assert.Throws<AliasCollisionException>(
-            () => table.Assign(new EntityHandle(1, 1), key));
+        var exception = Assert.Throws<AliasCollisionException>(() => table.Assign(new EntityHandle(1, 1), key));
 
         Assert.Contains("already bound", exception.Message, StringComparison.Ordinal);
         Assert.Equal(1, table.Count);
@@ -123,8 +122,9 @@ public sealed class ObserverAliasTableTests
         Assert.Equal(0, table.Remaining);
         Assert.False(table.TryAssign(new EntityHandle(2, 1), Key(2), out _));
 
-        var exception = Assert.Throws<AliasCapacityExceededException>(
-            () => table.Assign(new EntityHandle(2, 1), Key(2)));
+        var exception = Assert.Throws<AliasCapacityExceededException>(() =>
+            table.Assign(new EntityHandle(2, 1), Key(2))
+        );
         Assert.Equal(2, exception.Capacity);
 
         Assert.True(table.Release(new EntityHandle(1, 1)));
@@ -138,8 +138,7 @@ public sealed class ObserverAliasTableTests
     {
         var table = new ObserverAliasTable(4);
 
-        var exception = Assert.Throws<UnknownAliasException>(
-            () => table.Resolve(new WireEntityId(4)));
+        var exception = Assert.Throws<UnknownAliasException>(() => table.Resolve(new WireEntityId(4)));
 
         Assert.Equal(SnapshotErrorCode.UnknownAlias, exception.ErrorCode);
         Assert.Equal(new WireEntityId(4), exception.Alias);

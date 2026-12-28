@@ -5,7 +5,7 @@ using CryBits.Core.Math;
 namespace CryBits.Contracts.Common;
 
 /// <summary>
-/// Argument validation shared by the command contracts, built-in and of games. Call it from <see cref="CryBits.Contracts.Modules.ICheckedCommand.Check"/>.
+/// Argument validation shared by the command contracts, built-in and of games. Call it from <see cref="Modules.ICheckedCommand.Check"/>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -13,7 +13,7 @@ namespace CryBits.Contracts.Common;
 /// <see cref="CommandValidationException"/> with the matching <see cref="CommandRejectionReason"/>, so
 /// ingress can report the failure without decoding a message. They are ingress-boundary checks, not the
 /// gameplay validation that produces
-/// <see cref="CryBits.Contracts.Common.CommandRejectedEvent"/>: a value that is in range
+/// <see cref="CommandRejectedEvent"/>: a value that is in range
 /// here can still be rejected by the simulation for a state or permission reason.
 /// </para>
 /// <para>
@@ -35,7 +35,8 @@ public static class CommandGuard
         {
             throw new CommandValidationException(
                 CommandRejectionReason.InvalidSequence,
-                "The command sequence must be non-zero; zero is reserved for system commands.");
+                "The command sequence must be non-zero; zero is reserved for system commands."
+            );
         }
     }
 
@@ -52,7 +53,8 @@ public static class CommandGuard
         {
             throw new CommandValidationException(
                 CommandRejectionReason.OutOfRange,
-                $"{parameterName} must name a real entity; EntityHandle.None is not a command target.");
+                $"{parameterName} must name a real entity; EntityHandle.None is not a command target."
+            );
         }
     }
 
@@ -70,7 +72,8 @@ public static class CommandGuard
         {
             throw new CommandValidationException(
                 CommandRejectionReason.OutOfRange,
-                $"{parameterName} must be non-negative and smaller than {capacity}.");
+                $"{parameterName} must be non-negative and smaller than {capacity}."
+            );
         }
     }
 
@@ -87,7 +90,8 @@ public static class CommandGuard
         {
             throw new CommandValidationException(
                 CommandRejectionReason.OutOfRange,
-                $"{parameterName} must be positive; a command cannot move zero items.");
+                $"{parameterName} must be positive; a command cannot move zero items."
+            );
         }
     }
 
@@ -106,7 +110,8 @@ public static class CommandGuard
         {
             throw new CommandValidationException(
                 CommandRejectionReason.OutOfRange,
-                $"{parameterName} carries {value}, which {typeof(TEnum).Name} does not define.");
+                $"{parameterName} carries {value}, which {typeof(TEnum).Name} does not define."
+            );
         }
     }
 
@@ -123,7 +128,8 @@ public static class CommandGuard
         {
             throw new CommandValidationException(
                 CommandRejectionReason.OutOfRange,
-                $"{parameterName} must be one of the four cardinal directions.");
+                $"{parameterName} must be one of the four cardinal directions."
+            );
         }
     }
 
@@ -139,7 +145,8 @@ public static class CommandGuard
         {
             throw new CommandValidationException(
                 CommandRejectionReason.OutOfRange,
-                $"{parameterName} must not be an empty map identity.");
+                $"{parameterName} must not be an empty map identity."
+            );
         }
     }
 
@@ -156,7 +163,8 @@ public static class CommandGuard
         {
             throw new CommandValidationException(
                 CommandRejectionReason.OutOfRange,
-                $"{parameterName} must not be an empty {typeof(T).Name} identity.");
+                $"{parameterName} must not be an empty {typeof(T).Name} identity."
+            );
         }
     }
 
@@ -178,7 +186,8 @@ public static class CommandGuard
         {
             throw new CommandValidationException(
                 CommandRejectionReason.InvalidMessage,
-                $"{parameterName} must contain at least one non-whitespace character.");
+                $"{parameterName} must contain at least one non-whitespace character."
+            );
         }
     }
 

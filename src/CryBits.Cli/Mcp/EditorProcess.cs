@@ -38,7 +38,7 @@ public sealed class EditorProcess : IEditorTransport
     public static async Task<EditorProcess> StartAsync(Repository repository, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(repository);
-        string program = await repository.BuildAsync("CryBits.Editor", ct).ConfigureAwait(false);
+        var program = await repository.BuildAsync("CryBits.Editor", ct).ConfigureAwait(false);
         var start = new ProcessStartInfo("dotnet")
         {
             WorkingDirectory = repository.Root,
@@ -51,7 +51,7 @@ public sealed class EditorProcess : IEditorTransport
         start.ArgumentList.Add(program);
         start.ArgumentList.Add("--agent");
         start.ArgumentList.Add("stdio");
-        Process process = Process.Start(start) ?? throw new InvalidOperationException("The editor process did not start.");
+        var process = Process.Start(start) ?? throw new InvalidOperationException("The editor process did not start.");
         return new EditorProcess(process);
     }
 
@@ -93,8 +93,8 @@ public sealed class EditorProcess : IEditorTransport
             {
                 await _input.WriteLineAsync(request.ToJsonString().AsMemory(), deadline.Token).ConfigureAwait(false);
                 await _input.FlushAsync(deadline.Token).ConfigureAwait(false);
-                string line = await _replies.Reader.ReadAsync(deadline.Token).ConfigureAwait(false);
-                JsonNode? reply = JsonNode.Parse(line);
+                var line = await _replies.Reader.ReadAsync(deadline.Token).ConfigureAwait(false);
+                var reply = JsonNode.Parse(line);
                 if (reply is not JsonObject answer)
                 {
                     throw new InvalidOperationException("The editor sent an unreadable reply.");
@@ -135,27 +135,31 @@ public sealed class EditorProcess : IEditorTransport
         {
             if (!_process.HasExited)
             {
-                await _input.WriteLineAsync("{\"command\":\"close\"}").ConfigureAwait(false);
+                await _input
+                    .WriteLineAsync( /*lang=json,strict*/
+                        "{\"command\":\"close\"}"
+                    )
+                    .ConfigureAwait(false);
                 await _input.FlushAsync().ConfigureAwait(false);
             }
         }
-        catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidOperationException)
-        {
-        }
+        catch (Exception exception)
+            when (exception is IOException or ObjectDisposedException or InvalidOperationException) { }
 
         try
         {
             _input.Close();
         }
-        catch (Exception exception) when (exception is IOException or ObjectDisposedException)
-        {
-        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException) { }
 
         try
         {
             if (!_process.HasExited)
             {
-                await _process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+                await _process
+                    .WaitForExitAsync(CancellationToken.None)
+                    .WaitAsync(TimeSpan.FromSeconds(5))
+                    .ConfigureAwait(false);
             }
         }
         catch (Exception exception) when (exception is TimeoutException or InvalidOperationException)
@@ -165,15 +169,15 @@ public sealed class EditorProcess : IEditorTransport
                 if (!_process.HasExited)
                 {
                     _process.Kill(entireProcessTree: true);
-                    _process.WaitForExit(2000);
+                    await _process
+                        .WaitForExitAsync(CancellationToken.None)
+                        .WaitAsync(TimeSpan.FromSeconds(2))
+                        .ConfigureAwait(false);
                 }
             }
-            catch (InvalidOperationException)
-            {
-            }
-            catch (System.ComponentModel.Win32Exception)
-            {
-            }
+            catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception) { }
+            catch (TimeoutException) { }
         }
 
         _process.Dispose();
@@ -211,9 +215,7 @@ public sealed class EditorProcess : IEditorTransport
                 Keep(line);
             }
         }
-        catch (ObjectDisposedException)
-        {
-        }
+        catch (ObjectDisposedException) { }
     }
 
     private void Keep(string line)

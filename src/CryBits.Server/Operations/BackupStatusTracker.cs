@@ -1,4 +1,4 @@
-using CryBits.Persistence.Backup;
+using CryBits.Persistence.EntityFrameworkCore.Archive;
 
 namespace CryBits.Server.Operations;
 
@@ -11,7 +11,8 @@ public sealed record BackupStatusSnapshot(
     DateTimeOffset? LastBackupAt,
     long LastBackupBytes,
     string LastBackupPath,
-    string LastBackupProblem);
+    string LastBackupProblem
+);
 
 /// <summary>The read seam the runtime health reports backup status through.</summary>
 public interface IBackupStatusSource

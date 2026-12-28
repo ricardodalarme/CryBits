@@ -1,5 +1,4 @@
 using CryBits.Persistence.Models;
-using System.Reflection;
 
 namespace CryBits.Persistence.Tests.Repositories;
 
@@ -10,8 +9,8 @@ public sealed class PersistenceAssemblyTests
     [Fact]
     public void Assembly_references_no_upper_layers()
     {
-        var references = typeof(AccountRecord).Assembly
-            .GetReferencedAssemblies()
+        var references = typeof(AccountRecord)
+            .Assembly.GetReferencedAssemblies()
             .Select(reference => reference.Name ?? string.Empty)
             .ToArray();
 

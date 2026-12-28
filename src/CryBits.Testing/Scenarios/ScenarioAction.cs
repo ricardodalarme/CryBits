@@ -25,7 +25,10 @@ public abstract class ScenarioAction
 {
     /// <summary>Initializes an action scheduled at a tick.</summary>
     /// <param name="tick">The tick the action applies at.</param>
-    protected ScenarioAction(Tick tick) => Tick = tick;
+    protected ScenarioAction(Tick tick)
+    {
+        Tick = tick;
+    }
 
     /// <summary>Gets the tick the action applies at.</summary>
     public Tick Tick { get; }

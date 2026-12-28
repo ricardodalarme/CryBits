@@ -73,32 +73,22 @@ public abstract class ClientWindow(ScreenContext context) : ScreenPart(context)
 
     /// <summary>Reads keys that work whenever playing and no text box has the keyboard.</summary>
     /// <param name="keys">This frame's keys.</param>
-    public virtual void ReadAlwaysKeys(ScreenKeys keys)
-    {
-    }
+    public virtual void ReadAlwaysKeys(ScreenKeys keys) { }
 
     /// <summary>Reads keys while the window is open and no item window is.</summary>
     /// <param name="keys">This frame's keys.</param>
-    public virtual void ReadOpenKeys(ScreenKeys keys)
-    {
-    }
+    public virtual void ReadOpenKeys(ScreenKeys keys) { }
 
     /// <summary>Reads keys while an item window is open; every window is asked.</summary>
     /// <param name="keys">This frame's keys.</param>
-    public virtual void ReadItemKeys(ScreenKeys keys)
-    {
-    }
+    public virtual void ReadItemKeys(ScreenKeys keys) { }
 
     /// <summary>Reads keys while no window is in the way of the game.</summary>
     /// <param name="keys">This frame's keys.</param>
-    public virtual void ReadWorldKeys(ScreenKeys keys)
-    {
-    }
+    public virtual void ReadWorldKeys(ScreenKeys keys) { }
 
     /// <summary>A screen file was put on display; a window that reads typed text takes hold of its boxes.</summary>
     /// <param name="screen">The screen's name.</param>
     /// <param name="ui">The interface showing it.</param>
-    public virtual void Shown(string screen, GumInterface ui)
-    {
-    }
+    public virtual void Shown(string screen, GumInterface ui) { }
 }

@@ -4,12 +4,19 @@ using CryBits.Client.Startup;
 
 try
 {
-    LaunchOptions options = LaunchOptions.Parse(args);
-    await using DesktopClient desktop = DesktopClient.Create(options);
+    var options = LaunchOptions.Parse(args);
+    await using var desktop = DesktopClient.Create(options);
     return ClientProgram.Run(desktop.Client, options.Play, new DesktopWindow(options.Size.Width, options.Size.Height));
 }
-catch (Exception exception) when (exception is ArgumentException or InvalidDataException or IOException or FormatException or InvalidOperationException)
+catch (Exception exception)
+    when (exception
+            is ArgumentException
+                or InvalidDataException
+                or IOException
+                or FormatException
+                or InvalidOperationException
+    )
 {
-    Console.Error.WriteLine(exception.Message);
+    await Console.Error.WriteLineAsync(exception.Message).ConfigureAwait(false);
     return 1;
 }

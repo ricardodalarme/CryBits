@@ -6,7 +6,6 @@ using CryBits.Server.Replication;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
 using CryBits.Server.Zones;
-using System.ComponentModel;
 
 namespace CryBits.Server.Tests;
 
@@ -23,7 +22,10 @@ internal sealed class RecordingTransport : ISessionTransport
 {
     private readonly List<string>? _order;
 
-    public RecordingTransport(List<string>? order = null) => _order = order;
+    public RecordingTransport(List<string>? order = null)
+    {
+        _order = order;
+    }
 
     public List<(ChannelKind Channel, DeliveryMode Delivery, byte[] Payload)> Sent { get; } = [];
 
@@ -47,7 +49,8 @@ internal sealed class RecordingTransport : ISessionTransport
         ReadOnlyMemory<byte> payload,
         ChannelKind channel,
         DeliveryMode delivery,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         Sent.Add((channel, delivery, payload.ToArray()));
 
@@ -83,7 +86,10 @@ internal sealed class RecordingDrainSteps : ISessionDrainSteps
         return ValueTask.CompletedTask;
     }
 
-    public ValueTask EnqueueCharacterSnapshotAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
+    public ValueTask EnqueueCharacterSnapshotAsync(
+        SessionDrainContext context,
+        CancellationToken cancellationToken = default
+    )
     {
         Record("enqueue");
         Enqueued = context.Character;
@@ -108,7 +114,8 @@ internal sealed class BlockingDrainSteps : ISessionDrainSteps
 
     public async ValueTask EnqueueCharacterSnapshotAsync(
         SessionDrainContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         Started.TrySetResult();
         try
@@ -157,7 +164,10 @@ internal sealed class FakeSessionManager : ISessionManager
 {
     private readonly List<string>? _order;
 
-    public FakeSessionManager(List<string>? order = null) => _order = order;
+    public FakeSessionManager(List<string>? order = null)
+    {
+        _order = order;
+    }
 
     public List<string> Calls { get; } = [];
 
@@ -181,8 +191,7 @@ internal sealed class FakeSessionManager : ISessionManager
         return false;
     }
 
-    public Task RunAsync(ITransportListener listener, CancellationToken cancellationToken) =>
-        Task.CompletedTask;
+    public Task RunAsync(ITransportListener listener, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public ValueTask PollTimeoutsAsync(CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
 
@@ -208,7 +217,10 @@ internal sealed class FakeTransportListener : ITransportListener
     public ValueTask<ISessionChannel> AcceptAsync(CancellationToken ct) =>
         throw new NotSupportedException("The fake listener is not driven by a test.");
 
-    public FakeTransportListener(List<string>? order = null) => _order = order;
+    public FakeTransportListener(List<string>? order = null)
+    {
+        _order = order;
+    }
 
     private readonly List<string>? _order;
 
@@ -222,9 +234,12 @@ internal sealed class FakeTransportListener : ITransportListener
     public bool Disposed { get; private set; }
 }
 
-internal sealed class FakeTransportFactory : CryBits.Server.Setup.IServerTransportFactory
+internal sealed class FakeTransportFactory : Server.Setup.IServerTransportFactory
 {
-    public FakeTransportFactory(List<string>? order = null) => Listener = new FakeTransportListener(order);
+    public FakeTransportFactory(List<string>? order = null)
+    {
+        Listener = new FakeTransportListener(order);
+    }
 
     public FakeTransportListener Listener { get; }
 
@@ -236,15 +251,16 @@ internal sealed class RecordingSnapshotService : ISnapshotService
 {
     private readonly List<string>? _order;
 
-    public RecordingSnapshotService(List<string>? order = null) => _order = order;
+    public RecordingSnapshotService(List<string>? order = null)
+    {
+        _order = order;
+    }
 
     public List<string> Calls { get; } = [];
 
     public bool HasBaseline(ZoneId zone) => true;
 
-    public void MarkBaseline(ZoneId zone)
-    {
-    }
+    public void MarkBaseline(ZoneId zone) { }
 
     public ValueTask DrainAsync(CancellationToken cancellationToken = default)
     {
@@ -253,16 +269,17 @@ internal sealed class RecordingSnapshotService : ISnapshotService
         return ValueTask.CompletedTask;
     }
 
-    public void Release(ZoneId zone)
-    {
-    }
+    public void Release(ZoneId zone) { }
 }
 
 internal sealed class RecordingWorldRuntime : IWorldRuntime
 {
     private readonly List<string>? _order;
 
-    public RecordingWorldRuntime(List<string>? order = null) => _order = order;
+    public RecordingWorldRuntime(List<string>? order = null)
+    {
+        _order = order;
+    }
 
     public List<string> Calls { get; } = [];
 
@@ -272,9 +289,7 @@ internal sealed class RecordingWorldRuntime : IWorldRuntime
 
     public Simulation.Zones.ZoneState? FindZone(ZoneId zone) => null;
 
-    public void DiscardZone(ZoneId zone)
-    {
-    }
+    public void DiscardZone(ZoneId zone) { }
 
     public Simulation.Zones.ZoneState CreateZone(ZoneId zone, ulong worldSeed = 0) =>
         throw new NotSupportedException("The recording world runtime simulates no zone.");
@@ -295,7 +310,10 @@ internal sealed class RecordingPersistenceWorker : ICharacterPersistenceWorker
 {
     private readonly List<string>? _order;
 
-    public RecordingPersistenceWorker(List<string>? order = null) => _order = order;
+    public RecordingPersistenceWorker(List<string>? order = null)
+    {
+        _order = order;
+    }
 
     public List<string> Calls { get; } = [];
 
@@ -311,19 +329,20 @@ internal sealed class RecordingPersistenceWorker : ICharacterPersistenceWorker
 
     public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public bool TryEnqueue(CryBits.Persistence.Models.CharacterRecord record, bool disconnectPriority) => true;
+    public bool TryEnqueue(Persistence.Models.CharacterRecord record, bool disconnectPriority) => true;
 
     public bool HasPending(Guid characterId) => false;
 
     public bool CanEnqueueTrades(int count) => true;
 
     public bool TryEnqueueJointSave(
-        CryBits.Persistence.Models.CharacterRecord first,
-        CryBits.Persistence.Models.CharacterRecord second,
+        Persistence.Models.CharacterRecord first,
+        Persistence.Models.CharacterRecord second,
         string changeType,
         string changeJson,
         Guid changeId,
-        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default) => true;
+        System.Collections.Immutable.ImmutableArray<Persistence.Models.ItemHistoryRecord> history = default
+    ) => true;
 
     public bool IsJointSavePending(Guid changeId) => false;
 
@@ -347,15 +366,18 @@ internal sealed class RecordingPersistenceWorker : ICharacterPersistenceWorker
     }
 }
 
-internal sealed class RecordingTickHost : CryBits.Server.Ticking.IServerTickHost
+internal sealed class RecordingTickHost : Server.Ticking.IServerTickHost
 {
     private readonly List<string> _order;
 
-    public RecordingTickHost(List<string> order) => _order = order;
+    public RecordingTickHost(List<string> order)
+    {
+        _order = order;
+    }
 
     public bool IsRunning { get; private set; }
 
-    public CryBits.Core.Time.Tick LastTick => CryBits.Core.Time.Tick.Zero;
+    public Core.Time.Tick LastTick => Core.Time.Tick.Zero;
 
     public long FaultedTickCount { get; set; }
 
@@ -400,7 +422,10 @@ internal sealed class RecordingCommandIngress : ISessionCommandIngress
 {
     private readonly List<string> _order;
 
-    public RecordingCommandIngress(List<string> order) => _order = order;
+    public RecordingCommandIngress(List<string> order)
+    {
+        _order = order;
+    }
 
     public bool Completed { get; private set; }
 
@@ -443,14 +468,15 @@ internal sealed class FakeAdminService : IAdminService
 {
     public int Calls { get; private set; }
 
-    public Task<CryBits.Core.Results.Result<AdminResult>> ExecuteAsync(
+    public Task<Core.Results.Result<AdminResult>> ExecuteAsync(
         AdminCommand command,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         Calls++;
         return Task.FromResult(
-            CryBits.Core.Results.Result<AdminResult>.Ok(
-                new AdminResult("ok", new Dictionary<string, string>())));
+            Core.Results.Result<AdminResult>.Ok(new AdminResult("ok", new Dictionary<string, string>()))
+        );
     }
 }
 
@@ -466,7 +492,8 @@ internal static class TestActorFactory
         int authenticatingTimeout = 10_000,
         int activeIdleTimeout = 120_000,
         IAdminService? admin = null,
-        CryBits.Server.Sessions.ServerIngressOptions? ingressOptions = null)
+        ServerIngressOptions? ingressOptions = null
+    )
     {
         return new SessionActor(
             new SessionId(Guid.CreateVersion7()),
@@ -475,14 +502,15 @@ internal static class TestActorFactory
             drain ?? new RecordingDrainSteps(),
             commands ?? new RecordingCommandSink(),
             gate ?? new FakeEntryGate { Baselines = { ZoneA } },
-            new CryBits.Server.Setup.SessionTimeoutOptions
+            new Server.Setup.SessionTimeoutOptions
             {
                 AuthenticatingMilliseconds = authenticatingTimeout,
                 ActiveIdleMilliseconds = activeIdleTimeout,
             },
             capacity,
             adminCommands: admin,
-            ingressOptions: ingressOptions);
+            ingressOptions: ingressOptions
+        );
     }
 
     public static readonly Guid ZoneA = Guid.Parse("11111111-1111-1111-1111-111111111111");

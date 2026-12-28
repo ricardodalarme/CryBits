@@ -1,5 +1,4 @@
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -24,8 +23,12 @@ public sealed class InterestManagerTests
     public void A_hidden_npc_is_left_out_for_the_player_who_hid_it()
     {
         var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
-        zone.World.Components.Register<NpcState>(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Ai.NpcState>());
-        zone.World.Components.Register<HiddenNpcs>(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spawning.HiddenNpcs>());
+        zone.World.Components.Register<NpcState>(
+            Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<NpcState>()
+        );
+        zone.World.Components.Register<HiddenNpcs>(
+            Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<HiddenNpcs>()
+        );
         var manager = new InterestManager();
         _ = manager.RegisterZone(zone);
         var kind = new ContentId<NpcDefinition>(Guid.Parse("55555555-5555-5555-5555-555555555555"));
@@ -255,14 +258,16 @@ public sealed class InterestManagerTests
             InterestTestKit.NewSession("00000000-0000-0000-0000-000000000014"),
             10,
             10,
-            EntityHandle.None);
+            EntityHandle.None
+        );
         _ = InterestTestKit.Observe(
             manager,
             secondZone,
             InterestTestKit.NewSession("00000000-0000-0000-0000-000000000015"),
             10,
             10,
-            EntityHandle.None);
+            EntityHandle.None
+        );
         _ = InterestTestKit.Spawn(firstZone, 5, 5);
         _ = InterestTestKit.Query(manager, first.Session);
         Assert.Equal(1, first.Aliases.Count);
@@ -385,8 +390,9 @@ public sealed class InterestManagerTests
     {
         var manager = new InterestManager();
 
-        _ = Assert.Throws<ArgumentException>(
-            () => manager.SetZonePolicy(new ZoneId(Guid.Parse("77777777-7777-7777-7777-777777777777")), new InterestPolicy()));
+        _ = Assert.Throws<ArgumentException>(() =>
+            manager.SetZonePolicy(new ZoneId(Guid.Parse("77777777-7777-7777-7777-777777777777")), new InterestPolicy())
+        );
     }
 
     /// <summary>A handoff for a session with no observer is rejected.</summary>
@@ -397,7 +403,6 @@ public sealed class InterestManagerTests
         var state = new ObserverState();
         state.EnterZone(new ZoneId(InterestTestKit.ZoneAId));
 
-        _ = Assert.Throws<ArgumentException>(
-            () => manager.SyncFrom(Session, state, InterestTestKit.Place(10, 10)));
+        _ = Assert.Throws<ArgumentException>(() => manager.SyncFrom(Session, state, InterestTestKit.Place(10, 10)));
     }
 }

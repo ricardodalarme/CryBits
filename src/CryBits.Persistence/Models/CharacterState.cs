@@ -1,7 +1,7 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Persistence.Models;
 
@@ -51,22 +51,11 @@ public sealed record CharacterState(
     ImmutableArray<ModuleSaveSection> Sections = default,
     ImmutableArray<CustomEquipmentSlotState> CustomEquipment = default,
     ImmutableArray<OwedItemState> Owed = default,
-    int Floor = 0)
+    int Floor = 0
+)
 {
     /// <summary>The maximum display-name length accepted by the durable document.</summary>
     public const int MaxDisplayNameLength = 64;
-
-    private readonly ZoneId _zone = RequireZone(Zone);
-    private readonly MapId _map = RequireMap(Map);
-    private readonly ContentId<ClassDefinition> _classId = RequireClassId(ClassId);
-    private readonly string _displayName = ValidateDisplayName(DisplayName);
-    private readonly int _level = ValidateLevel(Level);
-    private readonly ImmutableArray<InventorySlotState> _inventory = NormalizeInventory(Inventory);
-    private readonly ImmutableArray<EquipmentSlotState> _equipment = NormalizeEquipment(Equipment);
-    private readonly ImmutableArray<ModuleSaveSection> _sections = NormalizeSections(Sections);
-    private readonly ImmutableArray<CustomEquipmentSlotState> _customEquipment = NormalizeCustomEquipment(CustomEquipment);
-    private readonly ImmutableArray<OwedItemState> _owed = Owed.IsDefault ? [] : Owed;
-    private readonly long _playedTicks = ValidateNonNegative(PlayedTicks, nameof(PlayedTicks));
 
     /// <summary>The tile of <see cref="World"/>.</summary>
     public TilePosition Tile => World.ToTile();
@@ -75,41 +64,41 @@ public sealed record CharacterState(
     /// <exception cref="ArgumentException">The identity is empty.</exception>
     public ZoneId Zone
     {
-        get => _zone;
-        init => _zone = RequireZone(value);
-    }
+        get;
+        init => field = RequireZone(value);
+    } = RequireZone(Zone);
 
     /// <summary>The map the character was last on.</summary>
     /// <exception cref="ArgumentException">The identity is empty.</exception>
     public MapId Map
     {
-        get => _map;
-        init => _map = RequireMap(value);
-    }
+        get;
+        init => field = RequireMap(value);
+    } = RequireMap(Map);
 
     /// <summary>The character's class.</summary>
     /// <exception cref="ArgumentException">The identity is empty.</exception>
     public ContentId<ClassDefinition> ClassId
     {
-        get => _classId;
-        init => _classId = RequireClassId(value);
-    }
+        get;
+        init => field = RequireClassId(value);
+    } = RequireClassId(ClassId);
 
     /// <summary>The character's level.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is below 1.</exception>
     public int Level
     {
-        get => _level;
-        init => _level = ValidateLevel(value);
-    }
+        get;
+        init => field = ValidateLevel(value);
+    } = ValidateLevel(Level);
 
     /// <summary>The character's display name.</summary>
     /// <exception cref="ArgumentException">The name is blank or longer than <see cref="MaxDisplayNameLength"/>.</exception>
     public string DisplayName
     {
-        get => _displayName;
-        init => _displayName = ValidateDisplayName(value);
-    }
+        get;
+        init => field = ValidateDisplayName(value);
+    } = ValidateDisplayName(DisplayName);
 
     /// <summary>The occupied or explicitly empty inventory slots.</summary>
     /// <exception cref="ArgumentException">
@@ -117,9 +106,9 @@ public sealed record CharacterState(
     /// </exception>
     public ImmutableArray<InventorySlotState> Inventory
     {
-        get => _inventory;
-        init => _inventory = NormalizeInventory(value);
-    }
+        get;
+        init => field = NormalizeInventory(value);
+    } = NormalizeInventory(Inventory);
 
     /// <summary>The equipped or explicitly empty equipment slots.</summary>
     /// <exception cref="ArgumentException">
@@ -127,9 +116,9 @@ public sealed record CharacterState(
     /// </exception>
     public ImmutableArray<EquipmentSlotState> Equipment
     {
-        get => _equipment;
-        init => _equipment = NormalizeEquipment(value);
-    }
+        get;
+        init => field = NormalizeEquipment(value);
+    } = NormalizeEquipment(Equipment);
 
     /// <summary>The named, versioned module sections of the character.</summary>
     /// <exception cref="ArgumentException">
@@ -137,32 +126,32 @@ public sealed record CharacterState(
     /// </exception>
     public ImmutableArray<ModuleSaveSection> Sections
     {
-        get => _sections;
-        init => _sections = NormalizeSections(value);
-    }
+        get;
+        init => field = NormalizeSections(value);
+    } = NormalizeSections(Sections);
 
     /// <summary>The equipped items in content-defined equipment slots.</summary>
     /// <exception cref="ArgumentException">A slot key is blank or the same slot appears twice.</exception>
     public ImmutableArray<CustomEquipmentSlotState> CustomEquipment
     {
-        get => _customEquipment;
-        init => _customEquipment = NormalizeCustomEquipment(value);
-    }
+        get;
+        init => field = NormalizeCustomEquipment(value);
+    } = NormalizeCustomEquipment(CustomEquipment);
 
     /// <summary>Items the character is owed.</summary>
     public ImmutableArray<OwedItemState> Owed
     {
-        get => _owed;
-        init => _owed = value.IsDefault ? [] : value;
-    }
+        get;
+        init => field = value.IsDefault ? [] : value;
+    } = Owed.IsDefault ? [] : Owed;
 
     /// <summary>The total played time in authoritative ticks.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
     public long PlayedTicks
     {
-        get => _playedTicks;
-        init => _playedTicks = ValidateNonNegative(value, nameof(PlayedTicks));
-    }
+        get;
+        init => field = ValidateNonNegative(value, nameof(PlayedTicks));
+    } = ValidateNonNegative(PlayedTicks, nameof(PlayedTicks));
 
     /// <summary>
     /// Compares two documents by content, including the slot arrays.
@@ -197,9 +186,7 @@ public sealed record CharacterState(
             : value;
 
     private static MapId RequireMap(MapId value) =>
-        value.IsEmpty
-            ? throw new ArgumentException("A durable character state must name a map.", nameof(Map))
-            : value;
+        value.IsEmpty ? throw new ArgumentException("A durable character state must name a map.", nameof(Map)) : value;
 
     private static int ValidateLevel(int value) =>
         value < 1
@@ -222,14 +209,14 @@ public sealed record CharacterState(
         return text.Length > MaxDisplayNameLength
             ? throw new ArgumentException(
                 $"The display name must not exceed {MaxDisplayNameLength} characters.",
-                nameof(DisplayName))
+                nameof(DisplayName)
+            )
             : text;
     }
 
-    private static ImmutableArray<InventorySlotState> NormalizeInventory(
-        ImmutableArray<InventorySlotState> value)
+    private static ImmutableArray<InventorySlotState> NormalizeInventory(ImmutableArray<InventorySlotState> value)
     {
-        var slots = value.IsDefault ? ImmutableArray<InventorySlotState>.Empty : value;
+        var slots = value.IsDefault ? [] : value;
         var seen = new bool[InventorySlotState.Capacity];
         foreach (var slot in slots)
         {
@@ -237,14 +224,13 @@ public sealed record CharacterState(
             {
                 throw new ArgumentException(
                     $"Inventory slot {slot.Slot} is outside 0..{InventorySlotState.Capacity - 1} or carries an inconsistent amount.",
-                    nameof(Inventory));
+                    nameof(Inventory)
+                );
             }
 
             if (seen[slot.Slot])
             {
-                throw new ArgumentException(
-                    $"Inventory slot {slot.Slot} appears more than once.",
-                    nameof(Inventory));
+                throw new ArgumentException($"Inventory slot {slot.Slot} appears more than once.", nameof(Inventory));
             }
 
             seen[slot.Slot] = true;
@@ -253,10 +239,9 @@ public sealed record CharacterState(
         return slots;
     }
 
-    private static ImmutableArray<EquipmentSlotState> NormalizeEquipment(
-        ImmutableArray<EquipmentSlotState> value)
+    private static ImmutableArray<EquipmentSlotState> NormalizeEquipment(ImmutableArray<EquipmentSlotState> value)
     {
-        var slots = value.IsDefault ? ImmutableArray<EquipmentSlotState>.Empty : value;
+        var slots = value.IsDefault ? [] : value;
         var seen = new bool[EquipmentSlotState.Capacity];
         foreach (var slot in slots)
         {
@@ -264,14 +249,13 @@ public sealed record CharacterState(
             {
                 throw new ArgumentException(
                     $"Equipment slot {slot.Slot} is not a defined equipment position.",
-                    nameof(Equipment));
+                    nameof(Equipment)
+                );
             }
 
             if (seen[(int)slot.Slot])
             {
-                throw new ArgumentException(
-                    $"Equipment slot {slot.Slot} appears more than once.",
-                    nameof(Equipment));
+                throw new ArgumentException($"Equipment slot {slot.Slot} appears more than once.", nameof(Equipment));
             }
 
             seen[(int)slot.Slot] = true;
@@ -282,10 +266,10 @@ public sealed record CharacterState(
 
     private static ImmutableArray<ModuleSaveSection> NormalizeSections(ImmutableArray<ModuleSaveSection> value)
     {
-        var sections = value.IsDefault ? ImmutableArray<ModuleSaveSection>.Empty : value;
+        var sections = value.IsDefault ? [] : value;
         if (sections.IsEmpty)
         {
-            return ImmutableArray<ModuleSaveSection>.Empty;
+            return [];
         }
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -302,7 +286,8 @@ public sealed record CharacterState(
             {
                 throw new ArgumentException(
                     $"The module save section '{section.Name}' appears more than once.",
-                    nameof(Sections));
+                    nameof(Sections)
+                );
             }
         }
 
@@ -310,12 +295,13 @@ public sealed record CharacterState(
     }
 
     private static ImmutableArray<CustomEquipmentSlotState> NormalizeCustomEquipment(
-        ImmutableArray<CustomEquipmentSlotState> value)
+        ImmutableArray<CustomEquipmentSlotState> value
+    )
     {
-        var slots = value.IsDefault ? ImmutableArray<CustomEquipmentSlotState>.Empty : value;
+        var slots = value.IsDefault ? [] : value;
         if (slots.IsEmpty)
         {
-            return ImmutableArray<CustomEquipmentSlotState>.Empty;
+            return [];
         }
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -337,7 +323,8 @@ public sealed record CharacterState(
             {
                 throw new ArgumentException(
                     $"The custom equipment slot '{identity}' appears more than once.",
-                    nameof(CustomEquipment));
+                    nameof(CustomEquipment)
+                );
             }
         }
 

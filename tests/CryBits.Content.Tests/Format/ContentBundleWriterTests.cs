@@ -1,6 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Bundles;
 using CryBits.Content.Hashing;
 using CryBits.Content.Serialization;
@@ -65,14 +65,17 @@ public sealed class ContentBundleWriterTests
         var bundle = new ContentBundle(
             BundleTestData.Revision,
             BundleTestData.SchemaHash,
-            ImmutableArray.Create(
+            [
                 new ContentSection(ContentSectionId.Metadata, 1, new byte[] { 7 }, false),
                 new ContentSection(ContentSectionId.Assets, 1, new byte[] { 1 }, false),
-                new ContentSection(ContentSectionId.Definitions, 1, new byte[] { 2 }, false)));
+                new ContentSection(ContentSectionId.Definitions, 1, new byte[] { 2 }, false),
+            ]
+        );
 
         Assert.Equal(
             new[] { ContentSectionId.Assets, ContentSectionId.Definitions, ContentSectionId.Metadata },
-            bundle.Sections.Select(static section => section.Id).ToArray());
+            [.. bundle.Sections.Select(static section => section.Id)]
+        );
 
         var bytes = ContentBundleWriter.Write(bundle);
 
@@ -85,12 +88,16 @@ public sealed class ContentBundleWriterTests
     [Fact]
     public void Write_rejects_duplicate_section_ids()
     {
-        var exception = Assert.Throws<ArgumentException>(() => new ContentBundle(
-            BundleTestData.Revision,
-            BundleTestData.SchemaHash,
-            ImmutableArray.Create(
-                new ContentSection(ContentSectionId.Maps, 1, new byte[] { 1 }, false),
-                new ContentSection(ContentSectionId.Maps, 2, new byte[] { 2 }, false))));
+        var exception = Assert.Throws<ArgumentException>(() =>
+            new ContentBundle(
+                BundleTestData.Revision,
+                BundleTestData.SchemaHash,
+                [
+                    new ContentSection(ContentSectionId.Maps, 1, new byte[] { 1 }, false),
+                    new ContentSection(ContentSectionId.Maps, 2, new byte[] { 2 }, false),
+                ]
+            )
+        );
 
         Assert.Contains("repeats content section id", exception.Message, StringComparison.Ordinal);
     }
@@ -99,11 +106,13 @@ public sealed class ContentBundleWriterTests
     [Fact]
     public void Write_rejects_a_non_empty_bundle_with_an_empty_revision()
     {
-        var exception = Assert.Throws<ArgumentException>(() => new ContentBundle(
-            ContentRevision.Empty,
-            BundleTestData.SchemaHash,
-            ImmutableArray.Create(
-                new ContentSection(ContentSectionId.Maps, 1, new byte[] { 1 }, false))));
+        var exception = Assert.Throws<ArgumentException>(() =>
+            new ContentBundle(
+                ContentRevision.Empty,
+                BundleTestData.SchemaHash,
+                [new ContentSection(ContentSectionId.Maps, 1, new byte[] { 1 }, false)]
+            )
+        );
 
         Assert.Contains("non-empty content revision", exception.Message, StringComparison.Ordinal);
     }
@@ -114,9 +123,7 @@ public sealed class ContentBundleWriterTests
     {
         var bytes = ContentBundleWriter.Write(ContentBundle.Empty);
 
-        Assert.Equal(
-            ContentBundleFormat.HeaderSize + ContentBundleFormat.FooterSize,
-            bytes.Length);
+        Assert.Equal(ContentBundleFormat.HeaderSize + ContentBundleFormat.FooterSize, bytes.Length);
         Assert.Equal((ushort)0, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(56)));
     }
 
@@ -126,11 +133,13 @@ public sealed class ContentBundleWriterTests
     {
         var oversized = new byte[ContentBundleFormat.MaxSectionPayloadLength + 1];
 
-        var exception = Assert.Throws<ArgumentException>(() => new ContentBundle(
-            BundleTestData.Revision,
-            BundleTestData.SchemaHash,
-            ImmutableArray.Create(
-                new ContentSection(ContentSectionId.Assets, 1, oversized, false))));
+        var exception = Assert.Throws<ArgumentException>(() =>
+            new ContentBundle(
+                BundleTestData.Revision,
+                BundleTestData.SchemaHash,
+                [new ContentSection(ContentSectionId.Assets, 1, oversized, false)]
+            )
+        );
 
         Assert.Contains("maximum payload length", exception.Message, StringComparison.Ordinal);
     }
@@ -142,8 +151,8 @@ public sealed class ContentBundleWriterTests
         var payload = BundleTestData.Pattern(ContentBundleFormat.CompressionThreshold + 1);
 
         var bytes = ContentBundleWriter.Write(
-            BundleTestData.CreateSingle(
-                new ContentSection(ContentSectionId.Maps, 1, payload, false)));
+            BundleTestData.CreateSingle(new ContentSection(ContentSectionId.Maps, 1, payload, false))
+        );
 
         Assert.Equal(ContentBundleFormat.SectionFlagCompressed, BundleTestData.SectionFlags(bytes, 0));
         Assert.Equal((uint)payload.Length, BundleTestData.UncompressedLength(bytes, 0));
@@ -157,8 +166,8 @@ public sealed class ContentBundleWriterTests
         var payload = BundleTestData.Pattern(ContentBundleFormat.CompressionThreshold);
 
         var bytes = ContentBundleWriter.Write(
-            BundleTestData.CreateSingle(
-                new ContentSection(ContentSectionId.Maps, 1, payload, false)));
+            BundleTestData.CreateSingle(new ContentSection(ContentSectionId.Maps, 1, payload, false))
+        );
 
         Assert.Equal(0u, BundleTestData.SectionFlags(bytes, 0));
         Assert.Equal((uint)payload.Length, BundleTestData.CompressedLength(bytes, 0));
@@ -170,8 +179,8 @@ public sealed class ContentBundleWriterTests
     public void Write_honors_an_explicit_compression_request()
     {
         var bytes = ContentBundleWriter.Write(
-            BundleTestData.CreateSingle(
-                new ContentSection(ContentSectionId.Maps, 1, "tiny"u8.ToArray(), true)));
+            BundleTestData.CreateSingle(new ContentSection(ContentSectionId.Maps, 1, "tiny"u8.ToArray(), true))
+        );
 
         Assert.Equal(ContentBundleFormat.SectionFlagCompressed, BundleTestData.SectionFlags(bytes, 0));
         Assert.Equal(4u, BundleTestData.UncompressedLength(bytes, 0));
@@ -183,8 +192,8 @@ public sealed class ContentBundleWriterTests
     public void Write_never_compresses_an_empty_payload()
     {
         var bytes = ContentBundleWriter.Write(
-            BundleTestData.CreateSingle(
-                new ContentSection(ContentSectionId.Maps, 1, ReadOnlyMemory<byte>.Empty, true)));
+            BundleTestData.CreateSingle(new ContentSection(ContentSectionId.Maps, 1, ReadOnlyMemory<byte>.Empty, true))
+        );
 
         Assert.Equal(0u, BundleTestData.SectionFlags(bytes, 0));
         Assert.Equal(0u, BundleTestData.CompressedLength(bytes, 0));
@@ -199,17 +208,11 @@ public sealed class ContentBundleWriterTests
 
         Assert.Equal(ContentBundleFormat.Magic, BinaryPrimitives.ReadUInt32LittleEndian(bytes));
         Assert.Equal("CBND"u8.ToArray(), bytes[..4]);
-        Assert.Equal(
-            ContentBundleFormat.CurrentVersion,
-            BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)));
+        Assert.Equal(ContentBundleFormat.CurrentVersion, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)));
         Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(6)));
         Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(58)));
-        Assert.Equal(
-            (uint)ContentBundleFormat.HeaderSize,
-            BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(60)));
-        Assert.Equal(
-            (ushort)bundle.Sections.Length,
-            BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(56)));
+        Assert.Equal((uint)ContentBundleFormat.HeaderSize, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(60)));
+        Assert.Equal((ushort)bundle.Sections.Length, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(56)));
 
         var expectedSchema = new byte[ContentHash.Size];
         bundle.SchemaHash.WriteTo(expectedSchema);
@@ -238,7 +241,8 @@ public sealed class ContentBundleWriterTests
         Assert.Equal(expectedRoot, bytes.AsSpan(footer, ContentHash.Size).ToArray());
         Assert.Equal(
             ContentBundleFormat.Magic,
-            BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(footer + ContentHash.Size)));
+            BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(footer + ContentHash.Size))
+        );
     }
 
     /// <summary>A section hash covers the uncompressed payload, not the compressed bytes.</summary>
@@ -247,8 +251,8 @@ public sealed class ContentBundleWriterTests
     {
         var payload = BundleTestData.Pattern(5000);
         var bytes = ContentBundleWriter.Write(
-            BundleTestData.CreateSingle(
-                new ContentSection(ContentSectionId.Maps, 1, payload, false)));
+            BundleTestData.CreateSingle(new ContentSection(ContentSectionId.Maps, 1, payload, false))
+        );
 
         Assert.True(BundleTestData.CompressedLength(bytes, 0) < payload.Length);
 
@@ -264,11 +268,12 @@ public sealed class ContentBundleWriterTests
         var bundle = BundleTestData.CreateSample();
         var bytes = ContentBundleWriter.Write(bundle);
 
-        long expected = ContentBundleFormat.HeaderSize +
-            ((long)bundle.Sections.Length * ContentBundleFormat.SectionEntrySize) +
-            BundleTestData.CompressedLength(bytes, 0) +
-            BundleTestData.CompressedLength(bytes, 1) +
-            ContentBundleFormat.FooterSize;
+        var expected =
+            ContentBundleFormat.HeaderSize
+            + ((long)bundle.Sections.Length * ContentBundleFormat.SectionEntrySize)
+            + BundleTestData.CompressedLength(bytes, 0)
+            + BundleTestData.CompressedLength(bytes, 1)
+            + ContentBundleFormat.FooterSize;
 
         Assert.Equal(expected, bytes.Length);
     }
@@ -292,9 +297,17 @@ public sealed class ContentBundleWriterTests
     /// <summary>A forward-only stream that cannot seek, used as a write destination.</summary>
     private sealed class NonSeekableWriteStream : Stream
     {
+        [SuppressMessage(
+            "Usage",
+            "CA2213:Disposable fields should be disposed",
+            Justification = "The caller owns and disposes the inner stream."
+        )]
         private readonly Stream _inner;
 
-        internal NonSeekableWriteStream(Stream inner) => _inner = inner;
+        internal NonSeekableWriteStream(Stream inner)
+        {
+            _inner = inner;
+        }
 
         public override bool CanRead => false;
 
@@ -318,8 +331,7 @@ public sealed class ContentBundleWriterTests
 
         public override void SetLength(long value) => throw new NotSupportedException();
 
-        public override void Write(byte[] buffer, int offset, int count) =>
-            _inner.Write(buffer, offset, count);
+        public override void Write(byte[] buffer, int offset, int count) => _inner.Write(buffer, offset, count);
 
         public override void Write(ReadOnlySpan<byte> buffer) => _inner.Write(buffer);
     }

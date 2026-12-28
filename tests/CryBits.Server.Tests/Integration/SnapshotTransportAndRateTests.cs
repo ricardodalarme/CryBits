@@ -1,3 +1,4 @@
+using System.Buffers;
 using CryBits.Client.Replication;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
@@ -8,11 +9,9 @@ using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
-using CryBits.Server.Replication;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Tests.Sessions;
 using CryBits.Simulation.Scheduling;
-using System.Buffers;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -26,21 +25,19 @@ public sealed class SnapshotTransportAndRateTests
     public async Task The_first_view_travels_reliably_on_bulk_and_deltas_use_unreliable_snapshots()
     {
         using var harness = new RuntimeHarness();
-        EntityHandle player = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync(supportsUnreliableSnapshots: true);
+        var player = harness.SpawnPlayer();
+        var session = await harness.JoinAsync(supportsUnreliableSnapshots: true);
 
         harness.Tick();
 
         var first = Assert.Single(session.Transport.Sent);
         Assert.Equal(ChannelKind.Bulk, first.Channel);
         Assert.Equal(DeliveryMode.ReliableOrdered, first.Delivery);
-        Assert.True(TryDecodeSnapshot(first.Channel, first.Payload, out SnapshotReadResult keyframe));
+        Assert.True(TryDecodeSnapshot(first.Channel, first.Payload, out var keyframe));
         Assert.True(keyframe.Success);
         Assert.True((keyframe.Header.Flags & SnapshotFlags.Keyframe) != 0);
         Assert.Equal(harness.ZoneId, keyframe.Header.Zone);
-        Assert.Contains(
-            keyframe.Spawns,
-            spawn => spawn.Key == harness.Zone.World.Entities.Key(player));
+        Assert.Contains(keyframe.Spawns, spawn => spawn.Key == harness.Zone.World.Entities.Key(player));
         Assert.True(session.Actor.Observer.AcknowledgeSnapshot(keyframe.Header.SnapshotSequence));
 
         harness.Tick();
@@ -48,7 +45,7 @@ public sealed class SnapshotTransportAndRateTests
         var deltaFrame = Assert.Single(session.Transport.Sent.Skip(1));
         Assert.Equal(ChannelKind.Snapshots, deltaFrame.Channel);
         Assert.Equal(DeliveryMode.UnreliableSequenced, deltaFrame.Delivery);
-        SnapshotReadResult delta = SnapshotCodec.Read(new ReadOnlySequence<byte>(deltaFrame.Payload));
+        var delta = SnapshotCodec.Read(new ReadOnlySequence<byte>(deltaFrame.Payload));
         Assert.True(delta.Success);
         Assert.Equal(keyframe.Header.SnapshotSequence, delta.Header.BaselineSequence);
         Assert.Equal(keyframe.Header.SnapshotSequence + 1, delta.Header.SnapshotSequence);
@@ -65,7 +62,7 @@ public sealed class SnapshotTransportAndRateTests
         }
 
         _ = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync(supportsUnreliableSnapshots: true);
+        var session = await harness.JoinAsync(supportsUnreliableSnapshots: true);
 
         for (var tick = 0; tick < 10; tick++)
         {
@@ -73,7 +70,7 @@ public sealed class SnapshotTransportAndRateTests
         }
 
         var only = Assert.Single(session.Transport.Sent);
-        Assert.True(TryDecodeSnapshot(only.Channel, only.Payload, out SnapshotReadResult keyframe));
+        Assert.True(TryDecodeSnapshot(only.Channel, only.Payload, out var keyframe));
         Assert.Equal(201, keyframe.Spawns.Count);
 
         // A client that was not ready for it gets another after the wait.
@@ -92,8 +89,8 @@ public sealed class SnapshotTransportAndRateTests
         _ = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
         var other = new EntityKey(Guid.Parse("b2000000-0000-4000-8000-000000000009"));
         _ = harness.SpawnPlayer(11, 10, other, "Bob");
-        JoinedSession stalled = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
-        JoinedSession healthy = await harness.JoinAsync(key: other);
+        var stalled = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
+        var healthy = await harness.JoinAsync(key: other);
         var never = new TaskCompletionSource();
         stalled.Transport.SendBehavior = _ => new ValueTask(never.Task);
 
@@ -109,7 +106,7 @@ public sealed class SnapshotTransportAndRateTests
     private static uint LastSequence(JoinedSession session)
     {
         var last = session.Transport.Sent[^1];
-        Assert.True(TryDecodeSnapshot(last.Channel, last.Payload, out SnapshotReadResult snapshot));
+        Assert.True(TryDecodeSnapshot(last.Channel, last.Payload, out var snapshot));
         return snapshot.Header.SnapshotSequence;
     }
 
@@ -118,19 +115,22 @@ public sealed class SnapshotTransportAndRateTests
     {
         using var harness = new RuntimeHarness(systems: []);
         _ = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync(supportsUnreliableSnapshots: true);
+        var session = await harness.JoinAsync(supportsUnreliableSnapshots: true);
         harness.Tick();
-        Assert.True(TryDecodeSnapshot(ChannelKind.Bulk, session.Transport.Sent[0].Payload, out SnapshotReadResult keyframe));
+        Assert.True(TryDecodeSnapshot(ChannelKind.Bulk, session.Transport.Sent[0].Payload, out var keyframe));
         Assert.True(session.Actor.Observer.AcknowledgeSnapshot(keyframe.Header.SnapshotSequence));
-        session.Transport.SendBehavior = channel => channel == ChannelKind.Snapshots
-            ? ValueTask.FromException(new TransportException(new TransportError(TransportErrorCode.Unsupported, "too big")))
-            : ValueTask.CompletedTask;
+        session.Transport.SendBehavior = channel =>
+            channel == ChannelKind.Snapshots
+                ? ValueTask.FromException(
+                    new TransportException(new TransportError(TransportErrorCode.Unsupported, "too big"))
+                )
+                : ValueTask.CompletedTask;
 
         harness.Tick();
 
         var reliable = session.Transport.Sent[^1];
         Assert.Equal((ChannelKind.Bulk, DeliveryMode.ReliableOrdered), (reliable.Channel, reliable.Delivery));
-        Assert.True(TryDecodeSnapshot(reliable.Channel, reliable.Payload, out SnapshotReadResult delta));
+        Assert.True(TryDecodeSnapshot(reliable.Channel, reliable.Payload, out var delta));
         Assert.Equal(keyframe.Header.SnapshotSequence, delta.Header.BaselineSequence);
     }
 
@@ -143,11 +143,11 @@ public sealed class SnapshotTransportAndRateTests
     {
         using var harness = new RuntimeHarness(snapshotRate: rate, systems: []);
         _ = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync(supportsUnreliableSnapshots: true);
+        var session = await harness.JoinAsync(supportsUnreliableSnapshots: true);
 
         const int TickRate = 30;
         const int Seconds = 30;
-        int ticks = TickRate * Seconds;
+        var ticks = TickRate * Seconds;
         var processed = 0;
         var snapshots = 0;
 
@@ -157,8 +157,7 @@ public sealed class SnapshotTransportAndRateTests
             while (processed < session.Transport.Sent.Count)
             {
                 var frame = session.Transport.Sent[processed++];
-                if (!TryDecodeSnapshot(frame.Channel, frame.Payload, out SnapshotReadResult snapshot)
-                    || !snapshot.Success)
+                if (!TryDecodeSnapshot(frame.Channel, frame.Payload, out var snapshot) || !snapshot.Success)
                 {
                     continue;
                 }
@@ -184,22 +183,17 @@ public sealed class SnapshotTransportAndRateTests
         const int MaxUpdateLagTicks = 6 * TickRate;
 
         var mutator = new MutateNpcsProbeSystem();
-        using var harness = new RuntimeHarness(
-            snapshotRate: rate,
-            systems: [mutator]);
+        using var harness = new RuntimeHarness(snapshotRate: rate, systems: [mutator]);
         var keys = new List<EntityKey>(Entities);
         for (var index = 0; index < Entities; index++)
         {
-            EntityHandle npc = ReplicationTestKit.NewNpc(
-                harness.Zone,
-                2 + (index % 20),
-                2 + (index / 20));
+            var npc = ReplicationTestKit.NewNpc(harness.Zone, 2 + (index % 20), 2 + (index / 20));
             keys.Add(harness.Zone.World.Entities.Key(npc));
         }
 
         _ = harness.SpawnPlayer();
         var keySet = keys.ToHashSet();
-        JoinedSession session = await harness.JoinAsync(supportsUnreliableSnapshots: true);
+        var session = await harness.JoinAsync(supportsUnreliableSnapshots: true);
         var random = DeterministicRandom.Create(0xE05_0400UL ^ (ulong)rate);
         var synchronizer = new ReplicaSynchronizer(new ReplicaWorld(), harness.ZoneId);
         var aliasKeys = new Dictionary<uint, EntityKey>();
@@ -215,18 +209,17 @@ public sealed class SnapshotTransportAndRateTests
         {
             var tickResult = harness.Tick();
             Assert.True(tickResult.ZonesFaulted == 0, $"tick {tick}: {tickResult}");
-            long now = harness.CurrentTick.Value;
+            var now = harness.CurrentTick.Value;
 
             while (processed < session.Transport.Sent.Count)
             {
                 var frame = session.Transport.Sent[processed++];
-                if (!TryDecodeSnapshot(frame.Channel, frame.Payload, out SnapshotReadResult snapshot)
-                    || !snapshot.Success)
+                if (!TryDecodeSnapshot(frame.Channel, frame.Payload, out var snapshot) || !snapshot.Success)
                 {
                     continue;
                 }
 
-                bool reliable = frame.Channel == ChannelKind.Bulk;
+                var reliable = frame.Channel == ChannelKind.Bulk;
                 if (!reliable && random.NextInt32(1000) < 50)
                 {
                     lost++;
@@ -240,15 +233,15 @@ public sealed class SnapshotTransportAndRateTests
 
                 applied++;
                 receivedBytes += frame.Payload.Length;
-                foreach (EntitySpawnSnapshot spawn in snapshot.Spawns)
+                foreach (var spawn in snapshot.Spawns)
                 {
                     aliasKeys[spawn.Id.Value] = spawn.Key;
                     NoteSeen(spawn.Key, now, keySet, lastSeen, maxLag);
                 }
 
-                foreach (EntityUpdateSnapshot update in snapshot.Updates)
+                foreach (var update in snapshot.Updates)
                 {
-                    if (aliasKeys.TryGetValue(update.Id.Value, out EntityKey key))
+                    if (aliasKeys.TryGetValue(update.Id.Value, out var key))
                     {
                         NoteSeen(key, now, keySet, lastSeen, maxLag);
                         if (keySet.Contains(key))
@@ -263,19 +256,21 @@ public sealed class SnapshotTransportAndRateTests
         }
 
         double seconds = Seconds;
-        double bytesPerSecond = receivedBytes / seconds;
-        _ = harness.Interest.TryGetObserver(session.Id, out ObserverInterest observer);
+        var bytesPerSecond = receivedBytes / seconds;
+        _ = harness.Interest.TryGetObserver(session.Id, out var observer);
         TestContext.Current.TestOutputHelper?.WriteLine(
-            $"{rate}Hz: snapshots={applied} lost={lost} bytesPerSecond={bytesPerSecond:F0} maxLagTicks={(maxLag.Count == 0 ? 0 : maxLag.Values.Max())} visible={observer?.VisibleEntityCount} assigned={observer?.AssignedAliases.Count} pending={observer?.PendingSpawns.Length} unaliased={observer?.UnaliasedCount}");
+            $"{rate}Hz: snapshots={applied} lost={lost} bytesPerSecond={bytesPerSecond:F0} maxLagTicks={(maxLag.Count == 0 ? 0 : maxLag.Values.Max())} visible={observer?.VisibleEntityCount} assigned={observer?.AssignedAliases.Count} pending={observer?.PendingSpawns.Length} unaliased={observer?.UnaliasedCount}"
+        );
 
         Assert.True(lost > 0, "The 5% loss rule must have dropped at least one snapshot.");
         Assert.Equal(Entities, lastSeen.Count);
         Assert.Equal(Entities, updated.Count);
-        Assert.All(
-            keys,
-            key => Assert.True(
+        Assert.All(keys, key =>
+            Assert.True(
                 maxLag[key] <= MaxUpdateLagTicks,
-                $"Entity {key} waited {maxLag[key]} ticks between updates at {rate} Hz; the stated bound is {MaxUpdateLagTicks}."));
+                $"Entity {key} waited {maxLag[key]} ticks between updates at {rate} Hz; the stated bound is {MaxUpdateLagTicks}."
+            )
+        );
         Assert.InRange(bytesPerSecond, 1, 40_000);
     }
 
@@ -284,16 +279,17 @@ public sealed class SnapshotTransportAndRateTests
         long tick,
         HashSet<EntityKey> watched,
         Dictionary<EntityKey, long> lastSeen,
-        Dictionary<EntityKey, long> maxLag)
+        Dictionary<EntityKey, long> maxLag
+    )
     {
         if (!watched.Contains(key))
         {
             return;
         }
 
-        long previous = lastSeen.TryGetValue(key, out long seen) ? seen : 0;
-        long gapTicks = tick - previous;
-        if (!maxLag.TryGetValue(key, out long current) || gapTicks > current)
+        var previous = lastSeen.TryGetValue(key, out var seen) ? seen : 0;
+        var gapTicks = tick - previous;
+        if (!maxLag.TryGetValue(key, out var current) || gapTicks > current)
         {
             maxLag[key] = gapTicks;
         }
@@ -301,26 +297,23 @@ public sealed class SnapshotTransportAndRateTests
         lastSeen[key] = tick;
     }
 
-    private static bool TryDecodeSnapshot(
-        ChannelKind channel,
-        byte[] bytes,
-        out SnapshotReadResult snapshot)
+    private static bool TryDecodeSnapshot(ChannelKind channel, byte[] bytes, out SnapshotReadResult snapshot)
     {
         ReadOnlyMemory<byte> payload;
         if (channel == ChannelKind.Bulk)
         {
-            FrameReadResult read = FrameCodec.Read(new ReadOnlySequence<byte>(bytes));
+            var read = FrameCodec.Read(new ReadOnlySequence<byte>(bytes));
             if (!read.Success || read.Header.MessageId != MessageIds.KeyframeResponse)
             {
                 snapshot = default;
                 return false;
             }
 
-            byte[] message = read.Payload.IsSingleSegment
-                ? read.Payload.FirstSpan.ToArray()
-                : read.Payload.ToArray();
-            if (!MessageRegistry.TryRead(MessageIds.KeyframeResponse, message, out object? decoded)
-                || decoded is not CryBits.Networking.Messages.KeyframeResponse response)
+            var message = read.Payload.IsSingleSegment ? read.Payload.FirstSpan.ToArray() : read.Payload.ToArray();
+            if (
+                !MessageRegistry.TryRead(MessageIds.KeyframeResponse, message, out var decoded)
+                || decoded is not KeyframeResponse response
+            )
             {
                 snapshot = default;
                 return false;
@@ -341,7 +334,6 @@ public sealed class SnapshotTransportAndRateTests
         snapshot = SnapshotCodec.Read(new ReadOnlySequence<byte>(payload));
         return true;
     }
-
 }
 
 /// <summary>Mutates every NPC's vitals once per tick so the packet budget has to share updates.</summary>
@@ -359,7 +351,7 @@ internal sealed class MutateNpcsProbeSystem : ISystem
             return;
         }
 
-        foreach (EntityHandle handle in context.World.Entities.Alive())
+        foreach (var handle in context.World.Entities.Alive())
         {
             if (!context.World.Has<NpcState>(handle) || !context.World.Has<VitalPools>(handle))
             {

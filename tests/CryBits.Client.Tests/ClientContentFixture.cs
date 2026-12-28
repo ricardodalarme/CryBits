@@ -5,9 +5,8 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Core.Hashing;
-using CryBits.Core.Math;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Rendering.Tests.Scenes;
 
 namespace CryBits.Client.Tests;
@@ -26,12 +25,22 @@ internal static class ClientContentFixture
     public static readonly ContentId<NpcDefinition> Elder = new(Guid.Parse("e3333333-3333-4333-8333-333333333333"));
     public static readonly ContentId<NpcDefinition> Spider = new(Guid.Parse("e4444444-4444-4444-8444-444444444444"));
     public static readonly ContentId<NpcDefinition> Ogre = new(Guid.Parse("e5555555-5555-4555-8555-555555555555"));
-    public static readonly ContentId<DialogueDefinition> MerchantDialogue = new(Guid.Parse("f1111111-1111-4111-8111-111111111111"));
-    public static readonly ContentId<QuestDefinition> SpiderQuest = new(Guid.Parse("f2222222-2222-4222-8222-222222222222"));
-    public static readonly ContentId<RarityDefinition> RareRarity = new(Guid.Parse("f3333333-3333-4333-8333-333333333333"));
-    public static readonly ContentId<SpellDefinition> Firebolt = new(Guid.Parse("f6666666-6666-4666-8666-666666666666"));
+    public static readonly ContentId<DialogueDefinition> MerchantDialogue = new(
+        Guid.Parse("f1111111-1111-4111-8111-111111111111")
+    );
+    public static readonly ContentId<QuestDefinition> SpiderQuest = new(
+        Guid.Parse("f2222222-2222-4222-8222-222222222222")
+    );
+    public static readonly ContentId<RarityDefinition> RareRarity = new(
+        Guid.Parse("f3333333-3333-4333-8333-333333333333")
+    );
+    public static readonly ContentId<SpellDefinition> Firebolt = new(
+        Guid.Parse("f6666666-6666-4666-8666-666666666666")
+    );
     public static readonly ContentId<VitalDefinition> Stamina = new(Guid.Parse("f4444444-4444-4444-8444-444444444444"));
-    public static readonly ContentId<ItemCategoryDefinition> WeaponCategory = new(Guid.Parse("f5555555-5555-4555-8555-555555555555"));
+    public static readonly ContentId<ItemCategoryDefinition> WeaponCategory = new(
+        Guid.Parse("f5555555-5555-4555-8555-555555555555")
+    );
 
     public static ContentSnapshot Snapshot() =>
         new(
@@ -39,8 +48,7 @@ internal static class ClientContentFixture
             ContentSchemaVersion.Current,
             new DefinitionSet(
                 DefinitionCatalog<ClassDefinition>.Empty,
-                new DefinitionCatalog<ItemDefinition>(
-                [
+                new DefinitionCatalog<ItemDefinition>([
                     new ItemDefinition
                     {
                         Id = Gold,
@@ -54,11 +62,13 @@ internal static class ClientContentFixture
                 ]),
                 DefinitionCatalog<NpcDefinition>.Empty,
                 DefinitionCatalog<ShopDefinition>.Empty,
-                DefinitionCatalog<TilesetDefinition>.Empty),
+                DefinitionCatalog<TilesetDefinition>.Empty
+            ),
             new MapCatalog([SceneFixture.Map(Map)]),
             AssetCatalog.Empty,
             GameRules.Default,
-            Localization());
+            Localization()
+        );
 
     public static ContentSnapshot ItemSnapshot() =>
         new(
@@ -66,8 +76,7 @@ internal static class ClientContentFixture
             ContentSchemaVersion.Current,
             new DefinitionSet(
                 DefinitionCatalog<ClassDefinition>.Empty,
-                new DefinitionCatalog<ItemDefinition>(
-                [
+                new DefinitionCatalog<ItemDefinition>([
                     new ItemDefinition
                     {
                         Id = Gold,
@@ -105,8 +114,7 @@ internal static class ClientContentFixture
                     },
                 ]),
                 DefinitionCatalog<NpcDefinition>.Empty,
-                new DefinitionCatalog<ShopDefinition>(
-                [
+                new DefinitionCatalog<ShopDefinition>([
                     new ShopDefinition
                     {
                         Id = Shop,
@@ -114,15 +122,18 @@ internal static class ClientContentFixture
                         Items = [new ShopItem(Potion, 15, 7), new ShopItem(Sword, 60, 30)],
                     },
                 ]),
-                DefinitionCatalog<TilesetDefinition>.Empty)
-            with
+                DefinitionCatalog<TilesetDefinition>.Empty
+            ) with
             {
-                Spells = new DefinitionCatalog<SpellDefinition>(
-                [
-                    new SpellDefinition { Id = Firebolt, Name = new LocalizationKey("spell.firebolt.name"), Key = "firebolt" },
+                Spells = new DefinitionCatalog<SpellDefinition>([
+                    new SpellDefinition
+                    {
+                        Id = Firebolt,
+                        Name = new LocalizationKey("spell.firebolt.name"),
+                        Key = "firebolt",
+                    },
                 ]),
-                Rarities = new DefinitionCatalog<RarityDefinition>(
-                [
+                Rarities = new DefinitionCatalog<RarityDefinition>([
                     new RarityDefinition
                     {
                         Id = RareRarity,
@@ -131,8 +142,7 @@ internal static class ClientContentFixture
                         Color = new LookTint(110, 170, 255),
                     },
                 ]),
-                Vitals = new DefinitionCatalog<VitalDefinition>(
-                [
+                Vitals = new DefinitionCatalog<VitalDefinition>([
                     new VitalDefinition
                     {
                         Id = Stamina,
@@ -142,8 +152,7 @@ internal static class ClientContentFixture
                         StartingAmount = 100,
                     },
                 ]),
-                ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>(
-                [
+                ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>([
                     new ItemCategoryDefinition
                     {
                         Id = WeaponCategory,
@@ -155,7 +164,8 @@ internal static class ClientContentFixture
             new MapCatalog([SceneFixture.Map(Map)]),
             AssetCatalog.Empty,
             GameRules.Default,
-            Localization());
+            Localization()
+        );
 
     public static LocalizationSet Localization() =>
         new(
@@ -163,8 +173,8 @@ internal static class ClientContentFixture
                 "en",
                 new LocalizationCatalog(
                     "en",
-                    ImmutableDictionary<LocalizationKey, string>.Empty
-                        .Add(new LocalizationKey("map.fixture"), "Village")
+                    ImmutableDictionary<LocalizationKey, string>
+                        .Empty.Add(new LocalizationKey("map.fixture"), "Village")
                         .Add(new LocalizationKey("item.gold.name"), "Gold")
                         .Add(new LocalizationKey("item.potion.name"), "Potion")
                         .Add(new LocalizationKey("item.sword.name"), "Sword")
@@ -179,15 +189,21 @@ internal static class ClientContentFixture
                         .Add(new LocalizationKey("npc.ogre.name"), "Ogre")
                         .Add(new LocalizationKey("npc.villager.line"), "Take a friend with you. Please.")
                         .Add(new LocalizationKey("npc.elder.line"), "Something with one eye lives under the hill.")
-                        .Add(new LocalizationKey("dialogue.merchant.start"), "Careful out east. The spiders are hungry.")
+                        .Add(
+                            new LocalizationKey("dialogue.merchant.start"),
+                            "Careful out east. The spiders are hungry."
+                        )
                         .Add(new LocalizationKey("dialogue.merchant.trade"), "Trade")
                         .Add(new LocalizationKey("dialogue.merchant.ring"), "Ask about the ring")
                         .Add(new LocalizationKey("dialogue.merchant.bye"), "Goodbye")
                         .Add(new LocalizationKey("dialogue.merchant.ring.text"), "It was my grandmother's.")
                         .Add(new LocalizationKey("dialogue.merchant.back"), "Back")
                         .Add(new LocalizationKey("quest.spiders.name"), "Spider patrol")
-                        .Add(new LocalizationKey("quest.spiders.description"), "Clear the road east."))),
-            "en");
+                        .Add(new LocalizationKey("quest.spiders.description"), "Clear the road east.")
+                )
+            ),
+            "en"
+        );
 
     /// <summary>A snapshot with a conversation, a single-line NPC, a quest and the content they name.</summary>
     public static ContentSnapshot StorySnapshot(GameRules? rules = null) =>
@@ -196,8 +212,7 @@ internal static class ClientContentFixture
             ContentSchemaVersion.Current,
             new DefinitionSet(
                 DefinitionCatalog<ClassDefinition>.Empty,
-                new DefinitionCatalog<ItemDefinition>(
-                [
+                new DefinitionCatalog<ItemDefinition>([
                     new ItemDefinition
                     {
                         Id = Gold,
@@ -220,8 +235,7 @@ internal static class ClientContentFixture
                         Effects = [new HealEffect(40)],
                     },
                 ]),
-                new DefinitionCatalog<NpcDefinition>(
-                [
+                new DefinitionCatalog<NpcDefinition>([
                     Npc(Merchant, "npc.merchant.name", conversation: MerchantDialogue, shop: Shop),
                     Npc(Villager, "npc.villager.name", line: new LocalizationKey("npc.villager.line")),
                     Npc(Elder, "npc.elder.name", line: new LocalizationKey("npc.elder.line")),
@@ -231,13 +245,22 @@ internal static class ClientContentFixture
                         Boss = true,
                         Rules =
                         [
-                            new BehaviorRule { When = BehaviorWhen.HealthBelow, Value = 66, Do = BehaviorDo.Recover },
-                            new BehaviorRule { When = BehaviorWhen.HealthBelow, Value = 33, Do = BehaviorDo.Recover },
+                            new BehaviorRule
+                            {
+                                When = BehaviorWhen.HealthBelow,
+                                Value = 66,
+                                Do = BehaviorDo.Recover,
+                            },
+                            new BehaviorRule
+                            {
+                                When = BehaviorWhen.HealthBelow,
+                                Value = 33,
+                                Do = BehaviorDo.Recover,
+                            },
                         ],
                     },
                 ]),
-                new DefinitionCatalog<ShopDefinition>(
-                [
+                new DefinitionCatalog<ShopDefinition>([
                     new ShopDefinition
                     {
                         Id = Shop,
@@ -245,10 +268,10 @@ internal static class ClientContentFixture
                         Items = [new ShopItem(Potion, 15, 7)],
                     },
                 ]),
-                DefinitionCatalog<TilesetDefinition>.Empty)
-        {
-            Dialogues = new DefinitionCatalog<DialogueDefinition>(
-                [
+                DefinitionCatalog<TilesetDefinition>.Empty
+            )
+            {
+                Dialogues = new DefinitionCatalog<DialogueDefinition>([
                     new DialogueDefinition
                     {
                         Id = MerchantDialogue,
@@ -271,10 +294,7 @@ internal static class ClientContentFixture
                                         Text = new LocalizationKey("dialogue.merchant.ring"),
                                         Next = "ring",
                                     },
-                                    new DialogueChoice
-                                    {
-                                        Text = new LocalizationKey("dialogue.merchant.bye"),
-                                    },
+                                    new DialogueChoice { Text = new LocalizationKey("dialogue.merchant.bye") },
                                 ],
                             },
                             new DialogueNode
@@ -288,17 +308,13 @@ internal static class ClientContentFixture
                                         Text = new LocalizationKey("dialogue.merchant.back"),
                                         Next = "start",
                                     },
-                                    new DialogueChoice
-                                    {
-                                        Text = new LocalizationKey("dialogue.merchant.bye"),
-                                    },
+                                    new DialogueChoice { Text = new LocalizationKey("dialogue.merchant.bye") },
                                 ],
                             },
                         ],
                     },
                 ]),
-            Quests = new DefinitionCatalog<QuestDefinition>(
-                [
+                Quests = new DefinitionCatalog<QuestDefinition>([
                     new QuestDefinition
                     {
                         Id = SpiderQuest,
@@ -309,11 +325,12 @@ internal static class ClientContentFixture
                         Rewards = [new ItemStackDefinition(Gold, 25)],
                     },
                 ]),
-        },
+            },
             new MapCatalog([SceneFixture.Map(Map, new ChunkCoord(0, 0))]),
             AssetCatalog.Empty,
             rules ?? GameRules.Default,
-            Localization());
+            Localization()
+        );
 
     /// <summary>Story content whose chunk (0, 0) has one blocked tile.</summary>
     /// <param name="localX">The chunk-local tile X.</param>
@@ -323,7 +340,7 @@ internal static class ClientContentFixture
         var content = StorySnapshot();
         var coord = new ChunkCoord(0, 0);
         var map = SceneFixture.Map(Map, coord);
-        if (!map.TryGetChunk(coord, out MapChunk? original))
+        if (!map.TryGetChunk(coord, out var original))
         {
             throw new InvalidOperationException("The fixture map has no chunk (0, 0).");
         }
@@ -335,10 +352,12 @@ internal static class ClientContentFixture
             original.Ground,
             original.Fringe,
             original.Collision.WithBlocked(localX, localY, true),
-            original.Attributes);
+            original.Attributes
+        );
         var walledMap = new MapContent(
             map.Definition,
-            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(coord, blocked));
+            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(coord, blocked)
+        );
         return new ContentSnapshot(
             content.Revision,
             content.SchemaVersion,
@@ -346,7 +365,8 @@ internal static class ClientContentFixture
             new MapCatalog([walledMap]),
             content.Assets,
             content.Rules,
-            content.Localization);
+            content.Localization
+        );
     }
 
     private static NpcDefinition Npc(
@@ -355,7 +375,8 @@ internal static class ClientContentFixture
         LocalizationKey? line = null,
         ContentId<DialogueDefinition>? conversation = null,
         ContentId<ShopDefinition>? shop = null,
-        bool aggressive = false) =>
+        bool aggressive = false
+    ) =>
         new()
         {
             Id = id,

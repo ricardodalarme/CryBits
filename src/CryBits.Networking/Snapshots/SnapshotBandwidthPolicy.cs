@@ -12,6 +12,4 @@ namespace CryBits.Networking.Snapshots;
 /// entity remains in the server journal for a later snapshot. The tick never
 /// waits for an observer.
 /// </remarks>
-public readonly record struct SnapshotBandwidthPolicy(
-    int MaxSnapshotBytes,
-    int SlowClientBytes);
+public readonly record struct SnapshotBandwidthPolicy(int MaxSnapshotBytes, int SlowClientBytes);

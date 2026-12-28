@@ -120,8 +120,7 @@ public sealed class SessionStateMachineTests
         var machine = new SessionStateMachine(new SessionTimeoutOptions());
         machine.Apply(SessionTrigger.TransportAccepted, 0);
 
-        var disabled = new SessionStateMachine(
-            new SessionTimeoutOptions { AuthenticatingMilliseconds = 0 });
+        var disabled = new SessionStateMachine(new SessionTimeoutOptions { AuthenticatingMilliseconds = 0 });
         disabled.Apply(SessionTrigger.TransportAccepted, 0);
 
         Assert.True(machine.HasDeadline);

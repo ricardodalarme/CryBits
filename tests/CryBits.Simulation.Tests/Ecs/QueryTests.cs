@@ -121,8 +121,7 @@ public sealed class QueryTests
 
         Assert.Throws<KeyNotFoundException>(() => world.Query<UnregisteredComponent>());
         Assert.Throws<KeyNotFoundException>(() => world.Query<TestPosition, UnregisteredComponent>());
-        Assert.Throws<KeyNotFoundException>(() =>
-            world.Query<TestPosition, TestVelocity, UnregisteredComponent>());
+        Assert.Throws<KeyNotFoundException>(() => world.Query<TestPosition, TestVelocity, UnregisteredComponent>());
     }
 
     /// <summary>Queries read the live table, so writes between enumerations are visible.</summary>

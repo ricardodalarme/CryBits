@@ -1,27 +1,27 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Server.History;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Core.Time;
-using CryBits.Core.History;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
+using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Conditions;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Shops;
 
@@ -76,7 +76,8 @@ namespace CryBits.Gameplay.Server.Shops;
     ],
     Writes = [typeof(InventoryState), typeof(ShopSession)],
     RunsAfter = ["rpg.equipment"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class ShopSystem : ISystem
 {
     /// <summary>The distance, in world units, at which an actor may open an NPC's shop.</summary>
@@ -110,7 +111,8 @@ public sealed class ShopSystem : ISystem
         VariableStore? variables = null,
         IPartyQuery? parties = null,
         EventStage? stage = null,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         _day = day;
         _stage = stage;
@@ -183,7 +185,8 @@ public sealed class ShopSystem : ISystem
         VariableStore? variables = null,
         IPartyQuery? parties = null,
         TickContext? tick = null,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         reason = CommandRejectionReason.InvalidState;
 
@@ -193,10 +196,12 @@ public sealed class ShopSystem : ISystem
             return false;
         }
 
-        if (!world.Has<ShopSession>(actor)
+        if (
+            !world.Has<ShopSession>(actor)
             || !world.Has<Position>(actor)
             || !world.Has<Position>(npc)
-            || !world.Has<NpcState>(npc))
+            || !world.Has<NpcState>(npc)
+        )
         {
             return false;
         }
@@ -207,8 +212,10 @@ public sealed class ShopSystem : ISystem
         }
 
         var npcState = world.Read<NpcState>(npc);
-        if (!content.Definitions.Npcs.TryGet(npcState.Definition, out var npcDefinition)
-            || npcDefinition.Shop is not { } shopId)
+        if (
+            !content.Definitions.Npcs.TryGet(npcState.Definition, out var npcDefinition)
+            || npcDefinition.Shop is not { } shopId
+        )
         {
             return false;
         }
@@ -232,8 +239,7 @@ public sealed class ShopSystem : ISystem
 
         if (!shop.EntryConditions.IsDefaultOrEmpty)
         {
-            var condCtx = new ConditionContext(
-                world, content, actor, npc, variables, parties, tick: tick, day: day);
+            var condCtx = new ConditionContext(world, content, actor, npc, variables, parties, tick: tick, day: day);
             if (!ConditionEvaluator.EvaluateAll(in condCtx, shop.EntryConditions).Passed)
             {
                 return false;
@@ -275,13 +281,16 @@ public sealed class ShopSystem : ISystem
         VariableStore? variables = null,
         IPartyQuery? parties = null,
         TickContext? tick = null,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         reason = CommandRejectionReason.InvalidState;
-        if (!world.Has<ShopSession>(actor)
+        if (
+            !world.Has<ShopSession>(actor)
             || !world.Has<Position>(actor)
             || IsDead(world, actor)
-            || !content.Definitions.Shops.TryGet(shop, out var definition))
+            || !content.Definitions.Shops.TryGet(shop, out var definition)
+        )
         {
             return false;
         }
@@ -295,7 +304,14 @@ public sealed class ShopSystem : ISystem
         if (!definition.EntryConditions.IsDefaultOrEmpty)
         {
             var context = new ConditionContext(
-                world, content, actor, variables: variables, parties: parties, tick: tick, day: day);
+                world,
+                content,
+                actor,
+                variables: variables,
+                parties: parties,
+                tick: tick,
+                day: day
+            );
             if (!ConditionEvaluator.EvaluateAll(in context, definition.EntryConditions).Passed)
             {
                 return false;
@@ -336,7 +352,12 @@ public sealed class ShopSystem : ISystem
     }
 
     /// <summary>Whether a living NPC that keeps <paramref name="shop"/> is close to the actor.</summary>
-    private static bool HasKeeperNearby(in SystemContext context, World world, EntityHandle actor, ContentId<ShopDefinition> shop)
+    private static bool HasKeeperNearby(
+        in SystemContext context,
+        World world,
+        EntityHandle actor,
+        ContentId<ShopDefinition> shop
+    )
     {
         if (!world.Has<Position>(actor))
         {
@@ -346,11 +367,13 @@ public sealed class ShopSystem : ISystem
         var position = world.Read<Position>(actor);
         foreach (var npc in world.Query<NpcState>())
         {
-            if (!IsDead(world, npc)
+            if (
+                !IsDead(world, npc)
                 && world.Has<Position>(npc)
                 && context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(npc).Definition, out var definition)
                 && definition.Shop == shop
-                && Within(position, world.Read<Position>(npc), LeaveRange))
+                && Within(position, world.Read<Position>(npc), LeaveRange)
+            )
             {
                 return true;
             }
@@ -386,7 +409,8 @@ public sealed class ShopSystem : ISystem
                 continue;
             }
 
-            var invalid = IsDead(world, handle)
+            var invalid =
+                IsDead(world, handle)
                 || (world.Has<ZoneTransfer>(handle) && world.Read<ZoneTransfer>(handle).HasTarget)
                 || !context.Content.Definitions.Shops.TryGet(session.Shop, out var shop)
                 || (context.Content.Rules.Clock.Runs && !shop.IsOpenAt(WorldTime.Hour(context)))
@@ -434,7 +458,8 @@ public sealed class ShopSystem : ISystem
                 parties: _parties,
                 random: ConditionRandom.For(context, command.Actor, command.Sequence),
                 tick: context.Tick,
-                day: _day);
+                day: _day
+            );
             if (!ConditionEvaluator.EvaluateAll(in condCtx, shop.BuyConditions).Passed)
             {
                 Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
@@ -468,7 +493,8 @@ public sealed class ShopSystem : ISystem
                 total,
                 _reservations,
                 owner,
-                out next);
+                out next
+            );
 
             if (removal != InventoryFailure.None)
             {
@@ -478,7 +504,8 @@ public sealed class ShopSystem : ISystem
                     command.Sequence,
                     removal == InventoryFailure.NotEnoughItems && IsItemReserved(inventory, currency, owner)
                         ? CommandRejectionReason.ReservationConflict
-                        : BuyFailure(removal));
+                        : BuyFailure(removal)
+                );
                 return;
             }
         }
@@ -490,7 +517,8 @@ public sealed class ShopSystem : ISystem
             command.Command.Amount,
             _reservations,
             owner,
-            out next);
+            out next
+        );
 
         if (addition != InventoryFailure.None)
         {
@@ -505,10 +533,17 @@ public sealed class ShopSystem : ISystem
         }
 
         ItemHistoryFacts.RecordInventoryDelta(
-            in context, _history, command.Actor, inventory, next, ItemHistoryReason.Shop);
+            in context,
+            _history,
+            command.Actor,
+            inventory,
+            next,
+            ItemHistoryReason.Shop
+        );
 
         context.Events?.Emit(
-            new ShopPurchaseEvent(command.Actor, command.Command.Item, command.Command.Amount, total, context.Tick.Tick));
+            new ShopPurchaseEvent(command.Actor, command.Command.Item, command.Command.Amount, total, context.Tick.Tick)
+        );
     }
 
     /// <summary>Resolves one sale as an atomic item-to-currency transfer.</summary>
@@ -540,8 +575,10 @@ public sealed class ShopSystem : ISystem
             return;
         }
 
-        if (!InventoryOperations.TryResolveCurrency(context.Content, out var currency)
-            || currency.Equals(command.Command.Item))
+        if (
+            !InventoryOperations.TryResolveCurrency(context.Content, out var currency)
+            || currency.Equals(command.Command.Item)
+        )
         {
             // Selling the currency itself for currency would let a price above one mint money, and a
             // catalog without exactly one currency item has no medium of exchange to pay with.
@@ -560,7 +597,8 @@ public sealed class ShopSystem : ISystem
             command.Command.Amount,
             _reservations,
             owner,
-            out var next);
+            out var next
+        );
 
         if (removal != InventoryFailure.None)
         {
@@ -570,7 +608,8 @@ public sealed class ShopSystem : ISystem
                 command.Sequence,
                 removal == InventoryFailure.NotEnoughItems && IsItemReserved(inventory, command.Command.Item, owner)
                     ? CommandRejectionReason.ReservationConflict
-                    : SellFailure(removal));
+                    : SellFailure(removal)
+            );
             return;
         }
 
@@ -581,7 +620,8 @@ public sealed class ShopSystem : ISystem
             total,
             _reservations,
             owner,
-            out next);
+            out next
+        );
 
         if (addition != InventoryFailure.None)
         {
@@ -596,10 +636,17 @@ public sealed class ShopSystem : ISystem
         }
 
         ItemHistoryFacts.RecordInventoryDelta(
-            in context, _history, command.Actor, inventory, next, ItemHistoryReason.Shop);
+            in context,
+            _history,
+            command.Actor,
+            inventory,
+            next,
+            ItemHistoryReason.Shop
+        );
 
         context.Events?.Emit(
-            new ShopSaleEvent(command.Actor, command.Command.Item, command.Command.Amount, total, context.Tick.Tick));
+            new ShopSaleEvent(command.Actor, command.Command.Item, command.Command.Amount, total, context.Tick.Tick)
+        );
     }
 
     /// <summary>Reads and validates the open session and resolves the shop definition.</summary>
@@ -608,7 +655,8 @@ public sealed class ShopSystem : ISystem
         World world,
         EntityHandle actor,
         ContentId<ShopDefinition> requested,
-        out ShopDefinition shop)
+        out ShopDefinition shop
+    )
     {
         shop = null!;
 
@@ -633,10 +681,7 @@ public sealed class ShopSystem : ISystem
     }
 
     /// <summary>Finds the shop entry for one item identity.</summary>
-    private static bool TryFindItem(
-        ShopDefinition shop,
-        ContentId<ItemDefinition> item,
-        out ShopItem entry)
+    private static bool TryFindItem(ShopDefinition shop, ContentId<ItemDefinition> item, out ShopItem entry)
     {
         var items = shop.Items;
 
@@ -654,10 +699,7 @@ public sealed class ShopSystem : ISystem
     }
 
     /// <summary>Determines whether any stack of the item sits in a reserved slot.</summary>
-    private bool IsItemReserved(
-        in InventoryState inventory,
-        ContentId<ItemDefinition> item,
-        EntityKey owner)
+    private bool IsItemReserved(in InventoryState inventory, ContentId<ItemDefinition> item, EntityKey owner)
     {
         if (_reservations is null)
         {
@@ -668,9 +710,7 @@ public sealed class ShopSystem : ISystem
 
         for (var index = 0; index < slots.Length; index++)
         {
-            if (!slots[index].IsEmpty
-                && slots[index].Item.Equals(item)
-                && _reservations.IsSlotReserved(owner, index))
+            if (!slots[index].IsEmpty && slots[index].Item.Equals(item) && _reservations.IsSlotReserved(owner, index))
             {
                 return true;
             }
@@ -731,6 +771,6 @@ public sealed class ShopSystem : ISystem
         in SystemContext context,
         EntityHandle actor,
         uint sequence,
-        CommandRejectionReason reason) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 }

@@ -15,9 +15,11 @@ public sealed class ReferencePickerCellEditFactory : AbstractCellEditFactory
     /// <inheritdoc />
     public override Control? HandleNewProperty(PropertyCellContext context)
     {
-        if (context.Property is not IImmutablePropertyDescriptor descriptor
+        if (
+            context.Property is not IImmutablePropertyDescriptor descriptor
             || descriptor.Field.Choices is not { } choices
-            || context.Property.PropertyType != typeof(ReferenceChoice))
+            || context.Property.PropertyType != typeof(ReferenceChoice)
+        )
         {
             return null;
         }
@@ -27,18 +29,20 @@ public sealed class ReferencePickerCellEditFactory : AbstractCellEditFactory
             descriptor.Field.DisplayName,
             choices,
             descriptor.Field.CanClear,
-            current);
-        picker.ChoiceCommitted += (_, choice) =>
-            SetAndRaise(context, picker, choice ?? ReferenceChoice.None);
+            current
+        );
+        picker.ChoiceCommitted += (_, choice) => SetAndRaise(context, picker, choice ?? ReferenceChoice.None);
         return picker;
     }
 
     /// <inheritdoc />
     public override bool HandlePropertyChanged(PropertyCellContext context)
     {
-        if (context.Property is not IImmutablePropertyDescriptor descriptor
+        if (
+            context.Property is not IImmutablePropertyDescriptor descriptor
             || descriptor.Field.Choices is null
-            || context.Property.PropertyType != typeof(ReferenceChoice))
+            || context.Property.PropertyType != typeof(ReferenceChoice)
+        )
         {
             return false;
         }

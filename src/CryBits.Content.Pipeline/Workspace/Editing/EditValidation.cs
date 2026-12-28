@@ -32,11 +32,9 @@ internal static class EditValidation
             throw Reject("A map edit requires a non-empty map identity.");
         }
 
-        if (!context.TryGetDocument(DocumentPath.Map(mapId), out var value) ||
-            value is not MapDefinition definition)
+        if (!context.TryGetDocument(DocumentPath.Map(mapId), out var value) || value is not MapDefinition definition)
         {
-            throw Reject(
-                FormattableString.Invariant($"The map '{mapId.Value:D}' does not exist in the workspace."));
+            throw Reject(FormattableString.Invariant($"The map '{mapId.Value:D}' does not exist in the workspace."));
         }
 
         return definition;
@@ -47,9 +45,9 @@ internal static class EditValidation
     /// <param name="mapId">The map identity the edit names.</param>
     /// <returns>The current map definition, or <see langword="null"/> when the map is absent.</returns>
     internal static MapDefinition? FindMap(IWorkspaceEditContext context, MapId mapId) =>
-        !mapId.IsEmpty &&
-        context.TryGetDocument(DocumentPath.Map(mapId), out var value) &&
-        value is MapDefinition definition
+        !mapId.IsEmpty
+        && context.TryGetDocument(DocumentPath.Map(mapId), out var value)
+        && value is MapDefinition definition
             ? definition
             : null;
 
@@ -61,7 +59,9 @@ internal static class EditValidation
         {
             throw Reject(
                 FormattableString.Invariant(
-                    $"A chunk-local tile index must be between 0 and {TileGeometry.TilesPerChunk - 1}, but it is {localIndex}."));
+                    $"A chunk-local tile index must be between 0 and {TileGeometry.TilesPerChunk - 1}, but it is {localIndex}."
+                )
+            );
         }
     }
 
@@ -85,7 +85,9 @@ internal static class EditValidation
         {
             throw Reject(
                 FormattableString.Invariant(
-                    $"The tile '{position.X},{position.Y}' is outside the bounds of map '{definition.Id.Value:D}'."));
+                    $"The tile '{position.X},{position.Y}' is outside the bounds of map '{definition.Id.Value:D}'."
+                )
+            );
         }
     }
 
@@ -108,7 +110,9 @@ internal static class EditValidation
         {
             throw Reject(
                 FormattableString.Invariant(
-                    $"The chunk '{coord.X},{coord.Y}' does not intersect the bounds of map '{definition.Id.Value:D}'."));
+                    $"The chunk '{coord.X},{coord.Y}' does not intersect the bounds of map '{definition.Id.Value:D}'."
+                )
+            );
         }
     }
 
@@ -122,7 +126,9 @@ internal static class EditValidation
         {
             throw Reject(
                 FormattableString.Invariant(
-                    $"{what} at '{position.X},{position.Y}' is outside the bounds of map '{definition.Id.Value:D}'."));
+                    $"{what} at '{position.X},{position.Y}' is outside the bounds of map '{definition.Id.Value:D}'."
+                )
+            );
         }
     }
 
@@ -133,11 +139,7 @@ internal static class EditValidation
     /// <param name="revision">The owning map revision, used for a chunk that does not exist yet.</param>
     /// <returns>The current chunk, or a synthetic empty chunk carrying the map revision.</returns>
     /// <exception cref="ArgumentException">The current document is not a map chunk.</exception>
-    internal static MapChunk ReadChunk(
-        IWorkspaceEditContext context,
-        MapId mapId,
-        ChunkCoord coord,
-        int revision)
+    internal static MapChunk ReadChunk(IWorkspaceEditContext context, MapId mapId, ChunkCoord coord, int revision)
     {
         var path = DocumentPath.Chunk(mapId, coord);
         if (!context.TryGetDocument(path, out var value))

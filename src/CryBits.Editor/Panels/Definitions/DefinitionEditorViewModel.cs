@@ -1,26 +1,22 @@
-using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Catalogs;
-using CryBits.Contracts.Modules;
-using CryBits.Content.Definitions;
-using CryBits.Content.Rules;
-using CryBits.Core.Determinism;
-using CryBits.Content.Localization;
-using CryBits.Content.Pipeline.Workspace.Documents;
-using CryBits.Content.Pipeline.Workspace.Editing;
-using CryBits.Core.Diagnostics;
-using CryBits.Core.Ids;
-using CryBits.Editor.Panels.Definitions.Forms;
-using CryBits.Editor.Panels.Cutscenes;
-using CryBits.Editor.Panels.Effects;
-using CryBits.Editor.Panels.Text;
-using CryBits.Editor.Rendering;
-using CryBits.Editor.Panels.Properties;
-using CryBits.Editor.Services;
-using CryBits.Editor.ViewModels;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Reflection;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Pipeline.Session;
+using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Content.Rules;
+using CryBits.Core.Diagnostics;
+using CryBits.Core.Ids;
+using CryBits.Editor.Panels.Cutscenes;
+using CryBits.Editor.Panels.Definitions.Forms;
+using CryBits.Editor.Panels.Effects;
+using CryBits.Editor.Panels.Properties;
+using CryBits.Editor.Panels.Text;
+using CryBits.Editor.Rendering;
+using CryBits.Editor.ViewModels;
 
 namespace CryBits.Editor.Panels.Definitions;
 
@@ -54,8 +50,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 {
     /// <summary>The built-in types edited here, one tab each.</summary>
     public static IReadOnlyList<ContentType> BuiltInKinds { get; } =
-        // Events have a screen of their own shape, so their tab comes last.
-        [.. ContentType.BuiltIn.Where(static type => !type.OwnScreen).OrderBy(static type => type.RecordType == typeof(EventDefinition))];
+    // Events have a screen of their own shape, so their tab comes last.
+    [
+        .. ContentType
+            .BuiltIn.Where(static type => !type.OwnScreen)
+            .OrderBy(static type => type.RecordType == typeof(EventDefinition)),
+    ];
 
     private readonly ObservableCollection<DefinitionListEntry> _definitions = [];
     private readonly List<ContentType> _kinds = [.. BuiltInKinds];
@@ -72,7 +72,6 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     private ImmutableArray<Diagnostic> _diagnostics = [];
     private bool _disposed;
     private bool _reloading;
-    private EffectPreset _preset = EffectPreset.All[0];
     private string _search = string.Empty;
 
     /// <summary>Creates the Definitions module.</summary>
@@ -86,26 +85,29 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionFormRegistry? registry = null,
         Func<AssetId, string?>? assetThumbnail = null,
         EditorAssetImageSource? images = null,
-        Func<string?>? projectFolder = null)
-        : base(
-            "definitions",
-            "Definitions",
-            "Edit classes, items, NPCs, shops, quests and dialogues.")
+        Func<string?>? projectFolder = null
+    )
+        : base("definitions", "Definitions", "Edit classes, items, NPCs, shops, quests and dialogues.")
     {
         _registry = registry ?? DefinitionFormRegistry.Default;
         _assetName = assetName;
         _assetThumbnail = assetThumbnail;
         EffectPreview = new EffectPreviewViewModel(
             () => (_draft, IsEffectKind ? Form<VisualEffectDefinition>()?.Record as VisualEffectDefinition : null),
-            images ?? EditorAssetImageSource.Empty);
+            images ?? EditorAssetImageSource.Empty
+        );
         CutscenePreview = new CutscenePreviewViewModel(
             () => (_draft, IsCutsceneKind ? Form<CutsceneDefinition>() : null),
-            images ?? EditorAssetImageSource.Empty);
+            images ?? EditorAssetImageSource.Empty
+        );
         foreach (var type in BuiltInKinds)
         {
             if (type.RecordType != typeof(DialogueDefinition) && type.RecordType != typeof(EventDefinition))
             {
-                _forms.Add(type.RecordType, new DefinitionForm(type.RecordType, _registry, assetName: assetName, assetThumbnail: assetThumbnail));
+                _forms.Add(
+                    type.RecordType,
+                    new DefinitionForm(type.RecordType, _registry, assetName: assetName, assetThumbnail: assetThumbnail)
+                );
             }
         }
 
@@ -137,21 +139,23 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     public event EventHandler? EditStaged;
 
     /// <summary>The effects a new one can start from.</summary>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public IReadOnlyList<EffectPreset> EffectPresets => EffectPreset.All;
 
     /// <summary>The preset <see cref="NewFromPresetCommand"/> copies.</summary>
     public EffectPreset SelectedPreset
     {
-        get => _preset;
+        get;
         set
         {
             // A list being rebuilt reports no choice for a moment.
             if (value is not null)
             {
-                SetProperty(ref _preset, value);
+                SetProperty(ref field, value);
             }
         }
-    }
+    } = EffectPreset.All[0];
+#pragma warning restore CA1822
 
     /// <summary>Adds an effect made from the chosen preset.</summary>
     public RelayCommand NewFromPresetCommand { get; }
@@ -199,8 +203,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             // A list-box rebind clears its selection while the entry list refreshes. The module already
             // holds a valid selection in that case, so treating the transient null as "start a new
             // definition" would discard the form the author is editing.
-            if (value is null &&
-                (_reloading || (_selected is not null && _definitions.Any(entry => entry.Id == _selected.Id))))
+            if (
+                value is null
+                && (_reloading || (_selected is not null && _definitions.Any(entry => entry.Id == _selected.Id)))
+            )
             {
                 return;
             }
@@ -272,10 +278,11 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         where T : Definition<T> => _forms[typeof(T)];
 
     /// <summary>Whether the selection drops loot that can be test rolled.</summary>
-    public bool CanRollLoot => SelectedKind == ContentType.Of<LootTableDefinition>() || SelectedKind == ContentType.Of<NpcDefinition>();
+    public bool CanRollLoot =>
+        SelectedKind == ContentType.Of<LootTableDefinition>() || SelectedKind == ContentType.Of<NpcDefinition>();
 
     /// <summary>What the last test roll gave, one line per item.</summary>
-    public IReadOnlyList<string> LootRollLines => _lootRollLines;
+    public IReadOnlyList<string> LootRollLines { get; private set; } = [];
 
     /// <summary>Rolls the selected loot source many times.</summary>
     public RelayCommand RollLootCommand { get; }
@@ -372,11 +379,8 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <summary>Detaches the current session, if any.</summary>
     public void DetachSession()
     {
-        if (_session is not null)
-        {
-            _session.StateChanged -= OnSessionStateChanged;
-            _session = null;
-        }
+        _session?.StateChanged -= OnSessionStateChanged;
+        _session = null;
 
         foreach (var form in GeneratedForms)
         {
@@ -390,6 +394,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             _forms[type].PropertyChanged -= OnFormPropertyChanged;
             _forms.Remove(type);
         }
+
         DialogueForm.AttachSession(null);
         DialogueForm.Clear();
         DialogueGraph.Forget();
@@ -482,7 +487,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     private void Duplicate()
     {
-        if (SelectedDefinition is { } selection && Form<VisualEffectDefinition>().Record is VisualEffectDefinition effect)
+        if (
+            SelectedDefinition is { } selection
+            && Form<VisualEffectDefinition>().Record is VisualEffectDefinition effect
+        )
         {
             Search = string.Empty;
             AddEffect(effect, selection.Label + " copy");
@@ -506,8 +514,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
         var (key, text) = GameText.Write(_draft.Localization, LocalizationKey.Empty, name, "effect", "name");
         var id = Guid.CreateVersion7();
-        var added = DefinitionEdit.Add(
-            template with { Id = new ContentId<VisualEffectDefinition>(id), Name = key });
+        var added = DefinitionEdit.Add(template with { Id = new ContentId<VisualEffectDefinition>(id), Name = key });
         _session.ApplyAll(text is null ? [added] : [text, added]);
         Reload(reloadForm: false);
         SelectedDefinition = _definitions.FirstOrDefault(entry => entry.Id == id) ?? SelectedDefinition;
@@ -526,11 +533,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
         try
         {
-            WorkspaceEdit edit = DefinitionEdit.Remove(_kind, selection.Id);
+            var edit = DefinitionEdit.Remove(_kind, selection.Id);
             _session.Apply(edit);
-            var usageSuffix = _kind == ContentType.Of<StatDefinition>() && StatUsages is { Count: > 0 } usages
-                ? FormattableString.Invariant($" Used by: {string.Join("; ", usages)}.")
-                : string.Empty;
+            var usageSuffix =
+                _kind == ContentType.Of<StatDefinition>() && StatUsages is { Count: > 0 } usages
+                    ? FormattableString.Invariant($" Used by: {string.Join("; ", usages)}.")
+                    : string.Empty;
             Status = FormattableString.Invariant($"Staged removal of {selection.Label}.{usageSuffix}");
             EditStaged?.Invoke(this, EventArgs.Empty);
         }
@@ -598,10 +606,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     private void SynchronizeModuleKindsAndForms()
     {
         var catalogs = _draft?.Definitions.ModuleCatalogs.ToArray() ?? [];
-        var desiredTypes = catalogs
-            .Select(static catalog => catalog.DefinitionType)
-            .ToHashSet();
-        foreach (var type in _forms.Keys.Where(type => !ContentType.Of(type).IsBuiltIn && !desiredTypes.Contains(type)).ToArray())
+        var desiredTypes = catalogs.Select(static catalog => catalog.DefinitionType).ToHashSet();
+        foreach (
+            var type in _forms
+                .Keys.Where(type => !ContentType.Of(type).IsBuiltIn && !desiredTypes.Contains(type))
+                .ToArray()
+        )
         {
             var form = _forms[type];
             form.EditStaged -= OnFormEditStaged;
@@ -619,11 +629,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                 continue;
             }
 
-            var form = new DefinitionForm(
-                type,
-                _registry,
-                assetName: _assetName,
-                assetThumbnail: _assetThumbnail);
+            var form = new DefinitionForm(type, _registry, assetName: _assetName, assetThumbnail: _assetThumbnail);
             form.EditStaged += OnFormEditStaged;
             form.PropertyChanged += OnFormPropertyChanged;
             form.AttachSession(_session);
@@ -632,9 +638,11 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
         var next = new List<ContentType>(BuiltInKinds.Count + catalogs.Length);
         next.AddRange(BuiltInKinds);
-        next.AddRange(catalogs
-            .Select(static catalog => ContentType.Of(catalog.DefinitionType))
-            .OrderBy(static kind => kind.Name, StringComparer.Ordinal));
+        next.AddRange(
+            catalogs
+                .Select(static catalog => ContentType.Of(catalog.DefinitionType))
+                .OrderBy(static kind => kind.Name, StringComparer.Ordinal)
+        );
         if (_kinds.SequenceEqual(next))
         {
             return;
@@ -655,16 +663,13 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     private void Reload(bool reloadForm)
     {
-        _draft = _session is not null && _session.TryGetDraftSnapshot(out var snapshot)
-            ? snapshot
-            : null;
+        _draft = _session is not null && _session.TryGetDraftSnapshot(out var snapshot) ? snapshot : null;
 
         SynchronizeModuleKindsAndForms();
         var activeForm = CurrentGeneratedForm;
         var applying = activeForm?.IsApplying == true || DialogueForm.IsApplying;
-        var previousId = _selected?.Id ?? (applying && ActiveId() is var applyingId && applyingId != Guid.Empty
-            ? applyingId
-            : (Guid?)null);
+        var previousId = _selected?.Id
+            ?? (applying && ActiveId() is var applyingId && applyingId != Guid.Empty ? applyingId : (Guid?)null);
         var keepNewForm = !reloadForm && IsNewSelection && _selected is null;
 
         _reloading = true;
@@ -677,8 +682,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                 for (var index = _definitions.Count - 1; index >= 0; index--)
                 {
                     // The one being edited stays, whatever its name becomes.
-                    if (!_definitions[index].Label.Contains(_search, StringComparison.CurrentCultureIgnoreCase)
-                        && _definitions[index].Id != previousId)
+                    if (
+                        !_definitions[index].Label.Contains(_search, StringComparison.CurrentCultureIgnoreCase)
+                        && _definitions[index].Id != previousId
+                    )
                     {
                         _definitions.RemoveAt(index);
                     }
@@ -690,9 +697,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             _reloading = false;
         }
 
-        var current = previousId is { } id
-            ? _definitions.FirstOrDefault(entry => entry.Id == id)
-            : null;
+        var current = previousId is { } id ? _definitions.FirstOrDefault(entry => entry.Id == id) : null;
         if (current is null && !applying && !keepNewForm)
         {
             current = _definitions.FirstOrDefault();
@@ -742,7 +747,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             }
             else if (reloadForm || selectionChanged || !ReferenceEquals(definition, _loadedDefinition))
             {
-                LoadForm(definition, _selected);
+                LoadForm(definition);
             }
             else
             {
@@ -789,7 +794,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         _definitions.Add(new DefinitionListEntry(kind, id, DefinitionLabel.For(id, name, _draft?.Localization)));
 
     private object? FindDefinition(DefinitionListEntry entry) =>
-        _draft is null ? null : _kind.Items(_draft.Definitions).FirstOrDefault(definition => _kind.IdOf(definition) == entry.Id);
+        _draft is null
+            ? null
+            : _kind.Items(_draft.Definitions).FirstOrDefault(definition => _kind.IdOf(definition) == entry.Id);
 
     private void LoadFormForSelection()
     {
@@ -812,11 +819,11 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             return;
         }
 
-        LoadForm(definition, _selected);
+        LoadForm(definition);
         RefreshDiagnostics();
     }
 
-    private void LoadForm(object definition, DefinitionListEntry entry)
+    private void LoadForm(object definition)
     {
         _loadedDefinition = definition;
         if (_kind == ContentType.Of<DialogueDefinition>())
@@ -922,27 +929,28 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     private void RefreshDiagnostics()
     {
-        var issues = _kind == ContentType.Of<DialogueDefinition>()
-            ? DialogueForm.Issues
-            : CurrentGeneratedForm is { IsPristine: false } form ? form.Issues : [];
-        var id = _kind == ContentType.Of<DialogueDefinition>()
-            ? DialogueForm.Id
-            : CurrentGeneratedForm?.Id ?? Guid.Empty;
+        var issues =
+            _kind == ContentType.Of<DialogueDefinition>() ? DialogueForm.Issues
+            : CurrentGeneratedForm is { IsPristine: false } form ? form.Issues
+            : [];
+        var id =
+            _kind == ContentType.Of<DialogueDefinition>() ? DialogueForm.Id : CurrentGeneratedForm?.Id ?? Guid.Empty;
 
-        string? source = id == Guid.Empty
-            ? null
-            : FormattableString.Invariant($"{SourcePrefix}/{id:D}");
+        var source = id == Guid.Empty ? null : FormattableString.Invariant($"{SourcePrefix}/{id:D}");
 
         var builder = ImmutableArray.CreateBuilder<Diagnostic>(issues.Length);
         foreach (var issue in issues)
         {
-            builder.Add(new Diagnostic(
-                issue.Code,
-                issue.Code == DefinitionFormIssue.InvalidValue
-                    ? DiagnosticSeverity.Error
-                    : DiagnosticSeverity.Warning,
-                issue.Message,
-                source));
+            builder.Add(
+                new Diagnostic(
+                    issue.Code,
+                    issue.Code == DefinitionFormIssue.InvalidValue
+                        ? DiagnosticSeverity.Error
+                        : DiagnosticSeverity.Warning,
+                    issue.Message,
+                    source
+                )
+            );
         }
 
         _diagnostics = builder.ToImmutable();
@@ -968,8 +976,6 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     private const int LootTestRolls = 10_000;
 
-    private IReadOnlyList<string> _lootRollLines = [];
-
     private void RollLoot()
     {
         if (_draft is null || SelectedDefinition is not { } entry)
@@ -982,13 +988,11 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         LootSource? source = null;
         if (FindDefinition(entry) is LootTableDefinition table)
         {
-            source = (ref DeterministicRandom random, ICollection<LootResult> results) =>
-                LootRoller.Roll(table, tables, ref random, multiplier, null, results);
+            source = (ref random, results) => LootRoller.Roll(table, tables, ref random, multiplier, null, results);
         }
         else if (FindDefinition(entry) is NpcDefinition npc)
         {
-            source = (ref DeterministicRandom random, ICollection<LootResult> results) =>
-                LootRoller.Roll(npc, tables, ref random, multiplier, null, results);
+            source = (ref random, results) => LootRoller.Roll(npc, tables, ref random, multiplier, null, results);
         }
 
         if (source is null)
@@ -998,14 +1002,20 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         }
 
         var tallies = LootTest.Run(LootTestRolls, 1, source);
-        var lines = new List<string> { FormattableString.Invariant($"{LootTestRolls:N0} rolls, conditions treated as met:") };
+        var lines = new List<string>
+        {
+            FormattableString.Invariant($"{LootTestRolls:N0} rolls, conditions treated as met:"),
+        };
         foreach (var tally in tallies)
         {
             var name = _draft.Definitions.Items.TryGet(tally.Item, out var item)
                 ? DefinitionLabel.For(item.Id.Value, item.Name, _draft.Localization)
                 : "missing item";
-            lines.Add(FormattableString.Invariant(
-                $"{name}: {tally.Uses * 100.0 / LootTestRolls:0.0}% of rolls, {(double)tally.Amount / LootTestRolls:0.00} per roll"));
+            lines.Add(
+                FormattableString.Invariant(
+                    $"{name}: {tally.Uses * 100.0 / LootTestRolls:0.0}% of rolls, {(double)tally.Amount / LootTestRolls:0.00} per roll"
+                )
+            );
         }
 
         if (tallies.Count == 0)
@@ -1018,11 +1028,11 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     private void SetLootRollLines(IReadOnlyList<string> lines)
     {
-        _lootRollLines = lines;
+        LootRollLines = lines;
         OnPropertyChanged(nameof(LootRollLines));
     }
 
-    private IReadOnlyList<DefinitionExampleRow> BuildStatExamples()
+    private List<DefinitionExampleRow> BuildStatExamples()
     {
         var definitions = _draft?.Definitions;
         if (definitions is null || definitions.Stats.Count == 0)
@@ -1031,9 +1041,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         }
 
         var values = new Dictionary<string, int>(StringComparer.Ordinal);
-        var attributes = definitions.Classes.Items.Count > 0
-            ? definitions.Classes.Items[0].BaseStats
-            : StatBlock.Zero;
+        var attributes = definitions.Classes.Items.Count > 0 ? definitions.Classes.Items[0].BaseStats : StatBlock.Zero;
         values["strength"] = attributes.Strength;
         values["endurance"] = attributes.Endurance;
         values["intelligence"] = attributes.Intelligence;
@@ -1048,10 +1056,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             var definition = all[index];
             if (!definition.IsDerived)
             {
-                values[definition.Key] = Math.Clamp(
-                    definition.StartingValue,
-                    definition.Minimum,
-                    definition.Maximum);
+                values[definition.Key] = Math.Clamp(definition.StartingValue, definition.Minimum, definition.Maximum);
             }
         }
 
@@ -1084,9 +1089,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         var rows = new List<DefinitionExampleRow>(BuiltInStats.Keys.Length + count);
         foreach (var key in BuiltInStats.Keys)
         {
-            rows.Add(new DefinitionExampleRow(
-                ExampleName(BuiltInStats.NameKey(key), key),
-                values.GetValueOrDefault(key).ToString(CultureInfo.InvariantCulture)));
+            rows.Add(
+                new DefinitionExampleRow(
+                    ExampleName(BuiltInStats.NameKey(key), key),
+                    values.GetValueOrDefault(key).ToString(CultureInfo.InvariantCulture)
+                )
+            );
         }
 
         var ordered = new List<(StatDefinition Definition, int Index)>(count);
@@ -1095,23 +1103,26 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             ordered.Add((all[index], index));
         }
 
-        ordered.Sort(static (left, right) =>
-        {
-            var comparison = left.Definition.SortOrder.CompareTo(right.Definition.SortOrder);
-            return comparison != 0 ? comparison : left.Definition.Id.CompareTo(right.Definition.Id);
-        });
+        ordered.Sort(
+            static (left, right) =>
+            {
+                var comparison = left.Definition.SortOrder.CompareTo(right.Definition.SortOrder);
+                return comparison != 0 ? comparison : left.Definition.Id.CompareTo(right.Definition.Id);
+            }
+        );
         foreach (var (definition, index) in ordered)
         {
-            var value = definition.IsDerived && !resolved[index]
-                ? "?"
-                : values.GetValueOrDefault(definition.Key).ToString(CultureInfo.InvariantCulture);
+            var value =
+                definition.IsDerived && !resolved[index]
+                    ? "?"
+                    : values.GetValueOrDefault(definition.Key).ToString(CultureInfo.InvariantCulture);
             rows.Add(new DefinitionExampleRow(ExampleName(definition.Name, definition.Key), value));
         }
 
         return rows;
     }
 
-    private IReadOnlyList<string> BuildStatUsages()
+    private List<string> BuildStatUsages()
     {
         if (_draft is null || _selected is null || FindDefinition(_selected) is not StatDefinition selected)
         {
@@ -1126,8 +1137,11 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             {
                 if (string.Equals(modifier.StatKey, key, StringComparison.Ordinal))
                 {
-                    usages.Add(FormattableString.Invariant(
-                        $"Item: {ExampleName(item.Name, item.Id.Value.ToString("D", CultureInfo.InvariantCulture))}"));
+                    usages.Add(
+                        FormattableString.Invariant(
+                            $"Item: {ExampleName(item.Name, item.Id.Value.ToString("D", CultureInfo.InvariantCulture))}"
+                        )
+                    );
                     break;
                 }
             }
@@ -1135,16 +1149,17 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
         foreach (var definition in _draft.Definitions.Stats.Items)
         {
-            if (definition.Id == selected.Id
+            if (
+                definition.Id == selected.Id
                 || definition.Formula is not { } formula
                 || !StatFormula.TryValidate(formula, out var identifiers, out _)
-                || !identifiers.Contains(key))
+                || !identifiers.Contains(key)
+            )
             {
                 continue;
             }
 
-            usages.Add(FormattableString.Invariant(
-                $"Stat: {ExampleName(definition.Name, definition.Key)} (formula)"));
+            usages.Add(FormattableString.Invariant($"Stat: {ExampleName(definition.Name, definition.Key)} (formula)"));
         }
 
         usages.Sort(StringComparer.Ordinal);

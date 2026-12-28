@@ -1,6 +1,6 @@
-using CryBits.Gameplay.Shared.Progression;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Testing.Scenarios;
 
 namespace CryBits.Simulation.Tests.Harness;
@@ -52,7 +52,7 @@ public sealed class KillExperienceTests
 
         var alice = world.FindHandle(HarnessFixtures.Alice);
         var before = world.World.Read<ProgressionState>(alice);
-        var maxHp = world.World.Read<CryBits.Gameplay.Shared.Vitals.VitalPools>(alice).MaxHp;
+        var maxHp = world.World.Read<Gameplay.Shared.Vitals.VitalPools>(alice).MaxHp;
 
         world.Run(21);
 
@@ -60,7 +60,7 @@ public sealed class KillExperienceTests
         Assert.Equal(before.StatPoints - 1, after.StatPoints);
         Assert.Equal(before.Endurance + 1, after.Endurance);
         // The recompute adds the class base endurance on top of the point.
-        Assert.True(world.World.Read<CryBits.Gameplay.Shared.Vitals.VitalPools>(alice).MaxHp > maxHp);
+        Assert.True(world.World.Read<Gameplay.Shared.Vitals.VitalPools>(alice).MaxHp > maxHp);
     }
 
     [Fact]
@@ -77,8 +77,7 @@ public sealed class KillExperienceTests
     }
 
     [Fact]
-    public void Kill_experience_is_deterministic() =>
-        Assert.Equal(Run(), Run());
+    public void Kill_experience_is_deterministic() => Assert.Equal(Run(), Run());
 
     private static ulong Run()
     {
@@ -92,12 +91,23 @@ public sealed class KillExperienceTests
     private static HarnessScenarioBuilder Builder(bool withParty)
     {
         var builder = new HarnessScenarioBuilder(
-                HarnessFixtures.Content(), HarnessFixtures.WorldSeed, HarnessFixtures.Zone, HarnessFixtures.Map)
+            HarnessFixtures.Content(),
+            HarnessFixtures.WorldSeed,
+            HarnessFixtures.Zone,
+            HarnessFixtures.Map
+        )
             .WithTickRate(30)
             .WithTicks(400)
             .Player(HarnessFixtures.Alice, new TilePosition(2, 1), "Alice", HarnessFixtures.HeroClass)
             .Player(HarnessFixtures.Bob, new TilePosition(1, 2), "Bob", HarnessFixtures.HeroClass)
-            .Npc(HarnessFixtures.DummyKey, new TilePosition(3, 1), HarnessFixtures.Dummy, hp: 10, maxHp: 10, respawnSeconds: 1);
+            .Npc(
+                HarnessFixtures.DummyKey,
+                new TilePosition(3, 1),
+                HarnessFixtures.Dummy,
+                hp: 10,
+                maxHp: 10,
+                respawnSeconds: 1
+            );
 
         if (withParty)
         {

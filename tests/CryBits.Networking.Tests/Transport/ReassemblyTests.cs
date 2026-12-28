@@ -3,7 +3,7 @@ using CryBits.Networking.Channels;
 using CryBits.Networking.Diagnostics;
 using CryBits.Networking.Loopback;
 
-namespace CryBits.Networking.Tests;
+namespace CryBits.Networking.Tests.Transport;
 
 /// <summary>
 /// Covers fragment reassembly: bounded state, whole-message drops, and reliable repair.
@@ -28,7 +28,8 @@ public sealed class ReassemblyTests
         await fixture.Client.SendAsync(
             payload,
             TestSessions.Send(ChannelKind.Commands, DeliveryMode.ReliableOrdered),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         for (var pump = 0; pump < 200; pump++)
         {
@@ -40,9 +41,7 @@ public sealed class ReassemblyTests
 
         var result = Assert.Single(received);
         Assert.Equal(payload, result.Payload.ToArray());
-        Assert.Contains(
-            fixture.Network.Trace.Entries,
-            entry => entry.Event == TransportTraceEvent.Retransmitted);
+        Assert.Contains(fixture.Network.Trace.Entries, entry => entry.Event == TransportTraceEvent.Retransmitted);
         Assert.Equal(0, fixture.Server.Metrics.PacketsLost);
     }
 
@@ -62,15 +61,16 @@ public sealed class ReassemblyTests
         };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
-        const int count = 20;
-        const int length = 96;
+        const int Count = 20;
+        const int Length = 96;
 
-        for (var value = 0; value < count; value++)
+        for (var value = 0; value < Count; value++)
         {
             await fixture.Client.SendAsync(
-                TestSessions.Payload(value, length),
+                TestSessions.Payload(value, Length),
                 TestSessions.Send(ChannelKind.Bulk, DeliveryMode.Unreliable),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         for (var pump = 0; pump < 80; pump++)
@@ -82,11 +82,11 @@ public sealed class ReassemblyTests
         var received = await TestSessions.DrainAsync(fixture.Server);
 
         Assert.NotEmpty(received);
-        Assert.True(received.Count < count, "The scenario must actually lose messages with fragment gaps.");
+        Assert.True(received.Count < Count, "The scenario must actually lose messages with fragment gaps.");
 
         foreach (var result in received)
         {
-            AssertPayloadIntegrity(result.Payload, length);
+            AssertPayloadIntegrity(result.Payload, Length);
         }
 
         Assert.Equal(0, fixture.Server.Metrics.PacketsLost);
@@ -96,7 +96,7 @@ public sealed class ReassemblyTests
     [Fact]
     public async Task ManyLossyFragments_KeepReassemblyStateBounded()
     {
-        const int capacity = 32;
+        const int Capacity = 32;
         var options = new LoopbackNetworkOptions
         {
             MaxTransmissionUnit = 32,
@@ -106,21 +106,22 @@ public sealed class ReassemblyTests
             ReorderDelay = TimeSpan.FromMilliseconds(4),
             LossPermille = 350,
             FaultSeed = 0x5EED_1003,
-            Bulk = new ChannelQueueOptions(capacity, BackpressurePolicy.Await),
+            Bulk = new ChannelQueueOptions(Capacity, BackpressurePolicy.Await),
         };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
         var received = new List<TransportReceiveResult>();
         var maxAssemblies = 0;
         var value = 0;
-        const int length = 96;
+        const int Length = 96;
 
         for (var message = 0; message < 200; message++)
         {
             await fixture.Client.SendAsync(
-                TestSessions.Payload(value++, length),
+                TestSessions.Payload(value++, Length),
                 TestSessions.Send(ChannelKind.Bulk, DeliveryMode.Unreliable),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
 
             // Pump after every send so the bounded send queue never stalls the test thread: the
             // reachable state is exactly what the network would hold in a real single-threaded loop.
@@ -142,13 +143,14 @@ public sealed class ReassemblyTests
         received.AddRange(await TestSessions.DrainAsync(fixture.Server));
 
         Assert.True(
-            maxAssemblies <= capacity,
-            $"Reassembly state reached {maxAssemblies} messages for a window of {capacity}.");
+            maxAssemblies <= Capacity,
+            $"Reassembly state reached {maxAssemblies} messages for a window of {Capacity}."
+        );
         Assert.Equal(0, fixture.ServerSession.PendingReassemblyCount);
 
         foreach (var result in received)
         {
-            AssertPayloadIntegrity(result.Payload, length);
+            AssertPayloadIntegrity(result.Payload, Length);
         }
     }
 
@@ -167,7 +169,8 @@ public sealed class ReassemblyTests
         await fixture.Client.SendAsync(
             payload,
             TestSessions.Send(ChannelKind.Bulk, DeliveryMode.Unreliable),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         fixture.Network.Pump(TimeSpan.Zero);
         await fixture.Client.CloseAsync(TransportCloseReason.Normal);
@@ -175,9 +178,7 @@ public sealed class ReassemblyTests
 
         Assert.Empty(received);
         Assert.Equal(0, fixture.ServerSession.PendingReassemblyCount);
-        Assert.Contains(
-            fixture.Network.Trace.Entries,
-            entry => entry.Event == TransportTraceEvent.Malformed);
+        Assert.Contains(fixture.Network.Trace.Entries, entry => entry.Event == TransportTraceEvent.Malformed);
         Assert.True(fixture.Server.Metrics.PacketsLost > 0);
     }
 

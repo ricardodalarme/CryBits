@@ -31,7 +31,8 @@ internal sealed class ContentBundlePlan
         ContentHash schemaHash,
         ContentHash merkleRoot,
         PlannedSection[] sections,
-        int length)
+        int length
+    )
     {
         Revision = revision;
         SchemaHash = schemaHash;
@@ -59,7 +60,7 @@ internal sealed class ContentBundlePlan
         var ordered = bundle.Sections.AsSpan();
         var planned = new PlannedSection[ordered.Length];
         var hashes = new ContentHash[ordered.Length];
-        long offset = ContentBundleFormat.HeaderSize + ((long)ordered.Length * ContentBundleFormat.SectionEntrySize);
+        var offset = ContentBundleFormat.HeaderSize + ((long)ordered.Length * ContentBundleFormat.SectionEntrySize);
         long uncompressedTotal = 0;
 
         for (var i = 0; i < ordered.Length; i++)
@@ -71,12 +72,15 @@ internal sealed class ContentBundlePlan
             if (uncompressedTotal > ContentBundleFormat.MaxAggregatePayloadLength)
             {
                 throw new ArgumentException(
-                    $"The bundle declares {uncompressedTotal} uncompressed payload bytes, above the " +
-                    $"maximum of {ContentBundleFormat.MaxAggregatePayloadLength}.",
-                    nameof(bundle));
+                    $"The bundle declares {uncompressedTotal} uncompressed payload bytes, above the "
+                        + $"maximum of {ContentBundleFormat.MaxAggregatePayloadLength}.",
+                    nameof(bundle)
+                );
             }
-            var compress = section.Payload.Length > 0 &&
-                (section.Compress || section.Payload.Length > ContentBundleFormat.CompressionThreshold);
+
+            var compress =
+                section.Payload.Length > 0
+                && (section.Compress || section.Payload.Length > ContentBundleFormat.CompressionThreshold);
             var stored = compress ? SectionCodec.Compress(section.Payload.Span) : section.Payload.ToArray();
             var hash = ContentHash.From(section.Payload.Span);
 
@@ -84,7 +88,8 @@ internal sealed class ContentBundlePlan
             {
                 throw new ArgumentException(
                     $"The bundle exceeds the maximum length of {ContentBundleFormat.MaxBundleLength} bytes.",
-                    nameof(bundle));
+                    nameof(bundle)
+                );
             }
 
             planned[i] = new PlannedSection(
@@ -94,7 +99,8 @@ internal sealed class ContentBundlePlan
                 stored,
                 hash,
                 section.Payload.Length,
-                offset);
+                offset
+            );
             hashes[i] = hash;
             offset += stored.Length;
         }
@@ -103,11 +109,18 @@ internal sealed class ContentBundlePlan
         {
             throw new ArgumentException(
                 $"The bundle exceeds the maximum length of {ContentBundleFormat.MaxBundleLength} bytes.",
-                nameof(bundle));
+                nameof(bundle)
+            );
         }
 
         var merkleRoot = ContentMerkle.Compute(hashes);
-        return new ContentBundlePlan(bundle.Revision, bundle.SchemaHash, merkleRoot, planned, (int)offset + ContentBundleFormat.FooterSize);
+        return new ContentBundlePlan(
+            bundle.Revision,
+            bundle.SchemaHash,
+            merkleRoot,
+            planned,
+            (int)offset + ContentBundleFormat.FooterSize
+        );
     }
 
     /// <summary>Writes the planned bytes into a destination of exactly <see cref="Length"/> bytes.</summary>
@@ -129,19 +142,19 @@ internal sealed class ContentBundlePlan
 
         // Canonical RFC 9562 byte order: the on-disk bytes are the textual UUID, most significant
         // byte first, not a little-endian reinterpretation of the GUID's first three fields.
-        Revision.Value.TryWriteBytes(
-            destination.Slice(ContentBundleFormat.RevisionOffset, 16),
-            bigEndian: true,
-            out _);
+        Revision.Value.TryWriteBytes(destination.Slice(ContentBundleFormat.RevisionOffset, 16), bigEndian: true, out _);
         BinaryPrimitives.WriteUInt16LittleEndian(
             destination[ContentBundleFormat.SectionCountOffset..],
-            checked((ushort)_sections.Length));
+            checked((ushort)_sections.Length)
+        );
         BinaryPrimitives.WriteUInt16LittleEndian(
             destination[(ContentBundleFormat.SectionCountOffset + sizeof(ushort))..],
-            0);
+            0
+        );
         BinaryPrimitives.WriteUInt32LittleEndian(
             destination[ContentBundleFormat.SectionTableOffsetOffset..],
-            ContentBundleFormat.HeaderSize);
+            ContentBundleFormat.HeaderSize
+        );
     }
 
     private void WriteSectionTable(Span<byte> destination)
@@ -151,13 +164,15 @@ internal sealed class ContentBundlePlan
             var section = _sections[i];
             var entry = destination.Slice(
                 ContentBundleFormat.HeaderSize + (i * ContentBundleFormat.SectionEntrySize),
-                ContentBundleFormat.SectionEntrySize);
+                ContentBundleFormat.SectionEntrySize
+            );
 
             BinaryPrimitives.WriteUInt16LittleEndian(entry, (ushort)section.Id);
             BinaryPrimitives.WriteUInt16LittleEndian(entry[2..], section.Version);
             BinaryPrimitives.WriteUInt32LittleEndian(
                 entry[4..],
-                section.Compressed ? ContentBundleFormat.SectionFlagCompressed : 0);
+                section.Compressed ? ContentBundleFormat.SectionFlagCompressed : 0
+            );
             BinaryPrimitives.WriteUInt64LittleEndian(entry[8..], checked((ulong)section.Offset));
             BinaryPrimitives.WriteUInt32LittleEndian(entry[16..], checked((uint)section.Stored.Length));
             BinaryPrimitives.WriteUInt32LittleEndian(entry[20..], checked((uint)section.UncompressedLength));
@@ -195,5 +210,6 @@ internal sealed class ContentBundlePlan
         byte[] Stored,
         ContentHash Hash,
         int UncompressedLength,
-        long Offset);
+        long Offset
+    );
 }

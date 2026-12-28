@@ -14,21 +14,22 @@ public sealed class EventStage
 
     // Where an NPC stood before each leg, so it can retrace them when the scene lets it go.
     private readonly Dictionary<EntityHandle, List<WorldPosition>> _trails = [];
-    private readonly Dictionary<EntityHandle, (ContentId<ShopDefinition> Shop, MapId Map, WorldPosition At)> _counters = [];
+    private readonly Dictionary<
+        EntityHandle,
+        (ContentId<ShopDefinition> Shop, MapId Map, WorldPosition At)
+    > _counters = [];
     private readonly List<EntityHandle> _released = [];
 
-    private readonly List<NpcRequest> _npcRequests = [];
-
     /// <summary>What events asked of the NPC spawner and it has not done yet, oldest first.</summary>
-    internal List<NpcRequest> NpcRequests => _npcRequests;
+    internal List<NpcRequest> NpcRequests { get; } = [];
 
     /// <summary>Asks for NPCs next to an event, until the copy has that many of the kind.</summary>
     public void Spawn(Guid placement, ContentId<NpcDefinition> npc, int count, MapId map, TilePosition at) =>
-        _npcRequests.Add(new NpcRequest(placement, npc, count, map, at));
+        NpcRequests.Add(new NpcRequest(placement, npc, count, map, at));
 
     /// <summary>Asks to take away the NPCs of a kind that events brought to a map.</summary>
     public void Remove(MapId map, ContentId<NpcDefinition> npc) =>
-        _npcRequests.Add(new NpcRequest(default, npc, 0, map, default));
+        NpcRequests.Add(new NpcRequest(default, npc, 0, map, default));
 
     /// <summary>Whether another player's scene has this one, so it cannot be moved yet.</summary>
     /// <param name="entity">Who would be moved.</param>
@@ -44,7 +45,13 @@ public sealed class EventStage
     /// <param name="target">Where it goes.</param>
     /// <param name="goesBack">Whether it returns to where the scene found it once released.</param>
     public void Walk(
-        EntityHandle entity, EntityKey owner, MapId map, WorldPosition from, WorldPosition target, bool goesBack)
+        EntityHandle entity,
+        EntityKey owner,
+        MapId map,
+        WorldPosition from,
+        WorldPosition target,
+        bool goesBack
+    )
     {
         _walks[entity] = new SceneWalk(owner, map, target, Arrived: false);
         if (!goesBack)
@@ -99,7 +106,11 @@ public sealed class EventStage
         else if (keep)
         {
             // A scene that walked it back to a point it passed leaves nothing from there on to retrace.
-            if (reached && _trails.TryGetValue(entity, out var passed) && passed.IndexOf(walk.Target) is var at and >= 0)
+            if (
+                reached
+                && _trails.TryGetValue(entity, out var passed)
+                && passed.IndexOf(walk.Target) is var at and >= 0
+            )
             {
                 passed.RemoveRange(at, passed.Count - at);
                 if (passed.Count == 0)
@@ -158,7 +169,13 @@ public sealed class EventStage
         _counters[player] = (shop, map, at);
 
     /// <summary>Whether the player is still close to where an event opened this shop.</summary>
-    public bool AtCounter(EntityHandle player, ContentId<ShopDefinition> shop, MapId map, WorldPosition from, long range) =>
+    public bool AtCounter(
+        EntityHandle player,
+        ContentId<ShopDefinition> shop,
+        MapId map,
+        WorldPosition from,
+        long range
+    ) =>
         _counters.TryGetValue(player, out var counter)
         && counter.Shop == shop
         && counter.Map == map
@@ -174,4 +191,9 @@ public readonly record struct SceneWalk(EntityKey Owner, MapId Map, WorldPositio
 
 // A count of zero removes.
 internal readonly record struct NpcRequest(
-    Guid Placement, ContentId<NpcDefinition> Npc, int Count, MapId Map, TilePosition At);
+    Guid Placement,
+    ContentId<NpcDefinition> Npc,
+    int Count,
+    MapId Map,
+    TilePosition At
+);

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -8,7 +9,6 @@ using CryBits.Server.Accounts;
 using CryBits.Server.Saving;
 using CryBits.Server.Tests.Integration;
 using CryBits.Server.Tests.Replication;
-using System.Text.Json;
 using Captured = CryBits.Contracts.Modules.ModuleSaveSection;
 
 namespace CryBits.Server.Tests.Saving;
@@ -71,22 +71,51 @@ public sealed class CharacterSavesTests
         Assert.False(PersistenceTestKit.Snapshot(experience: 4322).SameExceptPosition(in first));
         Assert.False(PersistenceTestKit.Snapshot(inventorySlot: 4).SameExceptPosition(in first));
         Assert.False(
-            PersistenceTestKit.Snapshot(sections: [new Captured("test.kept", 1, "1")]).SameExceptPosition(in first));
+            PersistenceTestKit.Snapshot(sections: [new Captured("test.kept", 1, "1")]).SameExceptPosition(in first)
+        );
     }
 
     [Fact]
     public void A_stored_section_nothing_captured_stays_and_so_does_a_property_nothing_wrote()
     {
-        var baseline = With(PersistenceTestKit.Record(), state => state
-            .With(new ModuleSaveSection("mygame.mining", 1, """{"level":1,"ores":{"gold":4,"tin":1}}"""))
-            .With(new ModuleSaveSection("mygame.removed", 1, """{"kept":true}""")));
+        var baseline = With(PersistenceTestKit.Record(), state =>
+            state
+                .With(
+                    new ModuleSaveSection(
+                        "mygame.mining",
+                        1, /*lang=json,strict*/
+                        """{"level":1,"ores":{"gold":4,"tin":1}}"""
+                    )
+                )
+                .With(
+                    new ModuleSaveSection(
+                        "mygame.removed",
+                        1, /*lang=json,strict*/
+                        """{"kept":true}"""
+                    )
+                )
+        );
         var save = PersistenceTestKit.Snapshot(
-            sections: [new Captured("mygame.mining", 1, """{"level":5,"ores":{"tin":2}}""")]);
+            sections:
+            [
+                new Captured(
+                    "mygame.mining",
+                    1, /*lang=json,strict*/
+                    """{"level":5,"ores":{"tin":2}}"""
+                ),
+            ]
+        );
 
         var record = Apply(baseline, save);
 
-        Assert.Equal("""{"kept":true}""", record.State.Data("mygame.removed"));
-        Assert.Equal("""{"level":5,"ores":{"tin":2,"gold":4}}""", record.State.Data("mygame.mining"));
+        Assert.Equal( /*lang=json,strict*/
+            """{"kept":true}""",
+            record.State.Data("mygame.removed")
+        );
+        Assert.Equal( /*lang=json,strict*/
+            """{"level":5,"ores":{"tin":2,"gold":4}}""",
+            record.State.Data("mygame.mining")
+        );
     }
 
     [Fact]
@@ -104,7 +133,11 @@ public sealed class CharacterSavesTests
     [Theory]
     [InlineData("rpg.hotbar", 2, "{}")]
     [InlineData("rpg.progression", 1, "{}")]
-    [InlineData("rpg.vitals", 2, """{"hp":1,"mp":1,"maxHp":1,"maxMp":1}""")]
+    [InlineData(
+        "rpg.vitals",
+        2, /*lang=json,strict*/
+        """{"hp":1,"mp":1,"maxHp":1,"maxMp":1}"""
+    )]
     public void A_section_this_build_cannot_read_keeps_the_character_out(string name, int version, string data)
     {
         var content = OnlineServerHarness.BuildContent();
@@ -124,22 +157,31 @@ public sealed class CharacterSavesTests
     {
         var content = OnlineServerHarness.BuildContent();
         var zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
-        var record = With(TestData.Character(), state => state with
-        {
-            Sections = [.. state.Sections.Where(section => section.Name != name)],
-        });
+        var record = With(TestData.Character(), state =>
+            state with
+            {
+                Sections = [.. state.Sections.Where(section => section.Name != name)],
+            }
+        );
 
         var result = new CharacterSpawner().Spawn(zone, content, TestSpawns.Spawn(record), new Tick(1));
 
         Assert.True(result.IsFailure);
     }
 
-    private static CharacterRecord Apply(CharacterRecord baseline, CryBits.Gameplay.Server.Saving.CharacterSave save)
+    private static CharacterRecord Apply(CharacterRecord baseline, Gameplay.Server.Saving.CharacterSave save)
     {
         Assert.True(
             CharacterSaves.TryApply(
-                baseline, in save, Written, baseline.State.PlayedTicks, out var record, out var error),
-            error);
+                baseline,
+                in save,
+                Written,
+                baseline.State.PlayedTicks,
+                out var record,
+                out var error
+            ),
+            error
+        );
         Assert.True(CharacterStateJson.TryDeserialize(CharacterStateJson.Serialize(record.State)).IsSuccess);
         return record;
     }

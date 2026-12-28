@@ -1,6 +1,6 @@
-using CryBits.Gameplay.Shared.Combat;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Testing;
 using CryBits.Testing.Fakes;
 using CryBits.Testing.Invariants;
@@ -101,10 +101,9 @@ public sealed class HarnessInvariantTests
             InvariantCode.ContentReference,
             new Tick(42),
             new EntityHandle(7, 2),
-            "Position names a missing map.");
+            "Position names a missing map."
+        );
 
-        Assert.Equal(
-            "[ContentReference] tick 42 entity 7:2: Position names a missing map.",
-            violation.ToString());
+        Assert.Equal("[ContentReference] tick 42 entity 7:2: Position names a missing map.", violation.ToString());
     }
 }

@@ -16,28 +16,28 @@ public readonly record struct VisualAnchors(WorldPosition Feet, WorldPosition Ce
     /// <summary>The anchors of a character whose feet are at <paramref name="feet"/>.</summary>
     /// <param name="feet">The ground the character stands on.</param>
     /// <param name="height">How tall the character is drawn, in world units.</param>
-    public static VisualAnchors Standing(WorldPosition feet, int height) => new(
-        feet,
-        new WorldPosition(feet.X, feet.Y - (height / 2)),
-        new WorldPosition(feet.X, feet.Y - height));
+    public static VisualAnchors Standing(WorldPosition feet, int height) =>
+        new(feet, new WorldPosition(feet.X, feet.Y - (height / 2)), new WorldPosition(feet.X, feet.Y - height));
 
     /// <summary>The <see cref="Angle"/> of a facing.</summary>
     /// <param name="facing">The facing; none counts as right.</param>
-    public static int AngleOf(Direction facing) => facing switch
-    {
-        Direction.Down => 90,
-        Direction.Left => 180,
-        Direction.Up => 270,
-        _ => 0,
-    };
+    public static int AngleOf(Direction facing) =>
+        facing switch
+        {
+            Direction.Down => 90,
+            Direction.Left => 180,
+            Direction.Up => 270,
+            _ => 0,
+        };
 
     /// <summary>The place a part is anchored to.</summary>
-    public WorldPosition At(VisualEffectAnchor anchor) => anchor switch
-    {
-        VisualEffectAnchor.Feet => Feet,
-        VisualEffectAnchor.Head => Head,
-        _ => Center,
-    };
+    public WorldPosition At(VisualEffectAnchor anchor) =>
+        anchor switch
+        {
+            VisualEffectAnchor.Feet => Feet,
+            VisualEffectAnchor.Head => Head,
+            _ => Center,
+        };
 }
 
 /// <summary>The one who did what a visual effect shows: where a beam starts.</summary>

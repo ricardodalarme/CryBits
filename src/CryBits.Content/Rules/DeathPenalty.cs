@@ -29,7 +29,8 @@ public static class DeathPenalty
         ClassDefinition? characterClass,
         int level,
         long experience,
-        int percent)
+        int percent
+    )
     {
         var start = ExperienceCurve.ExperienceForLevel(progression, characterClass, level);
         var span = ExperienceCurve.ExperienceForLevel(progression, characterClass, level + 1) - start;
@@ -48,8 +49,7 @@ public static class DeathPenalty
     public static WarpTarget ReturnPlace(MapDefinition? map, ClassDefinition characterClass)
     {
         ArgumentNullException.ThrowIfNull(characterClass);
-        return map?.Death.Respawn
-            ?? ClassStart(characterClass);
+        return map?.Death.Respawn ?? ClassStart(characterClass);
     }
 
     /// <summary>
@@ -63,7 +63,8 @@ public static class DeathPenalty
         MapCatalog maps,
         ClassDefinition characterClass,
         MapId map,
-        TilePosition tile)
+        TilePosition tile
+    )
     {
         ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(characterClass);

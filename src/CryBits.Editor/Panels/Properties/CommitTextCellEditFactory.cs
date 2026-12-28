@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -20,18 +19,13 @@ public sealed class CommitTextCellEditFactory : AbstractCellEditFactory
     /// <inheritdoc />
     public override Control? HandleNewProperty(PropertyCellContext context)
     {
-        if (context.Property is not IImmutablePropertyDescriptor
-            || context.Property.PropertyType != typeof(string))
+        if (context.Property is not IImmutablePropertyDescriptor || context.Property.PropertyType != typeof(string))
         {
             return null;
         }
 
         var text = context.Property.GetValue(context.Target) as string ?? string.Empty;
-        var control = new TextBox
-        {
-            Text = text,
-            VerticalContentAlignment = VerticalAlignment.Center,
-        };
+        var control = new TextBox { Text = text, VerticalContentAlignment = VerticalAlignment.Center };
 
         control.LostFocus += (_, _) => Commit();
         control.KeyDown += (_, e) =>
@@ -72,8 +66,7 @@ public sealed class CommitTextCellEditFactory : AbstractCellEditFactory
     /// <inheritdoc />
     public override bool HandlePropertyChanged(PropertyCellContext context)
     {
-        if (context.Property is not IImmutablePropertyDescriptor
-            || context.Property.PropertyType != typeof(string))
+        if (context.Property is not IImmutablePropertyDescriptor || context.Property.PropertyType != typeof(string))
         {
             return false;
         }

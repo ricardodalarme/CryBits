@@ -1,7 +1,6 @@
-using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
+using CryBits.Core.Ids;
 
 namespace CryBits.Rendering.Text;
 
@@ -22,7 +21,6 @@ namespace CryBits.Rendering.Text;
 /// </remarks>
 public sealed class FontAtlas
 {
-    private readonly ImmutableArray<FontGlyph> _glyphs;
     private readonly Dictionary<int, FontGlyph> _byCodepoint;
     private readonly Dictionary<long, int> _kerning;
 
@@ -46,7 +44,8 @@ public sealed class FontAtlas
         int ascent,
         int descent,
         IEnumerable<FontGlyph> glyphs,
-        IEnumerable<FontKerning>? kerning = null)
+        IEnumerable<FontKerning>? kerning = null
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(lineHeight);
         ArgumentNullException.ThrowIfNull(glyphs);
@@ -59,7 +58,7 @@ public sealed class FontAtlas
         var buffer = new List<FontGlyph>(glyphs);
         buffer.Sort(static (left, right) => left.Codepoint.CompareTo(right.Codepoint));
 
-        _byCodepoint = new Dictionary<int, FontGlyph>(buffer.Count);
+        _byCodepoint = [with(buffer.Count)];
         foreach (var glyph in buffer)
         {
             if (glyph.Codepoint < 0)
@@ -71,11 +70,12 @@ public sealed class FontAtlas
             {
                 throw new ArgumentException(
                     FormattableString.Invariant($"The atlas repeats codepoint {glyph.Codepoint}."),
-                    nameof(glyphs));
+                    nameof(glyphs)
+                );
             }
         }
 
-        _glyphs = [.. buffer];
+        Glyphs = [.. buffer];
 
         _kerning = [];
         if (kerning is not null)
@@ -100,7 +100,7 @@ public sealed class FontAtlas
     public int Descent { get; }
 
     /// <summary>The glyphs in ascending codepoint order.</summary>
-    public ImmutableArray<FontGlyph> Glyphs => _glyphs;
+    public ImmutableArray<FontGlyph> Glyphs { get; }
 
     /// <summary>An atlas with no glyphs, used when text cannot be resolved.</summary>
     public static FontAtlas Empty { get; } = new(AssetId.Empty, 1, 0, 0, []);
@@ -124,7 +124,7 @@ public sealed class FontAtlas
     /// <param name="right">The right codepoint.</param>
     /// <returns>The signed adjustment in pixels, or zero when the pair is not kerned.</returns>
     public int GetKerning(int left, int right) =>
-        _kerning.TryGetValue(Key(left, right), out int adjustment) ? adjustment : 0;
+        _kerning.TryGetValue(Key(left, right), out var adjustment) ? adjustment : 0;
 
     /// <summary>Measures the advance width of one line.</summary>
     /// <param name="text">The line to measure.</param>
@@ -136,9 +136,9 @@ public sealed class FontAtlas
 
         var width = 0;
         var previous = -1;
-        foreach (Rune rune in text.EnumerateRunes())
+        foreach (var rune in text.EnumerateRunes())
         {
-            if (!TryGetGlyph(rune.Value, out FontGlyph glyph))
+            if (!TryGetGlyph(rune.Value, out var glyph))
             {
                 continue;
             }

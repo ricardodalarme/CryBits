@@ -1,9 +1,9 @@
-using CryBits.Core.Time;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using CryBits.Core.Time;
 using CryBits.Editor.Panels.Cutscenes;
 
 namespace CryBits.Editor.Views;

@@ -1,26 +1,20 @@
-using CryBits.Core.Ids;
 using System.Collections.Immutable;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Definitions;
 
 /// <summary>
 /// An item that can be carried, equipped, or consumed.
 /// </summary>
-[FormType(TextKey = "item",
+[FormType(
+    TextKey = "item",
     NameHelp = "The item name players read in the inventory.",
     DescriptionHelp = "A short sentence that explains what the item does.",
-    Groups = ["General", "Appearance", "Inventory", "Equipment", "Attack", "Trade", "Use"])]
+    Groups = ["General", "Appearance", "Inventory", "Equipment", "Attack", "Trade", "Use"]
+)]
 [Definition("item", List = "items", Title = "Items")]
 public sealed record ItemDefinition : Definition<ItemDefinition>
 {
-    private readonly ContentId<ClassDefinition>? _requiredClass;
-    private readonly long _potionExperience;
-    private readonly ImmutableArray<AttributeModifier> _modifiers = [];
-    private readonly ImmutableArray<StatModifier> _statModifiers = [];
-    private readonly ImmutableArray<DamageResistance> _resistances = [];
-    private readonly ImmutableArray<Effect> _effects = [];
-    private readonly ImmutableArray<Condition> _useConditions = [];
-
     /// <summary>The asset used to draw the item icon.</summary>
     [Form("Icon", "The picture drawn for the item.", Group = "Appearance")]
     public required AssetId Icon { get; init; }
@@ -67,17 +61,18 @@ public sealed record ItemDefinition : Definition<ItemDefinition>
     [Form("Required class", "The class that may use the item; empty allows every class.", Group = "Equipment")]
     public ContentId<ClassDefinition>? RequiredClass
     {
-        get => _requiredClass;
+        get;
         init
         {
             if (value is { IsEmpty: true })
             {
                 throw new ArgumentException(
                     "An optional class reference must be null or a non-empty content identity.",
-                    nameof(RequiredClass));
+                    nameof(RequiredClass)
+                );
             }
 
-            _requiredClass = value;
+            field = value;
         }
     }
 
@@ -96,11 +91,11 @@ public sealed record ItemDefinition : Definition<ItemDefinition>
     [Form("Potion experience", "The experience granted when the item is consumed.", Group = "Use", Min = 0)]
     public long PotionExperience
     {
-        get => _potionExperience;
+        get;
         init
         {
             ArgumentOutOfRangeException.ThrowIfNegative(value);
-            _potionExperience = value;
+            field = value;
         }
     }
 
@@ -108,47 +103,51 @@ public sealed record ItemDefinition : Definition<ItemDefinition>
     [Form("Attribute bonuses", "The attribute changes the item grants while equipped.", Group = "Equipment")]
     public ImmutableArray<AttributeModifier> Modifiers
     {
-        get => _modifiers;
-        init => _modifiers = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The content-defined stat changes the item grants while equipped.</summary>
     [Form(Hidden = true)]
     public ImmutableArray<StatModifier> StatModifiers
     {
-        get => _statModifiers;
-        init => _statModifiers = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>How this item reacts to each damage type while worn.</summary>
     [Form(Hidden = true)]
     public ImmutableArray<DamageResistance> Resistances
     {
-        get => _resistances;
-        init => _resistances = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The shared effects applied when the item is consumed.</summary>
     [Form("When used", "What happens when the item is consumed.", Group = "Use")]
     public ImmutableArray<Effect> Effects
     {
-        get => _effects;
-        init => _effects = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>Shared conditions that must hold for a character to use this item.</summary>
     [Form("Can be used only when", "Every condition must hold to consume the item.", Group = "Use")]
     public ImmutableArray<Condition> UseConditions
     {
-        get => _useConditions;
-        init => _useConditions = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>
     /// How attacks with the item reach and how fast they are, or <see langword="null"/> to attack with
     /// the game's combat rules. Only an item worn in the weapon slot may set it.
     /// </summary>
-    [Form("Has its own attack", "Turn on for a weapon that reaches or swings differently from the game's combat rules.", Group = "Attack")]
+    [Form(
+        "Has its own attack",
+        "Turn on for a weapon that reaches or swings differently from the game's combat rules.",
+        Group = "Attack"
+    )]
     public WeaponProfile? Weapon { get; init; }
 
     /// <summary>

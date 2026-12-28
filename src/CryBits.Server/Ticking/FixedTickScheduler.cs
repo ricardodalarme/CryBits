@@ -33,11 +33,8 @@ public sealed class FixedTickScheduler
     public const int DefaultMaxCatchUp = 2;
 
     private readonly int _hertz;
-    private readonly long _periodWholeMicroseconds;
     private readonly int _periodRemainderMicroseconds;
-    private long _deadlineMicroseconds;
     private int _remainder;
-    private Tick _next;
 
     /// <summary>Creates a scheduler that starts its first tick at the supplied time.</summary>
     /// <param name="next">The first tick to run.</param>
@@ -47,28 +44,25 @@ public sealed class FixedTickScheduler
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="maxCatchUp"/> is not positive, or <paramref name="rate"/> is not initialized.
     /// </exception>
-    public FixedTickScheduler(
-        Tick next,
-        TickRate rate,
-        long nowMicroseconds,
-        int maxCatchUp = DefaultMaxCatchUp)
+    public FixedTickScheduler(Tick next, TickRate rate, long nowMicroseconds, int maxCatchUp = DefaultMaxCatchUp)
     {
         if (rate.Hertz < TickRate.MinHertz)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(rate),
                 rate,
-                "The tick rate is not initialized; construct it with a positive hertz value.");
+                "The tick rate is not initialized; construct it with a positive hertz value."
+            );
         }
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxCatchUp);
 
         _hertz = rate.Hertz;
-        _periodWholeMicroseconds = 1_000_000L / _hertz;
+        PeriodMicroseconds = 1_000_000L / _hertz;
         _periodRemainderMicroseconds = (int)(1_000_000L % _hertz);
-        _deadlineMicroseconds = nowMicroseconds + _periodWholeMicroseconds;
+        DeadlineMicroseconds = nowMicroseconds + PeriodMicroseconds;
         _remainder = _periodRemainderMicroseconds;
-        _next = next;
+        Next = next;
         MaxCatchUp = maxCatchUp;
     }
 
@@ -76,13 +70,13 @@ public sealed class FixedTickScheduler
     public int MaxCatchUp { get; }
 
     /// <summary>The next tick the driver will run.</summary>
-    public Tick Next => _next;
+    public Tick Next { get; private set; }
 
     /// <summary>The absolute monotonic deadline of the next tick, in microseconds.</summary>
-    public long DeadlineMicroseconds => _deadlineMicroseconds;
+    public long DeadlineMicroseconds { get; private set; }
 
     /// <summary>The nominal period of one tick, truncated to whole microseconds.</summary>
-    public long PeriodMicroseconds => _periodWholeMicroseconds;
+    public long PeriodMicroseconds { get; }
 
     /// <summary>
     /// Takes the number of ticks that are due at <paramref name="nowMicroseconds"/>.
@@ -102,19 +96,18 @@ public sealed class FixedTickScheduler
     {
         var due = 0;
 
-        while (nowMicroseconds >= _deadlineMicroseconds && due < MaxCatchUp)
+        while (nowMicroseconds >= DeadlineMicroseconds && due < MaxCatchUp)
         {
             due++;
             AdvanceDeadline();
         }
 
-        if (due == MaxCatchUp && nowMicroseconds >= _deadlineMicroseconds)
+        if (due == MaxCatchUp && nowMicroseconds >= DeadlineMicroseconds)
         {
             // The catch-up bound is reached with at least one full period still overdue. Count every
             // whole period that elapsed and rebase the horizon so the loop stops chasing the stall.
-            lagTicks = 1 + (int)Math.Min(
-                (nowMicroseconds - _deadlineMicroseconds) / _periodWholeMicroseconds,
-                int.MaxValue - 1);
+            lagTicks =
+                1 + (int)Math.Min((nowMicroseconds - DeadlineMicroseconds) / PeriodMicroseconds, int.MaxValue - 1);
 
             Rebase(nowMicroseconds);
             return due;
@@ -128,8 +121,8 @@ public sealed class FixedTickScheduler
     /// <returns>The tick the caller must run now.</returns>
     public Tick Take()
     {
-        var tick = _next;
-        _next = _next.Next;
+        var tick = Next;
+        Next = Next.Next;
         return tick;
     }
 
@@ -141,7 +134,7 @@ public sealed class FixedTickScheduler
     /// </remarks>
     public void Rebase(long nowMicroseconds)
     {
-        _deadlineMicroseconds = nowMicroseconds + _periodWholeMicroseconds;
+        DeadlineMicroseconds = nowMicroseconds + PeriodMicroseconds;
         _remainder = _periodRemainderMicroseconds;
     }
 
@@ -153,11 +146,10 @@ public sealed class FixedTickScheduler
         if (_remainder >= _hertz)
         {
             _remainder -= _hertz;
-            _deadlineMicroseconds += _periodWholeMicroseconds + 1;
+            DeadlineMicroseconds += PeriodMicroseconds + 1;
             return;
         }
 
-        _deadlineMicroseconds += _periodWholeMicroseconds;
+        DeadlineMicroseconds += PeriodMicroseconds;
     }
-
 }

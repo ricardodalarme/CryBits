@@ -1,25 +1,24 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Ai;
+using System.Collections.Immutable;
+using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Tests.Systems.Inventory;
+using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Death;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Server.GroundItems;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Core.Determinism;
-using CryBits.Content.Definitions;
-using CryBits.Content.Rules;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Core.Time;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Server.Tests.Systems.Inventory;
-using System.Collections.Immutable;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Formulas;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.GroundItems;
 
@@ -98,10 +97,7 @@ public sealed class GroundItemSystemTests
     public void Full_inventory_pickup_changes_nothing()
     {
         var zone = new GroundZone(GroundItemTestKit.NewContent());
-        var player = zone.AddPlayer(
-            1,
-            Tile,
-            GroundItemTestKit.Full(GroundItemTestKit.Rock, 5));
+        var player = zone.AddPlayer(1, Tile, GroundItemTestKit.Full(GroundItemTestKit.Rock, 5));
         var ground = zone.AddGroundItem(2, Tile, GroundItemTestKit.Rock, 1);
         var before = zone.World.Read<InventoryState>(player);
 
@@ -232,7 +228,7 @@ public sealed class GroundItemSystemTests
         zone.AddCommand(new PlayerCommand<DropItem>(owner, 1, new DropItem(0, 2)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
-        var drop = Assert.Single(custody.Drops);
+        Assert.Single(custody.Drops);
     }
 
     private sealed class RecordingCustody : IItemCustodyJournal
@@ -270,10 +266,7 @@ public sealed class GroundItemSystemTests
     public void Pickup_respects_the_stack_cap()
     {
         var zone = new GroundZone(GroundItemTestKit.NewContent());
-        var player = zone.AddPlayer(
-            1,
-            Tile,
-            GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 2)));
+        var player = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 2)));
         var ground = zone.AddGroundItem(2, Tile, GroundItemTestKit.Rock, 4);
 
         zone.AddCommand(new PlayerCommand<PickUpItem>(player, 1, new PickUpItem(ground)));
@@ -325,7 +318,8 @@ public sealed class GroundItemSystemTests
             1,
             Tile,
             GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1)),
-            new ShopSession(GroundItemTestKit.Market, Open: true));
+            new ShopSession(GroundItemTestKit.Market, Open: true)
+        );
 
         zone.AddCommand(new PlayerCommand<DropItem>(player, 1, new DropItem(0, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
@@ -341,8 +335,7 @@ public sealed class GroundItemSystemTests
     [Fact]
     public void Loot_spawns_only_the_winning_entries()
     {
-        var content = GroundItemTestKit.NewContent(
-        [
+        var content = GroundItemTestKit.NewContent([
             new LootEntry(GroundItemTestKit.Rock, 1000, 2, 2),
             new LootEntry(GroundItemTestKit.Elixir, 0, 1, 5),
         ]);
@@ -383,7 +376,8 @@ public sealed class GroundItemSystemTests
     {
         var content = GroundItemTestKit.NewContent(
             [new LootEntry(GroundItemTestKit.Rock, 1000, 1, 1)],
-            lootMultiplierPerMille: 0);
+            lootMultiplierPerMille: 0
+        );
         var zone = new GroundZone(content);
         var npc = zone.AddNpc(1, new TilePosition(4, 4), GroundItemTestKit.Looter);
 
@@ -429,7 +423,8 @@ public sealed class GroundItemSystemTests
         Assert.Equal(
             1,
             (Held(zone, first, GroundItemTestKit.Rock) > 0 ? 1 : 0)
-            + (Held(zone, second, GroundItemTestKit.Rock) > 0 ? 1 : 0));
+                + (Held(zone, second, GroundItemTestKit.Rock) > 0 ? 1 : 0)
+        );
         Assert.Single(zone.Events<ItemPickedUpEvent>().ToArray());
         Assert.False(zone.World.Entities.IsAlive(ground));
         AssertRejected(zone, CommandRejectionReason.UnknownTarget);
@@ -443,7 +438,8 @@ public sealed class GroundItemSystemTests
         var player = zone.AddPlayer(
             1,
             Tile,
-            GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1), (GroundItemTestKit.Elixir, 1)));
+            GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1), (GroundItemTestKit.Elixir, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<DropItem>(player, 1, new DropItem(0, 1)));
         zone.AddCommand(new PlayerCommand<DropItem>(player, 2, new DropItem(1, 1)));
@@ -639,7 +635,8 @@ public sealed class GroundItemSystemTests
         const int Kills = 10_000;
         var drops = ImmutableArray.Create(
             new LootEntry(GroundItemTestKit.Rock, 250, 1, 3),
-            new LootEntry(GroundItemTestKit.Elixir, 40, 1, 1));
+            new LootEntry(GroundItemTestKit.Elixir, 40, 1, 1)
+        );
         var content = GroundItemTestKit.NewContent(drops);
         var zone = new GroundZone(content);
         var npc = zone.AddNpc(1, new TilePosition(4, 4), GroundItemTestKit.Looter);
@@ -660,8 +657,9 @@ public sealed class GroundItemSystemTests
         }
 
         var definition = content.Definitions.Npcs.Items[0];
-        var rolled = LootTest.Run(Kills, 1, (ref DeterministicRandom random, ICollection<LootResult> results) =>
-            LootRoller.Roll(definition, content.Definitions.LootTables, ref random, 1000, null, results));
+        var rolled = LootTest.Run(Kills, 1, (ref random, results) =>
+            LootRoller.Roll(definition, content.Definitions.LootTables, ref random, 1000, null, results)
+        );
 
         Assert.Equal(2, rolled.Count);
         foreach (var tally in rolled)
@@ -695,9 +693,7 @@ public sealed class GroundItemSystemTests
         zone.RunPhase(SystemPhase.GlobalDomain, 2);
 
         var loot = Grounds(zone);
-        Assert.Equal(
-            keys.Take(3).Order(),
-            loot.Select(stack => zone.World.Read<GroundItem>(stack).Owner).Order());
+        Assert.Equal(keys.Take(3).Order(), loot.Select(stack => zone.World.Read<GroundItem>(stack).Owner).Order());
 
         // The stacks lie on one tile: reaching for another's takes one's own.
         var brunas = loot.Single(stack => zone.World.Read<GroundItem>(stack).Owner == keys[1]);
@@ -753,10 +749,14 @@ public sealed class GroundItemSystemTests
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         Assert.Empty(Grounds(zone));
-        Assert.Equal(0, variables.GetNumber(
-            VariableScope.Character,
-            zone.World.Entities.Key(alice).Value,
-            $"boss.{GroundItemTestKit.Looter.Value:N}"));
+        Assert.Equal(
+            0,
+            variables.GetNumber(
+                VariableScope.Character,
+                zone.World.Entities.Key(alice).Value,
+                $"boss.{GroundItemTestKit.Looter.Value:N}"
+            )
+        );
     }
 
     private sealed class TestDay : IGameDay
@@ -771,7 +771,11 @@ public sealed class GroundItemSystemTests
         var drops = ImmutableArray.Create(new LootEntry(GroundItemTestKit.Rock, 1000, 2, 2));
         var content = GroundItemTestKit.NewContent(
             drops: drops,
-            fairPlay: FairPlayRules.Default with { LootOwnerSeconds = 30 });
+            fairPlay: FairPlayRules.Default with
+            {
+                LootOwnerSeconds = 30,
+            }
+        );
         var zone = new GroundZone(content);
         var alice = zone.AddPlayer(1, Tile);
         var bruna = zone.AddPlayer(2, Tile);
@@ -807,7 +811,11 @@ public sealed class GroundItemSystemTests
         var drops = ImmutableArray.Create(new LootEntry(GroundItemTestKit.Rock, 1000, 1, 1));
         var content = GroundItemTestKit.NewContent(
             drops: drops,
-            fairPlay: FairPlayRules.Default with { LootOwnerSeconds = 30 });
+            fairPlay: FairPlayRules.Default with
+            {
+                LootOwnerSeconds = 30,
+            }
+        );
         var parties = new PartyRegistry(PartyRules.Default);
         var zone = new GroundZone(content, parties: parties);
         var alice = zone.AddPlayer(1, Tile);
@@ -835,8 +843,7 @@ public sealed class GroundItemSystemTests
     [Fact]
     public void Player_drop_ownership_follows_fair_play_rules()
     {
-        var ownedContent = GroundItemTestKit.NewContent(
-            fairPlay: FairPlayRules.Default with { DropOwnerSeconds = 10 });
+        var ownedContent = GroundItemTestKit.NewContent(fairPlay: FairPlayRules.Default with { DropOwnerSeconds = 10 });
         var zone = new GroundZone(ownedContent);
         var alice = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 2)));
         var bruna = zone.AddPlayer(2, Tile);
@@ -860,8 +867,7 @@ public sealed class GroundItemSystemTests
     [Fact]
     public void Crowded_zone_evicts_oldest_cheap_stacks_to_stay_within_limit()
     {
-        var content = GroundItemTestKit.NewContent(
-            fairPlay: FairPlayRules.Default with { MaxGroundItems = 3 });
+        var content = GroundItemTestKit.NewContent(fairPlay: FairPlayRules.Default with { MaxGroundItems = 3 });
         var zone = new GroundZone(content);
         var player = zone.AddPlayer(
             1,
@@ -869,7 +875,9 @@ public sealed class GroundItemSystemTests
             GroundItemTestKit.Inventory(
                 (GroundItemTestKit.Gold, 10),
                 (GroundItemTestKit.Elixir, 5),
-                (GroundItemTestKit.Rock, 5)));
+                (GroundItemTestKit.Rock, 5)
+            )
+        );
 
         // Drop cheap gold (price 1), expensive elixir (price 10), medium rock (price 5).
         zone.AddCommand(new PlayerCommand<DropItem>(player, 1, new DropItem(0, 1)));
@@ -893,7 +901,8 @@ public sealed class GroundItemSystemTests
         Assert.Contains(remaining, handle => zone.World.Read<GroundItem>(handle).Item == GroundItemTestKit.Rock);
         Assert.Contains(remaining, handle =>
             zone.World.Read<GroundItem>(handle).Item == GroundItemTestKit.Gold
-            && zone.World.Read<GroundItem>(handle).Amount == 2);
+            && zone.World.Read<GroundItem>(handle).Amount == 2
+        );
         zone.Spatial.Validate(zone.World);
     }
 

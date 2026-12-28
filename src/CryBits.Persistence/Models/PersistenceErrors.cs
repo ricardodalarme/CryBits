@@ -1,6 +1,6 @@
 using CryBits.Core.Results;
 
-namespace CryBits.Persistence;
+namespace CryBits.Persistence.Models;
 
 /// <summary>
 /// The stable failure codes returned by persistence repository contracts.

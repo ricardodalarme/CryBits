@@ -15,7 +15,8 @@ public readonly record struct TransportReceiveResult(
     bool Success,
     ChannelKind Channel,
     ReadOnlyMemory<byte> Payload,
-    TransportError? Error)
+    TransportError? Error
+)
 {
     /// <summary>Creates a successful receive result.</summary>
     /// <param name="channel">The channel the payload arrived on.</param>

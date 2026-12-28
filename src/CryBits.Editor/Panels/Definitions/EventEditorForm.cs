@@ -1,5 +1,3 @@
-using CryBits.Core.Time;
-using CryBits.Content.Pipeline.Session;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
@@ -7,13 +5,14 @@ using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Core.Time;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Text;
-using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
 
 namespace CryBits.Editor.Panels.Definitions;
@@ -37,12 +36,9 @@ public sealed partial class EventEditorForm : ViewModelBase
     private readonly Func<AssetId, string?>? _assetName;
     private IProjectSession? _session;
     private ContentSnapshot? _draft;
-    private EventDefinition? _event;
-    private bool _isNew;
     private bool _loading;
     private int _page;
     private int _line = -1;
-    private int _newKind;
     private ImmutableArray<EventLine> _lines = [];
     private ImmutableArray<AssetId> _pictures = [];
     private ImmutableArray<AssetId> _sounds = [];
@@ -59,11 +55,16 @@ public sealed partial class EventEditorForm : ViewModelBase
     public EventEditorForm(Func<AssetId, string?>? assetName = null)
     {
         _assetName = assetName;
-        AddPageCommand = new RelayCommand(() => ChangePages(pages => pages.Add(new EventPage()), pages => pages.Length - 1));
-        CopyPageCommand = new RelayCommand(() => ChangePages(pages => pages.Insert(_page + 1, pages[_page]), _ => _page + 1));
+        AddPageCommand = new RelayCommand(() =>
+            ChangePages(pages => pages.Add(new EventPage()), pages => pages.Length - 1)
+        );
+        CopyPageCommand = new RelayCommand(() =>
+            ChangePages(pages => pages.Insert(_page + 1, pages[_page]), _ => _page + 1)
+        );
         RemovePageCommand = new RelayCommand(
             () => ChangePages(pages => pages.RemoveAt(_page), pages => Math.Min(_page, pages.Length - 1)),
-            () => _event is { Pages.Length: > 1 });
+            () => Definition is { Pages.Length: > 1 }
+        );
         MovePageUpCommand = new RelayCommand(() => MovePage(-1));
         MovePageDownCommand = new RelayCommand(() => MovePage(1));
         AddLineCommand = new RelayCommand(AddLine);
@@ -78,13 +79,54 @@ public sealed partial class EventEditorForm : ViewModelBase
 
     /// <summary>The commands that can be added.</summary>
     public IReadOnlyList<string> CommandKinds { get; } =
-        ["Say", "Choices", "Effects", "If", "Open shop", "Open bank", "Open crafting", "Cutscene", "Walk", "Face", "Spawn NPC", "Remove NPC", "Hide NPC", "Show NPC", "Show effect", "Change look", "Set title", "Name colour", "Give quest", "Finish quest", "Wait", "Notice", "Sound", "Music", "Repeat", "Break", "Call", "End"];
+    [
+        "Say",
+        "Choices",
+        "Effects",
+        "If",
+        "Open shop",
+        "Open bank",
+        "Open crafting",
+        "Cutscene",
+        "Walk",
+        "Face",
+        "Spawn NPC",
+        "Remove NPC",
+        "Hide NPC",
+        "Show NPC",
+        "Show effect",
+        "Change look",
+        "Set title",
+        "Name colour",
+        "Give quest",
+        "Finish quest",
+        "Wait",
+        "Notice",
+        "Sound",
+        "Music",
+        "Repeat",
+        "Break",
+        "Call",
+        "End",
+    ];
 
     /// <summary>What starts a page.</summary>
-    public IReadOnlyList<string> Triggers { get; } = [
-        "Talk key", "Stepping on it", "Stepping off it", "Arriving at the map",
-        "First login", "Every login", "Level up", "Death", "Respawn", "Defeating a character",
-        "Changing equipment", "Gaining an item", "Finishing a quest", "A variable changing",
+    public IReadOnlyList<string> Triggers { get; } =
+    [
+        "Talk key",
+        "Stepping on it",
+        "Stepping off it",
+        "Arriving at the map",
+        "First login",
+        "Every login",
+        "Level up",
+        "Death",
+        "Respawn",
+        "Defeating a character",
+        "Changing equipment",
+        "Gaining an item",
+        "Finishing a quest",
+        "A variable changing",
         "A chat command",
     ];
 
@@ -104,44 +146,46 @@ public sealed partial class EventEditorForm : ViewModelBase
     public IReadOnlyList<PropertyGridListColumn> EffectColumns { get; private set; } = [];
 
     /// <summary>The identity of the edited event.</summary>
-    public Guid Id => _event?.Id.Value ?? Guid.Empty;
+    public Guid Id => Definition?.Id.Value ?? Guid.Empty;
 
     /// <summary>Whether the event is not in the project yet.</summary>
-    public bool IsNew => _isNew;
+    public bool IsNew { get; private set; }
 
     /// <summary>Whether an event is shown.</summary>
-    public bool HasDefinition => _event is not null;
+    public bool HasDefinition => Definition is not null;
 
     /// <summary>The event as the form has it.</summary>
-    public EventDefinition? Definition => _event;
+    public EventDefinition? Definition { get; private set; }
 
     /// <summary>The name a maker sees.</summary>
     public string Name
     {
-        get => _event is null ? string.Empty : Read(_event.Name);
+        get => Definition is null ? string.Empty : Read(Definition.Name);
         set
         {
-            if (_event is null || _loading || string.IsNullOrWhiteSpace(value) || value == Name)
+            if (Definition is null || _loading || string.IsNullOrWhiteSpace(value) || value == Name)
             {
                 return;
             }
 
             var edits = new List<WorkspaceEdit>();
-            Stage(_event with { Name = Write(_event.Name, value, "name", edits) }, edits);
+            Stage(Definition with { Name = Write(Definition.Name, value, "name", edits) }, edits);
         }
     }
 
     /// <summary>The page titles; the last page whose conditions hold is the one that runs.</summary>
     public IReadOnlyList<string> Pages =>
-        _event is null ? [] : [.. _event.Pages.Select(static (_, index) => FormattableString.Invariant($"Page {index + 1}"))];
+        Definition is null
+            ? []
+            : [.. Definition.Pages.Select(static (_, index) => FormattableString.Invariant($"Page {index + 1}"))];
 
     /// <summary>The page being edited.</summary>
     public int PageIndex
     {
-        get => _event is null ? -1 : _page;
+        get => Definition is null ? -1 : _page;
         set
         {
-            if (_event is not null && !_loading && value != _page && (uint)value < (uint)_event.Pages.Length)
+            if (Definition is not null && !_loading && value != _page && (uint)value < (uint)Definition.Pages.Length)
             {
                 _page = value;
                 _line = -1;
@@ -150,22 +194,25 @@ public sealed partial class EventEditorForm : ViewModelBase
         }
     }
 
-    private EventPage? Page => _event is null ? null : _event.Pages[_page];
+    private EventPage? Page => Definition?.Pages[_page];
 
     /// <summary>What starts the page.</summary>
     public int TriggerIndex
     {
         get => (int)(Page?.Trigger ?? EventTrigger.Talk);
-        set => ChangePage(page => (uint)value < (uint)Triggers.Count && value != (int)page.Trigger
-            ? page with
-            {
-                Trigger = (EventTrigger)value,
-                About = FirstAbout((EventTrigger)value),
-                Help = default,
-                Values = [],
-                CooldownSeconds = 0,
-            }
-            : page);
+        set =>
+            ChangePage(page =>
+                (uint)value < (uint)Triggers.Count && value != (int)page.Trigger
+                    ? page with
+                    {
+                        Trigger = (EventTrigger)value,
+                        About = FirstAbout((EventTrigger)value),
+                        Help = default,
+                        Values = [],
+                        CooldownSeconds = 0,
+                    }
+                    : page
+            );
     }
 
     /// <summary>Whether nobody can walk through.</summary>
@@ -229,12 +276,12 @@ public sealed partial class EventEditorForm : ViewModelBase
     /// <summary>The kind the add button adds.</summary>
     public int NewKindIndex
     {
-        get => _newKind;
+        get;
         set
         {
             if (value >= 0 && value < CommandKinds.Count)
             {
-                SetProperty(ref _newKind, value);
+                SetProperty(ref field, value);
             }
         }
     }
@@ -242,22 +289,29 @@ public sealed partial class EventEditorForm : ViewModelBase
     private EventLine? Line => (uint)_line < (uint)_lines.Length ? _lines[_line] : null;
 
     private EventChoice? Choice =>
-        Line is { IsHeader: true, Command: ChoicesCommand question } line ? question.Choices[line.Block[^1].Branch] : null;
+        Line is { IsHeader: true, Command: ChoicesCommand question } line
+            ? question.Choices[line.Block[^1].Branch]
+            : null;
 
     /// <summary>Whether the selected line has words to type.</summary>
-    public bool HasText => Choice is not null || Line is { IsHeader: false, Command: SayCommand or NoticeCommand or ChoicesCommand or TitleCommand };
+    public bool HasText =>
+        Choice is not null
+        || Line is { IsHeader: false, Command: SayCommand or NoticeCommand or ChoicesCommand or TitleCommand };
 
     /// <summary>The words of the selected line.</summary>
     public string Text
     {
-        get => Choice is { } choice ? Read(choice.Text) : Line?.Command switch
-        {
-            SayCommand say => Read(say.Text),
-            NoticeCommand notice => Read(notice.Text),
-            ChoicesCommand question => Read(question.Text),
-            TitleCommand title => title.Title.IsEmpty ? string.Empty : Read(title.Title),
-            _ => string.Empty,
-        };
+        get =>
+            Choice is { } choice
+                ? Read(choice.Text)
+                : Line?.Command switch
+                {
+                    SayCommand say => Read(say.Text),
+                    NoticeCommand notice => Read(notice.Text),
+                    ChoicesCommand question => Read(question.Text),
+                    TitleCommand title => title.Title.IsEmpty ? string.Empty : Read(title.Title),
+                    _ => string.Empty,
+                };
         set
         {
             if (_loading || !HasText || value is null || value == Text || Line is not { } line)
@@ -282,7 +336,12 @@ public sealed partial class EventEditorForm : ViewModelBase
                 var changed = owner with
                 {
                     Choices = owner.Choices.SetItem(
-                        line.Block[^1].Branch, choice with { Text = Write(choice.Text, value, "choice", edits) }),
+                        line.Block[^1].Branch,
+                        choice with
+                        {
+                            Text = Write(choice.Text, value, "choice", edits),
+                        }
+                    ),
                 };
                 Replace(line.Block[..^1], line.Block[^1].Index, changed, edits);
                 return;
@@ -450,7 +509,13 @@ public sealed partial class EventEditorForm : ViewModelBase
         get => Line?.Command is CraftingCommand craft ? _stations.IndexOf(craft.Station) : -1;
         set
         {
-            if (!_loading && HasStation && (uint)value < (uint)_stations.Length && value != StationIndex && Line is { } line)
+            if (
+                !_loading
+                && HasStation
+                && (uint)value < (uint)_stations.Length
+                && value != StationIndex
+                && Line is { } line
+            )
             {
                 Replace(line.Block, line.Index, new CraftingCommand(_stations[value]), []);
             }
@@ -469,8 +534,13 @@ public sealed partial class EventEditorForm : ViewModelBase
         get => Line?.Command is CutsceneCommand scene ? _scenes.IndexOf(scene.Cutscene) : -1;
         set
         {
-            if (!_loading && HasScene && (uint)value < (uint)_scenes.Length && value != SceneIndex
-                && Line is { Command: CutsceneCommand played } line)
+            if (
+                !_loading
+                && HasScene
+                && (uint)value < (uint)_scenes.Length
+                && value != SceneIndex
+                && Line is { Command: CutsceneCommand played } line
+            )
             {
                 Replace(line.Block, line.Index, played with { Cutscene = _scenes[value] }, []);
             }
@@ -499,12 +569,13 @@ public sealed partial class EventEditorForm : ViewModelBase
     /// <summary>Who it moves; zero is the player.</summary>
     public int WhoIndex
     {
-        get => Line?.Command switch
-        {
-            WalkCommand walk => walk.Npc.IsEmpty ? 0 : _npcs.IndexOf(walk.Npc) + 1,
-            FaceCommand face => face.Npc.IsEmpty ? 0 : _npcs.IndexOf(face.Npc) + 1,
-            _ => -1,
-        };
+        get =>
+            Line?.Command switch
+            {
+                WalkCommand walk => walk.Npc.IsEmpty ? 0 : _npcs.IndexOf(walk.Npc) + 1,
+                FaceCommand face => face.Npc.IsEmpty ? 0 : _npcs.IndexOf(face.Npc) + 1,
+                _ => -1,
+            };
         set
         {
             if (_loading || !HasWho || value < 0 || value > _npcs.Length || value == WhoIndex || Line is not { } line)
@@ -514,8 +585,14 @@ public sealed partial class EventEditorForm : ViewModelBase
 
             var npc = value == 0 ? default : _npcs[value - 1];
             EventCommand next = line.Command is WalkCommand walk
-                ? walk with { Npc = npc }
-                : (FaceCommand)line.Command with { Npc = npc };
+                ? walk with
+                {
+                    Npc = npc,
+                }
+                : (FaceCommand)line.Command with
+                {
+                    Npc = npc,
+                };
             Replace(line.Block, line.Index, next, []);
         }
     }
@@ -529,23 +606,38 @@ public sealed partial class EventEditorForm : ViewModelBase
     /// <summary>Which way it walks or turns.</summary>
     public int WayIndex
     {
-        get => Line?.Command switch
-        {
-            WalkCommand walk => Array.IndexOf(Ways, walk.Direction),
-            FaceCommand face => face.Direction == Direction.None ? Ways.Length : Array.IndexOf(Ways, face.Direction),
-            _ => -1,
-        };
+        get =>
+            Line?.Command switch
+            {
+                WalkCommand walk => Array.IndexOf(Ways, walk.Direction),
+                FaceCommand face => face.Direction == Direction.None
+                    ? Ways.Length
+                    : Array.IndexOf(Ways, face.Direction),
+                _ => -1,
+            };
         set
         {
-            if (_loading || !HasWho || (uint)value >= (uint)WayChoices.Count || value == WayIndex || Line is not { } line)
+            if (
+                _loading
+                || !HasWho
+                || (uint)value >= (uint)WayChoices.Count
+                || value == WayIndex
+                || Line is not { } line
+            )
             {
                 return;
             }
 
             var way = value < Ways.Length ? Ways[value] : Direction.None;
             EventCommand next = line.Command is WalkCommand walk
-                ? walk with { Direction = way }
-                : (FaceCommand)line.Command with { Direction = way };
+                ? walk with
+                {
+                    Direction = way,
+                }
+                : (FaceCommand)line.Command with
+                {
+                    Direction = way,
+                };
             Replace(line.Block, line.Index, next, []);
         }
     }
@@ -578,7 +670,14 @@ public sealed partial class EventEditorForm : ViewModelBase
         get => Line?.Command is MusicCommand music ? (music.Music.IsEmpty ? 0 : _tracks.IndexOf(music.Music) + 1) : -1;
         set
         {
-            if (!_loading && HasMusic && value >= 0 && value <= _tracks.Length && value != MusicIndex && Line is { } line)
+            if (
+                !_loading
+                && HasMusic
+                && value >= 0
+                && value <= _tracks.Length
+                && value != MusicIndex
+                && Line is { } line
+            )
             {
                 Replace(line.Block, line.Index, new MusicCommand(value == 0 ? AssetId.Empty : _tracks[value - 1]), []);
             }
@@ -597,8 +696,12 @@ public sealed partial class EventEditorForm : ViewModelBase
         get => Line?.Command is VisualCommand visual ? _visuals.IndexOf(visual.Visual) : -1;
         set
         {
-            if (!_loading && (uint)value < (uint)_visuals.Length && value != VisualIndex
-                && Line is { IsHeader: false, Command: VisualCommand visual } line)
+            if (
+                !_loading
+                && (uint)value < (uint)_visuals.Length
+                && value != VisualIndex
+                && Line is { IsHeader: false, Command: VisualCommand visual } line
+            )
             {
                 Replace(line.Block, line.Index, visual with { Visual = _visuals[value] }, []);
             }
@@ -611,13 +714,23 @@ public sealed partial class EventEditorForm : ViewModelBase
     /// <summary>Where the effect plays.</summary>
     public int PlaceIndex
     {
-        get => Line?.Command is VisualCommand visual
-            ? visual.AtEvent ? 1 : visual.Npc.IsEmpty ? 0 : _npcs.IndexOf(visual.Npc) + 2
-            : -1;
+        get =>
+            Line?.Command is VisualCommand visual
+                ? visual.AtEvent
+                    ? 1
+                    : visual.Npc.IsEmpty
+                        ? 0
+                        : _npcs.IndexOf(visual.Npc) + 2
+                : -1;
         set
         {
-            if (!_loading && value >= 0 && value < _npcs.Length + 2 && value != PlaceIndex
-                && Line is { IsHeader: false, Command: VisualCommand visual } line)
+            if (
+                !_loading
+                && value >= 0
+                && value < _npcs.Length + 2
+                && value != PlaceIndex
+                && Line is { IsHeader: false, Command: VisualCommand visual } line
+            )
             {
                 var next = visual with { AtEvent = value == 1, Npc = value < 2 ? default : _npcs[value - 2] };
                 Replace(line.Block, line.Index, next, []);
@@ -626,7 +739,8 @@ public sealed partial class EventEditorForm : ViewModelBase
     }
 
     /// <summary>Whether another answer can be added.</summary>
-    public bool CanAddChoice => Line?.Command is ChoicesCommand question && question.Choices.Length < EventDefinition.MaxChoices;
+    public bool CanAddChoice =>
+        Line?.Command is ChoicesCommand question && question.Choices.Length < EventDefinition.MaxChoices;
 
     /// <summary>Adds a page after the others.</summary>
     public RelayCommand AddPageCommand { get; }
@@ -677,14 +791,14 @@ public sealed partial class EventEditorForm : ViewModelBase
     {
         ArgumentNullException.ThrowIfNull(definition);
         UpdateDraft(draft);
-        if (_event?.Id != definition.Id)
+        if (Definition?.Id != definition.Id)
         {
             _page = 0;
             _line = -1;
         }
 
-        _event = definition;
-        _isNew = false;
+        Definition = definition;
+        IsNew = false;
         Show();
     }
 
@@ -692,13 +806,13 @@ public sealed partial class EventEditorForm : ViewModelBase
     public void StartNew(ContentSnapshot draft)
     {
         UpdateDraft(draft);
-        _event = new EventDefinition
+        Definition = new EventDefinition
         {
             Id = new ContentId<EventDefinition>(Guid.CreateVersion7()),
             Name = LocalizationKey.Empty,
             Pages = [new EventPage()],
         };
-        _isNew = true;
+        IsNew = true;
         _page = 0;
         _line = -1;
         Show();
@@ -707,21 +821,26 @@ public sealed partial class EventEditorForm : ViewModelBase
     /// <summary>Stages a new event that was not changed yet.</summary>
     public bool Commit()
     {
-        if (!_isNew || _event is null)
+        if (!IsNew || Definition is null)
         {
             return false;
         }
 
         var edits = new List<WorkspaceEdit>();
-        var named = _event.Name.IsEmpty ? _event with { Name = Write(_event.Name, "New event", "name", edits) } : _event;
+        var named = Definition.Name.IsEmpty
+            ? Definition with
+            {
+                Name = Write(Definition.Name, "New event", "name", edits),
+            }
+            : Definition;
         return Stage(named, edits);
     }
 
     /// <summary>Shows nothing.</summary>
     public void Clear()
     {
-        _event = null;
-        _isNew = false;
+        Definition = null;
+        IsNew = false;
         _line = -1;
         Show();
     }
@@ -739,7 +858,7 @@ public sealed partial class EventEditorForm : ViewModelBase
         {
             Load(definition, draft!);
         }
-        else if (!_isNew && _event is not null)
+        else if (!IsNew && Definition is not null)
         {
             Clear();
         }
@@ -755,11 +874,23 @@ public sealed partial class EventEditorForm : ViewModelBase
         var assets = draft?.Assets.Items ?? [];
         (Guid, string) Named(AssetDescriptor asset) =>
             (asset.Id.Value, _assetName?.Invoke(asset.Id) ?? asset.Id.Value.ToString("D"));
-        var pictures = assets.Where(static asset => asset.Kind == AssetKind.Texture).Select(Named).OrderBy(static a => a.Item2).ToList();
-        var sounds = assets.Where(static asset => asset.Kind == AssetKind.Sound).Select(Named).OrderBy(static a => a.Item2).ToList();
+        var pictures = assets
+            .Where(static asset => asset.Kind == AssetKind.Texture)
+            .Select(Named)
+            .OrderBy(static a => a.Item2)
+            .ToList();
+        var sounds = assets
+            .Where(static asset => asset.Kind == AssetKind.Sound)
+            .Select(Named)
+            .OrderBy(static a => a.Item2)
+            .ToList();
         _pictures = [.. pictures.Select(static picture => new AssetId(picture.Item1))];
         _sounds = [.. sounds.Select(static sound => new AssetId(sound.Item1))];
-        var tracks = assets.Where(static asset => asset.Kind == AssetKind.Music).Select(Named).OrderBy(static a => a.Item2).ToList();
+        var tracks = assets
+            .Where(static asset => asset.Kind == AssetKind.Music)
+            .Select(Named)
+            .OrderBy(static a => a.Item2)
+            .ToList();
         _tracks = [.. tracks.Select(static track => new AssetId(track.Item1))];
         MusicChoices = [MapMusic, .. tracks.Select(static track => track.Item2)];
         PictureChoices = [NoPicture, .. pictures.Select(static picture => picture.Item2)];
@@ -815,13 +946,13 @@ public sealed partial class EventEditorForm : ViewModelBase
         _loading = true;
         try
         {
-            if (_event is not null)
+            if (Definition is not null)
             {
-                _page = Math.Clamp(_page, 0, _event.Pages.Length - 1);
+                _page = Math.Clamp(_page, 0, Definition.Pages.Length - 1);
             }
 
             var others = (_draft?.Definitions.Events.Items ?? [])
-                .Where(other => other.Id != _event?.Id)
+                .Where(other => other.Id != Definition?.Id)
                 .Select(other => (other.Id, Name: Read(other.Name)))
                 .OrderBy(static other => other.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -864,19 +995,55 @@ public sealed partial class EventEditorForm : ViewModelBase
         _loading = true;
         try
         {
-            foreach (var property in new[]
-                     {
-                         nameof(LineIndex), nameof(HasText), nameof(Text), nameof(HasTicks), nameof(Ticks),
-                         nameof(HasEffects), nameof(Effects), nameof(HasConditions), nameof(Conditions),
-                         nameof(HasSound), nameof(SoundIndex), nameof(HasCall), nameof(CallIndex), nameof(CanAddChoice),
-                         nameof(HasShop), nameof(ShopIndex), nameof(HasBank), nameof(BankIndex), nameof(HasStation), nameof(StationIndex), nameof(HasScene), nameof(SceneIndex), nameof(SceneEveryTime),
-                         nameof(HasWho), nameof(WayChoices), nameof(WhoIndex),
-                         nameof(WayIndex), nameof(HasTiles), nameof(Tiles),
-                         nameof(HasMusic), nameof(MusicIndex), nameof(HasVisual), nameof(VisualIndex), nameof(PlaceIndex),
-                         nameof(HasNpc), nameof(NpcIndex), nameof(HasCount), nameof(Count),
-                         nameof(HasLook), nameof(LookIndex), nameof(HasQuest), nameof(QuestIndex), nameof(HasColor),
-                         nameof(NameColor),
-                     })
+            foreach (
+                var property in new[]
+                {
+                    nameof(LineIndex),
+                    nameof(HasText),
+                    nameof(Text),
+                    nameof(HasTicks),
+                    nameof(Ticks),
+                    nameof(HasEffects),
+                    nameof(Effects),
+                    nameof(HasConditions),
+                    nameof(Conditions),
+                    nameof(HasSound),
+                    nameof(SoundIndex),
+                    nameof(HasCall),
+                    nameof(CallIndex),
+                    nameof(CanAddChoice),
+                    nameof(HasShop),
+                    nameof(ShopIndex),
+                    nameof(HasBank),
+                    nameof(BankIndex),
+                    nameof(HasStation),
+                    nameof(StationIndex),
+                    nameof(HasScene),
+                    nameof(SceneIndex),
+                    nameof(SceneEveryTime),
+                    nameof(HasWho),
+                    nameof(WayChoices),
+                    nameof(WhoIndex),
+                    nameof(WayIndex),
+                    nameof(HasTiles),
+                    nameof(Tiles),
+                    nameof(HasMusic),
+                    nameof(MusicIndex),
+                    nameof(HasVisual),
+                    nameof(VisualIndex),
+                    nameof(PlaceIndex),
+                    nameof(HasNpc),
+                    nameof(NpcIndex),
+                    nameof(HasCount),
+                    nameof(Count),
+                    nameof(HasLook),
+                    nameof(LookIndex),
+                    nameof(HasQuest),
+                    nameof(QuestIndex),
+                    nameof(HasColor),
+                    nameof(NameColor),
+                }
+            )
             {
                 OnPropertyChanged(property);
             }
@@ -889,7 +1056,11 @@ public sealed partial class EventEditorForm : ViewModelBase
 
     private bool Stage(EventDefinition next, List<WorkspaceEdit> edits)
     {
-        if (_session is null || _event is null || (!_isNew && edits.Count == 0 && ContentEquality.AreEqual(_event, next)))
+        if (
+            _session is null
+            || Definition is null
+            || (!IsNew && edits.Count == 0 && ContentEquality.AreEqual(Definition, next))
+        )
         {
             return false;
         }
@@ -899,14 +1070,16 @@ public sealed partial class EventEditorForm : ViewModelBase
             next = next with { Name = Write(next.Name, "New event", "name", edits) };
         }
 
-        edits.Add(_isNew
-            ? new AddDefinitionEdit<EventDefinition>(next)
-            : new UpdateDefinitionEdit<EventDefinition>(next.Id, next));
+        edits.Add(
+            IsNew
+                ? new AddDefinitionEdit<EventDefinition>(next)
+                : new UpdateDefinitionEdit<EventDefinition>(next.Id, next)
+        );
 
-        var previous = _event;
-        var wasNew = _isNew;
-        _event = next;
-        _isNew = false;
+        var previous = Definition;
+        var wasNew = IsNew;
+        Definition = next;
+        IsNew = false;
         _loading = true;
         try
         {
@@ -918,8 +1091,8 @@ public sealed partial class EventEditorForm : ViewModelBase
         }
         catch (ArgumentException)
         {
-            _event = previous;
-            _isNew = wasNew;
+            Definition = previous;
+            IsNew = wasNew;
             return false;
         }
         finally
@@ -934,22 +1107,23 @@ public sealed partial class EventEditorForm : ViewModelBase
 
     private void ChangePage(Func<EventPage, EventPage> change)
     {
-        if (!_loading && _event is not null && Page is { } page)
+        if (!_loading && Definition is not null && Page is { } page)
         {
-            Stage(_event with { Pages = _event.Pages.SetItem(_page, change(page)) }, []);
+            Stage(Definition with { Pages = Definition.Pages.SetItem(_page, change(page)) }, []);
         }
     }
 
     private void ChangePages(
         Func<ImmutableArray<EventPage>, ImmutableArray<EventPage>> change,
-        Func<ImmutableArray<EventPage>, int> select)
+        Func<ImmutableArray<EventPage>, int> select
+    )
     {
-        if (_event is null)
+        if (Definition is null)
         {
             return;
         }
 
-        var pages = change(_event.Pages);
+        var pages = change(Definition.Pages);
         if (pages.Length is 0 or > EventDefinition.MaxPages)
         {
             return;
@@ -957,25 +1131,27 @@ public sealed partial class EventEditorForm : ViewModelBase
 
         _page = select(pages);
         _line = -1;
-        Stage(_event with { Pages = pages }, []);
+        Stage(Definition with { Pages = pages }, []);
     }
 
     private void MovePage(int by)
     {
         var target = _page + by;
-        if (_event is not null && (uint)target < (uint)_event.Pages.Length)
+        if (Definition is not null && (uint)target < (uint)Definition.Pages.Length)
         {
-            ChangePages(
-                pages => pages.SetItem(_page, pages[target]).SetItem(target, pages[_page]),
-                _ => target);
+            ChangePages(pages => pages.SetItem(_page, pages[target]).SetItem(target, pages[_page]), _ => target);
         }
     }
 
     // Stages a page's new commands and leaves the given place selected.
     private void Commands(
-        ImmutableArray<EventCommand> commands, ImmutableArray<EventBlockStep> block, int index, List<WorkspaceEdit> edits)
+        ImmutableArray<EventCommand> commands,
+        ImmutableArray<EventBlockStep> block,
+        int index,
+        List<WorkspaceEdit> edits
+    )
     {
-        if (_event is null || Page is not { } page)
+        if (Definition is null || Page is not { } page)
         {
             return;
         }
@@ -991,14 +1167,26 @@ public sealed partial class EventEditorForm : ViewModelBase
             }
         }
 
-        if (!Stage(_event with { Pages = _event.Pages.SetItem(_page, page with { Commands = commands }) }, edits))
+        if (
+            !Stage(
+                Definition with
+                {
+                    Pages = Definition.Pages.SetItem(_page, page with { Commands = commands }),
+                },
+                edits
+            )
+        )
         {
             Show();
         }
     }
 
     private void Replace(
-        ImmutableArray<EventBlockStep> block, int index, EventCommand command, List<WorkspaceEdit> edits)
+        ImmutableArray<EventBlockStep> block,
+        int index,
+        EventCommand command,
+        List<WorkspaceEdit> edits
+    )
     {
         if (Page is not { } page)
         {
@@ -1018,7 +1206,7 @@ public sealed partial class EventEditorForm : ViewModelBase
         }
 
         var edits = new List<WorkspaceEdit>();
-        EventCommand command = CommandKinds[_newKind] switch
+        EventCommand command = CommandKinds[NewKindIndex] switch
         {
             "Say" => new SayCommand(Write(default, "...", "text", edits)),
             "Choices" => new ChoicesCommand(
@@ -1026,8 +1214,11 @@ public sealed partial class EventEditorForm : ViewModelBase
                 [
                     new EventChoice(Write(default, "Yes", "choice", edits), [], []),
                     new EventChoice(Write(default, "No", "choice", edits), [], []),
-                ]),
-            "Effects" => new EffectsCommand([new SetVariableEffect("self.done", VariableScope.Character, VariableOperation.Set, 1)]),
+                ]
+            ),
+            "Effects" => new EffectsCommand([
+                new SetVariableEffect("self.done", VariableScope.Character, VariableOperation.Set, 1),
+            ]),
             "If" => new IfCommand([new VariableCondition("self.done")], [], []),
             "Repeat" => new RepeatCommand([new BreakCommand()]),
             "Break" => new BreakCommand(),
@@ -1054,7 +1245,9 @@ public sealed partial class EventEditorForm : ViewModelBase
             "Sound" => new SoundCommand(_sounds.IsEmpty ? AssetId.Empty : _sounds[0]),
             _ => new EndCommand(),
         };
-        if (command is SoundCommand { Sound.IsEmpty: true } || (command is CallCommand && _shared.IsEmpty)
+        if (
+            command is SoundCommand { Sound.IsEmpty: true }
+            || (command is CallCommand && _shared.IsEmpty)
             || (command is ShopCommand && _shops.IsEmpty)
             || (command is BankCommand && _banks.IsEmpty)
             || (command is CraftingCommand && _stations.IsEmpty)
@@ -1062,7 +1255,8 @@ public sealed partial class EventEditorForm : ViewModelBase
             || (command is VisualCommand && _visuals.IsEmpty)
             || (command is LookCommand && _looks.IsEmpty)
             || (command is QuestCommand && _quests.IsEmpty)
-            || (command is SpawnNpcCommand or RemoveNpcCommand or HideNpcCommand && _npcs.IsEmpty))
+            || (command is SpawnNpcCommand or RemoveNpcCommand or HideNpcCommand && _npcs.IsEmpty)
+        )
         {
             return;
         }
@@ -1074,7 +1268,11 @@ public sealed partial class EventEditorForm : ViewModelBase
             var line => (line.Block, line.Index + 1),
         };
         Commands(
-            EventCommandTree.Change(page.Commands, block, list => list.Insert(index, command)), block, index, edits);
+            EventCommandTree.Change(page.Commands, block, list => list.Insert(index, command)),
+            block,
+            index,
+            edits
+        );
     }
 
     private void RemoveLine()
@@ -1096,7 +1294,8 @@ public sealed partial class EventEditorForm : ViewModelBase
                     EventCommandTree.Change(page.Commands, outer, list => list.SetItem(step.Index, fewer)),
                     outer,
                     step.Index,
-                    []);
+                    []
+                );
             }
 
             return;
@@ -1121,10 +1320,9 @@ public sealed partial class EventEditorForm : ViewModelBase
             return;
         }
 
-        var commands = EventCommandTree.Change(
-            page.Commands,
-            line.Block,
-            list => list.SetItem(line.Index, list[target]).SetItem(target, list[line.Index]));
+        var commands = EventCommandTree.Change(page.Commands, line.Block, list =>
+            list.SetItem(line.Index, list[target]).SetItem(target, list[line.Index])
+        );
         Commands(commands, line.Block, target, []);
     }
 
@@ -1145,14 +1343,13 @@ public sealed partial class EventEditorForm : ViewModelBase
         Commands(commands, outer.Add(new EventBlockStep(at, more.Choices.Length - 1)), -1, edits);
     }
 
-    private string Read(LocalizationKey key) =>
-        _draft is null ? key.Value : GameText.Read(_draft.Localization, key);
+    private string Read(LocalizationKey key) => _draft is null ? key.Value : GameText.Read(_draft.Localization, key);
 
     // A key used in two places of this event gets its own, or editing one line would change both.
     private LocalizationKey Write(LocalizationKey current, string value, string suffix, List<WorkspaceEdit> edits)
     {
         var text = _draft?.Localization ?? LocalizationSet.Empty;
-        if (!current.IsEmpty && _event is not null && Uses(current) > 1)
+        if (!current.IsEmpty && Definition is not null && Uses(current) > 1)
         {
             current = default;
         }
@@ -1179,85 +1376,137 @@ public sealed partial class EventEditorForm : ViewModelBase
     }
 
     private int Uses(LocalizationKey key) =>
-        _event!.Pages.Sum(page => EventCommandTree.Lines(page.Commands).Sum(line => line switch
-        {
-            { IsHeader: true, Command: ChoicesCommand question } =>
-                question.Choices[line.Block[^1].Branch].Text == key ? 1 : 0,
-            { IsHeader: true } => 0,
-            { Command: SayCommand say } => say.Text == key ? 1 : 0,
-            { Command: NoticeCommand notice } => notice.Text == key ? 1 : 0,
-            { Command: TitleCommand title } => title.Title == key ? 1 : 0,
-            { Command: ChoicesCommand question } => question.Text == key ? 1 : 0,
-            _ => 0,
-        }));
+        Definition!.Pages.Sum(page =>
+            EventCommandTree
+                .Lines(page.Commands)
+                .Sum(line =>
+                    line switch
+                    {
+                        { IsHeader: true, Command: ChoicesCommand question } => question
+                            .Choices[line.Block[^1].Branch]
+                            .Text == key
+                            ? 1
+                            : 0,
+                        { IsHeader: true } => 0,
+                        { Command: SayCommand say } => say.Text == key ? 1 : 0,
+                        { Command: NoticeCommand notice } => notice.Text == key ? 1 : 0,
+                        { Command: TitleCommand title } => title.Title == key ? 1 : 0,
+                        { Command: ChoicesCommand question } => question.Text == key ? 1 : 0,
+                        _ => 0,
+                    }
+                )
+        );
 
     private string Describe(EventLine line)
     {
         var indent = new string(' ', line.Depth * 4);
         if (line.IsHeader)
         {
-            return indent + (line.Command is ChoicesCommand question
-                ? $"Answer \"{Read(question.Choices[line.Block[^1].Branch].Text)}\""
-                : line.Command is RepeatCommand ? "Each time"
-                : line.Block[^1].Branch == 0 ? "Then" : "Else");
+            return indent
+                + (
+                    line.Command is ChoicesCommand question
+                        ? $"Answer \"{Read(question.Choices[line.Block[^1].Branch].Text)}\""
+                    : line.Command is RepeatCommand ? "Each time"
+                    : line.Block[^1].Branch == 0 ? "Then"
+                    : "Else"
+                );
         }
 
-        return indent + line.Command switch
-        {
-            SayCommand say => $"Say \"{Read(say.Text)}\"",
-            ChoicesCommand question => $"Ask \"{Read(question.Text)}\"",
-            EffectsCommand effects => Sentence(effects.Effects.Select(Plain), "Do nothing"),
-            IfCommand branch => "If " + Sentence(branch.Conditions.Select(static condition => condition.Describe()), "always"),
-            RepeatCommand => "Repeat",
-            CallCommand call => "Run " + (_shared.IndexOf(call.Event) is var known && known >= 0 ? SharedChoices[known] : "a missing event"),
-            BreakCommand => "Stop repeating",
-            WaitCommand wait => FormattableString.Invariant($"Wait {wait.Ticks} ticks"),
-            NoticeCommand notice => $"Notice \"{Read(notice.Text)}\"",
-            SoundCommand played => "Play " + (_sounds.IndexOf(played.Sound) is var at && at >= 0 ? SoundChoices[at] : "a missing sound"),
-            MusicCommand music => "Music: " + (music.Music.IsEmpty
-                ? MapMusic
-                : _tracks.IndexOf(music.Music) is var track && track >= 0 ? MusicChoices[track + 1] : "a missing track"),
-            VisualCommand visual => "Show effect "
-                + (_visuals.IndexOf(visual.Visual) is var effect && effect >= 0 ? VisualChoices[effect] : "(missing)")
-                + " on " + (visual.AtEvent ? "this event" : Cast(visual.Npc)),
-            SpawnNpcCommand spawn => FormattableString.Invariant($"Spawn up to {spawn.Count} {NpcName(spawn.Npc)} here"),
-            RemoveNpcCommand remove => $"Remove spawned {NpcName(remove.Npc)}",
-            HideNpcCommand hide => (hide.Hidden ? "Hide " : "Show ") + NpcName(hide.Npc) + (hide.Hidden ? " from this player" : " to this player again"),
-            LookCommand look => "Change look to " + LookName(look.Look),
-            TitleCommand title => title.Title.IsEmpty ? "Take the title away" : $"Set title \"{Read(title.Title)}\"",
-            NameColorCommand name => "Name colour " + (name.Color is { } tint ? NameColors.Format(tint) : "as usual"),
-            QuestCommand quest => (quest.Finish ? "Finish quest " : "Give quest ") + QuestName(quest.Quest),
-            CutsceneCommand scene => "Cutscene " + (_scenes.IndexOf(scene.Cutscene) is var shown && shown >= 0 ? SceneChoices[shown] : "(missing)"),
-            BankCommand bank => "Open bank " + (_banks.IndexOf(bank.Bank) is var vault && vault >= 0 ? BankChoices[vault] : "(missing)"),
-            CraftingCommand craft => "Open crafting " + (_stations.IndexOf(craft.Station) is var place && place >= 0 ? StationChoices[place] : "(missing)"),
-            ShopCommand shop => "Open shop " + (_shops.IndexOf(shop.Shop) is var found && found >= 0 ? ShopChoices[found] : "(missing)"),
-            WalkCommand walk => FormattableString.Invariant($"Walk {Cast(walk.Npc)} {walk.Tiles} tiles {walk.Direction}"),
-            FaceCommand face => $"Turn {Cast(face.Npc)} " + (face.Direction == Direction.None ? "towards the other" : face.Direction.ToString()),
-            EndCommand => "End",
-            var added => added.ToString()!,
-        };
+        return indent
+            + line.Command switch
+            {
+                SayCommand say => $"Say \"{Read(say.Text)}\"",
+                ChoicesCommand question => $"Ask \"{Read(question.Text)}\"",
+                EffectsCommand effects => Sentence(effects.Effects.Select(Plain), "Do nothing"),
+                IfCommand branch => "If "
+                    + Sentence(branch.Conditions.Select(static condition => condition.Describe()), "always"),
+                RepeatCommand => "Repeat",
+                CallCommand call => "Run "
+                    + (
+                        _shared.IndexOf(call.Event) is var known && known >= 0
+                            ? SharedChoices[known]
+                            : "a missing event"
+                    ),
+                BreakCommand => "Stop repeating",
+                WaitCommand wait => FormattableString.Invariant($"Wait {wait.Ticks} ticks"),
+                NoticeCommand notice => $"Notice \"{Read(notice.Text)}\"",
+                SoundCommand played => "Play "
+                    + (_sounds.IndexOf(played.Sound) is var at && at >= 0 ? SoundChoices[at] : "a missing sound"),
+                MusicCommand music => "Music: "
+                    + (
+                        music.Music.IsEmpty ? MapMusic
+                        : _tracks.IndexOf(music.Music) is var track && track >= 0 ? MusicChoices[track + 1]
+                        : "a missing track"
+                    ),
+                VisualCommand visual => "Show effect "
+                    + (
+                        _visuals.IndexOf(visual.Visual) is var effect && effect >= 0
+                            ? VisualChoices[effect]
+                            : "(missing)"
+                    )
+                    + " on "
+                    + (visual.AtEvent ? "this event" : Cast(visual.Npc)),
+                SpawnNpcCommand spawn => FormattableString.Invariant(
+                    $"Spawn up to {spawn.Count} {NpcName(spawn.Npc)} here"
+                ),
+                RemoveNpcCommand remove => $"Remove spawned {NpcName(remove.Npc)}",
+                HideNpcCommand hide => (hide.Hidden ? "Hide " : "Show ")
+                    + NpcName(hide.Npc)
+                    + (hide.Hidden ? " from this player" : " to this player again"),
+                LookCommand look => "Change look to " + LookName(look.Look),
+                TitleCommand title => title.Title.IsEmpty
+                    ? "Take the title away"
+                    : $"Set title \"{Read(title.Title)}\"",
+                NameColorCommand name => "Name colour "
+                    + (name.Color is { } tint ? NameColors.Format(tint) : "as usual"),
+                QuestCommand quest => (quest.Finish ? "Finish quest " : "Give quest ") + QuestName(quest.Quest),
+                CutsceneCommand scene => "Cutscene "
+                    + (_scenes.IndexOf(scene.Cutscene) is var shown && shown >= 0 ? SceneChoices[shown] : "(missing)"),
+                BankCommand bank => "Open bank "
+                    + (_banks.IndexOf(bank.Bank) is var vault && vault >= 0 ? BankChoices[vault] : "(missing)"),
+                CraftingCommand craft => "Open crafting "
+                    + (
+                        _stations.IndexOf(craft.Station) is var place && place >= 0
+                            ? StationChoices[place]
+                            : "(missing)"
+                    ),
+                ShopCommand shop => "Open shop "
+                    + (_shops.IndexOf(shop.Shop) is var found && found >= 0 ? ShopChoices[found] : "(missing)"),
+                WalkCommand walk => FormattableString.Invariant(
+                    $"Walk {Cast(walk.Npc)} {walk.Tiles} tiles {walk.Direction}"
+                ),
+                FaceCommand face => $"Turn {Cast(face.Npc)} "
+                    + (face.Direction == Direction.None ? "towards the other" : face.Direction.ToString()),
+                EndCommand => "End",
+                var added => added.ToString(),
+            };
     }
 
     private string Cast(ContentId<NpcDefinition> npc) =>
-        npc.IsEmpty ? "the player" : _npcs.IndexOf(npc) is var at && at >= 0 ? WhoChoices[at + 1] : "a missing NPC";
+        npc.IsEmpty ? "the player"
+        : _npcs.IndexOf(npc) is var at && at >= 0 ? WhoChoices[at + 1]
+        : "a missing NPC";
 
-    private static string Plain(Effect effect) => effect switch
-    {
-        GiveItemEffect give => FormattableString.Invariant($"Give {give.Amount} {give.Item.Value:D}"),
-        TakeItemEffect take => FormattableString.Invariant($"Take {take.Amount} {take.Item.Value:D}"),
-        SetVariableEffect set => string.IsNullOrWhiteSpace(set.AmountFormula)
-            ? FormattableString.Invariant($"{set.Operation} {set.Key} {set.Value}")
-            : FormattableString.Invariant($"{set.Operation} {set.Key} ({set.AmountFormula})"),
-        DamageEffect damage => FormattableString.Invariant($"Damage {damage.Amount}"),
-        HealEffect heal => FormattableString.Invariant($"Heal {heal.Amount}"),
-        FullRestoreEffect => "Full restore",
-        GiveExperienceEffect experience => FormattableString.Invariant($"Give {experience.Amount} experience"),
-        ChangeClassEffect change => $"Change class to {change.ClassId.Value:D}",
-        PlayVisualEffect visual => $"Show effect {visual.Visual.Value:D}",
-        WarpEffect warp => FormattableString.Invariant($"Teleport to {warp.Position.X},{warp.Position.Y}"),
-        SetRespawnEffect respawn => FormattableString.Invariant($"Set respawn to {respawn.Position.X},{respawn.Position.Y}"),
-        _ => effect.Type,
-    };
+    private static string Plain(Effect effect) =>
+        effect switch
+        {
+            GiveItemEffect give => FormattableString.Invariant($"Give {give.Amount} {give.Item.Value:D}"),
+            TakeItemEffect take => FormattableString.Invariant($"Take {take.Amount} {take.Item.Value:D}"),
+            SetVariableEffect set => string.IsNullOrWhiteSpace(set.AmountFormula)
+                ? FormattableString.Invariant($"{set.Operation} {set.Key} {set.Value}")
+                : FormattableString.Invariant($"{set.Operation} {set.Key} ({set.AmountFormula})"),
+            DamageEffect damage => FormattableString.Invariant($"Damage {damage.Amount}"),
+            HealEffect heal => FormattableString.Invariant($"Heal {heal.Amount}"),
+            FullRestoreEffect => "Full restore",
+            GiveExperienceEffect experience => FormattableString.Invariant($"Give {experience.Amount} experience"),
+            ChangeClassEffect change => $"Change class to {change.ClassId.Value:D}",
+            PlayVisualEffect visual => $"Show effect {visual.Visual.Value:D}",
+            WarpEffect warp => FormattableString.Invariant($"Teleport to {warp.Position.X},{warp.Position.Y}"),
+            SetRespawnEffect respawn => FormattableString.Invariant(
+                $"Set respawn to {respawn.Position.X},{respawn.Position.Y}"
+            ),
+            _ => effect.Type,
+        };
 
     // Descriptions name things by identity; a maker knows them by name.
     private string Sentence(IEnumerable<string> parts, string none)
@@ -1284,30 +1533,46 @@ public sealed partial class EventEditorForm : ViewModelBase
     private static partial Regex Identity();
 
     private PropertyGridListValue ConditionValue(ImmutableArray<Condition> conditions) =>
-        (PropertyGridListValue)_rules.GridValue(
-            ConditionList with { Getter = _ => ConditionRow.From(conditions) }, conditions)!;
+        (PropertyGridListValue)
+            _rules.GridValue(ConditionList with { Getter = _ => ConditionRow.From(conditions) }, conditions)!;
 
     private PropertyGridListValue EffectValue(ImmutableArray<Effect> effects) =>
         (PropertyGridListValue)_rules.GridValue(EffectList with { Getter = _ => EffectRow.From(effects) }, effects)!;
 
     private ImmutableArray<Condition> ConditionsOf(PropertyGridListValue value) =>
-        ConditionRow.Build((ImmutableArray<ConditionRow>)_rules.ModelValue(
-            ConditionList with { Getter = static _ => ImmutableArray<ConditionRow>.Empty }, value, value)!);
+        ConditionRow.Build(
+            (ImmutableArray<ConditionRow>)
+                _rules.ModelValue(
+                    ConditionList with
+                    {
+                        Getter = static _ => ImmutableArray<ConditionRow>.Empty,
+                    },
+                    value,
+                    value
+                )!
+        );
 
     private ImmutableArray<Effect> EffectsOf(PropertyGridListValue value) =>
-        EffectRow.Build((ImmutableArray<EffectRow>)_rules.ModelValue(
-            EffectList with { Getter = static _ => ImmutableArray<EffectRow>.Empty }, value, value)!);
+        EffectRow.Build(
+            (ImmutableArray<EffectRow>)
+                _rules.ModelValue(
+                    EffectList with
+                    {
+                        Getter = static _ => ImmutableArray<EffectRow>.Empty,
+                    },
+                    value,
+                    value
+                )!
+        );
 }
 
 /// <summary>One command line of the list.</summary>
 public sealed class EventLineRow : ViewModelBase
 {
-    private string _text = string.Empty;
-
     /// <summary>The command as a sentence, indented under what holds it.</summary>
     public string Text
     {
-        get => _text;
-        set => SetProperty(ref _text, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = string.Empty;
 }

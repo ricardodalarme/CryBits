@@ -1,3 +1,4 @@
+using System.Buffers;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
@@ -5,13 +6,9 @@ using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Replication;
-using CryBits.Server.Ticking;
-using CryBits.Simulation.Zones;
 using CryBits.Testing;
-using System.Buffers;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -25,32 +22,32 @@ public sealed class TickLoopTests
     public async Task A_framed_command_changes_the_world_and_is_replicated()
     {
         using var harness = new RuntimeHarness();
-        EntityHandle player = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync();
+        var player = harness.SpawnPlayer();
+        var session = await harness.JoinAsync();
 
         harness.Tick();
 
-        Assert.True(harness.Interest.TryGetObserver(session.Id, out ObserverInterest observer));
-        WireEntityId alias = observer.LocalPlayer;
+        Assert.True(harness.Interest.TryGetObserver(session.Id, out var observer));
+        var alias = observer.LocalPlayer;
         Assert.False(alias.IsNone);
 
         Assert.True(
             harness.QueueCommand(
                 session,
-                RuntimeHarness.FrameCommand(
-                    MessageIds.Move,
-                    new Move(alias.Value, 1, (byte)1, MovementMode.Walk)),
-                sequence: 1));
+                RuntimeHarness.FrameCommand(MessageIds.Move, new Move(alias.Value, 1, 1, MovementMode.Walk)),
+                sequence: 1
+            )
+        );
 
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(1, result.CommandsAccepted);
         Assert.Equal(0, result.CommandsRejected);
         Assert.Equal(11, harness.Zone.World.Read<Position>(player).Tile.X);
         Assert.Equal(1, harness.Metrics.CommandsAcceptedCount);
 
-        byte[] payload = session.Snapshots[^1];
-        SnapshotReadResult decoded = SnapshotCodec.Read(new ReadOnlySequence<byte>(payload));
+        var payload = session.Snapshots[^1];
+        var decoded = SnapshotCodec.Read(new ReadOnlySequence<byte>(payload));
 
         // The client never acknowledged the first snapshot, so this one is a keyframe that carries the
         // player at its new position. A delta needs an acknowledged baseline (the next test covers that).
@@ -63,36 +60,39 @@ public sealed class TickLoopTests
     {
         using var harness = new RuntimeHarness();
         _ = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync();
+        var session = await harness.JoinAsync();
 
         // The first snapshot of a fresh observer is a keyframe; acknowledge it so it becomes the baseline.
         harness.Tick();
-        SnapshotReadResult keyframe = SnapshotCodec.Read(
-            new ReadOnlySequence<byte>(Assert.Single(session.Snapshots)));
+        var keyframe = SnapshotCodec.Read(new ReadOnlySequence<byte>(Assert.Single(session.Snapshots)));
 
         Assert.NotEqual(SnapshotFlags.None, keyframe.Header.Flags & SnapshotFlags.Keyframe);
         Assert.True(session.Actor.Observer.AcknowledgeSnapshot(keyframe.Header.SnapshotSequence));
 
-        WireEntityId alias = keyframe.Spawns[0].Id;
+        var alias = keyframe.Spawns[0].Id;
         Assert.True(
             harness.QueueCommand(
                 session,
                 RuntimeHarness.FrameCommand(
                     MessageIds.Move,
-                    new Move(alias.Value, 2, (byte)17, MovementMode.Walk),
-                    sequence: 2),
-                sequence: 2));
+                    new Move(alias.Value, 2, 17, MovementMode.Walk),
+                    sequence: 2
+                ),
+                sequence: 2
+            )
+        );
 
-        TickResult moved = harness.Tick();
+        var moved = harness.Tick();
 
-        byte[] deltaPayload = session.Snapshots[^1];
-        SnapshotReadResult delta = SnapshotCodec.Read(new ReadOnlySequence<byte>(deltaPayload));
+        var deltaPayload = session.Snapshots[^1];
+        var delta = SnapshotCodec.Read(new ReadOnlySequence<byte>(deltaPayload));
 
         Assert.Equal(keyframe.Header.SnapshotSequence, delta.Header.BaselineSequence);
         Assert.Equal(SnapshotFlags.None, delta.Header.Flags);
         Assert.True(
             delta.Updates.Any(update => update.Id == alias),
-            $"accepted={moved.CommandsAccepted} rejected={moved.CommandsRejected} updates={delta.Updates.Count} spawns={delta.Spawns.Count}");
+            $"accepted={moved.CommandsAccepted} rejected={moved.CommandsRejected} updates={delta.Updates.Count} spawns={delta.Spawns.Count}"
+        );
     }
 
     [Fact]
@@ -100,43 +100,40 @@ public sealed class TickLoopTests
     {
         using var harness = new RuntimeHarness();
         _ = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync();
+        var session = await harness.JoinAsync();
         harness.Tick();
 
         Assert.True(
             harness.QueueCommand(
                 session,
-                RuntimeHarness.FrameControl(
-                    MessageIds.KeyframeRequest,
-                    new KeyframeRequest(harness.ZoneId.Value, 0)),
+                RuntimeHarness.FrameControl(MessageIds.KeyframeRequest, new KeyframeRequest(harness.ZoneId.Value, 0)),
                 sequence: 1,
-                channel: ChannelKind.Control));
+                channel: ChannelKind.Control
+            )
+        );
 
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(1, result.KeyframeRequests);
         Assert.Equal(1, harness.Metrics.KeyframeServedCount);
         Assert.Empty(session.ControlFrames);
 
-        byte[] frame = Assert.Single(session.BulkFrames);
-        FrameReadResult read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
+        var frame = Assert.Single(session.BulkFrames);
+        var read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
         Assert.True(read.Success);
         Assert.Equal(MessageIds.KeyframeResponse, read.Header.MessageId);
 
-        byte[] body = read.Payload.IsSingleSegment ? read.Payload.First.ToArray() : read.Payload.ToArray();
+        var body = read.Payload.IsSingleSegment ? read.Payload.First.ToArray() : read.Payload.ToArray();
 
         Assert.True(
-            MessageRegistry.TryRead(
-                MessageIds.KeyframeResponse,
-                body,
-                out object? message,
-                out ProtocolDecodeError decodeError),
-            decodeError.Detail);
+            MessageRegistry.TryRead(MessageIds.KeyframeResponse, body, out var message, out var decodeError),
+            decodeError.Detail
+        );
 
         var response = Assert.IsType<KeyframeResponse>(message);
         Assert.Equal(harness.ZoneId.Value, response.ZoneId);
 
-        SnapshotReadResult keyframe = SnapshotCodec.Read(new ReadOnlySequence<byte>(response.Payload));
+        var keyframe = SnapshotCodec.Read(new ReadOnlySequence<byte>(response.Payload));
         Assert.Equal(SnapshotFlags.Keyframe, keyframe.Header.Flags & SnapshotFlags.Keyframe);
         Assert.Equal(response.SnapshotSequence, keyframe.Header.SnapshotSequence);
         Assert.Equal(harness.ZoneId, keyframe.Header.Zone);
@@ -147,20 +144,20 @@ public sealed class TickLoopTests
     {
         using var harness = new RuntimeHarness();
         _ = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync();
+        var session = await harness.JoinAsync();
         harness.Tick();
 
         // A control frame can outlive a zone change by one tick: the request names a zone the observer left.
         Assert.True(
             harness.QueueCommand(
                 session,
-                RuntimeHarness.FrameControl(
-                    MessageIds.KeyframeRequest,
-                    new KeyframeRequest(Guid.CreateVersion7(), 0)),
+                RuntimeHarness.FrameControl(MessageIds.KeyframeRequest, new KeyframeRequest(Guid.CreateVersion7(), 0)),
                 sequence: 1,
-                channel: ChannelKind.Control));
+                channel: ChannelKind.Control
+            )
+        );
 
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(1, result.KeyframeRequests);
         Assert.Equal(1, harness.Metrics.KeyframeDroppedCount);
@@ -173,8 +170,8 @@ public sealed class TickLoopTests
     public async Task A_disconnect_releases_the_observer_every_builder_and_the_binding()
     {
         using var harness = new RuntimeHarness(withSecondZone: true);
-        EntityHandle player = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync();
+        var player = harness.SpawnPlayer();
+        var session = await harness.JoinAsync();
 
         harness.Tick();
         Assert.Equal(1, harness.Interest.ObserverCount);
@@ -182,22 +179,17 @@ public sealed class TickLoopTests
 
         // The character warps: a fresh entity in the second zone with the same durable key, and an actor
         // that already observes it. The next tick moves the ledger and releases the old zone's.
-        _ = ReplicationTestKit.NewPlayer(
-            harness.SecondZone!,
-            10,
-            10,
-            "Hero",
-            harness.Zone.World.Entities.Key(player));
+        _ = ReplicationTestKit.NewPlayer(harness.SecondZone!, 10, 10, "Hero", harness.Zone.World.Entities.Key(player));
         session.Actor.Observer.EnterZone(harness.SecondZoneId);
 
         harness.Tick();
 
-        Assert.True(harness.Host.Replicator.TryGetBuilder(harness.ZoneId, out SnapshotBuilder first));
-        Assert.True(harness.Host.Replicator.TryGetBuilder(harness.SecondZoneId, out SnapshotBuilder second));
+        Assert.True(harness.Host.Replicator.TryGetBuilder(harness.ZoneId, out var first));
+        Assert.True(harness.Host.Replicator.TryGetBuilder(harness.SecondZoneId, out var second));
         Assert.False(first.TryGetLedger(session.Id, out _));
         Assert.True(second.TryGetLedger(session.Id, out _));
 
-        int snapshotsBefore = session.Snapshots.Count;
+        var snapshotsBefore = session.Snapshots.Count;
 
         // The session closes and leaves the manager: the next tick must retire every tick-side fact.
         await session.Actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken);
@@ -219,7 +211,7 @@ public sealed class TickLoopTests
     {
         using var harness = new RuntimeHarness();
         _ = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync();
+        var session = await harness.JoinAsync();
         harness.Tick();
 
         // A control message carried on the command stream names no acting entity, so it cannot travel as a
@@ -227,34 +219,31 @@ public sealed class TickLoopTests
         Assert.True(
             harness.QueueCommand(
                 session,
-                RuntimeHarness.FrameControl(
-                    MessageIds.KeyframeRequest,
-                    new KeyframeRequest(harness.ZoneId.Value, 0)),
-                sequence: 1));
+                RuntimeHarness.FrameControl(MessageIds.KeyframeRequest, new KeyframeRequest(harness.ZoneId.Value, 0)),
+                sequence: 1
+            )
+        );
 
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(1, result.CommandsRejected);
         Assert.Equal(1, harness.Metrics.ProtocolErrorCount);
         Assert.Empty(session.BulkFrames);
 
-        byte[] frame = Assert.Single(session.ControlFrames);
-        FrameReadResult read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
+        var frame = Assert.Single(session.ControlFrames);
+        var read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
 
         Assert.True(read.Success);
         Assert.Equal(MessageIds.ProtocolError, read.Header.MessageId);
 
-        byte[] body = read.Payload.IsSingleSegment ? read.Payload.First.ToArray() : read.Payload.ToArray();
+        var body = read.Payload.IsSingleSegment ? read.Payload.First.ToArray() : read.Payload.ToArray();
 
         Assert.True(
-            MessageRegistry.TryRead(
-                MessageIds.ProtocolError,
-                body,
-                out object? message,
-                out ProtocolDecodeError decodeError),
-            decodeError.Detail);
+            MessageRegistry.TryRead(MessageIds.ProtocolError, body, out var message, out var decodeError),
+            decodeError.Detail
+        );
 
-        var error = Assert.IsType<CryBits.Networking.Messages.ProtocolError>(message);
+        var error = Assert.IsType<ProtocolError>(message);
         Assert.Equal((ushort)ProtocolErrorCode.BadFrame, error.Code);
         Assert.Equal(SessionState.Active, session.Actor.State);
     }
@@ -264,17 +253,17 @@ public sealed class TickLoopTests
     {
         using var harness = new RuntimeHarness();
         _ = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync();
+        var session = await harness.JoinAsync();
         harness.Tick();
 
         Assert.True(
             harness.QueueCommand(
                 session,
-                RuntimeHarness.FrameControl(
-                    MessageIds.KeyframeRequest,
-                    new KeyframeRequest(harness.ZoneId.Value, 0)),
+                RuntimeHarness.FrameControl(MessageIds.KeyframeRequest, new KeyframeRequest(harness.ZoneId.Value, 0)),
                 sequence: 1,
-                channel: ChannelKind.Control));
+                channel: ChannelKind.Control
+            )
+        );
 
         // The request is pending when the session disconnects; a released observer must never answer it.
         await session.Actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken);
@@ -293,20 +282,16 @@ public sealed class TickLoopTests
     {
         using var harness = new RuntimeHarness(withSecondZone: true);
 
-        EntityHandle firstPlayer = harness.SpawnPlayer();
-        EntityKey firstKey = harness.Zone.World.Entities.Key(firstPlayer);
-        JoinedSession first = await harness.JoinAsync(key: firstKey);
+        var firstPlayer = harness.SpawnPlayer();
+        var firstKey = harness.Zone.World.Entities.Key(firstPlayer);
+        var first = await harness.JoinAsync(key: firstKey);
 
-        EntityKey secondKey = EntityKey.New();
-        EntityHandle secondPlayer = ReplicationTestKit.NewPlayer(
-            harness.SecondZone!,
-            12,
-            12,
-            "Rival",
-            secondKey);
-        JoinedSession second = await harness.JoinAsync(
+        var secondKey = EntityKey.New();
+        var secondPlayer = ReplicationTestKit.NewPlayer(harness.SecondZone!, 12, 12, "Rival", secondKey);
+        var second = await harness.JoinAsync(
             record: TestData.Character(name: "Rival", characterId: Guid.CreateVersion7()),
-            key: secondKey);
+            key: secondKey
+        );
 
         // A zone handoff by one session: the other keeps observing the first zone.
         second.Actor.Observer.EnterZone(harness.SecondZoneId);
@@ -315,8 +300,8 @@ public sealed class TickLoopTests
 
         Assert.Equal(2, harness.Host.ObserverCount);
 
-        SnapshotReadResult firstSnapshot = DecodeSnapshots(first);
-        SnapshotReadResult secondSnapshot = DecodeSnapshots(second);
+        var firstSnapshot = DecodeSnapshots(first);
+        var secondSnapshot = DecodeSnapshots(second);
 
         Assert.Equal(harness.ZoneId, firstSnapshot.Header.Zone);
         Assert.Equal(harness.SecondZoneId, secondSnapshot.Header.Zone);
@@ -333,21 +318,35 @@ public sealed class TickLoopTests
     public async Task Gameplay_events_share_the_session_frame_sequence()
     {
         using var harness = new RuntimeHarness();
-        EntityHandle player = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync();
+        var player = harness.SpawnPlayer();
+        var session = await harness.JoinAsync();
         harness.Tick();
 
-        Assert.True(harness.Host.Observers.TryGetEmitter(session.Id, out GameplayEventEmitter emitter));
+        Assert.True(harness.Host.Observers.TryGetEmitter(session.Id, out var emitter));
 
-        var line = ModuleFrames.Event(new CryBits.Gameplay.Shared.Chat.ChatLine(
-            player, CryBits.Gameplay.Shared.Chat.ChatChannel.Local, "hello", harness.CurrentTick, string.Empty, default, string.Empty, string.Empty));
+        var line = ModuleFrames.Event(
+            new Gameplay.Shared.Chat.ChatLine(
+                player,
+                Gameplay.Shared.Chat.ChatChannel.Local,
+                "hello",
+                harness.CurrentTick,
+                string.Empty,
+                default,
+                string.Empty,
+                string.Empty
+            )
+        );
 
         Assert.True(await emitter.EmitModuleAsync(line, TestContext.Current.CancellationToken));
         Assert.True(await emitter.EmitModuleAsync(line, TestContext.Current.CancellationToken));
 
         // One counter per channel lives in SessionFrames; the emitter never owns a sequence of its own.
-        uint[] sequences = [.. session.ControlFrames
-            .Select(frame => FrameCodec.Read(new ReadOnlySequence<byte>(frame)).Header.Sequence)];
+        uint[] sequences =
+        [
+            .. session.ControlFrames.Select(frame =>
+                FrameCodec.Read(new ReadOnlySequence<byte>(frame)).Header.Sequence
+            ),
+        ];
 
         Assert.Equal([0u, 1u], sequences);
     }
@@ -359,16 +358,16 @@ public sealed class TickLoopTests
         using var harness = new RuntimeHarness(systems: [system]);
         _ = harness.SpawnPlayer();
         _ = await harness.JoinAsync();
-        ZoneState broken = harness.LiveZone;
+        var broken = harness.LiveZone;
 
-        TickResult faulted = harness.Tick();
+        var faulted = harness.Tick();
 
         Assert.True(faulted.IsFaulted);
         Assert.Equal(1, faulted.ZonesFaulted);
         Assert.NotSame(broken, harness.LiveZone);
 
         // ADR-069: the faulted zone is discarded and rebuilt from content; the next tick runs on the new one.
-        TickResult restarted = harness.Tick();
+        var restarted = harness.Tick();
 
         Assert.False(restarted.IsFaulted);
         Assert.Equal(1, restarted.ZonesTicked);

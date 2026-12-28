@@ -22,13 +22,17 @@ public sealed class AttackTimingTests
     [Fact]
     public void A_weapon_overrides_only_the_parts_it_sets()
     {
-        Assert.Equal(
-            new AttackTiming(5, 2, 13),
-            AttackTiming.For(new WeaponProfile(), Rules));
+        Assert.Equal(new AttackTiming(5, 2, 13), AttackTiming.For(new WeaponProfile(), Rules));
 
         var timing = AttackTiming.For(
-            new WeaponProfile { WindUpTicks = 1, HitTicks = 3, RecoveryTicks = 4 },
-            Rules);
+            new WeaponProfile
+            {
+                WindUpTicks = 1,
+                HitTicks = 3,
+                RecoveryTicks = 4,
+            },
+            Rules
+        );
 
         Assert.Equal(new AttackTiming(1, 3, 4), timing);
         Assert.Equal(8, timing.CycleTicks);

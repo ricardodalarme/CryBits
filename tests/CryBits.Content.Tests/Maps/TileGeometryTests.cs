@@ -84,7 +84,10 @@ public sealed class TileGeometryTests
     [InlineData(-1, -1, 0, 0, false)]
     public void Chunk_contains_its_own_tiles(int chunkX, int chunkY, int tileX, int tileY, bool expected)
     {
-        Assert.Equal(expected, TileGeometry.ChunkContains(new ChunkCoord(chunkX, chunkY), new TilePosition(tileX, tileY)));
+        Assert.Equal(
+            expected,
+            TileGeometry.ChunkContains(new ChunkCoord(chunkX, chunkY), new TilePosition(tileX, tileY))
+        );
     }
 
     /// <summary>A local index converts to the expected global tile, including negative chunks.</summary>
@@ -98,7 +101,10 @@ public sealed class TileGeometryTests
     [InlineData(-2, 1, 33, -63, 33)]
     public void Global_tile_uses_chunk_origin(int chunkX, int chunkY, int localIndex, int expectedX, int expectedY)
     {
-        Assert.Equal(new TilePosition(expectedX, expectedY), TileGeometry.GlobalTile(new ChunkCoord(chunkX, chunkY), localIndex));
+        Assert.Equal(
+            new TilePosition(expectedX, expectedY),
+            TileGeometry.GlobalTile(new ChunkCoord(chunkX, chunkY), localIndex)
+        );
     }
 
     /// <summary>Global tile rejects an out-of-range local index.</summary>
@@ -166,17 +172,13 @@ public sealed class TileGeometryTests
     [Fact]
     public void Global_tile_overflow_is_an_error()
     {
-        const int maxChunk = (int.MaxValue / TileGeometry.ChunkSizeInTiles) + 1;
-        const int minChunk = (int.MinValue / TileGeometry.ChunkSizeInTiles) - 1;
+        const int MaxChunk = (int.MaxValue / TileGeometry.ChunkSizeInTiles) + 1;
+        const int MinChunk = (int.MinValue / TileGeometry.ChunkSizeInTiles) - 1;
 
-        Assert.Throws<OverflowException>(
-            () => TileGeometry.GlobalTile(new ChunkCoord(maxChunk, 0), 0));
-        Assert.Throws<OverflowException>(
-            () => TileGeometry.GlobalTile(new ChunkCoord(0, maxChunk), 0));
-        Assert.Throws<OverflowException>(
-            () => TileGeometry.GlobalTile(new ChunkCoord(minChunk, 0), 0));
-        Assert.Throws<OverflowException>(
-            () => TileGeometry.GlobalTile(new ChunkCoord(0, minChunk), 0));
+        Assert.Throws<OverflowException>(() => TileGeometry.GlobalTile(new ChunkCoord(MaxChunk, 0), 0));
+        Assert.Throws<OverflowException>(() => TileGeometry.GlobalTile(new ChunkCoord(0, MaxChunk), 0));
+        Assert.Throws<OverflowException>(() => TileGeometry.GlobalTile(new ChunkCoord(MinChunk, 0), 0));
+        Assert.Throws<OverflowException>(() => TileGeometry.GlobalTile(new ChunkCoord(0, MinChunk), 0));
     }
 
     /// <summary>The extreme representable chunk still resolves without overflow.</summary>
@@ -188,9 +190,11 @@ public sealed class TileGeometryTests
 
         Assert.Equal(
             new TilePosition((maxChunk * TileGeometry.ChunkSizeInTiles) + 31, 31),
-            TileGeometry.GlobalTile(new ChunkCoord(maxChunk, 0), TileGeometry.TilesPerChunk - 1));
+            TileGeometry.GlobalTile(new ChunkCoord(maxChunk, 0), TileGeometry.TilesPerChunk - 1)
+        );
         Assert.Equal(
             new TilePosition(int.MinValue, int.MinValue),
-            TileGeometry.GlobalTile(new ChunkCoord(minChunk, minChunk), 0));
+            TileGeometry.GlobalTile(new ChunkCoord(minChunk, minChunk), 0)
+        );
     }
 }

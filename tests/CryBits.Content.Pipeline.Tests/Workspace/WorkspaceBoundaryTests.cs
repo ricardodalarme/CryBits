@@ -1,8 +1,6 @@
 using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Tests;
-using CryBits.Content.Tests.Validation;
-using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Tests.Validation;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
@@ -15,20 +13,19 @@ public sealed class WorkspaceBoundaryTests
     [Fact]
     public void Assembly_has_no_forbidden_references()
     {
-        var references = typeof(ProjectSession).Assembly
-            .GetReferencedAssemblies()
+        var references = typeof(ProjectSession)
+            .Assembly.GetReferencedAssemblies()
             .Select(static reference => reference.Name ?? string.Empty)
             .ToArray();
 
-        Assert.DoesNotContain(
-            references,
-            static name =>
-                name.StartsWith("CryBits.Networking", StringComparison.Ordinal) ||
-                name.StartsWith("CryBits.Simulation", StringComparison.Ordinal) ||
-                name.StartsWith("CryBits.Persistence", StringComparison.Ordinal) ||
-                name.StartsWith("System.Net", StringComparison.Ordinal) ||
-                name.StartsWith("System.Data", StringComparison.Ordinal) ||
-                name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal));
+        Assert.DoesNotContain(references, static name =>
+            name.StartsWith("CryBits.Networking", StringComparison.Ordinal)
+            || name.StartsWith("CryBits.Simulation", StringComparison.Ordinal)
+            || name.StartsWith("CryBits.Persistence", StringComparison.Ordinal)
+            || name.StartsWith("System.Net", StringComparison.Ordinal)
+            || name.StartsWith("System.Data", StringComparison.Ordinal)
+            || name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)
+        );
 
         Assert.Contains("CryBits.Content", references);
     }
@@ -38,8 +35,8 @@ public sealed class WorkspaceBoundaryTests
     public void Document_paths_are_typed_and_stable()
     {
         var shared = ValidationTestData.ItemId.Value;
-        var classPath = DocumentPath.Definition(new ContentId<CryBits.Content.Definitions.ClassDefinition>(shared));
-        var itemPath = DocumentPath.Definition(new ContentId<CryBits.Content.Definitions.ItemDefinition>(shared));
+        var classPath = DocumentPath.Definition(new ContentId<Definitions.ClassDefinition>(shared));
+        var itemPath = DocumentPath.Definition(new ContentId<Definitions.ItemDefinition>(shared));
         var firstChunk = DocumentPath.Chunk(ValidationTestData.FirstMapId, new ChunkCoord(0, 0));
         var secondChunk = DocumentPath.Chunk(ValidationTestData.FirstMapId, new ChunkCoord(0, 1));
 
@@ -60,9 +57,14 @@ public sealed class WorkspaceBoundaryTests
         var item = baseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId);
 
         workspace.Apply(
-            new CryBits.Content.Pipeline.Workspace.Editing.UpdateDefinitionEdit<CryBits.Content.Definitions.ItemDefinition>(
+            new Pipeline.Workspace.Editing.UpdateDefinitionEdit<Definitions.ItemDefinition>(
                 ValidationTestData.ItemId,
-                item with { MaxStack = 7 }));
+                item with
+                {
+                    MaxStack = 7,
+                }
+            )
+        );
 
         Assert.Equal(99, baseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId).MaxStack);
         Assert.Equal(99, item.MaxStack);

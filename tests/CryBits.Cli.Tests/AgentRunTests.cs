@@ -1,7 +1,6 @@
 using CryBits.Cli.AgentRuns;
 using CryBits.Cli.Mcp;
 using CryBits.Cli.Replay;
-using Xunit;
 
 namespace CryBits.Cli.Tests;
 
@@ -17,7 +16,7 @@ public sealed class AgentRunTests
     {
         string[] expected = ["new-game-maker", "new-player", "trader", "cheater", "button-masher"];
         Assert.Equal(expected, AgentMissionCatalog.All.Select(static m => m.Id));
-        foreach (AgentMission mission in AgentMissionCatalog.All)
+        foreach (var mission in AgentMissionCatalog.All)
         {
             mission.Budget.Validate();
             Assert.True(mission.Budget.TimeLimit > TimeSpan.Zero);
@@ -38,7 +37,8 @@ public sealed class AgentRunTests
             RecordingPath: "/tmp/rec-1.json",
             PicturePath: null,
             Occurrences: 1,
-            SeenInMissions: ["new-player"]);
+            SeenInMissions: ["new-player"]
+        );
         var second = new AgentProblem(
             Fingerprint: string.Empty,
             Category: "gameplay",
@@ -48,10 +48,11 @@ public sealed class AgentRunTests
             RecordingPath: "/tmp/rec-2.json",
             PicturePath: "/tmp/pic-2.png",
             Occurrences: 1,
-            SeenInMissions: ["button-masher"]);
+            SeenInMissions: ["button-masher"]
+        );
 
-        IReadOnlyList<AgentProblem> merged = AgentProblemDeduplicator.Merge([first, second]);
-        AgentProblem single = Assert.Single(merged);
+        var merged = AgentProblemDeduplicator.Merge([first, second]);
+        var single = Assert.Single(merged);
         Assert.Equal(2, single.Occurrences);
         Assert.Equal(["button-masher", "new-player"], single.SeenInMissions);
         Assert.Equal(["start_game", "attack"], single.Steps);
@@ -62,14 +63,14 @@ public sealed class AgentRunTests
     [Fact]
     public async Task Sample_run_produces_report_whose_problems_can_be_repeated_from_their_recordings()
     {
-        string output = Directory.CreateTempSubdirectory("crybits-agent-run-").FullName;
+        var output = Directory.CreateTempSubdirectory("crybits-agent-run-").FullName;
         try
         {
             var repository = new Repository(ContentTestClient.FindRoot());
             var runner = new AgentMissionRunner(repository);
-            CancellationToken ct = TestContext.Current.CancellationToken;
+            var ct = TestContext.Current.CancellationToken;
 
-            AgentRunReport report = await runner.RunAsync(
+            var report = await runner.RunAsync(
                 new AgentRunOptions
                 {
                     Game = Path.Combine("samples", "StarterGame"),
@@ -90,18 +91,20 @@ public sealed class AgentRunTests
                             title: "Simulated invariant regression",
                             summary: $"Observed Alice at tick {ctx.Steps.Count} when invariant expected absence",
                             checks: ["Alice lacks Alice"],
-                            picturePath: Path.Combine(output, "picture.png"));
+                            picturePath: Path.Combine(output, "picture.png")
+                        );
                         return Task.CompletedTask;
                     },
                 },
-                ct);
+                ct
+            );
 
             Assert.Equal(3, report.Missions.Count);
             Assert.True(report.Missions.Single(static m => m.MissionId == "new-game-maker").Succeeded);
             Assert.True(File.Exists(Path.Combine(output, "report.json")));
             Assert.True(File.Exists(Path.Combine(output, "report.md")));
 
-            AgentProblem problem = Assert.Single(report.Problems);
+            var problem = Assert.Single(report.Problems);
             Assert.Equal(2, problem.Occurrences);
             Assert.Equal(["cheater", "new-player"], problem.SeenInMissions);
             Assert.NotEmpty(problem.Steps);
@@ -109,8 +112,8 @@ public sealed class AgentRunTests
             Assert.True(File.Exists(problem.RecordingPath));
 
             // The reported problem can be repeated deterministically from its saved recording.
-            Recording recording = Recording.Load(problem.RecordingPath!);
-            ReplayResult replay = await Replayer.RunAsync(repository, recording, ct);
+            var recording = Recording.Load(problem.RecordingPath!);
+            var replay = await Replayer.RunAsync(repository, recording, ct);
             Assert.Null(replay.DivergedAt);
             Assert.True(replay.HashesCompared > 0);
             Assert.NotEmpty(replay.FailedChecks);
@@ -124,17 +127,17 @@ public sealed class AgentRunTests
     [Fact]
     public async Task Mission_stops_cleanly_when_step_budget_is_exceeded()
     {
-        string output = Directory.CreateTempSubdirectory("crybits-agent-budget-").FullName;
+        var output = Directory.CreateTempSubdirectory("crybits-agent-budget-").FullName;
         try
         {
             var repository = new Repository(ContentTestClient.FindRoot());
             var runner = new AgentMissionRunner(repository);
-            AgentMission tiny = AgentMissionCatalog.Find("new-player")! with
+            var tiny = AgentMissionCatalog.Find("new-player")! with
             {
                 Budget = new AgentMissionBudget(NoTimeLimit, 0.10m, MaxSteps: 1),
             };
 
-            AgentRunReport report = await runner.RunAsync(
+            var report = await runner.RunAsync(
                 new AgentRunOptions
                 {
                     Game = Path.Combine("samples", "StarterGame"),
@@ -142,9 +145,10 @@ public sealed class AgentRunTests
                     OutputDirectory = output,
                     Missions = [tiny],
                 },
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
 
-            AgentMissionOutcome outcome = Assert.Single(report.Missions);
+            var outcome = Assert.Single(report.Missions);
             Assert.True(outcome.BudgetExceeded);
             Assert.Contains("step limit", outcome.BudgetReason ?? string.Empty, StringComparison.OrdinalIgnoreCase);
             Assert.Equal(1, outcome.StepsExecuted);

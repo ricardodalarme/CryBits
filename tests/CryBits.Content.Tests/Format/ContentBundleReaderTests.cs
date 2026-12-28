@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Text;
 using CryBits.Content.Bundles;
 using CryBits.Content.Hashing;
@@ -17,7 +16,10 @@ public sealed class ContentBundleReaderTests
     [Fact]
     public void Read_rejects_a_truncated_header()
     {
-        var error = AssertError(Read(ContentBundleWriter.Write(BundleTestData.CreateSample())[..10]), ContentBundleErrorCode.Truncated);
+        var error = AssertError(
+            Read(ContentBundleWriter.Write(BundleTestData.CreateSample())[..10]),
+            ContentBundleErrorCode.Truncated
+        );
 
         Assert.Equal(10, error.Offset);
     }
@@ -30,7 +32,8 @@ public sealed class ContentBundleReaderTests
 
         var error = AssertError(
             Read(bytes[..(ContentBundleFormat.HeaderSize + ContentBundleFormat.SectionEntrySize + 10)]),
-            ContentBundleErrorCode.Truncated);
+            ContentBundleErrorCode.Truncated
+        );
 
         Assert.Equal(ContentBundleFormat.HeaderSize + ContentBundleFormat.SectionEntrySize + 10, error.Offset);
     }
@@ -52,7 +55,8 @@ public sealed class ContentBundleReaderTests
 
         var error = AssertError(
             Read(bytes[..^ContentBundleFormat.FooterSize], ContentHash.Empty),
-            ContentBundleErrorCode.Truncated);
+            ContentBundleErrorCode.Truncated
+        );
 
         Assert.Equal(ContentBundleFormat.HeaderSize, error.Offset);
     }
@@ -162,7 +166,8 @@ public sealed class ContentBundleReaderTests
 
         var error = AssertError(
             ContentBundleReader.Read(bytes, OtherSchemaHash),
-            ContentBundleErrorCode.SchemaMismatch);
+            ContentBundleErrorCode.SchemaMismatch
+        );
 
         Assert.Equal(ContentBundleFormat.SchemaHashOffset, error.Offset);
     }
@@ -232,13 +237,18 @@ public sealed class ContentBundleReaderTests
     [Fact]
     public void Read_rejects_a_compressed_length_past_the_input()
     {
-        var bytes = BundleTestData.Clone(ContentBundleWriter.Write(
-            BundleTestData.CreateSingle(
-                new ContentSection(ContentSectionId.Maps, 1, BundleTestData.Pattern(5000), false))));
+        var bytes = BundleTestData.Clone(
+            ContentBundleWriter.Write(
+                BundleTestData.CreateSingle(
+                    new ContentSection(ContentSectionId.Maps, 1, BundleTestData.Pattern(5000), false)
+                )
+            )
+        );
         BundleTestData.PatchU32(
             bytes,
             BundleTestData.EntryOffset(0) + 16,
-            BundleTestData.CompressedLength(bytes, 0) + 100);
+            BundleTestData.CompressedLength(bytes, 0) + 100
+        );
 
         AssertError(Read(bytes), ContentBundleErrorCode.Truncated);
     }
@@ -258,13 +268,18 @@ public sealed class ContentBundleReaderTests
     [Fact]
     public void Read_rejects_an_oversized_uncompressed_declaration()
     {
-        var bytes = BundleTestData.Clone(ContentBundleWriter.Write(
-            BundleTestData.CreateSingle(
-                new ContentSection(ContentSectionId.Maps, 1, BundleTestData.Pattern(5000), false))));
+        var bytes = BundleTestData.Clone(
+            ContentBundleWriter.Write(
+                BundleTestData.CreateSingle(
+                    new ContentSection(ContentSectionId.Maps, 1, BundleTestData.Pattern(5000), false)
+                )
+            )
+        );
         BundleTestData.PatchU32(
             bytes,
             BundleTestData.EntryOffset(0) + 20,
-            BundleTestData.UncompressedLength(bytes, 0) + 1);
+            BundleTestData.UncompressedLength(bytes, 0) + 1
+        );
 
         var error = AssertError(Read(bytes), ContentBundleErrorCode.LengthMismatch);
 
@@ -275,13 +290,18 @@ public sealed class ContentBundleReaderTests
     [Fact]
     public void Read_rejects_an_undersized_uncompressed_declaration()
     {
-        var bytes = BundleTestData.Clone(ContentBundleWriter.Write(
-            BundleTestData.CreateSingle(
-                new ContentSection(ContentSectionId.Maps, 1, BundleTestData.Pattern(5000), false))));
+        var bytes = BundleTestData.Clone(
+            ContentBundleWriter.Write(
+                BundleTestData.CreateSingle(
+                    new ContentSection(ContentSectionId.Maps, 1, BundleTestData.Pattern(5000), false)
+                )
+            )
+        );
         BundleTestData.PatchU32(
             bytes,
             BundleTestData.EntryOffset(0) + 20,
-            BundleTestData.UncompressedLength(bytes, 0) - 1);
+            BundleTestData.UncompressedLength(bytes, 0) - 1
+        );
 
         AssertError(Read(bytes), ContentBundleErrorCode.DecompressionFailed);
     }
@@ -351,9 +371,7 @@ public sealed class ContentBundleReaderTests
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         AssertError(result, ContentBundleErrorCode.LengthMismatch);
-        Assert.True(
-            allocated < 16 * 1024 * 1024,
-            $"A rejected large length allocated {allocated} bytes.");
+        Assert.True(allocated < 16 * 1024 * 1024, $"A rejected large length allocated {allocated} bytes.");
     }
 
     /// <summary>
@@ -376,7 +394,8 @@ public sealed class ContentBundleReaderTests
                 ContentBundleFormat.SectionFlagCompressed,
                 stored,
                 perSection,
-                zeroHash);
+                zeroHash
+            );
         }
 
         var bytes = BundleTestData.BuildSynthetic(sections);
@@ -388,9 +407,7 @@ public sealed class ContentBundleReaderTests
 
         var error = AssertError(result, ContentBundleErrorCode.LengthMismatch);
         Assert.Contains("decompressed payload", error.Message, StringComparison.Ordinal);
-        Assert.True(
-            allocated < 16 * 1024 * 1024,
-            $"A rejected aggregate declaration allocated {allocated} bytes.");
+        Assert.True(allocated < 16 * 1024 * 1024, $"A rejected aggregate declaration allocated {allocated} bytes.");
     }
 
     /// <summary>
@@ -402,11 +419,8 @@ public sealed class ContentBundleReaderTests
     {
         var payload = BundleTestData.Pattern(ContentBundleFormat.CompressionThreshold + 1);
         var bytes = BundleTestData.BuildSynthetic(
-            BundleTestData.SyntheticSection.Create(
-                (ushort)ContentSectionId.Maps,
-                0,
-                payload,
-                (uint)payload.Length));
+            BundleTestData.SyntheticSection.Create((ushort)ContentSectionId.Maps, 0, payload, (uint)payload.Length)
+        );
 
         var error = AssertError(Read(bytes), ContentBundleErrorCode.LengthMismatch);
 
@@ -468,16 +482,9 @@ public sealed class ContentBundleReaderTests
     [Fact]
     public void Read_unknown_sections_participate_in_the_merkle_root()
     {
-        var known = new ContentSection(
-            ContentSectionId.Rules,
-            1,
-            "known"u8.ToArray(),
-            false);
+        var known = new ContentSection(ContentSectionId.Rules, 1, "known"u8.ToArray(), false);
         var unknown = new ContentSection((ContentSectionId)4242, 9, "unknown"u8.ToArray(), false);
-        var bundle = new ContentBundle(
-            BundleTestData.Revision,
-            BundleTestData.SchemaHash,
-            ImmutableArray.Create(known, unknown));
+        var bundle = new ContentBundle(BundleTestData.Revision, BundleTestData.SchemaHash, [known, unknown]);
 
         var bytes = ContentBundleWriter.Write(bundle);
         var footer = BundleTestData.FooterStart(bytes);
@@ -521,9 +528,7 @@ public sealed class ContentBundleReaderTests
     private static ContentBundleReadResult Read(byte[] bytes, ContentHash schemaHash) =>
         ContentBundleReader.Read(bytes, schemaHash);
 
-    private static ContentBundleError AssertError(
-        ContentBundleReadResult result,
-        ContentBundleErrorCode expected)
+    private static ContentBundleError AssertError(ContentBundleReadResult result, ContentBundleErrorCode expected)
     {
         Assert.False(result.Success);
         Assert.Null(result.Bundle);

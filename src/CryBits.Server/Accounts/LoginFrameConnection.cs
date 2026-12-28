@@ -1,7 +1,7 @@
-using CryBits.Networking.Framing;
-using CryBits.Networking.Messages;
 using System.Buffers;
 using System.Buffers.Binary;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
 
 namespace CryBits.Server.Accounts;
 
@@ -13,12 +13,13 @@ namespace CryBits.Server.Accounts;
 /// </remarks>
 internal sealed class LoginFrameConnection
 {
-    private const int MaxFrameBytes = FrameCodec.MaxControlPayloadLength + FrameCodec.StreamHeaderLength;
-
     private readonly Stream _stream;
     private uint _nextSequence;
 
-    public LoginFrameConnection(Stream stream) => _stream = stream;
+    public LoginFrameConnection(Stream stream)
+    {
+        _stream = stream;
+    }
 
     /// <summary>One decoded inbound frame.</summary>
     public readonly record struct InboundFrame(ushort MessageId, object Payload);
@@ -38,8 +39,15 @@ internal sealed class LoginFrameConnection
         var writer = new ArrayBufferWriter<byte>(FrameCodec.StreamHeaderLength + body.WrittenCount + 8);
         FrameCodec.Write(
             writer,
-            FrameCodec.CreateHeader(messageId, FrameFlags.None, MessageChannel.Control, _nextSequence++, body.WrittenSpan),
-            body.WrittenSpan);
+            FrameCodec.CreateHeader(
+                messageId,
+                FrameFlags.None,
+                MessageChannel.Control,
+                _nextSequence++,
+                body.WrittenSpan
+            ),
+            body.WrittenSpan
+        );
         await _stream.WriteAsync(writer.WrittenMemory, ct).ConfigureAwait(false);
         await _stream.FlushAsync(ct).ConfigureAwait(false);
     }
@@ -55,7 +63,7 @@ internal sealed class LoginFrameConnection
             return null;
         }
 
-        uint payloadLength = BinaryPrimitives.ReadUInt32LittleEndian(lengthPrefix);
+        var payloadLength = BinaryPrimitives.ReadUInt32LittleEndian(lengthPrefix);
         if (payloadLength > FrameCodec.MaxControlPayloadLength)
         {
             return null;
@@ -68,19 +76,28 @@ internal sealed class LoginFrameConnection
             return null;
         }
 
-        if (payloadLength > 0
-            && !await ReadExactAsync(frame.AsMemory(FrameCodec.StreamHeaderLength, (int)payloadLength), ct).ConfigureAwait(false))
+        if (
+            payloadLength > 0
+            && !await ReadExactAsync(frame.AsMemory(FrameCodec.StreamHeaderLength, (int)payloadLength), ct)
+                .ConfigureAwait(false)
+        )
         {
             return null;
         }
 
-        FrameReadResult read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
+        var read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
         if (!read.Success || read.Header.Channel != MessageChannel.Control)
         {
             return null;
         }
 
-        if (!MessageRegistry.TryRead(read.Header.MessageId, frame.AsSpan(FrameCodec.StreamHeaderLength), out object? decoded))
+        if (
+            !MessageRegistry.TryRead(
+                read.Header.MessageId,
+                frame.AsSpan(FrameCodec.StreamHeaderLength),
+                out var decoded
+            )
+        )
         {
             return null;
         }
@@ -90,10 +107,10 @@ internal sealed class LoginFrameConnection
 
     private async ValueTask<bool> ReadExactOrEndAsync(Memory<byte> destination, CancellationToken ct)
     {
-        int total = 0;
+        var total = 0;
         while (total < destination.Length)
         {
-            int read = await _stream.ReadAsync(destination[total..], ct).ConfigureAwait(false);
+            var read = await _stream.ReadAsync(destination[total..], ct).ConfigureAwait(false);
             if (read == 0)
             {
                 return false;
@@ -107,10 +124,10 @@ internal sealed class LoginFrameConnection
 
     private async ValueTask<bool> ReadExactAsync(Memory<byte> destination, CancellationToken ct)
     {
-        int total = 0;
+        var total = 0;
         while (total < destination.Length)
         {
-            int read = await _stream.ReadAsync(destination[total..], ct).ConfigureAwait(false);
+            var read = await _stream.ReadAsync(destination[total..], ct).ConfigureAwait(false);
             if (read == 0)
             {
                 return false;

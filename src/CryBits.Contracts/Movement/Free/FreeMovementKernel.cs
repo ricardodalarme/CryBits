@@ -65,7 +65,8 @@ public static class FreeMovementKernel
         BodyBox body,
         Heading heading,
         int speed,
-        int cornerNudge)
+        int cornerNudge
+    )
         where TWalls : IWallGrid
     {
         ArgumentOutOfRangeException.ThrowIfNegative(speed);
@@ -101,7 +102,16 @@ public static class FreeMovementKernel
                 // "Mostly horizontal": a clear diagonal slides instead of being steered.
                 if (Math.Abs(totalY) * 2 < Math.Abs(totalX))
                 {
-                    var shift = Nudge(walls, x, y, body.HalfWidth, body.HalfHeight, Math.Sign(dx), cornerNudge, vertical: false);
+                    var shift = Nudge(
+                        walls,
+                        x,
+                        y,
+                        body.HalfWidth,
+                        body.HalfHeight,
+                        Math.Sign(dx),
+                        cornerNudge,
+                        vertical: false
+                    );
                     if (shift != 0)
                     {
                         // The sideways step spends only what the wall left unused, so a nudge is never faster.
@@ -119,7 +129,16 @@ public static class FreeMovementKernel
                 hits |= MoveHits.Y;
                 if (Math.Abs(totalX) * 2 < Math.Abs(totalY))
                 {
-                    var shift = Nudge(walls, y, x, body.HalfHeight, body.HalfWidth, Math.Sign(dy), cornerNudge, vertical: true);
+                    var shift = Nudge(
+                        walls,
+                        y,
+                        x,
+                        body.HalfHeight,
+                        body.HalfWidth,
+                        Math.Sign(dy),
+                        cornerNudge,
+                        vertical: true
+                    );
                     if (shift != 0)
                     {
                         var left = Math.Abs(dy) - Math.Abs(y - fromY) - Math.Abs(x - fromX);
@@ -163,7 +182,15 @@ public static class FreeMovementKernel
     }
 
     /// <summary>Moves along one axis, stopping flush against the first wall the leading edge enters.</summary>
-    private static int Sweep<TWalls>(TWalls walls, int along, int across, int half, int halfAcross, int delta, bool vertical)
+    private static int Sweep<TWalls>(
+        TWalls walls,
+        int along,
+        int across,
+        int half,
+        int halfAcross,
+        int delta,
+        bool vertical
+    )
         where TWalls : IWallGrid
     {
         if (delta > 0)
@@ -204,7 +231,8 @@ public static class FreeMovementKernel
         int halfAcross,
         int sign,
         int reach,
-        bool vertical)
+        bool vertical
+    )
         where TWalls : IWallGrid
     {
         var ahead = Tile(sign > 0 ? along + half : along - half - 1);

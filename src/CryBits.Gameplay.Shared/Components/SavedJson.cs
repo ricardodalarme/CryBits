@@ -13,8 +13,9 @@ internal static class SavedJson
         parent[name] as JsonObject ?? throw new JsonException($"The saved section has no object '{name}'.");
 
     public static IEnumerable<JsonObject> Objects(JsonObject parent, string name) =>
-        (parent[name] as JsonArray ?? throw new JsonException($"The saved section has no list '{name}'."))
-        .Select(static item => item as JsonObject ?? throw new JsonException("A saved entry is not an object."));
+        (parent[name] as JsonArray ?? throw new JsonException($"The saved section has no list '{name}'.")).Select(
+            static item => item as JsonObject ?? throw new JsonException("A saved entry is not an object.")
+        );
 
     public static T Number<T>(JsonObject parent, string name) => Value<T>(parent, name);
 

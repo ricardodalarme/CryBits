@@ -23,7 +23,8 @@ internal readonly record struct InboundFragment(
     int TotalLength,
     byte[] Payload,
     int Offset,
-    int Length);
+    int Length
+);
 
 /// <summary>
 /// The result of handing one fragment to an inbound channel buffer.

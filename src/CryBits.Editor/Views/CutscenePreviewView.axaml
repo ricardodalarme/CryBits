@@ -1,49 +1,106 @@
 <UserControl
-    x:Class="CryBits.Editor.Views.CutscenePreviewView"
-    xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:scenes="using:CryBits.Editor.Panels.Cutscenes"
-    xmlns:rendering="using:CryBits.Editor.Rendering"
-    x:DataType="scenes:CutscenePreviewViewModel">
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="8" Margin="0,0,12,0">
-            <TextBlock Text="Preview" FontWeight="SemiBold" />
-            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Preview map" ItemsSource="{Binding Maps}" SelectedIndex="{Binding MapIndex, Mode=TwoWay}" />
-            <Border Height="230" CornerRadius="6" ClipToBounds="True">
-                <rendering:MapCanvasControl AutomationProperties.Name="Cutscene preview" Source="{Binding}" />
-            </Border>
-            <!-- What the watcher reads, under the picture where it is legible in any theme. -->
-            <StackPanel MinHeight="56">
-                <TextBlock Text="{Binding Heading}" HorizontalAlignment="Center" FontSize="18" FontWeight="Bold" />
-                <TextBlock Text="{Binding Subtitle}" HorizontalAlignment="Center" Opacity="0.8" />
-                <TextBlock Text="{Binding Line}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
-            </StackPanel>
-            <WrapPanel ItemSpacing="8" LineSpacing="6">
-                <Button Content="{Binding PlayText}" MinWidth="70" AutomationProperties.Name="Play or pause scene" Command="{Binding PlayPauseCommand}" />
-                <Button Content="Restart" AutomationProperties.Name="Restart scene" Command="{Binding RestartCommand}" />
-            </WrapPanel>
-            <Slider Minimum="0" Maximum="{Binding Length}" Value="{Binding Time, Mode=TwoWay}" AutomationProperties.Name="Scene time" />
-            <TextBlock Text="{Binding TimeText}" FontSize="11" Opacity="0.8" />
-            <TextBlock Text="{Binding Heard}" FontSize="11" Opacity="0.8" />
-            <TextBlock Text="Time line" FontWeight="SemiBold" />
-            <TextBlock Text="Pick a step, move the time, then:" FontSize="11" Opacity="0.7" />
-            <WrapPanel ItemSpacing="8" LineSpacing="6">
-                <Button Content="Start it here" AutomationProperties.Name="Start step here" Command="{Binding StartHereCommand}" />
-                <Button Content="End it here" AutomationProperties.Name="End step here" Command="{Binding EndHereCommand}" />
-            </WrapPanel>
-            <ItemsControl AutomationProperties.Name="Scene steps" ItemsSource="{Binding Steps}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="scenes:CutsceneStepBar">
-                        <Button Command="{Binding Select}" AutomationProperties.Name="{Binding Name}" Padding="4,1" Margin="0,1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Classes.accent="{Binding IsSelected}">
-                            <Grid ColumnDefinitions="110,170,Auto" ColumnSpacing="6">
-                                <TextBlock Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis" />
-                                <Border Grid.Column="1" Height="8" HorizontalAlignment="Left" Margin="{Binding Left}" Width="{Binding Width}" CornerRadius="2" Background="{DynamicResource ABrush}" />
-                                <TextBlock Grid.Column="2" Text="{Binding Times}" FontSize="10" Opacity="0.7" />
-                            </Grid>
-                        </Button>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </StackPanel>
-    </ScrollViewer>
+  x:Class="CryBits.Editor.Views.CutscenePreviewView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:scenes="using:CryBits.Editor.Panels.Cutscenes"
+  xmlns:rendering="using:CryBits.Editor.Rendering"
+  x:DataType="scenes:CutscenePreviewViewModel"
+>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="8" Margin="0,0,12,0">
+      <TextBlock Text="Preview" FontWeight="SemiBold" />
+      <ComboBox
+        HorizontalAlignment="Stretch"
+        AutomationProperties.Name="Preview map"
+        ItemsSource="{Binding Maps}"
+        SelectedIndex="{Binding MapIndex, Mode=TwoWay}"
+      />
+      <Border Height="230" CornerRadius="6" ClipToBounds="True">
+        <rendering:MapCanvasControl
+          AutomationProperties.Name="Cutscene preview"
+          Source="{Binding}"
+        />
+      </Border>
+      <!-- What the watcher reads, under the picture where it is legible in any theme. -->
+      <StackPanel MinHeight="56">
+        <TextBlock
+          Text="{Binding Heading}"
+          HorizontalAlignment="Center"
+          FontSize="18"
+          FontWeight="Bold"
+        />
+        <TextBlock Text="{Binding Subtitle}" HorizontalAlignment="Center" Opacity="0.8" />
+        <TextBlock
+          Text="{Binding Line}"
+          HorizontalAlignment="Center"
+          TextWrapping="Wrap"
+          TextAlignment="Center"
+        />
+      </StackPanel>
+      <WrapPanel ItemSpacing="8" LineSpacing="6">
+        <Button
+          Content="{Binding PlayText}"
+          MinWidth="70"
+          AutomationProperties.Name="Play or pause scene"
+          Command="{Binding PlayPauseCommand}"
+        />
+        <Button
+          Content="Restart"
+          AutomationProperties.Name="Restart scene"
+          Command="{Binding RestartCommand}"
+        />
+      </WrapPanel>
+      <Slider
+        Minimum="0"
+        Maximum="{Binding Length}"
+        Value="{Binding Time, Mode=TwoWay}"
+        AutomationProperties.Name="Scene time"
+      />
+      <TextBlock Text="{Binding TimeText}" FontSize="11" Opacity="0.8" />
+      <TextBlock Text="{Binding Heard}" FontSize="11" Opacity="0.8" />
+      <TextBlock Text="Time line" FontWeight="SemiBold" />
+      <TextBlock Text="Pick a step, move the time, then:" FontSize="11" Opacity="0.7" />
+      <WrapPanel ItemSpacing="8" LineSpacing="6">
+        <Button
+          Content="Start it here"
+          AutomationProperties.Name="Start step here"
+          Command="{Binding StartHereCommand}"
+        />
+        <Button
+          Content="End it here"
+          AutomationProperties.Name="End step here"
+          Command="{Binding EndHereCommand}"
+        />
+      </WrapPanel>
+      <ItemsControl AutomationProperties.Name="Scene steps" ItemsSource="{Binding Steps}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="scenes:CutsceneStepBar">
+            <Button
+              Command="{Binding Select}"
+              AutomationProperties.Name="{Binding Name}"
+              Padding="4,1"
+              Margin="0,1"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Left"
+              Classes.accent="{Binding IsSelected}"
+            >
+              <Grid ColumnDefinitions="110,170,Auto" ColumnSpacing="6">
+                <TextBlock Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                <Border
+                  Grid.Column="1"
+                  Height="8"
+                  HorizontalAlignment="Left"
+                  Margin="{Binding Left}"
+                  Width="{Binding Width}"
+                  CornerRadius="2"
+                  Background="{DynamicResource ABrush}"
+                />
+                <TextBlock Grid.Column="2" Text="{Binding Times}" FontSize="10" Opacity="0.7" />
+              </Grid>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

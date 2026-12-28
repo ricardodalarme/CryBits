@@ -10,9 +10,11 @@ internal static class StarterGameCopy
         foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
         {
             var relative = Path.GetRelativePath(source, file);
-            if (relative.Equals("modules", StringComparison.Ordinal)
+            if (
+                relative.Equals("modules", StringComparison.Ordinal)
                 || relative.StartsWith("modules" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
-                || Path.GetFileName(file).StartsWith(".crybits-probe-", StringComparison.Ordinal))
+                || Path.GetFileName(file).StartsWith(".crybits-probe-", StringComparison.Ordinal)
+            )
             {
                 continue;
             }
@@ -32,7 +34,8 @@ internal static class StarterGameCopy
         var modules = Directory.CreateDirectory(Path.Combine(target, "modules")).FullName;
         File.Copy(
             Path.Combine(AppContext.BaseDirectory, "Mining.Shared.dll"),
-            Path.Combine(modules, "Mining.Shared.dll"));
+            Path.Combine(modules, "Mining.Shared.dll")
+        );
         var source = Path.Combine(Source(), "modules", "MiningModule", "content", "definitions", "mygame.ore");
         var definitions = Directory.CreateDirectory(Path.Combine(target, "definitions", "mygame.ore")).FullName;
         foreach (var file in Directory.GetFiles(source, "*.json"))

@@ -1,10 +1,8 @@
-using CryBits.Gameplay.Shared.Spells;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using Xunit;
+using CryBits.Gameplay.Shared.Spells;
 
 namespace CryBits.Contracts.Tests.Modules;
 
@@ -23,8 +21,7 @@ public sealed class ModuleDataTests
         var ready = new ContentId<SpellDefinition>(Guid.Parse("e2201000-0000-4000-8000-000000000002"));
         Assert.True(Spellbook.Empty.TryLearn(spell, out var book));
         Assert.True(book.TryLearn(ready, out book));
-        book = book.WithSlot(0, new SpellSlot(spell, new Tick(1045)))
-            .WithSlot(1, new SpellSlot(ready, new Tick(900)));
+        book = book.WithSlot(0, new SpellSlot(spell, new Tick(1045))).WithSlot(1, new SpellSlot(ready, new Tick(900)));
 
         var bytes = _data.Write(book, new Tick(1000));
 
@@ -64,7 +61,13 @@ public sealed class ModuleDataTests
     {
         Assert.False(_data.TryRead<SkillSave>("not json"u8, Tick.Zero, out var value));
         Assert.Equal(default, value);
-        Assert.False(_data.TryRead<SkillSave>("{\"level\":\"high\"}"u8, Tick.Zero, out _));
+        Assert.False(
+            _data.TryRead<SkillSave>( /*lang=json,strict*/
+                "{\"level\":\"high\"}"u8,
+                Tick.Zero,
+                out _
+            )
+        );
         Assert.False(_data.TryRead<SkillSave>("{\"level\":"u8, Tick.Zero, out _));
         Assert.False(_data.TryRead<SkillSave>("[]"u8, Tick.Zero, out _));
     }

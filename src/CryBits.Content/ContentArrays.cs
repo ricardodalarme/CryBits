@@ -23,12 +23,12 @@ public static class ContentArrays
     {
         if (value.IsDefault)
         {
-            return ImmutableArray<T>.Empty;
+            return [];
         }
 
         if (default(T) is null)
         {
-            foreach (T entry in value)
+            foreach (var entry in value)
             {
                 if (entry is null)
                 {

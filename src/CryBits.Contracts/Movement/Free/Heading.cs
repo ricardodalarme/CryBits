@@ -22,7 +22,25 @@ public readonly record struct Heading(byte Value)
 
     // Scale * cos(i * 90 / 16 degrees), rounded.
     private static readonly short[] Cosines =
-        [16384, 16305, 16069, 15679, 15137, 14449, 13623, 12665, 11585, 10394, 9102, 7723, 6270, 4756, 3196, 1606, 0];
+    [
+        16384,
+        16305,
+        16069,
+        15679,
+        15137,
+        14449,
+        13623,
+        12665,
+        11585,
+        10394,
+        9102,
+        7723,
+        6270,
+        4756,
+        3196,
+        1606,
+        0,
+    ];
 
     /// <summary>No movement.</summary>
     public static Heading None => default;

@@ -12,7 +12,14 @@ namespace CryBits.Rendering.Map;
 /// <param name="Width">How wide the map is drawn.</param>
 /// <param name="Height">How tall the map is drawn.</param>
 public readonly record struct MapFit(
-    float WorldX, float WorldY, float Scale, float Left, float Top, float Width, float Height)
+    float WorldX,
+    float WorldY,
+    float Scale,
+    float Left,
+    float Top,
+    float Width,
+    float Height
+)
 {
     /// <summary>Where a world position is in the picture.</summary>
     public PointF ToPicture(WorldPosition position) =>

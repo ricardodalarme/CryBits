@@ -10,7 +10,7 @@ public sealed class ItemTextTests
     [Fact]
     public async Task A_tooltip_tells_effects_in_seconds_and_leaves_out_what_is_only_seen()
     {
-        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        await using var fixture = await SocialScreenFixture.StartAsync();
         var item = new ItemDefinition
         {
             Id = new ContentId<ItemDefinition>(Guid.NewGuid()),
@@ -27,7 +27,7 @@ public sealed class ItemTextTests
             ],
         };
 
-        string text = ItemText.Describe(fixture.Screens.Context, item, "hint");
+        var text = ItemText.Describe(fixture.Screens.Context, item, "hint");
 
         Assert.DoesNotContain("play_visual", text, StringComparison.Ordinal);
         Assert.DoesNotContain("ticks", text, StringComparison.Ordinal);

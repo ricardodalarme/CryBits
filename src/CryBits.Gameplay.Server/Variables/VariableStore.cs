@@ -35,13 +35,14 @@ public readonly record struct VariableValue(VariableType Kind, bool SwitchValue,
     }
 
     /// <summary>Formats the value for text interpolation.</summary>
-    public string ToDisplayString() => Kind switch
-    {
-        VariableType.Switch => SwitchValue ? "true" : "false",
-        VariableType.Number => NumberValue.ToString(CultureInfo.InvariantCulture),
-        VariableType.Text => TextValue ?? string.Empty,
-        _ => string.Empty,
-    };
+    public string ToDisplayString() =>
+        Kind switch
+        {
+            VariableType.Switch => SwitchValue ? "true" : "false",
+            VariableType.Number => NumberValue.ToString(CultureInfo.InvariantCulture),
+            VariableType.Text => TextValue ?? string.Empty,
+            _ => string.Empty,
+        };
 }
 
 /// <summary>
@@ -52,7 +53,8 @@ public readonly record struct VariableChange(
     Guid OwnerId,
     string Key,
     VariableValue Previous,
-    VariableValue Current);
+    VariableValue Current
+);
 
 /// <summary>
 /// Deterministic store for character, world, and scoped game variables and switches.
@@ -152,7 +154,7 @@ public sealed class VariableStore : ISavedState, ITickUndo
     public const int MaxWorldVariables = 1024;
 
     private readonly Lock _worldGate = new();
-    private readonly Dictionary<string, VariableValue> _world = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, VariableValue> _world = [with(StringComparer.Ordinal)];
     private readonly Dictionary<(VariableScope Scope, Guid OwnerId), Dictionary<string, VariableValue>> _scoped = [];
     private readonly Dictionary<Guid, string> _unreadable = [];
 
@@ -186,7 +188,7 @@ public sealed class VariableStore : ISavedState, ITickUndo
     {
         if (_changes.Count == 0)
         {
-            return ImmutableArray<VariableChange>.Empty;
+            return [];
         }
 
         var result = _changes.ToImmutableArray();
@@ -254,8 +256,8 @@ public sealed class VariableStore : ISavedState, ITickUndo
         string key,
         long value,
         long? minValue = null,
-        long? maxValue = null) =>
-        SetRaw(scope, ownerId, key, VariableValue.FromNumber(Clamp(value, minValue, maxValue)));
+        long? maxValue = null
+    ) => SetRaw(scope, ownerId, key, VariableValue.FromNumber(Clamp(value, minValue, maxValue)));
 
     /// <summary>Sets a text variable.</summary>
     public bool SetText(VariableScope scope, Guid ownerId, string key, string? value) =>
@@ -273,7 +275,8 @@ public sealed class VariableStore : ISavedState, ITickUndo
         long operandMax = 0L,
         DeterministicRandom? random = null,
         long? minValue = null,
-        long? maxValue = null)
+        long? maxValue = null
+    )
     {
         if (!VariableDefinition.IsValidKey(key))
         {
@@ -293,11 +296,15 @@ public sealed class VariableStore : ISavedState, ITickUndo
                 break;
 
             case VariableOperation.Subtract:
-                next = VariableValue.FromNumber(Clamp(SaturatingSubtract(current.NumberValue, operand), minValue, maxValue));
+                next = VariableValue.FromNumber(
+                    Clamp(SaturatingSubtract(current.NumberValue, operand), minValue, maxValue)
+                );
                 break;
 
             case VariableOperation.Multiply:
-                next = VariableValue.FromNumber(Clamp(SaturatingMultiply(current.NumberValue, operand), minValue, maxValue));
+                next = VariableValue.FromNumber(
+                    Clamp(SaturatingMultiply(current.NumberValue, operand), minValue, maxValue)
+                );
                 break;
 
             case VariableOperation.Toggle:
@@ -340,7 +347,7 @@ public sealed class VariableStore : ISavedState, ITickUndo
     /// and <c>world.&lt;key&gt;</c> (world scope) for use with <see cref="Formula"/>.
     /// </summary>
     public FormulaValueResolver CreateFormulaResolver(EntityKey character) =>
-        (ReadOnlySpan<char> name, out long value) =>
+        (name, out value) =>
         {
             if (name.StartsWith("var.", StringComparison.Ordinal))
             {
@@ -372,9 +379,10 @@ public sealed class VariableStore : ISavedState, ITickUndo
     public string InterpolateText(
         string template,
         EntityKey character,
-        Func<VariableScope, string, bool>? isVisible = null)
+        Func<VariableScope, string, bool>? isVisible = null
+    )
     {
-        if (string.IsNullOrEmpty(template) || !template.Contains('{'))
+        if (string.IsNullOrEmpty(template) || !template.Contains('{', StringComparison.Ordinal))
         {
             return template;
         }
@@ -383,7 +391,7 @@ public sealed class VariableStore : ISavedState, ITickUndo
         var index = 0;
         while (index < template.Length)
         {
-            var open = template.IndexOf('{', index);
+            var open = template.IndexOf('{', index, StringComparison.Ordinal);
             if (open < 0)
             {
                 sb.Append(template, index, template.Length - index);
@@ -391,7 +399,7 @@ public sealed class VariableStore : ISavedState, ITickUndo
             }
 
             sb.Append(template, index, open - index);
-            var close = template.IndexOf('}', open + 1);
+            var close = template.IndexOf('}', open + 1, StringComparison.Ordinal);
             if (close < 0)
             {
                 sb.Append(template, open, template.Length - open);
@@ -404,7 +412,9 @@ public sealed class VariableStore : ISavedState, ITickUndo
                 var key = token["var.".Length..];
                 if (isVisible is null || isVisible(VariableScope.Character, key))
                 {
-                    sb.Append(TryGet(VariableScope.Character, character.Value, key, out var v) ? v.ToDisplayString() : "0");
+                    sb.Append(
+                        TryGet(VariableScope.Character, character.Value, key, out var v) ? v.ToDisplayString() : "0"
+                    );
                 }
             }
             else if (token.StartsWith("world.", StringComparison.Ordinal))
@@ -599,10 +609,11 @@ public sealed class VariableStore : ISavedState, ITickUndo
         }
 
         // Explored ground changes as characters walk, and is nothing quests or events react to.
-        if (key.StartsWith(CryBits.Gameplay.Server.Maps.Explored.KeyPrefix, StringComparison.Ordinal))
+        if (key.StartsWith(Maps.Explored.KeyPrefix, StringComparison.Ordinal))
         {
             return true;
         }
+
         if (!previous.Equals(next))
         {
             _changes.Add(new VariableChange(scope, ownerId, key, previous, next));
@@ -614,8 +625,8 @@ public sealed class VariableStore : ISavedState, ITickUndo
     private readonly record struct Replaced(VariableScope Scope, Guid OwnerId, string Key, VariableValue? Previous);
 
     private static bool IsAboutMaps(string key) =>
-        key.StartsWith(CryBits.Gameplay.Server.Maps.Explored.KeyPrefix, StringComparison.Ordinal)
-        || key.StartsWith(CryBits.Gameplay.Server.Maps.MapNotes.KeyPrefix, StringComparison.Ordinal);
+        key.StartsWith(Maps.Explored.KeyPrefix, StringComparison.Ordinal)
+        || key.StartsWith(Maps.MapNotes.KeyPrefix, StringComparison.Ordinal);
 
     // Only a new key asks, and only a store near its limit has to count.
     private static bool IsFull(Dictionary<string, VariableValue> map, bool aboutMaps)
@@ -643,7 +654,7 @@ public sealed class VariableStore : ISavedState, ITickUndo
         var key = (scope, ownerId);
         if (!_scoped.TryGetValue(key, out var map))
         {
-            map = new Dictionary<string, VariableValue>(StringComparer.Ordinal);
+            map = [with(StringComparer.Ordinal)];
             _scoped[key] = map;
         }
 
@@ -668,19 +679,25 @@ public sealed class VariableStore : ISavedState, ITickUndo
     private static long SaturatingAdd(long left, long right)
     {
         var sum = (Int128)left + right;
-        return sum > long.MaxValue ? long.MaxValue : sum < long.MinValue ? long.MinValue : (long)sum;
+        return sum > long.MaxValue ? long.MaxValue
+            : sum < long.MinValue ? long.MinValue
+            : (long)sum;
     }
 
     private static long SaturatingSubtract(long left, long right)
     {
         var diff = (Int128)left - right;
-        return diff > long.MaxValue ? long.MaxValue : diff < long.MinValue ? long.MinValue : (long)diff;
+        return diff > long.MaxValue ? long.MaxValue
+            : diff < long.MinValue ? long.MinValue
+            : (long)diff;
     }
 
     private static long SaturatingMultiply(long left, long right)
     {
         var prod = (Int128)left * right;
-        return prod > long.MaxValue ? long.MaxValue : prod < long.MinValue ? long.MinValue : (long)prod;
+        return prod > long.MaxValue ? long.MaxValue
+            : prod < long.MinValue ? long.MinValue
+            : (long)prod;
     }
 
     private static string SerializeMap(Dictionary<string, VariableValue> map)
@@ -697,12 +714,15 @@ public sealed class VariableStore : ISavedState, ITickUndo
                 var v = map[key];
                 writer.WritePropertyName(key);
                 writer.WriteStartObject();
-                writer.WriteString("k", v.Kind switch
-                {
-                    VariableType.Switch => "s",
-                    VariableType.Number => "n",
-                    _ => "t",
-                });
+                writer.WriteString(
+                    "k",
+                    v.Kind switch
+                    {
+                        VariableType.Switch => "s",
+                        VariableType.Number => "n",
+                        _ => "t",
+                    }
+                );
                 switch (v.Kind)
                 {
                     case VariableType.Switch:
@@ -759,12 +779,11 @@ public sealed class VariableStore : ISavedState, ITickUndo
                 var kindStr = kindEl.GetString();
                 VariableValue? parsed = kindStr switch
                 {
-                    "s" when valEl.ValueKind is JsonValueKind.True or JsonValueKind.False =>
-                        VariableValue.FromSwitch(valEl.GetBoolean()),
-                    "n" when valEl.TryGetInt64(out var num) =>
-                        VariableValue.FromNumber(num),
-                    "t" when valEl.ValueKind == JsonValueKind.String =>
-                        VariableValue.FromText(valEl.GetString()),
+                    "s" when valEl.ValueKind is JsonValueKind.True or JsonValueKind.False => VariableValue.FromSwitch(
+                        valEl.GetBoolean()
+                    ),
+                    "n" when valEl.TryGetInt64(out var num) => VariableValue.FromNumber(num),
+                    "t" when valEl.ValueKind == JsonValueKind.String => VariableValue.FromText(valEl.GetString()),
                     _ => null,
                 };
 

@@ -31,4 +31,5 @@ public readonly record struct SnapshotHeader(
     uint AckInputSequence,
     ZoneId Zone,
     SnapshotFlags Flags,
-    MapId Map = default);
+    MapId Map = default
+);

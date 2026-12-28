@@ -31,21 +31,20 @@ public sealed class EfAccountRepository : IAccountRepository
     /// <inheritdoc />
     public async Task<Result<AccountRecord>> FindByNormalizedUsernameAsync(
         string usernameNormalized,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
-            var entity = await _context.Accounts
-                .AsNoTracking()
-                .SingleOrDefaultAsync(
-                    account => account.UsernameNormalized == usernameNormalized,
-                    cancellationToken)
+            var entity = await _context
+                .Accounts.AsNoTracking()
+                .SingleOrDefaultAsync(account => account.UsernameNormalized == usernameNormalized, cancellationToken)
                 .ConfigureAwait(false);
 
             return entity is null
                 ? Result<AccountRecord>.Fail(
-                    PersistenceErrors.NotFoundError(
-                        $"No account has the normalized username '{usernameNormalized}'."))
+                    PersistenceErrors.NotFoundError($"No account has the normalized username '{usernameNormalized}'.")
+                )
                 : Map(entity);
         }
         catch (OperationCanceledException)
@@ -55,25 +54,23 @@ public sealed class EfAccountRepository : IAccountRepository
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
             return Result<AccountRecord>.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Reading an account by username"));
+                Infrastructure.StorageErrors.Map(exception, "Reading an account by username")
+            );
         }
     }
 
     /// <inheritdoc />
-    public async Task<Result<AccountRecord>> GetAsync(
-        Guid accountId,
-        CancellationToken cancellationToken = default)
+    public async Task<Result<AccountRecord>> GetAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
         try
         {
-            var entity = await _context.Accounts
-                .AsNoTracking()
+            var entity = await _context
+                .Accounts.AsNoTracking()
                 .SingleOrDefaultAsync(account => account.Id == accountId, cancellationToken)
                 .ConfigureAwait(false);
 
             return entity is null
-                ? Result<AccountRecord>.Fail(
-                    PersistenceErrors.NotFoundError($"Account {accountId} does not exist."))
+                ? Result<AccountRecord>.Fail(PersistenceErrors.NotFoundError($"Account {accountId} does not exist."))
                 : Map(entity);
         }
         catch (OperationCanceledException)
@@ -82,15 +79,15 @@ public sealed class EfAccountRepository : IAccountRepository
         }
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
-            return Result<AccountRecord>.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Reading an account"));
+            return Result<AccountRecord>.Fail(Infrastructure.StorageErrors.Map(exception, "Reading an account"));
         }
     }
 
     /// <inheritdoc />
     public async Task<Result<AccountRecord>> CreateAsync(
         AccountRecord account,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(account);
 
@@ -110,8 +107,7 @@ public sealed class EfAccountRepository : IAccountRepository
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
             _context.Entry(entity).State = EntityState.Detached;
-            return Result<AccountRecord>.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Creating an account"));
+            return Result<AccountRecord>.Fail(Infrastructure.StorageErrors.Map(exception, "Creating an account"));
         }
     }
 
@@ -119,7 +115,8 @@ public sealed class EfAccountRepository : IAccountRepository
     public async Task<Result<AccountRecord>> UpdateAsync(
         AccountRecord account,
         long expectedVersion,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(account);
 
@@ -127,32 +124,37 @@ public sealed class EfAccountRepository : IAccountRepository
         {
             return Result<AccountRecord>.Fail(
                 PersistenceErrors.InvalidStateError(
-                    $"Account {account.Id} carries version {account.Version} but the update expected {expectedVersion}."));
+                    $"Account {account.Id} carries version {account.Version} but the update expected {expectedVersion}."
+                )
+            );
         }
 
         try
         {
-            var affected = await _context.Accounts
-                .Where(stored => stored.Id == account.Id && stored.Version == expectedVersion)
+            var affected = await _context
+                .Accounts.Where(stored => stored.Id == account.Id && stored.Version == expectedVersion)
                 .ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(stored => stored.UsernameNormalized, account.UsernameNormalized)
-                        .SetProperty(stored => stored.UsernameDisplay, account.UsernameDisplay)
-                        .SetProperty(stored => stored.PasswordHash, account.PasswordHash)
-                        .SetProperty(stored => stored.PasswordScheme, account.PasswordScheme)
-                        .SetProperty(stored => stored.Access, account.Access)
-                        .SetProperty(stored => stored.Status, account.Status)
-                        .SetProperty(stored => stored.RecoveryCodeHash, account.RecoveryCodeHash)
-                        .SetProperty(stored => stored.RecoveryCodeScheme, account.RecoveryCodeScheme)
-                        .SetProperty(stored => stored.PasswordResetTokenHash, account.PasswordResetTokenHash)
-                        .SetProperty(stored => stored.PasswordResetTokenScheme, account.PasswordResetTokenScheme)
-                        .SetProperty(
-                            stored => stored.PasswordResetTokenExpiresAt,
-                            account.PasswordResetTokenExpiresAt?.ToUniversalTime())
-                        .SetProperty(stored => stored.MuteExpiresAt, account.MuteExpiresAt?.ToUniversalTime())
-                        .SetProperty(stored => stored.UpdatedAt, account.UpdatedAt.ToUniversalTime())
-                        .SetProperty(stored => stored.Version, expectedVersion + 1),
-                    cancellationToken)
+                    setters =>
+                        setters
+                            .SetProperty(stored => stored.UsernameNormalized, account.UsernameNormalized)
+                            .SetProperty(stored => stored.UsernameDisplay, account.UsernameDisplay)
+                            .SetProperty(stored => stored.PasswordHash, account.PasswordHash)
+                            .SetProperty(stored => stored.PasswordScheme, account.PasswordScheme)
+                            .SetProperty(stored => stored.Access, account.Access)
+                            .SetProperty(stored => stored.Status, account.Status)
+                            .SetProperty(stored => stored.RecoveryCodeHash, account.RecoveryCodeHash)
+                            .SetProperty(stored => stored.RecoveryCodeScheme, account.RecoveryCodeScheme)
+                            .SetProperty(stored => stored.PasswordResetTokenHash, account.PasswordResetTokenHash)
+                            .SetProperty(stored => stored.PasswordResetTokenScheme, account.PasswordResetTokenScheme)
+                            .SetProperty(
+                                stored => stored.PasswordResetTokenExpiresAt,
+                                account.PasswordResetTokenExpiresAt?.ToUniversalTime()
+                            )
+                            .SetProperty(stored => stored.MuteExpiresAt, account.MuteExpiresAt?.ToUniversalTime())
+                            .SetProperty(stored => stored.UpdatedAt, account.UpdatedAt.ToUniversalTime())
+                            .SetProperty(stored => stored.Version, expectedVersion + 1),
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
 
             if (affected == 0)
@@ -160,8 +162,8 @@ public sealed class EfAccountRepository : IAccountRepository
                 return await MissingOrConflictAsync(account.Id, cancellationToken).ConfigureAwait(false);
             }
 
-            var stored = await _context.Accounts
-                .AsNoTracking()
+            var stored = await _context
+                .Accounts.AsNoTracking()
                 .SingleAsync(value => value.Id == account.Id, cancellationToken)
                 .ConfigureAwait(false);
             return Map(stored);
@@ -172,8 +174,7 @@ public sealed class EfAccountRepository : IAccountRepository
         }
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
-            return Result<AccountRecord>.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Updating an account"));
+            return Result<AccountRecord>.Fail(Infrastructure.StorageErrors.Map(exception, "Updating an account"));
         }
     }
 
@@ -181,23 +182,26 @@ public sealed class EfAccountRepository : IAccountRepository
     public async Task<Result> DeleteAsync(
         Guid accountId,
         long expectedVersion,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (expectedVersion < 0)
         {
             return Result.Fail(
                 PersistenceErrors.InvalidStateError(
-                    $"Account {accountId} cannot be deleted at negative version {expectedVersion}."));
+                    $"Account {accountId} cannot be deleted at negative version {expectedVersion}."
+                )
+            );
         }
 
         try
         {
-            await using var transaction = await _context.Database
-                .BeginTransactionAsync(cancellationToken)
+            await using var transaction = await _context
+                .Database.BeginTransactionAsync(cancellationToken)
                 .ConfigureAwait(false);
 
-            var storedVersion = await _context.Accounts
-                .AsNoTracking()
+            var storedVersion = await _context
+                .Accounts.AsNoTracking()
                 .Where(account => account.Id == accountId)
                 .Select(account => (long?)account.Version)
                 .SingleOrDefaultAsync(cancellationToken)
@@ -213,47 +217,54 @@ public sealed class EfAccountRepository : IAccountRepository
                 await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
                 return Result.Fail(
                     PersistenceErrors.ConflictError(
-                        $"Account {accountId} was changed by another writer; reload it and retry."));
+                        $"Account {accountId} was changed by another writer; reload it and retry."
+                    )
+                );
             }
 
-            var characterIds = await _context.Characters
-                .Where(character => character.AccountId == accountId)
+            var characterIds = await _context
+                .Characters.Where(character => character.AccountId == accountId)
                 .Select(character => character.Id)
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
 
             if (characterIds.Count > 0)
             {
-                await _context.Characters
-                    .Where(character => character.AccountId == accountId)
+                await _context
+                    .Characters.Where(character => character.AccountId == accountId)
                     .ExecuteDeleteAsync(cancellationToken)
                     .ConfigureAwait(false);
             }
 
             List<string> owners =
-                [BankRecord.AccountOwner(accountId), .. characterIds.Select(BankRecord.CharacterOwner)];
-            await _context.Banks
-                .Where(bank => owners.Contains(bank.Owner))
+            [
+                BankRecord.AccountOwner(accountId),
+                .. characterIds.Select(BankRecord.CharacterOwner),
+            ];
+            await _context
+                .Banks.Where(bank => owners.Contains(bank.Owner))
                 .ExecuteDeleteAsync(cancellationToken)
                 .ConfigureAwait(false);
 
-            var affected = await _context.Accounts
-                .Where(account => account.Id == accountId && account.Version == expectedVersion)
+            var affected = await _context
+                .Accounts.Where(account => account.Id == accountId && account.Version == expectedVersion)
                 .ExecuteDeleteAsync(cancellationToken)
                 .ConfigureAwait(false);
 
             if (affected == 0)
             {
                 await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                var exists = await _context.Accounts
-                    .AsNoTracking()
+                var exists = await _context
+                    .Accounts.AsNoTracking()
                     .AnyAsync(account => account.Id == accountId, cancellationToken)
                     .ConfigureAwait(false);
                 return Result.Fail(
                     exists
                         ? PersistenceErrors.ConflictError(
-                            $"Account {accountId} was changed by another writer; reload it and retry.")
-                        : PersistenceErrors.NotFoundError($"Account {accountId} does not exist."));
+                            $"Account {accountId} was changed by another writer; reload it and retry."
+                        )
+                        : PersistenceErrors.NotFoundError($"Account {accountId} does not exist.")
+                );
             }
 
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -279,23 +290,28 @@ public sealed class EfAccountRepository : IAccountRepository
         {
             return Result<AccountRecord>.Fail(
                 PersistenceErrors.InvalidStateError(
-                    $"Account {entity.Id} violates a durable invariant: {exception.Message}"));
+                    $"Account {entity.Id} violates a durable invariant: {exception.Message}"
+                )
+            );
         }
     }
 
     private async Task<Result<AccountRecord>> MissingOrConflictAsync(
         Guid accountId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        var exists = await _context.Accounts
-            .AsNoTracking()
+        var exists = await _context
+            .Accounts.AsNoTracking()
             .AnyAsync(account => account.Id == accountId, cancellationToken)
             .ConfigureAwait(false);
 
         return Result<AccountRecord>.Fail(
             exists
                 ? PersistenceErrors.ConflictError(
-                    $"Account {accountId} was changed by another writer; reload it and retry.")
-                : PersistenceErrors.NotFoundError($"Account {accountId} does not exist."));
+                    $"Account {accountId} was changed by another writer; reload it and retry."
+                )
+                : PersistenceErrors.NotFoundError($"Account {accountId} does not exist.")
+        );
     }
 }

@@ -35,12 +35,10 @@ public static class SnapshotChannels
     public const ushort KeyframeResponseMessageId = 10;
 
     /// <summary>Channel a keyframe request is routed on.</summary>
-    public static MessageChannel KeyframeRequest =>
-        Resolve(KeyframeRequestMessageId, MessageChannel.Control);
+    public static MessageChannel KeyframeRequest => Resolve(KeyframeRequestMessageId, MessageChannel.Control);
 
     /// <summary>Channel a keyframe response is routed on.</summary>
-    public static MessageChannel KeyframeResponse =>
-        Resolve(KeyframeResponseMessageId, MessageChannel.Bulk);
+    public static MessageChannel KeyframeResponse => Resolve(KeyframeResponseMessageId, MessageChannel.Bulk);
 
     /// <summary>Resolves the declared channel of a message id.</summary>
     /// <param name="messageId">Stable wire id.</param>

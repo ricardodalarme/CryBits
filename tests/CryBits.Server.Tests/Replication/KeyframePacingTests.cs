@@ -1,3 +1,4 @@
+using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Networking.Abstractions;
@@ -6,7 +7,6 @@ using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
-using System.Buffers;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -23,17 +23,17 @@ public sealed class KeyframePacingTests
         var harness = new ReplicationHarness();
         _ = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
         harness.Sync();
-        byte[] request = EncodeKeyframeRequest(0);
+        var request = EncodeKeyframeRequest(0);
 
         var transport = new RecordingTransport();
         var sender = new SnapshotSender(new SessionFrames(transport), new RecordingTransport());
 
-        KeyframeResponseResult first = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+        var first = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
         Assert.True(first.Success);
         await sender.SendKeyframeResponseAsync(first, TestContext.Current.CancellationToken);
 
         harness.Advance();
-        KeyframeResponseResult replay = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+        var replay = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
         Assert.True(replay.Success);
         Assert.True(replay.Replayed);
         Assert.True(replay.AlreadySentThisTick);
@@ -43,9 +43,9 @@ public sealed class KeyframePacingTests
         Assert.Single(transport.Sent);
         Assert.Equal(first.Payload.ToArray(), replay.Payload.ToArray());
 
-        foreach ((ChannelKind channel, DeliveryMode delivery, byte[] payload) in transport.Sent)
+        foreach ((var channel, var delivery, var payload) in transport.Sent)
         {
-            FrameReadResult frame = FrameCodec.Read(new ReadOnlySequence<byte>(payload));
+            var frame = FrameCodec.Read(new ReadOnlySequence<byte>(payload));
             Assert.True(frame.Success);
             Assert.Equal(ChannelKind.Bulk, channel);
             Assert.Equal(DeliveryMode.ReliableOrdered, delivery);
@@ -58,7 +58,7 @@ public sealed class KeyframePacingTests
     {
         var harness = new ReplicationHarness();
         harness.Sync();
-        byte[] request = EncodeKeyframeRequest(0);
+        var request = EncodeKeyframeRequest(0);
 
         var transport = new RecordingTransport();
         var sender = new SnapshotSender(new SessionFrames(transport), new RecordingTransport());
@@ -66,7 +66,7 @@ public sealed class KeyframePacingTests
         var results = new List<KeyframeResponseResult>();
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            KeyframeResponseResult result = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+            var result = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
             Assert.True(result.Success);
             results.Add(result);
             await sender.SendKeyframeResponseAsync(result, TestContext.Current.CancellationToken);
@@ -95,7 +95,9 @@ public sealed class KeyframePacingTests
         harness.Sync();
         Assert.True(harness.Builder.BuildKeyframeResponse(harness.Observer, EncodeKeyframeRequest(0)).Success);
 
-        var nextZone = ReplicationTestKit.NewZone(zoneId: new ZoneId(Guid.Parse("c0c0c0c0-0000-0000-0000-000000000001")));
+        var nextZone = ReplicationTestKit.NewZone(
+            zoneId: new ZoneId(Guid.Parse("c0c0c0c0-0000-0000-0000-000000000001"))
+        );
         _ = harness.Interest.RegisterZone(nextZone);
         var builder = new SnapshotBuilder(nextZone, ReplicationTestKit.Projection());
 
@@ -105,20 +107,16 @@ public sealed class KeyframePacingTests
         var visible = new List<EntityHandle>();
         _ = harness.Interest.Query(harness.Session, visible);
 
-        KeyframeResponseResult response = builder.BuildKeyframeResponse(
-            harness.Observer,
-            EncodeKeyframeRequest(0, nextZone.Id));
+        var response = builder.BuildKeyframeResponse(harness.Observer, EncodeKeyframeRequest(0, nextZone.Id));
 
         Assert.True(response.Success);
         Assert.False(response.Replayed);
 
-        KeyframeResponseReadResult decoded = KeyframeCodec.ReadResponse(
-            new ReadOnlySequence<byte>(response.Payload));
+        var decoded = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(response.Payload));
         Assert.True(decoded.Success);
         Assert.Equal(nextZone.Id, decoded.Response.Zone);
 
-        SnapshotReadResult snapshot = SnapshotCodec.Read(
-            new ReadOnlySequence<byte>(decoded.Response.Payload));
+        var snapshot = SnapshotCodec.Read(new ReadOnlySequence<byte>(decoded.Response.Payload));
         Assert.True(snapshot.Success);
         Assert.Equal(nextZone.Id, snapshot.Header.Zone);
         Assert.True((snapshot.Header.Flags & SnapshotFlags.Keyframe) != 0);
@@ -129,9 +127,9 @@ public sealed class KeyframePacingTests
     {
         var harness = new ReplicationHarness();
         harness.Sync();
-        byte[] request = EncodeKeyframeRequest(0);
+        var request = EncodeKeyframeRequest(0);
 
-        KeyframeResponseResult first = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+        var first = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
         Assert.True(first.Success);
         harness.Ack(first.SnapshotSequence);
 
@@ -143,11 +141,11 @@ public sealed class KeyframePacingTests
         }
 
         ZoneBeginTick(harness);
-        EntityHandle broken = AddBrokenNpc(harness);
+        var broken = AddBrokenNpc(harness);
         harness.Sync();
         harness.Advance();
 
-        KeyframeResponseResult failed = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+        var failed = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
         Assert.False(failed.Success);
         Assert.Equal(KeyframeResponseErrorCode.Invariant, failed.ErrorCode);
 
@@ -155,23 +153,19 @@ public sealed class KeyframePacingTests
         // restarted the window), so the new entity is present.
         ZoneBeginTick(harness);
         ReplicationTestKit.Despawn(harness.Zone, broken);
-        EntityHandle added = ReplicationTestKit.NewNpc(harness.Zone, 14, 10);
+        var added = ReplicationTestKit.NewNpc(harness.Zone, 14, 10);
         harness.Zone.EndTick();
         harness.Sync();
 
-        KeyframeResponseResult fresh = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+        var fresh = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
 
         Assert.True(fresh.Success);
         Assert.False(fresh.Replayed);
         Assert.True(fresh.SnapshotSequence > first.SnapshotSequence);
 
-        KeyframeResponseReadResult decoded = KeyframeCodec.ReadResponse(
-            new ReadOnlySequence<byte>(fresh.Payload));
-        SnapshotReadResult snapshot = SnapshotCodec.Read(
-            new ReadOnlySequence<byte>(decoded.Response.Payload));
-        Assert.Contains(
-            harness.Zone.World.Entities.Key(added),
-            snapshot.Spawns.Select(spawn => spawn.Key));
+        var decoded = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(fresh.Payload));
+        var snapshot = SnapshotCodec.Read(new ReadOnlySequence<byte>(decoded.Response.Payload));
+        Assert.Contains(harness.Zone.World.Entities.Key(added), snapshot.Spawns.Select(spawn => spawn.Key));
     }
 
     [Fact]
@@ -179,12 +173,12 @@ public sealed class KeyframePacingTests
     {
         var harness = new ReplicationHarness();
         harness.Sync();
-        byte[] request = EncodeKeyframeRequest(0);
+        var request = EncodeKeyframeRequest(0);
 
         Assert.True(harness.Builder.BuildKeyframeResponse(harness.Observer, request).Success);
         Assert.True(harness.Builder.Release(harness.Session));
 
-        KeyframeResponseResult rebuilt = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+        var rebuilt = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
 
         // The cache is per observer and bounded; a released session must not keep a payload alive.
         Assert.True(rebuilt.Success);
@@ -197,14 +191,14 @@ public sealed class KeyframePacingTests
         var harness = new ReplicationHarness();
         _ = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
         harness.Sync();
-        byte[] request = EncodeKeyframeRequest(0);
+        var request = EncodeKeyframeRequest(0);
 
         var transport = new RecordingTransport();
         var sender = new SnapshotSender(new SessionFrames(transport), new RecordingTransport());
 
         for (var tick = 0; tick < 30; tick++)
         {
-            KeyframeResponseResult response = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+            var response = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
             Assert.True(response.Success);
             await sender.SendKeyframeResponseAsync(response, TestContext.Current.CancellationToken);
 
@@ -230,13 +224,13 @@ public sealed class KeyframePacingTests
         var harness = new ReplicationHarness();
         _ = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
         harness.Sync();
-        byte[] request = EncodeKeyframeRequest(0);
+        var request = EncodeKeyframeRequest(0);
 
         var transport = new RecordingTransport();
         var sender = new SnapshotSender(new SessionFrames(transport), new RecordingTransport());
 
         // First request emits one reliable keyframe; client never acknowledges it.
-        KeyframeResponseResult first = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+        var first = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
         Assert.True(first.Success);
         await sender.SendKeyframeResponseAsync(first, TestContext.Current.CancellationToken);
 
@@ -245,7 +239,7 @@ public sealed class KeyframePacingTests
         for (var tick = 0; tick < harness.Builder.FlowPolicy.KeyframeMinIntervalTicks + 5; tick++)
         {
             harness.Advance();
-            KeyframeResponseResult retry = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+            var retry = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
             Assert.True(retry.Success);
             Assert.True(retry.AlreadySentThisTick);
             await sender.SendKeyframeResponseAsync(retry, TestContext.Current.CancellationToken);
@@ -260,18 +254,18 @@ public sealed class KeyframePacingTests
         var harness = new ReplicationHarness();
         harness.Sync();
 
-        KeyframeResponseResult malformed = harness.Builder.BuildKeyframeResponse(harness.Observer, [0x01, 0x02]);
+        var malformed = harness.Builder.BuildKeyframeResponse(harness.Observer, [0x01, 0x02]);
 
         Assert.False(malformed.Success);
         Assert.Equal(KeyframeResponseErrorCode.MalformedRequest, malformed.ErrorCode);
     }
 
     private static void ZoneBeginTick(ReplicationHarness harness) =>
-        harness.Zone.BeginTick(new CryBits.Core.Time.Tick(harness.Zone.Tick.Value + 1), harness.Content);
+        harness.Zone.BeginTick(new Core.Time.Tick(harness.Zone.Tick.Value + 1), harness.Content);
 
     private static EntityHandle AddBrokenNpc(ReplicationHarness harness)
     {
-        EntityHandle broken = harness.Zone.World.Create(EntityKey.New());
+        var broken = harness.Zone.World.Create(EntityKey.New());
         _ = harness.Zone.World.Add(broken, ReplicationTestKit.Place(11, 10));
         _ = harness.Zone.World.Add(broken, new NpcState(ReplicationTestKit.NpcId, EntityHandle.None, 0, 0));
         ReplicationTestKit.Index(harness.Zone, broken);
@@ -283,15 +277,15 @@ public sealed class KeyframePacingTests
     private static byte[] EncodeKeyframeRequest(uint lastSequence, ZoneId? zone = null)
     {
         var buffer = new ArrayBufferWriter<byte>();
-        Assert.True(MessageRegistry.TryWrite(
-            MessageIds.KeyframeRequest,
-            new CryBits.Networking.Messages.KeyframeRequest(
-                (zone ?? ReplicationTestKit.ZoneId).Value,
-                lastSequence),
-            buffer));
+        Assert.True(
+            MessageRegistry.TryWrite(
+                MessageIds.KeyframeRequest,
+                new KeyframeRequest((zone ?? ReplicationTestKit.ZoneId).Value, lastSequence),
+                buffer
+            )
+        );
         return buffer.WrittenSpan.ToArray();
     }
 
-    private static FrameReadResult Decode(byte[] framed) =>
-        FrameCodec.Read(new ReadOnlySequence<byte>(framed));
+    private static FrameReadResult Decode(byte[] framed) => FrameCodec.Read(new ReadOnlySequence<byte>(framed));
 }

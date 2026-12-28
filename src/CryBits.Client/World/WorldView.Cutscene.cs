@@ -6,7 +6,6 @@ using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Movement;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.Cutscenes;
@@ -44,9 +43,7 @@ internal sealed partial class WorldView
     // The player's own clock runs it, from the moment the server's word arrives until the server takes it back.
     private void FollowScene(double seconds)
     {
-        var watch = _replica.TryGet(_player, out ReplicaEntity? self) && self.TryGet(out CutsceneWatch read)
-            ? read
-            : default;
+        var watch = _replica.TryGet(_player, out var self) && self.TryGet(out CutsceneWatch read) ? read : default;
 
         // Votes and health change while it plays; only another showing starts the clock again.
         if (watch.Cutscene != _watch.Cutscene || watch.Started != _watch.Started)
@@ -62,8 +59,8 @@ internal sealed partial class WorldView
             _sceneTicks += seconds * SceneRate;
         }
 
-        Scene = watch.IsWatching
-            && _content.Definitions.Get<CutsceneDefinition>().TryGet(watch.Cutscene, out var scene)
+        Scene =
+            watch.IsWatching && _content.Definitions.Get<CutsceneDefinition>().TryGet(watch.Cutscene, out var scene)
                 ? scene
                 : null;
 
@@ -108,7 +105,7 @@ internal sealed partial class WorldView
 
         if (actor.Npc.IsEmpty)
         {
-            if (!_replica.TryGet(_player, out ReplicaEntity? self) || !self.TryGet(out Appearance worn))
+            if (!_replica.TryGet(_player, out var self) || !self.TryGet(out Appearance worn))
             {
                 return;
             }
@@ -119,7 +116,10 @@ internal sealed partial class WorldView
             var components = ReplicaComponentSet.Of(
                 new Position(map, actor.At, actor.Facing),
                 new MovementState(0, MovementMode.Walk, 0, actor.Walking),
-                worn, profile, equipment);
+                worn,
+                profile,
+                equipment
+            );
             _puppets.Add(ReplicaEntity.Puppet(key, EntityKind.Player, components, actor.Walked));
         }
         else
@@ -137,7 +137,7 @@ internal sealed partial class WorldView
             _puppets.Add(ReplicaEntity.NpcPuppet(key, npc, map, actor.At, actor.Facing, actor.Walking, actor.Walked));
         }
 
-        if (CutsceneStage.Cue(actor, _animationTick, (int)TickRate) is { } cue)
+        if (CutsceneStage.Cue(actor, _animationTick, TickRate) is { } cue)
         {
             _puppetCues[key] = cue;
         }
@@ -150,8 +150,10 @@ internal sealed partial class WorldView
         CutsceneStage.Camera(scene, _sceneTicks, player, step => Nearest(step.Npc, player));
 
     private WorldPosition? Nearest(ContentId<NpcDefinition> npc, WorldPosition from) =>
-        _replica.Entities
-            .Where(entity => entity.Npc is { } kind && kind == npc && entity.Vitals is not { MaxHp: > 0, Hp: <= 0 })
+        _replica
+            .Entities.Where(entity =>
+                entity.Npc is { } kind && kind == npc && entity.Vitals is not { MaxHp: > 0, Hp: <= 0 }
+            )
             .OrderBy(entity => entity.Position.World.DistanceSquared(from))
             .Select(entity => (WorldPosition?)Placement(entity))
             .FirstOrDefault();
@@ -171,25 +173,35 @@ internal sealed partial class WorldView
     {
         var curtains = new DrawListBuilder();
         CutsceneStage.AddCurtains(
-            curtains, scene, _sceneTicks, width, height,
+            curtains,
+            scene,
+            _sceneTicks,
+            width,
+            height,
             id => _content.Assets.TryGet(id, out var image) ? (image.Width, image.Height) : null,
-            Game.Display.WorldScale(width, height, _content.Rules.TileSize));
+            Game.Display.WorldScale(width, height, _content.Rules.TileSize)
+        );
         _renderer.Draw(curtains.Build(), new CameraView(0, 0, 1, 1, width, height));
 
         var scale = Game.Display.InterfaceScale(width, height) * 2;
         var titles = new DrawListBuilder();
         CutsceneStage.AddTitles(
-            titles, scene, _sceneTicks, width / scale, height / scale, FontPage, _fontHeight,
-            key => SceneWords(key));
+            titles,
+            scene,
+            _sceneTicks,
+            width / scale,
+            height / scale,
+            FontPage,
+            _fontHeight,
+            SceneWords
+        );
         _renderer.Draw(titles.Build(), new CameraView(0, 0, scale, 1, width, height));
     }
 
     /// <summary>A text of a scene, with the watcher's name put in.</summary>
     public string SceneWords(CryBits.Content.Localization.LocalizationKey key)
     {
-        var name = _replica.TryGet(_player, out ReplicaEntity? self) && self.Profile is { } profile
-            ? profile.Name
-            : string.Empty;
+        var name = _replica.TryGet(_player, out var self) && self.Profile is { } profile ? profile.Name : string.Empty;
         return Localized(key).Replace("{name}", name, StringComparison.Ordinal);
     }
 }

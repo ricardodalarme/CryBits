@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Definitions;
 
@@ -23,7 +23,8 @@ public static class ItemCategoryRules
     public static bool IsSameOrDescendant(
         DefinitionSet definitions,
         ContentId<ItemCategoryDefinition> category,
-        ContentId<ItemCategoryDefinition> ancestor)
+        ContentId<ItemCategoryDefinition> ancestor
+    )
     {
         if (category == ancestor)
         {
@@ -33,8 +34,7 @@ public static class ItemCategoryRules
         var current = category;
         for (var depth = 0; depth <= ItemCategoryDefinition.MaxCount; depth++)
         {
-            if (!definitions.ItemCategories.TryGet(current, out var definition)
-                || definition?.Parent is not { } parent)
+            if (!definitions.ItemCategories.TryGet(current, out var definition) || definition?.Parent is not { } parent)
             {
                 return false;
             }
@@ -61,7 +61,8 @@ public static class ItemCategoryRules
     public static bool Fits(
         DefinitionSet definitions,
         ImmutableArray<ContentId<ItemCategoryDefinition>> allowed,
-        ContentId<ItemCategoryDefinition>? itemCategory)
+        ContentId<ItemCategoryDefinition>? itemCategory
+    )
     {
         if (allowed.IsDefaultOrEmpty)
         {
@@ -88,15 +89,12 @@ public static class ItemCategoryRules
     /// <param name="definitions">The definition set that owns the category tree.</param>
     /// <param name="category">The category to test.</param>
     /// <returns><see langword="true"/> when following parents returns to <paramref name="category"/>.</returns>
-    public static bool HasCycle(
-        DefinitionSet definitions,
-        ContentId<ItemCategoryDefinition> category)
+    public static bool HasCycle(DefinitionSet definitions, ContentId<ItemCategoryDefinition> category)
     {
         var current = category;
         for (var depth = 0; depth <= ItemCategoryDefinition.MaxCount; depth++)
         {
-            if (!definitions.ItemCategories.TryGet(current, out var definition)
-                || definition?.Parent is not { } parent)
+            if (!definitions.ItemCategories.TryGet(current, out var definition) || definition?.Parent is not { } parent)
             {
                 return false;
             }

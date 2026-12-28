@@ -1,8 +1,8 @@
 using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Inventory;
 
 namespace CryBits.Gameplay.Shared.Tests.Commands;
 
@@ -20,8 +20,9 @@ public sealed class CommandValidationBoundaryTests
     [Fact]
     public void A_rejection_preserves_the_command_identity_and_reason()
     {
-        var exception = Assert.Throws<CommandValidationException>(
-            () => new MoveCommand(Actor, 0, (byte)49, MovementMode.Walk));
+        var exception = Assert.Throws<CommandValidationException>(() =>
+            new MoveCommand(Actor, 0, 49, MovementMode.Walk)
+        );
 
         var rejection = CommandValidation.ToRejection(exception, Actor, sequence: 0, Tick);
 
@@ -35,8 +36,7 @@ public sealed class CommandValidationBoundaryTests
     [Fact]
     public void A_range_failure_reports_out_of_range()
     {
-        var exception = Assert.Throws<CommandValidationException>(
-            () => new UseItem(-1).Check());
+        var exception = Assert.Throws<CommandValidationException>(() => new UseItem(-1).Check());
 
         var rejection = CommandValidation.ToRejection(exception, Actor, sequence: 5, Tick);
 
@@ -64,8 +64,7 @@ public sealed class CommandValidationBoundaryTests
     [Fact]
     public void A_null_exception_is_rejected()
     {
-        Assert.Throws<ArgumentNullException>(
-            () => CommandValidation.ToRejection(null!, Actor, sequence: 1, Tick));
+        Assert.Throws<ArgumentNullException>(() => CommandValidation.ToRejection(null!, Actor, sequence: 1, Tick));
     }
 
     /// <summary>Every reason the boundary can raise survives the conversion unchanged.</summary>
@@ -108,7 +107,8 @@ public sealed class CommandValidationBoundaryTests
         var exception = new CommandValidationException(
             CommandRejectionReason.InvalidMessage,
             "the decoded body is unusable.",
-            inner);
+            inner
+        );
 
         Assert.Equal(CommandRejectionReason.InvalidMessage, exception.Reason);
         Assert.Same(inner, exception.InnerException);

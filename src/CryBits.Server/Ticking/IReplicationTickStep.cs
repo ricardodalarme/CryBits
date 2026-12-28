@@ -42,7 +42,5 @@ public sealed class NoReplicationTickStep : IReplicationTickStep
     public static NoReplicationTickStep Instance { get; } = new();
 
     /// <inheritdoc />
-    public void Replicate(ZoneTickPlan plan, Tick tick)
-    {
-    }
+    public void Replicate(ZoneTickPlan plan, Tick tick) { }
 }

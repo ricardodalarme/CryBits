@@ -16,15 +16,14 @@ public sealed class AreasServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .View<AreaFriends>(ShowFriends)
+            .View(ShowFriends)
             .SendEvent<AreaSpawnedEvent, AreaSpawnedEvent>(ShowSpawn)
             .SendEvent<AreaEffectEvent, AreaEffectEvent>(ShowEffect);
     }
 
     private static AreaFriends? ShowFriends(in ViewContext context)
     {
-        if (!context.Zone.World.Components.TryGet<AreaFriends>(out var column)
-            || !column.Has(context.Entity))
+        if (!context.Zone.World.Components.TryGet<AreaFriends>(out var column) || !column.Has(context.Entity))
         {
             return null;
         }

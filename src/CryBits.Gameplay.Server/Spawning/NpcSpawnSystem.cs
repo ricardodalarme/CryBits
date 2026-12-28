@@ -1,22 +1,22 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Spells;
-using CryBits.Simulation.Zones;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Spells;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Contracts.Movement.Collision;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Movement;
+using CryBits.Simulation.Zones;
 
 namespace CryBits.Gameplay.Server.Spawning;
 
@@ -84,7 +84,8 @@ namespace CryBits.Gameplay.Server.Spawning;
         typeof(PlayerProfile),
     ],
     RunsAfter = ["rpg.ground_items"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class NpcSpawnSystem : ISystem
 {
     // The most NPCs events can have brought to one zone at once.
@@ -160,8 +161,10 @@ public sealed class NpcSpawnSystem : ISystem
         {
             var entryIndex = _due[index];
             var entry = _entries[entryIndex];
-            if (!entry.Placement.Keeps(entry.Slot, night)
-                || NpcKit.Choose(context, entry.Placement, night, (ulong)(uint)entryIndex) is not { } kind)
+            if (
+                !entry.Placement.Keeps(entry.Slot, night)
+                || NpcKit.Choose(context, entry.Placement, night, (uint)entryIndex) is not { } kind
+            )
             {
                 _pending.Add(entryIndex);
                 continue;
@@ -169,10 +172,11 @@ public sealed class NpcSpawnSystem : ISystem
 
             LastDuePlacementCount++;
 
-            if (NpcKit.AreaTile(
-                    context, collision, entry.Map, entry.Placement, EntityHandle.None, (ulong)(uint)entryIndex)
+            if (
+                NpcKit.AreaTile(context, collision, entry.Map, entry.Placement, EntityHandle.None, (uint)entryIndex)
                     is not { } tile
-                || collision.IsBlocked(entry.Map, tile, EntityHandle.None))
+                || collision.IsBlocked(entry.Map, tile, EntityHandle.None)
+            )
             {
                 _pending.Add(entryIndex);
                 continue;
@@ -193,10 +197,16 @@ public sealed class NpcSpawnSystem : ISystem
             var entryIndex = _timed[index];
             var handle = _entryOwners[entryIndex];
             var entry = _entries[entryIndex];
-            if (handle.IsNone
-                || (entry.Placement.Keeps(entry.Slot, night)
-                    && (!context.Content.Definitions.Npcs.TryGet(world.Read<Spawn>(handle).Definition, out var kind)
-                        || NpcKit.IsAbout(context, kind, night))))
+            if (
+                handle.IsNone
+                || (
+                    entry.Placement.Keeps(entry.Slot, night)
+                    && (
+                        !context.Content.Definitions.Npcs.TryGet(world.Read<Spawn>(handle).Definition, out var kind)
+                        || NpcKit.IsAbout(context, kind, night)
+                    )
+                )
+            )
             {
                 continue;
             }
@@ -272,10 +282,12 @@ public sealed class NpcSpawnSystem : ISystem
                 }
 
                 var npcs = context.Content.Definitions.Npcs;
-                var timed = definition.Appears != NpcPresence.Always
+                var timed =
+                    definition.Appears != NpcPresence.Always
                     || (placement.NightCount ?? placement.Count) != placement.Count
-                    || placement.Others.Any(other => npcs.TryGet(other.Npc, out var kind)
-                        && kind.Appears != NpcPresence.Always);
+                    || placement.Others.Any(other =>
+                        npcs.TryGet(other.Npc, out var kind) && kind.Appears != NpcPresence.Always
+                    );
                 for (var slot = 0; slot < Math.Min(placement.Slots, NpcPlacement.MaxCount); slot++)
                 {
                     var entryIndex = _entries.Count;
@@ -332,9 +344,7 @@ public sealed class NpcSpawnSystem : ISystem
         foreach (var pair in _owners)
         {
             var handle = pair.Key;
-            if (!world.Entities.IsAlive(handle)
-                || !world.Has<NpcState>(handle)
-                || !world.Has<Spawn>(handle))
+            if (!world.Entities.IsAlive(handle) || !world.Has<NpcState>(handle) || !world.Has<Spawn>(handle))
             {
                 _stale.Add(handle);
             }
@@ -404,7 +414,8 @@ public sealed class NpcSpawnSystem : ISystem
         int entryIndex,
         in PlacementEntry entry,
         NpcDefinition kind,
-        TilePosition tile)
+        TilePosition tile
+    )
     {
         var key = DeterministicEntityKeys.ForPlacedNpc(
             context.Tick.WorldSeed,
@@ -412,9 +423,10 @@ public sealed class NpcSpawnSystem : ISystem
             context.Tick.Tick,
             entry.MapOrdinal,
             entry.PlacementIndex,
-            entry.Slot);
+            entry.Slot
+        );
 
-        var definition = NpcKit.Pick(context, kind, (ulong)(uint)entryIndex);
+        var definition = NpcKit.Pick(context, kind, (uint)entryIndex);
         var handle = world.Create(key);
         var exact = tile == entry.Placement.Position ? entry.Placement.World : null;
         var position = new Position(entry.Map, exact ?? tile.ToWorldCenter(), Direction.Down);
@@ -428,7 +440,8 @@ public sealed class NpcSpawnSystem : ISystem
             position,
             NpcKit.SpawnIndex(entry.PlacementIndex, entry.Slot),
             NpcMind.Empty,
-            NpcKit.AnyCasts(context, entry.Placement));
+            NpcKit.AnyCasts(context, entry.Placement)
+        );
 
         world.Add(
             handle,
@@ -437,7 +450,9 @@ public sealed class NpcSpawnSystem : ISystem
                 tile,
                 entry.Placement.RespawnSeconds >= 0 ? entry.Placement.RespawnSeconds : kind.RespawnSeconds,
                 0,
-                entry.Map));
+                entry.Map
+            )
+        );
 
         context.Spatial.Add(handle, position, collidable: false);
         Bind(entryIndex, handle);
@@ -451,19 +466,18 @@ public sealed class NpcSpawnSystem : ISystem
         in Position position,
         int spawnIndex,
         in NpcMind mind,
-        bool casts)
+        bool casts
+    )
     {
         world.Add(handle, position);
         world.Add(
             handle,
-            new MovementState(0, MovementMode.Walk, Math.Max(definition.MovementSpeed, 0), Moving: false));
+            new MovementState(0, MovementMode.Walk, Math.Max(definition.MovementSpeed, 0), Moving: false)
+        );
         world.Add(
             handle,
-            new VitalPools(
-                definition.Vitals.Hp,
-                definition.Vitals.Mp,
-                definition.Vitals.MaxHp,
-                definition.Vitals.MaxMp));
+            new VitalPools(definition.Vitals.Hp, definition.Vitals.Mp, definition.Vitals.MaxHp, definition.Vitals.MaxMp)
+        );
         world.Add(handle, new NpcState(definition.Id, EntityHandle.None, spawnIndex, 0));
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         world.Add(handle, new AttackState(EntityHandle.None, 0, context.Content.Rules.Combat.AttackCycleTicks));
@@ -491,10 +505,12 @@ public sealed class NpcSpawnSystem : ISystem
         {
             var npc = world.Read<NpcState>(handle);
             helpers |= npc.SpawnIndex == NpcKit.HelperSpawnIndex;
-            if (npc.RespawnTick != 0
+            if (
+                npc.RespawnTick != 0
                 || !world.Has<NpcMind>(handle)
                 || (npc.Target.IsNone && Foe(world.Read<NpcMind>(handle)).IsNone)
-                || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
+                || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition)
+            )
             {
                 continue;
             }
@@ -520,8 +536,10 @@ public sealed class NpcSpawnSystem : ISystem
             foreach (var handle in world.Query<NpcState, Position>())
             {
                 var npc = world.Read<NpcState>(handle);
-                if (npc.SpawnIndex == NpcKit.HelperSpawnIndex
-                    && (npc.RespawnTick != 0 || !_called.Contains(npc.Definition)))
+                if (
+                    npc.SpawnIndex == NpcKit.HelperSpawnIndex
+                    && (npc.RespawnTick != 0 || !_called.Contains(npc.Definition))
+                )
                 {
                     _leaving.Add(handle);
                 }
@@ -568,7 +586,10 @@ public sealed class NpcSpawnSystem : ISystem
                 for (var x = -ring; x <= ring && made < missing; x++)
                 {
                     var tile = new TilePosition(from.Tile.X + x, from.Tile.Y + y);
-                    if (Math.Max(Math.Abs(x), Math.Abs(y)) != ring || collision.IsBlocked(from.Map, tile, EntityHandle.None))
+                    if (
+                        Math.Max(Math.Abs(x), Math.Abs(y)) != ring
+                        || collision.IsBlocked(from.Map, tile, EntityHandle.None)
+                    )
                     {
                         continue;
                     }
@@ -580,11 +601,21 @@ public sealed class NpcSpawnSystem : ISystem
                         context.Tick.Tick,
                         int.MaxValue >> 16,
                         unchecked((int)caller.Index),
-                        _answered++);
+                        _answered++
+                    );
                     var handle = world.Create(key);
                     var position = new Position(from.Map, tile.ToWorldCenter(), Direction.Down);
                     var mind = foe.IsNone ? NpcMind.Empty : NpcMind.Empty.Angered(foe, 0);
-                    Equip(context, world, handle, definition, position, NpcKit.HelperSpawnIndex, mind, NpcKit.Casts(definition));
+                    Equip(
+                        context,
+                        world,
+                        handle,
+                        definition,
+                        position,
+                        NpcKit.HelperSpawnIndex,
+                        mind,
+                        NpcKit.Casts(definition)
+                    );
                     context.Spatial.Add(handle, position, collidable: false);
                     made++;
                 }
@@ -603,7 +634,11 @@ public sealed class NpcSpawnSystem : ISystem
         _leaving.Clear();
         foreach (var handle in _brought.Keys)
         {
-            if (!world.Entities.IsAlive(handle) || !world.Has<NpcState>(handle) || world.Read<NpcState>(handle).RespawnTick != 0)
+            if (
+                !world.Entities.IsAlive(handle)
+                || !world.Has<NpcState>(handle)
+                || world.Read<NpcState>(handle).RespawnTick != 0
+            )
             {
                 _leaving.Add(handle);
             }
@@ -647,7 +682,10 @@ public sealed class NpcSpawnSystem : ISystem
                 alive += brought == (request.Placement, request.Npc) ? 1 : 0;
             }
 
-            var missing = Math.Min(Math.Min(request.Count, SpawnNpcCommand.MaxCount) - alive, MaxBrought - _brought.Count);
+            var missing = Math.Min(
+                Math.Min(request.Count, SpawnNpcCommand.MaxCount) - alive,
+                MaxBrought - _brought.Count
+            );
             var collision = GetCollision(context);
             for (var ring = 1; ring <= 3 && missing > 0; ring++)
             {
@@ -656,8 +694,10 @@ public sealed class NpcSpawnSystem : ISystem
                     for (var x = -ring; x <= ring && missing > 0; x++)
                     {
                         var tile = new TilePosition(request.At.X + x, request.At.Y + y);
-                        if (Math.Max(Math.Abs(x), Math.Abs(y)) != ring
-                            || collision.IsBlocked(request.Map, tile, EntityHandle.None))
+                        if (
+                            Math.Max(Math.Abs(x), Math.Abs(y)) != ring
+                            || collision.IsBlocked(request.Map, tile, EntityHandle.None)
+                        )
                         {
                             continue;
                         }
@@ -668,12 +708,20 @@ public sealed class NpcSpawnSystem : ISystem
                             context.Tick.Tick,
                             (int.MaxValue >> 16) - 1,
                             0,
-                            made++);
+                            made++
+                        );
                         var handle = world.Create(key);
                         var position = new Position(request.Map, tile.ToWorldCenter(), Direction.Down);
                         Equip(
-                            context, world, handle, definition, position, NpcKit.EventSpawnIndex, NpcMind.Empty,
-                            NpcKit.Casts(definition));
+                            context,
+                            world,
+                            handle,
+                            definition,
+                            position,
+                            NpcKit.EventSpawnIndex,
+                            NpcMind.Empty,
+                            NpcKit.Casts(definition)
+                        );
                         context.Spatial.Add(handle, position, collidable: false);
                         _brought[handle] = (request.Placement, request.Npc);
                         missing--;
@@ -729,16 +777,19 @@ public sealed class NpcSpawnSystem : ISystem
     /// <summary>Gets the collision view for the pinned content snapshot, rebuilding it only when inputs change.</summary>
     private MapCatalogCollision GetCollision(in SystemContext context)
     {
-        if (_collision is null
+        if (
+            _collision is null
             || !ReferenceEquals(_collisionContent, context.Content)
-            || !ReferenceEquals(_collisionSpatial, context.Spatial))
+            || !ReferenceEquals(_collisionSpatial, context.Spatial)
+        )
         {
             _collisionContent = context.Content;
             _collisionSpatial = context.Spatial;
             _collision = new MapCatalogCollision(
                 context.Content.Maps,
                 // NPCs never leave the ground, and stairs are closed to them.
-                groundOnly: true);
+                groundOnly: true
+            );
         }
 
         return _collision;
@@ -750,5 +801,6 @@ public sealed class NpcSpawnSystem : ISystem
         int MapOrdinal,
         int PlacementIndex,
         int Slot,
-        NpcPlacement Placement);
+        NpcPlacement Placement
+    );
 }

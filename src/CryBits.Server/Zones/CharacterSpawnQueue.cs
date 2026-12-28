@@ -21,7 +21,8 @@ public sealed record CharacterSpawnTicket(
     SessionId SessionId,
     ZoneId Zone,
     ContentSnapshot Content,
-    CharacterSpawnRequest Spawn);
+    CharacterSpawnRequest Spawn
+);
 
 /// <summary>
 /// The bounded sink a session actor uses to request a tick-boundary character spawn.
@@ -65,7 +66,6 @@ public sealed class CharacterSpawnQueue : ICharacterSpawnRequestSink
 {
     private readonly Lock _sync = new();
     private readonly Queue<CharacterSpawnTicket> _queue;
-    private readonly int _capacity;
 
     /// <summary>Creates the queue.</summary>
     /// <param name="capacity">The maximum number of pending spawn requests; must be positive.</param>
@@ -73,12 +73,12 @@ public sealed class CharacterSpawnQueue : ICharacterSpawnRequestSink
     public CharacterSpawnQueue(int capacity = 1024)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
-        _capacity = capacity;
+        Capacity = capacity;
         _queue = new Queue<CharacterSpawnTicket>(capacity);
     }
 
     /// <summary>The maximum number of pending spawn requests.</summary>
-    public int Capacity => _capacity;
+    public int Capacity { get; }
 
     /// <summary>The number of spawn requests currently waiting for a tick.</summary>
     public int Count
@@ -99,7 +99,7 @@ public sealed class CharacterSpawnQueue : ICharacterSpawnRequestSink
 
         lock (_sync)
         {
-            if (_queue.Count >= _capacity)
+            if (_queue.Count >= Capacity)
             {
                 return false;
             }
@@ -113,7 +113,7 @@ public sealed class CharacterSpawnQueue : ICharacterSpawnRequestSink
     /// <param name="destination">The list that receives the requests; its previous content is replaced.</param>
     /// <returns>The number of requests copied.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="destination"/> is <see langword="null"/>.</exception>
-    public int Drain(List<CharacterSpawnTicket> destination)
+    public int Drain(ICollection<CharacterSpawnTicket> destination)
     {
         ArgumentNullException.ThrowIfNull(destination);
         destination.Clear();

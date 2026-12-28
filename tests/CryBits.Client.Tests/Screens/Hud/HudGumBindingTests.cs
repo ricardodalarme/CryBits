@@ -1,5 +1,5 @@
+using System.Text.Json;
 using CryBits.Client.Party;
-using CryBits.Client.Trade;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.KeyBindings;
@@ -7,12 +7,12 @@ using CryBits.Client.Screens.Settings;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
 using CryBits.Client.Startup;
+using CryBits.Client.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
-using System.Text.Json;
 
 namespace CryBits.Client.Tests.Screens.Hud;
 
@@ -24,22 +24,23 @@ public sealed class HudGumBindingTests
     [Fact]
     public void Hud_contains_party_trade_settings_and_key_binding_windows()
     {
-        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj")));
-        Dictionary<string, JsonElement> instances = document.RootElement
-            .GetProperty("Instances")
+        using var document = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj"))
+        );
+        var instances = document
+            .RootElement.GetProperty("Instances")
             .EnumerateArray()
             .ToDictionary(instance => instance.GetProperty("Name").GetString()!, StringComparer.Ordinal);
-        Dictionary<string, string> bound = Variables(document);
+        var bound = Variables(document);
 
-        foreach (string window in new[] { "PartyWindow", "TradeWindow", "SettingsWindow", "KeyBindingsWindow" })
+        foreach (var window in new[] { "PartyWindow", "TradeWindow", "SettingsWindow", "KeyBindingsWindow" })
         {
             Assert.True(instances.ContainsKey(window), window);
             Assert.Equal("Container", instances[window].GetProperty("BaseType").GetString());
             Assert.True(instances.ContainsKey(window + "Back"), window + "Back");
             Assert.True(instances.ContainsKey(window + "Title"), window + "Title");
             Assert.True(instances.ContainsKey(window + "Close"), window + "Close");
-            Assert.True(bound.TryGetValue(window + ".VisibleName", out string? flag), window + ".VisibleName");
+            Assert.True(bound.TryGetValue(window + ".VisibleName", out var flag), window + ".VisibleName");
             Assert.StartsWith("window.", flag, StringComparison.Ordinal);
             Assert.True(bound.ContainsKey(window + "Close.ActionName"), window + "Close.ActionName");
         }
@@ -63,23 +64,35 @@ public sealed class HudGumBindingTests
     [Fact]
     public void The_hud_lists_a_bar_for_every_vital_of_the_game()
     {
-        ContentSnapshot basic = ClientContentFixture.ItemSnapshot();
-        VitalDefinition[] vitals = [.. new[] { "stamina", "hunger" }.Select((key, index) => new VitalDefinition
-        {
-            Id = new ContentId<VitalDefinition>(Guid.Parse($"93000000-0000-4000-8000-00000000000{index + 1}")),
-            Key = key,
-            Name = new LocalizationKey($"vital.{key}.name"),
-            Maximum = 100,
-            StartingAmount = 100,
-        })];
+        var basic = ClientContentFixture.ItemSnapshot();
+        VitalDefinition[] vitals =
+        [
+            .. new[] { "stamina", "hunger" }.Select(
+                (key, index) =>
+                    new VitalDefinition
+                    {
+                        Id = new ContentId<VitalDefinition>(
+                            Guid.Parse($"93000000-0000-4000-8000-00000000000{index + 1}")
+                        ),
+                        Key = key,
+                        Name = new LocalizationKey($"vital.{key}.name"),
+                        Maximum = 100,
+                        StartingAmount = 100,
+                    }
+            ),
+        ];
         var content = new ContentSnapshot(
             basic.Revision,
             basic.SchemaVersion,
-            basic.Definitions with { Vitals = new DefinitionCatalog<VitalDefinition>(vitals) },
+            basic.Definitions with
+            {
+                Vitals = new DefinitionCatalog<VitalDefinition>(vitals),
+            },
             basic.Maps,
             basic.Assets,
             basic.Rules,
-            basic.Localization);
+            basic.Localization
+        );
         var world = new ReplicaWorld();
         var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
@@ -87,11 +100,13 @@ public sealed class HudGumBindingTests
             world,
             new ClientUiLocalPlayer { Key = Local, Name = "Hero" },
             () => content,
-            new ClientOptionsStore(Path.Combine(
-                Directory.CreateTempSubdirectory("crybits-hud-vitals-").FullName,
-                "user-options.txt")));
-        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj")));
+            new ClientOptionsStore(
+                Path.Combine(Directory.CreateTempSubdirectory("crybits-hud-vitals-").FullName, "user-options.txt")
+            )
+        );
+        using var document = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj"))
+        );
 
         var rows = screens.Bindings.Lists[Variables(document)["VitalBars.ListName"]]();
 
@@ -104,43 +119,46 @@ public sealed class HudGumBindingTests
     {
         var world = new ReplicaWorld();
         var runtime = new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty));
-        string optionsPath = Path.Combine(
+        var optionsPath = Path.Combine(
             Directory.CreateTempSubdirectory("crybits-hud-bindings-").FullName,
-            "user-options.txt");
+            "user-options.txt"
+        );
         var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             runtime,
             world,
             new ClientUiLocalPlayer { Key = Local, Name = "Hero" },
-            () => ClientContentFixture.ItemSnapshot(),
-            new ClientOptionsStore(optionsPath));
+            ClientContentFixture.ItemSnapshot,
+            new ClientOptionsStore(optionsPath)
+        );
 
-        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj")));
-        foreach (var variable in document.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray())
+        using var document = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj"))
+        );
+        foreach (
+            var variable in document.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray()
+        )
         {
-            string name = variable.GetProperty("Name").GetString()!;
-            int dot = name.IndexOf('.', StringComparison.Ordinal);
+            var name = variable.GetProperty("Name").GetString()!;
+            var dot = name.IndexOf('.', StringComparison.Ordinal);
             if (dot < 0)
             {
                 continue;
             }
 
-            string kind = name[(dot + 1)..];
+            var kind = name[(dot + 1)..];
             if (kind is not ("ValueName" or "ActionName" or "VisibleName" or "ListName"))
             {
                 continue;
             }
 
-            string value = variable.TryGetProperty("ValueAsString", out JsonElement stringValue)
+            var value = variable.TryGetProperty("ValueAsString", out var stringValue)
                 ? stringValue.GetString() ?? string.Empty
                 : string.Empty;
-            Assert.True(
-                screens.Bindings.Knows(kind, value),
-                $"{name} = {value} is not a known {kind}");
+            Assert.True(screens.Bindings.Knows(kind, value), $"{name} = {value} is not a known {kind}");
         }
 
-        foreach (string prefix in new[] { "party", "trade", "settings", "key_bindings" })
+        foreach (var prefix in new[] { "party", "trade", "settings", "key_bindings" })
         {
             Assert.True(screens.Bindings.Actions.ContainsKey("rpg.toggle_" + prefix), prefix);
             screens.Bindings.Actions["rpg.toggle_" + prefix]();
@@ -155,26 +173,48 @@ public sealed class HudGumBindingTests
         Assert.True(screens.Bindings.Flags["window.settings"]());
         Assert.True(screens.Bindings.Flags["window.key_bindings"]());
 
-        foreach (string key in new[]
-        {
-            "party.title", "party.status", "party.members_title", "party.nearby_title",
-            "trade.title", "trade.status", "trade.nearby_title", "trade.bag_title", "trade.your_title", "trade.their_title",
-            "settings.title", "settings.status", "settings.volume", "settings.music", "settings.sound",
-            "settings.scale", "settings.mute",
-            "keybindings.title", "keybindings.status", "keybindings.page",
-        })
+        foreach (
+            var key in new[]
+            {
+                "party.title",
+                "party.status",
+                "party.members_title",
+                "party.nearby_title",
+                "trade.title",
+                "trade.status",
+                "trade.nearby_title",
+                "trade.bag_title",
+                "trade.your_title",
+                "trade.their_title",
+                "settings.title",
+                "settings.status",
+                "settings.volume",
+                "settings.music",
+                "settings.sound",
+                "settings.scale",
+                "settings.mute",
+                "keybindings.title",
+                "keybindings.status",
+                "keybindings.page",
+            }
+        )
         {
             Assert.True(screens.Bindings.Knows("ValueName", key), key);
             Assert.False(string.IsNullOrWhiteSpace(screens.Bindings.Values[key]()), key);
         }
 
-        foreach (string list in new[]
-        {
-            PartyWindow.PartyMembersList, PartyWindow.PartyNearbyList,
-            TradeWindow.TradeInventoryList, TradeWindow.TradeYourOffersList,
-            TradeWindow.TradeTheirOffersList, TradeWindow.TradeNearbyList,
-            KeyBindingsWindow.KeyBindingsList,
-        })
+        foreach (
+            var list in new[]
+            {
+                PartyWindow.PartyMembersList,
+                PartyWindow.PartyNearbyList,
+                TradeWindow.TradeInventoryList,
+                TradeWindow.TradeYourOffersList,
+                TradeWindow.TradeTheirOffersList,
+                TradeWindow.TradeNearbyList,
+                KeyBindingsWindow.KeyBindingsList,
+            }
+        )
         {
             Assert.True(screens.Bindings.Knows("ListName", list), list);
             Assert.NotEmpty(screens.Bindings.Lists[list]());
@@ -184,27 +224,34 @@ public sealed class HudGumBindingTests
         screens.Bindings.Actions["rpg.close_trade"]();
         screens.Bindings.Actions["rpg.close_settings"]();
         screens.Bindings.Actions["rpg.close_key_bindings"]();
-        Assert.False(screens.Get<PartyWindow>().IsOpen || screens.Game.Trade.IsOpen || screens.Get<SettingsWindow>().IsOpen || screens.Get<KeyBindingsWindow>().IsOpen);
+        Assert.False(
+            screens.Get<PartyWindow>().IsOpen
+                || screens.Game.Trade.IsOpen
+                || screens.Get<SettingsWindow>().IsOpen
+                || screens.Get<KeyBindingsWindow>().IsOpen
+        );
     }
 
     private static Dictionary<string, string> Variables(JsonDocument document)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (JsonElement variable in document.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray())
+        foreach (
+            var variable in document.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray()
+        )
         {
-            string? name = variable.GetProperty("Name").GetString();
+            var name = variable.GetProperty("Name").GetString();
             if (name is null)
             {
                 continue;
             }
 
-            string value = variable.TryGetProperty("ValueAsString", out JsonElement stringValue)
-                ? stringValue.GetString() ?? string.Empty
-                : variable.TryGetProperty("ValueAsFloat", out JsonElement floatValue)
+            var value =
+                variable.TryGetProperty("ValueAsString", out var stringValue) ? stringValue.GetString() ?? string.Empty
+                : variable.TryGetProperty("ValueAsFloat", out var floatValue)
                     ? floatValue.GetDouble().ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    : variable.TryGetProperty("ValueAsInt", out JsonElement intValue)
-                        ? intValue.GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture)
-                        : string.Empty;
+                : variable.TryGetProperty("ValueAsInt", out var intValue)
+                    ? intValue.GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : string.Empty;
             values[name] = value;
         }
 

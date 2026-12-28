@@ -21,20 +21,18 @@ internal sealed class UnbanCommand : AdminCommandHandler
     public override Task<Result<AdminResult>> RunAsync(AdminCommand command, CancellationToken cancellationToken) =>
         UnbanAsync(command, cancellationToken);
 
-    private async Task<Result<AdminResult>> UnbanAsync(
-        AdminCommand command,
-        CancellationToken cancellationToken)
+    private async Task<Result<AdminResult>> UnbanAsync(AdminCommand command, CancellationToken cancellationToken)
     {
         if (command.Arguments.Count != 1 || string.IsNullOrWhiteSpace(command.Arguments[0]))
         {
             return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError("Usage: unban <account|character|address>."));
+                AdminErrors.InvalidArgumentsError("Usage: unban <account|character|address>.")
+            );
         }
 
         if (_bans is null)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.UnavailableError("Ban persistence is not configured."));
+            return Result<AdminResult>.Fail(AdminErrors.UnavailableError("Ban persistence is not configured."));
         }
 
         var rawTarget = command.Arguments[0].Trim();
@@ -50,7 +48,10 @@ internal sealed class UnbanCommand : AdminCommandHandler
         if (removed.IsFailure)
         {
             return Result<AdminResult>.Fail(
-                removed.Error.Code == BanErrors.NotFound ? AdminErrors.NotFoundError(removed.Error.Message) : removed.Error);
+                removed.Error.Code == BanErrors.NotFound
+                    ? AdminErrors.NotFoundError(removed.Error.Message)
+                    : removed.Error
+            );
         }
 
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -61,6 +62,8 @@ internal sealed class UnbanCommand : AdminCommandHandler
         return Result<AdminResult>.Ok(
             new AdminResult(
                 $"Removed the {resolved.Value.Kind.ToString().ToLowerInvariant()} ban for '{resolved.Value.Key}'.",
-                values));
+                values
+            )
+        );
     }
 }

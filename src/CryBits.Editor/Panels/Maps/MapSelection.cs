@@ -37,15 +37,16 @@ public sealed record MapPaletteEntry(int Index, AssetId Asset, AssetDescriptor? 
     public bool IsEmpty => Asset.IsEmpty;
 
     /// <summary>The label shown by the palette picker.</summary>
-    public string DisplayText => Autotile is { } autotile
-        ? FormattableString.Invariant($"{Name ?? "autotile"} · {autotile.Name} ({autotile.Layout})")
-        : Name is { } name
-        ? name
-        : IsEmpty
-        ? FormattableString.Invariant($"{Index}: empty")
+    public string DisplayText =>
+        Autotile is { } autotile
+            ? FormattableString.Invariant($"{Name ?? "autotile"} · {autotile.Name} ({autotile.Layout})")
+        : Name is { } name ? name
+        : IsEmpty ? FormattableString.Invariant($"{Index}: empty")
         : Descriptor is { } descriptor
-            ? FormattableString.Invariant($"{Index}: {descriptor.Width}x{descriptor.Height} {Short(Asset)} · @{SourceX},{SourceY} {Flags}")
-            : FormattableString.Invariant($"{Index}: {Short(Asset)} (missing)");
+            ? FormattableString.Invariant(
+                $"{Index}: {descriptor.Width}x{descriptor.Height} {Short(Asset)} · @{SourceX},{SourceY} {Flags}"
+            )
+        : FormattableString.Invariant($"{Index}: {Short(Asset)} (missing)");
 
     /// <summary>Returns the entry with a different source cell and flags.</summary>
     /// <param name="sourceX">The source X cell.</param>
@@ -53,10 +54,14 @@ public sealed record MapPaletteEntry(int Index, AssetId Asset, AssetDescriptor? 
     /// <param name="flags">The tile flags.</param>
     /// <returns>The palette selection with the requested cell.</returns>
     public MapPaletteEntry WithCell(int sourceX, int sourceY, TileFlags flags) =>
-        this with { SourceX = sourceX, SourceY = sourceY, Flags = flags };
+        this with
+        {
+            SourceX = sourceX,
+            SourceY = sourceY,
+            Flags = flags,
+        };
 
-    private static string Short(AssetId asset) =>
-        asset.Value.ToString("D")[..8];
+    private static string Short(AssetId asset) => asset.Value.ToString("D")[..8];
 }
 
 /// <summary>
@@ -84,7 +89,8 @@ public sealed record MapSelection(
     TileAttribute? Attribute,
     SpawnPoint? Spawn,
     NpcPlacement? Npc,
-    WarpEdge? Warp)
+    WarpEdge? Warp
+)
 {
     /// <summary>Reads the authored state of a tile.</summary>
     /// <param name="map">The draft map.</param>
@@ -96,16 +102,16 @@ public sealed record MapSelection(
     {
         ArgumentNullException.ThrowIfNull(map);
 
-        MapDefinition definition = map.Definition;
-        ChunkCoord coord = TileGeometry.ChunkOf(position);
-        int localIndex = TileGeometry.LocalIndex(position);
+        var definition = map.Definition;
+        var coord = TileGeometry.ChunkOf(position);
+        var localIndex = TileGeometry.LocalIndex(position);
 
         MapTile? ground = null;
         MapTile? fringe = null;
         var blocked = false;
         TileAttribute? attribute = null;
 
-        if (map.TryGetChunk(coord, out MapChunk? chunk))
+        if (map.TryGetChunk(coord, out var chunk))
         {
             if (!chunk.Ground.IsEmpty)
             {
@@ -117,9 +123,7 @@ public sealed record MapSelection(
                 fringe = chunk.Fringe[localIndex];
             }
 
-            blocked = chunk.Collision.IsBlocked(
-                TileGeometry.LocalX(localIndex),
-                TileGeometry.LocalY(localIndex));
+            blocked = chunk.Collision.IsBlocked(TileGeometry.LocalX(localIndex), TileGeometry.LocalY(localIndex));
             chunk.TryGetAttribute(localIndex, out attribute);
         }
 
@@ -132,7 +136,8 @@ public sealed record MapSelection(
             attribute,
             MapEditFactory.FindSpawn(definition, position),
             MapEditFactory.FindNpc(definition, position),
-            MapEditFactory.FindWarp(definition, position));
+            MapEditFactory.FindWarp(definition, position)
+        );
     }
 
     /// <summary>The tile value addressed by the active layer.</summary>

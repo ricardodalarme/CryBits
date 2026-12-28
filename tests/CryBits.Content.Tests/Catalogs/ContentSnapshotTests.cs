@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -7,15 +8,13 @@ using CryBits.Content.Rules;
 using CryBits.Content.Tests.Definitions;
 using CryBits.Content.Tests.Maps;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Tests.Catalogs;
 
 /// <summary>Verifies the immutable content snapshot.</summary>
 public sealed class ContentSnapshotTests
 {
-    private static readonly ContentRevision Revision =
-        new(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
+    private static readonly ContentRevision Revision = new(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
 
     private static readonly LocalizationKey MapNameKey = new("map.test.name");
 
@@ -38,7 +37,8 @@ public sealed class ContentSnapshotTests
             maps,
             assets,
             rules,
-            localization);
+            localization
+        );
 
         Assert.Equal(Revision, snapshot.Revision);
         Assert.Equal(ContentSchemaVersion.Current, snapshot.SchemaVersion);
@@ -65,53 +65,62 @@ public sealed class ContentSnapshotTests
     [Fact]
     public void Construction_rejects_null_catalogs()
     {
-        Assert.Throws<ArgumentNullException>(() => new ContentSnapshot(
-            Revision,
-            ContentSchemaVersion.Current,
-            null!,
-            MapCatalog.Empty,
-            AssetCatalog.Empty,
-            GameRules.Default,
-            LocalizationSet.Empty));
+        Assert.Throws<ArgumentNullException>(() =>
+            new ContentSnapshot(
+                Revision,
+                ContentSchemaVersion.Current,
+                null!,
+                MapCatalog.Empty,
+                AssetCatalog.Empty,
+                GameRules.Default,
+                LocalizationSet.Empty
+            )
+        );
 
-        Assert.Throws<ArgumentNullException>(() => new ContentSnapshot(
-            Revision,
-            ContentSchemaVersion.Current,
-            DefinitionSet.Empty,
-            null!,
-            AssetCatalog.Empty,
-            GameRules.Default,
-            LocalizationSet.Empty));
+        Assert.Throws<ArgumentNullException>(() =>
+            new ContentSnapshot(
+                Revision,
+                ContentSchemaVersion.Current,
+                DefinitionSet.Empty,
+                null!,
+                AssetCatalog.Empty,
+                GameRules.Default,
+                LocalizationSet.Empty
+            )
+        );
 
-        Assert.Throws<ArgumentNullException>(() => new ContentSnapshot(
-            Revision,
-            ContentSchemaVersion.Current,
-            DefinitionSet.Empty,
-            MapCatalog.Empty,
-            null!,
-            GameRules.Default,
-            LocalizationSet.Empty));
+        Assert.Throws<ArgumentNullException>(() =>
+            new ContentSnapshot(
+                Revision,
+                ContentSchemaVersion.Current,
+                DefinitionSet.Empty,
+                MapCatalog.Empty,
+                null!,
+                GameRules.Default,
+                LocalizationSet.Empty
+            )
+        );
 
-        Assert.Throws<ArgumentNullException>(() => new ContentSnapshot(
-            Revision,
-            ContentSchemaVersion.Current,
-            DefinitionSet.Empty,
-            MapCatalog.Empty,
-            AssetCatalog.Empty,
-            GameRules.Default,
-            null!));
+        Assert.Throws<ArgumentNullException>(() =>
+            new ContentSnapshot(
+                Revision,
+                ContentSchemaVersion.Current,
+                DefinitionSet.Empty,
+                MapCatalog.Empty,
+                AssetCatalog.Empty,
+                GameRules.Default,
+                null!
+            )
+        );
     }
 
     /// <summary>A non-positive schema version is rejected.</summary>
     [Fact]
     public void Construction_rejects_non_positive_schema_versions()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => CreateSnapshot(schemaVersion: new ContentSchemaVersion(0)));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => CreateSnapshot(schemaVersion: new ContentSchemaVersion(-1)));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => CreateSnapshot(schemaVersion: default(ContentSchemaVersion)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CreateSnapshot(schemaVersion: new ContentSchemaVersion(0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CreateSnapshot(schemaVersion: new ContentSchemaVersion(-1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CreateSnapshot(schemaVersion: default(ContentSchemaVersion)));
     }
 
     /// <summary>The empty snapshot is usable, carries the current schema version, and has no content.</summary>
@@ -175,7 +184,8 @@ public sealed class ContentSnapshotTests
             new DefinitionCatalog<ItemDefinition>([item]),
             DefinitionCatalog<NpcDefinition>.Empty,
             DefinitionCatalog<ShopDefinition>.Empty,
-            DefinitionCatalog<TilesetDefinition>.Empty);
+            DefinitionCatalog<TilesetDefinition>.Empty
+        );
         var maps = new MapCatalog([map]);
         var assets = new AssetCatalog([asset]);
 
@@ -202,8 +212,7 @@ public sealed class ContentSnapshotTests
     [Fact]
     public void Construction_rejects_an_empty_revision_when_content_is_present()
     {
-        var exception = Assert.Throws<ArgumentException>(
-            () => CreateSnapshot(revision: ContentRevision.Empty));
+        var exception = Assert.Throws<ArgumentException>(() => CreateSnapshot(revision: ContentRevision.Empty));
 
         Assert.Equal("revision", exception.ParamName);
     }
@@ -219,7 +228,8 @@ public sealed class ContentSnapshotTests
             MapCatalog.Empty,
             AssetCatalog.Empty,
             GameRules.Default,
-            LocalizationSet.Empty);
+            LocalizationSet.Empty
+        );
 
         Assert.True(snapshot.Revision.IsEmpty);
         Assert.Same(DefinitionSet.Empty, snapshot.Definitions);
@@ -280,7 +290,8 @@ public sealed class ContentSnapshotTests
         MapCatalog? maps = null,
         AssetCatalog? assets = null,
         GameRules? rules = null,
-        LocalizationSet? localization = null) =>
+        LocalizationSet? localization = null
+    ) =>
         new(
             revision ?? Revision,
             schemaVersion ?? ContentSchemaVersion.Current,
@@ -288,7 +299,8 @@ public sealed class ContentSnapshotTests
             maps ?? CreateMaps(),
             assets ?? CreateAssets(),
             rules ?? GameRules.Default,
-            localization ?? CreateLocalization());
+            localization ?? CreateLocalization()
+        );
 
     private static DefinitionSet CreateDefinitions() =>
         new(
@@ -296,7 +308,8 @@ public sealed class ContentSnapshotTests
             new DefinitionCatalog<ItemDefinition>([DefinitionTestData.CreateItem()]),
             new DefinitionCatalog<NpcDefinition>([DefinitionTestData.CreateNpc()]),
             new DefinitionCatalog<ShopDefinition>([DefinitionTestData.CreateShop()]),
-            new DefinitionCatalog<TilesetDefinition>([DefinitionTestData.CreateTileset()]));
+            new DefinitionCatalog<TilesetDefinition>([DefinitionTestData.CreateTileset()])
+        );
 
     private static MapCatalog CreateMaps() => new([MapTestData.CreateContent(MapTestData.MapId)]);
 
@@ -304,13 +317,13 @@ public sealed class ContentSnapshotTests
 
     private static LocalizationSet CreateLocalization()
     {
-        var entries = ImmutableDictionary<LocalizationKey, string>.Empty
-            .Add(MapNameKey, "Test Map")
+        var entries = ImmutableDictionary<LocalizationKey, string>
+            .Empty.Add(MapNameKey, "Test Map")
             .Add(ItemNameKey, "Potion");
 
         return new LocalizationSet(
-            ImmutableDictionary<string, LocalizationCatalog>.Empty
-                .Add("en", new LocalizationCatalog("en", entries)),
-            "en");
+            ImmutableDictionary<string, LocalizationCatalog>.Empty.Add("en", new LocalizationCatalog("en", entries)),
+            "en"
+        );
     }
 }

@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Buffers.Binary;
 using CryBits.Client.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -15,17 +17,13 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Spells;
-using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
-using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
-using System.Buffers;
-using System.Buffers.Binary;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -40,29 +38,29 @@ public sealed class AreaReplicationTests
     public void A_nearby_area_replicates_and_does_not_stall_the_snapshot_stream()
     {
         var harness = new ReplicationHarness();
-        EntityHandle area = AddArea(harness, 11, 10);
-        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        var area = AddArea(harness, 11, 10);
+        var npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
 
-        SnapshotBuildResult keyframe = harness.Tick();
+        var keyframe = harness.Tick();
 
         Assert.Equal(SnapshotBuildStatus.Keyframe, keyframe.Status);
         Assert.Equal(3, keyframe.SpawnCount);
         Assert.NotEqual(WireEntityId.None, harness.AliasOf(area));
         Assert.Contains(area, harness.Visible);
-        SnapshotReadResult decoded = ReplicationHarness.Decode(keyframe);
+        var decoded = ReplicationHarness.Decode(keyframe);
         Assert.True(decoded.Success);
-        EntitySpawnSnapshot areaSpawn = Assert.Single(decoded.Spawns, spawn => spawn.Kind == EntityKind.Area);
+        var areaSpawn = Assert.Single(decoded.Spawns, spawn => spawn.Kind == EntityKind.Area);
         Assert.Equal(harness.AliasOf(area), areaSpawn.Id);
         var areaComponents = ReplicationTestKit.EntryIds(areaSpawn.Components.Span);
         Assert.Contains(SnapshotComponentId.Position, areaComponents);
         Assert.Contains(RpgShared.Model.Components.NumberOf<AreaView>(), areaComponents);
 
         harness.AckAll();
-        SnapshotBuildResult update = harness.Tick(zone => ReplicationTestKit.Move(zone, npc, 13, 10));
+        var update = harness.Tick(zone => ReplicationTestKit.Move(zone, npc, 13, 10));
 
         Assert.Equal(SnapshotBuildStatus.Delta, update.Status);
         Assert.Equal(1, update.UpdateCount);
-        SnapshotReadResult decodedUpdate = ReplicationHarness.Decode(update);
+        var decodedUpdate = ReplicationHarness.Decode(update);
         Assert.True(decodedUpdate.Success);
         Assert.Equal(harness.AliasOf(npc), decodedUpdate.Updates[0].Id);
         Assert.Empty(decodedUpdate.Spawns);
@@ -95,14 +93,16 @@ public sealed class AreaReplicationTests
             RangeTiles = 0,
             Area = areaId,
         };
-        ContentSnapshot template = ReplicationTestKit.NewContent();
-        ContentSnapshot content = template.WithDefinitions(template.Definitions with
-        {
-            Areas = new DefinitionCatalog<AreaDefinition>([area]),
-            Spells = new DefinitionCatalog<SpellDefinition>([spell]),
-        });
+        var template = ReplicationTestKit.NewContent();
+        var content = template.WithDefinitions(
+            template.Definitions with
+            {
+                Areas = new DefinitionCatalog<AreaDefinition>([area]),
+                Spells = new DefinitionCatalog<SpellDefinition>([spell]),
+            }
+        );
         var harness = new ReplicationHarness(content: content);
-        Spellbook book = Spellbook.Empty;
+        var book = Spellbook.Empty;
         Assert.True(book.TryLearn(spellId, out book));
         harness.Zone.World.Add(harness.LocalPlayer, book);
         harness.Zone.World.Add(harness.LocalPlayer, Casting.Empty);
@@ -110,10 +110,9 @@ public sealed class AreaReplicationTests
         var boundary = new BuffersPhaseBoundary(harness.Zone.World);
         var tick = new Tick(harness.NextTick);
         harness.Zone.BeginTick(tick, content);
-        boundary.Commands.Add(new PlayerCommand<CastSpell>(
-            harness.LocalPlayer,
-            1,
-            new CastSpell(spellId, EntityHandle.None)));
+        boundary.Commands.Add(
+            new PlayerCommand<CastSpell>(harness.LocalPlayer, 1, new CastSpell(spellId, EntityHandle.None))
+        );
         boundary.OnPhaseEntering(SystemPhase.Simulation);
         var context = new SystemContext(
             harness.Zone.World,
@@ -123,14 +122,15 @@ public sealed class AreaReplicationTests
             harness.Zone.Random,
             boundary.Commands,
             boundary.Events,
-            boundary.Structural);
+            boundary.Structural
+        );
         new SpellSystem().Execute(context);
         new AreaSystem().Execute(context);
         boundary.OnPhaseCompleted(SystemPhase.Simulation, context);
         boundary.Commands.Clear();
         harness.Zone.EndTick();
 
-        EntityHandle areaHandle = EntityHandle.None;
+        var areaHandle = EntityHandle.None;
         foreach (var handle in harness.Zone.World.Query<AreaState>())
         {
             areaHandle = handle;
@@ -147,17 +147,17 @@ public sealed class AreaReplicationTests
         harness.Zone.Spatial.Validate(harness.Zone.World);
         Assert.True(boundary.Structural.Rejections.IsEmpty);
 
-        SnapshotBuildResult keyframe = harness.Tick();
+        var keyframe = harness.Tick();
 
         Assert.Equal(SnapshotBuildStatus.Keyframe, keyframe.Status);
         Assert.Equal(2, keyframe.SpawnCount);
         Assert.NotEqual(WireEntityId.None, harness.AliasOf(areaHandle));
         Assert.Contains(areaHandle, harness.Visible);
-        SnapshotReadResult decoded = ReplicationHarness.Decode(keyframe);
+        var decoded = ReplicationHarness.Decode(keyframe);
         Assert.True(decoded.Success);
-        EntitySpawnSnapshot spawn = Assert.Single(
-            decoded.Spawns,
-            candidate => candidate.Key == harness.Zone.World.Entities.Key(areaHandle));
+        var spawn = Assert.Single(decoded.Spawns, candidate =>
+            candidate.Key == harness.Zone.World.Entities.Key(areaHandle)
+        );
         Assert.Equal(EntityKind.Area, spawn.Kind);
         var components = ReplicationTestKit.EntryIds(spawn.Components.Span);
         Assert.Contains(SnapshotComponentId.Position, components);
@@ -169,22 +169,21 @@ public sealed class AreaReplicationTests
     public void A_cleared_friendly_area_list_reaches_the_owner()
     {
         var harness = new ReplicationHarness();
-        EntityHandle area = AddArea(harness, 11, 10, harness.LocalPlayer);
-        EntityKey areaKey = harness.Zone.World.Entities.Key(area);
+        var area = AddArea(harness, 11, 10, harness.LocalPlayer);
+        var areaKey = harness.Zone.World.Entities.Key(area);
         SetFriendlyAreas(harness.Zone, harness.LocalPlayer, areaKey);
-        SnapshotBuildResult first = harness.Tick();
+        var first = harness.Tick();
         var client = new ReplicaWorld();
         Apply(client, first);
         harness.Ack(first.SnapshotSequence);
-        Assert.True(client.TryGet(harness.Zone.World.Entities.Key(harness.LocalPlayer), out ReplicaEntity? self));
-        Assert.True(self!.FriendlyAreas.Contains(areaKey));
+        Assert.True(client.TryGet(harness.Zone.World.Entities.Key(harness.LocalPlayer), out var self));
+        Assert.True(self.FriendlyAreas.Contains(areaKey));
 
-        SnapshotBuildResult cleared = harness.Tick(zone =>
-            SetFriendlyAreas(zone, harness.LocalPlayer));
+        var cleared = harness.Tick(zone => SetFriendlyAreas(zone, harness.LocalPlayer));
         Assert.Equal(SnapshotBuildStatus.Delta, cleared.Status);
         Apply(client, cleared);
         Assert.True(client.TryGet(harness.Zone.World.Entities.Key(harness.LocalPlayer), out self));
-        Assert.True(self!.FriendlyAreas.IsEmpty);
+        Assert.True(self.FriendlyAreas.IsEmpty);
     }
 
     /// <summary>A keyframe gives the owner its friendly area list, but never sends it to another player.</summary>
@@ -192,28 +191,26 @@ public sealed class AreaReplicationTests
     public void A_keyframe_gives_only_the_owner_its_friendly_areas()
     {
         var harness = new ReplicationHarness();
-        EntityHandle area = AddArea(harness, 11, 10, harness.LocalPlayer);
-        EntityKey areaKey = harness.Zone.World.Entities.Key(area);
-        EntityHandle other = ReplicationTestKit.NewPlayer(harness.Zone, 10, 11, "Other");
+        var area = AddArea(harness, 11, 10, harness.LocalPlayer);
+        var areaKey = harness.Zone.World.Entities.Key(area);
+        var other = ReplicationTestKit.NewPlayer(harness.Zone, 10, 11, "Other");
         SetFriendlyAreas(harness.Zone, harness.LocalPlayer, areaKey);
         SetFriendlyAreas(harness.Zone, other, areaKey);
 
-        SnapshotBuildResult built = harness.Tick();
-        SnapshotReadResult decoded = ReplicationHarness.Decode(built);
+        var built = harness.Tick();
+        var decoded = ReplicationHarness.Decode(built);
         Assert.True(decoded.Success);
 
-        EntitySpawnSnapshot own = decoded.Spawns.Single(
-            spawn => spawn.Key == harness.Zone.World.Entities.Key(harness.LocalPlayer));
-        EntitySpawnSnapshot theirs = decoded.Spawns.Single(
-            spawn => spawn.Key == harness.Zone.World.Entities.Key(other));
-        AreaFriends ownFriends = FriendlyAreasOf(own);
+        var own = decoded.Spawns.Single(spawn => spawn.Key == harness.Zone.World.Entities.Key(harness.LocalPlayer));
+        var theirs = decoded.Spawns.Single(spawn => spawn.Key == harness.Zone.World.Entities.Key(other));
+        var ownFriends = FriendlyAreasOf(own);
         Assert.True(ownFriends.Contains(areaKey));
         Assert.False(TryEntry(theirs.Components.Span, AreaFriendsComponent, out _));
 
         var client = new ReplicaWorld();
         Apply(client, built);
-        Assert.True(client.TryGet(harness.Zone.World.Entities.Key(harness.LocalPlayer), out ReplicaEntity? self));
-        Assert.True(self!.FriendlyAreas.Contains(areaKey));
+        Assert.True(client.TryGet(harness.Zone.World.Entities.Key(harness.LocalPlayer), out var self));
+        Assert.True(self.FriendlyAreas.Contains(areaKey));
         Assert.True(client.TryGet(areaKey, out _));
     }
 
@@ -222,33 +219,34 @@ public sealed class AreaReplicationTests
     public void A_late_join_keyframe_carries_the_players_friendly_areas()
     {
         var harness = new ReplicationHarness();
-        EntityHandle area = AddArea(harness, 11, 10, harness.LocalPlayer);
-        EntityKey areaKey = harness.Zone.World.Entities.Key(area);
+        var area = AddArea(harness, 11, 10, harness.LocalPlayer);
+        var areaKey = harness.Zone.World.Entities.Key(area);
         _ = harness.Tick();
 
-        EntityHandle late = ReplicationTestKit.NewPlayer(harness.Zone, 10, 11, "Late");
-        EntityKey lateKey = harness.Zone.World.Entities.Key(late);
+        var late = ReplicationTestKit.NewPlayer(harness.Zone, 10, 11, "Late");
+        var lateKey = harness.Zone.World.Entities.Key(late);
         SetFriendlyAreas(harness.Zone, late, areaKey);
 
         var session = ReplicationTestKit.NewSession(2);
         var state = new ObserverState();
         state.EnterZone(harness.Zone.Id);
-        ObserverInterest observer = harness.Interest.RegisterObserver(
+        var observer = harness.Interest.RegisterObserver(
             session,
             harness.Zone.Id,
             late,
             harness.Zone.World.Read<Position>(late),
-            InterestManager.DefaultAliasCapacity);
+            InterestManager.DefaultAliasCapacity
+        );
         _ = harness.Interest.SyncFrom(session, state, harness.Zone.World.Read<Position>(late));
         var visible = new List<EntityHandle>();
         _ = harness.Interest.Query(session, visible);
         var builder = new SnapshotBuilder(harness.Zone, ReplicationTestKit.Projection());
 
-        SnapshotBuildResult built = builder.Build(observer);
+        var built = builder.Build(observer);
         Assert.Equal(SnapshotBuildStatus.Keyframe, built.Status);
-        SnapshotReadResult decoded = ReplicationHarness.Decode(built);
+        var decoded = ReplicationHarness.Decode(built);
         Assert.True(decoded.Success);
-        EntitySpawnSnapshot spawn = decoded.Spawns.Single(candidate => candidate.Key == lateKey);
+        var spawn = decoded.Spawns.Single(candidate => candidate.Key == lateKey);
         Assert.True(FriendlyAreasOf(spawn).Contains(areaKey));
         Assert.Contains(decoded.Spawns, candidate => candidate.Key == areaKey);
     }
@@ -258,37 +256,36 @@ public sealed class AreaReplicationTests
     public void A_reconnect_keyframe_restores_the_owners_friendly_areas()
     {
         var harness = new ReplicationHarness();
-        EntityHandle area = AddArea(harness, 11, 10, harness.LocalPlayer);
-        EntityKey areaKey = harness.Zone.World.Entities.Key(area);
+        var area = AddArea(harness, 11, 10, harness.LocalPlayer);
+        var areaKey = harness.Zone.World.Entities.Key(area);
         SetFriendlyAreas(harness.Zone, harness.LocalPlayer, areaKey);
-        SnapshotBuildResult first = harness.Tick();
+        var first = harness.Tick();
         harness.Ack(first.SnapshotSequence);
 
         var client = new ReplicaWorld();
         Apply(client, first);
-        Assert.True(client.TryGet(harness.Zone.World.Entities.Key(harness.LocalPlayer), out ReplicaEntity? self));
-        Assert.True(self!.FriendlyAreas.Contains(areaKey));
+        Assert.True(client.TryGet(harness.Zone.World.Entities.Key(harness.LocalPlayer), out var self));
+        Assert.True(self.FriendlyAreas.Contains(areaKey));
 
         client.Reset();
         var writer = new ArrayBufferWriter<byte>();
-        Assert.True(MessageRegistry.TryWrite(
-            MessageIds.KeyframeRequest,
-            new KeyframeRequest(ReplicationTestKit.ZoneId.Value, 0),
-            writer));
-        KeyframeResponseResult response = harness.Builder.BuildKeyframeResponse(
-            harness.Observer,
-            writer.WrittenSpan);
+        Assert.True(
+            MessageRegistry.TryWrite(
+                MessageIds.KeyframeRequest,
+                new KeyframeRequest(ReplicationTestKit.ZoneId.Value, 0),
+                writer
+            )
+        );
+        var response = harness.Builder.BuildKeyframeResponse(harness.Observer, writer.WrittenSpan);
         Assert.True(response.Success, response.Detail);
-        KeyframeResponseReadResult read = KeyframeCodec.ReadResponse(
-            new ReadOnlySequence<byte>(response.Payload));
+        var read = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(response.Payload));
         Assert.True(read.Success);
-        SnapshotReadResult decoded = SnapshotCodec.Read(
-            new ReadOnlySequence<byte>(read.Response.Payload));
+        var decoded = SnapshotCodec.Read(new ReadOnlySequence<byte>(read.Response.Payload));
         Assert.True(decoded.Success);
         Assert.True(client.Apply(new ReplicaSnapshotMapper().Map(in decoded)).Applied);
 
         Assert.True(client.TryGet(harness.Zone.World.Entities.Key(harness.LocalPlayer), out self));
-        Assert.True(self!.FriendlyAreas.Contains(areaKey));
+        Assert.True(self.FriendlyAreas.Contains(areaKey));
         Assert.True(client.TryGet(areaKey, out _));
     }
 
@@ -297,14 +294,14 @@ public sealed class AreaReplicationTests
     public void A_lost_snapshot_does_not_drop_the_owners_friendly_area_from_the_next_delta()
     {
         var harness = new ReplicationHarness();
-        SnapshotBuildResult initial = harness.Tick();
+        var initial = harness.Tick();
         var client = new ReplicaWorld();
         Apply(client, initial);
         harness.Ack(initial.SnapshotSequence);
 
         EntityHandle area = default;
         EntityKey areaKey = default;
-        SnapshotBuildResult lost = harness.Tick(zone =>
+        var lost = harness.Tick(zone =>
         {
             area = AddArea(zone, 11, 10, harness.LocalPlayer);
             areaKey = zone.World.Entities.Key(area);
@@ -314,11 +311,11 @@ public sealed class AreaReplicationTests
         Assert.True(lost.SpawnCount >= 1);
 
         // The client never applied or acknowledged the lost delta.
-        SnapshotBuildResult next = harness.Tick();
+        var next = harness.Tick();
         Assert.Equal(SnapshotBuildStatus.Delta, next.Status);
         Apply(client, next);
-        Assert.True(client.TryGet(harness.Zone.World.Entities.Key(harness.LocalPlayer), out ReplicaEntity? self));
-        Assert.True(self!.FriendlyAreas.Contains(areaKey));
+        Assert.True(client.TryGet(harness.Zone.World.Entities.Key(harness.LocalPlayer), out var self));
+        Assert.True(self.FriendlyAreas.Contains(areaKey));
         Assert.True(client.TryGet(areaKey, out _));
     }
 
@@ -327,24 +324,24 @@ public sealed class AreaReplicationTests
     public void An_area_created_on_a_non_snapshot_tick_reaches_the_owner_on_the_next_snapshot()
     {
         var harness = new ReplicationHarness();
-        SnapshotBuildResult initial = harness.Tick();
+        var initial = harness.Tick();
         var client = new ReplicaWorld();
         Apply(client, initial);
         harness.Ack(initial.SnapshotSequence);
 
         EntityKey areaKey;
         harness.Zone.BeginTick(new Tick(harness.NextTick), harness.Content);
-        EntityHandle area = AddArea(harness.Zone, 11, 10, harness.LocalPlayer);
+        var area = AddArea(harness.Zone, 11, 10, harness.LocalPlayer);
         areaKey = harness.Zone.World.Entities.Key(area);
         SetFriendlyAreas(harness.Zone, harness.LocalPlayer, areaKey);
         harness.Zone.EndTick();
 
-        SnapshotBuildResult next = harness.Tick();
+        var next = harness.Tick();
         Assert.Equal(SnapshotBuildStatus.Delta, next.Status);
         Assert.True(next.SpawnCount >= 1);
         Apply(client, next);
-        Assert.True(client.TryGet(harness.Zone.World.Entities.Key(harness.LocalPlayer), out ReplicaEntity? self));
-        Assert.True(self!.FriendlyAreas.Contains(areaKey));
+        Assert.True(client.TryGet(harness.Zone.World.Entities.Key(harness.LocalPlayer), out var self));
+        Assert.True(self.FriendlyAreas.Contains(areaKey));
         Assert.True(client.TryGet(areaKey, out _));
     }
 
@@ -371,7 +368,9 @@ public sealed class AreaReplicationTests
                 WarningUntilTick: 0,
                 NextPulseTick: 0,
                 PulsesLeft: 1,
-                CreatedTick: 0));
+                CreatedTick: 0
+            )
+        );
         zone.World.Add(
             handle,
             new AreaView(
@@ -386,7 +385,9 @@ public sealed class AreaReplicationTests
                 NextPulseTick: 0,
                 PulseIntervalTicks: 10,
                 PulsesLeft: 1,
-                AreaTargets.Enemies));
+                AreaTargets.Enemies
+            )
+        );
         ReplicationTestKit.Index(zone, handle);
         return handle;
     }
@@ -397,7 +398,7 @@ public sealed class AreaReplicationTests
         var current = has ? zone.World.Read<AreaFriends>(player) : AreaFriends.Empty;
         if (areas.Length == 0)
         {
-            AreaFriends empty = current.WithoutAll();
+            var empty = current.WithoutAll();
             if (has && !current.Equals(empty))
             {
                 using var write = zone.World.Write<AreaFriends>(player);
@@ -407,8 +408,8 @@ public sealed class AreaReplicationTests
             return;
         }
 
-        AreaFriends next = AreaFriends.Empty;
-        foreach (EntityKey area in areas)
+        var next = AreaFriends.Empty;
+        foreach (var area in areas)
         {
             next = next.With(area);
         }
@@ -429,7 +430,7 @@ public sealed class AreaReplicationTests
 
     private static void Apply(ReplicaWorld client, SnapshotBuildResult built)
     {
-        SnapshotReadResult decoded = ReplicationHarness.Decode(built);
+        var decoded = ReplicationHarness.Decode(built);
         Assert.True(decoded.Success);
         Assert.True(client.Apply(new ReplicaSnapshotMapper().Map(in decoded)).Applied);
     }
@@ -437,8 +438,9 @@ public sealed class AreaReplicationTests
     private static AreaFriends FriendlyAreasOf(EntitySpawnSnapshot spawn)
     {
         Assert.True(
-            TryEntry(spawn.Components.Span, AreaFriendsComponent, out byte[] body),
-            "The player spawn has no AreaFriends component.");
+            TryEntry(spawn.Components.Span, AreaFriendsComponent, out var body),
+            "The player spawn has no AreaFriends component."
+        );
         Assert.True(WireSets.TryRead(body, out AreaFriends friends));
         return friends;
     }
@@ -448,8 +450,8 @@ public sealed class AreaReplicationTests
         var offset = 0;
         while (set.Length - offset >= 4)
         {
-            ushort number = BinaryPrimitives.ReadUInt16LittleEndian(set[offset..]);
-            ushort length = BinaryPrimitives.ReadUInt16LittleEndian(set[(offset + 2)..]);
+            var number = BinaryPrimitives.ReadUInt16LittleEndian(set[offset..]);
+            var length = BinaryPrimitives.ReadUInt16LittleEndian(set[(offset + 2)..]);
             offset += 4;
             if (length > set.Length - offset)
             {

@@ -1,8 +1,8 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Components;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace CryBits.Gameplay.Shared.Statuses;
 
@@ -40,9 +40,7 @@ public readonly struct StatusDrEntry : IEquatable<StatusDrEntry>
 
     /// <inheritdoc />
     public bool Equals(StatusDrEntry other) =>
-        Category == other.Category
-        && Applications == other.Applications
-        && WindowEndsAtTick == other.WindowEndsAtTick;
+        Category == other.Category && Applications == other.Applications && WindowEndsAtTick == other.WindowEndsAtTick;
 
     /// <inheritdoc />
     public override bool Equals(object? obj) => obj is StatusDrEntry other && Equals(other);
@@ -68,7 +66,10 @@ public readonly struct StatusImmunity : IEquatable<StatusImmunity>
 
     private readonly DrEntryBuffer _entries;
 
-    private StatusImmunity(DrEntryBuffer entries) => _entries = entries;
+    private StatusImmunity(DrEntryBuffer entries)
+    {
+        _entries = entries;
+    }
 
     /// <summary>Gets an empty immunity tracker.</summary>
     public static StatusImmunity Empty => default;

@@ -3,25 +3,22 @@ using CryBits.Networking.Channels;
 using CryBits.Networking.Diagnostics;
 using CryBits.Networking.Loopback;
 
-namespace CryBits.Networking.Tests;
+namespace CryBits.Networking.Tests.Transport;
 
 public sealed class FaultInjectionTests
 {
     [Fact]
     public async Task Loss_DropsUnreliablePayloads()
     {
-        var options = new LoopbackNetworkOptions
-        {
-            LossPermille = 1000,
-            FaultSeed = 7,
-        };
+        var options = new LoopbackNetworkOptions { LossPermille = 1000, FaultSeed = 7 };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
 
         await fixture.Client.SendAsync(
             TestSessions.Payload(1),
             TestSessions.Send(ChannelKind.Snapshots, DeliveryMode.Unreliable),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         fixture.Network.Pump(TimeSpan.Zero);
 
@@ -37,18 +34,15 @@ public sealed class FaultInjectionTests
     [Fact]
     public async Task Unreliable_NeverRetransmits()
     {
-        var options = new LoopbackNetworkOptions
-        {
-            LossPermille = 1000,
-            FaultSeed = 7,
-        };
+        var options = new LoopbackNetworkOptions { LossPermille = 1000, FaultSeed = 7 };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
 
         await fixture.Client.SendAsync(
             TestSessions.Payload(1),
             TestSessions.Send(ChannelKind.Snapshots, DeliveryMode.UnreliableSequenced),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         for (var pump = 0; pump < 10; pump++)
         {
@@ -74,7 +68,8 @@ public sealed class FaultInjectionTests
         await fixture.Client.SendAsync(
             TestSessions.Payload(1),
             TestSessions.Send(ChannelKind.Control, DeliveryMode.ReliableOrdered),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         for (var pump = 0; pump < 10; pump++)
         {
@@ -85,22 +80,16 @@ public sealed class FaultInjectionTests
         Assert.True(fixture.ClientSession.IsClosed, "A reliable stream that cannot deliver must close the session.");
         Assert.Equal(TransportCloseReason.Timeout, fixture.ClientSession.CloseReason);
         Assert.Equal(3, fixture.Client.Metrics.PacketsLost);
-        Assert.Equal(
-            2,
-            fixture.Network.Trace.Entries.Count(entry => entry.Event == TransportTraceEvent.Retransmitted));
-        Assert.Single(
-            fixture.Network.Trace.Entries,
-            entry => entry.Event == TransportTraceEvent.Closed && entry.Session == fixture.Client.Id);
+        Assert.Equal(2, fixture.Network.Trace.Entries.Count(entry => entry.Event == TransportTraceEvent.Retransmitted));
+        Assert.Single(fixture.Network.Trace.Entries, entry =>
+            entry.Event == TransportTraceEvent.Closed && entry.Session == fixture.Client.Id
+        );
     }
 
     [Fact]
     public async Task Duplication_TransmitsTheSameUnreliablePayloadTwice()
     {
-        var options = new LoopbackNetworkOptions
-        {
-            DuplicationPermille = 1000,
-            FaultSeed = 13,
-        };
+        var options = new LoopbackNetworkOptions { DuplicationPermille = 1000, FaultSeed = 13 };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
 
@@ -109,7 +98,8 @@ public sealed class FaultInjectionTests
             await fixture.Client.SendAsync(
                 TestSessions.Payload(index),
                 TestSessions.Send(ChannelKind.Snapshots, DeliveryMode.Unreliable),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         fixture.Network.Pump(TimeSpan.Zero);
@@ -120,25 +110,21 @@ public sealed class FaultInjectionTests
 
         Assert.Equal(6, received.Count);
         Assert.Equal(6, fixture.Client.Metrics.PacketsSent);
-        Assert.Equal(
-            3,
-            fixture.Network.Trace.Entries.Count(entry => entry.Event == TransportTraceEvent.Duplicated));
+        Assert.Equal(3, fixture.Network.Trace.Entries.Count(entry => entry.Event == TransportTraceEvent.Duplicated));
     }
 
     [Fact]
     public async Task Latency_DelaysDeliveryUntilVirtualTimeElapses()
     {
-        var options = new LoopbackNetworkOptions
-        {
-            Latency = TimeSpan.FromMilliseconds(50),
-        };
+        var options = new LoopbackNetworkOptions { Latency = TimeSpan.FromMilliseconds(50) };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
 
         await fixture.Client.SendAsync(
             TestSessions.Payload(5),
             TestSessions.Send(ChannelKind.Control),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         var pending = fixture.Server.ReceiveAsync(TestContext.Current.CancellationToken).AsTask();
 
@@ -164,14 +150,15 @@ public sealed class FaultInjectionTests
         };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
-        const int count = 20;
+        const int Count = 20;
 
-        for (var index = 0; index < count; index++)
+        for (var index = 0; index < Count; index++)
         {
             await fixture.Client.SendAsync(
                 TestSessions.Payload(index),
                 TestSessions.Send(ChannelKind.Bulk, DeliveryMode.Unreliable),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         for (var pump = 0; pump < 20; pump++)
@@ -184,23 +171,24 @@ public sealed class FaultInjectionTests
             .Select(result => TestSessions.ReadValue(result.Payload))
             .ToArray();
 
-        Assert.Equal(count, values.Length);
-        Assert.Equal(Enumerable.Range(0, count), values.Order());
-        Assert.NotEqual(Enumerable.Range(0, count), values);
+        Assert.Equal(Count, values.Length);
+        Assert.Equal(Enumerable.Range(0, Count), values.Order());
+        Assert.NotEqual(Enumerable.Range(0, Count), values);
     }
 
     [Fact]
     public async Task Mtu_SplitsAndReassemblesPayloadsLargerThanTheUnit()
     {
-        var options = new LoopbackNetworkOptions
-        {
-            MaxTransmissionUnit = 64,
-        };
+        var options = new LoopbackNetworkOptions { MaxTransmissionUnit = 64 };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
         var payload = TestSessions.Payload(9, length: 200);
 
-        await fixture.Client.SendAsync(payload, TestSessions.Send(ChannelKind.Bulk), TestContext.Current.CancellationToken);
+        await fixture.Client.SendAsync(
+            payload,
+            TestSessions.Send(ChannelKind.Bulk),
+            TestContext.Current.CancellationToken
+        );
         fixture.Network.Pump(TimeSpan.Zero);
 
         var result = await TestSessions.ReceiveAsync(fixture.Server);
@@ -209,7 +197,9 @@ public sealed class FaultInjectionTests
         Assert.Equal(
             4,
             fixture.Network.Trace.Entries.Count(entry =>
-                entry.Event == TransportTraceEvent.Scheduled && entry.Channel == ChannelKind.Bulk));
+                entry.Event == TransportTraceEvent.Scheduled && entry.Channel == ChannelKind.Bulk
+            )
+        );
         Assert.Equal(4, fixture.Client.Metrics.PacketsSent);
     }
 
@@ -233,7 +223,8 @@ public sealed class FaultInjectionTests
             await fixture.Client.SendAsync(
                 payload,
                 TestSessions.Send(ChannelKind.Bulk, DeliveryMode.Unreliable),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
 
             fixture.Network.Pump(TimeSpan.Zero);
             await fixture.Client.CloseAsync(TransportCloseReason.Normal);
@@ -292,7 +283,8 @@ public sealed class FaultInjectionTests
             await fixture.Client.SendAsync(
                 TestSessions.Payload(index),
                 TestSessions.Send(ChannelKind.Commands, DeliveryMode.ReliableUnordered),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         for (var pump = 0; pump < 120; pump++)

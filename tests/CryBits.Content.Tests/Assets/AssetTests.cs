@@ -39,7 +39,8 @@ public sealed class AssetTests
             32,
             0,
             0,
-            0);
+            0
+        );
 
         Assert.False(descriptor.Frames.IsDefault);
         Assert.Empty(descriptor.Frames);
@@ -49,62 +50,102 @@ public sealed class AssetTests
     [Fact]
     public void Asset_descriptor_rejects_empty_identity()
     {
-        Assert.Throws<ArgumentException>(() => new AssetDescriptor(
-            AssetId.Empty,
-            AssetKind.Texture,
-            ContentHash.FromUtf8("texture"),
-            32,
-            32,
-            0,
-            0,
-            0));
+        Assert.Throws<ArgumentException>(() =>
+            new AssetDescriptor(AssetId.Empty, AssetKind.Texture, ContentHash.FromUtf8("texture"), 32, 32, 0, 0, 0)
+        );
     }
 
     /// <summary>An asset descriptor rejects an empty content hash.</summary>
     [Fact]
     public void Asset_descriptor_rejects_empty_content_hash()
     {
-        Assert.Throws<ArgumentException>(() => new AssetDescriptor(
-            DefinitionTestData.AssetId,
-            AssetKind.Texture,
-            ContentHash.Empty,
-            32,
-            32,
-            0,
-            0,
-            0));
+        Assert.Throws<ArgumentException>(() =>
+            new AssetDescriptor(DefinitionTestData.AssetId, AssetKind.Texture, ContentHash.Empty, 32, 32, 0, 0, 0)
+        );
     }
 
     /// <summary>An asset descriptor rejects negative size, pivot, and atlas page values.</summary>
     [Fact]
     public void Asset_descriptor_rejects_negative_metadata()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AssetDescriptor(
-            DefinitionTestData.AssetId, AssetKind.Texture, ContentHash.FromUtf8("texture"), -1, 32, 0, 0, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AssetDescriptor(
-            DefinitionTestData.AssetId, AssetKind.Texture, ContentHash.FromUtf8("texture"), 32, -1, 0, 0, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AssetDescriptor(
-            DefinitionTestData.AssetId, AssetKind.Texture, ContentHash.FromUtf8("texture"), 32, 32, -1, 0, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AssetDescriptor(
-            DefinitionTestData.AssetId, AssetKind.Texture, ContentHash.FromUtf8("texture"), 32, 32, 0, -1, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AssetDescriptor(
-            DefinitionTestData.AssetId, AssetKind.Texture, ContentHash.FromUtf8("texture"), 32, 32, 0, 0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AssetDescriptor(
+                DefinitionTestData.AssetId,
+                AssetKind.Texture,
+                ContentHash.FromUtf8("texture"),
+                -1,
+                32,
+                0,
+                0,
+                0
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AssetDescriptor(
+                DefinitionTestData.AssetId,
+                AssetKind.Texture,
+                ContentHash.FromUtf8("texture"),
+                32,
+                -1,
+                0,
+                0,
+                0
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AssetDescriptor(
+                DefinitionTestData.AssetId,
+                AssetKind.Texture,
+                ContentHash.FromUtf8("texture"),
+                32,
+                32,
+                -1,
+                0,
+                0
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AssetDescriptor(
+                DefinitionTestData.AssetId,
+                AssetKind.Texture,
+                ContentHash.FromUtf8("texture"),
+                32,
+                32,
+                0,
+                -1,
+                0
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AssetDescriptor(
+                DefinitionTestData.AssetId,
+                AssetKind.Texture,
+                ContentHash.FromUtf8("texture"),
+                32,
+                32,
+                0,
+                0,
+                -1
+            )
+        );
     }
 
     /// <summary>Animation frames must have positive dimensions, duration, and a valid origin.</summary>
     [Fact]
     public void Asset_descriptor_rejects_invalid_frames()
     {
-        static AssetDescriptor Create(AnimationFrame frame) => new(
-            DefinitionTestData.AssetId,
-            AssetKind.Animation,
-            ContentHash.FromUtf8("animation"),
-            32,
-            32,
-            0,
-            0,
-            0,
-            [frame]);
+        static AssetDescriptor Create(AnimationFrame frame) =>
+            new(
+                DefinitionTestData.AssetId,
+                AssetKind.Animation,
+                ContentHash.FromUtf8("animation"),
+                32,
+                32,
+                0,
+                0,
+                0,
+                [frame]
+            );
 
         Assert.Throws<ArgumentException>(() => Create(new AnimationFrame(0, 0, 0, 32, 1)));
         Assert.Throws<ArgumentException>(() => Create(new AnimationFrame(0, 0, 32, 0, 1)));
@@ -128,7 +169,8 @@ public sealed class AssetTests
             0,
             0,
             0,
-            [new AnimationFrame(0, 0, 32, 32, 1)]);
+            [new AnimationFrame(0, 0, 32, 32, 1)]
+        );
 
         Assert.Single(descriptor.Frames);
     }
@@ -156,8 +198,7 @@ public sealed class AssetTests
         var middle = new AssetId(Guid.Parse("00000000-0000-0000-0000-000000000002"));
         var high = new AssetId(Guid.Parse("00000000-0000-0000-0000-000000000003"));
 
-        var catalog = new AssetCatalog(
-        [
+        var catalog = new AssetCatalog([
             DefinitionTestData.CreateAsset(high),
             DefinitionTestData.CreateAsset(low),
             DefinitionTestData.CreateAsset(middle),
@@ -176,16 +217,8 @@ public sealed class AssetTests
         var low = new AssetId(Guid.Parse("00000000-0000-0000-0000-000000000001"));
         var high = new AssetId(Guid.Parse("00000000-0000-0000-0000-000000000002"));
 
-        var forward = new AssetCatalog(
-        [
-            DefinitionTestData.CreateAsset(low),
-            DefinitionTestData.CreateAsset(high),
-        ]);
-        var reversed = new AssetCatalog(
-        [
-            DefinitionTestData.CreateAsset(high),
-            DefinitionTestData.CreateAsset(low),
-        ]);
+        var forward = new AssetCatalog([DefinitionTestData.CreateAsset(low), DefinitionTestData.CreateAsset(high)]);
+        var reversed = new AssetCatalog([DefinitionTestData.CreateAsset(high), DefinitionTestData.CreateAsset(low)]);
 
         Assert.Equal(low, forward.Items[0].Id);
         Assert.Equal(high, forward.Items[1].Id);

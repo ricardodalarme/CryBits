@@ -1,8 +1,8 @@
+using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Maps;
 
@@ -41,14 +41,6 @@ namespace CryBits.Content.Maps;
 /// </remarks>
 public sealed record MapDefinition
 {
-    private readonly ImmutableArray<AssetId> _assetPalette = [];
-    private readonly ChunkIndex _chunks = ChunkIndex.Empty;
-    private readonly ImmutableArray<SpawnPoint> _spawns = [];
-    private readonly ImmutableArray<NpcPlacement> _npcs = [];
-    private readonly ImmutableArray<WarpEdge> _warps = [];
-    private readonly ImmutableArray<MapArea> _areas = [];
-    private readonly ImmutableArray<EventPlacement> _events = [];
-
     /// <summary>The maximum number of entries in <see cref="AssetPalette"/>.</summary>
     public const int MaxAssetPaletteLength = ushort.MaxValue;
 
@@ -91,7 +83,7 @@ public sealed record MapDefinition
     /// </remarks>
     public ImmutableArray<AssetId> AssetPalette
     {
-        get => _assetPalette;
+        get;
         init
         {
             var palette = ContentArrays.Normalize(value);
@@ -101,12 +93,14 @@ public sealed record MapDefinition
                     nameof(AssetPalette),
                     palette.Length,
                     FormattableString.Invariant(
-                        $"An asset palette cannot contain more than {MaxAssetPaletteLength} entries, but it contains {palette.Length}."));
+                        $"An asset palette cannot contain more than {MaxAssetPaletteLength} entries, but it contains {palette.Length}."
+                    )
+                );
             }
 
-            _assetPalette = palette;
+            field = palette;
         }
-    }
+    } = [];
 
     /// <summary>
     /// The manifest of the chunks that belong to the map, in ascending coordinate order.
@@ -119,9 +113,9 @@ public sealed record MapDefinition
     [JsonIgnore]
     public ChunkIndex Chunks
     {
-        get => _chunks;
-        init => _chunks = value ?? ChunkIndex.Empty;
-    }
+        get;
+        init => field = value ?? ChunkIndex.Empty;
+    } = ChunkIndex.Empty;
 
     /// <summary>The named spawn points of the map, the authored source of truth for spawn sites.</summary>
     /// <remarks>
@@ -129,9 +123,9 @@ public sealed record MapDefinition
     /// </remarks>
     public ImmutableArray<SpawnPoint> Spawns
     {
-        get => _spawns;
-        init => _spawns = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The NPC placements of the map, the authored source of truth for NPC spawns.</summary>
     /// <remarks>
@@ -139,9 +133,9 @@ public sealed record MapDefinition
     /// </remarks>
     public ImmutableArray<NpcPlacement> Npcs
     {
-        get => _npcs;
-        init => _npcs = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The directed warp edges of the map, the authored source of truth for warps.</summary>
     /// <remarks>
@@ -149,14 +143,14 @@ public sealed record MapDefinition
     /// </remarks>
     public ImmutableArray<WarpEdge> Warps
     {
-        get => _warps;
-        init => _warps = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The rectangular warp, event and safe areas of the map, sorted by identifier.</summary>
     public ImmutableArray<MapArea> Areas
     {
-        get => _areas;
+        get;
         init
         {
             var areas = ContentArrays.Normalize(value);
@@ -165,28 +159,26 @@ public sealed record MapDefinition
                 areas = areas.Sort(static (left, right) => left.Id.CompareTo(right.Id));
             }
 
-            _areas = areas;
+            field = areas;
         }
-    }
+    } = [];
 
     /// <summary>The event copies on this map, ordered by key.</summary>
     public ImmutableArray<EventPlacement> Events
     {
-        get => _events;
+        get;
         init
         {
             var events = ContentArrays.Normalize(value);
-            _events = events.Length > 1
-                ? events.Sort(static (left, right) => left.Key.CompareTo(right.Key))
-                : events;
+            field = events.Length > 1 ? events.Sort(static (left, right) => left.Key.CompareTo(right.Key)) : events;
         }
-    }
+    } = [];
 
     /// <summary>The content revision of the map.</summary>
     public int Revision { get; init; }
 
     /// <summary>The number of assets in <see cref="AssetPalette"/>.</summary>
-    public int AssetPaletteLength => _assetPalette.Length;
+    public int AssetPaletteLength => AssetPalette.Length;
 
     /// <summary>Determines whether a tile lies inside <see cref="Bounds"/>.</summary>
     /// <param name="position">The global tile position to test.</param>
@@ -207,5 +199,5 @@ public sealed record MapDefinition
     /// <summary>Determines whether an asset index addresses an entry in <see cref="AssetPalette"/>.</summary>
     /// <param name="assetIndex">The palette index to test.</param>
     /// <returns><see langword="true"/> when the index is inside the palette.</returns>
-    public bool IsValidAssetIndex(int assetIndex) => (uint)assetIndex < (uint)_assetPalette.Length;
+    public bool IsValidAssetIndex(int assetIndex) => (uint)assetIndex < (uint)AssetPalette.Length;
 }

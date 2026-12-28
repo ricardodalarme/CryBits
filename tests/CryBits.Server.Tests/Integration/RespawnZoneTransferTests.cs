@@ -1,3 +1,6 @@
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
@@ -13,18 +16,12 @@ using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Networking.Abstractions;
-using CryBits.Networking.Framing;
-using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Replication;
 using CryBits.Simulation.Zones;
 using CryBits.Testing;
 using Microsoft.Extensions.Logging;
-using System.Buffers;
-using System.Buffers.Binary;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -35,7 +32,7 @@ namespace CryBits.Server.Tests.Integration;
 public sealed class RespawnZoneTransferTests
 {
     // The harness server ticks at 30 Hz.
-    private const int RespawnDelayTicks = CryBits.Content.Rules.DeathRules.DefaultRespawnSeconds * 30;
+    private const int RespawnDelayTicks = Content.Rules.DeathRules.DefaultRespawnSeconds * 30;
 
     private static readonly ZoneId SecondZone = new(Guid.Parse("12121212-1212-1212-1212-121212121212"));
     private static readonly ZoneId MissingZone = new(Guid.Parse("13131313-1313-1313-1313-131313131313"));
@@ -52,16 +49,17 @@ public sealed class RespawnZoneTransferTests
     public async Task A_maps_return_place_in_another_zone_is_where_the_player_comes_back()
     {
         var back = new WarpTarget(TestData.Map, DistantRespawnTile, Direction.Left);
-        ContentSnapshot content = BuildContent(wildsDeath: new MapDeathRule(Respawn: back));
+        var content = BuildContent(wildsDeath: new MapDeathRule(Respawn: back));
         await using var harness = new OnlineServerHarness(
             contentSnapshot: content,
             withSecondZone: true,
-            systems: [new LevelingSystem(), new DeathSystem()]);
-        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+            systems: [new LevelingSystem(), new DeathSystem()]
+        );
+        var actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
         harness.Tick();
-        EntityKey key = harness.Zone.World.Entities.Key(actor.SpawnHandle);
+        var key = harness.Zone.World.Entities.Key(actor.SpawnHandle);
         await EnterWildsAsync(harness, actor, actor.SpawnHandle);
-        EntityHandle wildsHandle = FindByKey(harness.SecondZone!, key);
+        var wildsHandle = FindByKey(harness.SecondZone!, key);
 
         using (var write = harness.SecondZone!.World.Write<VitalPools>(wildsHandle))
         {
@@ -81,28 +79,29 @@ public sealed class RespawnZoneTransferTests
     [Fact]
     public async Task A_player_who_dies_in_the_wilds_respawns_in_the_village_zone_and_is_replicated_there()
     {
-        ContentSnapshot content = BuildContent();
+        var content = BuildContent();
         await using var harness = new OnlineServerHarness(
             contentSnapshot: content,
             withSecondZone: true,
-            systems: [new LevelingSystem(), new DeathSystem()]);
+            systems: [new LevelingSystem(), new DeathSystem()]
+        );
 
-        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
-        EntityHandle villageHandleBefore = actor.SpawnHandle;
+        var actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        var villageHandleBefore = actor.SpawnHandle;
         harness.Tick();
 
-        EntityKey key = harness.Zone.World.Entities.Key(villageHandleBefore);
+        var key = harness.Zone.World.Entities.Key(villageHandleBefore);
         await EnterWildsAsync(harness, actor, villageHandleBefore);
 
         Assert.Equal(SecondZone, actor.Observer.Zone);
         Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
         Assert.Equal(1, harness.SecondZone!.World.Entities.AliveCount);
-        EntityHandle wildsHandle = FindByKey(harness.SecondZone, key);
+        var wildsHandle = FindByKey(harness.SecondZone, key);
         Assert.NotEqual(EntityHandle.None, wildsHandle);
 
-        EntityHandle witness = ReplicationTestKit.NewPlayer(harness.Zone, 7, 5, "Villager", WitnessKey);
-        Position witnessFrom = harness.Zone.World.Read<Position>(witness);
-        Position witnessTo = witnessFrom with { Map = TestData.Map, World = new TilePosition(7, 5).ToWorldCenter() };
+        var witness = ReplicationTestKit.NewPlayer(harness.Zone, 7, 5, "Villager", WitnessKey);
+        var witnessFrom = harness.Zone.World.Read<Position>(witness);
+        var witnessTo = witnessFrom with { Map = TestData.Map, World = new TilePosition(7, 5).ToWorldCenter() };
         harness.Zone.Spatial.Move(witness, witnessFrom, witnessTo, collidable: false);
         using (var write = harness.Zone.World.Write<Position>(witness))
         {
@@ -139,7 +138,7 @@ public sealed class RespawnZoneTransferTests
         Assert.Equal(0, harness.SecondZone.Spatial.Count);
         Assert.Equal(2, harness.Zone.World.Entities.AliveCount);
 
-        EntityHandle villageHandle = FindByKey(harness.Zone, key);
+        var villageHandle = FindByKey(harness.Zone, key);
         Assert.NotEqual(EntityHandle.None, villageHandle);
         Assert.True(harness.Zone.World.Entities.IsAlive(witness));
         Assert.NotEqual(EntityHandle.None, witness);
@@ -159,26 +158,26 @@ public sealed class RespawnZoneTransferTests
         Assert.Equal(1, harness.Host.ObserverCount);
         Assert.Equal(1, harness.Persistence.Roster.BoundCharacterCount);
         Assert.True(harness.Host.Observers.TryGetEmitter(actor.Id, out _));
-        Assert.True(harness.Host.Replicator.TryGetBuilder(TestData.Zone, out SnapshotBuilder villageBuilder));
-        Assert.True(harness.Host.Replicator.TryGetBuilder(SecondZone, out SnapshotBuilder wildsBuilder));
+        Assert.True(harness.Host.Replicator.TryGetBuilder(TestData.Zone, out var villageBuilder));
+        Assert.True(harness.Host.Replicator.TryGetBuilder(SecondZone, out var wildsBuilder));
         Assert.True(villageBuilder.TryGetLedger(actor.Id, out _));
         Assert.False(wildsBuilder.TryGetLedger(actor.Id, out _));
 
         // The client receives a village-zone keyframe that carries the respawned player and the village
         // entities, not a wilds-zone snapshot with the village map written into it.
-        byte[] payload = harness.Channel!.Sent
-            .Where(entry => entry.Channel == ChannelKind.Snapshots)
+        var payload = harness
+            .Channel!.Sent.Where(entry => entry.Channel == ChannelKind.Snapshots)
             .Select(entry => entry.Payload)
             .Last();
-        SnapshotReadResult snapshot = SnapshotCodec.Read(new ReadOnlySequence<byte>(payload));
+        var snapshot = SnapshotCodec.Read(new ReadOnlySequence<byte>(payload));
 
         Assert.True(snapshot.Success, snapshot.Error?.Detail);
         Assert.Equal(TestData.Zone, snapshot.Header.Zone);
         Assert.NotEqual(SnapshotFlags.None, snapshot.Header.Flags & SnapshotFlags.Keyframe);
         Assert.Contains(snapshot.Spawns, spawn => spawn.Key == WitnessKey);
-        EntitySpawnSnapshot playerSpawn = Assert.Single(snapshot.Spawns, spawn => spawn.Key == key);
+        var playerSpawn = Assert.Single(snapshot.Spawns, spawn => spawn.Key == key);
         Assert.Equal(EntityKind.Player, playerSpawn.Kind);
-        Assert.True(TryReadPositionComponent(playerSpawn.Components.Span, out Position replicated));
+        Assert.True(TryReadPositionComponent(playerSpawn.Components.Span, out var replicated));
         Assert.Equal(VillageStart, replicated.Tile);
         Assert.Equal(Direction.Down, replicated.Facing);
 
@@ -194,22 +193,23 @@ public sealed class RespawnZoneTransferTests
     [Fact]
     public async Task A_cross_zone_respawn_whose_target_zone_is_missing_leaves_the_corpse_safe()
     {
-        ContentSnapshot content = BuildContent(classStartMap: MissingMapId, includeMissingMap: true);
+        var content = BuildContent(classStartMap: MissingMapId, includeMissingMap: true);
         var loggerFactory = new RecordingLoggerFactory();
         await using var harness = new OnlineServerHarness(
             contentSnapshot: content,
             withSecondZone: true,
             systems: [new LevelingSystem(), new DeathSystem()],
-            loggerFactory: loggerFactory);
+            loggerFactory: loggerFactory
+        );
 
-        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
-        EntityHandle villageHandle = actor.SpawnHandle;
+        var actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        var villageHandle = actor.SpawnHandle;
         harness.Tick();
 
-        EntityKey key = harness.Zone.World.Entities.Key(villageHandle);
+        var key = harness.Zone.World.Entities.Key(villageHandle);
         await EnterWildsAsync(harness, actor, villageHandle);
 
-        EntityHandle wildsHandle = FindByKey(harness.SecondZone!, key);
+        var wildsHandle = FindByKey(harness.SecondZone!, key);
         using (var write = harness.SecondZone!.World.Write<VitalPools>(wildsHandle))
         {
             var current = write.Value;
@@ -225,7 +225,7 @@ public sealed class RespawnZoneTransferTests
         Assert.Equal(MissingZone, pending.TargetZone);
         Assert.Equal(MissingMapId, pending.TargetMap);
         Assert.Equal(VillageStart, pending.TargetPosition);
-        ulong revision = harness.SecondZone.World.Revision;
+        var revision = harness.SecondZone.World.Revision;
 
         harness.Tick();
         harness.Tick();
@@ -236,8 +236,9 @@ public sealed class RespawnZoneTransferTests
         Assert.Equal(pending, harness.SecondZone.World.Read<ZoneTransfer>(wildsHandle));
         string[] warnings =
         [
-            .. loggerFactory.Messages.Where(
-                message => message.Contains("target zone or content is not ready", StringComparison.Ordinal)),
+            .. loggerFactory.Messages.Where(message =>
+                message.Contains("target zone or content is not ready", StringComparison.Ordinal)
+            ),
         ];
         Assert.Single(warnings);
 
@@ -258,19 +259,20 @@ public sealed class RespawnZoneTransferTests
     [Fact]
     public async Task A_character_killed_while_lingering_respawns_in_the_other_zone_and_leaves()
     {
-        ContentSnapshot content = BuildContent();
+        var content = BuildContent();
         await using var harness = new OnlineServerHarness(
             contentSnapshot: content,
             withSecondZone: true,
-            systems: [new LevelingSystem(), new DeathSystem()]);
-        CancellationToken ct = TestContext.Current.CancellationToken;
+            systems: [new LevelingSystem(), new DeathSystem()]
+        );
+        var ct = TestContext.Current.CancellationToken;
 
-        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
-        EntityHandle village = actor.SpawnHandle;
+        var actor = await harness.CompleteHandshakeAsync(ct);
+        var village = actor.SpawnHandle;
         harness.Tick();
-        EntityKey key = harness.Zone.World.Entities.Key(village);
+        var key = harness.Zone.World.Entities.Key(village);
         await EnterWildsAsync(harness, actor, village);
-        EntityHandle wilds = FindByKey(harness.SecondZone!, key);
+        var wilds = FindByKey(harness.SecondZone!, key);
         using (var write = harness.SecondZone!.World.Write<AttackState>(wilds))
         {
             write.Value = write.Value with { FightUntilTick = long.MaxValue };
@@ -290,7 +292,7 @@ public sealed class RespawnZoneTransferTests
         }
 
         // The corpse stays for the respawn delay, then travels.
-        for (var tick = 0; tick < (CryBits.Content.Rules.DeathRules.DefaultRespawnSeconds * 30) + 8; tick++)
+        for (var tick = 0; tick < (Content.Rules.DeathRules.DefaultRespawnSeconds * 30) + 8; tick++)
         {
             harness.Tick();
         }
@@ -310,25 +312,24 @@ public sealed class RespawnZoneTransferTests
     [Fact]
     public async Task A_pending_respawn_to_a_distant_tile_stays_in_the_source_zone()
     {
-        ContentSnapshot content = BuildContent(includeInvalidRespawnWarps: true);
+        var content = BuildContent(includeInvalidRespawnWarps: true);
         await using var harness = new OnlineServerHarness(
             contentSnapshot: content,
             withSecondZone: true,
-            systems: [new LevelingSystem(), new DeathSystem()]);
+            systems: [new LevelingSystem(), new DeathSystem()]
+        );
 
-        (SessionActor actor, EntityKey key, EntityHandle wildsHandle) =
-            await KillPlayerInWildsAsync(harness, TestContext.Current.CancellationToken);
-        Position before = harness.SecondZone!.World.Read<Position>(wildsHandle);
+        (var actor, var key, var wildsHandle) = await KillPlayerInWildsAsync(
+            harness,
+            TestContext.Current.CancellationToken
+        );
+        var before = harness.SecondZone!.World.Read<Position>(wildsHandle);
         Assert.Equal(SecondMapId, before.Map);
 
         // The guard accepts only the class start or its four cardinal neighbours; a distant tile is forged.
         using (var write = harness.SecondZone.World.Write<ZoneTransfer>(wildsHandle))
         {
-            write.Value = new ZoneTransfer(
-                TestData.Zone,
-                TestData.Map,
-                DistantRespawnTile,
-                TransferState.Requested);
+            write.Value = new ZoneTransfer(TestData.Zone, TestData.Map, DistantRespawnTile, TransferState.Requested);
         }
 
         harness.Tick();
@@ -348,25 +349,24 @@ public sealed class RespawnZoneTransferTests
     [Fact]
     public async Task A_pending_respawn_to_another_map_of_the_target_zone_stays_in_the_source_zone()
     {
-        ContentSnapshot content = BuildContent(includeInvalidRespawnWarps: true);
+        var content = BuildContent(includeInvalidRespawnWarps: true);
         await using var harness = new OnlineServerHarness(
             contentSnapshot: content,
             withSecondZone: true,
-            systems: [new LevelingSystem(), new DeathSystem()]);
+            systems: [new LevelingSystem(), new DeathSystem()]
+        );
 
-        (SessionActor actor, EntityKey key, EntityHandle wildsHandle) =
-            await KillPlayerInWildsAsync(harness, TestContext.Current.CancellationToken);
-        Position before = harness.SecondZone!.World.Read<Position>(wildsHandle);
+        (var actor, var key, var wildsHandle) = await KillPlayerInWildsAsync(
+            harness,
+            TestContext.Current.CancellationToken
+        );
+        var before = harness.SecondZone!.World.Read<Position>(wildsHandle);
         Assert.Equal(SecondMapId, before.Map);
 
         // The map belongs to the target zone but is not the class start map.
         using (var write = harness.SecondZone.World.Write<ZoneTransfer>(wildsHandle))
         {
-            write.Value = new ZoneTransfer(
-                TestData.Zone,
-                VillageOtherMapId,
-                VillageStart,
-                TransferState.Requested);
+            write.Value = new ZoneTransfer(TestData.Zone, VillageOtherMapId, VillageStart, TransferState.Requested);
         }
 
         harness.Tick();
@@ -381,20 +381,18 @@ public sealed class RespawnZoneTransferTests
     [Fact]
     public async Task A_warp_area_to_a_map_of_another_zone_moves_the_player_there()
     {
-        ContentSnapshot content = BuildContent(warpByArea: true);
-        await using var harness = new OnlineServerHarness(
-            contentSnapshot: content,
-            withSecondZone: true);
+        var content = BuildContent(warpByArea: true);
+        await using var harness = new OnlineServerHarness(contentSnapshot: content, withSecondZone: true);
 
-        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
-        EntityHandle handle = actor.SpawnHandle;
+        var actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        var handle = actor.SpawnHandle;
         harness.Tick();
-        EntityKey key = harness.Zone.World.Entities.Key(handle);
+        var key = harness.Zone.World.Entities.Key(handle);
 
         // The request the map area system writes for a player standing in the area.
         await EnterWildsAsync(harness, actor, handle);
 
-        Position arrived = harness.SecondZone!.World.Read<Position>(FindByKey(harness.SecondZone, key));
+        var arrived = harness.SecondZone!.World.Read<Position>(FindByKey(harness.SecondZone, key));
         Assert.Equal(SecondMapId, arrived.Map);
         Assert.Equal(SecondSpawnTile, arrived.Tile);
         Assert.Equal(Direction.Right, arrived.Facing);
@@ -405,9 +403,10 @@ public sealed class RespawnZoneTransferTests
     {
         await using var harness = new OnlineServerHarness(
             contentSnapshot: BuildContent(warpByArea: true, appearing: true),
-            withSecondZone: true);
-        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
-        EntityHandle handle = actor.SpawnHandle;
+            withSecondZone: true
+        );
+        var actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        var handle = actor.SpawnHandle;
         harness.Tick();
 
         await EnterWildsAsync(harness, actor, handle);
@@ -424,16 +423,17 @@ public sealed class RespawnZoneTransferTests
 
     private static async Task<(SessionActor Actor, EntityKey Key, EntityHandle WildsHandle)> KillPlayerInWildsAsync(
         OnlineServerHarness harness,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        SessionActor actor = await harness.CompleteHandshakeAsync(cancellationToken);
-        EntityHandle villageHandle = actor.SpawnHandle;
+        var actor = await harness.CompleteHandshakeAsync(cancellationToken);
+        var villageHandle = actor.SpawnHandle;
         harness.Tick();
 
-        EntityKey key = harness.Zone.World.Entities.Key(villageHandle);
+        var key = harness.Zone.World.Entities.Key(villageHandle);
         await EnterWildsAsync(harness, actor, villageHandle);
 
-        EntityHandle wildsHandle = FindByKey(harness.SecondZone!, key);
+        var wildsHandle = FindByKey(harness.SecondZone!, key);
         Assert.NotEqual(EntityHandle.None, wildsHandle);
         using (var write = harness.SecondZone!.World.Write<VitalPools>(wildsHandle))
         {
@@ -467,7 +467,8 @@ public sealed class RespawnZoneTransferTests
         SessionActor actor,
         EntityHandle wildsHandle,
         EntityKey key,
-        Position before)
+        Position before
+    )
     {
         Assert.Equal(SecondZone, actor.Observer.Zone);
         Assert.True(harness.SecondZone!.World.Entities.IsAlive(wildsHandle));
@@ -492,17 +493,14 @@ public sealed class RespawnZoneTransferTests
         Assert.Equal(TransferState.Requested, transfer.State);
     }
 
-    private static void AssertRespawnedInVillage(
-        OnlineServerHarness harness,
-        SessionActor actor,
-        EntityKey key)
+    private static void AssertRespawnedInVillage(OnlineServerHarness harness, SessionActor actor, EntityKey key)
     {
         Assert.Equal(TestData.Zone, actor.Observer.Zone);
         Assert.Equal(0, harness.SecondZone!.World.Entities.AliveCount);
         Assert.Equal(0, harness.SecondZone.Spatial.Count);
-        EntityHandle villageHandle = FindByKey(harness.Zone, key);
+        var villageHandle = FindByKey(harness.Zone, key);
         Assert.NotEqual(EntityHandle.None, villageHandle);
-        Position respawned = harness.Zone.World.Read<Position>(villageHandle);
+        var respawned = harness.Zone.World.Read<Position>(villageHandle);
         Assert.Equal(TestData.Map, respawned.Map);
         Assert.Equal(VillageStart, respawned.Tile);
         Assert.Equal(Direction.Down, respawned.Facing);
@@ -511,13 +509,10 @@ public sealed class RespawnZoneTransferTests
         Assert.False(harness.Zone.World.Read<ZoneTransfer>(villageHandle).HasTarget);
     }
 
-    private static async Task EnterWildsAsync(
-        OnlineServerHarness harness,
-        SessionActor actor,
-        EntityHandle handle)
+    private static Task EnterWildsAsync(OnlineServerHarness harness, SessionActor actor, EntityHandle handle)
     {
-        Position previous = harness.Zone.World.Read<Position>(handle);
-        Position to = previous with { World = WarpTile.ToWorldCenter() };
+        var previous = harness.Zone.World.Read<Position>(handle);
+        var to = previous with { World = WarpTile.ToWorldCenter() };
         harness.Zone.Spatial.Move(handle, previous, to, collidable: false);
         using (var write = harness.Zone.World.Write<Position>(handle))
         {
@@ -526,15 +521,12 @@ public sealed class RespawnZoneTransferTests
 
         using (var write = harness.Zone.World.Write<ZoneTransfer>(handle))
         {
-            write.Value = new ZoneTransfer(
-                SecondZone,
-                SecondMapId,
-                SecondSpawnTile,
-                TransferState.Requested);
+            write.Value = new ZoneTransfer(SecondZone, SecondMapId, SecondSpawnTile, TransferState.Requested);
         }
 
         harness.Tick();
         Assert.Equal(SecondZone, actor.Observer.Zone);
+        return Task.CompletedTask;
     }
 
     private static EntityHandle FindByKey(ZoneState zone, EntityKey key)
@@ -555,9 +547,9 @@ public sealed class RespawnZoneTransferTests
         var offset = 0;
         while (components.Length - offset >= 4)
         {
-            ushort id = BinaryPrimitives.ReadUInt16LittleEndian(components[offset..]);
-            ushort length = BinaryPrimitives.ReadUInt16LittleEndian(components[(offset + 2)..]);
-            ReadOnlySpan<byte> body = components.Slice(offset + 4, length);
+            var id = BinaryPrimitives.ReadUInt16LittleEndian(components[offset..]);
+            var length = BinaryPrimitives.ReadUInt16LittleEndian(components[(offset + 2)..]);
+            var body = components.Slice(offset + 4, length);
             if (id == SnapshotComponentId.Position)
             {
                 return WireSets.TryRead(body, out position);
@@ -576,11 +568,12 @@ public sealed class RespawnZoneTransferTests
         bool includeInvalidRespawnWarps = false,
         bool warpByArea = false,
         MapDeathRule wildsDeath = default,
-        bool appearing = false)
+        bool appearing = false
+    )
     {
-        ContentSnapshot basic = OnlineServerHarness.BuildContent();
-        MapContent source = basic.Maps.Get(TestData.Map);
-        MapDefinition sourceDefinition = source.Definition with
+        var basic = OnlineServerHarness.BuildContent();
+        var source = basic.Maps.Get(TestData.Map);
+        var sourceDefinition = source.Definition with
         {
             Warps = warpByArea
                 ? []
@@ -591,8 +584,14 @@ public sealed class RespawnZoneTransferTests
                     new MapArea(
                         1,
                         MapAreaKind.Warp,
-                        new WorldRect(WarpTile.X * WorldUnits.PerTile, WarpTile.Y * WorldUnits.PerTile, WorldUnits.PerTile, WorldUnits.PerTile),
-                        warp: new WarpTarget(SecondMapId, SecondSpawnTile, Direction.Right)),
+                        new WorldRect(
+                            WarpTile.X * WorldUnits.PerTile,
+                            WarpTile.Y * WorldUnits.PerTile,
+                            WorldUnits.PerTile,
+                            WorldUnits.PerTile
+                        ),
+                        warp: new WarpTarget(SecondMapId, SecondSpawnTile, Direction.Right)
+                    ),
                 ]
                 : [],
         };
@@ -602,23 +601,19 @@ public sealed class RespawnZoneTransferTests
         {
             wildsWarps =
             [
-                new WarpEdge(
-                    SecondSpawnTile,
-                    new WarpTarget(TestData.Map, DistantRespawnTile, Direction.Right)),
-                new WarpEdge(
-                    SecondSpawnTile,
-                    new WarpTarget(VillageOtherMapId, VillageStart, Direction.Right)),
+                new WarpEdge(SecondSpawnTile, new WarpTarget(TestData.Map, DistantRespawnTile, Direction.Right)),
+                new WarpEdge(SecondSpawnTile, new WarpTarget(VillageOtherMapId, VillageStart, Direction.Right)),
             ];
         }
 
-        MapDefinition secondDefinition = source.Definition with
+        var secondDefinition = source.Definition with
         {
             Id = SecondMapId,
             Zone = SecondZone,
             Warps = wildsWarps,
             Death = wildsDeath,
         };
-        MapDefinition otherVillageDefinition = source.Definition with
+        var otherVillageDefinition = source.Definition with
         {
             Id = VillageOtherMapId,
             Zone = TestData.Zone,
@@ -634,37 +629,32 @@ public sealed class RespawnZoneTransferTests
 
         if (includeMissingMap)
         {
-            MapDefinition missingDefinition = source.Definition with
-            {
-                Id = MissingMapId,
-                Zone = MissingZone,
-                Warps = [],
-            };
+            var missingDefinition = source.Definition with { Id = MissingMapId, Zone = MissingZone, Warps = [] };
             maps.Add(new MapContent(missingDefinition, source.Chunks));
         }
 
-        ClassDefinition classDefinition = basic.Definitions.Classes.All[0] with
-        {
-            StartMap = classStartMap ?? TestData.Map,
-        };
+        var classDefinition = basic.Definitions.Classes.All[0] with { StartMap = classStartMap ?? TestData.Map };
         var definitions = new DefinitionSet(
             new DefinitionCatalog<ClassDefinition>([classDefinition]),
             basic.Definitions.Items,
             basic.Definitions.Npcs,
             basic.Definitions.Shops,
-            basic.Definitions.Tilesets)
+            basic.Definitions.Tilesets
+        )
         {
-            VisualEffects = new DefinitionCatalog<VisualEffectDefinition>(appearing
-                ?
-                [
-                    new VisualEffectDefinition
-                    {
-                        Id = ContentId<VisualEffectDefinition>.New(),
-                        Name = default,
-                        Moment = VisualEffectMoment.Appear,
-                    },
-                ]
-                : []),
+            VisualEffects = new DefinitionCatalog<VisualEffectDefinition>(
+                appearing
+                    ?
+                    [
+                        new VisualEffectDefinition
+                        {
+                            Id = ContentId<VisualEffectDefinition>.New(),
+                            Name = default,
+                            Moment = VisualEffectMoment.Appear,
+                        },
+                    ]
+                    : []
+            ),
         };
 
         return new ContentSnapshot(
@@ -674,7 +664,8 @@ public sealed class RespawnZoneTransferTests
             new MapCatalog([.. maps]),
             basic.Assets,
             basic.Rules,
-            basic.Localization);
+            basic.Localization
+        );
     }
 
     private sealed class RecordingLoggerFactory : ILoggerFactory
@@ -685,13 +676,9 @@ public sealed class RespawnZoneTransferTests
 
         public ILogger CreateLogger(string categoryName) => new RecordingLogger(this);
 
-        public void AddProvider(ILoggerProvider provider)
-        {
-        }
+        public void AddProvider(ILoggerProvider provider) { }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
 
         private sealed class RecordingLogger(RecordingLoggerFactory owner) : ILogger
         {
@@ -705,7 +692,8 @@ public sealed class RespawnZoneTransferTests
                 EventId eventId,
                 TState state,
                 Exception? exception,
-                Func<TState, Exception?, string> formatter)
+                Func<TState, Exception?, string> formatter
+            )
             {
                 if (logLevel < LogLevel.Warning)
                 {

@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
-using System.Collections.Immutable;
 
 namespace CryBits.Persistence.Repositories;
 
@@ -37,9 +37,7 @@ public interface ICharacterRepository
     /// <param name="characterId">The character identity.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
     /// <returns>The character, or <c>persistence.not_found</c>.</returns>
-    Task<Result<CharacterRecord>> GetAsync(
-        Guid characterId,
-        CancellationToken cancellationToken = default);
+    Task<Result<CharacterRecord>> GetAsync(Guid characterId, CancellationToken cancellationToken = default);
 
     /// <summary>Lists the characters owned by an account.</summary>
     /// <param name="accountId">The owning account identity.</param>
@@ -47,7 +45,8 @@ public interface ICharacterRepository
     /// <returns>The characters, ordered by normalized name; empty when the account has none.</returns>
     Task<Result<ImmutableArray<CharacterRecord>>> ListByAccountAsync(
         Guid accountId,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Creates a character and its initial state document.</summary>
     /// <param name="character">The character to create. Its state should be persisted by the same call.</param>
@@ -55,9 +54,7 @@ public interface ICharacterRepository
     /// <returns>
     /// The stored character, or <c>persistence.duplicate</c> when the normalized name already exists.
     /// </returns>
-    Task<Result<CharacterRecord>> CreateAsync(
-        CharacterRecord character,
-        CancellationToken cancellationToken = default);
+    Task<Result<CharacterRecord>> CreateAsync(CharacterRecord character, CancellationToken cancellationToken = default);
 
     /// <summary>Stores a new state document at the next optimistic version.</summary>
     /// <param name="record">
@@ -76,13 +73,12 @@ public interface ICharacterRepository
     Task<Result<CharacterRecord>> UpdateAsync(
         CharacterRecord record,
         long expectedVersion,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Deletes a character row.</summary>
     /// <param name="characterId">The character identity.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
     /// <returns>Success, or <c>persistence.not_found</c> when the character does not exist.</returns>
-    Task<Result> DeleteAsync(
-        Guid characterId,
-        CancellationToken cancellationToken = default);
+    Task<Result> DeleteAsync(Guid characterId, CancellationToken cancellationToken = default);
 }

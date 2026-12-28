@@ -1,5 +1,4 @@
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Party;
 using CryBits.Simulation.Game;
 
 namespace CryBits.Gameplay.Server.Party;

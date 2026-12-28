@@ -34,7 +34,8 @@ public static class EfPersistenceSchema
     /// <remarks>SQLite migrations run inside the provider's own transaction.</remarks>
     public static async Task ApplyMigrationsAsync(
         CryBitsDbContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -47,11 +48,12 @@ public static class EfPersistenceSchema
         await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await context.Database
-                .ExecuteSqlRawAsync(
+            await context
+                .Database.ExecuteSqlRawAsync(
                     "SELECT pg_advisory_lock({0})",
                     new object[] { MigrationAdvisoryLockKey },
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             try
             {
@@ -61,11 +63,12 @@ public static class EfPersistenceSchema
             {
                 try
                 {
-                    await context.Database
-                        .ExecuteSqlRawAsync(
+                    await context
+                        .Database.ExecuteSqlRawAsync(
                             "SELECT pg_advisory_unlock({0})",
                             [MigrationAdvisoryLockKey],
-                            CancellationToken.None)
+                            CancellationToken.None
+                        )
                         .ConfigureAwait(false);
                 }
                 catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
@@ -94,7 +97,8 @@ public static class EfPersistenceSchema
     /// </remarks>
     public static async Task<Result> VerifyAsync(
         CryBitsDbContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -102,11 +106,8 @@ public static class EfPersistenceSchema
         string[] applied;
         try
         {
-            expected = context.Database.GetMigrations().ToArray();
-            applied = (await context.Database
-                    .GetAppliedMigrationsAsync(cancellationToken)
-                    .ConfigureAwait(false))
-                .ToArray();
+            expected = [.. context.Database.GetMigrations()];
+            applied = [.. await context.Database.GetAppliedMigrationsAsync(cancellationToken).ConfigureAwait(false)];
         }
         catch (OperationCanceledException)
         {
@@ -114,8 +115,7 @@ public static class EfPersistenceSchema
         }
         catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
         {
-            return Result.Fail(
-                StorageErrors.Map(exception, "Verifying the database schema"));
+            return Result.Fail(StorageErrors.Map(exception, "Verifying the database schema"));
         }
 
         var pending = expected.Except(applied, StringComparer.Ordinal).ToArray();
@@ -123,14 +123,18 @@ public static class EfPersistenceSchema
         {
             return Result.Fail(
                 PersistenceErrors.InvalidStateError(
-                    $"The database schema is behind this build; pending migrations: {string.Join(", ", pending)}."));
+                    $"The database schema is behind this build; pending migrations: {string.Join(", ", pending)}."
+                )
+            );
         }
 
         var unknown = applied.Except(expected, StringComparer.Ordinal).ToArray();
         return unknown.Length > 0
             ? Result.Fail(
                 PersistenceErrors.InvalidStateError(
-                    $"The database schema is newer than this build; unknown migrations: {string.Join(", ", unknown)}."))
+                    $"The database schema is newer than this build; unknown migrations: {string.Join(", ", unknown)}."
+                )
+            )
             : Result.Ok();
     }
 
@@ -147,12 +151,13 @@ public static class EfPersistenceSchema
         CryBitsDbContext context,
         ContentRevision expectedRevision,
         ContentHash expectedSchemaHash,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        var live = await context.ContentRevisions
-            .AsNoTracking()
+        var live = await context
+            .ContentRevisions.AsNoTracking()
             .Where(revision => revision.Status == ContentRevisionStatus.Live)
             .Select(revision => new { revision.Id, revision.SchemaHash })
             .SingleOrDefaultAsync(cancellationToken)
@@ -162,24 +167,27 @@ public static class EfPersistenceSchema
         {
             return Result.Fail(
                 PersistenceErrors.InvalidStateError(
-                    "No content revision is live; activate one before starting the server."));
+                    "No content revision is live; activate one before starting the server."
+                )
+            );
         }
 
         if (live.Id != expectedRevision.Value)
         {
             return Result.Fail(
                 PersistenceErrors.InvalidStateError(
-                    $"The live content revision is {live.Id}, not the expected {expectedRevision.Value}."));
+                    $"The live content revision is {live.Id}, not the expected {expectedRevision.Value}."
+                )
+            );
         }
 
-        return string.Equals(
-            live.SchemaHash,
-            expectedSchemaHash.ToHex(),
-            StringComparison.Ordinal)
+        return string.Equals(live.SchemaHash, expectedSchemaHash.ToHex(), StringComparison.Ordinal)
             ? Result.Ok()
             : Result.Fail(
                 PersistenceErrors.InvalidStateError(
-                    $"The live content revision {live.Id} was built from a different content schema."));
+                    $"The live content revision {live.Id} was built from a different content schema."
+                )
+            );
     }
 
     /// <summary>Returns the provider name of the context's connection.</summary>

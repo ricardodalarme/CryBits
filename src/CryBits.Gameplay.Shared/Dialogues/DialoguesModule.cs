@@ -9,9 +9,6 @@ public sealed class DialoguesModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game
-            .AddCommand<ChooseDialogue>()
-            .AddEvent<DialogueShownEvent>()
-            .AddEvent<DialogueClosedEvent>();
+        game.AddCommand<ChooseDialogue>().AddEvent<DialogueShownEvent>().AddEvent<DialogueClosedEvent>();
     }
 }

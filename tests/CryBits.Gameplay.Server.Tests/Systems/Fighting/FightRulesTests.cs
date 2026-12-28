@@ -1,20 +1,20 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Shared.Trade;
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
 using CryBits.Gameplay.Server.Tests.Domain;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Tests.Systems.Inventory;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Trade;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Fighting;
 
@@ -30,7 +30,8 @@ public sealed class FightRulesTests
         GameRules rules,
         ImmutableArray<MapArea> areas = default,
         Action<CoreZone, EntityHandle, EntityHandle>? arrange = null,
-        MapFightRule fightRule = MapFightRule.Game)
+        MapFightRule fightRule = MapFightRule.Game
+    )
     {
         var content = CoreSystemTestKit.NewContent(rules, areas: areas, fightRule: fightRule);
         var zone = CoreSystemTestKit.NewZone(content);
@@ -65,40 +66,50 @@ public sealed class FightRulesTests
     [Fact]
     public void Nobody_is_hit_inside_a_safe_area()
     {
-        var area = new MapArea(1, MapAreaKind.Safe, new WorldRect(0, 0, 4 * WorldUnits.PerTile, 4 * WorldUnits.PerTile));
+        var area = new MapArea(
+            1,
+            MapAreaKind.Safe,
+            new WorldRect(0, 0, 4 * WorldUnits.PerTile, 4 * WorldUnits.PerTile)
+        );
         Assert.Equal(CommandRejectionReason.SafeArea, Attack(Fighting, [area]));
     }
 
     [Fact]
     public void Someone_who_attacked_a_player_cannot_hide_in_a_safe_area()
     {
-        var area = new MapArea(1, MapAreaKind.Safe, new WorldRect(0, 0, 4 * WorldUnits.PerTile, 4 * WorldUnits.PerTile));
+        var area = new MapArea(
+            1,
+            MapAreaKind.Safe,
+            new WorldRect(0, 0, 4 * WorldUnits.PerTile, 4 * WorldUnits.PerTile)
+        );
         Assert.Null(Attack(Fighting, [area], (zone, _, bruna) =>
-        {
-            using var write = zone.World.Write<AttackState>(bruna);
-            write.Value = write.Value with { AggressionTick = 990 };
-        }));
+            {
+                using var write = zone.World.Write<AttackState>(bruna);
+                write.Value = write.Value with { AggressionTick = 990 };
+            }));
     }
 
     [Fact]
     public void A_protected_player_is_not_hit() =>
         Assert.Equal(CommandRejectionReason.TargetProtected, Attack(Fighting, arrange: (zone, _, bruna) =>
-        {
-            using var write = zone.World.Write<AttackState>(bruna);
-            write.Value = write.Value with { ProtectedUntilTick = 1001 };
-        }));
+            {
+                using var write = zone.World.Write<AttackState>(bruna);
+                write.Value = write.Value with { ProtectedUntilTick = 1001 };
+            }));
 
     [Fact]
     public void Players_under_the_protected_level_are_not_hit() =>
         Assert.Equal(
             CommandRejectionReason.TargetProtected,
-            Attack(Fighting with { FairPlay = Fighting.FairPlay with { ProtectedBelowLevel = 50 } }));
+            Attack(Fighting with { FairPlay = Fighting.FairPlay with { ProtectedBelowLevel = 50 } })
+        );
 
     [Fact]
     public void A_hit_puts_both_sides_in_combat_and_marks_the_attacker()
     {
         CoreZone? world = null;
-        EntityHandle alice = default, bruna = default;
+        EntityHandle alice = default,
+            bruna = default;
         Attack(Fighting, arrange: (zone, a, b) => (world, alice, bruna) = (zone, a, b));
 
         var attacker = world!.World.Read<AttackState>(alice);
@@ -118,25 +129,36 @@ public sealed class FightRulesTests
         Assert.Equal(
             hits ? null : CommandRejectionReason.SafeArea,
             Attack(
-                Fighting with { FairPlay = Fighting.FairPlay with { PlayersCanFight = gameAllows } },
-                fightRule: rule));
+                Fighting with
+                {
+                    FairPlay = Fighting.FairPlay with { PlayersCanFight = gameAllows },
+                },
+                fightRule: rule
+            )
+        );
 
     [Fact]
     public void Someone_who_attacked_a_player_can_be_hit_back_on_a_safe_map() =>
-        Assert.Null(Attack(Fighting, fightRule: MapFightRule.Safe, arrange: (zone, _, bruna) => Aggressor(zone, bruna)));
+        Assert.Null(
+            Attack(Fighting, fightRule: MapFightRule.Safe, arrange: (zone, _, bruna) => Aggressor(zone, bruna))
+        );
 
     [Fact]
     public void Hitting_from_safety_marks_the_hitter_so_it_can_be_answered()
     {
         // Rows up to the second are safe, so Alice stands inside and Bruna outside.
-        var area = new MapArea(1, MapAreaKind.Safe, new WorldRect(0, 0, 4 * WorldUnits.PerTile, 3 * WorldUnits.PerTile));
+        var area = new MapArea(
+            1,
+            MapAreaKind.Safe,
+            new WorldRect(0, 0, 4 * WorldUnits.PerTile, 3 * WorldUnits.PerTile)
+        );
         CoreZone? world = null;
         EntityHandle alice = default;
         Assert.Null(Attack(Fighting, [area], (zone, a, bruna) =>
-        {
-            (world, alice) = (zone, a);
-            Aggressor(zone, bruna);
-        }));
+            {
+                (world, alice) = (zone, a);
+                Aggressor(zone, bruna);
+            }));
 
         Assert.Equal(1000L, world!.World.Read<AttackState>(alice).AggressionTick);
     }
@@ -144,24 +166,30 @@ public sealed class FightRulesTests
     [Fact]
     public void Arrival_protection_does_not_cover_someone_who_just_attacked() =>
         Assert.Null(Attack(Fighting, arrange: (zone, _, bruna) =>
-        {
-            Aggressor(zone, bruna);
-            using var write = zone.World.Write<AttackState>(bruna);
-            write.Value = write.Value with { ProtectedUntilTick = 2000 };
-        }));
+            {
+                Aggressor(zone, bruna);
+                using var write = zone.World.Write<AttackState>(bruna);
+                write.Value = write.Value with { ProtectedUntilTick = 2000 };
+            }));
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Shopping_does_not_protect_a_player_who_is_fighting(bool attackedSomeone) =>
         Assert.Null(Attack(Fighting, arrange: (zone, _, bruna) =>
-        {
-            zone.World.Add(bruna, new ShopSession(new(Guid.Parse("00000000-0000-0000-0000-000000000009")), true));
-            using var write = zone.World.Write<AttackState>(bruna);
-            write.Value = attackedSomeone
-                ? write.Value with { AggressionTick = 990 }
-                : write.Value with { FightUntilTick = 1100 };
-        }));
+            {
+                zone.World.Add(bruna, new ShopSession(new(Guid.Parse("00000000-0000-0000-0000-000000000009")), true));
+                using var write = zone.World.Write<AttackState>(bruna);
+                write.Value = attackedSomeone
+                    ? write.Value with
+                    {
+                        AggressionTick = 990,
+                    }
+                    : write.Value with
+                    {
+                        FightUntilTick = 1100,
+                    };
+            }));
 
     private static void Aggressor(CoreZone zone, EntityHandle player)
     {
@@ -174,34 +202,43 @@ public sealed class FightRulesTests
         Assert.Equal(
             CommandRejectionReason.TargetProtected,
             Attack(
-                Fighting with { FairPlay = Fighting.FairPlay with { MaxLevelDifference = 5 } },
+                Fighting with
+                {
+                    FairPlay = Fighting.FairPlay with { MaxLevelDifference = 5 },
+                },
                 arrange: (zone, _, bruna) =>
                 {
                     using var write = zone.World.Write<ProgressionState>(bruna);
                     write.Value = write.Value with { Level = 20 };
-                }));
+                }
+            )
+        );
 
     [Fact]
     public void A_player_who_is_shopping_is_not_hit() =>
         Assert.Equal(CommandRejectionReason.TargetProtected, Attack(Fighting, arrange: (zone, _, bruna) =>
-        {
-            zone.World.Add(bruna, new ShopSession(new(Guid.Parse("00000000-0000-0000-0000-000000000009")), true));
-        }));
+            {
+                zone.World.Add(bruna, new ShopSession(new(Guid.Parse("00000000-0000-0000-0000-000000000009")), true));
+            }));
 
     [Fact]
     public void Damage_between_players_takes_the_games_share()
     {
         var content = CoreSystemTestKit.NewContent(
-            Fighting with { FairPlay = Fighting.FairPlay with { PlayerDamagePercent = 0 } });
+            Fighting with
+            {
+                FairPlay = Fighting.FairPlay with { PlayerDamagePercent = 0 },
+            }
+        );
         var zone = CoreSystemTestKit.NewZone(content);
         var alice = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
         var bruna = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(2, 3));
-        var before = zone.World.Read<CryBits.Gameplay.Shared.Vitals.VitalPools>(bruna).Hp;
+        var before = zone.World.Read<Shared.Vitals.VitalPools>(bruna).Hp;
 
         zone.AddCommand(new PlayerCommand<Attack>(alice, 1, new Attack(bruna)));
         zone.RunPhase(SystemPhase.Simulation, 1000);
 
-        Assert.Equal(before, zone.World.Read<CryBits.Gameplay.Shared.Vitals.VitalPools>(bruna).Hp);
+        Assert.Equal(before, zone.World.Read<Shared.Vitals.VitalPools>(bruna).Hp);
     }
 
     [Fact]
@@ -212,7 +249,8 @@ public sealed class FightRulesTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(2, 2),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1))
+        );
 
         using (var write = zone.World.Write<AttackState>(player))
         {

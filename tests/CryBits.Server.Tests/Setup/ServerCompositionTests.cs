@@ -9,7 +9,6 @@ using CryBits.Server.Ticking;
 using CryBits.Server.Zones;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -46,7 +45,8 @@ public sealed class ServerCompositionTests
         var host = provider.GetRequiredService<TickLoop>();
         var manager = provider.GetRequiredService<InterestManager>();
         var decoder = Assert.IsType<GameplayCommandMessageDecoder>(
-            provider.GetRequiredService<ICommandMessageDecoder>());
+            provider.GetRequiredService<ICommandMessageDecoder>()
+        );
 
         // Two managers would split the alias tables: a command would resolve against an observer the
         // replication step never registered.
@@ -103,7 +103,8 @@ public sealed class ServerCompositionTests
                     [$"{ServerOptions.SectionName}:MaxSessions"] = maxSessions.ToString(),
                     [$"{ServerOptions.SectionName}:Persistence:Provider"] = "Sqlite",
                     [$"{ServerOptions.SectionName}:Network:ListenPort"] = "0",
-                })
+                }
+            )
             .Build();
 }
 
@@ -121,16 +122,15 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingSnapshotService(order),
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
-            new CryBits.Server.Operations.ServerMetrics(),
-            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
-            NullLogger<ServerRuntime>.Instance);
+            new Server.Operations.ServerMetrics(),
+            Options.Create(ValidOptions()),
+            NullLogger<ServerRuntime>.Instance
+        );
 
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         await runtime.StopAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(
-            ["accepting", "ingress", "snapshots", "persistence", "zones", "transport"],
-            order);
+        Assert.Equal(["accepting", "ingress", "snapshots", "persistence", "zones", "transport"], order);
     }
 
     [Fact]
@@ -151,11 +151,12 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingSnapshotService(order),
             persistence,
             new FakeAdminService(),
-            new CryBits.Server.Operations.ServerMetrics(),
-            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
+            new Server.Operations.ServerMetrics(),
+            Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance,
             tick: tick,
-            commandIngress: ingress);
+            commandIngress: ingress
+        );
 
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         await runtime.StopAsync(TestContext.Current.CancellationToken);
@@ -173,7 +174,8 @@ public sealed class ServerRuntimeShutdownTests
                 "zones",
                 "transport",
             ],
-            order);
+            order
+        );
 
         Assert.True(tick.Released);
         Assert.True(ingress.Completed);
@@ -184,7 +186,7 @@ public sealed class ServerRuntimeShutdownTests
     public async Task Incomplete_tick_flush_marks_the_runtime_unhealthy()
     {
         var tick = new RecordingTickHost([]) { FlushResult = false };
-        var metrics = new CryBits.Server.Operations.ServerMetrics();
+        var metrics = new Server.Operations.ServerMetrics();
 
         var runtime = new ServerRuntime(
             new FakeTransportFactory(),
@@ -194,9 +196,10 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
             metrics,
-            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
+            Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance,
-            tick: tick);
+            tick: tick
+        );
 
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         await runtime.StopAsync(TestContext.Current.CancellationToken);
@@ -217,9 +220,10 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingSnapshotService(order),
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
-            new CryBits.Server.Operations.ServerMetrics(),
-            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
-            NullLogger<ServerRuntime>.Instance);
+            new Server.Operations.ServerMetrics(),
+            Options.Create(ValidOptions()),
+            NullLogger<ServerRuntime>.Instance
+        );
 
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         await runtime.StopAsync(TestContext.Current.CancellationToken);
@@ -240,27 +244,30 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingSnapshotService(order),
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
-            new CryBits.Server.Operations.ServerMetrics(),
-            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
-            NullLogger<ServerRuntime>.Instance);
+            new Server.Operations.ServerMetrics(),
+            Options.Create(ValidOptions()),
+            NullLogger<ServerRuntime>.Instance
+        );
 
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         await runtime.StopAsync(TestContext.Current.CancellationToken);
 
         // The persistence boundary is sealed and the zones were released, so a second start would run a
         // graph that can never save or simulate. The runtime refuses instead of reporting a healthy shell.
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => runtime.StartAsync(TestContext.Current.CancellationToken));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            runtime.StartAsync(TestContext.Current.CancellationToken)
+        );
 
         Assert.Contains("single-use", error.Message, StringComparison.Ordinal);
         Assert.Single(order, step => step == "transport");
     }
 
-    private static ServerOptions ValidOptions() => new()
-    {
-        ConnectionString = "Data Source=:memory:",
-        Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
-    };
+    private static ServerOptions ValidOptions() =>
+        new()
+        {
+            ConnectionString = "Data Source=:memory:",
+            Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+        };
 }
 
 /// <summary>Verifies host health, metrics, content-agent registration, and startup cleanup.</summary>
@@ -270,7 +277,7 @@ public sealed class ServerHostTests
     public async Task Failed_flush_marks_the_runtime_unhealthy_and_counts_the_failure()
     {
         var persistence = new RecordingPersistenceWorker { FlushResult = false };
-        var metrics = new CryBits.Server.Operations.ServerMetrics();
+        var metrics = new Server.Operations.ServerMetrics();
         var runtime = new ServerRuntime(
             new FakeTransportFactory(),
             new FakeSessionManager(),
@@ -279,8 +286,9 @@ public sealed class ServerHostTests
             persistence,
             new FakeAdminService(),
             metrics,
-            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
-            NullLogger<ServerRuntime>.Instance);
+            Options.Create(ValidOptions()),
+            NullLogger<ServerRuntime>.Instance
+        );
 
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         await runtime.StopAsync(TestContext.Current.CancellationToken);
@@ -296,7 +304,7 @@ public sealed class ServerHostTests
     public async Task Flush_exception_marks_the_runtime_unhealthy_and_counts_the_failure()
     {
         var persistence = new RecordingPersistenceWorker { ThrowOnFlush = true };
-        var metrics = new CryBits.Server.Operations.ServerMetrics();
+        var metrics = new Server.Operations.ServerMetrics();
         var runtime = new ServerRuntime(
             new FakeTransportFactory(),
             new FakeSessionManager(),
@@ -305,8 +313,9 @@ public sealed class ServerHostTests
             persistence,
             new FakeAdminService(),
             metrics,
-            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
-            NullLogger<ServerRuntime>.Instance);
+            Options.Create(ValidOptions()),
+            NullLogger<ServerRuntime>.Instance
+        );
 
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         await runtime.StopAsync(TestContext.Current.CancellationToken);
@@ -326,12 +335,12 @@ public sealed class ServerHostTests
             new RecordingSnapshotService(),
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
-            new CryBits.Server.Operations.ServerMetrics(),
-            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
-            NullLogger<ServerRuntime>.Instance);
+            new Server.Operations.ServerMetrics(),
+            Options.Create(ValidOptions()),
+            NullLogger<ServerRuntime>.Instance
+        );
 
-        await Assert.ThrowsAsync<TransportException>(
-            () => runtime.StartAsync(TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<TransportException>(() => runtime.StartAsync(TestContext.Current.CancellationToken));
 
         Assert.False(runtime.Status.IsRunning);
         await runtime.DisposeAsync();
@@ -373,7 +382,8 @@ public sealed class ServerHostTests
             ProtocolErrors: 0,
             PersistenceFailures: 0,
             FaultedSessions: 0,
-            Accepting: false);
+            Accepting: false
+        );
 
         var verdict = ServerHealthPolicy.Evaluate(status);
 
@@ -393,7 +403,8 @@ public sealed class ServerHostTests
             ProtocolErrors: 2,
             PersistenceFailures: 5,
             FaultedSessions: 1,
-            Accepting: true);
+            Accepting: true
+        );
 
         var text = ServerMetricsText.Render(status);
 
@@ -416,21 +427,23 @@ public sealed class ServerHostTests
             ProtocolErrors: 0,
             PersistenceFailures: 0,
             FaultedSessions: 1,
-            Accepting: true);
+            Accepting: true
+        );
 
         var verdict = ServerHealthPolicy.Evaluate(status);
 
         Assert.Equal(ServerHealth.Degraded, verdict.Status);
     }
 
-    private static ServerOptions ValidOptions() => new()
-    {
-        ConnectionString = "Data Source=:memory:",
-        Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
-    };
+    private static ServerOptions ValidOptions() =>
+        new()
+        {
+            ConnectionString = "Data Source=:memory:",
+            Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+        };
 }
 
-internal sealed class ThrowingTransportFactory : CryBits.Server.Setup.IServerTransportFactory
+internal sealed class ThrowingTransportFactory : IServerTransportFactory
 {
     public ValueTask<ITransportListener> CreateAsync(CancellationToken cancellationToken) =>
         throw TransportException.Closed(TransportCloseReason.Normal);

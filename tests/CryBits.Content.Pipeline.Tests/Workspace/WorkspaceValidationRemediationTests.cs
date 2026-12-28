@@ -1,13 +1,10 @@
-using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Tests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
-using CryBits.Content.Tests.Validation;
-using CryBits.Content.Validation;
-using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
-using CryBits.Content.Pipeline.Workspace.Validation;
+using CryBits.Content.Tests.Validation;
+using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 
 namespace CryBits.Content.Pipeline.Tests.Workspace;
@@ -49,27 +46,23 @@ public sealed class WorkspaceValidationRemediationTests
         workspace.Apply(new SetLocalizationEdit("pt-BR", ValidationTestData.ItemNameKey, string.Empty));
 
         var report = workspace.Validate(TestContext.Current.CancellationToken);
-        var diagnostic = Assert.Single(
-            report.Diagnostics,
-            candidate => candidate.Code == ValidationCodes.EmptyTranslation &&
-                candidate.Source == ValidationTestData.ItemNameKey.Value);
+        var diagnostic = Assert.Single(report.Diagnostics, candidate =>
+            candidate.Code == ValidationCodes.EmptyTranslation
+            && candidate.Source == ValidationTestData.ItemNameKey.Value
+        );
 
         Assert.True(workspace.TryResolveDiagnostic(diagnostic, out var path));
-        Assert.Equal(
-            DocumentPath.Localization("pt-BR", ValidationTestData.ItemNameKey),
-            path);
+        Assert.Equal(DocumentPath.Localization("pt-BR", ValidationTestData.ItemNameKey), path);
     }
 
-    private static void AssertNavigation(
-        ProjectSession workspace,
-        string source,
-        DocumentPath expected)
+    private static void AssertNavigation(ProjectSession workspace, string source, DocumentPath expected)
     {
         var diagnostic = new Diagnostic(
             "content.spatial.out-of-bounds",
             DiagnosticSeverity.Error,
             "Synthetic diagnostic for navigation.",
-            source);
+            source
+        );
 
         Assert.True(workspace.TryResolveDiagnostic(diagnostic, out var path));
         Assert.Equal(expected, path);

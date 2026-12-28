@@ -1,10 +1,12 @@
-using CryBits.Client.Screens.Cutscene;
-using CryBits.Client.Maps;
-using CryBits.Client.Quests;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
+using CryBits.Client.Maps;
 using CryBits.Client.MonoGame;
+using CryBits.Client.Quests;
 using CryBits.Client.Screens;
+using CryBits.Client.Screens.Cutscene;
 using CryBits.Client.Screens.Hud;
 using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Settings;
@@ -17,8 +19,6 @@ using Gum;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using System.Globalization;
-using Keys = Microsoft.Xna.Framework.Input.Keys;
 
 namespace CryBits.Client.Game;
 
@@ -28,12 +28,24 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
     private readonly ClientGraph _graph;
     private readonly PlayOptions _options;
     private readonly IGameWindow _window;
+
+    [SuppressMessage(
+        "Usage",
+        "CA2213:Disposable fields should be disposed",
+        Justification = "Shared with DesktopWindow and the MonoGame game lifetime."
+    )]
     private readonly GraphicsDeviceManager _graphics;
     private InputState _inputState = null!;
     private ScreenKeys _keys = null!;
     private GameInput _input = null!;
     private ScreenList _screens = null!;
     private GumInterface _interface = null!;
+
+    [SuppressMessage(
+        "Usage",
+        "CA2213:Disposable fields should be disposed",
+        Justification = "Disposed in CryBitsGame.UnloadContent."
+    )]
     private WorldView _world = null!;
     private double _elapsed;
     private bool _entered;
@@ -48,15 +60,20 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         window.Attach(this, _graphics);
         IsMouseVisible = true;
         Window.Title = "CryBits";
-        _script = options.Script is { } file
-            ? ScriptPlayer.Parse(File.ReadAllText(file), Environment.ProcessId.ToString(CultureInfo.InvariantCulture))
-            : options.Agent ? ScriptPlayer.Interactive() : null;
+        _script =
+            options.Script is { } file
+                ? ScriptPlayer.Parse(
+                    File.ReadAllText(file),
+                    Environment.ProcessId.ToString(CultureInfo.InvariantCulture)
+                )
+            : options.Agent ? ScriptPlayer.Interactive()
+            : null;
     }
 
     protected override void Initialize()
     {
-        string optionsPath = Path.Combine(_graph.Game.Root, "user-options.txt");
-        bool hasOptions = File.Exists(optionsPath);
+        var optionsPath = Path.Combine(_graph.Game.Root, "user-options.txt");
+        var hasOptions = File.Exists(optionsPath);
         var optionsStore = new ClientOptionsStore(optionsPath);
         _screens = new ScreenList(
             _graph.Session,
@@ -65,7 +82,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             _graph.Player,
             () => _graph.Game.Snapshot,
             optionsStore,
-            _graph.Modules.Client);
+            _graph.Modules.Client
+        );
         _inputState = new InputState(_screens.Preferences.Current.Bindings);
         if (!hasOptions && _options.Volume != ClientOptions.DefaultMasterVolume)
         {
@@ -73,9 +91,9 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         }
 
         // The compiled bundle carries the game's interface; a game without one uses the client's default.
-        Interface.InterfaceFiles interfaceFiles = _graph.Game.UiFiles.IsDefaultOrEmpty
-            ? Interface.InterfaceFiles.FromFolder(Path.Combine(AppContext.BaseDirectory, "ui"))
-            : Interface.InterfaceFiles.FromBundle(_graph.Game.UiFiles, _graph.Game.Snapshot.Revision);
+        var interfaceFiles = _graph.Game.UiFiles.IsDefaultOrEmpty
+            ? InterfaceFiles.FromFolder(Path.Combine(AppContext.BaseDirectory, "ui"))
+            : InterfaceFiles.FromBundle(_graph.Game.UiFiles, _graph.Game.Snapshot.Revision);
         interfaceFiles.Mount();
         _interface = new GumInterface(
             this,
@@ -86,7 +104,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             () => (GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height),
             _screens.Preferences.WindowPositionFor,
             _screens.Preferences.RememberWindowPosition,
-            portrait => _world.Picture(portrait));
+            portrait => _world.Picture(portrait)
+        );
         _keys = new ScreenKeys(_interface, _inputState);
         _input = new GameInput(_graph, _screens, _keys);
         _world = new WorldView(
@@ -96,10 +115,13 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             _graph.World,
             _graph.Runtime.Events,
             interfaceFiles,
-            () => _graph.Runtime.Prediction);
-        _world.Modules = _graph.Modules.Bridge;
-        _world.Target = () => (_screens.Game.Target.Key, _screens.Game.Target.Friendly);
-        _world.QuestMark = _screens.Get<QuestsWindow>().MarkFor;
+            () => _graph.Runtime.Prediction
+        )
+        {
+            Modules = _graph.Modules.Bridge,
+            Target = () => (_screens.Game.Target.Key, _screens.Game.Target.Friendly),
+            QuestMark = _screens.Get<QuestsWindow>().MarkFor,
+        };
         StartSound();
         _screens.Preferences.Changed += ApplyOptions;
         ApplyOptions(_screens.Preferences.Current);
@@ -116,7 +138,13 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
     private void ApplyOptions(ClientOptions options)
     {
-        _sound.ApplyVolumes(options.MasterVolume, options.MusicVolume, options.SoundVolume, options.AmbientVolume, options.Mute);
+        _sound.ApplyVolumes(
+            options.MasterVolume,
+            options.MusicVolume,
+            options.SoundVolume,
+            options.AmbientVolume,
+            options.Mute
+        );
         _inputState.SetMap(options.Bindings);
         _world.ReduceFlashing = options.ReduceFlashing;
         _world.LessWeather = options.LessWeather;
@@ -145,8 +173,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         GumService.Default.Update(gameTime);
         _interface.Update();
 
-        KeyboardState keyboard = _script?.Keyboard ?? Keyboard.GetState();
-        GamePadState pad = GamePad.GetState(PlayerIndex.One);
+        var keyboard = _script?.Keyboard ?? Keyboard.GetState();
+        var pad = GamePad.GetState(PlayerIndex.One);
         _inputState.Sample(MonoGameInput.Sample(keyboard, pad));
         _keys.Begin(keyboard, pad);
         if (_window.SwitchFullScreen(_keys.Pressed, _keys.Keyboard.IsKeyDown))
@@ -185,8 +213,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             _screens.Get<HudWindow>().TellTime(_world.MinuteOfDay);
         }
 
-        float elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
-        MapContent? activeMap = _screens.Screen == ClientScreen.Hud ? CurrentMap() : null;
+        var elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
+        var activeMap = _screens.Screen == ClientScreen.Hud ? CurrentMap() : null;
         Hear(elapsed, activeMap);
         _sound.Music(MusicFor(activeMap), elapsed);
         _keys.End();
@@ -201,26 +229,22 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        MapContent? activeMap = _screens.Screen == ClientScreen.Hud ? CurrentMap() : null;
-        MinimapWindow minimap = _screens.Get<MinimapWindow>();
+        var activeMap = _screens.Screen == ClientScreen.Hud ? CurrentMap() : null;
+        var minimap = _screens.Get<MinimapWindow>();
         minimap.AttachTexture(
-            activeMap is not null
-                ? _world.RenderMinimap(activeMap, _graph.Player.Key, minimap, InterfaceScale)
-                : null);
-        MapWindow mapWindow = _screens.Get<MapWindow>();
+            activeMap is not null ? _world.RenderMinimap(activeMap, _graph.Player.Key, minimap, InterfaceScale) : null
+        );
+        var mapWindow = _screens.Get<MapWindow>();
         mapWindow.AttachTexture(
             activeMap is not null
                 ? _world.RenderWholeMap(activeMap, _graph.Player.Key, mapWindow, InterfaceScale)
-                : null);
+                : null
+        );
 
         GraphicsDevice.Clear(new Color(14, 16, 22));
         if (activeMap is { } map)
         {
-            _world.Draw(
-                map,
-                _graph.Player.Key,
-                GraphicsDevice.Viewport.Width,
-                GraphicsDevice.Viewport.Height);
+            _world.Draw(map, _graph.Player.Key, GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height);
         }
 
         GumService.Default.Draw();
@@ -262,8 +286,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         var line = _world.SceneLine;
         scene.Speaker = line is { Speaker.IsEmpty: false } ? _world.SceneWords(line.Speaker) : string.Empty;
         scene.Line = line is null ? string.Empty : _world.SceneWords(line.Text);
-        var wanted = _screens.Screen == ClientScreen.Hud && scene.IsOpen
-            && _interface.Has(CutsceneScreen)
+        var wanted =
+            _screens.Screen == ClientScreen.Hud && scene.IsOpen && _interface.Has(CutsceneScreen)
                 ? CutsceneScreen
                 : _screens.Screen.ToString();
         if (_interface.ScreenName == wanted)
@@ -290,7 +314,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
     private MapContent? CurrentMap()
     {
         var content = _graph.Game.Snapshot;
-        foreach (MapContent map in content.Maps.All)
+        foreach (var map in content.Maps.All)
         {
             if (map.Definition.Id == _graph.World.CurrentMap)
             {
@@ -311,7 +335,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         texture.SetData(pixels);
         try
         {
-            using FileStream file = File.Create(path);
+            using var file = File.Create(path);
             texture.SaveAsPng(file, width, height);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

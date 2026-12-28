@@ -1,10 +1,10 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Maps;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Map;
-using System.Collections.Immutable;
 
 namespace CryBits.Editor.Panels.Maps;
 
@@ -13,7 +13,7 @@ namespace CryBits.Editor.Panels.Maps;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="CryBits.Content.Validation.ContentValidator"/> owns the content contract: reference
+/// <see cref="Content.Validation.ContentValidator"/> owns the content contract: reference
 /// integrity, palette index range, chunk manifests, spatial placement, and attribute mirrors. The
 /// editor does not repeat those rules. It adds the checks a live editing surface can answer but the
 /// validator cannot: duplicate palette entries, tiles that address an intentionally empty palette
@@ -44,7 +44,8 @@ public static class MapValidationScanner
     public static ImmutableArray<Diagnostic> Scan(
         MapContent map,
         AssetCatalog assets,
-        int tileSize = MapSceneBuilder.TilePixels)
+        int tileSize = MapSceneBuilder.TilePixels
+    )
     {
         ArgumentNullException.ThrowIfNull(map);
 
@@ -64,13 +65,14 @@ public static class MapValidationScanner
     public static ImmutableArray<Diagnostic> Scan(
         IEnumerable<MapContent> maps,
         AssetCatalog assets,
-        int tileSize = MapSceneBuilder.TilePixels)
+        int tileSize = MapSceneBuilder.TilePixels
+    )
     {
         ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(assets);
 
         var diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
-        foreach (MapContent map in maps)
+        foreach (var map in maps)
         {
             ArgumentNullException.ThrowIfNull(map);
 
@@ -84,26 +86,28 @@ public static class MapValidationScanner
     /// <summary>Reports duplicate non-empty palette entries.</summary>
     /// <param name="definition">The map to scan.</param>
     /// <param name="diagnostics">The destination list.</param>
-    private static void ScanPalette(
-        MapDefinition definition,
-        ImmutableArray<Diagnostic>.Builder diagnostics)
+    private static void ScanPalette(MapDefinition definition, ImmutableArray<Diagnostic>.Builder diagnostics)
     {
         var seen = new HashSet<AssetId>();
-        ImmutableArray<AssetId> palette = definition.AssetPalette;
+        var palette = definition.AssetPalette;
         for (var index = 0; index < palette.Length; index++)
         {
-            AssetId asset = palette[index];
+            var asset = palette[index];
             if (asset.IsEmpty || seen.Add(asset))
             {
                 continue;
             }
 
-            diagnostics.Add(new Diagnostic(
-                DuplicatePaletteAsset,
-                DiagnosticSeverity.Warning,
-                FormattableString.Invariant(
-                    $"Palette slot {index} repeats asset '{asset.Value:D}'; both slots draw the same asset."),
-                FormattableString.Invariant($"map/{definition.Id.Value:D}")));
+            diagnostics.Add(
+                new Diagnostic(
+                    DuplicatePaletteAsset,
+                    DiagnosticSeverity.Warning,
+                    FormattableString.Invariant(
+                        $"Palette slot {index} repeats asset '{asset.Value:D}'; both slots draw the same asset."
+                    ),
+                    FormattableString.Invariant($"map/{definition.Id.Value:D}")
+                )
+            );
         }
     }
 
@@ -116,14 +120,15 @@ public static class MapValidationScanner
         MapContent map,
         AssetCatalog assets,
         int tileSize,
-        ImmutableArray<Diagnostic>.Builder diagnostics)
+        ImmutableArray<Diagnostic>.Builder diagnostics
+    )
     {
-        MapDefinition definition = map.Definition;
-        ImmutableArray<AssetId> palette = definition.AssetPalette;
+        var definition = map.Definition;
+        var palette = definition.AssetPalette;
 
-        foreach (ChunkEntry entry in definition.Chunks.All)
+        foreach (var entry in definition.Chunks.All)
         {
-            if (!map.TryGetChunk(entry.Coord, out MapChunk? chunk))
+            if (!map.TryGetChunk(entry.Coord, out var chunk))
             {
                 continue;
             }
@@ -150,31 +155,30 @@ public static class MapValidationScanner
         TileLayer layer,
         string layerName,
         int tileSize,
-        ImmutableArray<Diagnostic>.Builder diagnostics)
+        ImmutableArray<Diagnostic>.Builder diagnostics
+    )
     {
         if (layer.IsEmpty)
         {
             return;
         }
 
-        string source = FormattableString.Invariant(
-            $"map/{definition.Id.Value:D}/chunk/{coord.X},{coord.Y}");
+        var source = FormattableString.Invariant($"map/{definition.Id.Value:D}/chunk/{coord.X},{coord.Y}");
 
         for (var index = 0; index < TileLayer.Length; index++)
         {
-            ushort assetIndex = layer.AssetIndex[index];
+            var assetIndex = layer.AssetIndex[index];
             if (assetIndex >= palette.Length)
             {
                 // Out-of-range indices are the validator's content.reference.invalid-palette-index.
                 continue;
             }
 
-            AssetId asset = palette[assetIndex];
+            var asset = palette[assetIndex];
             if (asset.IsEmpty)
             {
-                bool intentionalEmpty = layer.SourceX[index] == 0
-                    && layer.SourceY[index] == 0
-                    && layer.Flags[index] == TileFlags.None;
+                var intentionalEmpty =
+                    layer.SourceX[index] == 0 && layer.SourceY[index] == 0 && layer.Flags[index] == TileFlags.None;
                 if (intentionalEmpty)
                 {
                     // A default cell at an empty slot is how an unauthored cell is represented at any
@@ -182,18 +186,20 @@ public static class MapValidationScanner
                     continue;
                 }
 
-                diagnostics.Add(new Diagnostic(
-                    EmptyPaletteTile,
-                    DiagnosticSeverity.Warning,
-                    FormattableString.Invariant(
-                        $"The {layerName} tile at local index {index} addresses empty palette slot {assetIndex} and draws nothing."),
-                    source));
+                diagnostics.Add(
+                    new Diagnostic(
+                        EmptyPaletteTile,
+                        DiagnosticSeverity.Warning,
+                        FormattableString.Invariant(
+                            $"The {layerName} tile at local index {index} addresses empty palette slot {assetIndex} and draws nothing."
+                        ),
+                        source
+                    )
+                );
                 continue;
             }
 
-            if (!assets.TryGet(asset, out AssetDescriptor? descriptor)
-                || descriptor.Width <= 0
-                || descriptor.Height <= 0)
+            if (!assets.TryGet(asset, out var descriptor) || descriptor.Width <= 0 || descriptor.Height <= 0)
             {
                 // A missing palette asset is the validator's content.reference.missing-asset.
                 continue;
@@ -201,15 +207,18 @@ public static class MapValidationScanner
 
             int sourceX = layer.SourceX[index];
             int sourceY = layer.SourceY[index];
-            if ((long)sourceX + tileSize > descriptor.Width
-                || (long)sourceY + tileSize > descriptor.Height)
+            if ((long)sourceX + tileSize > descriptor.Width || (long)sourceY + tileSize > descriptor.Height)
             {
-                diagnostics.Add(new Diagnostic(
-                    TileSourceOutOfBounds,
-                    DiagnosticSeverity.Error,
-                    FormattableString.Invariant(
-                        $"The {layerName} tile at local index {index} uses source {sourceX},{sourceY}, which does not fit inside the {descriptor.Width}x{descriptor.Height} asset."),
-                    source));
+                diagnostics.Add(
+                    new Diagnostic(
+                        TileSourceOutOfBounds,
+                        DiagnosticSeverity.Error,
+                        FormattableString.Invariant(
+                            $"The {layerName} tile at local index {index} uses source {sourceX},{sourceY}, which does not fit inside the {descriptor.Width}x{descriptor.Height} asset."
+                        ),
+                        source
+                    )
+                );
             }
         }
     }

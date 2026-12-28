@@ -11,12 +11,12 @@ description: Chooses and runs CryBits tests, covering unit, determinism, network
 dotnet build CryBits.slnx -c Debug --nologo
 dotnet test tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj -c Debug --no-build --filter "FullyQualifiedName~Movement"
 $work/eng/gates-fast.sh "$(cat "$work/eng/integration-branch")" # what your lane can affect
-$work/eng/gates.sh                       # everything; landing runs it
-ENGINE_FORMAT=1 $work/eng/gates.sh       # also formatting
+$work/eng/gates.sh                       # everything, including formatting; landing runs it
 ```
 
 `--no-build` tests the last build: build first. Tests use xUnit v3 on
 Microsoft.Testing.Platform. `dotnet test --help` starts a build here and can hang.
+Gates run `dotnet csharpier check .`; fix layout with `dotnet csharpier format .`.
 
 ## How often
 

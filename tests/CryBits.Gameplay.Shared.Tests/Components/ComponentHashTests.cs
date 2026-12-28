@@ -1,8 +1,8 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Shared.Tests.Components;
 
@@ -55,18 +55,19 @@ public sealed class ComponentHashTests
         Assert.Equal(1339130496, inventory.GetHashCode());
         Assert.Equal(
             inventory.GetHashCode(),
-            InventoryState.Empty.WithSlot(0, new ItemStack(new ContentId<ItemDefinition>(FixedGuid), 7)).GetHashCode());
+            InventoryState.Empty.WithSlot(0, new ItemStack(new ContentId<ItemDefinition>(FixedGuid), 7)).GetHashCode()
+        );
     }
 
     /// <summary>A slot at a different position produces a different hash.</summary>
     [Fact]
     public void Slot_position_changes_the_inventory_hash()
     {
-        var first = InventoryState.Empty
-            .WithSlot(0, new ItemStack(FixedItem, 1))
+        var first = InventoryState
+            .Empty.WithSlot(0, new ItemStack(FixedItem, 1))
             .WithSlot(29, new ItemStack(FixedItem, 2));
-        var swapped = InventoryState.Empty
-            .WithSlot(0, new ItemStack(FixedItem, 2))
+        var swapped = InventoryState
+            .Empty.WithSlot(0, new ItemStack(FixedItem, 2))
             .WithSlot(29, new ItemStack(FixedItem, 1));
 
         Assert.NotEqual(first, swapped);
@@ -108,27 +109,32 @@ public sealed class ComponentHashTests
         var hotbar = HotbarState.Empty.With(2, binding);
 
         Assert.Equal(-269997440, hotbar.GetHashCode());
-        Assert.Equal(hotbar.GetHashCode(), HotbarState.Empty.With(2, new HotbarSlot(FixedItem, SlotType.Equipment)).GetHashCode());
+        Assert.Equal(
+            hotbar.GetHashCode(),
+            HotbarState.Empty.With(2, new HotbarSlot(FixedItem, SlotType.Equipment)).GetHashCode()
+        );
     }
 
     /// <summary>Equal slot collections always share a hash, regardless of construction order.</summary>
     [Fact]
     public void Equal_values_share_a_hash()
     {
-        var first = InventoryState.Empty
-            .WithSlot(0, new ItemStack(Sword, 1))
-            .WithSlot(29, new ItemStack(Potion, 2));
-        var second = InventoryState.Empty
-            .WithSlot(29, new ItemStack(Potion, 2))
-            .WithSlot(0, new ItemStack(Sword, 1));
+        var first = InventoryState.Empty.WithSlot(0, new ItemStack(Sword, 1)).WithSlot(29, new ItemStack(Potion, 2));
+        var second = InventoryState.Empty.WithSlot(29, new ItemStack(Potion, 2)).WithSlot(0, new ItemStack(Sword, 1));
 
         Assert.Equal(first, second);
         Assert.Equal(first.GetHashCode(), second.GetHashCode());
 
         var equipment = EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(Sword, 1));
-        Assert.Equal(equipment.GetHashCode(), EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(Sword, 1)).GetHashCode());
+        Assert.Equal(
+            equipment.GetHashCode(),
+            EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(Sword, 1)).GetHashCode()
+        );
 
         var hotbar = HotbarState.Empty.With(0, new HotbarSlot(Sword, SlotType.Inventory));
-        Assert.Equal(hotbar.GetHashCode(), HotbarState.Empty.With(0, new HotbarSlot(Sword, SlotType.Inventory)).GetHashCode());
+        Assert.Equal(
+            hotbar.GetHashCode(),
+            HotbarState.Empty.With(0, new HotbarSlot(Sword, SlotType.Inventory)).GetHashCode()
+        );
     }
 }

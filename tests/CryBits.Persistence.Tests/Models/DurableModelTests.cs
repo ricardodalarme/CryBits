@@ -1,7 +1,7 @@
-using CryBits.Persistence.Models;
-using CryBits.Persistence.Outbox;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CryBits.Persistence.Models;
+using CryBits.Persistence.Outbox;
 
 namespace CryBits.Persistence.Tests.Models;
 
@@ -45,9 +45,7 @@ public sealed class DurableModelTests
                 continue;
             }
 
-            Assert.Contains(
-                typeof(IsExternalInit),
-                setter.ReturnParameter.GetRequiredCustomModifiers());
+            Assert.Contains(typeof(IsExternalInit), setter.ReturnParameter.GetRequiredCustomModifiers());
         }
 
         Assert.Empty(type.GetFields(BindingFlags.Public | BindingFlags.Instance));

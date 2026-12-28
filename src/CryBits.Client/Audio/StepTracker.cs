@@ -47,7 +47,7 @@ public sealed class StepTracker
         _lastX = x;
         _lastY = y;
 
-        float moved = MathF.Sqrt((dx * dx) + (dy * dy));
+        var moved = MathF.Sqrt((dx * dx) + (dy * dy));
         if (moved <= 0f)
         {
             return false;

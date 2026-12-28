@@ -19,13 +19,14 @@ public static class SnapshotBandwidthPlanner
         int budgetBytes,
         Span<ulong> keys,
         Span<int> order,
-        Span<bool> selected)
+        Span<bool> selected
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegative(budgetBytes);
 
         keys = keys[..candidates.Length];
         order = order[..candidates.Length];
-        for (int i = 0; i < candidates.Length; i++)
+        for (var i = 0; i < candidates.Length; i++)
         {
             keys[i] = SortKey(in candidates[i]);
             order[i] = i;
@@ -33,11 +34,11 @@ public static class SnapshotBandwidthPlanner
 
         keys.Sort(order);
 
-        int used = 0;
-        foreach (int i in order)
+        var used = 0;
+        foreach (var i in order)
         {
-            ref readonly SnapshotCandidate candidate = ref candidates[i];
-            bool send = candidate.Priority == SnapshotPriority.LocalPlayer || used + candidate.CostBytes <= budgetBytes;
+            ref readonly var candidate = ref candidates[i];
+            var send = candidate.Priority == SnapshotPriority.LocalPlayer || used + candidate.CostBytes <= budgetBytes;
             selected[i] = send;
             if (send)
             {
@@ -53,9 +54,9 @@ public static class SnapshotBandwidthPlanner
         ArgumentOutOfRangeException.ThrowIfNegative(candidate.CostBytes);
         ArgumentOutOfRangeException.ThrowIfNegative(candidate.WaitedSnapshots);
 
-        ulong priority = (ulong)Math.Min((byte)candidate.Priority, (byte)SnapshotPriority.Normal);
-        ulong recency = (ulong)(byte.MaxValue - Math.Min(candidate.WaitedSnapshots, byte.MaxValue));
-        ulong distance = (ulong)Math.Clamp(candidate.DistanceChunks, 0, ushort.MaxValue);
+        ulong priority = Math.Min((byte)candidate.Priority, (byte)SnapshotPriority.Normal);
+        var recency = (ulong)(byte.MaxValue - Math.Min(candidate.WaitedSnapshots, byte.MaxValue));
+        var distance = (ulong)Math.Clamp(candidate.DistanceChunks, 0, ushort.MaxValue);
         return (priority << 56) | (recency << 48) | (distance << 32) | candidate.Id.Value;
     }
 }

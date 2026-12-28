@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using CryBits.Content.Assets;
-using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 
 namespace CryBits.Content.Reading;
@@ -55,8 +54,10 @@ internal static class AssetIndexSectionReader
         {
             throw new SectionDecodeException(
                 FormattableString.Invariant(
-                    $"The assets section version {version} is not supported; this reader accepts version {AssetSectionCodec.CurrentVersion}."),
-                4);
+                    $"The assets section version {version} is not supported; this reader accepts version {AssetSectionCodec.CurrentVersion}."
+                ),
+                4
+            );
         }
 
         _ = reader.ReadUInt16();
@@ -83,7 +84,8 @@ internal static class AssetIndexSectionReader
             {
                 throw new SectionDecodeException(
                     "The asset entries are duplicated or not in canonical identity order.",
-                    reader.Offset);
+                    reader.Offset
+                );
             }
 
             previousId = id;
@@ -93,7 +95,8 @@ internal static class AssetIndexSectionReader
             {
                 throw new SectionDecodeException(
                     FormattableString.Invariant($"The asset kind value {(ushort)kind} is not defined."),
-                    reader.Offset);
+                    reader.Offset
+                );
             }
 
             var flags = reader.ReadUInt16();
@@ -125,15 +128,17 @@ internal static class AssetIndexSectionReader
                         reader.ReadInt32(),
                         reader.ReadInt32(),
                         reader.ReadInt32(),
-                        reader.ReadByte() != 0));
+                        reader.ReadByte() != 0
+                    )
+                );
             }
 
             if ((flags & FlagHasSheet) != 0 && kind != AssetKind.SpriteSheet)
             {
                 throw new SectionDecodeException(
-                    FormattableString.Invariant(
-                        $"The asset kind '{kind}' cannot carry a sprite sheet definition."),
-                    reader.Offset);
+                    FormattableString.Invariant($"The asset kind '{kind}' cannot carry a sprite sheet definition."),
+                    reader.Offset
+                );
             }
 
             SpriteSheetDefinition? sheet = null;
@@ -145,7 +150,8 @@ internal static class AssetIndexSectionReader
                 {
                     throw new SectionDecodeException(
                         FormattableString.Invariant($"The sprite sheet direction count '{directions}' is not defined."),
-                        reader.Offset);
+                        reader.Offset
+                    );
                 }
 
                 var animationCount = reader.ReadUInt16();
@@ -176,7 +182,10 @@ internal static class AssetIndexSectionReader
                     for (var mark = 0; mark < marks.Length; mark++)
                     {
                         marks[mark] = new AnimationMark(
-                            reader.ReadInt32(), (AnimationMarkKind)reader.ReadByte(), reader.ReadGuid());
+                            reader.ReadInt32(),
+                            (AnimationMarkKind)reader.ReadByte(),
+                            reader.ReadGuid()
+                        );
                     }
 
                     animations.Add(
@@ -186,7 +195,9 @@ internal static class AssetIndexSectionReader
                             loop,
                             frameTicksValue == 0 ? null : frameTicksValue,
                             next,
-                            [.. marks]));
+                            [.. marks]
+                        )
+                    );
                 }
 
                 var anchorCount = reader.ReadUInt16();
@@ -195,8 +206,13 @@ internal static class AssetIndexSectionReader
                 for (var anchor = 0; anchor < anchors.Length; anchor++)
                 {
                     anchors[anchor] = new SheetAnchor(
-                        reader.ReadInt32(), reader.ReadInt32(), reader.ReadBool(), (AnchorPoint)reader.ReadByte(),
-                        reader.ReadInt32(), reader.ReadInt32());
+                        reader.ReadInt32(),
+                        reader.ReadInt32(),
+                        reader.ReadBool(),
+                        (AnchorPoint)reader.ReadByte(),
+                        reader.ReadInt32(),
+                        reader.ReadInt32()
+                    );
                 }
 
                 sheet = new SpriteSheetDefinition(directions, animations.ToImmutable(), [.. anchors]);
@@ -227,7 +243,9 @@ internal static class AssetIndexSectionReader
                     pivotY,
                     atlasPage,
                     frames.MoveToImmutable(),
-                    sheet));
+                    sheet
+                )
+            );
         }
 
         reader.EnsureCount(pageCount, PageEntrySize);
@@ -248,7 +266,8 @@ internal static class AssetIndexSectionReader
             {
                 throw new SectionDecodeException(
                     "The atlas pages are duplicated or not in canonical index order.",
-                    reader.Offset);
+                    reader.Offset
+                );
             }
 
             previousPage = index;
@@ -257,7 +276,8 @@ internal static class AssetIndexSectionReader
             {
                 throw new SectionDecodeException(
                     FormattableString.Invariant($"The atlas page format {format} is not defined."),
-                    reader.Offset);
+                    reader.Offset
+                );
             }
 
             var expected = (long)width * height * (format == 1 ? 4 : 1);
@@ -265,7 +285,8 @@ internal static class AssetIndexSectionReader
             {
                 throw new SectionDecodeException(
                     "An atlas page pixel length does not match its dimensions.",
-                    reader.Offset);
+                    reader.Offset
+                );
             }
 
             pageRanges.Add((checked((int)offset), checked((int)length), format));
@@ -281,7 +302,8 @@ internal static class AssetIndexSectionReader
             {
                 throw new SectionDecodeException(
                     "The font entries are duplicated or not in canonical identity order.",
-                    reader.Offset);
+                    reader.Offset
+                );
             }
 
             previousFont = id;
@@ -344,7 +366,8 @@ internal static class AssetIndexSectionReader
         {
             throw new SectionDecodeException(
                 FormattableString.Invariant($"An {name} payload range is outside the assets section."),
-                0);
+                0
+            );
         }
     }
 }

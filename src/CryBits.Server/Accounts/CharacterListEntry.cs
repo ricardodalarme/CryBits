@@ -1,8 +1,8 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Persistence.Models;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Accounts;
 
@@ -23,7 +23,8 @@ public sealed record CharacterListEntry(
     int Level,
     Guid LookId = default,
     ImmutableArray<EquipmentSlotState> Equipment = default,
-    ImmutableArray<CustomEquipmentSlotState> CustomEquipment = default);
+    ImmutableArray<CustomEquipmentSlotState> CustomEquipment = default
+);
 
 /// <summary>
 /// A request to create a character.
@@ -58,4 +59,5 @@ public sealed record CreateCharacterRequest(
     int MaxHp = 100,
     int MaxMp = 50,
     ImmutableArray<InventorySlotState> Inventory = default,
-    Guid LookId = default);
+    Guid LookId = default
+);

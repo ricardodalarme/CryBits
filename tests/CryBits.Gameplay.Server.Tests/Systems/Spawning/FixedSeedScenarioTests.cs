@@ -1,24 +1,24 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.GroundItems;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Server.Chat;
-using CryBits.Gameplay.Server.GroundItems;
-using CryBits.Gameplay.Server.Spawning;
+using System.Buffers.Binary;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Ecs;
+using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.Spawning;
 using CryBits.Gameplay.Server.Tests.Systems.Ai;
 using CryBits.Gameplay.Server.Tests.Systems.GroundItems;
-using System.Buffers.Binary;
+using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Spawning;
 
@@ -56,7 +56,8 @@ public sealed class FixedSeedScenarioTests
     {
         Assert.Equal(
             ContentHash.Parse("e30196944418eabeb2ad5a93bab5bdb435e9544be047fa46ebab452c4410c101"),
-            RunScenario());
+            RunScenario()
+        );
     }
 
     /// <summary>The pinned window really contains the death, its loot, the expiries, and the respawn.</summary>
@@ -97,7 +98,8 @@ public sealed class FixedSeedScenarioTests
     {
         Assert.Equal(
             ContentHash.Parse("7bbfa219b177a9279b4e1e5718dffbfc0229a2404ecc6758bc0902df2917d553"),
-            RunPlacementScenario().Hash);
+            RunPlacementScenario().Hash
+        );
     }
 
     /// <summary>The placement scenario really exercises death, respawn, deferral, and a content swap.</summary>
@@ -157,19 +159,26 @@ public sealed class FixedSeedScenarioTests
                     new NpcPlacement(AiTestKit.WanderNpc, BlockedPlacementTile),
                     new NpcPlacement(AiTestKit.IdleNpc, IdlePlacementTile),
                 ],
-                blocked: tile => tile == blocked)
+                blocked: tile => tile == blocked
+            )
             : AiTestKit.NewContent(
                 placements:
                 [
                     new NpcPlacement(AiTestKit.AggressiveNpc, AggressivePlacementTile, respawnSeconds: 0),
                     new NpcPlacement(AiTestKit.WanderNpc, BlockedPlacementTile),
                 ],
-                blocked: tile => tile == blocked);
+                blocked: tile => tile == blocked
+            );
     }
 
     /// <summary>Runs the sixty-tick placement scenario with death, respawn, deferral, and a content swap.</summary>
-    private static (ContentHash Hash, bool Died, bool Respawned, bool BlockedDeferred, bool ContentSwapAddedIdle)
-        RunPlacementScenario()
+    private static (
+        ContentHash Hash,
+        bool Died,
+        bool Respawned,
+        bool BlockedDeferred,
+        bool ContentSwapAddedIdle
+    ) RunPlacementScenario()
     {
         var zone = new SpawnZone(PlacementContent(includeIdle: false));
         var died = false;
@@ -196,31 +205,33 @@ public sealed class FixedSeedScenarioTests
 
             if (tick == 0)
             {
-                aggressive = Assert.Single(
-                    zone.Npcs(),
-                    handle => zone.World.Read<NpcState>(handle).Definition.Equals(AiTestKit.AggressiveNpc));
+                aggressive = Assert.Single(zone.Npcs(), handle =>
+                    zone.World.Read<NpcState>(handle).Definition.Equals(AiTestKit.AggressiveNpc)
+                );
             }
 
             if (tick == 4)
             {
-                died = zone.World.Read<VitalPools>(aggressive).IsDead
+                died =
+                    zone.World.Read<VitalPools>(aggressive).IsDead
                     && zone.World.Read<NpcState>(aggressive).RespawnTick > tick;
             }
 
             if (tick == 5)
             {
-                respawned = !zone.World.Read<VitalPools>(aggressive).IsDead
+                respawned =
+                    !zone.World.Read<VitalPools>(aggressive).IsDead
                     && zone.World.Read<NpcState>(aggressive).RespawnTick == 0;
             }
 
             if (tick == 10)
             {
-                contentSwapAddedIdle = zone.Npcs().Any(
-                    handle => zone.World.Read<NpcState>(handle).Definition.Equals(AiTestKit.IdleNpc));
+                contentSwapAddedIdle = zone.Npcs()
+                    .Any(handle => zone.World.Read<NpcState>(handle).Definition.Equals(AiTestKit.IdleNpc));
             }
 
-            blockedDeferred &= zone.Npcs().All(
-                handle => !zone.World.Read<NpcState>(handle).Definition.Equals(AiTestKit.WanderNpc));
+            blockedDeferred &= zone.Npcs()
+                .All(handle => !zone.World.Read<NpcState>(handle).Definition.Equals(AiTestKit.WanderNpc));
         }
 
         return (DomainStateHasher.Hash(zone.World), died, respawned, blockedDeferred, contentSwapAddedIdle);
@@ -235,20 +246,17 @@ public sealed class FixedSeedScenarioTests
         var content = GroundItemTestKit.NewContent(
             [new LootEntry(GroundItemTestKit.Rock, 1000, 1, 3)],
             behavior: NpcBehavior.Wander,
-            movementSpeed: 64);
+            movementSpeed: 64
+        );
         var zone = new SpawnZone(content, groundDespawnTicks: 10);
 
         var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 1, new TilePosition(1, 1));
         zone.World.Add(
             player,
-            new ZoneTransfer(TargetZone, AiTestKit.Map, new TilePosition(3, 3), TransferState.Requested));
+            new ZoneTransfer(TargetZone, AiTestKit.Map, new TilePosition(3, 3), TransferState.Requested)
+        );
 
-        npc = AiTestKit.AddNpc(
-            zone.World,
-            zone.Spatial,
-            2,
-            new TilePosition(4, 4),
-            GroundItemTestKit.Looter);
+        npc = AiTestKit.AddNpc(zone.World, zone.Spatial, 2, new TilePosition(4, 4), GroundItemTestKit.Looter);
 
         using (var write = zone.World.Write<Spawn>(npc))
         {
@@ -443,7 +451,7 @@ internal static class DomainStateHasher
     }
 
     /// <summary>Appends the 16 bytes of a GUID.</summary>
-    private static void Guid(List<byte> bytes, System.Guid value)
+    private static void Guid(List<byte> bytes, Guid value)
     {
         Span<byte> buffer = stackalloc byte[16];
         value.TryWriteBytes(buffer);

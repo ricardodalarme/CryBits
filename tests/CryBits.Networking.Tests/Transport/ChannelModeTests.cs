@@ -3,7 +3,7 @@ using CryBits.Networking.Channels;
 using CryBits.Networking.Diagnostics;
 using CryBits.Networking.Loopback;
 
-namespace CryBits.Networking.Tests;
+namespace CryBits.Networking.Tests.Transport;
 
 /// <summary>
 /// Covers the per-channel delivery-mode contract and reliable duplicate suppression.
@@ -18,13 +18,16 @@ public sealed class ChannelModeTests
         await fixture.Client.SendAsync(
             TestSessions.Payload(1),
             TestSessions.Send(ChannelKind.Commands, DeliveryMode.ReliableOrdered),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
-        var error = await Assert.ThrowsAsync<TransportException>(
-            async () => await fixture.Client.SendAsync(
+        var error = await Assert.ThrowsAsync<TransportException>(async () =>
+            await fixture.Client.SendAsync(
                 TestSessions.Payload(2),
                 TestSessions.Send(ChannelKind.Commands, DeliveryMode.ReliableUnordered),
-                TestContext.Current.CancellationToken));
+                TestContext.Current.CancellationToken
+            )
+        );
 
         Assert.Equal(TransportErrorCode.Unsupported, error.TransportErrorValue.Code);
 
@@ -32,7 +35,8 @@ public sealed class ChannelModeTests
         await fixture.Client.SendAsync(
             TestSessions.Payload(3),
             TestSessions.Send(ChannelKind.Bulk, DeliveryMode.Unreliable),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         fixture.Network.Pump(TimeSpan.Zero);
 
@@ -56,14 +60,15 @@ public sealed class ChannelModeTests
         };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
-        const int count = 5;
+        const int Count = 5;
 
-        for (var value = 0; value < count; value++)
+        for (var value = 0; value < Count; value++)
         {
             await fixture.Client.SendAsync(
                 TestSessions.Payload(value),
                 TestSessions.Send(ChannelKind.Snapshots, DeliveryMode.ReliableOrdered),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         fixture.Network.Pump(TimeSpan.Zero);
@@ -74,12 +79,13 @@ public sealed class ChannelModeTests
             .Select(result => TestSessions.ReadValue(result.Payload))
             .ToArray();
 
-        Assert.Equal(Enumerable.Range(0, count), values);
+        Assert.Equal(Enumerable.Range(0, Count), values);
         Assert.Equal(0, fixture.Server.Metrics.PacketsLost);
-        Assert.True(fixture.Server.Metrics.PacketsDeduplicated > 0, "Suppressed duplicates must be counted apart from loss.");
-        Assert.Contains(
-            fixture.Network.Trace.Entries,
-            entry => entry.Event == TransportTraceEvent.SuppressedDuplicate);
+        Assert.True(
+            fixture.Server.Metrics.PacketsDeduplicated > 0,
+            "Suppressed duplicates must be counted apart from loss."
+        );
+        Assert.Contains(fixture.Network.Trace.Entries, entry => entry.Event == TransportTraceEvent.SuppressedDuplicate);
     }
 
     [Fact]
@@ -97,7 +103,8 @@ public sealed class ChannelModeTests
         await fixture.Client.SendAsync(
             TestSessions.Payload(1),
             TestSessions.Send(ChannelKind.Bulk, DeliveryMode.UnreliableSequenced),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         fixture.Network.Pump(TimeSpan.Zero);
         fixture.Network.Pump(TimeSpan.FromMilliseconds(5));

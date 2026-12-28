@@ -21,6 +21,7 @@ internal static class HarnessRepository
         }
 
         throw new InvalidOperationException(
-            $"The repository root could not be found above the test output directory {AppContext.BaseDirectory}.");
+            $"The repository root could not be found above the test output directory {AppContext.BaseDirectory}."
+        );
     }
 }

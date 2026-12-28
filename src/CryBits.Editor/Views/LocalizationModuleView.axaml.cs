@@ -9,5 +9,8 @@ namespace CryBits.Editor.Views;
 public sealed partial class LocalizationModuleView : UserControl
 {
     /// <summary>Creates the view.</summary>
-    public LocalizationModuleView() => AvaloniaXamlLoader.Load(this);
+    public LocalizationModuleView()
+    {
+        AvaloniaXamlLoader.Load(this);
+    }
 }

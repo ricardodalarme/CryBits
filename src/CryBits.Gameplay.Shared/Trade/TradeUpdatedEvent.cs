@@ -1,6 +1,6 @@
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Trade;
 
@@ -38,7 +38,8 @@ public readonly partial record struct TradeUpdatedEvent(
     TradeOfferList OffersB,
     int OfferCountA,
     int OfferCountB,
-    Tick Tick)
+    Tick Tick
+)
 {
     /// <summary>The largest number of offers one side may make in one session.</summary>
     public const int MaxOffersPerSide = 8;

@@ -1,7 +1,8 @@
-using CryBits.Content.Pipeline.Session;
+using System.Collections.Immutable;
+using System.Collections.ObjectModel;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Content.Pipeline.Workspace.Diffs;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Pipeline.Workspace.Validation;
@@ -18,8 +19,6 @@ using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Services;
 using CryBits.Editor.Services.Play;
-using System.Collections.Immutable;
-using System.Collections.ObjectModel;
 
 namespace CryBits.Editor.ViewModels;
 
@@ -36,9 +35,6 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     private readonly SynchronizationContext? _uiContext;
     private readonly EditorAssetImageSource _images = new();
     private readonly EditorValidationCoordinator _validation = new();
-    private readonly ObservableCollection<DiagnosticItemViewModel> _diagnostics = [];
-    private readonly ObservableCollection<DiffItemViewModel> _diffChanges = [];
-    private readonly MapEditorViewModel _mapModule;
     private readonly DefinitionEditorViewModel _definitionModule;
     private readonly TilesetEditorViewModel _tilesetModule;
     private readonly RulesEditorViewModel _rulesModule = new();
@@ -47,21 +43,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     private ImmutableArray<Diagnostic> _workspaceDiagnostics = [];
     private IProjectSession? _session;
     private EditorModuleViewModel? _selectedModule;
-    private DiagnosticItemViewModel? _selectedDiagnostic;
-    private string _workspaceTitle = "No project open";
-    private string _dirtySummary = "No project open";
-    private string _validationSummary = "Not run";
-    private string _statusMessage = "Open a game folder to begin.";
-    private string _navigationTarget = string.Empty;
-    private string _diffSummary = "No project open";
-    private int _errorCount;
-    private int _warningCount;
     private int _validationInFlight;
     private int _validationGeneration;
-    private bool _isDirty;
-    private bool _isValidating;
-    private bool _isBusy;
-    private bool _isBottomPanelOpen;
     private bool _disposed;
 
     /// <summary>Creates the shell view model.</summary>
@@ -75,24 +58,27 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 
         _dialogs = dialogs;
         _options = options;
-        _play = play ?? new EditorPlayService(
-            options.Play ?? new EditorPlayOptions(),
-            new SystemPlayProcessRunner(),
-            new EditorPlayGameBuilder());
+        _play = play
+            ?? new EditorPlayService(
+                options.Play ?? new EditorPlayOptions(),
+                new SystemPlayProcessRunner(),
+                new EditorPlayGameBuilder()
+            );
         _uiContext = SynchronizationContext.Current;
         _play.Changed += OnPlayChanged;
-        _mapModule = new MapEditorViewModel(_images)
+        MapModule = new MapEditorViewModel(_images)
         {
             Explorer = { BlankTile = EnsureBlankTile },
             Draft = { AssetName = _images.NameOf },
         };
-        _mapModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
-        _mapModule.Objects.EditEventRequested += OnEditEventRequested;
+        MapModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
+        MapModule.Objects.EditEventRequested += OnEditEventRequested;
         _definitionModule = new DefinitionEditorViewModel(
             _images.NameOf,
             assetThumbnail: id => _images.FileOf(id),
             images: _images,
-            projectFolder: () => ProjectPath);
+            projectFolder: () => ProjectPath
+        );
         _definitionModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
         _definitionModule.EditStaged += OnModuleEditStaged;
         _tilesetModule = new TilesetEditorViewModel(_images);
@@ -107,7 +93,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 
         Modules =
         [
-            _mapModule,
+            MapModule,
             _definitionModule,
             _tilesetModule,
             AssetsModule,
@@ -125,7 +111,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         ValidateCommand = new AsyncRelayCommand(
             () => ValidateAsync(),
             () => _session is not null && !IsBusy,
-            Fault("Validate"));
+            Fault("Validate")
+        );
         NavigateDiagnosticCommand = new RelayCommand(NavigateSelectedDiagnostic);
         InitializeProjectCommands();
         InitializePlayCommands();
@@ -139,10 +126,10 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     public IReadOnlyList<EditorModuleViewModel> Modules { get; }
 
     /// <summary>The validation diagnostics of the current draft.</summary>
-    public ObservableCollection<DiagnosticItemViewModel> Diagnostics => _diagnostics;
+    public ObservableCollection<DiagnosticItemViewModel> Diagnostics { get; } = [];
 
     /// <summary>The document diff of the current draft.</summary>
-    public ObservableCollection<DiffItemViewModel> DiffChanges => _diffChanges;
+    public ObservableCollection<DiffItemViewModel> DiffChanges { get; } = [];
 
     /// <summary>The undo command.</summary>
     public RelayCommand UndoCommand { get; }
@@ -162,59 +149,59 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     /// <summary>The workspace title line.</summary>
     public string WorkspaceTitle
     {
-        get => _workspaceTitle;
-        private set => SetProperty(ref _workspaceTitle, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = "No project open";
 
     /// <summary>The dirty-state summary.</summary>
     public string DirtySummary
     {
-        get => _dirtySummary;
-        private set => SetProperty(ref _dirtySummary, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = "No project open";
 
     /// <summary>Whether the draft has changes.</summary>
     public bool IsDirty
     {
-        get => _isDirty;
-        private set => SetProperty(ref _isDirty, value);
+        get;
+        private set => SetProperty(ref field, value);
     }
 
     /// <summary>The validation summary line.</summary>
     public string ValidationSummary
     {
-        get => _validationSummary;
-        private set => SetProperty(ref _validationSummary, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = "Not run";
 
     /// <summary>The number of blocking diagnostics.</summary>
     public int ErrorCount
     {
-        get => _errorCount;
-        private set => SetProperty(ref _errorCount, value);
+        get;
+        private set => SetProperty(ref field, value);
     }
 
     /// <summary>The number of warning diagnostics.</summary>
     public int WarningCount
     {
-        get => _warningCount;
-        private set => SetProperty(ref _warningCount, value);
+        get;
+        private set => SetProperty(ref field, value);
     }
 
     /// <summary>Whether a validation pass is running.</summary>
     public bool IsValidating
     {
-        get => _isValidating;
-        private set => SetProperty(ref _isValidating, value);
+        get;
+        private set => SetProperty(ref field, value);
     }
 
     /// <summary>Whether a workspace operation is running.</summary>
     public bool IsBusy
     {
-        get => _isBusy;
+        get;
         private set
         {
-            if (SetProperty(ref _isBusy, value))
+            if (SetProperty(ref field, value))
             {
                 AssetsModule.CanImport = !value;
                 RaiseCommandStates();
@@ -225,8 +212,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     /// <summary>Whether the collapsible Validation and Play output panel is open.</summary>
     public bool IsBottomPanelOpen
     {
-        get => _isBottomPanelOpen;
-        set => SetProperty(ref _isBottomPanelOpen, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
     /// <summary>Whether a workspace is open.</summary>
@@ -235,23 +222,23 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     /// <summary>The shell status line.</summary>
     public string StatusMessage
     {
-        get => _statusMessage;
-        internal set => SetProperty(ref _statusMessage, value);
-    }
+        get;
+        internal set => SetProperty(ref field, value);
+    } = "Open a game folder to begin.";
 
     /// <summary>The last document the author navigated to.</summary>
     public string NavigationTarget
     {
-        get => _navigationTarget;
-        private set => SetProperty(ref _navigationTarget, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = string.Empty;
 
     /// <summary>The diff summary line.</summary>
     public string DiffSummary
     {
-        get => _diffSummary;
-        private set => SetProperty(ref _diffSummary, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = "No project open";
 
     /// <summary>The selected navigation module.</summary>
     public EditorModuleViewModel? SelectedModule
@@ -263,10 +250,10 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     /// <summary>The selected diagnostic.</summary>
     public DiagnosticItemViewModel? SelectedDiagnostic
     {
-        get => _selectedDiagnostic;
+        get;
         set
         {
-            if (SetProperty(ref _selectedDiagnostic, value))
+            if (SetProperty(ref field, value))
             {
                 NavigateDiagnosticCommand.RaiseCanExecuteChanged();
             }
@@ -294,7 +281,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _session = session;
         session.StateChanged += OnSessionStateChanged;
         AssetsModule.Show(_folder?.Folder, session);
-        _mapModule.AttachSession(session);
+        MapModule.AttachSession(session);
         _definitionModule.AttachSession(session);
         _tilesetModule.AttachSession(session);
         _animationsModule.AttachSession(session);
@@ -393,11 +380,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         ValidationSummary = "Validating…";
         try
         {
-            var result = await _validation.ValidateAsync(
-                    token => session.ValidateAsync(token),
-                    ct,
-                    debounce)
-                .ConfigureAwait(true);
+            var result = await _validation.ValidateAsync(session.ValidateAsync, debounce, ct).ConfigureAwait(true);
 
             // A newer pass may have started after this one completed but before its continuation ran.
             // Only the newest request may touch the panel, so a finished stale pass is dropped.
@@ -430,10 +413,10 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _play.Changed -= OnPlayChanged;
         _play.Dispose();
         _validation.Dispose();
-        _mapModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
-        _mapModule.Objects.EditEventRequested -= OnEditEventRequested;
-        _mapModule.DetachSession();
-        _mapModule.Dispose();
+        MapModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
+        MapModule.Objects.EditEventRequested -= OnEditEventRequested;
+        MapModule.DetachSession();
+        MapModule.Dispose();
         _definitionModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
         _definitionModule.EditStaged -= OnModuleEditStaged;
         _definitionModule.Dispose();
@@ -468,8 +451,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
             DiffSummary = "No project open";
             IsDirty = false;
             _workspaceDiagnostics = [];
-            _diagnostics.Clear();
-            _diffChanges.Clear();
+            Diagnostics.Clear();
+            DiffChanges.Clear();
             RaiseCommandStates();
             return;
         }
@@ -480,14 +463,17 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
             : "Clean";
 
         var diff = session.Diff();
-        _diffChanges.Clear();
+        DiffChanges.Clear();
         foreach (var change in diff.Changes)
         {
-            _diffChanges.Add(new DiffItemViewModel(
-                change.Path,
-                change.Kind.ToString(),
-                ShortHash(change.Before),
-                ShortHash(change.After)));
+            DiffChanges.Add(
+                new DiffItemViewModel(
+                    change.Path,
+                    change.Kind.ToString(),
+                    ShortHash(change.Before),
+                    ShortHash(change.After)
+                )
+            );
         }
 
         DiffSummary = diff.HasChanges
@@ -518,24 +504,23 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 
     private void RefreshDiagnostics()
     {
-        ImmutableArray<Diagnostic> combined = _workspaceDiagnostics
-            .AddRange(_mapModule.EditorDiagnostics)
+        var combined = _workspaceDiagnostics
+            .AddRange(MapModule.EditorDiagnostics)
             .AddRange(_definitionModule.EditorDiagnostics)
             .AddRange(_tilesetModule.EditorDiagnostics)
             .AddRange(_localizationModule.EditorDiagnostics);
         ShowDiagnostics(combined);
         ErrorCount = combined.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         WarningCount = combined.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning);
-        ValidationSummary = ErrorCount > 0
-            ? FormattableString.Invariant($"{ErrorCount} error(s) · {WarningCount} warning(s)")
-            : WarningCount > 0
-                ? FormattableString.Invariant($"Valid · {WarningCount} warning(s)")
-                : "Valid";
+        ValidationSummary =
+            ErrorCount > 0 ? FormattableString.Invariant($"{ErrorCount} error(s) · {WarningCount} warning(s)")
+            : WarningCount > 0 ? FormattableString.Invariant($"Valid · {WarningCount} warning(s)")
+            : "Valid";
     }
 
     private void ShowDiagnostics(IEnumerable<Diagnostic> diagnostics)
     {
-        _diagnostics.Clear();
+        Diagnostics.Clear();
         foreach (var diagnostic in diagnostics)
         {
             var session = _session;
@@ -544,7 +529,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
                 _localizationModule.TryResolveDiagnostic(diagnostic, out var localizationPath) ? localizationPath
                 : session is not null && session.TryResolveDiagnostic(diagnostic, out var sessionPath) ? sessionPath
                 : null;
-            _diagnostics.Add(new DiagnosticItemViewModel(diagnostic, target, NavigateToDiagnostic));
+            Diagnostics.Add(new DiagnosticItemViewModel(diagnostic, target, NavigateToDiagnostic));
         }
     }
 
@@ -552,7 +537,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     {
         var path = DocumentPath.Definition(id);
         SelectedModule = Modules.FirstOrDefault(module =>
-            string.Equals(module.Id, ModuleFor(path), StringComparison.Ordinal)) ?? SelectedModule;
+            string.Equals(module.Id, ModuleFor(path), StringComparison.Ordinal)
+        ) ?? SelectedModule;
         _ = _definitionModule.Select(path);
     }
 
@@ -566,7 +552,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 
         var moduleId = ModuleFor(path);
         var module = Modules.FirstOrDefault(candidate =>
-            string.Equals(candidate.Id, moduleId, StringComparison.Ordinal));
+            string.Equals(candidate.Id, moduleId, StringComparison.Ordinal)
+        );
         if (module is not null)
         {
             SelectedModule = module;
@@ -608,8 +595,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
             _ => "validation",
         };
 
-    private static string? ShortHash(ContentHash? hash) =>
-        hash is { } value ? value.ToHex()[..8] : null;
+    private static string? ShortHash(ContentHash? hash) => hash is { } value ? value.ToHex()[..8] : null;
 
     private async Task ValidateAfterEditAsync()
     {

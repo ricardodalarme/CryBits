@@ -60,8 +60,9 @@ public sealed class MapTargetPicker
             _objects.TargetY = tile.Y;
             Return(back);
             _activate(MapToolKind.Object);
-            _draft.Report(FormattableString.Invariant(
-                $"Destination set to {tile.X},{tile.Y}. Click where the object stands."));
+            _draft.Report(
+                FormattableString.Invariant($"Destination set to {tile.X},{tile.Y}. Click where the object stands.")
+            );
             return true;
         }
 
@@ -70,8 +71,9 @@ public sealed class MapTargetPicker
         _warp.TargetY = tile.Y;
         Return(back);
         _activate(MapToolKind.Warp);
-        _draft.Report(FormattableString.Invariant(
-            $"Warps placed now lead to {tile.X},{tile.Y}. Click where the warp starts."));
+        _draft.Report(
+            FormattableString.Invariant($"Warps placed now lead to {tile.X},{tile.Y}. Click where the warp starts.")
+        );
         return true;
     }
 

@@ -1,8 +1,8 @@
-using CryBits.Gameplay.Shared.Ai;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Ai;
 using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Movement;
@@ -49,7 +49,8 @@ public static class EventRoutePlanner
         EntityHandle handle,
         MapId map,
         string placeName,
-        out WorldPosition point)
+        out WorldPosition point
+    )
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(world);

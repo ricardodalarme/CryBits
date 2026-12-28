@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Assets;
 using CryBits.Content.Bundles;
 using CryBits.Content.Catalogs;
@@ -7,8 +9,6 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Rendering.Assets;
-using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Client.Content;
 
@@ -59,24 +59,25 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
 
     private static Compiled Read(string file, GameModel? modules)
     {
-        byte[] bundle = File.ReadAllBytes(file);
-        ContentHash schema = ContentSchemaIdentity.Compute(ContentSchemaVersion.Current);
+        var bundle = File.ReadAllBytes(file);
+        var schema = ContentSchemaIdentity.Compute(ContentSchemaVersion.Current);
 
-        ContentSnapshotReadResult decoded = ContentBundleSnapshotReader.Read(
+        var decoded = ContentBundleSnapshotReader.Read(
             bundle,
             schema,
-            effects: ModuleFolder.LoadEffects(Path.GetDirectoryName(file)!, new RpgShared()));
+            effects: ModuleFolder.LoadEffects(Path.GetDirectoryName(file)!, new RpgShared())
+        );
         if (decoded.Snapshot is null)
         {
             throw new InvalidDataException($"{file}: {decoded.Error?.Message}");
         }
 
-        ContentBundleReadResult container = ContentBundleReader.Read(bundle, schema);
-        ContentSection section = container.Bundle!.Sections.Single(
-            static s => (ushort)s.Id == (ushort)ContentSectionId.Assets);
+        var container = ContentBundleReader.Read(bundle, schema);
+        var section = container.Bundle!.Sections.Single(static s => (ushort)s.Id == (ushort)ContentSectionId.Assets);
         ImmutableArray<ContentUiFile> uiFiles = [];
-        ContentSection? uiSection = container.Bundle.Sections.FirstOrDefault(
-            static s => (ushort)s.Id == (ushort)ContentSectionId.UiFiles);
+        ContentSection? uiSection = container.Bundle.Sections.FirstOrDefault(static s =>
+            (ushort)s.Id == (ushort)ContentSectionId.UiFiles
+        );
         if (uiSection is { Payload.Length: > 0 } present)
         {
             try
@@ -93,7 +94,8 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
         if (modules is not null)
         {
             snapshot = snapshot.WithDefinitions(
-                modules.LoadDefinitions(Path.GetDirectoryName(file)!, snapshot.Definitions));
+                modules.LoadDefinitions(Path.GetDirectoryName(file)!, snapshot.Definitions)
+            );
         }
 
         var assetSection = AssetSectionCodec.Read(section.Payload.Span);
@@ -102,7 +104,8 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
             snapshot,
             assetSection.Assets.ToDictionary(static asset => asset.Id),
             assetSection.Pages.ToDictionary(static page => page.Index),
-            uiFiles);
+            uiFiles
+        );
     }
 
     /// <inheritdoc />
@@ -131,13 +134,16 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
         var current = _compiled;
         if (!revision.IsEmpty && revision != current.Snapshot.Revision)
         {
-            return Task.FromResult(ContentSnapshotLoadResult.Fail(
-                revision,
-                $"The server runs content {revision.Value:D} and this game folder is {current.Snapshot.Revision.Value:D}. " +
-                "Build the game once and give both programs the same folder."));
+            return Task.FromResult(
+                ContentSnapshotLoadResult.Fail(
+                    revision,
+                    $"The server runs content {revision.Value:D} and this game folder is {current.Snapshot.Revision.Value:D}. "
+                        + "Build the game once and give both programs the same folder."
+                )
+            );
         }
 
-        ContentHash hash = ContentHash.From(current.Bundle);
+        var hash = ContentHash.From(current.Bundle);
         _cache.Store(current.Snapshot.Revision, hash, current.Bundle);
         return Task.FromResult(ContentSnapshotLoadResult.Ok(current.Snapshot, hash));
     }
@@ -146,22 +152,25 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
     public bool TryGet(AssetId id, [NotNullWhen(true)] out AssetImage? image)
     {
         image = null;
-        if (!_compiled.Assets.TryGetValue(id, out CompiledAsset? asset)
+        if (
+            !_compiled.Assets.TryGetValue(id, out var asset)
             || asset.Rect is not { } rect
             || rect.Width <= 0
             || rect.Height <= 0
-            || !_compiled.Pages.TryGetValue(asset.Descriptor.AtlasPage, out AtlasPage? page))
+            || !_compiled.Pages.TryGetValue(asset.Descriptor.AtlasPage, out var page)
+        )
         {
             return false;
         }
 
         var format = page.Format == AtlasPageFormat.Alpha8 ? AssetImageFormat.Alpha8 : AssetImageFormat.Rgba8888;
-        int bytes = AssetImage.BytesPerPixel(format);
+        var bytes = AssetImage.BytesPerPixel(format);
         var pixels = new byte[rect.Width * rect.Height * bytes];
-        ReadOnlySpan<byte> source = page.Pixels.AsSpan();
+        var source = page.Pixels.AsSpan();
         for (var row = 0; row < rect.Height; row++)
         {
-            source.Slice((((rect.Y + row) * page.Width) + rect.X) * bytes, rect.Width * bytes)
+            source
+                .Slice((((rect.Y + row) * page.Width) + rect.X) * bytes, rect.Width * bytes)
                 .CopyTo(pixels.AsSpan(row * rect.Width * bytes));
         }
 
@@ -175,9 +184,10 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
     /// <returns>Whether the game has that audio.</returns>
     public bool TryGetAudio(AssetId id, [NotNullWhen(true)] out byte[]? bytes)
     {
-        bytes = _compiled.Assets.TryGetValue(id, out CompiledAsset? asset) && asset.Audio is not null && !asset.Blob.IsDefaultOrEmpty
-            ? [.. asset.Blob]
-            : null;
+        bytes =
+            _compiled.Assets.TryGetValue(id, out var asset) && asset.Audio is not null && !asset.Blob.IsDefaultOrEmpty
+                ? [.. asset.Blob]
+                : null;
         return bytes is not null;
     }
 
@@ -186,7 +196,8 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
         ContentSnapshot Snapshot,
         Dictionary<AssetId, CompiledAsset> Assets,
         Dictionary<int, AtlasPage> Pages,
-        ImmutableArray<ContentUiFile> UiFiles);
+        ImmutableArray<ContentUiFile> UiFiles
+    );
 
     private static string FindBundle(string path)
     {
@@ -195,10 +206,11 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
             return path;
         }
 
-        string[] bundles = Directory.Exists(path) ? Directory.GetFiles(path, "*.cbz") : [];
+        var bundles = Directory.Exists(path) ? Directory.GetFiles(path, "*.cbz") : [];
         return bundles.Length == 1
             ? bundles[0]
             : throw new InvalidDataException(
-                $"{path}: expected one compiled bundle (*.cbz), found {bundles.Length}. Build the game first.");
+                $"{path}: expected one compiled bundle (*.cbz), found {bundles.Length}. Build the game first."
+            );
     }
 }

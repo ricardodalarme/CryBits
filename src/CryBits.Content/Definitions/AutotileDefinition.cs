@@ -17,8 +17,6 @@ namespace CryBits.Content.Definitions;
 /// </remarks>
 public sealed record AutotileDefinition
 {
-    private readonly System.Collections.Immutable.ImmutableArray<int> _tiles = [];
-
     /// <summary>The local name of the autotile, unique inside its tileset.</summary>
     public required string Name { get; init; }
 
@@ -28,9 +26,9 @@ public sealed record AutotileDefinition
     /// <summary>The tileset tile indices in pattern-slot order.</summary>
     public System.Collections.Immutable.ImmutableArray<int> Tiles
     {
-        get => _tiles;
-        init => _tiles = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>Returns <see langword="true"/> when the layout is defined and <see cref="Tiles"/> has one entry per slot.</summary>
     public bool HasValidTileCount() =>
@@ -46,10 +44,10 @@ public sealed record AutotileDefinition
         {
             var reason = AutotileRules.IsDefined(Layout)
                 ? FormattableString.Invariant(
-                    $"does not define {AutotileRules.TileCount(Layout)} tiles for its {Layout} layout")
+                    $"does not define {AutotileRules.TileCount(Layout)} tiles for its {Layout} layout"
+                )
                 : FormattableString.Invariant($"uses the undefined {Layout} layout");
-            throw new InvalidOperationException(
-                FormattableString.Invariant($"The autotile '{Name}' {reason}."));
+            throw new InvalidOperationException(FormattableString.Invariant($"The autotile '{Name}' {reason}."));
         }
 
         return Tiles[AutotileRules.PatternIndex(Layout, rawMask)];

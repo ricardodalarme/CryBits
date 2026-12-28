@@ -1,6 +1,7 @@
 using CryBits.Persistence.Models;
-
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
+
+using CryBits.Persistence.Tests.Models;
 
 namespace CryBits.Persistence.Tests.EfCore;
 
@@ -14,17 +15,21 @@ public sealed class SqliteStaffRoleRepositoryTests
     public async Task The_migration_adds_the_assignment_table_and_assign_revoke_round_trip()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
-        var account = TestData.Account(usernameNormalized: "holder", id: Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000a1"));
+        var account = TestData.Account(
+            usernameNormalized: "holder",
+            id: Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000a1")
+        );
         await database.SeedAsync(account);
 
         await using (var store = database.CreateStore())
         {
             var missing = await store.StaffRoles.GetAsync(account.Id);
             Assert.True(missing.IsFailure);
-            Assert.Equal(CryBits.Persistence.PersistenceErrors.NotFound, missing.Error.Code);
+            Assert.Equal(PersistenceErrors.NotFound, missing.Error.Code);
 
             var assigned = await store.StaffRoles.AssignAsync(
-                new StaffRoleAssignmentRecord(account.Id, RoleA, "host", TestData.Created));
+                new StaffRoleAssignmentRecord(account.Id, RoleA, "host", TestData.Created)
+            );
             Assert.True(assigned.IsSuccess, assigned.IsFailure ? assigned.Error.Message : null);
         }
 
@@ -37,7 +42,8 @@ public sealed class SqliteStaffRoleRepositoryTests
             Assert.Equal("host", read.Value.AssignedBy);
 
             var replaced = await restarted.StaffRoles.AssignAsync(
-                new StaffRoleAssignmentRecord(account.Id, RoleB, "owner", TestData.Created.AddMinutes(1)));
+                new StaffRoleAssignmentRecord(account.Id, RoleB, "owner", TestData.Created.AddMinutes(1))
+            );
             Assert.True(replaced.IsSuccess, replaced.IsFailure ? replaced.Error.Message : null);
             Assert.Equal(RoleB, (await restarted.StaffRoles.GetAsync(account.Id)).Value.RoleId);
             Assert.Single((await restarted.StaffRoles.ListAsync()).Value);
@@ -55,13 +61,21 @@ public sealed class SqliteStaffRoleRepositoryTests
     public async Task Deleting_an_account_removes_its_role_assignment()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
-        var account = TestData.Account(usernameNormalized: "deleted", id: Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000a2"));
+        var account = TestData.Account(
+            usernameNormalized: "deleted",
+            id: Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000a2")
+        );
         await database.SeedAsync(account);
 
         await using (var store = database.CreateStore())
         {
-            Assert.True((await store.StaffRoles.AssignAsync(
-                new StaffRoleAssignmentRecord(account.Id, RoleA, "host", TestData.Created))).IsSuccess);
+            Assert.True(
+                (
+                    await store.StaffRoles.AssignAsync(
+                        new StaffRoleAssignmentRecord(account.Id, RoleA, "host", TestData.Created)
+                    )
+                ).IsSuccess
+            );
             var deleted = await store.Accounts.DeleteAsync(account.Id, 0);
             Assert.True(deleted.IsSuccess, deleted.IsFailure ? deleted.Error.Message : null);
         }

@@ -58,10 +58,11 @@ public static class SheetAnchors
     /// <summary>Whether a direction row faces left, where a single held picture is flipped.</summary>
     /// <param name="directions">The body sheet's direction count.</param>
     /// <param name="direction">The zero-based row.</param>
-    public static bool FacesLeft(SpriteSheetDirections directions, int direction) => directions switch
-    {
-        SpriteSheetDirections.Four => direction == 3,
-        SpriteSheetDirections.Eight => direction > 4,
-        _ => false,
-    };
+    public static bool FacesLeft(SpriteSheetDirections directions, int direction) =>
+        directions switch
+        {
+            SpriteSheetDirections.Four => direction == 3,
+            SpriteSheetDirections.Eight => direction > 4,
+            _ => false,
+        };
 }

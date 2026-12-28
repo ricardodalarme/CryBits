@@ -16,8 +16,9 @@ public static class NetworkContract
 
     private static readonly ImmutableArray<string> MessageLines =
     [
-        .. MessageRegistry.Messages.Select(m => ContractDescription.Line("message", m.Id, m.Name, m.Type)
-            + " on " + MessageChannels.Of(m.Id)),
+        .. MessageRegistry.Messages.Select(m =>
+            ContractDescription.Line("message", m.Id, m.Name, m.Type) + " on " + MessageChannels.Of(m.Id)
+        ),
     ];
 
     /// <summary>One line for each message and for each registration of the game.</summary>
@@ -43,13 +44,13 @@ public static class NetworkContract
     public static ImmutableArray<string> SummaryFor(GameModel game) => Summarize(LinesFor(game));
 
     private static ImmutableArray<string> Summarize(IEnumerable<string> lines) =>
-    [
-        .. lines.Select(line =>
-        {
-            var parts = line.Split(' ', 4);
-            return $"{parts[0]} {parts[2]} {ContentHash.FromUtf8(line).ToHex()[..8]}";
-        }),
-    ];
+        [
+            .. lines.Select(line =>
+            {
+                var parts = line.Split(' ', 4);
+                return $"{parts[0]} {parts[2]} {ContentHash.FromUtf8(line).ToHex()[..8]}";
+            }),
+        ];
 
     /// <summary>The summary in development builds, and nothing in release builds.</summary>
     /// <param name="game">The frozen game model the program loaded.</param>

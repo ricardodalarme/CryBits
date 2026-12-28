@@ -29,7 +29,8 @@ internal struct RoundTripEstimator
             throw new ArgumentOutOfRangeException(
                 nameof(sampleMilliseconds),
                 sampleMilliseconds,
-                "A round-trip sample must not be negative.");
+                "A round-trip sample must not be negative."
+            );
         }
 
         if (Samples == 0)

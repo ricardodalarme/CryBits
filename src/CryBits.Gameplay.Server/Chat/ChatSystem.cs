@@ -1,22 +1,22 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Shared.Inventory;
-using System.Globalization;
-using System.Text;
-using System.Text.RegularExpressions;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
-using CryBits.Contracts.Common;
-using CryBits.Contracts.Movement;
-using CryBits.Content.Definitions;
-using CryBits.Core.Collections;
-using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Gameplay.Server.Chat;
 
@@ -78,7 +78,8 @@ namespace CryBits.Gameplay.Server.Chat;
     Phase = SystemPhase.Simulation,
     Reads = [typeof(PlayerProfile), typeof(Position), typeof(VitalPools), typeof(Appearance), typeof(InventoryState)],
     RunsAfter = ["rpg.movement", "rpg.combat", "rpg.vitals_regen", "rpg.inventory", "rpg.equipment"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed partial class ChatSystem : ISystem
 {
     /// <summary>The maximum number of accepted messages one sender may post in one tick.</summary>
@@ -104,7 +105,10 @@ public sealed partial class ChatSystem : ISystem
     private const string EmptyWhisperText = "ui.chat.refused.empty_whisper";
     private const string TooLongText = "ui.chat.refused.too_long";
 
-    private readonly Dictionary<(EntityKey Sender, string Channel, EntityKey To), (string Line, int Times, long Tick)> _last = [];
+    private readonly Dictionary<
+        (EntityKey Sender, string Channel, EntityKey To),
+        (string Line, int Times, long Tick)
+    > _last = [];
     private readonly VariableStore? _variables;
     private readonly IPartyQuery? _parties;
     private readonly IGameDay? _day;
@@ -123,7 +127,8 @@ public sealed partial class ChatSystem : ISystem
         IChatRoutingQuery? routing = null,
         VariableStore? variables = null,
         IPartyQuery? parties = null,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         _variables = variables;
         _parties = parties;
@@ -157,7 +162,10 @@ public sealed partial class ChatSystem : ISystem
 
             // A command of the game is run by the event system, also for a player who may not speak. It
             // counts toward the sender's limit, which the event system applies to commands itself.
-            if (command.Command.Channel != ChatChannel.System && IsGameCommand(context, FixedString256.From(command.Command.Message)))
+            if (
+                command.Command.Channel != ChatChannel.System
+                && IsGameCommand(context, FixedString256.From(command.Command.Message))
+            )
             {
                 _acceptedSenders.Add(command.Actor);
                 continue;
@@ -214,7 +222,7 @@ public sealed partial class ChatSystem : ISystem
         var recipientName = default(FixedString64);
 
         // A mistyped command is told to its writer, so that no secret is said aloud.
-        if (kind == ChatChannel.Local && line.StartsWith('/'))
+        if (kind == ChatChannel.Local && line.StartsWith('/', StringComparison.Ordinal))
         {
             SlashLine.TryRead(line, out var word, out var rest);
             if (word is "w" or "whisper")
@@ -248,9 +256,10 @@ public sealed partial class ChatSystem : ISystem
         if (kind != ChatChannel.Private)
         {
             // A command names the channel; otherwise the audience asked for picks the first such channel.
-            channel ??= kind == ChatChannel.Local
-                ? ChatChannelDefinition.Default(context.Content)
-                : ChatChannelDefinition.Of(context.Content).FirstOrDefault(c => KindOf(c.Range) == kind);
+            channel ??=
+                kind == ChatChannel.Local
+                    ? ChatChannelDefinition.Default(context.Content)
+                    : ChatChannelDefinition.Of(context.Content).FirstOrDefault(c => KindOf(c.Range) == kind);
             if (channel is null || channel.ReadOnly)
             {
                 return Refuse(context, command, ReadOnlyText);
@@ -269,7 +278,14 @@ public sealed partial class ChatSystem : ISystem
         if (channel is not null && !channel.Conditions.IsEmpty)
         {
             var conditions = new ConditionContext(
-                world, context.Content, actor, variables: _variables, parties: _parties, tick: context.Tick, day: _day);
+                world,
+                context.Content,
+                actor,
+                variables: _variables,
+                parties: _parties,
+                tick: context.Tick,
+                day: _day
+            );
             if (!ConditionEvaluator.EvaluateAll(in conditions, channel.Conditions).Passed)
             {
                 return Refuse(context, command, ConditionText);
@@ -286,7 +302,7 @@ public sealed partial class ChatSystem : ISystem
             return Refuse(context, command, WebAddressText);
         }
 
-        var now = (long)context.Tick.Tick.Value;
+        var now = context.Tick.Tick.Value;
         var waitKey = channel is { WaitSeconds: > 0 } ? "rpg.chat.wait." + channel.Command : null;
         var wait = (long)(channel?.WaitSeconds ?? 0) * context.Tick.Rate.Hertz;
         if (waitKey is not null && _variables is not null)
@@ -320,9 +336,7 @@ public sealed partial class ChatSystem : ISystem
         }
 
         var profile = world.Read<PlayerProfile>(actor);
-        var name = profile.Mark.IsEmpty
-            ? profile.Name
-            : FixedString64.Join(profile.Mark, profile.Name);
+        var name = profile.Mark.IsEmpty ? profile.Name : FixedString64.Join(profile.Mark, profile.Name);
         var fact = new ChatMessageEvent(
             actor,
             kind,
@@ -332,7 +346,8 @@ public sealed partial class ChatSystem : ISystem
             FixedString64.From(channel?.Command ?? string.Empty),
             sender,
             name,
-            recipientName);
+            recipientName
+        );
 
         if (kind is ChatChannel.Party or ChatChannel.Trade && _routing is not null)
         {
@@ -353,20 +368,24 @@ public sealed partial class ChatSystem : ISystem
         return true;
     }
 
-    private static ChatChannel KindOf(ChatRange range) => range switch
-    {
-        ChatRange.Map => ChatChannel.Map,
-        ChatRange.Server => ChatChannel.Global,
-        ChatRange.Party => ChatChannel.Party,
-        ChatRange.Trade => ChatChannel.Trade,
-        _ => ChatChannel.Local,
-    };
+    private static ChatChannel KindOf(ChatRange range) =>
+        range switch
+        {
+            ChatRange.Map => ChatChannel.Map,
+            ChatRange.Server => ChatChannel.Global,
+            ChatRange.Party => ChatChannel.Party,
+            ChatRange.Trade => ChatChannel.Trade,
+            _ => ChatChannel.Local,
+        };
 
     // A name can have spaces, so the longest start of the line that names a player wins.
-    private bool TryTakeName(
-        World world, string rest, out EntityKey player, out FixedString64 name, out string message)
+    private bool TryTakeName(World world, string rest, out EntityKey player, out FixedString64 name, out string message)
     {
-        for (var end = rest.LastIndexOf(' '); end > 0; end = rest.LastIndexOf(' ', end - 1))
+        for (
+            var end = rest.LastIndexOf(' ', StringComparison.Ordinal);
+            end > 0;
+            end = rest.LastIndexOf(' ', end - 1, StringComparison.Ordinal)
+        )
         {
             if (TryFind(world, rest[..end], out player, out name))
             {
@@ -412,16 +431,25 @@ public sealed partial class ChatSystem : ISystem
     {
         line = line.Replace(ChatText.ItemPrefix, "{item ", StringComparison.Ordinal);
         var links = 0;
-        for (var at = line.IndexOf(ChatText.BagPrefix, StringComparison.Ordinal);
+        for (
+            var at = line.IndexOf(ChatText.BagPrefix, StringComparison.Ordinal);
             at >= 0 && links < MaxLinks;
-            at = line.IndexOf(ChatText.BagPrefix, at + 1, StringComparison.Ordinal))
+            at = line.IndexOf(ChatText.BagPrefix, at + 1, StringComparison.Ordinal)
+        )
         {
             var start = at + ChatText.BagPrefix.Length;
-            var end = line.IndexOf('}', start);
-            if (end < 0
-                || !int.TryParse(line.AsSpan(start, end - start), NumberStyles.None, CultureInfo.InvariantCulture, out var slot)
+            var end = line.IndexOf('}', start, StringComparison.Ordinal);
+            if (
+                end < 0
+                || !int.TryParse(
+                    line.AsSpan(start, end - start),
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out var slot
+                )
                 || slot >= InventoryState.Capacity
-                || !world.Has<InventoryState>(actor))
+                || !world.Has<InventoryState>(actor)
+            )
             {
                 continue;
             }
@@ -443,7 +471,8 @@ public sealed partial class ChatSystem : ISystem
     // "www." or a name with a common ending, such as "spam.example/buy".
     [GeneratedRegex(
         @"www\.|[a-z0-9-]\.(com|net|org|io|gg|br|co|tv|xyz|info|biz|ru|cn|uk|app|dev|site|online|shop|top|link|ly|club|store|example|invalid|test)(?![a-z0-9-])",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex WebAddress();
 
     // A shout in capital letters is said in small ones.
@@ -458,7 +487,8 @@ public sealed partial class ChatSystem : ISystem
     // Kept by the zone only, so it is never saved.
     private bool IsRepeat((EntityKey, string, EntityKey) to, string line, long now, int hertz)
     {
-        var times = _last.TryGetValue(to, out var last)
+        var times =
+            _last.TryGetValue(to, out var last)
             && now - last.Tick < (long)RepeatSeconds * hertz
             && string.Equals(last.Line, line, StringComparison.OrdinalIgnoreCase)
                 ? last.Times + 1
@@ -474,18 +504,20 @@ public sealed partial class ChatSystem : ISystem
 
     private static bool Refuse(in SystemContext context, in PlayerCommand<SendChat> command, string textKey)
     {
-        context.Events?.Emit(new CommandRejectedEvent(
-            command.Actor,
-            command.Sequence,
-            CommandRejectionReason.Custom,
-            context.Tick.Tick,
-            RefusalText.From(textKey)));
+        context.Events?.Emit(
+            new CommandRejectedEvent(
+                command.Actor,
+                command.Sequence,
+                CommandRejectionReason.Custom,
+                context.Tick.Tick,
+                RefusalText.From(textKey)
+            )
+        );
         return false;
     }
 
     private static bool IsGameCommand(in SystemContext context, in FixedString256 message) =>
-        TrySanitize(message, out var line)
-        && SlashLine.IsCommand(context.Content, line.ToString() ?? string.Empty);
+        TrySanitize(message, out var line) && SlashLine.IsCommand(context.Content, line.ToString() ?? string.Empty);
 
     /// <summary>Counts the accepted messages of the same sender in this tick.</summary>
     private int CountAccepted(EntityHandle actor)
@@ -581,6 +613,6 @@ public sealed partial class ChatSystem : ISystem
         in SystemContext context,
         EntityHandle actor,
         uint sequence,
-        CommandRejectionReason reason) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 }

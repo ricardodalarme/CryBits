@@ -12,27 +12,28 @@ public sealed class ServerTickDriverControlTests
     [Fact]
     public async Task Driver_pauses_and_steps_exactly_the_requested_ticks()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         var clock = new ManualMonotonicClock();
         using var lifetime = new CancellationTokenSource();
         var step = new RecordingTickStep();
         var driver = new ServerTickDriver(step, ThirtyHertz, clock);
-        Task running = Task.Run(() => driver.RunAsync(lifetime.Token), ct);
+        var running = Task.Run(() => driver.RunAsync(lifetime.Token), ct);
         try
         {
             await driver.PauseAsync(ct).WaitAsync(Timeout, ct);
             Assert.True(driver.IsPaused);
 
-            long pausedAt = driver.LastTick.Value;
+            var pausedAt = driver.LastTick.Value;
             await Task.Delay(50, ct);
             Assert.Equal(pausedAt, driver.LastTick.Value);
 
-            Tick last = await driver.StepAsync(5, ct).WaitAsync(Timeout, ct);
+            var last = await driver.StepAsync(5, ct).WaitAsync(Timeout, ct);
             Assert.Equal(pausedAt + 5, last.Value);
             Assert.Equal(pausedAt + 5, driver.LastTick.Value);
             Assert.Equal(
                 [pausedAt + 1, pausedAt + 2, pausedAt + 3, pausedAt + 4, pausedAt + 5],
-                step.Ticks.TakeLast(5));
+                step.Ticks.TakeLast(5)
+            );
 
             await Task.Delay(50, ct);
             Assert.Equal(pausedAt + 5, driver.LastTick.Value);
@@ -51,8 +52,9 @@ public sealed class ServerTickDriverControlTests
     public async Task Driver_step_requires_positive_ticks()
     {
         var driver = new ServerTickDriver(new RecordingTickStep(), ThirtyHertz, new ManualMonotonicClock());
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => driver.StepAsync(0, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            driver.StepAsync(0, TestContext.Current.CancellationToken)
+        );
         await driver.DisposeAsync();
     }
 

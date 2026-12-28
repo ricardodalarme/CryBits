@@ -1,18 +1,19 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
-using CryBits.Networking.Abstractions;
 using CryBits.Networking.Security;
 
 namespace CryBits.Networking.Tests.Security;
 
 public sealed class ConnectTokenTests
 {
-    private static readonly CanonicalClientAddress IpV4 =
-        CanonicalClientAddress.From(System.Net.IPAddress.Parse("192.0.2.10"));
+    private static readonly CanonicalClientAddress IpV4 = CanonicalClientAddress.From(
+        System.Net.IPAddress.Parse("192.0.2.10")
+    );
 
-    private static readonly CanonicalClientAddress IpV6 =
-        CanonicalClientAddress.From(System.Net.IPAddress.Parse("2001:db8:1:2:aaaa:bbbb:cccc:dddd"));
+    private static readonly CanonicalClientAddress IpV6 = CanonicalClientAddress.From(
+        System.Net.IPAddress.Parse("2001:db8:1:2:aaaa:bbbb:cccc:dddd")
+    );
 
     [Fact]
     public void Canonical_address_keeps_ipv4_exact_and_masks_ipv6_to_64()
@@ -35,7 +36,7 @@ public sealed class ConnectTokenTests
 
         // Wire form round-trips family and bytes.
         Span<byte> buffer = stackalloc byte[9];
-        int written = IpV6.WriteTo(buffer);
+        var written = IpV6.WriteTo(buffer);
         Assert.Equal(9, written);
         Assert.True(CanonicalClientAddress.TryRead(buffer[..written], out var read));
         Assert.Equal(IpV6, read);
@@ -49,10 +50,10 @@ public sealed class ConnectTokenTests
         var random = new CountingRandomSource(0x11);
         var ring = new ConnectTokenKeyRing(random, () => 0);
         var issuer = new ConnectTokenIssuer(ring, random);
-        long issuedAt = 1_700_000_000_000;
+        var issuedAt = 1_700_000_000_000;
         var accountId = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
 
-        using IssuedConnectToken issued = issuer.Issue(accountId, 42, IpV4, issuedAt);
+        using var issued = issuer.Issue(accountId, 42, IpV4, issuedAt);
 
         Assert.Equal(ConnectTokenCodec.IpV4TokenSize, issued.Token.Length);
         Assert.Equal(147, issued.Token.Length);
@@ -64,7 +65,7 @@ public sealed class ConnectTokenTests
 
         Span<byte> key = stackalloc byte[32];
         Assert.True(ring.TryResolve(header.KeyId, 0, key));
-        Assert.True(ConnectTokenCodec.TryOpen(issued.Token.Span, key, out ConnectTokenContents? contents));
+        Assert.True(ConnectTokenCodec.TryOpen(issued.Token.Span, key, out var contents));
         Assert.NotNull(contents);
         using (contents)
         {
@@ -77,13 +78,19 @@ public sealed class ConnectTokenTests
         }
 
         // Independent layout check: decrypt with explicitly derived key and read fields in order.
-        ReadOnlySpan<byte> token = issued.Token.Span;
-        byte[] nonce = token.Slice(10, 12).ToArray();
-        byte[] tokenId = token.Slice(22, 16).ToArray();
+        var token = issued.Token.Span;
+        var nonce = token.Slice(10, 12).ToArray();
+        var tokenId = token.Slice(22, 16).ToArray();
         byte[] salt = [.. nonce, .. tokenId];
-        byte[] derived = HKDF.DeriveKey(HashAlgorithmName.SHA256, key.ToArray(), 32, salt, Encoding.ASCII.GetBytes("CryBits/1/token-encrypt"));
+        var derived = HKDF.DeriveKey(
+            HashAlgorithmName.SHA256,
+            key.ToArray(),
+            32,
+            salt,
+            Encoding.ASCII.GetBytes("CryBits/1/token-encrypt")
+        );
         byte[] aad = [.. Encoding.ASCII.GetBytes("CryBits/1/connect-token"), .. token[..38]];
-        byte[] plaintext = new byte[93];
+        var plaintext = new byte[93];
         using (var aes = new AesGcm(derived, 16))
         {
             aes.Decrypt(nonce, token[38..131], token[131..147], plaintext, aad);
@@ -97,7 +104,10 @@ public sealed class ConnectTokenTests
         Assert.Equal(issued.ServerToClientRootKey.ToArray(), plaintext[61..93]);
 
         // A fixed golden digest of the deterministic token freezes version, header and field order.
-        Assert.Equal("2b5f615729c455ca9063ef3a6470c72b39f2f8068553847e471c8b90cde570d8", Convert.ToHexString(SHA256.HashData(issued.Token.ToArray())).ToLowerInvariant());
+        Assert.Equal(
+            "2b5f615729c455ca9063ef3a6470c72b39f2f8068553847e471c8b90cde570d8",
+            Convert.ToHexString(SHA256.HashData(issued.Token.ToArray())).ToLowerInvariant()
+        );
     }
 
     [Fact]
@@ -106,12 +116,12 @@ public sealed class ConnectTokenTests
         var random = new CountingRandomSource(0x21);
         var ring = new ConnectTokenKeyRing(random, () => 0);
         var issuer = new ConnectTokenIssuer(ring, random);
-        using IssuedConnectToken issued = issuer.Issue(Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"), 7, IpV6, 1000);
+        using var issued = issuer.Issue(Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"), 7, IpV6, 1000);
 
         Assert.Equal(151, issued.Token.Length);
         Span<byte> key = stackalloc byte[32];
         Assert.True(ring.TryResolve(1, 0, key));
-        Assert.True(ConnectTokenCodec.TryOpen(issued.Token.Span, key, out ConnectTokenContents? contents));
+        Assert.True(ConnectTokenCodec.TryOpen(issued.Token.Span, key, out var contents));
         using (contents)
         {
             Assert.Equal(IpV6, contents!.BoundClientAddress);
@@ -153,11 +163,11 @@ public sealed class ConnectTokenTests
         var random = new CountingRandomSource(0x31);
         var ring = new ConnectTokenKeyRing(random, () => 0);
         var issuer = new ConnectTokenIssuer(ring, random);
-        using IssuedConnectToken issued = issuer.Issue(Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"), 1, IpV4, 10);
+        using var issued = issuer.Issue(Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"), 1, IpV4, 10);
         Span<byte> key = stackalloc byte[32];
         Assert.True(ring.TryResolve(1, 0, key));
 
-        foreach (int offset in new[] { 1, 2, 10, 22, 38, 100, 146 })
+        foreach (var offset in new[] { 1, 2, 10, 22, 38, 100, 146 })
         {
             var altered = issued.Token.ToArray();
             altered[offset] ^= 0x01;
@@ -175,10 +185,10 @@ public sealed class ConnectTokenTests
         var random = new CountingRandomSource(0x41);
         var ring = new ConnectTokenKeyRing(random, () => 0);
         var issuer = new ConnectTokenIssuer(ring, random);
-        using IssuedConnectToken issued = issuer.Issue(Guid.NewGuid(), 1, IpV4, 10);
+        using var issued = issuer.Issue(Guid.NewGuid(), 1, IpV4, 10);
         Span<byte> key = stackalloc byte[32];
         Assert.True(ring.TryResolve(1, 0, key));
-        Assert.True(ConnectTokenCodec.TryOpen(issued.Token.Span, key, out ConnectTokenContents? contents));
+        Assert.True(ConnectTokenCodec.TryOpen(issued.Token.Span, key, out var contents));
         Assert.NotNull(contents);
         contents!.Dispose();
 
@@ -202,7 +212,7 @@ public sealed class ConnectTokenTests
         // A token issued before a restart fails decryption under the new process key.
         var random = new CountingRandomSource(0x44);
         var issuer = new ConnectTokenIssuer(firstRing, random);
-        using IssuedConnectToken issued = issuer.Issue(Guid.NewGuid(), 1, IpV4, 10);
+        using var issued = issuer.Issue(Guid.NewGuid(), 1, IpV4, 10);
         Assert.True(ConnectTokenCodec.TryOpen(issued.Token.Span, firstKey, out _));
         Assert.False(ConnectTokenCodec.TryOpen(issued.Token.Span, secondKey, out _));
         firstRing.Dispose();
@@ -215,17 +225,17 @@ public sealed class ConnectTokenTests
         long now = 1_000;
         var ring = new ConnectTokenKeyRing(new CountingRandomSource(0x01), () => now);
         Span<byte> first = stackalloc byte[32];
-        Assert.True(ring.TryCopyCurrent(out byte firstId, first));
+        Assert.True(ring.TryCopyCurrent(out var firstId, first));
         Assert.Equal((byte)1, firstId);
 
-        byte secondId = ring.Rotate(now);
+        var secondId = ring.Rotate(now);
         Assert.Equal((byte)2, secondId);
         Assert.True(ring.HasRetainedPreviousKey(now));
         Assert.True(ring.TryResolve(1, now + 59_999, first));
         Assert.False(ring.TryResolve(1, now + 60_000, first));
 
         // Second rotation before the previous retention expires drops the older key at once.
-        byte thirdId = ring.Rotate(now + 1_000);
+        var thirdId = ring.Rotate(now + 1_000);
         Assert.Equal((byte)3, thirdId);
         Assert.False(ring.TryResolve(1, now + 1_000, first));
         Assert.True(ring.TryResolve(2, now + 1_000, first));
@@ -237,14 +247,14 @@ public sealed class ConnectTokenTests
     [Fact]
     public void Token_key_schedule_derives_four_distinct_keys_with_fixed_labels()
     {
-        byte[] rootC2s = Enumerable.Range(1, 32).Select(static i => (byte)i).ToArray();
-        byte[] rootS2c = Enumerable.Range(33, 32).Select(static i => (byte)i).ToArray();
+        byte[] rootC2s = [.. Enumerable.Range(1, 32).Select(static i => (byte)i)];
+        byte[] rootS2c = [.. Enumerable.Range(33, 32).Select(static i => (byte)i)];
         byte[] salt = [1, 2, 3, 4, 5, 6, 7, 8];
         byte[] nonce = [9, 10, 11, 12, 13, 14, 15, 16];
-        byte[] hC2s = new byte[32];
-        byte[] hS2c = new byte[32];
-        byte[] pC2s = new byte[32];
-        byte[] pS2c = new byte[32];
+        var hC2s = new byte[32];
+        var hS2c = new byte[32];
+        var pC2s = new byte[32];
+        var pS2c = new byte[32];
 
         TokenKeySchedule.DeriveConnectionKeys(rootC2s, rootS2c, salt, nonce, hC2s, hS2c, pC2s, pS2c);
 
@@ -252,16 +262,37 @@ public sealed class ConnectTokenTests
 
         // Independent derivation: salt is clientSalt || serverNonce in that exact order.
         byte[] independentSalt = [.. salt, .. nonce];
-        byte[] expectedHC2s = HKDF.DeriveKey(HashAlgorithmName.SHA256, rootC2s, 32, independentSalt, Encoding.ASCII.GetBytes("CryBits/1/handshake-c2s"));
-        byte[] expectedS2c = HKDF.DeriveKey(HashAlgorithmName.SHA256, rootS2c, 32, independentSalt, Encoding.ASCII.GetBytes("CryBits/1/packet-s2c"));
+        var expectedHC2s = HKDF.DeriveKey(
+            HashAlgorithmName.SHA256,
+            rootC2s,
+            32,
+            independentSalt,
+            Encoding.ASCII.GetBytes("CryBits/1/handshake-c2s")
+        );
+        var expectedS2c = HKDF.DeriveKey(
+            HashAlgorithmName.SHA256,
+            rootS2c,
+            32,
+            independentSalt,
+            Encoding.ASCII.GetBytes("CryBits/1/packet-s2c")
+        );
         Assert.Equal(expectedHC2s, hC2s);
         Assert.Equal(expectedS2c, pS2c);
 
         byte[] swappedSalt = [.. nonce, .. salt];
-        byte[] swapped = HKDF.DeriveKey(HashAlgorithmName.SHA256, rootC2s, 32, swappedSalt, Encoding.ASCII.GetBytes("CryBits/1/handshake-c2s"));
+        var swapped = HKDF.DeriveKey(
+            HashAlgorithmName.SHA256,
+            rootC2s,
+            32,
+            swappedSalt,
+            Encoding.ASCII.GetBytes("CryBits/1/handshake-c2s")
+        );
         Assert.NotEqual(hC2s, swapped);
 
-        Assert.Equal("8ef05a09e8100b1370e5811339b3ca75d5c066a63fb2006bbd45e04adcb4bc14", Convert.ToHexString(hC2s).ToLowerInvariant());
+        Assert.Equal(
+            "8ef05a09e8100b1370e5811339b3ca75d5c066a63fb2006bbd45e04adcb4bc14",
+            Convert.ToHexString(hC2s).ToLowerInvariant()
+        );
     }
 
     private static byte[] IPAddressBytes(string address) => System.Net.IPAddress.Parse(address).GetAddressBytes();

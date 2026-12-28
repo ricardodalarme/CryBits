@@ -1,5 +1,3 @@
-using CryBits.Persistence.Models;
-
 namespace CryBits.Persistence.Tests.Models;
 
 /// <summary>Verifies the durable account record shape and immutability.</summary>
@@ -68,9 +66,7 @@ public sealed class AccountRecordTests
     [Fact]
     public void Recovery_code_material_is_optional_validated_and_redacted()
     {
-        var account = TestData.Account(
-            recoveryCodeHash: "recovery-hash-value",
-            recoveryCodeScheme: "argon2id");
+        var account = TestData.Account(recoveryCodeHash: "recovery-hash-value", recoveryCodeScheme: "argon2id");
 
         Assert.Equal("recovery-hash-value", account.RecoveryCodeHash);
         Assert.Equal("argon2id", account.RecoveryCodeScheme);
@@ -88,7 +84,8 @@ public sealed class AccountRecordTests
         var account = TestData.Account(
             passwordResetTokenHash: "token-hash",
             passwordResetTokenScheme: "argon2id",
-            passwordResetTokenExpiresAt: expires);
+            passwordResetTokenExpiresAt: expires
+        );
 
         Assert.Equal("token-hash", account.PasswordResetTokenHash);
         Assert.Equal("argon2id", account.PasswordResetTokenScheme);
@@ -98,9 +95,9 @@ public sealed class AccountRecordTests
 
         Assert.Throws<ArgumentException>(() => TestData.Account(passwordResetTokenHash: "hash-only"));
         Assert.Throws<ArgumentException>(() => TestData.Account(passwordResetTokenScheme: "scheme-only"));
-        Assert.Throws<ArgumentException>(() => TestData.Account(
-            passwordResetTokenHash: "hash",
-            passwordResetTokenScheme: "argon2id"));
+        Assert.Throws<ArgumentException>(() =>
+            TestData.Account(passwordResetTokenHash: "hash", passwordResetTokenScheme: "argon2id")
+        );
         Assert.Throws<ArgumentException>(() => TestData.Account(passwordResetTokenExpiresAt: expires));
     }
 
@@ -177,9 +174,7 @@ public sealed class AccountRecordTests
     [Fact]
     public void With_password_replaces_password_material_and_updated_at()
     {
-        var account = TestData.Account(
-            recoveryCodeHash: "hash",
-            recoveryCodeScheme: "argon2id");
+        var account = TestData.Account(recoveryCodeHash: "hash", recoveryCodeScheme: "argon2id");
 
         var changed = account.WithPassword("new-password-hash", "new-scheme", TestData.Updated);
 
@@ -198,16 +193,14 @@ public sealed class AccountRecordTests
     [Fact]
     public void Recovery_code_fields_reject_values_over_the_column_length()
     {
-        Assert.Throws<ArgumentException>(() => TestData.Account(
-            recoveryCodeHash: new string('h', 257),
-            recoveryCodeScheme: "argon2id"));
-        Assert.Throws<ArgumentException>(() => TestData.Account(
-            recoveryCodeHash: "hash",
-            recoveryCodeScheme: new string('s', 65)));
+        Assert.Throws<ArgumentException>(() =>
+            TestData.Account(recoveryCodeHash: new string('h', 257), recoveryCodeScheme: "argon2id")
+        );
+        Assert.Throws<ArgumentException>(() =>
+            TestData.Account(recoveryCodeHash: "hash", recoveryCodeScheme: new string('s', 65))
+        );
 
-        var maximum = TestData.Account(
-            recoveryCodeHash: new string('h', 256),
-            recoveryCodeScheme: new string('s', 64));
+        var maximum = TestData.Account(recoveryCodeHash: new string('h', 256), recoveryCodeScheme: new string('s', 64));
         Assert.Equal(256, maximum.RecoveryCodeHash!.Length);
         Assert.Equal(64, maximum.RecoveryCodeScheme!.Length);
     }

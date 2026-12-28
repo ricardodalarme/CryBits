@@ -38,7 +38,8 @@ internal sealed class LoopbackLink
         TransportAddress localAddress,
         TransportAddress remoteAddress,
         LoopbackNetworkOptions options,
-        DeterministicRandom faults)
+        DeterministicRandom faults
+    )
     {
         Network = network;
         Id = id;
@@ -130,7 +131,8 @@ internal sealed class LoopbackLink
         ChannelKind channel,
         DeliveryMode delivery,
         byte[] payload,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var slot = (int)channel;
         var bound = _channelDelivery[slot];
@@ -140,9 +142,9 @@ internal sealed class LoopbackLink
             throw TransportException.DeliveryModeConflict(channel, bound.Value, delivery);
         }
 
-        await _outbound[slot].EnqueueAsync(
-            new OutboundMessage(payload, delivery, Network.Now),
-            ct).ConfigureAwait(false);
+        await _outbound[slot]
+            .EnqueueAsync(new OutboundMessage(payload, delivery, Network.Now), ct)
+            .ConfigureAwait(false);
 
         _channelDelivery[slot] ??= delivery;
     }
@@ -217,7 +219,8 @@ internal sealed class LoopbackLink
                 item.Sequence,
                 new OutboundMessage(item.Payload, item.Delivery, Network.Now),
                 attempt,
-                Network.Now);
+                Network.Now
+            );
         }
     }
 
@@ -227,8 +230,13 @@ internal sealed class LoopbackLink
     /// <param name="sequence">The per-channel sequence number.</param>
     /// <param name="payload">The payload bytes.</param>
     /// <param name="attempt">The attempt that failed.</param>
-    public void RequestRetransmit(ChannelKind channel, DeliveryMode delivery, uint sequence, byte[] payload, int attempt) =>
-        _retransmits.Add(new PendingRetransmit(channel, delivery, sequence, payload, attempt));
+    public void RequestRetransmit(
+        ChannelKind channel,
+        DeliveryMode delivery,
+        uint sequence,
+        byte[] payload,
+        int attempt
+    ) => _retransmits.Add(new PendingRetransmit(channel, delivery, sequence, payload, attempt));
 
     /// <summary>Accepts one inbound fragment on its channel.</summary>
     /// <param name="fragment">The received fragment.</param>
@@ -305,5 +313,6 @@ internal sealed class LoopbackLink
         DeliveryMode Delivery,
         uint Sequence,
         byte[] Payload,
-        int Attempts);
+        int Attempts
+    );
 }

@@ -2,9 +2,9 @@ using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Animation;
-using CryBits.Rendering.Views;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Rendering.Scenes;
 
@@ -19,7 +19,7 @@ namespace CryBits.Rendering.Scenes;
 /// </para>
 /// <para>
 /// <see cref="Placement"/> is the interpolation seam. A host that owns an
-/// <see cref="CryBits.Rendering.Interpolation.InterpolationClock"/> passes the resolved world
+/// <see cref="Interpolation.InterpolationClock"/> passes the resolved world
 /// position here; the scene builder never reads the clock or the protocol itself. Leaving it
 /// <see langword="null"/> uses the newest replicated position, which is the freeze-on-stall behaviour
 /// the interpolation layer documents.

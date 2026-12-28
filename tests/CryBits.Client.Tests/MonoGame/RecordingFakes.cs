@@ -1,7 +1,7 @@
+using CryBits.Client.MonoGame;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.DrawLists;
-using CryBits.Client.MonoGame;
 
 namespace CryBits.Client.Tests.MonoGame;
 
@@ -11,7 +11,9 @@ internal sealed record RecordedDraw(
     RectF Destination,
     RectF? Source,
     Rgba Tint,
-    SpriteFlip Flip, int Rotation = 0);
+    SpriteFlip Flip,
+    int Rotation = 0
+);
 
 /// <summary>An in-memory sprite batch that records the command mapping.</summary>
 internal sealed class RecordingSpriteBatch : ISpriteBatch
@@ -46,7 +48,14 @@ internal sealed class RecordingSpriteBatch : ISpriteBatch
         IsOpen = false;
     }
 
-    public void Draw(ITextureHandle texture, RectF destination, RectF? source, Rgba tint, SpriteFlip flip, int rotation = 0)
+    public void Draw(
+        ITextureHandle texture,
+        RectF destination,
+        RectF? source,
+        Rgba tint,
+        SpriteFlip flip,
+        int rotation = 0
+    )
     {
         if (!IsOpen)
         {
@@ -110,7 +119,7 @@ internal sealed class FakeTextureCache : ITextureCache
         return texture;
     }
 
-    public ITextureHandle? Get(AssetId id) => _textures.TryGetValue(id, out RecordingTexture? texture) ? texture : null;
+    public ITextureHandle? Get(AssetId id) => _textures.TryGetValue(id, out var texture) ? texture : null;
 
     public ITextureHandle GetWhite() => White;
 

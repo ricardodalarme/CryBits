@@ -34,7 +34,11 @@ internal sealed partial class CryBitsGame : IScriptTarget
     }
 
     private int InterfaceScale =>
-        Display.InterfaceScale(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height, _screens.Preferences.Current.InterfaceScale);
+        Display.InterfaceScale(
+            GraphicsDevice.Viewport.Width,
+            GraphicsDevice.Viewport.Height,
+            _screens.Preferences.Current.InterfaceScale
+        );
 
     string IScriptTarget.ScreenName => _interface.ScreenName;
 
@@ -48,7 +52,8 @@ internal sealed partial class CryBitsGame : IScriptTarget
         var scale = InterfaceScale;
         return new Point(
             (int)((element.AbsoluteLeft + (element.AbsoluteWidth / 2)) * scale),
-            (int)((element.AbsoluteTop + (element.AbsoluteHeight / 2)) * scale));
+            (int)((element.AbsoluteTop + (element.AbsoluteHeight / 2)) * scale)
+        );
     }
 
     string? IScriptTarget.TextOf(string name) => _interface.TextOf(name);
@@ -86,11 +91,11 @@ internal sealed partial class CryBitsGame : IScriptTarget
     // Whole-number zoom keeps font and frame pixels square at every window size.
     private void FitInterface()
     {
-        int viewportWidth = GraphicsDevice.Viewport.Width;
-        int viewportHeight = GraphicsDevice.Viewport.Height;
-        int scale = Display.InterfaceScale(viewportWidth, viewportHeight, _screens.Preferences.Current.InterfaceScale);
-        int canvasWidth = viewportWidth / scale;
-        int canvasHeight = viewportHeight / scale;
+        var viewportWidth = GraphicsDevice.Viewport.Width;
+        var viewportHeight = GraphicsDevice.Viewport.Height;
+        var scale = Display.InterfaceScale(viewportWidth, viewportHeight, _screens.Preferences.Current.InterfaceScale);
+        var canvasWidth = viewportWidth / scale;
+        var canvasHeight = viewportHeight / scale;
         GumService.Default.Renderer.Camera.Zoom = scale;
         GraphicalUiElement.CanvasWidth = canvasWidth;
         GraphicalUiElement.CanvasHeight = canvasHeight;

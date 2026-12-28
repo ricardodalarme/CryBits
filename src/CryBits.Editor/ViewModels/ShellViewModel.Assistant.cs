@@ -9,9 +9,6 @@ public sealed partial class ShellViewModel
     private ShellWindow? _window;
     private EditorLiveAgentBridge? _assistantBridge;
     private IDisposable? _assistantUndoGroup;
-    private bool _isAssistantListening;
-    private bool _isAssistantConnected;
-    private string _assistantActivity = string.Empty;
     private string _assistantClient = "AI assistant";
 
     /// <summary>Enables or disables listening for an AI assistant on the open project.</summary>
@@ -23,10 +20,10 @@ public sealed partial class ShellViewModel
     /// <summary>Whether the open editor is waiting for or serving an AI assistant.</summary>
     public bool IsAssistantListening
     {
-        get => _isAssistantListening;
+        get;
         private set
         {
-            if (SetProperty(ref _isAssistantListening, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(IsAssistantBannerVisible));
                 OnPropertyChanged(nameof(AssistantButtonText));
@@ -38,10 +35,10 @@ public sealed partial class ShellViewModel
     /// <summary>Whether an AI assistant is currently connected to this editor window.</summary>
     public bool IsAssistantConnected
     {
-        get => _isAssistantConnected;
+        get;
         private set
         {
-            if (SetProperty(ref _isAssistantConnected, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(IsAssistantBannerVisible));
                 RaiseCommandStates();
@@ -50,20 +47,20 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>Whether the assistant activity bar should be shown.</summary>
-    public bool IsAssistantBannerVisible => _isAssistantListening || _isAssistantConnected;
+    public bool IsAssistantBannerVisible => IsAssistantListening || IsAssistantConnected;
 
     /// <summary>The label on the toolbar assistant button.</summary>
-    public string AssistantButtonText => _isAssistantListening ? "Assistant: On" : "Assistant";
+    public string AssistantButtonText => IsAssistantListening ? "Assistant: On" : "Assistant";
 
     /// <summary>What the connected AI assistant is currently doing.</summary>
     public string AssistantActivity
     {
-        get => _assistantActivity;
-        private set => SetProperty(ref _assistantActivity, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = string.Empty;
 
     /// <summary>The map editor module, used by editor agents.</summary>
-    internal MapEditorViewModel MapModule => _mapModule;
+    internal MapEditorViewModel MapModule { get; }
 
     /// <summary>Records the shell window hosting this view model so the Assistant button can start the bridge.</summary>
     /// <param name="window">The hosting window.</param>
@@ -80,9 +77,8 @@ public sealed partial class ShellViewModel
     public EditorLiveAgentBridge EnableAssistant(ShellWindow? window = null, bool headless = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        ShellWindow host = window ?? _window
-            ?? throw new InvalidOperationException("No editor window is attached.");
-        string project = ProjectPath
+        var host = window ?? _window ?? throw new InvalidOperationException("No editor window is attached.");
+        var project = ProjectPath
             ?? throw new InvalidOperationException("Open a project before allowing an AI assistant.");
 
         StopAssistant();
@@ -96,10 +92,10 @@ public sealed partial class ShellViewModel
     /// <summary>Stops the connected AI assistant and disables incoming assistant connections.</summary>
     public void StopAssistant()
     {
-        bool wasActive = _isAssistantConnected || _isAssistantListening;
+        var wasActive = IsAssistantConnected || IsAssistantListening;
         EndAssistantUndoGroup();
 
-        EditorLiveAgentBridge? bridge = _assistantBridge;
+        var bridge = _assistantBridge;
         _assistantBridge = null;
         bridge?.Dispose();
 
@@ -115,11 +111,12 @@ public sealed partial class ShellViewModel
     /// <summary>Asks the user to approve an incoming AI assistant connection.</summary>
     internal Task<bool> RequestAssistantConsentAsync(string clientName, CancellationToken ct)
     {
-        string projectName = ProjectPath is { Length: > 0 } path ? Path.GetFileName(path) : "this project";
+        var projectName = ProjectPath is { Length: > 0 } path ? Path.GetFileName(path) : "this project";
         return _dialogs.ConfirmAsync(
             "Connect AI assistant",
             $"{clientName} wants to connect to the open editor for '{projectName}'. Allow it to view and edit this project beside you?",
-            ct);
+            ct
+        );
     }
 
     /// <summary>Marks the assistant as connected and opens its grouped undo scope.</summary>
@@ -175,19 +172,15 @@ public sealed partial class ShellViewModel
     /// <summary>Closes the assistant's current undo group.</summary>
     internal void EndAssistantUndoGroup()
     {
-        IDisposable? group = _assistantUndoGroup;
+        var group = _assistantUndoGroup;
         _assistantUndoGroup = null;
         group?.Dispose();
     }
 
     private void InitializeAssistantCommands()
     {
-        ToggleAssistantCommand = new RelayCommand(
-            ToggleAssistant,
-            () => IsWorkspaceOpen && _window is not null);
-        StopAssistantCommand = new RelayCommand(
-            StopAssistant,
-            () => IsAssistantListening || IsAssistantConnected);
+        ToggleAssistantCommand = new RelayCommand(ToggleAssistant, () => IsWorkspaceOpen && _window is not null);
+        StopAssistantCommand = new RelayCommand(StopAssistant, () => IsAssistantListening || IsAssistantConnected);
     }
 
     private void ToggleAssistant()

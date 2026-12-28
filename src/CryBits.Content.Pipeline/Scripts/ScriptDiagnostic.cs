@@ -102,4 +102,5 @@ public readonly record struct ScriptDiagnostic(
     int Line,
     int Column,
     string Message,
-    string? Suggestion = null);
+    string? Suggestion = null
+);

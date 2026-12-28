@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using CryBits.Editor.Panels.Properties;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -18,7 +17,10 @@ public sealed class ImmutableRecordAdapterTests
         var adapter = CreateAdapter(original, static (_, _) => null);
 
         var properties = TypeDescriptor.GetProperties(adapter);
-        Assert.Equal(["Count", "Mood", "Name"], properties.Cast<PropertyDescriptor>().Select(static p => p.Name).Order());
+        Assert.Equal(
+            ["Count", "Mood", "Name"],
+            properties.Cast<PropertyDescriptor>().Select(static p => p.Name).Order()
+        );
 
         var name = properties["Name"]!;
         Assert.Equal("Display name", name.DisplayName);
@@ -57,7 +59,8 @@ public sealed class ImmutableRecordAdapterTests
     {
         var original = new SampleRecord("Anvil", 3, SampleMood.Calm);
         var adapter = CreateAdapter(original, static (_, value) =>
-            throw new ArgumentException(FormattableString.Invariant($"Rejected '{value}'.")));
+            throw new ArgumentException(FormattableString.Invariant($"Rejected '{value}'."))
+        );
 
         var name = TypeDescriptor.GetProperties(adapter)["Name"]!;
         var exception = Assert.Throws<ArgumentException>(() => name.SetValue(adapter, "Bad"));
@@ -93,9 +96,12 @@ public sealed class ImmutableRecordAdapterTests
     [Fact]
     public void ValidationAttribute_IsVisibleOnTheDescriptor()
     {
-        var adapter = CreateAdapter(
-            new SampleRecord("Anvil", 3, SampleMood.Calm),
-            static (current, value) => ((SampleRecord)current) with { Count = (int)value! });
+        var adapter = CreateAdapter(new SampleRecord("Anvil", 3, SampleMood.Calm), static (current, value) =>
+            ((SampleRecord)current) with
+            {
+                Count = (int)value!,
+            }
+        );
 
         var count = TypeDescriptor.GetProperties(adapter)["Count"]!;
         var range = Assert.IsType<RangeAttribute>(Assert.Single(count.Attributes.OfType<RangeAttribute>()));
@@ -131,12 +137,11 @@ public sealed class ImmutableRecordAdapterTests
         };
 
         Assert.Throws<ArgumentException>(() =>
-            new ImmutableRecordAdapter(new SampleRecord("Anvil", 3, SampleMood.Calm), [field, field]));
+            new ImmutableRecordAdapter(new SampleRecord("Anvil", 3, SampleMood.Calm), [field, field])
+        );
     }
 
-    private static ImmutableRecordAdapter CreateAdapter(
-        SampleRecord record,
-        Func<object, object?, object?> set)
+    private static ImmutableRecordAdapter CreateAdapter(SampleRecord record, Func<object, object?, object?> set)
     {
         PropertyGridField[] fields =
         [

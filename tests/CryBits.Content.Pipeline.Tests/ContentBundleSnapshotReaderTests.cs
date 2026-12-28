@@ -1,19 +1,17 @@
-using CryBits.Content.Validation;
 using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json.Nodes;
 using CryBits.Content.Assets;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Pipeline;
-using CryBits.Content.Pipeline.Maps;
-using CryBits.Content.Definitions;
 using CryBits.Content.Bundles;
-using CryBits.Content.Reading;
-using CryBits.Content.Serialization;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Content.Rules;
 using CryBits.Content.Pipeline.Tests.Compiler;
+using CryBits.Content.Reading;
+using CryBits.Content.Rules;
+using CryBits.Content.Serialization;
+using CryBits.Content.Validation;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -44,8 +42,7 @@ public sealed class ContentBundleSnapshotReaderTests
     {
         using var workspace = CompilerTestWorkspace.Create(static files =>
         {
-            files.Authoring[CompilerTestWorkspace.UiPath] =
-                $$"""{"id":"{{CompilerTestWorkspace.UiDocumentId}}"}""";
+            files.Authoring[CompilerTestWorkspace.UiPath] = $$"""{"id":"{{CompilerTestWorkspace.UiDocumentId}}"}""";
             AddSecondChunk(files);
         });
         var (bytes, result) = workspace.CompileToBytes();
@@ -58,12 +55,12 @@ public sealed class ContentBundleSnapshotReaderTests
         Assert.Equal(result.BundleHash, decoded.BundleHash);
         Assert.NotNull(decoded.Snapshot);
         Assert.NotNull(decoded.Metadata);
-        Assert.Equal(ContentBundleFormat.CurrentVersion, decoded.Metadata!.FormatVersion);
+        Assert.Equal(ContentBundleFormat.CurrentVersion, decoded.Metadata.FormatVersion);
         Assert.Equal(ContentSchemaVersion.Current.Value, decoded.Metadata.SchemaVersion);
         Assert.Equal(0, decoded.Metadata.ErrorCount);
         Assert.Equal(0, decoded.Metadata.WarningCount);
 
-        var snapshot = decoded.Snapshot!;
+        var snapshot = decoded.Snapshot;
         Assert.Equal(ContentSchemaVersion.Current, snapshot.SchemaVersion);
 
         AssertDefinitions(snapshot.Definitions);
@@ -79,19 +76,18 @@ public sealed class ContentBundleSnapshotReaderTests
     public void Read_defaults_a_map_without_a_zone_to_the_map_id()
     {
         using var workspace = CompilerTestWorkspace.Create(static files =>
-            files.Authoring[CompilerTestWorkspace.FirstMapPath] =
-                files.Authoring[CompilerTestWorkspace.FirstMapPath].Replace(
-                    $"\"zone\": \"{CompilerTestWorkspace.ZoneId}\",",
-                    string.Empty,
-                    StringComparison.Ordinal));
+            files.Authoring[CompilerTestWorkspace.FirstMapPath] = files
+                .Authoring[CompilerTestWorkspace.FirstMapPath]
+                .Replace($"\"zone\": \"{CompilerTestWorkspace.ZoneId}\",", string.Empty, StringComparison.Ordinal)
+        );
         var (bytes, result) = workspace.CompileToBytes();
 
         var decoded = ContentBundleSnapshotReader.Read(bytes, result.SchemaHash);
 
         Assert.True(decoded.Success, Describe(decoded.Error));
-        MapContent first = decoded.Snapshot!.Maps.Get(new MapId(CompilerTestWorkspace.FirstMapId));
+        var first = decoded.Snapshot!.Maps.Get(new MapId(CompilerTestWorkspace.FirstMapId));
         Assert.Equal(new ZoneId(CompilerTestWorkspace.FirstMapId), first.Definition.Zone);
-        MapContent second = decoded.Snapshot.Maps.Get(new MapId(CompilerTestWorkspace.SecondMapId));
+        var second = decoded.Snapshot.Maps.Get(new MapId(CompilerTestWorkspace.SecondMapId));
         Assert.Equal(new ZoneId(CompilerTestWorkspace.ZoneId), second.Definition.Zone);
     }
 
@@ -153,7 +149,9 @@ public sealed class ContentBundleSnapshotReaderTests
     {
         using var workspace = CompilerTestWorkspace.Create();
         var (bytes, _) = workspace.CompileToBytes();
-        var otherSchema = ContentSchemaIdentity.Compute(new ContentSchemaVersion(ContentSchemaVersion.Current.Value + 1));
+        var otherSchema = ContentSchemaIdentity.Compute(
+            new ContentSchemaVersion(ContentSchemaVersion.Current.Value + 1)
+        );
 
         var decoded = ContentBundleSnapshotReader.Read(bytes, otherSchema);
 
@@ -186,7 +184,8 @@ public sealed class ContentBundleSnapshotReaderTests
         var reduced = new ContentBundle(
             bundle.Revision,
             bundle.SchemaHash,
-            bundle.Sections.RemoveAll(static section => section.Id == ContentSectionId.Localization));
+            bundle.Sections.RemoveAll(static section => section.Id == ContentSectionId.Localization)
+        );
 
         var decoded = ContentBundleSnapshotReader.Read(ContentBundleWriter.Write(reduced), result.SchemaHash);
 
@@ -207,7 +206,8 @@ public sealed class ContentBundleSnapshotReaderTests
     public void Read_reports_malformed_sections(
         ContentSectionId section,
         Func<byte[], byte[]> mutate,
-        ContentSnapshotReadErrorCode expected)
+        ContentSnapshotReadErrorCode expected
+    )
     {
         using var workspace = CompilerTestWorkspace.Create();
         var (bytes, result) = workspace.CompileToBytes();
@@ -228,11 +228,9 @@ public sealed class ContentBundleSnapshotReaderTests
     {
         using var workspace = CompilerTestWorkspace.Create();
         var (bytes, result) = workspace.CompileToBytes();
-        var corrupted = RewriteSection(
-            bytes,
-            result.SchemaHash,
-            ContentSectionId.Definitions,
-            static payload => Set(payload, 4, 1));
+        var corrupted = RewriteSection(bytes, result.SchemaHash, ContentSectionId.Definitions, static payload =>
+            Set(payload, 4, 1)
+        );
 
         var decoded = ContentBundleSnapshotReader.Read(corrupted, result.SchemaHash);
 
@@ -299,7 +297,8 @@ public sealed class ContentBundleSnapshotReaderTests
             {
                 ContentSectionId.Metadata,
                 // The schema version is the four bytes after the header.
-                static payload => Set(Set(Set(Set(payload, 8, 0), 9, 0), 10, 0), 11, 0),
+                static payload =>
+                    Set(Set(Set(Set(payload, 8, 0), 9, 0), 10, 0), 11, 0),
                 ContentSnapshotReadErrorCode.MalformedSection
             },
         };
@@ -310,11 +309,9 @@ public sealed class ContentBundleSnapshotReaderTests
     {
         using var workspace = CompilerTestWorkspace.Create(static files => AddAutotile(files, "water-zzz"));
         var (bytes, result) = workspace.CompileToBytes();
-        var corrupted = RewriteSection(
-            bytes,
-            result.SchemaHash,
-            ContentSectionId.Definitions,
-            payload => ChangeAutotileLayout(payload, "\"water-zzz\""));
+        var corrupted = RewriteSection(bytes, result.SchemaHash, ContentSectionId.Definitions, payload =>
+            ChangeAutotileLayout(payload, "\"water-zzz\"")
+        );
 
         var decoded = ContentBundleSnapshotReader.Read(corrupted, result.SchemaHash);
 
@@ -329,22 +326,22 @@ public sealed class ContentBundleSnapshotReaderTests
     {
         using var workspace = CompilerTestWorkspace.Create(static files => AddAutotile(files, "water-zzz"));
         var (bytes, result) = workspace.CompileToBytes();
-        var corrupted = RewriteSection(
-            bytes,
-            result.SchemaHash,
-            ContentSectionId.Definitions,
-            payload => ChangeAutotileLayout(payload, "\"blob47\""));
+        var corrupted = RewriteSection(bytes, result.SchemaHash, ContentSectionId.Definitions, payload =>
+            ChangeAutotileLayout(payload, "\"blob47\"")
+        );
 
         var decoded = ContentBundleSnapshotReader.Read(corrupted, result.SchemaHash);
 
         Assert.False(decoded.IsFailure, Describe(decoded.Error));
-        Assert.Contains(
-            ContentValidator.Validate(decoded.Snapshot!).Diagnostics,
-            diagnostic => diagnostic.Message.Contains("needs 47 tiles", StringComparison.Ordinal));
+        Assert.Contains(ContentValidator.Validate(decoded.Snapshot!).Diagnostics, diagnostic =>
+            diagnostic.Message.Contains("needs 47 tiles", StringComparison.Ordinal)
+        );
     }
 
     private static string Describe(ContentSnapshotReadError? error) =>
-        error is not { } value ? "success" : $"{value.Code} in {value.Section?.ToString() ?? "bundle"} at {value.Offset?.ToString() ?? "?"}: {value.Message}";
+        error is not { } value
+            ? "success"
+            : $"{value.Code} in {value.Section?.ToString() ?? "bundle"} at {value.Offset?.ToString() ?? "?"}: {value.Message}";
 
     /// <summary>Rules decode with distinct non-default tunables; the default values are not assumed.</summary>
     [Fact]
@@ -356,10 +353,10 @@ public sealed class ContentBundleSnapshotReaderTests
             new VitalsRules(20, 2, 3),
             new ProgressionRules(250, 175, 80, 4, 60),
             new LootRules(850),
-            new ShopRules(900, 400));
+            new ShopRules(900, 400)
+        );
 
-        using var workspace = CompilerTestWorkspace.Create(
-            files => files.Authoring["rules.json"] = NonDefaultRules());
+        using var workspace = CompilerTestWorkspace.Create(files => files.Authoring["rules.json"] = NonDefaultRules());
         var (bytes, result) = workspace.CompileToBytes();
 
         var decoded = ContentBundleSnapshotReader.Read(bytes, result.SchemaHash);
@@ -383,7 +380,7 @@ public sealed class ContentBundleSnapshotReaderTests
 
     /// <summary>A complete rules document whose values differ from every default.</summary>
     /// <returns>The rules JSON.</returns>
-    private static string NonDefaultRules() =>
+    private static string NonDefaultRules() => /*lang=json,strict*/
         """
         {
           "fallbackLocale": "en",
@@ -435,17 +432,21 @@ public sealed class ContentBundleSnapshotReaderTests
     {
         var path = CompilerTestWorkspace.DefinitionsPath;
         var tiles = string.Join(",", Enumerable.Repeat(0, 16));
-        files.Authoring[path] = files.Authoring[path].Replace(
-            "\"tileHeight\": 32,",
-            $"\"tileHeight\": 32,\n              \"autotiles\": [ {{ \"name\": \"{name}\", \"layout\": \"sixteen\", \"tiles\": [{tiles}] }} ],",
-            StringComparison.Ordinal);
+        files.Authoring[path] = files
+            .Authoring[path]
+            .Replace(
+                "\"tileHeight\": 32,",
+                $"\"tileHeight\": 32,\n              \"autotiles\": [ {{ \"name\": \"{name}\", \"layout\": \"sixteen\", \"tiles\": [{tiles}] }} ],",
+                StringComparison.Ordinal
+            );
     }
 
     // The section is an eight byte header and the records as JSON; this writes another layout into the autotile.
     private static byte[] ChangeAutotileLayout(byte[] payload, string layout)
     {
         var json = JsonNode.Parse(payload.AsSpan(8))!;
-        var autotile = json["tilesets"]!.AsArray()
+        var autotile = json["tilesets"]!
+            .AsArray()
             .SelectMany(tileset => tileset!["autotiles"]?.AsArray() ?? [])
             .Single(found => (string?)found!["name"] == "water-zzz")!;
         autotile["layout"] = JsonNode.Parse(layout);
@@ -465,7 +466,8 @@ public sealed class ContentBundleSnapshotReaderTests
         byte[] bytes,
         ContentHash schemaHash,
         ContentSectionId id,
-        Func<byte[], byte[]> mutate)
+        Func<byte[], byte[]> mutate
+    )
     {
         var bundle = ReadBundle(bytes, schemaHash);
         var sections = ImmutableArray.CreateBuilder<ContentSection>(bundle.Sections.Length);
@@ -481,7 +483,9 @@ public sealed class ContentBundleSnapshotReaderTests
             sections.Add(new ContentSection(section.Id, section.Version, payload, section.Compress));
         }
 
-        return ContentBundleWriter.Write(new ContentBundle(bundle.Revision, bundle.SchemaHash, sections.MoveToImmutable()));
+        return ContentBundleWriter.Write(
+            new ContentBundle(bundle.Revision, bundle.SchemaHash, sections.MoveToImmutable())
+        );
     }
 
     private static void AssertDefinitions(DefinitionSet definitions)
@@ -524,16 +528,17 @@ public sealed class ContentBundleSnapshotReaderTests
         Assert.Equal(new ChangeVitalEffect(VitalKind.Mp, -5), item.Effects[2]);
         Assert.Equal(
             new GiveItemEffect(new ContentId<ItemDefinition>(CompilerTestWorkspace.ItemId), 1),
-            item.Effects[3]);
+            item.Effects[3]
+        );
         Assert.Equal(
             new TakeItemEffect(new ContentId<ItemDefinition>(CompilerTestWorkspace.ItemId), 1),
-            item.Effects[4]);
+            item.Effects[4]
+        );
         Assert.Equal(new GiveExperienceEffect(25), item.Effects[5]);
         Assert.Equal(
-            new WarpEffect(
-                new MapId(CompilerTestWorkspace.FirstMapId),
-                new TilePosition(4, 4)),
-            item.Effects[6]);
+            new WarpEffect(new MapId(CompilerTestWorkspace.FirstMapId), new TilePosition(4, 4)),
+            item.Effects[6]
+        );
         Assert.Equal(new ApplyStatusEffect("burning", 10), item.Effects[7]);
         Assert.Equal(new RemoveStatusEffect("burning"), item.Effects[8]);
 
@@ -579,7 +584,10 @@ public sealed class ContentBundleSnapshotReaderTests
         Assert.Equal(new TileRect(0, 0, 64, 64), first.Definition.Bounds);
         Assert.Equal(CompilerTestWorkspace.MusicAssetId, first.Definition.Environment.Music!.Value.Value);
         Assert.Equal(3, first.Definition.Environment.Darkness);
-        Assert.Equal(Guid.Parse("5eaa0000-0000-4000-8000-000000000001"), first.Definition.Environment.Weather!.Value.Value);
+        Assert.Equal(
+            Guid.Parse("5eaa0000-0000-4000-8000-000000000001"),
+            first.Definition.Environment.Weather!.Value.Value
+        );
         Assert.Null(first.Definition.Environment.FogTexture);
         Assert.Single(first.Definition.AssetPalette);
         Assert.Equal(CompilerTestWorkspace.TilesetTextureAssetId, first.Definition.AssetPalette[0].Value);
@@ -605,8 +613,8 @@ public sealed class ContentBundleSnapshotReaderTests
 
         // The re-encoded payload must be the exact bytes the bundle carries, which pins the runtime
         // chunk reader to the compiler writer rather than to a plausible reimplementation.
-        var section = ReadBundle(bundleBytes, schemaHash).Sections.First(
-            static candidate => candidate.Id == ContentSectionId.Maps);
+        var section = ReadBundle(bundleBytes, schemaHash)
+            .Sections.First(static candidate => candidate.Id == ContentSectionId.Maps);
         var mapsPayload = section.Payload.ToArray();
         foreach (var map in maps.Items)
         {
@@ -658,8 +666,6 @@ public sealed class ContentBundleSnapshotReaderTests
         // Canonical JSON of a single-property object is deterministic, so the exact bytes pin the
         // document payload without re-implementing the canonicalizer in the test.
         var payload = Encoding.UTF8.GetString(documents[0].Payload.Span);
-        Assert.Equal(
-            FormattableString.Invariant($$"""{"id":"{{CompilerTestWorkspace.UiDocumentId}}"}"""),
-            payload);
+        Assert.Equal(FormattableString.Invariant($$"""{"id":"{{CompilerTestWorkspace.UiDocumentId}}"}"""), payload);
     }
 }

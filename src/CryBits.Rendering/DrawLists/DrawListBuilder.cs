@@ -44,7 +44,7 @@ public sealed class DrawListBuilder
     {
         ArgumentNullException.ThrowIfNull(list);
 
-        ImmutableArray<DrawCommand> commands = list.Items;
+        var commands = list.Items;
         for (var index = 0; index < commands.Length; index++)
         {
             Add(commands[index]);
@@ -66,7 +66,7 @@ public sealed class DrawListBuilder
         var destination = ImmutableArray.CreateBuilder<DrawCommand>(_commands.Count);
         var run = new List<DrawCommand>();
 
-        foreach (DrawCommand command in _commands)
+        foreach (var command in _commands)
         {
             if (command is SetCamera or SetScissor)
             {
@@ -108,7 +108,7 @@ public sealed class DrawListBuilder
 
         Array.Sort(sequence, (left, right) =>
         {
-            int comparison = LayerOf(run[left]).CompareTo(LayerOf(run[right]));
+            var comparison = LayerOf(run[left]).CompareTo(LayerOf(run[right]));
             if (comparison != 0)
             {
                 return comparison;
@@ -129,24 +129,26 @@ public sealed class DrawListBuilder
     /// <summary>Gets the render layer of a draw command.</summary>
     /// <param name="command">The command.</param>
     /// <returns>The layer.</returns>
-    private static int LayerOf(DrawCommand command) => command switch
-    {
-        DrawSprite sprite => sprite.Layer,
-        DrawQuad quad => quad.Layer,
-        DrawText text => text.Layer,
-        DrawNineSlice slice => slice.Layer,
-        _ => 0,
-    };
+    private static int LayerOf(DrawCommand command) =>
+        command switch
+        {
+            DrawSprite sprite => sprite.Layer,
+            DrawQuad quad => quad.Layer,
+            DrawText text => text.Layer,
+            DrawNineSlice slice => slice.Layer,
+            _ => 0,
+        };
 
     /// <summary>Gets the Y sort value of a draw command.</summary>
     /// <param name="command">The command.</param>
     /// <returns>The Y sort value.</returns>
-    private static int YSortOf(DrawCommand command) => command switch
-    {
-        DrawSprite sprite => sprite.YSort,
-        DrawQuad quad => quad.YSort,
-        DrawText text => text.YSort,
-        DrawNineSlice slice => slice.YSort,
-        _ => 0,
-    };
+    private static int YSortOf(DrawCommand command) =>
+        command switch
+        {
+            DrawSprite sprite => sprite.YSort,
+            DrawQuad quad => quad.YSort,
+            DrawText text => text.YSort,
+            DrawNineSlice slice => slice.YSort,
+            _ => 0,
+        };
 }

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.GroundItems;
@@ -7,7 +8,6 @@ using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
 using CryBits.Server.Saving;
 using CryBits.Server.Setup;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Saving;
 
@@ -20,7 +20,7 @@ public sealed class DropFlushTests
     [Fact]
     public async Task A_graceful_stop_saves_the_returned_drop_to_sqlite_exactly_once()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         var root = Directory.CreateTempSubdirectory("crybits-drop-flush-").FullName;
         try
         {
@@ -37,7 +37,9 @@ public sealed class DropFlushTests
             var character = TestData.Character();
             await using (var store = EfPersistenceStore.CreateSqlite(connection))
             {
-                Assert.True((await store.Accounts.CreateAsync(TestData.Account(id: character.AccountId), ct)).IsSuccess);
+                Assert.True(
+                    (await store.Accounts.CreateAsync(TestData.Account(id: character.AccountId), ct)).IsSuccess
+                );
                 Assert.True((await store.Characters.CreateAsync(character, ct)).IsSuccess);
             }
 
@@ -47,13 +49,14 @@ public sealed class DropFlushTests
             var persistence = new TickCharacterPersistence(
                 worker,
                 new TickRate(30),
-                new TickPersistenceOptions { Capacity = 16, DebounceSeconds = 1 });
+                new TickPersistenceOptions { Capacity = 16, DebounceSeconds = 1 }
+            );
 
             var key = new EntityKey(character.Id);
             var inventory = TestSpawns.Spawn(character, key);
-            var original = character.State.Inventory.Aggregate(
-                InventoryState.Empty,
-                static (bag, slot) => bag.WithSlot(slot.Slot, new ItemStack(slot.Item, slot.Amount)));
+            var original = character.State.Inventory.Aggregate(InventoryState.Empty, static (bag, slot) =>
+                bag.WithSlot(slot.Slot, new ItemStack(slot.Item, slot.Amount))
+            );
             var item = original.GetSlot(0).Item;
             var originalTotal = TotalItems(original);
             var afterDrop = original.WithAmount(0, original.GetSlot(0).Amount - 1);
@@ -68,15 +71,15 @@ public sealed class DropFlushTests
                 item,
                 1,
                 new Tick(10),
-                afterDrop)
+                afterDrop
+            )
             {
                 MaxStack = 10,
             };
             Assert.True(persistence.Ledger.TryRecordDrop(in drop));
 
             // The shutdown path: the session drains, the ground is cleared, and the flush writes through the worker.
-            Assert.True(persistence.RequestSave(
-                new CryBits.Server.Accounts.SessionCharacter(inventory), CharacterSavePriority.Disconnect));
+            Assert.True(persistence.RequestSave(new SessionCharacter(inventory), CharacterSavePriority.Disconnect));
             persistence.Ledger.ReturnAllGround();
             Assert.Equal(1, persistence.Pump(new Tick(11)).Enqueued);
             Assert.True(await persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(10), ct));

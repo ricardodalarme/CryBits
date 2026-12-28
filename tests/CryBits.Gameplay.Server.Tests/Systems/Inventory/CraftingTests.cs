@@ -8,14 +8,11 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Crafting;
 using CryBits.Gameplay.Server.History;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Crafting;
-using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Professions;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Inventory;
@@ -29,7 +26,9 @@ public sealed class CraftingTests
     [Fact]
     public void Materials_become_the_result()
     {
-        var (zone, player) = AtForge(InventoryTestKit.Inventory((InventoryTestKit.Rock, 4), (InventoryTestKit.Gold, 10)));
+        var (zone, player) = AtForge(
+            InventoryTestKit.Inventory((InventoryTestKit.Rock, 4), (InventoryTestKit.Gold, 10))
+        );
 
         Craft(zone, player, 2);
 
@@ -57,7 +56,8 @@ public sealed class CraftingTests
     [Fact]
     public void A_full_bag_keeps_the_materials()
     {
-        var inventory = InventoryTestKit.Full(InventoryTestKit.Sword)
+        var inventory = InventoryTestKit
+            .Full(InventoryTestKit.Sword)
             .WithSlot(0, new ItemStack(InventoryTestKit.Rock, 4))
             .WithSlot(1, new ItemStack(InventoryTestKit.Gold, 10));
         var (zone, player) = AtForge(inventory);
@@ -72,7 +72,9 @@ public sealed class CraftingTests
     [Fact]
     public void Asking_twice_at_once_makes_only_what_the_materials_allow()
     {
-        var (zone, player) = AtForge(InventoryTestKit.Inventory((InventoryTestKit.Rock, 3), (InventoryTestKit.Gold, 2)));
+        var (zone, player) = AtForge(
+            InventoryTestKit.Inventory((InventoryTestKit.Rock, 3), (InventoryTestKit.Gold, 2))
+        );
 
         Send(zone, player, 1);
         Send(zone, player, 2);
@@ -234,7 +236,12 @@ public sealed class CraftingTests
     public void A_condition_decides_who_may_make(int level, int made)
     {
         var zone = InventoryTestKit.NewZone(InventoryTestKit.NewContent());
-        var player = zone.AddPlayer(1, Tile, inventory: InventoryTestKit.Inventory((InventoryTestKit.Rock, 1)), level: level);
+        var player = zone.AddPlayer(
+            1,
+            Tile,
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Rock, 1)),
+            level: level
+        );
 
         Send(zone, player, 1, InventoryTestKit.ExpertPlate);
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -321,7 +328,10 @@ public sealed class CraftingTests
 
         Assert.Equal(
             [(InventoryTestKit.Rock, ItemHistoryReason.Crafting), (InventoryTestKit.Plate, ItemHistoryReason.Crafting)],
-            journal.Facts.Select(static fact => (fact.Item, fact.Reason)).OrderBy(static fact => fact.Item == InventoryTestKit.Plate));
+            journal
+                .Facts.Select(static fact => (fact.Item, fact.Reason))
+                .OrderBy(static fact => fact.Item == InventoryTestKit.Plate)
+        );
     }
 
     /// <summary>A hit that lands after crafting ran, in the tick a run started, still ends it.</summary>
@@ -418,7 +428,9 @@ public sealed class CraftingTests
     }
 
     private static (InventoryZone Zone, EntityHandle Player) AtForge(
-        InventoryState inventory, StubReservations? reservations = null)
+        InventoryState inventory,
+        StubReservations? reservations = null
+    )
     {
         var zone = InventoryTestKit.NewZone(InventoryTestKit.NewContent(), reservations);
         var player = zone.AddPlayer(1, Tile, inventory: inventory);
@@ -431,8 +443,12 @@ public sealed class CraftingTests
         Send(zone, player, sequence, InventoryTestKit.ForgePlate);
 
     private static void Send(
-        InventoryZone zone, EntityHandle player, uint sequence, ContentId<RecipeDefinition> recipe, int count = 1) =>
-        zone.AddCommand(new PlayerCommand<CraftRecipe>(player, sequence, new CraftRecipe(recipe, count)));
+        InventoryZone zone,
+        EntityHandle player,
+        uint sequence,
+        ContentId<RecipeDefinition> recipe,
+        int count = 1
+    ) => zone.AddCommand(new PlayerCommand<CraftRecipe>(player, sequence, new CraftRecipe(recipe, count)));
 
     private static void Craft(InventoryZone zone, EntityHandle player, long tick)
     {

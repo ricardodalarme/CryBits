@@ -21,7 +21,9 @@ public sealed class ConnectTokenKeyRing : IDisposable
     public const long DefaultMaxLifetimeMilliseconds = 60_000;
 
     private readonly ISecureRandomSource _random;
+#pragma warning disable IDE0052 // Injected retention clock is not read; suspected wiring bug, kept for a separate ticket.
     private readonly Func<long> _monotonicMilliseconds;
+#pragma warning restore IDE0052
     private readonly long _maxLifetimeMilliseconds;
     private readonly Lock _gate = new();
 
@@ -41,7 +43,8 @@ public sealed class ConnectTokenKeyRing : IDisposable
     public ConnectTokenKeyRing(
         ISecureRandomSource? random = null,
         Func<long>? monotonicMilliseconds = null,
-        long maxLifetimeMilliseconds = DefaultMaxLifetimeMilliseconds)
+        long maxLifetimeMilliseconds = DefaultMaxLifetimeMilliseconds
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxLifetimeMilliseconds);
 
@@ -158,7 +161,7 @@ public sealed class ConnectTokenKeyRing : IDisposable
 
             var bytes = new byte[32];
             _random.Fill(bytes);
-            byte keyId = _nextKeyId;
+            var keyId = _nextKeyId;
             _nextKeyId = (byte)(keyId == byte.MaxValue ? 1 : keyId + 1);
 
             // Never pick the id of the key that just became previous.
@@ -235,9 +238,9 @@ internal static class MonotonicClock
     /// <summary>The current monotonic time in milliseconds.</summary>
     public static long NowMilliseconds()
     {
-        TimeProvider provider = TimeProvider.System;
-        long frequency = provider.TimestampFrequency;
-        long perMillisecond = frequency >= 1000 ? frequency / 1000 : 1;
+        var provider = TimeProvider.System;
+        var frequency = provider.TimestampFrequency;
+        var perMillisecond = frequency >= 1000 ? frequency / 1000 : 1;
         return provider.GetTimestamp() / perMillisecond;
     }
 }

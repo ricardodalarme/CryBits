@@ -1,8 +1,8 @@
-using CryBits.Gameplay.Server.Maps;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Variables;
 
 namespace CryBits.Gameplay.Server.Tests.Variables;
@@ -40,9 +40,7 @@ public sealed class ExploredTests
         Assert.True(Explored.Has(variables, Alice, Map, new TilePosition(2, 2)));
         Assert.True(Explored.Has(variables, Alice, Map, new TilePosition(-150, -150)));
         Assert.False(Explored.Has(variables, Alice, Map, new TilePosition(-60, -60)));
-        Assert.Equal(
-            ExploredCells.TextLength,
-            Explored.Chunk(variables, Alice, Map, 0, 0).Length);
+        Assert.Equal(ExploredCells.TextLength, Explored.Chunk(variables, Alice, Map, 0, 0).Length);
     }
 
     [Fact]
@@ -50,8 +48,10 @@ public sealed class ExploredTests
     {
         var variables = new VariableStore();
         var filled = 0;
-        while (variables.SetText(VariableScope.Character, Alice.Value, $"sys.note.n{filled}.0", string.Empty)
-               && variables.SetText(VariableScope.Character, Alice.Value, $"sys.seen.s{filled}.0.0", "0"))
+        while (
+            variables.SetText(VariableScope.Character, Alice.Value, $"sys.note.n{filled}.0", string.Empty)
+            && variables.SetText(VariableScope.Character, Alice.Value, $"sys.seen.s{filled}.0.0", "0")
+        )
         {
             filled++;
         }

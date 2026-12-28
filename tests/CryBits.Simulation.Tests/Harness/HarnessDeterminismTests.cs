@@ -1,12 +1,11 @@
-using CryBits.Simulation.Game;
+using System.Diagnostics;
+using CryBits.Content.Catalogs;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
-using CryBits.Content.Catalogs;
-using CryBits.Core.Math;
-using CryBits.Testing;
-using System.Diagnostics;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Testing;
 
 namespace CryBits.Simulation.Tests.Harness;
 
@@ -41,7 +40,7 @@ public sealed class HarnessDeterminismTests
     [Fact]
     public void Writes_the_fingerprint_of_this_process()
     {
-        string path = Environment.GetEnvironmentVariable(FingerprintFileVariable)
+        var path = Environment.GetEnvironmentVariable(FingerprintFileVariable)
             ?? Path.Combine(HarnessRepository.Root(), "artifacts", "determinism", "fingerprint.txt");
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -55,11 +54,11 @@ public sealed class HarnessDeterminismTests
     [Fact]
     public async Task Another_process_reaches_the_same_fingerprint()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-determinism-");
+        var ct = TestContext.Current.CancellationToken;
+        var folder = Directory.CreateTempSubdirectory("crybits-determinism-");
         try
         {
-            string path = Path.Combine(folder.FullName, "fingerprint.txt");
+            var path = Path.Combine(folder.FullName, "fingerprint.txt");
             var start = new ProcessStartInfo("dotnet")
             {
                 RedirectStandardOutput = true,
@@ -68,12 +67,14 @@ public sealed class HarnessDeterminismTests
             };
             start.ArgumentList.Add(typeof(HarnessDeterminismTests).Assembly.Location);
             start.ArgumentList.Add("-method");
-            start.ArgumentList.Add($"{typeof(HarnessDeterminismTests).FullName}.{nameof(Writes_the_fingerprint_of_this_process)}");
+            start.ArgumentList.Add(
+                $"{typeof(HarnessDeterminismTests).FullName}.{nameof(Writes_the_fingerprint_of_this_process)}"
+            );
             start.Environment[FingerprintFileVariable] = path;
 
             using var process = Process.Start(start) ?? throw new InvalidOperationException("No second process.");
-            Task<string> text = process.StandardOutput.ReadToEndAsync(ct);
-            Task<string> error = process.StandardError.ReadToEndAsync(ct);
+            var text = process.StandardOutput.ReadToEndAsync(ct);
+            var error = process.StandardError.ReadToEndAsync(ct);
             await process.WaitForExitAsync(ct);
 
             Assert.True(process.ExitCode == 0, await text + await error);
@@ -85,8 +86,7 @@ public sealed class HarnessDeterminismTests
         }
     }
 
-    private static string Fingerprint() =>
-        string.Join(',', HarnessFixtures.Scenario().Run().TickHashes);
+    private static string Fingerprint() => string.Join(',', HarnessFixtures.Scenario().Run().TickHashes);
 
     /// <summary>The three-hundred-tick scenario covers movement, combat, loot, inventory, party, trade, death, and ground items.</summary>
     [Fact]
@@ -108,7 +108,10 @@ public sealed class HarnessDeterminismTests
         world.Run(31);
 
         Assert.False(world.World.Read<VitalPools>(dummy).IsDead, "the combat NPC must respawn.");
-        Assert.True(world.TotalItemQuantity(HarnessFixtures.Rock) >= 2, "the dropped and picked-up material must be back in the world.");
+        Assert.True(
+            world.TotalItemQuantity(HarnessFixtures.Rock) >= 2,
+            "the dropped and picked-up material must be back in the world."
+        );
 
         // Ticks 35..79: the pre-trade state. The trade still has to be committed.
         world.Run(45);
@@ -126,10 +129,17 @@ public sealed class HarnessDeterminismTests
         Assert.Equal(goldBefore, world.TotalItemQuantity(HarnessFixtures.Gold));
 
         var bob = world.FindHandle(HarnessFixtures.Bob);
-        Assert.Contains(world.World.Read<InventoryState>(bob).Slots.ToArray(), stack => stack.Item.Equals(HarnessFixtures.Sword));
-        Assert.DoesNotContain(world.World.Read<InventoryState>(alice).Slots.ToArray(), stack => stack.Item.Equals(HarnessFixtures.Sword));
+        Assert.Contains(world.World.Read<InventoryState>(bob).Slots.ToArray(), stack =>
+            stack.Item.Equals(HarnessFixtures.Sword)
+        );
+        Assert.DoesNotContain(world.World.Read<InventoryState>(alice).Slots.ToArray(), stack =>
+            stack.Item.Equals(HarnessFixtures.Sword)
+        );
 
-        Assert.True(world.Party.TryGetParty(HarnessFixtures.Alice, out var party), "the party commands must form a party.");
+        Assert.True(
+            world.Party.TryGetParty(HarnessFixtures.Alice, out var party),
+            "the party commands must form a party."
+        );
         Assert.Equal(2, party.MemberCount);
 
         // Ticks 87..299: the player death and respawn, the post-respawn movement, and the repeated kills.
@@ -146,14 +156,20 @@ public sealed class HarnessDeterminismTests
     public void Content_revision_seed_and_schema_changes_alter_the_hash()
     {
         var baseline = HarnessFixtures.Scenario(ticks: 30).Run().FinalHash;
-        var revised = HarnessFixtures.Scenario(
-            content: HarnessFixtures.Content(revision: HarnessFixtures.OtherRevision),
-            ticks: 30).Run().FinalHash;
+        var revised = HarnessFixtures
+            .Scenario(content: HarnessFixtures.Content(revision: HarnessFixtures.OtherRevision), ticks: 30)
+            .Run()
+            .FinalHash;
         var reseeded = HarnessFixtures.Scenario(seed: HarnessFixtures.WorldSeed + 1, ticks: 30).Run().FinalHash;
-        var reschema = HarnessFixtures.Scenario(
-            content: HarnessFixtures.Content(
-                schemaVersion: new ContentSchemaVersion(ContentSchemaVersion.Current.Value + 1)),
-            ticks: 30).Run().FinalHash;
+        var reschema = HarnessFixtures
+            .Scenario(
+                content: HarnessFixtures.Content(
+                    schemaVersion: new ContentSchemaVersion(ContentSchemaVersion.Current.Value + 1)
+                ),
+                ticks: 30
+            )
+            .Run()
+            .FinalHash;
 
         Assert.NotEqual(baseline, revised);
         Assert.NotEqual(baseline, reseeded);

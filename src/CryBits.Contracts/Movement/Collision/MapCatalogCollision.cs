@@ -22,7 +22,6 @@ namespace CryBits.Contracts.Movement.Collision;
 /// </remarks>
 public sealed class MapCatalogCollision : IMapCollision
 {
-    private readonly MapCatalog _maps;
     private readonly bool _groundOnly;
 
     /// <summary>Creates a collision view over a published map catalog.</summary>
@@ -32,24 +31,23 @@ public sealed class MapCatalogCollision : IMapCollision
     {
         _groundOnly = groundOnly;
         ArgumentNullException.ThrowIfNull(maps);
-        _maps = maps;
+        Maps = maps;
     }
 
     /// <summary>The published map catalog this view reads.</summary>
-    public MapCatalog Maps => _maps;
+    public MapCatalog Maps { get; }
 
     /// <inheritdoc />
     public bool IsInBounds(MapId map, TilePosition tile) =>
-        _maps.TryGet(map, out var content) && content.Definition.Contains(tile);
+        Maps.TryGet(map, out var content) && content.Definition.Contains(tile);
 
     /// <inheritdoc />
-    public bool IsBlocked(MapId map, TilePosition tile) =>
-        IsBlocked(map, tile, EntityHandle.None);
+    public bool IsBlocked(MapId map, TilePosition tile) => IsBlocked(map, tile, EntityHandle.None);
 
     /// <inheritdoc />
     public bool IsBlocked(MapId map, TilePosition tile, EntityHandle ignore)
     {
-        if (!_maps.TryGet(map, out var content))
+        if (!Maps.TryGet(map, out var content))
         {
             return true;
         }
@@ -75,15 +73,16 @@ public sealed class MapCatalogCollision : IMapCollision
 
         var localIndex = TileGeometry.LocalIndex(localX, localY);
 
-        if (chunk.Attributes.Count != 0
+        if (
+            chunk.Attributes.Count != 0
             && chunk.TryGetAttribute(localIndex, out var attribute)
-            && (attribute.Blocked || (_groundOnly && attribute.Stairs)))
+            && (attribute.Blocked || (_groundOnly && attribute.Stairs))
+        )
         {
             return true;
         }
 
-        if (!chunk.Ground.IsEmpty
-            && !content.Definition.IsValidAssetIndex(chunk.Ground.AssetIndex[localIndex]))
+        if (!chunk.Ground.IsEmpty && !content.Definition.IsValidAssetIndex(chunk.Ground.AssetIndex[localIndex]))
         {
             return true;
         }
@@ -92,12 +91,12 @@ public sealed class MapCatalogCollision : IMapCollision
     }
 
     /// <summary>Whether a tile carries a bridge or stairs.</summary>
-    public FloorTiles FloorsAt(MapId map, TilePosition tile) => Floors.At(_maps, map, tile);
+    public FloorTiles FloorsAt(MapId map, TilePosition tile) => Floors.At(Maps, map, tile);
 
     /// <inheritdoc />
     public WarpTarget? GetWarp(MapId map, TilePosition tile)
     {
-        if (!_maps.TryGet(map, out var content))
+        if (!Maps.TryGet(map, out var content))
         {
             return null;
         }
@@ -117,8 +116,6 @@ public sealed class MapCatalogCollision : IMapCollision
             return null;
         }
 
-        return chunk.TryGetAttribute(TileGeometry.LocalIndex(tile), out var attribute)
-            ? attribute.Warp
-            : null;
+        return chunk.TryGetAttribute(TileGeometry.LocalIndex(tile), out var attribute) ? attribute.Warp : null;
     }
 }

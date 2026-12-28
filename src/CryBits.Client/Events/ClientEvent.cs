@@ -1,16 +1,16 @@
-using CryBits.Gameplay.Shared.Social;
+using System.Collections.Immutable;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Chat;
-using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Party;
-using CryBits.Gameplay.Shared.Trade;
+using CryBits.Gameplay.Shared.Social;
 using CryBits.Gameplay.Shared.Spells;
-using CryBits.Content.Catalogs;
-using System.Collections.Immutable;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Trade;
 using CryBits.Networking.Messages;
-using CryBits.Core.Math;
 
 namespace CryBits.Client.Events;
 
@@ -73,8 +73,17 @@ public abstract record ClientEvent
     public ContentId<RecipeDefinition> RecipeId { get; init; }
 
     /// <summary>Creates a crafting-opened event.</summary>
-    public static ClientEvent CraftingOpened(ulong serverTick, EntityKey entity, ContentId<CraftingStationDefinition> station) =>
-        new CraftingOpenedRaised { ServerTick = serverTick, Subject = entity, StationId = station };
+    public static ClientEvent CraftingOpened(
+        ulong serverTick,
+        EntityKey entity,
+        ContentId<CraftingStationDefinition> station
+    ) =>
+        new CraftingOpenedRaised
+        {
+            ServerTick = serverTick,
+            Subject = entity,
+            StationId = station,
+        };
 
     /// <summary>Creates a crafting-closed event.</summary>
     public static ClientEvent CraftingClosed(ulong serverTick, EntityKey entity) =>
@@ -82,36 +91,84 @@ public abstract record ClientEvent
 
     /// <summary>Creates a recipe-made event.</summary>
     public static ClientEvent Crafted(ulong serverTick, EntityKey entity, ContentId<RecipeDefinition> recipe) =>
-        new CraftedRaised { ServerTick = serverTick, Subject = entity, RecipeId = recipe };
+        new CraftedRaised
+        {
+            ServerTick = serverTick,
+            Subject = entity,
+            RecipeId = recipe,
+        };
 
     /// <summary>Creates a recipe-learned event.</summary>
     public static ClientEvent RecipeLearned(ulong serverTick, EntityKey entity, ContentId<RecipeDefinition> recipe) =>
-        new RecipeLearnedRaised { ServerTick = serverTick, Subject = entity, RecipeId = recipe };
+        new RecipeLearnedRaised
+        {
+            ServerTick = serverTick,
+            Subject = entity,
+            RecipeId = recipe,
+        };
 
     /// <summary>Gets whether the player meets what the recipe requires, for <see cref="RecipeCheckedRaised"/>.</summary>
     public bool Allowed { get; init; }
 
     /// <summary>Creates a recipe-checked event.</summary>
-    public static ClientEvent RecipeChecked(ulong serverTick, EntityKey entity, ContentId<RecipeDefinition> recipe, bool allowed) =>
-        new RecipeCheckedRaised { ServerTick = serverTick, Subject = entity, RecipeId = recipe, Allowed = allowed };
+    public static ClientEvent RecipeChecked(
+        ulong serverTick,
+        EntityKey entity,
+        ContentId<RecipeDefinition> recipe,
+        bool allowed
+    ) =>
+        new RecipeCheckedRaised
+        {
+            ServerTick = serverTick,
+            Subject = entity,
+            RecipeId = recipe,
+            Allowed = allowed,
+        };
 
     /// <summary>Creates a recipe-failed event.</summary>
     public static ClientEvent CraftFailed(ulong serverTick, EntityKey entity, ContentId<RecipeDefinition> recipe) =>
-        new CraftFailedRaised { ServerTick = serverTick, Subject = entity, RecipeId = recipe };
+        new CraftFailedRaised
+        {
+            ServerTick = serverTick,
+            Subject = entity,
+            RecipeId = recipe,
+        };
 
     /// <summary>Gets the profession, for <see cref="ProfessionLevelRaised"/>.</summary>
     public ContentId<ProfessionDefinition> ProfessionId { get; init; }
 
     /// <summary>Creates a profession-level event.</summary>
-    public static ClientEvent ProfessionLevel(ulong serverTick, EntityKey entity, ContentId<ProfessionDefinition> profession, int level) =>
-        new ProfessionLevelRaised { ServerTick = serverTick, Subject = entity, ProfessionId = profession, Amount = level };
+    public static ClientEvent ProfessionLevel(
+        ulong serverTick,
+        EntityKey entity,
+        ContentId<ProfessionDefinition> profession,
+        int level
+    ) =>
+        new ProfessionLevelRaised
+        {
+            ServerTick = serverTick,
+            Subject = entity,
+            ProfessionId = profession,
+            Amount = level,
+        };
 
     /// <summary>Gets the item received, for <see cref="GatheredRaised"/>; empty when nothing was found.</summary>
     public ContentId<ItemDefinition> ItemId { get; init; }
 
     /// <summary>Creates a gathered event.</summary>
-    public static ClientEvent Gathered(ulong serverTick, EntityKey entity, ContentId<ItemDefinition> item, int amount) =>
-        new GatheredRaised { ServerTick = serverTick, Subject = entity, ItemId = item, Amount = amount };
+    public static ClientEvent Gathered(
+        ulong serverTick,
+        EntityKey entity,
+        ContentId<ItemDefinition> item,
+        int amount
+    ) =>
+        new GatheredRaised
+        {
+            ServerTick = serverTick,
+            Subject = entity,
+            ItemId = item,
+            Amount = amount,
+        };
 
     /// <summary>Gets the bank and what it holds, for <see cref="BankShownRaised"/>.</summary>
     public BankShownEvent? Bank { get; init; }
@@ -121,11 +178,21 @@ public abstract record ClientEvent
 
     /// <summary>Creates an event for what another player leaves open.</summary>
     public static ClientEvent PlayerInspected(EntityKey viewer, InspectionNotice seen) =>
-        new PlayerInspectedRaised { ServerTick = (ulong)seen.Tick.Value, Subject = viewer, Seen = seen };
+        new PlayerInspectedRaised
+        {
+            ServerTick = (ulong)seen.Tick.Value,
+            Subject = viewer,
+            Seen = seen,
+        };
 
     /// <summary>Creates a bank-shown event.</summary>
     public static ClientEvent BankShown(EntityKey entity, BankShownEvent bank) =>
-        new BankShownRaised { ServerTick = (ulong)bank.Tick.Value, Subject = entity, Bank = bank };
+        new BankShownRaised
+        {
+            ServerTick = (ulong)bank.Tick.Value,
+            Subject = entity,
+            Bank = bank,
+        };
 
     /// <summary>Creates a bank-closed event.</summary>
     public static ClientEvent BankClosed(ulong serverTick, EntityKey entity) =>
@@ -173,7 +240,12 @@ public abstract record ClientEvent
     /// <param name="marks">The marks, which replace the earlier ones.</param>
     /// <returns>The event.</returns>
     public static ClientEvent MapMarked(ulong serverTick, MapId map, ImmutableArray<MapMark> marks) =>
-        new MapMarksRaised { ServerTick = serverTick, Map = map, Marks = marks };
+        new MapMarksRaised
+        {
+            ServerTick = serverTick,
+            Map = map,
+            Marks = marks,
+        };
 
     /// <summary>Creates a shop-opened event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -181,7 +253,12 @@ public abstract record ClientEvent
     /// <param name="shop">The shop.</param>
     /// <returns>The event.</returns>
     public static ClientEvent ShopOpened(ulong serverTick, EntityKey entity, ContentId<ShopDefinition> shop) =>
-        new ShopOpenedRaised { ServerTick = serverTick, Subject = entity, ShopId = shop };
+        new ShopOpenedRaised
+        {
+            ServerTick = serverTick,
+            Subject = entity,
+            ShopId = shop,
+        };
 
     /// <summary>Creates a shop-closed event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -204,7 +281,8 @@ public abstract record ClientEvent
         ContentId<NpcDefinition> speaker,
         ContentId<DialogueDefinition> dialogue,
         int node,
-        int choices) =>
+        int choices
+    ) =>
         new DialogueShownRaised
         {
             ServerTick = serverTick,
@@ -240,7 +318,8 @@ public abstract record ClientEvent
         bool critical,
         HitOutcome outcome = HitOutcome.Normal,
         int shieldAbsorbed = 0,
-        DamageSource source = DamageSource.Swing)
+        DamageSource source = DamageSource.Swing
+    )
     {
         var resolved = outcome == HitOutcome.Normal && critical ? HitOutcome.Critical : outcome;
         return new DamageRaised
@@ -264,7 +343,13 @@ public abstract record ClientEvent
     /// <param name="values">The values of the text codes in the words of the command.</param>
     /// <returns>The event.</returns>
     public static ClientEvent EventCue(
-        ulong serverTick, EntityKey player, Guid eventId, int page, int step, ImmutableArray<string> values) =>
+        ulong serverTick,
+        EntityKey player,
+        Guid eventId,
+        int page,
+        int step,
+        ImmutableArray<string> values
+    ) =>
         new EventCueRaised
         {
             ServerTick = serverTick,
@@ -284,10 +369,12 @@ public abstract record ClientEvent
     public EventCommand? CueCommand(ContentSnapshot content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        if (this is not EventCueRaised
+        if (
+            this is not EventCueRaised
             || !Guid.TryParse(Message, out var id)
             || !content.Definitions.Events.TryGet(new ContentId<EventDefinition>(id), out var definition)
-            || (uint)Amount >= (uint)definition.Pages.Length)
+            || (uint)Amount >= (uint)definition.Pages.Length
+        )
         {
             return null;
         }
@@ -332,8 +419,14 @@ public abstract record ClientEvent
     /// <param name="swing">Whether it is the swing of a weapon.</param>
     /// <returns>The event.</returns>
     public static ClientEvent VisualCue(
-        ulong serverTick, EntityKey entity, ContentId<VisualEffectDefinition> visual, WorldPosition at,
-        EntityKey source = default, bool onBlow = false, bool swing = false) =>
+        ulong serverTick,
+        EntityKey entity,
+        ContentId<VisualEffectDefinition> visual,
+        WorldPosition at,
+        EntityKey source = default,
+        bool onBlow = false,
+        bool swing = false
+    ) =>
         new VisualCueRaised
         {
             ServerTick = serverTick,
@@ -352,7 +445,13 @@ public abstract record ClientEvent
     /// <param name="spell">The spell identity.</param>
     /// <param name="kind">What happened.</param>
     /// <returns>The event.</returns>
-    public static ClientEvent Spell(ulong serverTick, EntityKey caster, EntityKey target, Guid spell, SpellEventKind kind) =>
+    public static ClientEvent Spell(
+        ulong serverTick,
+        EntityKey caster,
+        EntityKey target,
+        Guid spell,
+        SpellEventKind kind
+    ) =>
         new SpellRaised
         {
             ServerTick = serverTick,
@@ -369,7 +468,13 @@ public abstract record ClientEvent
     /// <param name="message">The message text.</param>
     /// <returns>The event.</returns>
     public static ClientEvent Chat(ulong serverTick, EntityKey sender, ChatChannel channel, string message) =>
-        new ChatRaised { ServerTick = serverTick, Subject = sender, Channel = channel, Message = message };
+        new ChatRaised
+        {
+            ServerTick = serverTick,
+            Subject = sender,
+            Channel = channel,
+            Message = message,
+        };
 
     /// <summary>Creates a shop event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -385,7 +490,8 @@ public abstract record ClientEvent
         ContentId<ItemDefinition> item,
         int amount,
         int totalPrice,
-        bool bought = true) =>
+        bool bought = true
+    ) =>
         new ShopRaised
         {
             ServerTick = serverTick,
@@ -406,8 +512,15 @@ public abstract record ClientEvent
         ulong serverTick,
         EntityKey entity,
         PartyChangeKind change,
-        EntityKey leader = default) =>
-        new PartyRaised { ServerTick = serverTick, Subject = entity, Target = leader, Detail = (int)change };
+        EntityKey leader = default
+    ) =>
+        new PartyRaised
+        {
+            ServerTick = serverTick,
+            Subject = entity,
+            Target = leader,
+            Detail = (int)change,
+        };
 
     /// <summary>Creates a party-roster event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -417,8 +530,14 @@ public abstract record ClientEvent
     public static ClientEvent PartyRoster(
         ulong serverTick,
         EntityKey leader,
-        ImmutableArray<ClientPartyMember> members) =>
-        new PartyRosterRaised { ServerTick = serverTick, Subject = leader, PartyMembers = members };
+        ImmutableArray<ClientPartyMember> members
+    ) =>
+        new PartyRosterRaised
+        {
+            ServerTick = serverTick,
+            Subject = leader,
+            PartyMembers = members,
+        };
 
     /// <summary>Creates a visible trade-state update event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -440,7 +559,8 @@ public abstract record ClientEvent
         bool ownConfirmed,
         bool partnerConfirmed,
         ImmutableArray<ClientTradeOffer> ownOffers,
-        ImmutableArray<ClientTradeOffer> partnerOffers) =>
+        ImmutableArray<ClientTradeOffer> partnerOffers
+    ) =>
         new TradeUpdatedRaised
         {
             ServerTick = serverTick,
@@ -460,7 +580,12 @@ public abstract record ClientEvent
     /// <param name="second">The second trader.</param>
     /// <returns>The event.</returns>
     public static ClientEvent Trade(ulong serverTick, EntityKey first, EntityKey second) =>
-        new TradeRaised { ServerTick = serverTick, Subject = first, Target = second };
+        new TradeRaised
+        {
+            ServerTick = serverTick,
+            Subject = first,
+            Target = second,
+        };
 
     /// <summary>Creates an experience award event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -468,7 +593,12 @@ public abstract record ClientEvent
     /// <param name="amount">The experience, negative for a correction.</param>
     /// <returns>The event.</returns>
     public static ClientEvent Experience(ulong serverTick, EntityKey entity, int amount) =>
-        new ExperienceRaised { ServerTick = serverTick, Subject = entity, Amount = amount };
+        new ExperienceRaised
+        {
+            ServerTick = serverTick,
+            Subject = entity,
+            Amount = amount,
+        };
 
     /// <summary>Creates a level-up event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -476,7 +606,12 @@ public abstract record ClientEvent
     /// <param name="level">The new level.</param>
     /// <returns>The event.</returns>
     public static ClientEvent LevelUp(ulong serverTick, EntityKey entity, int level) =>
-        new LevelUpRaised { ServerTick = serverTick, Subject = entity, Amount = level };
+        new LevelUpRaised
+        {
+            ServerTick = serverTick,
+            Subject = entity,
+            Amount = level,
+        };
 
     /// <summary>Creates a command-rejected event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -488,8 +623,15 @@ public abstract record ClientEvent
         ulong serverTick,
         EntityKey entity,
         CommandRejectionReason reason,
-        string? textKey = null) =>
-        new CommandRejectedRaised { ServerTick = serverTick, Subject = entity, Detail = (int)reason, Message = textKey };
+        string? textKey = null
+    ) =>
+        new CommandRejectedRaised
+        {
+            ServerTick = serverTick,
+            Subject = entity,
+            Detail = (int)reason,
+            Message = textKey,
+        };
 
     /// <summary>Creates an entity-moved event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -504,7 +646,12 @@ public abstract record ClientEvent
     /// <param name="killer">The entity that killed it, or <see cref="EntityKey.Empty"/>.</param>
     /// <returns>The event.</returns>
     public static ClientEvent EntityDied(ulong serverTick, EntityKey entity, EntityKey killer) =>
-        new EntityDiedRaised { ServerTick = serverTick, Subject = entity, Target = killer };
+        new EntityDiedRaised
+        {
+            ServerTick = serverTick,
+            Subject = entity,
+            Target = killer,
+        };
 
     /// <summary>Creates an entity-spawned event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -527,8 +674,7 @@ public abstract record ClientEvent
     /// Published once per keyframe that replaces a non-empty live set, before the spawns of the new set.
     /// The subject is empty: the reset is about the whole replica, not one entity.
     /// </remarks>
-    public static ClientEvent ReplicaReset(ulong serverTick) =>
-        new ReplicaResetRaised { ServerTick = serverTick };
+    public static ClientEvent ReplicaReset(ulong serverTick) => new ReplicaResetRaised { ServerTick = serverTick };
 }
 
 /// <summary>One entity damaged another.</summary>

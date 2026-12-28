@@ -1,26 +1,26 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Chat;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Contracts.Common;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Gameplay.Server.Ai;
-using CryBits.Gameplay.Server.Combat;
-using CryBits.Gameplay.Server.Spawning;
-using CryBits.Gameplay.Server.Spells;
-using CryBits.Gameplay.Shared.Spells;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Ecs;
+using CryBits.Gameplay.Server.Ai;
+using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Effects;
-using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Gameplay.Server.Spawning;
+using CryBits.Gameplay.Server.Spells;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Spells;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Ai;
 
@@ -37,8 +37,7 @@ public sealed class NpcRulesTests
         Effects = [new HealEffect(10)],
     };
 
-    private static readonly ContentId<NpcDefinition> Rare =
-        new(Guid.Parse("33333333-4444-4555-8666-777777777799"));
+    private static readonly ContentId<NpcDefinition> Rare = new(Guid.Parse("33333333-4444-4555-8666-777777777799"));
 
     private static readonly SpellDefinition Bolt = new()
     {
@@ -75,24 +74,36 @@ public sealed class NpcRulesTests
     private static AiZone NewZone(
         Func<NpcDefinition, NpcDefinition> idle,
         Func<TilePosition, bool>? blocked,
-        params NpcPlacement[] placements)
+        params NpcPlacement[] placements
+    )
     {
         var content = AiTestKit.NewContent(
             blocked,
             bounds: new TileRect(0, 0, 16, 16),
-            placements: placements.Length == 0 ? null : [.. placements]);
+            placements: placements.Length == 0 ? null : [.. placements]
+        );
         var original = content.Definitions.Npcs.Get(AiTestKit.IdleNpc);
-        content = content.WithDefinitions(new DefinitionSet(
-            content.Definitions.Classes,
-            content.Definitions.Items,
-            new DefinitionCatalog<NpcDefinition>(
-                [idle(original), original with { Id = Rare, Faction = "beasts", Vitals = new CryBits.Content.Definitions.Vitals(90, 0, 90, 0) }]),
-            content.Definitions.Shops,
-            content.Definitions.Tilesets)
-        {
-            Spells = new DefinitionCatalog<SpellDefinition>([Mend, Bolt, Slam]),
-            Statuses = new DefinitionCatalog<StatusDefinition>([Mute]),
-        });
+        content = content.WithDefinitions(
+            new DefinitionSet(
+                content.Definitions.Classes,
+                content.Definitions.Items,
+                new DefinitionCatalog<NpcDefinition>([
+                    idle(original),
+                    original with
+                    {
+                        Id = Rare,
+                        Faction = "beasts",
+                        Vitals = new Content.Definitions.Vitals(90, 0, 90, 0),
+                    },
+                ]),
+                content.Definitions.Shops,
+                content.Definitions.Tilesets
+            )
+            {
+                Spells = new DefinitionCatalog<SpellDefinition>([Mend, Bolt, Slam]),
+                Statuses = new DefinitionCatalog<StatusDefinition>([Mute]),
+            }
+        );
         return new AiZone(content);
     }
 
@@ -115,8 +126,11 @@ public sealed class NpcRulesTests
 
     private static TilePosition Tile(AiZone zone, EntityHandle entity) => zone.World.Read<Position>(entity).Tile;
 
-    private static long Apart(AiZone zone, EntityHandle left, EntityHandle right) => Math.Max(
-        Math.Abs(Tile(zone, left).X - Tile(zone, right).X), Math.Abs(Tile(zone, left).Y - Tile(zone, right).Y));
+    private static long Apart(AiZone zone, EntityHandle left, EntityHandle right) =>
+        Math.Max(
+            Math.Abs(Tile(zone, left).X - Tile(zone, right).X),
+            Math.Abs(Tile(zone, left).Y - Tile(zone, right).Y)
+        );
 
     private static EntityHandle Npc(AiZone zone, int key, int x, int y, int hp = 20)
     {
@@ -184,10 +198,22 @@ public sealed class NpcRulesTests
     [Fact]
     public void A_healer_mends_a_hurt_companion_and_then_waits()
     {
-        var zone = NewZone(npc => npc with
-        {
-            Rules = [new BehaviorRule { When = BehaviorWhen.AllyHurt, Value = 70, Do = BehaviorDo.HealAlly, Spell = Mend.Id, CooldownSeconds = 60 }],
-        });
+        var zone = NewZone(npc =>
+            npc with
+            {
+                Rules =
+                [
+                    new BehaviorRule
+                    {
+                        When = BehaviorWhen.AllyHurt,
+                        Value = 70,
+                        Do = BehaviorDo.HealAlly,
+                        Spell = Mend.Id,
+                        CooldownSeconds = 60,
+                    },
+                ],
+            }
+        );
         var healer = Npc(zone, 1, 2, 2);
         var friend = Npc(zone, 2, 4, 2, hp: 2);
         _ = Spellbook.Empty.TryLearn(Mend.Id, out var book);
@@ -238,8 +264,9 @@ public sealed class NpcRulesTests
 
         Assert.True(zone.World.Read<NpcMind>(guard).Returning);
         Assert.Equal(20, zone.World.Read<VitalPools>(guard).Hp);
-        Assert.False(FightRules.MayHurt(
-            zone.Content, zone.World, zone.Context(tick).Tick, player, guard, null, out var reason));
+        Assert.False(
+            FightRules.MayHurt(zone.Content, zone.World, zone.Context(tick).Tick, player, guard, null, out var reason)
+        );
         Assert.Equal(CommandRejectionReason.TargetProtected, reason);
 
         Run(zone, 90, start: tick);
@@ -252,7 +279,8 @@ public sealed class NpcRulesTests
     {
         var zone = NewZone(
             npc => npc with { RareVersion = Rare, RareChancePerMille = 1000 },
-            new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(3, 3)));
+            new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(3, 3))
+        );
         var spawn = new NpcSpawnSystem();
         var context = zone.Context(1);
 
@@ -268,11 +296,19 @@ public sealed class NpcRulesTests
     [Fact]
     public void An_archer_shoots_its_foe()
     {
-        var zone = NewZone(npc => npc with
-        {
-            Rules = BehaviorRules.Preset(BehaviorPreset.Archer),
-            Weapon = new WeaponProfile { Shape = WeaponShape.Projectile, RangeTiles = 5, ProjectileSpeed = 192, RecoveryTicks = 29 },
-        });
+        var zone = NewZone(npc =>
+            npc with
+            {
+                Rules = BehaviorRules.Preset(BehaviorPreset.Archer),
+                Weapon = new WeaponProfile
+                {
+                    Shape = WeaponShape.Projectile,
+                    RangeTiles = 5,
+                    ProjectileSpeed = 192,
+                    RecoveryTicks = 29,
+                },
+            }
+        );
         var archer = Npc(zone, 1, 2, 2);
         zone.World.Add(archer, Casting.Empty);
         var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(6, 2));
@@ -294,10 +330,21 @@ public sealed class NpcRulesTests
     [Fact]
     public void A_rule_that_casts_says_its_warning_as_the_cast_starts()
     {
-        var zone = NewZone(npc => npc with
-        {
-            Rules = [new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.CastSpell, Spell = Bolt.Id, Text = new LocalizationKey("boss.beware") }],
-        });
+        var zone = NewZone(npc =>
+            npc with
+            {
+                Rules =
+                [
+                    new BehaviorRule
+                    {
+                        When = BehaviorWhen.Fighting,
+                        Do = BehaviorDo.CastSpell,
+                        Spell = Bolt.Id,
+                        Text = new LocalizationKey("boss.beware"),
+                    },
+                ],
+            }
+        );
         var caster = Npc(zone, 1, 2, 2);
         _ = Spellbook.Empty.TryLearn(Bolt.Id, out var book);
         zone.World.Add(caster, book);
@@ -321,11 +368,21 @@ public sealed class NpcRulesTests
     [InlineData(true, false)]
     public void A_warned_slam_misses_whoever_walks_away(bool walksAway, bool hit)
     {
-        var zone = NewZone(npc => npc with
-        {
-            MovementSpeed = 0,
-            Rules = [new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.CastSpell, Spell = Slam.Id }],
-        });
+        var zone = NewZone(npc =>
+            npc with
+            {
+                MovementSpeed = 0,
+                Rules =
+                [
+                    new BehaviorRule
+                    {
+                        When = BehaviorWhen.Fighting,
+                        Do = BehaviorDo.CastSpell,
+                        Spell = Slam.Id,
+                    },
+                ],
+            }
+        );
         var caster = Npc(zone, 1, 2, 2);
         _ = Spellbook.Empty.TryLearn(Slam.Id, out var book);
         zone.World.Add(caster, book);
@@ -365,15 +422,23 @@ public sealed class NpcRulesTests
         var spell = heals ? Mend : Bolt;
         // A wall with a gap at the bottom, or a corner that is inside the square but outside the circle.
         var zone = NewZone(
-            npc => npc with
-            {
-                Rules =
-                [
-                    new BehaviorRule { When = heals ? BehaviorWhen.AllyHurt : BehaviorWhen.Fighting, Value = 70, Do = action, Spell = spell.Id },
-                    new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.Attack },
-                ],
-            },
-            blocked: wall ? tile => tile.X == 5 && tile.Y < 12 : null);
+            npc =>
+                npc with
+                {
+                    Rules =
+                    [
+                        new BehaviorRule
+                        {
+                            When = heals ? BehaviorWhen.AllyHurt : BehaviorWhen.Fighting,
+                            Value = 70,
+                            Do = action,
+                            Spell = spell.Id,
+                        },
+                        new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.Attack },
+                    ],
+                },
+            blocked: wall ? tile => tile.X == 5 && tile.Y < 12 : null
+        );
         var caster = Npc(zone, 1, 2, 2);
         _ = Spellbook.Empty.TryLearn(spell.Id, out var book);
         zone.World.Add(caster, book);
@@ -395,14 +460,21 @@ public sealed class NpcRulesTests
     [Fact]
     public void A_silenced_caster_goes_on_to_its_next_rule()
     {
-        var zone = NewZone(npc => npc with
-        {
-            Rules =
-            [
-                new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.CastSpell, Spell = Bolt.Id },
-                new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.Attack },
-            ],
-        });
+        var zone = NewZone(npc =>
+            npc with
+            {
+                Rules =
+                [
+                    new BehaviorRule
+                    {
+                        When = BehaviorWhen.Fighting,
+                        Do = BehaviorDo.CastSpell,
+                        Spell = Bolt.Id,
+                    },
+                    new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.Attack },
+                ],
+            }
+        );
         // Silence it before it first thinks, then check it walks to its foe.
         var caster = Npc(zone, 1, 2, 2);
         _ = Spellbook.Empty.TryLearn(Bolt.Id, out var book);
@@ -422,12 +494,14 @@ public sealed class NpcRulesTests
     {
         var zone = NewZone(
             npc => npc with { Rules = BehaviorRules.Preset(BehaviorPreset.Brawler), LeashTiles = 3 },
-            blocked: static tile => tile.X == 5);
+            blocked: static tile => tile.X == 5
+        );
         var guard = Npc(zone, 1, 8, 2);
         using (var home = zone.World.Write<Spawn>(guard))
         {
             home.Value = home.Value with { SpawnTile = new TilePosition(2, 2), SpawnMap = AiTestKit.Map };
         }
+
         var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(9, 2));
 
         Hurt(zone, player, guard);
@@ -441,12 +515,14 @@ public sealed class NpcRulesTests
     [Fact]
     public void A_guard_hunts_the_enemy_faction_and_leaves_players_alone()
     {
-        var zone = NewZone(npc => npc with
-        {
-            Rules = BehaviorRules.Preset(BehaviorPreset.Brawler),
-            Faction = "town",
-            Enemies = ["beasts"],
-        });
+        var zone = NewZone(npc =>
+            npc with
+            {
+                Rules = BehaviorRules.Preset(BehaviorPreset.Brawler),
+                Faction = "town",
+                Enemies = ["beasts"],
+            }
+        );
         var guard = Npc(zone, 1, 2, 2);
         var wolf = AiTestKit.AddNpc(zone, 2, new TilePosition(5, 2), Rare, 90);
         zone.World.Add(wolf, NpcMind.Empty);
@@ -466,7 +542,8 @@ public sealed class NpcRulesTests
     {
         var zone = NewZone(
             npc => npc with { Rules = BehaviorRules.Preset(BehaviorPreset.Brawler), LeashTiles = 3 },
-            new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(2, 2)) { NightPosition = new TilePosition(12, 2) });
+            new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(2, 2)) { NightPosition = new TilePosition(12, 2) }
+        );
         var npc = Npc(zone, 1, x, y);
         using (var home = zone.World.Write<Spawn>(npc))
         {
@@ -484,10 +561,19 @@ public sealed class NpcRulesTests
     [Fact]
     public void Two_summon_rules_used_on_one_tick_make_two_different_helpers()
     {
-        var call = new BehaviorRule { When = BehaviorWhen.HealthBelow, Value = 50, Do = BehaviorDo.Summon, Npc = Rare, Amount = 1, CooldownSeconds = 60 };
+        var call = new BehaviorRule
+        {
+            When = BehaviorWhen.HealthBelow,
+            Value = 50,
+            Do = BehaviorDo.Summon,
+            Npc = Rare,
+            Amount = 1,
+            CooldownSeconds = 60,
+        };
         var zone = NewZone(
             npc => npc with { Rules = [call, call with { Npc = AiTestKit.IdleNpc }] },
-            new NpcPlacement(AiTestKit.IdleNpc, AiTestKit.Center));
+            new NpcPlacement(AiTestKit.IdleNpc, AiTestKit.Center)
+        );
         var hero = AiTestKit.AddPlayer(zone, 1, new TilePosition(4, 12), hp: 10_000);
         var spawn = new NpcSpawnSystem();
         zone.RunGameplay(1);
@@ -552,31 +638,32 @@ public sealed class NpcRulesTests
         return found;
     }
 
-    private static NpcDefinition Boss(NpcDefinition npc) => npc with
-    {
-        Rules =
-        [
-            new BehaviorRule { When = BehaviorWhen.Calm, Do = BehaviorDo.Recover },
-            new BehaviorRule
-            {
-                When = BehaviorWhen.HealthBelow,
-                Value = 50,
-                Do = BehaviorDo.Summon,
-                Npc = Rare,
-                Amount = 2,
-                CooldownSeconds = 600,
-            },
-            new BehaviorRule
-            {
-                When = BehaviorWhen.HealthBelow,
-                Value = 50,
-                Do = BehaviorDo.Say,
-                Text = new LocalizationKey("boss.enough"),
-                CooldownSeconds = 600,
-            },
-            new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.Attack },
-        ],
-    };
+    private static NpcDefinition Boss(NpcDefinition npc) =>
+        npc with
+        {
+            Rules =
+            [
+                new BehaviorRule { When = BehaviorWhen.Calm, Do = BehaviorDo.Recover },
+                new BehaviorRule
+                {
+                    When = BehaviorWhen.HealthBelow,
+                    Value = 50,
+                    Do = BehaviorDo.Summon,
+                    Npc = Rare,
+                    Amount = 2,
+                    CooldownSeconds = 600,
+                },
+                new BehaviorRule
+                {
+                    When = BehaviorWhen.HealthBelow,
+                    Value = 50,
+                    Do = BehaviorDo.Say,
+                    Text = new LocalizationKey("boss.enough"),
+                    CooldownSeconds = 600,
+                },
+                new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.Attack },
+            ],
+        };
 
     private static List<EntityHandle> Monsters(AiZone zone, ContentId<NpcDefinition> kind)
     {

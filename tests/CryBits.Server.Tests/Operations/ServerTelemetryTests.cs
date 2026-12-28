@@ -1,13 +1,11 @@
-using CryBits.Networking.Abstractions;
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using CryBits.Server.Admin;
 using CryBits.Server.Operations;
 using CryBits.Server.Setup;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using System.Diagnostics;
-using System.Diagnostics.Metrics;
 
 namespace CryBits.Server.Tests.Operations;
 
@@ -19,18 +17,10 @@ public sealed class ServerTelemetryTests
     {
         Assert.False(new ServerOptions().Telemetry.Enabled);
 
-        using var provider = BuildProvider(
-            new Dictionary<string, string?>
-            {
-                ["Server:Telemetry:Enabled"] = "false",
-            });
+        using var provider = BuildProvider(new Dictionary<string, string?> { ["Server:Telemetry:Enabled"] = "false" });
         Assert.False(provider.GetRequiredService<IOptions<ServerOptions>>().Value.Telemetry.Enabled);
 
-        using var enabled = BuildProvider(
-            new Dictionary<string, string?>
-            {
-                ["Server:Telemetry:Enabled"] = "true",
-            });
+        using var enabled = BuildProvider(new Dictionary<string, string?> { ["Server:Telemetry:Enabled"] = "true" });
         Assert.True(enabled.GetRequiredService<IOptions<ServerOptions>>().Value.Telemetry.Enabled);
     }
 
@@ -96,10 +86,7 @@ public sealed class ServerTelemetryTests
         using var activityListener = Listen(activities);
         using var meterListener = ListenMeter(_ => { });
         using var telemetry = new ServerTelemetry(new ServerTelemetryOptions { Enabled = true });
-        var admin = new AdminService(
-            new FakeSessionManager(),
-            new RecordingWorldRuntime(),
-            telemetry: telemetry);
+        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), telemetry: telemetry);
 
         var result = await admin.ExecuteAsync(new AdminCommand("status", []), ct);
 
@@ -116,7 +103,8 @@ public sealed class ServerTelemetryTests
                     ["Server:ConnectionString"] = "Data Source=:memory:",
                     ["Server:Persistence:Provider"] = "Sqlite",
                     ["Server:Network:ListenPort"] = "0",
-                })
+                }
+            )
             .AddInMemoryCollection(settings)
             .Build();
         var services = new ServiceCollection();
@@ -130,7 +118,7 @@ public sealed class ServerTelemetryTests
         var listener = new ActivityListener
         {
             ShouldListenTo = source => source.Name == ServerTelemetry.ActivitySourceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded,
             ActivityStarted = activity =>
             {
                 lock (activities)

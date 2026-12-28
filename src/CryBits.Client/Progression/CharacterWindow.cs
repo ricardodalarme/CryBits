@@ -1,25 +1,30 @@
-using CryBits.Client.Inventory;
-using CryBits.Client.Screens;
-using CryBits.Gameplay.Shared.Characters;
+using System.Globalization;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
+using CryBits.Client.Inventory;
+using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Rendering.Views;
 using Gum.Wireframe;
-using System.Globalization;
 
 namespace CryBits.Client.Progression;
 
 /// <summary>The character's attributes, stats and worn items, and spending stat points.</summary>
-public sealed class CharacterWindow(ScreenContext context) : ClientWindow(context)
+public sealed class CharacterWindow : ClientWindow
 {
     /// <summary>The list name of the content-defined stats.</summary>
     public const string CharacterStatsList = "character.stats";
 
-    // Class, level and experience are shown here and on the HUD, so they are a part of their own.
-    private readonly CharacterGrowth _growth = context.Shared(static c => new CharacterGrowth(c));
-
-    private readonly WornItems _worn = context.Shared(static c => new WornItems(c));
+    /// <summary>Creates the character window.</summary>
+    /// <param name="context">What every window can see.</param>
+    public CharacterWindow(ScreenContext context)
+        : base(context)
+    {
+        // Class, level and experience are shown here and on the HUD, so they are a part of their own.
+        _ = context.Shared(static c => new CharacterGrowth(c));
+        _ = context.Shared(static c => new WornItems(c));
+    }
 
     // Beside another item window only the worn items show, in the size the screen file gives this instance.
     private GraphicalUiElement? _window;
@@ -44,8 +49,11 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
         ArgumentNullException.ThrowIfNull(ui);
         _window = null;
         _compact = null;
-        if (screen != "Hud" || ui.ElementOrNull("CharacterWindow") is not { } window
-            || ui.ElementOrNull("CharacterCompact") is not { } compact)
+        if (
+            screen != "Hud"
+            || ui.ElementOrNull("CharacterWindow") is not { } window
+            || ui.ElementOrNull("CharacterCompact") is not { } compact
+        )
         {
             return;
         }
@@ -65,26 +73,24 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
     }
 
     /// <inheritdoc />
-    public override void Bind(InterfaceBindings b)
+    public override void Bind(InterfaceBindings bindings)
     {
-        b.Flags["window.character"] = () => IsOpen;
-        b.Actions["rpg.toggle_character"] = () => IsOpen = !IsOpen;
-        b.Values["hud.character_button"] = () => Context.Texts.Local("ui.hud.character_button", "Character (C)");
-        b.Values["player.stat_points"] = () => Context.Texts.Format(
-            "ui.hud.stat_points",
-            "Stat points: {0}",
-            AvailableStatPoints());
-        b.Flags["player.can_spend"] = () => SheetShown && AvailableStatPoints() > 0;
-        b.Flags["character.sheet"] = () => SheetShown;
-        Stat(b, "strength", AttributeKind.Strength, p => p.Strength);
-        Stat(b, "endurance", AttributeKind.Endurance, p => p.Endurance);
-        Stat(b, "intelligence", AttributeKind.Intelligence, p => p.Intelligence);
-        Stat(b, "agility", AttributeKind.Agility, p => p.Agility);
-        Stat(b, "will", AttributeKind.Will, p => p.Will);
-        b.Lists[CharacterStatsList] = CharacterStatRows;
+        bindings.Flags["window.character"] = () => IsOpen;
+        bindings.Actions["rpg.toggle_character"] = () => IsOpen = !IsOpen;
+        bindings.Values["hud.character_button"] = () => Context.Texts.Local("ui.hud.character_button", "Character (C)");
+        bindings.Values["player.stat_points"] = () =>
+            Context.Texts.Format("ui.hud.stat_points", "Stat points: {0}", AvailableStatPoints());
+        bindings.Flags["player.can_spend"] = () => SheetShown && AvailableStatPoints() > 0;
+        bindings.Flags["character.sheet"] = () => SheetShown;
+        Stat(bindings, "strength", AttributeKind.Strength, p => p.Strength);
+        Stat(bindings, "endurance", AttributeKind.Endurance, p => p.Endurance);
+        Stat(bindings, "intelligence", AttributeKind.Intelligence, p => p.Intelligence);
+        Stat(bindings, "agility", AttributeKind.Agility, p => p.Agility);
+        Stat(bindings, "will", AttributeKind.Will, p => p.Will);
+        bindings.Lists[CharacterStatsList] = CharacterStatRows;
     }
 
-    private IReadOnlyList<ListEntry> CharacterStatRows()
+    private List<ListEntry> CharacterStatRows()
     {
         var rows = new List<ListEntry>();
         var definitions = Context.Content.Definitions.Stats;
@@ -106,9 +112,10 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
         var count = Math.Min(all.Length, StatValues.Capacity);
         for (var index = 0; index < count; index++)
         {
-            values[all[index].Key] = progression.CustomStats.IsDefaultOrEmpty || index >= progression.CustomStats.Length
-                ? 0
-                : progression.CustomStats[index];
+            values[all[index].Key] =
+                progression.CustomStats.IsDefaultOrEmpty || index >= progression.CustomStats.Length
+                    ? 0
+                    : progression.CustomStats[index];
         }
 
         var ordered = new List<(StatDefinition Definition, int Index)>(count);
@@ -117,11 +124,13 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
             ordered.Add((all[index], index));
         }
 
-        ordered.Sort(static (left, right) =>
-        {
-            var result = left.Definition.SortOrder.CompareTo(right.Definition.SortOrder);
-            return result != 0 ? result : left.Definition.Id.CompareTo(right.Definition.Id);
-        });
+        ordered.Sort(
+            static (left, right) =>
+            {
+                var result = left.Definition.SortOrder.CompareTo(right.Definition.SortOrder);
+                return result != 0 ? result : left.Definition.Id.CompareTo(right.Definition.Id);
+            }
+        );
         foreach (var (definition, index) in ordered)
         {
             int value;
@@ -138,15 +147,14 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
             }
             else
             {
-                value = values.TryGetValue(definition.Key, out var effective)
-                    ? effective
-                    : definition.StartingValue;
+                value = values.TryGetValue(definition.Key, out var effective) ? effective : definition.StartingValue;
                 var totals = ModifierTotals(definition.Key, progression.Level);
                 var withoutSpend = ApplyPercent(
                     ClampStat(definition.StartingValue + totals.Flat, definition.Minimum, definition.Maximum),
                     totals.Percent,
                     definition.Minimum,
-                    definition.Maximum);
+                    definition.Maximum
+                );
                 var spent = value - withoutSpend;
                 sources = Context.Texts.Format(
                     "ui.character.stat_sources",
@@ -157,9 +165,11 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
                     PercentText(totals.Percent),
                     totals.GearFlat,
                     totals.ClassFlat,
-                    totals.LevelFlat);
+                    totals.LevelFlat
+                );
                 var key = definition.Key;
-                var canSpend = definition.Spendable
+                var canSpend =
+                    definition.Spendable
                     && !definition.IsDerived
                     && value < definition.Maximum
                     && AvailableStatPoints() > 0;
@@ -168,21 +178,24 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
                     "{0}: {1} ({2})",
                     Context.Texts.Text(definition.Name),
                     value,
-                    sources);
-                rows.Add(new ListEntry(
-                    canSpend ? "+ " + row : row,
-                    canSpend ? () => Spend(key) : () => { }));
+                    sources
+                );
+                rows.Add(new ListEntry(canSpend ? "+ " + row : row, canSpend ? () => Spend(key) : () => { }));
                 continue;
             }
 
-            rows.Add(new ListEntry(
-                Context.Texts.Format(
-                    "ui.character.stat_row_with_sources",
-                    "{0}: {1} ({2})",
-                    Context.Texts.Text(definition.Name),
-                    value,
-                    sources),
-                () => { }));
+            rows.Add(
+                new ListEntry(
+                    Context.Texts.Format(
+                        "ui.character.stat_row_with_sources",
+                        "{0}: {1} ({2})",
+                        Context.Texts.Text(definition.Name),
+                        value,
+                        sources
+                    ),
+                    () => { }
+                )
+            );
         }
 
         return rows;
@@ -194,9 +207,7 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
     private void Spend(string statKey) =>
         Context.Requests.Send(() => Context.Session.Commands.AllocateNamedStatAsync(statKey));
 
-    private (int Flat, int Percent, int GearFlat, int ClassFlat, int LevelFlat) ModifierTotals(
-        string key,
-        int level)
+    private (int Flat, int Percent, int GearFlat, int ClassFlat, int LevelFlat) ModifierTotals(string key, int level)
     {
         var flat = 0;
         var percent = 0;
@@ -205,9 +216,11 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
         var levelFlat = 0;
         var levels = Math.Max(0, level - 1);
 
-        if (Context.Self?.Profile is { } profile
+        if (
+            Context.Self?.Profile is { } profile
             && Context.Content.Definitions.Classes.TryGet(profile.Class, out var characterClass)
-            && characterClass is not null)
+            && characterClass is not null
+        )
         {
             foreach (var modifier in characterClass.Modifiers)
             {
@@ -303,15 +316,16 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
         return (flat, percent, gearFlat, classFlat, levelFlat);
     }
 
-    private static string AttributeKey(AttributeKind kind) => kind switch
-    {
-        AttributeKind.Strength => "strength",
-        AttributeKind.Endurance => "endurance",
-        AttributeKind.Intelligence => "intelligence",
-        AttributeKind.Agility => "agility",
-        AttributeKind.Will => "will",
-        _ => kind.ToString().ToLowerInvariant(),
-    };
+    private static string AttributeKey(AttributeKind kind) =>
+        kind switch
+        {
+            AttributeKind.Strength => "strength",
+            AttributeKind.Endurance => "endurance",
+            AttributeKind.Intelligence => "intelligence",
+            AttributeKind.Agility => "agility",
+            AttributeKind.Will => "will",
+            _ => kind.ToString().ToLowerInvariant(),
+        };
 
     private static int ApplyPercent(int value, int perMille, int minimum, int maximum)
     {
@@ -320,13 +334,15 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
             return ClampStat(value, minimum, maximum);
         }
 
-        var scaled = (long)value * (1000L + perMille) / 1000;
+        var scaled = value * (1000L + perMille) / 1000;
         var clamped = Math.Clamp(scaled, int.MinValue, int.MaxValue);
         return ClampStat((int)clamped, minimum, maximum);
     }
 
     private static int ClampStat(int value, int minimum, int maximum) =>
-        value < minimum ? minimum : value > maximum ? maximum : value;
+        value < minimum ? minimum
+        : value > maximum ? maximum
+        : value;
 
     private static string PercentText(int perMille)
     {
@@ -340,27 +356,29 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
     private void Stat(InterfaceBindings b, string name, AttributeKind kind, Func<ProgressionView, int> read)
     {
         b.Values["player." + name] = () => StatWithSources(name, kind, read);
-        b.Actions["rpg.spend_" + name] = () => Context.Requests.Send(() => Context.Session.Commands.AllocateStatAsync(kind));
+        b.Actions["rpg.spend_" + name] = () =>
+            Context.Requests.Send(() => Context.Session.Commands.AllocateStatAsync(kind));
     }
 
     private string StatWithSources(string name, AttributeKind kind, Func<ProgressionView, int> read)
     {
-        int value = Context.Self?.Progression is { } progression ? read(progression) : 0;
+        var value = Context.Self?.Progression is { } progression ? read(progression) : 0;
         var level = Context.Self?.Progression?.Level ?? 1;
         var totals = ModifierTotals(name, level);
-        var baseStats = Context.Self?.Profile is { } profile
+        var baseStats =
+            Context.Self?.Profile is { } profile
             && Context.Content.Definitions.Classes.TryGet(profile.Class, out var characterClass)
             && characterClass is not null
-            ? kind switch
-            {
-                AttributeKind.Strength => characterClass.BaseStats.Strength,
-                AttributeKind.Endurance => characterClass.BaseStats.Endurance,
-                AttributeKind.Intelligence => characterClass.BaseStats.Intelligence,
-                AttributeKind.Agility => characterClass.BaseStats.Agility,
-                AttributeKind.Will => characterClass.BaseStats.Will,
-                _ => 0,
-            }
-            : 0;
+                ? kind switch
+                {
+                    AttributeKind.Strength => characterClass.BaseStats.Strength,
+                    AttributeKind.Endurance => characterClass.BaseStats.Endurance,
+                    AttributeKind.Intelligence => characterClass.BaseStats.Intelligence,
+                    AttributeKind.Agility => characterClass.BaseStats.Agility,
+                    AttributeKind.Will => characterClass.BaseStats.Will,
+                    _ => 0,
+                }
+                : 0;
         return Context.Texts.Format(
             "ui.hud.stat_sources",
             "{0}: {1} (base {2}, flat {3}, percent {4}%)",
@@ -368,6 +386,7 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
             value,
             baseStats,
             totals.Flat,
-            PercentText(totals.Percent));
+            PercentText(totals.Percent)
+        );
     }
 }

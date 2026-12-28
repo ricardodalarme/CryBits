@@ -1,11 +1,11 @@
-using CryBits.Contracts.Modules;
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Shops;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Inventory;
@@ -28,13 +28,21 @@ public sealed class InventoryConservationTests
                 (InventoryTestKit.Rock, 5),
                 (InventoryTestKit.Rock, 3),
                 (InventoryTestKit.Sword, 1),
-                (InventoryTestKit.Elixir, 4)));
+                (InventoryTestKit.Elixir, 4)
+            )
+        );
         var expected = Totals(zone.World.Read<InventoryState>(player));
         var random = new Random(1234);
 
         for (var step = 1; step <= 2000; step++)
         {
-            zone.AddCommand(new PlayerCommand<MoveItem>(player, (uint)step, new MoveItem(random.Next(8), random.Next(8), random.Next(1, 8))));
+            zone.AddCommand(
+                new PlayerCommand<MoveItem>(
+                    player,
+                    (uint)step,
+                    new MoveItem(random.Next(8), random.Next(8), random.Next(1, 8))
+                )
+            );
             zone.RunPhase(SystemPhase.Simulation, step);
 
             var inventory = zone.World.Read<InventoryState>(player);
@@ -49,11 +57,13 @@ public sealed class InventoryConservationTests
     private static string Totals(InventoryState inventory) =>
         string.Join(
             ",",
-            inventory.Slots.ToArray()
+            inventory
+                .Slots.ToArray()
                 .Where(stack => !stack.IsEmpty)
                 .GroupBy(stack => stack.Item)
                 .Select(group => $"{group.Key}={group.Sum(stack => stack.Amount)}")
-                .Order(StringComparer.Ordinal));
+                .Order(StringComparer.Ordinal)
+        );
 
     /// <summary>Currency is removed from several stacks in ascending slot order.</summary>
     [Fact]
@@ -66,10 +76,14 @@ public sealed class InventoryConservationTests
             inventory: InventoryTestKit.Inventory(
                 (InventoryTestKit.Gold, 5),
                 (InventoryTestKit.Rock, 1),
-                (InventoryTestKit.Gold, 10)),
-            session: new ShopSession(InventoryTestKit.Market, Open: true));
+                (InventoryTestKit.Gold, 10)
+            ),
+            session: new ShopSession(InventoryTestKit.Market, Open: true)
+        );
 
-        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1)));
+        zone.AddCommand(
+            new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1))
+        );
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var inventory = zone.World.Read<InventoryState>(player);
@@ -88,12 +102,13 @@ public sealed class InventoryConservationTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory(
-                (InventoryTestKit.Elixir, 2),
-                (InventoryTestKit.Elixir, 3)),
-            session: new ShopSession(InventoryTestKit.Market, Open: true));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2), (InventoryTestKit.Elixir, 3)),
+            session: new ShopSession(InventoryTestKit.Market, Open: true)
+        );
 
-        zone.AddCommand(new PlayerCommand<SellItem>(player, 1, new SellItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 4)));
+        zone.AddCommand(
+            new PlayerCommand<SellItem>(player, 1, new SellItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 4))
+        );
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var inventory = zone.World.Read<InventoryState>(player);
@@ -110,7 +125,8 @@ public sealed class InventoryConservationTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Plate, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Plate, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -129,10 +145,15 @@ public sealed class InventoryConservationTests
             1,
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 50)),
-            session: new ShopSession(InventoryTestKit.Market, Open: true));
+            session: new ShopSession(InventoryTestKit.Market, Open: true)
+        );
 
-        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1)));
-        zone.AddCommand(new PlayerCommand<BuyItem>(player, 2, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Rock, 2)));
+        zone.AddCommand(
+            new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1))
+        );
+        zone.AddCommand(
+            new PlayerCommand<BuyItem>(player, 2, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Rock, 2))
+        );
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var purchases = zone.Events<ShopPurchaseEvent>();
@@ -152,13 +173,16 @@ public sealed class InventoryConservationTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory(
-                (InventoryTestKit.Gold, 50),
-                (InventoryTestKit.Rock, 1)),
-            session: new ShopSession(InventoryTestKit.Market, Open: true));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 50), (InventoryTestKit.Rock, 1)),
+            session: new ShopSession(InventoryTestKit.Market, Open: true)
+        );
 
-        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 2)));
-        zone.AddCommand(new PlayerCommand<SellItem>(player, 2, new SellItem(InventoryTestKit.Market, InventoryTestKit.Rock, 1)));
+        zone.AddCommand(
+            new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 2))
+        );
+        zone.AddCommand(
+            new PlayerCommand<SellItem>(player, 2, new SellItem(InventoryTestKit.Market, InventoryTestKit.Rock, 1))
+        );
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var inventory = zone.World.Read<InventoryState>(player);
@@ -188,15 +212,20 @@ public sealed class InventoryConservationTests
             1,
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 50)),
-            session: new ShopSession(InventoryTestKit.Market, Open: true));
+            session: new ShopSession(InventoryTestKit.Market, Open: true)
+        );
 
-        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1)));
+        zone.AddCommand(
+            new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1))
+        );
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(1, zone.Events<ShopPurchaseEvent>().Length);
         Assert.Equal(0, zone.Events<CommandRejectedEvent>().Length);
 
-        zone.AddCommand(new PlayerCommand<BuyItem>(player, 2, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 99)));
+        zone.AddCommand(
+            new PlayerCommand<BuyItem>(player, 2, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 99))
+        );
         zone.RunPhase(SystemPhase.Simulation, 2);
 
         Assert.Equal(0, zone.Events<ShopPurchaseEvent>().Length);
@@ -214,9 +243,8 @@ public sealed class InventoryConservationTests
             1,
             new TilePosition(1, 1),
             inventory: inventory,
-            equipment: EquipmentState.Empty.With(
-                EquipmentSlot.Weapon,
-                new ItemStack(InventoryTestKit.MageStaff, 1)));
+            equipment: EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(InventoryTestKit.MageStaff, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);

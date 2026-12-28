@@ -21,7 +21,8 @@ internal sealed record FaultProfile(
     TimeSpan Delay = default,
     TimeSpan Jitter = default,
     TimeSpan ReorderDelay = default,
-    TimeSpan DuplicateDelay = default)
+    TimeSpan DuplicateDelay = default
+)
 {
     private static readonly TimeSpan DefaultReorderDelay = TimeSpan.FromMilliseconds(12);
     private static readonly TimeSpan DefaultDuplicateDelay = TimeSpan.FromMilliseconds(5);
@@ -35,19 +36,22 @@ internal sealed record FaultProfile(
             0xE05_0700_0002UL,
             LossPermille: 25,
             Delay: TimeSpan.FromMilliseconds(10),
-            Jitter: TimeSpan.FromMilliseconds(5)),
+            Jitter: TimeSpan.FromMilliseconds(5)
+        ),
         new(
             "duplicate",
             0xE05_0700_0003UL,
             DuplicationPermille: 200,
             Delay: TimeSpan.FromMilliseconds(5),
-            DuplicateDelay: DefaultDuplicateDelay),
+            DuplicateDelay: DefaultDuplicateDelay
+        ),
         new(
             "reorder",
             0xE05_0700_0004UL,
             ReorderPermille: 300,
             Delay: TimeSpan.FromMilliseconds(5),
-            ReorderDelay: DefaultReorderDelay),
+            ReorderDelay: DefaultReorderDelay
+        ),
         new(
             "combined",
             0xE05_0700_0005UL,
@@ -57,7 +61,8 @@ internal sealed record FaultProfile(
             Delay: TimeSpan.FromMilliseconds(10),
             Jitter: TimeSpan.FromMilliseconds(5),
             ReorderDelay: DefaultReorderDelay,
-            DuplicateDelay: DefaultDuplicateDelay),
+            DuplicateDelay: DefaultDuplicateDelay
+        ),
     ];
 
     /// <summary>Returns whether the profile injects any condition at all.</summary>
@@ -74,7 +79,7 @@ internal sealed record FaultProfile(
     /// <exception cref="ArgumentException"><paramref name="name"/> is not a matrix condition.</exception>
     public static FaultProfile ByName(string name)
     {
-        foreach (FaultProfile profile in Matrix)
+        foreach (var profile in Matrix)
         {
             if (string.Equals(profile.Name, name, StringComparison.OrdinalIgnoreCase))
             {

@@ -30,12 +30,9 @@ public static class StatFormula
     /// <param name="identifiers">The identifiers in the formula, in first-seen order.</param>
     /// <param name="error">A readable problem when the formula is invalid.</param>
     /// <returns><see langword="true"/> when the formula is syntactically valid.</returns>
-    public static bool TryValidate(
-        string formula,
-        out ImmutableArray<string> identifiers,
-        out string? error)
+    public static bool TryValidate(string formula, out ImmutableArray<string> identifiers, out string? error)
     {
-        identifiers = ImmutableArray<string>.Empty;
+        identifiers = [];
         error = null;
         if (string.IsNullOrWhiteSpace(formula))
         {
@@ -104,17 +101,15 @@ public static class StatFormula
 
     private sealed class Parser(string text)
     {
-        private int _index;
+        public int Position { get; private set; }
 
-        public int Position => _index;
-
-        public bool AtEnd => _index >= text.Length;
+        public bool AtEnd => Position >= text.Length;
 
         public void SkipWhitespace()
         {
-            while (_index < text.Length && char.IsWhiteSpace(text[_index]))
+            while (Position < text.Length && char.IsWhiteSpace(text[Position]))
             {
-                _index++;
+                Position++;
             }
         }
 
@@ -149,12 +144,12 @@ public static class StatFormula
             while (true)
             {
                 SkipWhitespace();
-                if (AtEnd || (text[_index] != '+' && text[_index] != '-'))
+                if (AtEnd || (text[Position] != '+' && text[Position] != '-'))
                 {
                     return true;
                 }
 
-                var op = text[_index++];
+                var op = text[Position++];
                 if (!TryMultiply(out var right, out error, names, ref reported))
                 {
                     return false;
@@ -176,12 +171,12 @@ public static class StatFormula
             while (true)
             {
                 SkipWhitespace();
-                if (AtEnd || (text[_index] != '+' && text[_index] != '-'))
+                if (AtEnd || (text[Position] != '+' && text[Position] != '-'))
                 {
                     return true;
                 }
 
-                var op = text[_index++];
+                var op = text[Position++];
                 if (!TryMultiplyValues(values, out var right, out error))
                 {
                     return false;
@@ -203,12 +198,12 @@ public static class StatFormula
             while (true)
             {
                 SkipWhitespace();
-                if (AtEnd || (text[_index] != '*' && text[_index] != '/' && text[_index] != '%'))
+                if (AtEnd || (text[Position] != '*' && text[Position] != '/' && text[Position] != '%'))
                 {
                     return true;
                 }
 
-                var op = text[_index++];
+                var op = text[Position++];
                 if (!TryUnary(out var right, out error, names, ref reported))
                 {
                     return false;
@@ -244,12 +239,12 @@ public static class StatFormula
             while (true)
             {
                 SkipWhitespace();
-                if (AtEnd || (text[_index] != '*' && text[_index] != '/' && text[_index] != '%'))
+                if (AtEnd || (text[Position] != '*' && text[Position] != '/' && text[Position] != '%'))
                 {
                     return true;
                 }
 
-                var op = text[_index++];
+                var op = text[Position++];
                 if (!TryUnaryValues(values, out var right, out error))
                 {
                     return false;
@@ -277,9 +272,9 @@ public static class StatFormula
             value = 0;
             error = null;
             SkipWhitespace();
-            if (_index < text.Length && text[_index] == '-')
+            if (Position < text.Length && text[Position] == '-')
             {
-                _index++;
+                Position++;
                 if (!TryUnary(out var inner, out error, names, ref reported))
                 {
                     return false;
@@ -297,9 +292,9 @@ public static class StatFormula
             value = 0;
             error = null;
             SkipWhitespace();
-            if (_index < text.Length && text[_index] == '-')
+            if (Position < text.Length && text[Position] == '-')
             {
-                _index++;
+                Position++;
                 if (!TryUnaryValues(values, out var inner, out error))
                 {
                     return false;
@@ -317,42 +312,42 @@ public static class StatFormula
             value = 0;
             error = null;
             SkipWhitespace();
-            if (_index >= text.Length)
+            if (Position >= text.Length)
             {
                 error = "The formula ends where a value was expected.";
                 reported ??= error;
                 return false;
             }
 
-            if (text[_index] == '(')
+            if (text[Position] == '(')
             {
-                _index++;
+                Position++;
                 if (!TryAdd(out value, out error, names, ref reported))
                 {
                     return false;
                 }
 
                 SkipWhitespace();
-                if (_index >= text.Length || text[_index] != ')')
+                if (Position >= text.Length || text[Position] != ')')
                 {
                     error = "The formula is missing a closing ')'.";
                     reported ??= error;
                     return false;
                 }
 
-                _index++;
+                Position++;
                 return true;
             }
 
-            if (char.IsAsciiDigit(text[_index]))
+            if (char.IsAsciiDigit(text[Position]))
             {
-                var start = _index;
-                while (_index < text.Length && char.IsAsciiDigit(text[_index]))
+                var start = Position;
+                while (Position < text.Length && char.IsAsciiDigit(text[Position]))
                 {
-                    _index++;
+                    Position++;
                 }
 
-                if (!int.TryParse(text.AsSpan(start, _index - start), out value))
+                if (!int.TryParse(text.AsSpan(start, Position - start), out value))
                 {
                     error = "The formula has an integer that is too large.";
                     reported ??= error;
@@ -362,16 +357,22 @@ public static class StatFormula
                 return true;
             }
 
-            if (char.IsAsciiLetterLower(text[_index]) || text[_index] == '_')
+            if (char.IsAsciiLetterLower(text[Position]) || text[Position] == '_')
             {
-                var start = _index;
-                while (_index < text.Length
-                    && (char.IsAsciiLetterLower(text[_index]) || char.IsAsciiDigit(text[_index]) || text[_index] == '_'))
+                var start = Position;
+                while (
+                    Position < text.Length
+                    && (
+                        char.IsAsciiLetterLower(text[Position])
+                        || char.IsAsciiDigit(text[Position])
+                        || text[Position] == '_'
+                    )
+                )
                 {
-                    _index++;
+                    Position++;
                 }
 
-                var name = text[start.._index];
+                var name = text[start..Position];
                 if (!names.Contains(name))
                 {
                     names.Add(name);
@@ -381,7 +382,7 @@ public static class StatFormula
                 return true;
             }
 
-            error = $"The formula has an unexpected character '{text[_index]}' at position {_index}.";
+            error = $"The formula has an unexpected character '{text[Position]}' at position {Position}.";
             reported ??= error;
             return false;
         }
@@ -391,40 +392,40 @@ public static class StatFormula
             value = 0;
             error = null;
             SkipWhitespace();
-            if (_index >= text.Length)
+            if (Position >= text.Length)
             {
                 error = "The formula ends where a value was expected.";
                 return false;
             }
 
-            if (text[_index] == '(')
+            if (text[Position] == '(')
             {
-                _index++;
+                Position++;
                 if (!TryAddValues(values, out value, out error))
                 {
                     return false;
                 }
 
                 SkipWhitespace();
-                if (_index >= text.Length || text[_index] != ')')
+                if (Position >= text.Length || text[Position] != ')')
                 {
                     error = "The formula is missing a closing ')'.";
                     return false;
                 }
 
-                _index++;
+                Position++;
                 return true;
             }
 
-            if (char.IsAsciiDigit(text[_index]))
+            if (char.IsAsciiDigit(text[Position]))
             {
-                var start = _index;
-                while (_index < text.Length && char.IsAsciiDigit(text[_index]))
+                var start = Position;
+                while (Position < text.Length && char.IsAsciiDigit(text[Position]))
                 {
-                    _index++;
+                    Position++;
                 }
 
-                if (!int.TryParse(text.AsSpan(start, _index - start), out value))
+                if (!int.TryParse(text.AsSpan(start, Position - start), out value))
                 {
                     error = "The formula has an integer that is too large.";
                     return false;
@@ -433,16 +434,22 @@ public static class StatFormula
                 return true;
             }
 
-            if (char.IsAsciiLetterLower(text[_index]) || text[_index] == '_')
+            if (char.IsAsciiLetterLower(text[Position]) || text[Position] == '_')
             {
-                var start = _index;
-                while (_index < text.Length
-                    && (char.IsAsciiLetterLower(text[_index]) || char.IsAsciiDigit(text[_index]) || text[_index] == '_'))
+                var start = Position;
+                while (
+                    Position < text.Length
+                    && (
+                        char.IsAsciiLetterLower(text[Position])
+                        || char.IsAsciiDigit(text[Position])
+                        || text[Position] == '_'
+                    )
+                )
                 {
-                    _index++;
+                    Position++;
                 }
 
-                var name = text[start.._index];
+                var name = text[start..Position];
                 if (!values.TryGetValue(name, out value))
                 {
                     error = $"The formula names '{name}', which has no value.";
@@ -452,26 +459,32 @@ public static class StatFormula
                 return true;
             }
 
-            error = $"The formula has an unexpected character '{text[_index]}' at position {_index}.";
+            error = $"The formula has an unexpected character '{text[Position]}' at position {Position}.";
             return false;
         }
 
         private static int SaturatingAdd(int left, int right)
         {
             var sum = (long)left + right;
-            return sum > int.MaxValue ? int.MaxValue : sum < int.MinValue ? int.MinValue : (int)sum;
+            return sum > int.MaxValue ? int.MaxValue
+                : sum < int.MinValue ? int.MinValue
+                : (int)sum;
         }
 
         private static int SaturatingSubtract(int left, int right)
         {
             var difference = (long)left - right;
-            return difference > int.MaxValue ? int.MaxValue : difference < int.MinValue ? int.MinValue : (int)difference;
+            return difference > int.MaxValue ? int.MaxValue
+                : difference < int.MinValue ? int.MinValue
+                : (int)difference;
         }
 
         private static int SaturatingMultiply(int left, int right)
         {
             var product = (long)left * right;
-            return product > int.MaxValue ? int.MaxValue : product < int.MinValue ? int.MinValue : (int)product;
+            return product > int.MaxValue ? int.MaxValue
+                : product < int.MinValue ? int.MinValue
+                : (int)product;
         }
     }
 }

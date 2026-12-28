@@ -1,6 +1,6 @@
+using System.Globalization;
 using CryBits.Content.Bundles;
 using CryBits.Core.Hashing;
-using System.Globalization;
 
 namespace CryBits.Content.Pipeline.Tests.Compiler;
 
@@ -15,7 +15,7 @@ public sealed class CompilerDeterminismTests
         using var second = CompilerTestWorkspace.Create();
 
         var (firstBytes, firstResult) = first.CompileToBytes();
-        CultureInfo original = CultureInfo.CurrentCulture;
+        var original = CultureInfo.CurrentCulture;
         byte[] secondBytes;
         try
         {
@@ -41,8 +41,8 @@ public sealed class CompilerDeterminismTests
 
         var read = ContentBundleReader.Read(
             workspace.CompileToBytes().Bytes,
-            CryBits.Content.Catalogs.ContentSchemaIdentity.Compute(
-                CryBits.Content.Catalogs.ContentSchemaVersion.Current));
+            Catalogs.ContentSchemaIdentity.Compute(Catalogs.ContentSchemaVersion.Current)
+        );
 
         Assert.True(read.Success, read.Error?.Message);
         Assert.Equal(CompilerTestWorkspace.Revision, read.Bundle!.Revision);
@@ -59,7 +59,7 @@ public sealed class CompilerDeterminismTests
         }
 
         Assert.NotNull(directory);
-        string folder = Path.Combine(directory.FullName, "artifacts", "determinism");
+        var folder = Path.Combine(directory.FullName, "artifacts", "determinism");
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, "bundle.txt"), hash + "\n");
     }

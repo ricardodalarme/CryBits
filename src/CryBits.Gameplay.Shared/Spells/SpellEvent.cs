@@ -33,4 +33,5 @@ public readonly partial record struct SpellEvent(
     EntityHandle Target,
     ContentId<SpellDefinition> SpellId,
     SpellEventKind Kind,
-    Tick Tick);
+    Tick Tick
+);

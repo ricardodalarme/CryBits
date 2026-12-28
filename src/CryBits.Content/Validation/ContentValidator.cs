@@ -9,7 +9,7 @@ namespace CryBits.Content.Validation;
 /// <remarks>
 /// <para>
 /// Validation is a pure read of the snapshot: it never mutates a catalog and never throws for
-/// invalid content. Every problem becomes a <see cref="CryBits.Core.Diagnostics.Diagnostic"/> on the
+/// invalid content. Every problem becomes a <see cref="Core.Diagnostics.Diagnostic"/> on the
 /// returned <see cref="ValidationReport"/>, which is ordered by severity (errors first), then code,
 /// then source.
 /// </para>

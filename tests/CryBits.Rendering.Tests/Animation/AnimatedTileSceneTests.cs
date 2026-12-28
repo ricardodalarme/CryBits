@@ -30,23 +30,25 @@ public sealed class AnimatedTileSceneTests
             0,
             0,
             0,
-            [
-                new AnimationFrame(0, 0, 16, 16, 4),
-                new AnimationFrame(16, 0, 16, 16, 6),
-            ]);
+            [new AnimationFrame(0, 0, 16, 16, 4), new AnimationFrame(16, 0, 16, 16, 6)]
+        );
         var assets = new AssetCatalog([descriptor]);
         var map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
         var coord = new ChunkCoord(0, 0);
         var layer = SceneFixture.Layer((0, 1, 0, 0, TileFlags.Animated));
         var edited = new MapContent(
-            map.Definition with { AssetPalette = [AssetId.Empty, TileAsset] },
-            map.Chunks.SetItem(coord, SceneFixture.Chunk(coord, layer, TileLayer.Empty)));
+            map.Definition with
+            {
+                AssetPalette = [AssetId.Empty, TileAsset],
+            },
+            map.Chunks.SetItem(coord, SceneFixture.Chunk(coord, layer, TileLayer.Empty))
+        );
         var builder = new SceneBuilder(new MapSceneBuilder(assets), assets);
 
-        DrawSprite first = AnimatedDraw(builder, edited, assets, tick: 0);
-        DrawSprite middle = AnimatedDraw(builder, edited, assets, tick: 3);
-        DrawSprite next = AnimatedDraw(builder, edited, assets, tick: 4);
-        DrawSprite back = AnimatedDraw(builder, edited, assets, tick: 10);
+        var first = AnimatedDraw(builder, edited, tick: 0);
+        var middle = AnimatedDraw(builder, edited, tick: 3);
+        var next = AnimatedDraw(builder, edited, tick: 4);
+        var back = AnimatedDraw(builder, edited, tick: 10);
 
         Assert.Equal(new RectF(0, 0, 16, 16), first.Source);
         Assert.Equal(new RectF(0, 0, 16, 16), middle.Source);
@@ -67,24 +69,24 @@ public sealed class AnimatedTileSceneTests
             0,
             0,
             0,
-            [
-                new AnimationFrame(0, 0, 16, 16, 4),
-                new AnimationFrame(16, 0, 16, 16, 6),
-            ]);
+            [new AnimationFrame(0, 0, 16, 16, 4), new AnimationFrame(16, 0, 16, 16, 6)]
+        );
         var assets = new AssetCatalog([descriptor]);
         var map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
         var coord = new ChunkCoord(0, 0);
         var edited = new MapContent(
-            map.Definition with { AssetPalette = [AssetId.Empty, TileAsset] },
+            map.Definition with
+            {
+                AssetPalette = [AssetId.Empty, TileAsset],
+            },
             map.Chunks.SetItem(
                 coord,
-                SceneFixture.Chunk(
-                    coord,
-                    SceneFixture.Layer((0, 1, 0, 0, TileFlags.Animated)),
-                    TileLayer.Empty)));
+                SceneFixture.Chunk(coord, SceneFixture.Layer((0, 1, 0, 0, TileFlags.Animated)), TileLayer.Empty)
+            )
+        );
         var maps = new MapSceneBuilder(assets);
 
-        MapChunkDrawList chunk = maps.GetChunk(edited, SceneFixture.RevisionA, coord);
+        var chunk = maps.GetChunk(edited, SceneFixture.RevisionA, coord);
 
         Assert.Single(chunk.Ground.Items);
         Assert.Empty(chunk.GroundWithoutAnimated.Items);
@@ -93,23 +95,19 @@ public sealed class AnimatedTileSceneTests
         Assert.Equal(SceneLayers.Ground, template.Layer);
     }
 
-    private static DrawSprite AnimatedDraw(
-        SceneBuilder builder,
-        MapContent map,
-        AssetCatalog assets,
-        ulong tick)
+    private static DrawSprite AnimatedDraw(SceneBuilder builder, MapContent map, ulong tick)
     {
-        SceneFrame frame = builder.Build(new SceneBuildRequest
-        {
-            Map = map,
-            Revision = SceneFixture.RevisionA,
-            Camera = new CameraView(0, 0, 1, 32, 320, 320),
-            AnimationTick = tick,
-            Replica = new ReplicaWorld(),
-        });
+        var frame = builder.Build(
+            new SceneBuildRequest
+            {
+                Map = map,
+                Revision = SceneFixture.RevisionA,
+                Camera = new CameraView(0, 0, 1, 32, 320, 320),
+                AnimationTick = tick,
+                Replica = new ReplicaWorld(),
+            }
+        );
 
-        return Assert.Single(
-            frame.DrawList.Items.OfType<DrawSprite>(),
-            sprite => sprite.Asset == TileAsset);
+        return Assert.Single(frame.DrawList.Items.OfType<DrawSprite>(), sprite => sprite.Asset == TileAsset);
     }
 }

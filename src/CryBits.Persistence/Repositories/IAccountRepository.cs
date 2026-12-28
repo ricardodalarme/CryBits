@@ -35,15 +35,14 @@ public interface IAccountRepository
     /// <returns>The account, or <c>persistence.not_found</c>.</returns>
     Task<Result<AccountRecord>> FindByNormalizedUsernameAsync(
         string usernameNormalized,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Reads an account by identity.</summary>
     /// <param name="accountId">The account identity.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
     /// <returns>The account, or <c>persistence.not_found</c>.</returns>
-    Task<Result<AccountRecord>> GetAsync(
-        Guid accountId,
-        CancellationToken cancellationToken = default);
+    Task<Result<AccountRecord>> GetAsync(Guid accountId, CancellationToken cancellationToken = default);
 
     /// <summary>Creates an account.</summary>
     /// <param name="account">The account to create.</param>
@@ -51,9 +50,7 @@ public interface IAccountRepository
     /// <returns>
     /// The stored account, or <c>persistence.duplicate</c> when the normalized username already exists.
     /// </returns>
-    Task<Result<AccountRecord>> CreateAsync(
-        AccountRecord account,
-        CancellationToken cancellationToken = default);
+    Task<Result<AccountRecord>> CreateAsync(AccountRecord account, CancellationToken cancellationToken = default);
 
     /// <summary>Updates an existing account at the next optimistic version.</summary>
     /// <param name="account">The full account to store. Its <see cref="AccountRecord.Version"/> must equal <c>expectedVersion</c>.</param>
@@ -69,7 +66,8 @@ public interface IAccountRepository
     Task<Result<AccountRecord>> UpdateAsync(
         AccountRecord account,
         long expectedVersion,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>
     /// Deletes an account and all data it owns in one transaction at the expected optimistic version.
@@ -87,8 +85,5 @@ public interface IAccountRepository
     /// The version guard makes the check-then-delete atomic with respect to another writer that changed
     /// the account after the caller verified its password or reset token.
     /// </remarks>
-    Task<Result> DeleteAsync(
-        Guid accountId,
-        long expectedVersion,
-        CancellationToken cancellationToken = default);
+    Task<Result> DeleteAsync(Guid accountId, long expectedVersion, CancellationToken cancellationToken = default);
 }

@@ -1,8 +1,8 @@
+using System.Buffers.Binary;
 using CryBits.Core.Determinism;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Channels;
 using CryBits.Networking.Diagnostics;
-using System.Buffers.Binary;
 
 namespace CryBits.Networking.Loopback;
 
@@ -37,7 +37,6 @@ public sealed class LoopbackNetwork
     private readonly List<LoopbackPacket> _inFlight = [];
     private readonly long _jitterMilliseconds;
     private readonly long _reorderDelayTicks;
-    private TimeSpan _now;
     private ulong _packetOrdinal;
     private int _linkOrdinal;
     private int _sessionOrdinal;
@@ -61,7 +60,7 @@ public sealed class LoopbackNetwork
     public TransportTrace Trace { get; }
 
     /// <summary>The current virtual time.</summary>
-    public TimeSpan Now => _now;
+    public TimeSpan Now { get; private set; }
 
     /// <summary>Creates a listener bound to <paramref name="address"/>.</summary>
     /// <param name="address">The address to bind.</param>
@@ -94,7 +93,7 @@ public sealed class LoopbackNetwork
             throw new ArgumentOutOfRangeException(nameof(delta), delta, "Virtual time cannot move backwards.");
         }
 
-        _now += delta;
+        Now += delta;
 
         foreach (var link in _links)
         {
@@ -140,7 +139,8 @@ public sealed class LoopbackNetwork
     /// <returns>The client and server sessions.</returns>
     internal (LoopbackSession Client, LoopbackSession Server) Connect(
         LoopbackTransportListener listener,
-        ulong clientFaultSeed)
+        ulong clientFaultSeed
+    )
     {
         var clientOrdinal = _linkOrdinal++;
         var serverOrdinal = _linkOrdinal++;
@@ -152,7 +152,8 @@ public sealed class LoopbackNetwork
             clientAddress,
             listener.LocalAddress,
             Options,
-            DeterministicRandom.Create(Mix(Options.FaultSeed ^ clientFaultSeed, clientOrdinal)));
+            DeterministicRandom.Create(Mix(Options.FaultSeed ^ clientFaultSeed, clientOrdinal))
+        );
 
         var serverLink = new LoopbackLink(
             this,
@@ -160,7 +161,8 @@ public sealed class LoopbackNetwork
             listener.LocalAddress,
             clientAddress,
             Options,
-            DeterministicRandom.Create(Mix(Options.FaultSeed, serverOrdinal)));
+            DeterministicRandom.Create(Mix(Options.FaultSeed, serverOrdinal))
+        );
 
         clientLink.Peer = serverLink;
         serverLink.Peer = clientLink;
@@ -186,7 +188,8 @@ public sealed class LoopbackNetwork
         uint sequence,
         OutboundMessage message,
         int attempt,
-        TimeSpan origin)
+        TimeSpan origin
+    )
     {
         var mtu = Options.MaxTransmissionUnit;
         var fragmentCount = Math.Max(1, (message.Payload.Length + mtu - 1) / mtu);
@@ -238,7 +241,8 @@ public sealed class LoopbackNetwork
                 length,
                 origin,
                 faults.DelayTicks,
-                ref _packetOrdinal);
+                ref _packetOrdinal
+            );
             source.Metrics.AddSent(length);
 
             if (!faults.Duplicate)
@@ -259,7 +263,8 @@ public sealed class LoopbackNetwork
                 length,
                 origin,
                 faults.DelayTicks + faults.DuplicateDelayTicks,
-                ref _packetOrdinal);
+                ref _packetOrdinal
+            );
             source.Metrics.AddSent(length);
         }
 
@@ -287,8 +292,8 @@ public sealed class LoopbackNetwork
         uint sequence,
         int fragmentIndex,
         int fragmentCount,
-        int bytes) =>
-        Record(link, channel, sequence, fragmentIndex, fragmentCount, bytes, TransportTraceEvent.Dropped);
+        int bytes
+    ) => Record(link, channel, sequence, fragmentIndex, fragmentCount, bytes, TransportTraceEvent.Dropped);
 
     /// <summary>Records the close of a link once.</summary>
     /// <param name="link">The endpoint that closed.</param>
@@ -316,27 +321,30 @@ public sealed class LoopbackNetwork
         int length,
         TimeSpan origin,
         long delayTicks,
-        ref ulong packetOrdinal)
+        ref ulong packetOrdinal
+    )
     {
         packetOrdinal++;
 
-        _inFlight.Add(new LoopbackPacket
-        {
-            Source = source,
-            Target = target,
-            Channel = channel,
-            Delivery = message.Delivery,
-            Sequence = sequence,
-            FragmentIndex = fragmentIndex,
-            FragmentCount = fragmentCount,
-            TotalLength = message.Payload.Length,
-            Payload = message.Payload,
-            Offset = offset,
-            Length = length,
-            OneWayTicks = delayTicks,
-            DeliveryTicks = Math.Max(_now.Ticks, origin.Ticks + delayTicks),
-            Ordinal = packetOrdinal,
-        });
+        _inFlight.Add(
+            new LoopbackPacket
+            {
+                Source = source,
+                Target = target,
+                Channel = channel,
+                Delivery = message.Delivery,
+                Sequence = sequence,
+                FragmentIndex = fragmentIndex,
+                FragmentCount = fragmentCount,
+                TotalLength = message.Payload.Length,
+                Payload = message.Payload,
+                Offset = offset,
+                Length = length,
+                OneWayTicks = delayTicks,
+                DeliveryTicks = Math.Max(Now.Ticks, origin.Ticks + delayTicks),
+                Ordinal = packetOrdinal,
+            }
+        );
 
         Record(source, channel, sequence, fragmentIndex, fragmentCount, length, TransportTraceEvent.Scheduled);
     }
@@ -348,14 +356,16 @@ public sealed class LoopbackNetwork
             return;
         }
 
-        _inFlight.Sort(static (left, right) =>
-        {
-            var byTime = left.DeliveryTicks.CompareTo(right.DeliveryTicks);
-            return byTime != 0 ? byTime : left.Ordinal.CompareTo(right.Ordinal);
-        });
+        _inFlight.Sort(
+            static (left, right) =>
+            {
+                var byTime = left.DeliveryTicks.CompareTo(right.DeliveryTicks);
+                return byTime != 0 ? byTime : left.Ordinal.CompareTo(right.Ordinal);
+            }
+        );
 
         var due = 0;
-        while (due < _inFlight.Count && _inFlight[due].DeliveryTicks <= _now.Ticks)
+        while (due < _inFlight.Count && _inFlight[due].DeliveryTicks <= Now.Ticks)
         {
             due++;
         }
@@ -381,7 +391,15 @@ public sealed class LoopbackNetwork
 
         if (source.IsClosed || target.IsClosed)
         {
-            Record(source, packet.Channel, packet.Sequence, packet.FragmentIndex, packet.FragmentCount, packet.Length, TransportTraceEvent.Dropped);
+            Record(
+                source,
+                packet.Channel,
+                packet.Sequence,
+                packet.FragmentIndex,
+                packet.FragmentCount,
+                packet.Length,
+                TransportTraceEvent.Dropped
+            );
             return;
         }
 
@@ -402,7 +420,8 @@ public sealed class LoopbackNetwork
             packet.TotalLength,
             packet.Payload,
             packet.Offset,
-            packet.Length);
+            packet.Length
+        );
 
         var result = target.Accept(fragment);
 
@@ -410,21 +429,53 @@ public sealed class LoopbackNetwork
         {
             case InboundAcceptResult.Duplicate:
                 target.Metrics.AddDeduplicated();
-                Record(target, packet.Channel, packet.Sequence, packet.FragmentIndex, packet.FragmentCount, packet.Length, TransportTraceEvent.SuppressedDuplicate);
+                Record(
+                    target,
+                    packet.Channel,
+                    packet.Sequence,
+                    packet.FragmentIndex,
+                    packet.FragmentCount,
+                    packet.Length,
+                    TransportTraceEvent.SuppressedDuplicate
+                );
                 return;
 
             case InboundAcceptResult.Discarded:
-                Record(target, packet.Channel, packet.Sequence, packet.FragmentIndex, packet.FragmentCount, packet.Length, TransportTraceEvent.Discarded);
+                Record(
+                    target,
+                    packet.Channel,
+                    packet.Sequence,
+                    packet.FragmentIndex,
+                    packet.FragmentCount,
+                    packet.Length,
+                    TransportTraceEvent.Discarded
+                );
                 return;
 
             case InboundAcceptResult.Malformed:
                 target.Metrics.AddLost();
-                Record(target, packet.Channel, packet.Sequence, packet.FragmentIndex, packet.FragmentCount, packet.Length, TransportTraceEvent.Malformed);
+                Record(
+                    target,
+                    packet.Channel,
+                    packet.Sequence,
+                    packet.FragmentIndex,
+                    packet.FragmentCount,
+                    packet.Length,
+                    TransportTraceEvent.Malformed
+                );
                 return;
 
             case InboundAcceptResult.ProtocolError:
                 target.Metrics.AddLost();
-                Record(target, packet.Channel, packet.Sequence, packet.FragmentIndex, packet.FragmentCount, packet.Length, TransportTraceEvent.Dropped);
+                Record(
+                    target,
+                    packet.Channel,
+                    packet.Sequence,
+                    packet.FragmentIndex,
+                    packet.FragmentCount,
+                    packet.Length,
+                    TransportTraceEvent.Dropped
+                );
 
                 // A reliable message the receiver cannot accept is a broken contract, not a dropped
                 // datagram: close so both applications observe the failure instead of wedging.
@@ -433,11 +484,27 @@ public sealed class LoopbackNetwork
 
             case InboundAcceptResult.Dropped:
                 target.Metrics.AddLost();
-                Record(target, packet.Channel, packet.Sequence, packet.FragmentIndex, packet.FragmentCount, packet.Length, TransportTraceEvent.Dropped);
+                Record(
+                    target,
+                    packet.Channel,
+                    packet.Sequence,
+                    packet.FragmentIndex,
+                    packet.FragmentCount,
+                    packet.Length,
+                    TransportTraceEvent.Dropped
+                );
                 return;
         }
 
-        Record(target, packet.Channel, packet.Sequence, packet.FragmentIndex, packet.FragmentCount, packet.Length, TransportTraceEvent.Delivered);
+        Record(
+            target,
+            packet.Channel,
+            packet.Sequence,
+            packet.FragmentIndex,
+            packet.FragmentCount,
+            packet.Length,
+            TransportTraceEvent.Delivered
+        );
 
         if (result == InboundAcceptResult.Enqueued)
         {
@@ -463,7 +530,8 @@ public sealed class LoopbackNetwork
         var duplicateJitterDraw = random.NextInt32((int)_jitterMilliseconds + 1);
 
         var reordered = reorderDraw < Options.ReorderPermille;
-        var delayTicks = Options.Latency.Ticks
+        var delayTicks =
+            Options.Latency.Ticks
             + (jitterDraw * TimeSpan.TicksPerMillisecond)
             + (reordered ? reorderScale * _reorderDelayTicks : 0);
 
@@ -472,11 +540,7 @@ public sealed class LoopbackNetwork
             ? delayTicks + (1 + duplicateJitterDraw) * TimeSpan.TicksPerMillisecond
             : 0;
 
-        return new FaultOutcome(
-            lossDraw < Options.LossPermille,
-            duplicated,
-            delayTicks,
-            duplicateDelayTicks);
+        return new FaultOutcome(lossDraw < Options.LossPermille, duplicated, delayTicks, duplicateDelayTicks);
     }
 
     private SessionId NextSessionId()
@@ -495,8 +559,7 @@ public sealed class LoopbackNetwork
         return new SessionId(new Guid(bytes));
     }
 
-    private static ulong Mix(ulong seed, int ordinal) =>
-        seed ^ (unchecked((ulong)ordinal + 1) * 0x9E3779B97F4A7C15UL);
+    private static ulong Mix(ulong seed, int ordinal) => seed ^ (unchecked((ulong)ordinal + 1) * 0x9E3779B97F4A7C15UL);
 
     private void Record(
         LoopbackLink link,
@@ -505,14 +568,17 @@ public sealed class LoopbackNetwork
         int fragmentIndex,
         int fragmentCount,
         int bytes,
-        TransportTraceEvent traceEvent)
+        TransportTraceEvent traceEvent
+    )
     {
         if (!Options.RecordTrace)
         {
             return;
         }
 
-        Trace.Record(new TransportTraceEntry(_now, link.Id, channel, sequence, fragmentIndex, fragmentCount, bytes, traceEvent));
+        Trace.Record(
+            new TransportTraceEntry(Now, link.Id, channel, sequence, fragmentIndex, fragmentCount, bytes, traceEvent)
+        );
     }
 
     /// <summary>One packet's fault outcome.</summary>

@@ -14,7 +14,6 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
 {
     private readonly Socket _front;
     private readonly IPEndPoint _server;
-    private readonly FaultProfile _profile;
     private readonly CancellationTokenSource _stop = new();
     private readonly Dictionary<IPEndPoint, Session> _sessions = [];
     private readonly Lock _lock = new();
@@ -34,9 +33,9 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
                 0xE05_0700_1000UL,
                 LossPermille: lossPermille,
                 Delay: delay,
-                Jitter: jitter ?? TimeSpan.Zero))
-    {
-    }
+                Jitter: jitter ?? TimeSpan.Zero
+            )
+        ) { }
 
     /// <summary>Creates a proxy for one matrix condition.</summary>
     /// <param name="server">The real server address.</param>
@@ -48,17 +47,19 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
         {
             throw new ArgumentOutOfRangeException(
                 nameof(profile),
-                "A non-zero reorder rate needs a positive reorder delay.");
+                "A non-zero reorder rate needs a positive reorder delay."
+            );
         }
 
         if (profile.DuplicationPermille > 0 && profile.DuplicateDelay <= TimeSpan.Zero)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(profile),
-                "A non-zero duplication rate needs a positive duplicate delay.");
+                "A non-zero duplication rate needs a positive duplicate delay."
+            );
         }
 
-        _profile = profile;
+        Profile = profile;
         _server = new IPEndPoint(IPAddress.Parse(server.Host), server.Port);
         _front = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
         _front.Bind(new IPEndPoint(IPAddress.Loopback, 0));
@@ -73,10 +74,10 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
     public string Address => "127.0.0.1:" + Port;
 
     /// <summary>The seeded condition applied in both directions.</summary>
-    public FaultProfile Profile => _profile;
+    public FaultProfile Profile { get; }
 
     /// <summary>The fixed seed of the condition.</summary>
-    public ulong Seed => _profile.Seed;
+    public ulong Seed => Profile.Seed;
 
     /// <summary>The datagrams the proxy dropped, in both directions.</summary>
     public long Dropped => Interlocked.Read(ref _dropped);
@@ -107,7 +108,7 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
             sessions = [.. _sessions.Values];
         }
 
-        foreach (Session session in sessions)
+        foreach (var session in sessions)
         {
             session.Dispose();
         }
@@ -116,23 +117,23 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
         {
             await _accept.ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
 
         _stop.Dispose();
     }
 
     private async Task AcceptAsync()
     {
-        byte[] buffer = new byte[65_535];
+        var buffer = new byte[65_535];
         EndPoint any = new IPEndPoint(IPAddress.Any, 0);
         while (!_stop.IsCancellationRequested)
         {
             SocketReceiveFromResult received;
             try
             {
-                received = await _front.ReceiveFromAsync(buffer, SocketFlags.None, any, _stop.Token).ConfigureAwait(false);
+                received = await _front
+                    .ReceiveFromAsync(buffer, SocketFlags.None, any, _stop.Token)
+                    .ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -151,7 +152,7 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
             Session session;
             lock (_lock)
             {
-                if (!_sessions.TryGetValue(client, out Session? existing))
+                if (!_sessions.TryGetValue(client, out var existing))
                 {
                     existing = new Session(this, client);
                     _sessions.Add(client, existing);
@@ -178,8 +179,10 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
 
     private long _forwarded;
     private long _dropped;
+#pragma warning disable IDE0032 // Both counters are passed by ref to Interlocked; a property cannot be.
     private long _duplicated;
     private long _reordered;
+#pragma warning restore IDE0032
 
     private sealed class Session : IDisposable
     {
@@ -197,9 +200,8 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
             _stop = CancellationTokenSource.CreateLinkedTokenSource(proxy._stop.Token);
             _upstream = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
             _upstream.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-            ulong ordinal = (ulong)Interlocked.Increment(ref proxy._sessionOrdinal);
-            _random = DeterministicRandom.Create(
-                proxy._profile.Seed ^ (ordinal * 0x9E37_79B9_7F4A_7C15UL));
+            var ordinal = (ulong)Interlocked.Increment(ref proxy._sessionOrdinal);
+            _random = DeterministicRandom.Create(proxy.Profile.Seed ^ (ordinal * 0x9E37_79B9_7F4A_7C15UL));
             _ = Task.Run(ReceiveRepliesAsync);
         }
 
@@ -207,14 +209,16 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
 
         private async Task ReceiveRepliesAsync()
         {
-            byte[] buffer = new byte[65_535];
+            var buffer = new byte[65_535];
             EndPoint any = new IPEndPoint(IPAddress.Any, 0);
             while (!_stop.IsCancellationRequested)
             {
                 SocketReceiveFromResult received;
                 try
                 {
-                    received = await _upstream.ReceiveFromAsync(buffer, SocketFlags.None, any, _stop.Token).ConfigureAwait(false);
+                    received = await _upstream
+                        .ReceiveFromAsync(buffer, SocketFlags.None, any, _stop.Token)
+                        .ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -240,7 +244,7 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
                 _proxy.Captured.Enqueue(data);
             }
 
-            FaultProfile profile = _proxy._profile;
+            var profile = _proxy.Profile;
             bool lost;
             bool duplicate;
             TimeSpan delay;
@@ -250,17 +254,18 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
             {
                 // Every datagram draws the same four values in the same order, so a fixed seed always
                 // decides the same loss, duplication, reorder and jitter pattern.
-                int lossDraw = _random.NextInt32(1000);
-                int duplicateDraw = _random.NextInt32(1000);
-                int reorderDraw = _random.NextInt32(1000);
-                int jitterMs = profile.Jitter > TimeSpan.Zero
-                    ? _random.NextInt32(Math.Max(1, (int)profile.Jitter.TotalMilliseconds + 1))
-                    : 0;
-                int reorderFactor = 1 + _random.NextInt32(4);
+                var lossDraw = _random.NextInt32(1000);
+                var duplicateDraw = _random.NextInt32(1000);
+                var reorderDraw = _random.NextInt32(1000);
+                var jitterMs =
+                    profile.Jitter > TimeSpan.Zero
+                        ? _random.NextInt32(Math.Max(1, (int)profile.Jitter.TotalMilliseconds + 1))
+                        : 0;
+                var reorderFactor = 1 + _random.NextInt32(4);
 
                 lost = profile.LossPermille > 0 && lossDraw < profile.LossPermille;
                 duplicate = profile.DuplicationPermille > 0 && duplicateDraw < profile.DuplicationPermille;
-                bool reordered = profile.ReorderPermille > 0 && reorderDraw < profile.ReorderPermille;
+                var reordered = profile.ReorderPermille > 0 && reorderDraw < profile.ReorderPermille;
 
                 if (!lost && reordered)
                 {
@@ -272,7 +277,8 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
                     Interlocked.Increment(ref _proxy._duplicated);
                 }
 
-                delay = profile.Delay
+                delay =
+                    profile.Delay
                     + TimeSpan.FromMilliseconds(jitterMs)
                     + (reordered ? profile.ReorderDelay * reorderFactor : TimeSpan.Zero);
                 duplicateDelay = profile.DuplicateDelay;
@@ -284,14 +290,14 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
                 return;
             }
 
-            Task first = ForwardAsync(data, toServer, delay);
+            var first = ForwardAsync(data, toServer, delay);
             if (!duplicate)
             {
                 await first.ConfigureAwait(false);
                 return;
             }
 
-            Task second = ForwardAsync(data, toServer, delay + duplicateDelay);
+            var second = ForwardAsync(data, toServer, delay + duplicateDelay);
             await Task.WhenAll(first, second).ConfigureAwait(false);
         }
 
@@ -313,7 +319,9 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
             {
                 if (toServer)
                 {
-                    await _upstream.SendToAsync(data, SocketFlags.None, _proxy._server, _stop.Token).ConfigureAwait(false);
+                    await _upstream
+                        .SendToAsync(data, SocketFlags.None, _proxy._server, _stop.Token)
+                        .ConfigureAwait(false);
                 }
                 else
                 {
@@ -322,9 +330,8 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
 
                 _proxy.Record(forwarded: true);
             }
-            catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException)
-            {
-            }
+            catch (Exception exception)
+                when (exception is OperationCanceledException or ObjectDisposedException or SocketException) { }
         }
 
         public void Dispose()

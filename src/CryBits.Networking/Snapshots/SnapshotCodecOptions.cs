@@ -15,14 +15,17 @@ public readonly record struct SnapshotCodecOptions(
     int MaxSnapshotBytes,
     int MaxEntitiesPerSection,
     int MaxComponentsPerEntity,
-    SnapshotSpawnPolicy SpawnPolicy)
+    SnapshotSpawnPolicy SpawnPolicy
+)
 {
     /// <summary>The default decoder limits and replication policy.</summary>
-    public static SnapshotCodecOptions Default => new(
-        SnapshotCodec.MaxSnapshotBytes,
-        MaxEntitiesPerSectionDefault,
-        MaxComponentsPerEntityDefault,
-        SnapshotSpawnPolicy.Default);
+    public static SnapshotCodecOptions Default =>
+        new(
+            SnapshotCodec.MaxSnapshotBytes,
+            MaxEntitiesPerSectionDefault,
+            MaxComponentsPerEntityDefault,
+            SnapshotSpawnPolicy.Default
+        );
 
     /// <summary>Default entity limit per section.</summary>
     public const int MaxEntitiesPerSectionDefault = 4096;

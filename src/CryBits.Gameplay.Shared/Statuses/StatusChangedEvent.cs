@@ -35,4 +35,5 @@ public readonly record struct StatusChangedEvent(
     ContentId<StatusDefinition> StatusId,
     StatusChangeKind Kind,
     byte Stacks,
-    Tick Tick);
+    Tick Tick
+);

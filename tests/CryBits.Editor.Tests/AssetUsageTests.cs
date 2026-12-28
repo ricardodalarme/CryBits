@@ -2,10 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
-using CryBits.Core.Math;
 using CryBits.Editor.Panels.Tilesets;
-using System.Collections.Immutable;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -18,15 +15,17 @@ public sealed class AssetUsageTests
     [Fact]
     public void Build_FindsEveryTypedReferenceSite()
     {
-        AssetUsageIndex index = AssetUsageIndex.Build(WithEnvironment());
+        var index = AssetUsageIndex.Build(WithEnvironment());
 
         var textureUsages = index.UsageFor(EditorTestData.TextureId);
-        Assert.Contains(textureUsages, usage => usage.Kind == "map" && usage.Field.StartsWith("assetPalette", StringComparison.Ordinal));
+        Assert.Contains(textureUsages, usage =>
+            usage.Kind == "map" && usage.Field.StartsWith("assetPalette", StringComparison.Ordinal)
+        );
         Assert.Contains(textureUsages, usage => usage.Kind == "tileset" && usage.Field == "texture");
         Assert.Contains(textureUsages, usage => usage.Kind == "class" && usage.Field == "sprite");
-        Assert.Contains(
-            textureUsages,
-            usage => usage.Path == CryBits.Content.Pipeline.Workspace.Documents.DocumentPath.Definition(EditorTestData.TilesetId));
+        Assert.Contains(textureUsages, usage =>
+            usage.Path == Content.Pipeline.Workspace.Documents.DocumentPath.Definition(EditorTestData.TilesetId)
+        );
 
         var iconUsages = index.UsageFor(EditorTestData.IconId);
         Assert.Contains(iconUsages, usage => usage.Kind == "item" && usage.Field == "icon");
@@ -38,9 +37,9 @@ public sealed class AssetUsageTests
     [Fact]
     public void Removal_BlocksAReferencedAssetAndNamesTheDocuments()
     {
-        AssetUsageIndex index = AssetUsageIndex.Build(WithEnvironment());
+        var index = AssetUsageIndex.Build(WithEnvironment());
 
-        AssetRemovalDecision decision = AssetRemovalPolicy.Evaluate(EditorTestData.TextureId, index);
+        var decision = AssetRemovalPolicy.Evaluate(EditorTestData.TextureId, index);
 
         Assert.False(decision.CanRemove);
         Assert.True(decision.IsReferenced);
@@ -52,10 +51,10 @@ public sealed class AssetUsageTests
     [Fact]
     public void Removal_AllowsAnUnreferencedAsset()
     {
-        AssetUsageIndex index = AssetUsageIndex.Build(EditorTestData.DefinitionBase());
+        var index = AssetUsageIndex.Build(EditorTestData.DefinitionBase());
         var orphan = new AssetId(Guid.Parse("99999999-0000-0000-0000-000000000009"));
 
-        AssetRemovalDecision decision = AssetRemovalPolicy.Evaluate(orphan, index);
+        var decision = AssetRemovalPolicy.Evaluate(orphan, index);
 
         Assert.True(decision.CanRemove);
         Assert.False(decision.IsReferenced);
@@ -64,16 +63,17 @@ public sealed class AssetUsageTests
     [Fact]
     public void Index_IsStableAndSortedByAssetThenDocument()
     {
-        AssetUsageIndex first = AssetUsageIndex.Build(WithEnvironment());
-        AssetUsageIndex second = AssetUsageIndex.Build(WithEnvironment());
+        var first = AssetUsageIndex.Build(WithEnvironment());
+        var second = AssetUsageIndex.Build(WithEnvironment());
 
         Assert.Equal(first.All.Length, second.All.Length);
         Assert.Equal(
             first.All.Select(static usage => (usage.Asset, usage.Path, usage.Kind)),
-            second.All.Select(static usage => (usage.Asset, usage.Path, usage.Kind)));
+            second.All.Select(static usage => (usage.Asset, usage.Path, usage.Kind))
+        );
 
-        var sorted = first.All
-            .OrderBy(static usage => usage.Asset)
+        var sorted = first
+            .All.OrderBy(static usage => usage.Asset)
             .ThenBy(static usage => usage.Path)
             .ThenBy(static usage => usage.Kind)
             .ToArray();
@@ -82,17 +82,13 @@ public sealed class AssetUsageTests
 
     private static ContentSnapshot WithEnvironment()
     {
-        ContentSnapshot snapshot = EditorTestData.DefinitionBase();
-        MapContent map = snapshot.Maps.Items.Single();
+        var snapshot = EditorTestData.DefinitionBase();
+        var map = snapshot.Maps.Items.Single();
         var definition = map.Definition with
         {
-            Environment = new MapEnvironment(
-                EditorTestData.IconId,
-                Darkness: 0,
-                Weather: null,
-                EditorTestData.IconId),
+            Environment = new MapEnvironment(EditorTestData.IconId, Darkness: 0, Weather: null, EditorTestData.IconId),
         };
-        var maps = new MapCatalog([new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty)]);
+        var maps = new MapCatalog([new MapContent(definition, [])]);
 
         return new ContentSnapshot(
             snapshot.Revision,
@@ -101,6 +97,7 @@ public sealed class AssetUsageTests
             maps,
             snapshot.Assets,
             GameRules.Default,
-            snapshot.Localization);
+            snapshot.Localization
+        );
     }
 }

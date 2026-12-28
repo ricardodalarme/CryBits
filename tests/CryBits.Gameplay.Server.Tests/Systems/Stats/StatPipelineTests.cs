@@ -1,13 +1,13 @@
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Progression;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Stats;
 
@@ -56,17 +56,22 @@ public sealed class StatPipelineTests
         var content = WithDefinitions(
             baseContent,
             new DefinitionCatalog<ClassDefinition>([characterClass]),
-            new DefinitionCatalog<ItemDefinition>(
-                [.. baseContent.Definitions.Items.Items.Select(value => value.Id == item.Id ? item : value)]));
+            new DefinitionCatalog<ItemDefinition>([
+                .. baseContent.Definitions.Items.Items.Select(value => value.Id == item.Id ? item : value),
+            ])
+        );
         var progression = new ProgressionState(0, 3, 0, 0, 0, 0, 0, 0);
         var equipment = EquipmentState.Empty.With((int)EquipmentSlot.Weapon, new ItemStack(InventoryTestKit.Sword, 1));
 
-        Assert.True(DerivedVitals.TryResolveAttributes(
-            content,
-            new PlayerProfile(CryBits.Core.Collections.FixedString64.From("Hero"), InventoryTestKit.HeroClass, 0),
-            progression,
-            equipment,
-            out var attributes));
+        Assert.True(
+            DerivedVitals.TryResolveAttributes(
+                content,
+                new PlayerProfile(CryBits.Core.Collections.FixedString64.From("Hero"), InventoryTestKit.HeroClass, 0),
+                progression,
+                equipment,
+                out var attributes
+            )
+        );
 
         // base 2 + class flat 4 + per-level 2 * (3 - 1) = 10; +50% = 15.
         Assert.Equal(15, attributes.Strength);
@@ -76,8 +81,7 @@ public sealed class StatPipelineTests
     public void A_derived_stat_limit_keeps_dodge_below_one_hundred_percent()
     {
         var baseContent = InventoryTestKit.NewContent();
-        var stats = new DefinitionCatalog<StatDefinition>(
-        [
+        var stats = new DefinitionCatalog<StatDefinition>([
             new StatDefinition
             {
                 Id = new ContentId<StatDefinition>(Guid.Parse("94000000-0000-4000-8000-000000000001")),
@@ -101,7 +105,11 @@ public sealed class StatPipelineTests
             baseContent.Definitions.Items,
             baseContent.Definitions.Npcs,
             baseContent.Definitions.Shops,
-            baseContent.Definitions.Tilesets) with { Stats = stats };
+            baseContent.Definitions.Tilesets
+        ) with
+        {
+            Stats = stats,
+        };
         var content = new ContentSnapshot(
             baseContent.Revision,
             baseContent.SchemaVersion,
@@ -109,7 +117,8 @@ public sealed class StatPipelineTests
             baseContent.Maps,
             baseContent.Assets,
             baseContent.Rules,
-            baseContent.Localization);
+            baseContent.Localization
+        );
         var progression = new ProgressionState(0, 1, 0, 0, 0, 0, 0, 0);
         var extra = new[] { new StatChange(StatChangeSource.Status, "agility_bonus", 1000, Percent: true) };
 
@@ -118,7 +127,8 @@ public sealed class StatPipelineTests
             progression,
             EquipmentState.Empty,
             profile: null,
-            extraChanges: extra);
+            extraChanges: extra
+        );
 
         // 80 + 100% = 160; dodge = 160 + 50 = 210, limited to 99, so 100% is unreachable.
         Assert.Equal(160, values.Get(0));
@@ -128,23 +138,24 @@ public sealed class StatPipelineTests
     private static ContentSnapshot WithDefinitions(
         ContentSnapshot content,
         DefinitionCatalog<ClassDefinition> classes,
-        DefinitionCatalog<ItemDefinition> items)
+        DefinitionCatalog<ItemDefinition> items
+    )
     {
         var definitions = new DefinitionSet(
             classes,
             items,
             content.Definitions.Npcs,
             content.Definitions.Shops,
-            content.Definitions.Tilesets)
-            with
-            {
-                Stats = content.Definitions.Stats,
-                Vitals = content.Definitions.Vitals,
-                EquipmentSlots = content.Definitions.EquipmentSlots,
-                ItemCategories = content.Definitions.ItemCategories,
-                DamageTypes = content.Definitions.DamageTypes,
-                Rarities = content.Definitions.Rarities,
-            };
+            content.Definitions.Tilesets
+        ) with
+        {
+            Stats = content.Definitions.Stats,
+            Vitals = content.Definitions.Vitals,
+            EquipmentSlots = content.Definitions.EquipmentSlots,
+            ItemCategories = content.Definitions.ItemCategories,
+            DamageTypes = content.Definitions.DamageTypes,
+            Rarities = content.Definitions.Rarities,
+        };
         return new ContentSnapshot(
             content.Revision,
             content.SchemaVersion,
@@ -152,6 +163,7 @@ public sealed class StatPipelineTests
             content.Maps,
             content.Assets,
             content.Rules,
-            content.Localization);
+            content.Localization
+        );
     }
 }

@@ -36,7 +36,7 @@ namespace CryBits.Persistence.EntityFrameworkCore.Workers;
 /// finish, because a character must not be lost to a stop signal.
 /// </para>
 /// </remarks>
-public sealed class CharacterPersistenceWorker
+public sealed class CharacterPersistenceWorker : IDisposable
 {
     /// <summary>How many times a lost joint-save race reloads both versions before backing off.</summary>
     /// <remarks>
@@ -86,7 +86,8 @@ public sealed class CharacterPersistenceWorker
         ICharacterPersistenceGateway gateway,
         CharacterPersistenceWorkerOptions? options = null,
         TimeProvider? timeProvider = null,
-        Action<CharacterPersistenceOutcome>? observer = null)
+        Action<CharacterPersistenceOutcome>? observer = null
+    )
     {
         ArgumentNullException.ThrowIfNull(gateway);
         _gateway = gateway;
@@ -209,7 +210,8 @@ public sealed class CharacterPersistenceWorker
                 // never be stored; a failed write keeps its retry delay unless the character is leaving.
                 _due[item.CharacterId] = new DueSnapshot(
                     Newest(waiting.Item, item),
-                    IsUrgent(item.Priority) ? _timeProvider.GetUtcNow() : waiting.DueAt);
+                    IsUrgent(item.Priority) ? _timeProvider.GetUtcNow() : waiting.DueAt
+                );
             }
             else if (_due.Count < _options.Capacity || IsUrgent(item.Priority))
             {
@@ -361,7 +363,8 @@ public sealed class CharacterPersistenceWorker
     /// <returns>The flush result, including the snapshots that remain at the deadline.</returns>
     public async Task<CharacterPersistenceFlushResult> FlushAsync(
         TimeSpan? timeout = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         lock (_gate)
         {
@@ -451,9 +454,7 @@ public sealed class CharacterPersistenceWorker
             foreach (var item in ready)
             {
                 _due.Remove(item.CharacterId);
-                _inFlight[item.CharacterId] = Task.Run(
-                    () => SaveAsync(item),
-                    CancellationToken.None);
+                _inFlight[item.CharacterId] = Task.Run(() => SaveAsync(item), CancellationToken.None);
             }
         }
     }
@@ -465,7 +466,8 @@ public sealed class CharacterPersistenceWorker
         HashSet<(string, Guid)> earlierBanks = [];
         foreach (var group in _groups)
         {
-            var blocked = group.IsWriting
+            var blocked =
+                group.IsWriting
                 || group.DueAt > now
                 || group.Members.Keys.Any(id => earlier.Contains(id) || _inFlight.ContainsKey(id))
                 || group.Change.Banks.Any(bank => earlierBanks.Contains((bank.Owner, bank.BankId)));
@@ -494,13 +496,18 @@ public sealed class CharacterPersistenceWorker
             [
                 .. group.Members.Values.Select(record =>
                     _savedVersions.TryGetValue(record.Id, out var version) && version > record.Version
-                        ? record with { Version = version }
-                        : record),
+                        ? record with
+                        {
+                            Version = version,
+                        }
+                        : record
+                ),
             ];
         }
 
         var result = Result<ImmutableArray<CharacterRecord>>.Fail(
-            PersistenceErrors.UnavailableError("The joint save did not finish."));
+            PersistenceErrors.UnavailableError("The joint save did not finish.")
+        );
         Dictionary<Guid, Result<CharacterRecord>> reloaded = [];
         try
         {
@@ -511,10 +518,16 @@ public sealed class CharacterPersistenceWorker
             // A lost acknowledgement or a deleted character would otherwise fail the same way forever.
             // A conflict refreshes both versions a bounded number of times; past that the pair keeps
             // retrying with a slower poll instead of reloading both rows on every attempt.
-            if (result.IsFailure
-                && (result.Error.Code == PersistenceErrors.NotFound
-                    || (result.Error.Code == PersistenceErrors.Conflict
-                        && group.ConflictRetries < MaxJointConflictRetries)))
+            if (
+                result.IsFailure
+                && (
+                    result.Error.Code == PersistenceErrors.NotFound
+                    || (
+                        result.Error.Code == PersistenceErrors.Conflict
+                        && group.ConflictRetries < MaxJointConflictRetries
+                    )
+                )
+            )
             {
                 foreach (var record in records)
                 {
@@ -527,7 +540,8 @@ public sealed class CharacterPersistenceWorker
         catch (Exception exception)
         {
             result = Result<ImmutableArray<CharacterRecord>>.Fail(
-                PersistenceErrors.UnavailableError($"Writing a joint save failed: {exception.Message}"));
+                PersistenceErrors.UnavailableError($"Writing a joint save failed: {exception.Message}")
+            );
         }
         finally
         {
@@ -536,17 +550,21 @@ public sealed class CharacterPersistenceWorker
 
         foreach (var record in records)
         {
-            _observer?.Invoke(new CharacterPersistenceOutcome(
-                record.Id,
-                result.IsSuccess ? CharacterPersistenceDisposition.Saved : CharacterPersistenceDisposition.Failed,
-                result.IsSuccess ? null : result.Error));
+            _observer?.Invoke(
+                new CharacterPersistenceOutcome(
+                    record.Id,
+                    result.IsSuccess ? CharacterPersistenceDisposition.Saved : CharacterPersistenceDisposition.Failed,
+                    result.IsSuccess ? null : result.Error
+                )
+            );
         }
     }
 
     private void CompleteGroup(
         Group group,
         Result<ImmutableArray<CharacterRecord>> result,
-        Dictionary<Guid, Result<CharacterRecord>> reloaded)
+        Dictionary<Guid, Result<CharacterRecord>> reloaded
+    )
     {
         lock (_gate)
         {
@@ -610,11 +628,10 @@ public sealed class CharacterPersistenceWorker
 
                 // A flush has no time to back off; otherwise a conflict that exhausted its version
                 // refreshes drops to a long poll so it cannot spin on the same stale pair.
-                var polls = _closed
-                    ? 1
-                    : group.ConflictRetries > MaxJointConflictRetries
-                        ? 100
-                        : Math.Min(1 << Math.Min(group.Attempts, 7), 100);
+                var polls =
+                    _closed ? 1
+                    : group.ConflictRetries > MaxJointConflictRetries ? 100
+                    : Math.Min(1 << Math.Min(group.Attempts, 7), 100);
                 group.DueAt = _timeProvider.GetUtcNow() + (_options.IdlePollInterval * polls);
                 _failed++;
             }
@@ -623,8 +640,7 @@ public sealed class CharacterPersistenceWorker
         _saveSlots.Release();
     }
 
-    private Group? NewestGroupOf(Guid characterId) =>
-        _groups.FindLast(group => group.Members.ContainsKey(characterId));
+    private Group? NewestGroupOf(Guid characterId) => _groups.FindLast(group => group.Members.ContainsKey(characterId));
 
     private async Task SaveAsync(CharacterSnapshotWorkItem item)
     {
@@ -637,9 +653,13 @@ public sealed class CharacterPersistenceWorker
             try
             {
                 var expectedVersion = ExpectedVersion(item);
-                var snapshot = item.Snapshot.Version == expectedVersion
-                    ? item.Snapshot
-                    : item.Snapshot with { Version = expectedVersion };
+                var snapshot =
+                    item.Snapshot.Version == expectedVersion
+                        ? item.Snapshot
+                        : item.Snapshot with
+                        {
+                            Version = expectedVersion,
+                        };
 
                 var result = await _gateway
                     .SaveAsync(snapshot, expectedVersion, CancellationToken.None)
@@ -647,9 +667,11 @@ public sealed class CharacterPersistenceWorker
 
                 // A write that committed before its answer was lost moved the version; merging would keep
                 // that older state over this newer one.
-                if (result.IsFailure
+                if (
+                    result.IsFailure
                     && result.Error.Code == PersistenceErrors.Conflict
-                    && IsUnconfirmed(item.CharacterId))
+                    && IsUnconfirmed(item.CharacterId)
+                )
                 {
                     var loaded = await _gateway
                         .LoadAsync(item.CharacterId, CancellationToken.None)
@@ -658,9 +680,13 @@ public sealed class CharacterPersistenceWorker
                     {
                         result = await _gateway
                             .SaveAsync(
-                                snapshot with { Version = loaded.Value.Version },
+                                snapshot with
+                                {
+                                    Version = loaded.Value.Version,
+                                },
                                 loaded.Value.Version,
-                                CancellationToken.None)
+                                CancellationToken.None
+                            )
                             .ConfigureAwait(false);
                     }
                 }
@@ -691,7 +717,8 @@ public sealed class CharacterPersistenceWorker
             catch (Exception exception)
             {
                 error = PersistenceErrors.UnavailableError(
-                    $"Writing character {item.CharacterId} failed: {exception.Message}");
+                    $"Writing character {item.CharacterId} failed: {exception.Message}"
+                );
             }
         }
         finally
@@ -774,18 +801,15 @@ public sealed class CharacterPersistenceWorker
     {
         lock (_gate)
         {
-            return _savedVersions.TryGetValue(item.CharacterId, out var version)
-                && version > item.Snapshot.Version
-                    ? version
-                    : item.Snapshot.Version;
+            return _savedVersions.TryGetValue(item.CharacterId, out var version) && version > item.Snapshot.Version
+                ? version
+                : item.Snapshot.Version;
         }
     }
 
     private async Task<Result<CharacterRecord>> MergeAsync(CharacterSnapshotWorkItem item)
     {
-        var loaded = await _gateway
-            .LoadAsync(item.CharacterId, CancellationToken.None)
-            .ConfigureAwait(false);
+        var loaded = await _gateway.LoadAsync(item.CharacterId, CancellationToken.None).ConfigureAwait(false);
         if (loaded.IsFailure)
         {
             return loaded;
@@ -795,10 +819,7 @@ public sealed class CharacterPersistenceWorker
         var pending = item.Snapshot;
 
         var playedTicks = Math.Max(current.State.PlayedTicks, pending.State.PlayedTicks);
-        var lastSeenAt = Latest(
-            current.LastSeenAt,
-            pending.LastSeenAt,
-            pending.State.LastSeenAt);
+        var lastSeenAt = Latest(current.LastSeenAt, pending.LastSeenAt, pending.State.LastSeenAt);
         var updatedAt = pending.UpdatedAt > current.UpdatedAt ? pending.UpdatedAt : current.UpdatedAt;
 
         var state = current.State with { PlayedTicks = playedTicks };
@@ -808,9 +829,7 @@ public sealed class CharacterPersistenceWorker
         }
 
         var merged = current.WithState(state, current.ContentRevision, updatedAt, lastSeenAt);
-        return await _gateway
-            .SaveAsync(merged, current.Version, CancellationToken.None)
-            .ConfigureAwait(false);
+        return await _gateway.SaveAsync(merged, current.Version, CancellationToken.None).ConfigureAwait(false);
     }
 
     private TimeSpan NextWait()
@@ -866,7 +885,8 @@ public sealed class CharacterPersistenceWorker
     /// <summary>The newer record, with the higher urgency of the two.</summary>
     private static CharacterSnapshotWorkItem Newest(
         CharacterSnapshotWorkItem? waiting,
-        CharacterSnapshotWorkItem incoming) =>
+        CharacterSnapshotWorkItem incoming
+    ) =>
         waiting is null || incoming.Priority <= waiting.Priority
             ? incoming
             : new CharacterSnapshotWorkItem(incoming.CharacterId, incoming.Snapshot, waiting.Priority);
@@ -883,6 +903,13 @@ public sealed class CharacterPersistenceWorker
         }
 
         return latest;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _signal.Dispose();
+        _saveSlots.Dispose();
     }
 
     private readonly record struct DueSnapshot(CharacterSnapshotWorkItem Item, DateTimeOffset DueAt);

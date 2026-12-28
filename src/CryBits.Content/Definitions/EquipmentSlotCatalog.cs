@@ -43,7 +43,8 @@ public static class EquipmentSlotCatalog
         DefinitionSet definitions,
         int customIndex,
         out EquipmentSlotDefinition? definition,
-        out int copy)
+        out int copy
+    )
     {
         definition = null;
         copy = 0;
@@ -99,9 +100,10 @@ public static class EquipmentSlotCatalog
     /// <returns><see langword="true"/> when the definition exists.</returns>
     public static bool TryRange(
         DefinitionSet definitions,
-        CryBits.Core.Ids.ContentId<EquipmentSlotDefinition> slotId,
+        Core.Ids.ContentId<EquipmentSlotDefinition> slotId,
         out int first,
-        out int copies)
+        out int copies
+    )
     {
         first = -1;
         copies = 0;

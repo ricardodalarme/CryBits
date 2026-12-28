@@ -19,7 +19,7 @@ public sealed class BankDurabilityTests
     [Fact]
     public async Task A_restarted_server_reads_back_the_bank_and_the_bag_of_a_move()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         var root = Directory.CreateTempSubdirectory("crybits-bank-").FullName;
         try
         {
@@ -33,7 +33,9 @@ public sealed class BankDurabilityTests
             var aria = TestData.Character("Aria", Guid.CreateVersion7(), Guid.CreateVersion7());
             await using (var store = EfPersistenceStore.CreateSqlite(options.ConnectionString))
             {
-                Assert.True((await store.Accounts.CreateAsync(TestData.Account("aria", id: aria.AccountId), ct)).IsSuccess);
+                Assert.True(
+                    (await store.Accounts.CreateAsync(TestData.Account("aria", id: aria.AccountId), ct)).IsSuccess
+                );
                 Assert.True((await store.Characters.CreateAsync(aria, ct)).IsSuccess);
             }
 
@@ -48,11 +50,24 @@ public sealed class BankDurabilityTests
                 var loop = worker.RunAsync(lifetime.Token);
                 // The writer is never started: nothing but the bank change can put the row in the ledger.
                 var history = new ItemHistoryWriter(
-                    new ServerItemHistoryJournal(), EfPersistenceStoreFactory.FromOptions(options));
+                    new ServerItemHistoryJournal(),
+                    EfPersistenceStoreFactory.FromOptions(options)
+                );
                 var persistence = await LoadedAsync(worker, options, aria, ct, history);
-                Assert.True(persistence.Banks.TryRecord(new BankChange(
-                    key, new Tick(10), InventoryState.Empty.WithSlot(0, new ItemStack(item, held)), InventoryState.Empty, null,
-                    Vault, BankPlace.Personal, vault)));
+                Assert.True(
+                    persistence.Banks.TryRecord(
+                        new BankChange(
+                            key,
+                            new Tick(10),
+                            InventoryState.Empty.WithSlot(0, new ItemStack(item, held)),
+                            InventoryState.Empty,
+                            null,
+                            Vault,
+                            BankPlace.Personal,
+                            vault
+                        )
+                    )
+                );
                 // Until it is stored the character cannot make another, so a slow database cannot be flooded.
                 Assert.True(persistence.Banks.IsBusy(key));
                 Assert.True(persistence.Banks.TryRead(key, Vault, BankPlace.Personal, out var now));
@@ -69,7 +84,10 @@ public sealed class BankDurabilityTests
             await using var after = EfPersistenceStore.CreateSqlite(options.ConnectionString);
             Assert.Empty((await after.Characters.GetAsync(aria.Id, ct)).Value.State.Inventory);
             var row = Assert.Single((await after.History.ListAllAsync(null, null, ct)).Value);
-            Assert.Equal((ItemHistoryKind.Moved, ItemHistoryReason.Bank, held, 0), (row.Kind, row.Reason, row.Before, row.After));
+            Assert.Equal(
+                (ItemHistoryKind.Moved, ItemHistoryReason.Bank, held, 0),
+                (row.Kind, row.Reason, row.Before, row.After)
+            );
 
             Assert.True((await after.Characters.DeleteAsync(aria.Id, ct)).IsSuccess);
             Assert.Empty(await after.Banks.ListAsync([BankRecord.CharacterOwner(aria.Id)], ct));
@@ -84,10 +102,10 @@ public sealed class BankDurabilityTests
     [Fact]
     public void A_bank_that_was_never_read_cannot_be_used()
     {
-        var persistence = new TickCharacterPersistence(new EfCharacterPersistenceWorker(new ServerOptions
-        {
-            ConnectionString = "Data Source=:memory:",
-        }), new TickRate(30));
+        var persistence = new TickCharacterPersistence(
+            new EfCharacterPersistenceWorker(new ServerOptions { ConnectionString = "Data Source=:memory:" }),
+            new TickRate(30)
+        );
 
         Assert.False(persistence.Banks.TryRead(new EntityKey(Guid.CreateVersion7()), Vault, BankPlace.Personal, out _));
     }
@@ -97,7 +115,8 @@ public sealed class BankDurabilityTests
         ServerOptions options,
         CharacterRecord character,
         CancellationToken ct,
-        ItemHistoryWriter? history = null)
+        ItemHistoryWriter? history = null
+    )
     {
         var persistence = new TickCharacterPersistence(worker, new TickRate(30), history: history);
         await using (var store = EfPersistenceStore.CreateSqlite(options.ConnectionString))

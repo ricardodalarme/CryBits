@@ -1,13 +1,13 @@
-using CryBits.Gameplay.Server.Party;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.Inventory;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Requests;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Server.Formulas;
-using CryBits.Gameplay.Server.Inventory;
-using CryBits.Gameplay.Server.Requests;
 
 namespace CryBits.Gameplay.Server.Effects;
 
@@ -21,32 +21,32 @@ namespace CryBits.Gameplay.Server.Effects;
 /// </remarks>
 internal sealed class EffectDispatch
 {
-    private readonly List<EffectRequest> _pending = new();
-    private readonly int _maxChainDepth;
-    private readonly int _maxApplications;
+    private readonly List<EffectRequest> _pending = [];
 
     internal EffectDispatch(int maxChainDepth, int maxApplications)
     {
-        _maxChainDepth = maxChainDepth;
-        _maxApplications = maxApplications;
+        MaxChainDepth = maxChainDepth;
+        MaxApplications = maxApplications;
     }
 
     internal int Count => _pending.Count;
 
     internal EffectRequest this[int index] => _pending[index];
 
-    internal int MaxChainDepth => _maxChainDepth;
+    internal int MaxChainDepth { get; }
 
-    internal int MaxApplications => _maxApplications;
+    internal int MaxApplications { get; }
 
     internal void Reset() => _pending.Clear();
 
     internal bool TryEnqueue(in EffectRequest request)
     {
-        if (request.Effect is null
+        if (
+            request.Effect is null
             || request.Depth < 0
-            || request.Depth > _maxChainDepth
-            || _pending.Count >= _maxApplications)
+            || request.Depth > MaxChainDepth
+            || _pending.Count >= MaxApplications
+        )
         {
             return false;
         }
@@ -62,7 +62,7 @@ internal sealed class EffectDispatch
 /// <remarks>
 /// The context is a <see langword="ref struct"/> so a handler cannot capture it in a field or a
 /// closure. It exposes the pinned tick, world, content, target, source, and chain depth; the
-/// <see cref="Enqueue(CryBits.Core.Ids.EntityHandle, CryBits.Content.Definitions.Effect)"/> helpers preserve the
+/// <see cref="Enqueue(Core.Ids.EntityHandle, Content.Definitions.Effect)"/> helpers preserve the
 /// source and increment the depth while respecting the tick's chain and application limits.
 /// </remarks>
 public readonly ref struct EffectContext
@@ -78,13 +78,14 @@ public readonly ref struct EffectContext
         CommandBuffer? commands,
         IInventoryReservationQuery? reservations,
         EffectDispatch dispatch,
-        CryBits.Core.Ids.EntityHandle source,
-        CryBits.Core.Ids.EntityHandle target,
+        Core.Ids.EntityHandle source,
+        Core.Ids.EntityHandle target,
         int depth,
         IPartyQuery? parties,
         VariableStore? variables = null,
         ulong randomSeed = 0,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         Day = day;
         Parties = parties;
@@ -130,11 +131,11 @@ public readonly ref struct EffectContext
     /// <summary>The trade reservation seam used when an effect moves inventory items.</summary>
     public IInventoryReservationQuery? Reservations { get; }
 
-    /// <summary>The entity the outcome is credited to, or <see cref="CryBits.Core.Ids.EntityHandle.None"/>.</summary>
-    public CryBits.Core.Ids.EntityHandle Source { get; }
+    /// <summary>The entity the outcome is credited to, or <see cref="Core.Ids.EntityHandle.None"/>.</summary>
+    public Core.Ids.EntityHandle Source { get; }
 
     /// <summary>The entity the effect targets.</summary>
-    public CryBits.Core.Ids.EntityHandle Target { get; }
+    public Core.Ids.EntityHandle Target { get; }
 
     /// <summary>The zero-based chain depth of this request.</summary>
     public int Depth { get; }
@@ -152,7 +153,7 @@ public readonly ref struct EffectContext
     /// <see langword="true"/> when the follow-up was accepted; <see langword="false"/> when it was
     /// rejected because the chain-depth or per-tick application limit was reached.
     /// </returns>
-    public bool Enqueue(CryBits.Core.Ids.EntityHandle target, CryBits.Content.Definitions.Effect effect) =>
+    public bool Enqueue(Core.Ids.EntityHandle target, Content.Definitions.Effect effect) =>
         Enqueue(Source, target, effect);
 
     /// <summary>Requests a follow-up effect with an explicit source and target.</summary>
@@ -164,8 +165,8 @@ public readonly ref struct EffectContext
     /// rejected because the chain-depth or per-tick application limit was reached.
     /// </returns>
     public bool Enqueue(
-        CryBits.Core.Ids.EntityHandle source,
-        CryBits.Core.Ids.EntityHandle target,
-        CryBits.Content.Definitions.Effect effect) =>
-        _dispatch.TryEnqueue(new EffectRequest(source, target, effect, Depth + 1));
+        Core.Ids.EntityHandle source,
+        Core.Ids.EntityHandle target,
+        Content.Definitions.Effect effect
+    ) => _dispatch.TryEnqueue(new EffectRequest(source, target, effect, Depth + 1));
 }

@@ -20,7 +20,6 @@ namespace CryBits.Server.Replication;
 /// </remarks>
 public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
 {
-    private readonly InterestManager _interest;
     private readonly ModuleCommandDecoder _modules;
 
     /// <summary>Creates the decoder over the tick's interest manager.</summary>
@@ -29,17 +28,17 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
     /// <exception cref="ArgumentNullException"><paramref name="interest"/> is <see langword="null"/>.</exception>
     public GameplayCommandMessageDecoder(InterestManager interest, ModuleCommandDecoder? modules = null)
     {
-        _interest = interest ?? throw new ArgumentNullException(nameof(interest));
+        Interest = interest ?? throw new ArgumentNullException(nameof(interest));
         _modules = modules ?? new ModuleCommandDecoder(RpgServer.CreateDefaultGame());
     }
 
     /// <summary>The interest manager whose alias tables resolve the acting entity and every target.</summary>
-    public InterestManager Interest => _interest;
+    public InterestManager Interest { get; }
 
     /// <inheritdoc />
     public CommandPolicy PolicyOf(in CommandFrame frame) =>
         frame.MessageId == MessageIds.ModuleCommand
-        && MessageRegistry.TryRead(MessageIds.ModuleCommand, frame.Payload.Span, out object? decoded)
+        && MessageRegistry.TryRead(MessageIds.ModuleCommand, frame.Payload.Span, out var decoded)
         && decoded is ModuleCommand command
             ? _modules.PolicyOf(command.Contract)
             : default;
@@ -55,22 +54,23 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
             return CommandDecodeStatus.UnknownMessage;
         }
 
-        if (!_interest.TryGetObserver(frame.SessionId, out ObserverInterest observer)
-            || observer.Zone != frame.Zone)
+        if (!Interest.TryGetObserver(frame.SessionId, out var observer) || observer.Zone != frame.Zone)
         {
             throw new CommandValidationException(
                 CommandRejectionReason.Unauthorized,
-                "The session has no observer in the zone the command names.");
+                "The session has no observer in the zone the command names."
+            );
         }
 
-        if (!observer.Aliases.TryGetAlias(frame.Actor, out WireEntityId actorAlias))
+        if (!observer.Aliases.TryGetAlias(frame.Actor, out var actorAlias))
         {
             throw new CommandValidationException(
                 CommandRejectionReason.Unauthorized,
-                "The acting entity has no session alias; the command cannot name it.");
+                "The acting entity has no session alias; the command cannot name it."
+            );
         }
 
-        if (!MessageRegistry.TryRead(frame.MessageId, frame.Payload.Span, out object? decoded))
+        if (!MessageRegistry.TryRead(frame.MessageId, frame.Payload.Span, out var decoded))
         {
             return CommandDecodeStatus.MalformedPayload;
         }
@@ -92,21 +92,22 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
 
             case ModuleCommand command:
                 Check(command.Actor, command.Sequence, actorAlias, frame.Sequence);
-                bool accepted = _modules.TryDecode(
+                var accepted = _modules.TryDecode(
                     command.Contract,
                     command.Payload.Span,
                     frame.Actor,
                     command.Sequence,
-                    handle => observer.Aliases.TryResolve(new WireEntityId(handle.Index), out EntityHandle resolved)
-                        ? resolved
-                        : null,
+                    handle =>
+                        observer.Aliases.TryResolve(new WireEntityId(handle.Index), out var resolved) ? resolved : null,
                     destination,
-                    out bool unresolvedTarget);
+                    out var unresolvedTarget
+                );
                 if (unresolvedTarget)
                 {
                     throw new CommandValidationException(
                         CommandRejectionReason.UnknownTarget,
-                        "A command target alias does not resolve to an entity the session can see.");
+                        "A command target alias does not resolve to an entity the session can see."
+                    );
                 }
 
                 return accepted ? CommandDecodeStatus.Decoded : CommandDecodeStatus.MalformedPayload;
@@ -122,14 +123,16 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
         {
             throw new CommandValidationException(
                 CommandRejectionReason.Unauthorized,
-                "The command named an actor other than the session's character.");
+                "The command named an actor other than the session's character."
+            );
         }
 
         if (sequence != frameSequence)
         {
             throw new CommandValidationException(
                 CommandRejectionReason.InvalidSequence,
-                "The command sequence does not match its frame sequence.");
+                "The command sequence does not match its frame sequence."
+            );
         }
     }
 }

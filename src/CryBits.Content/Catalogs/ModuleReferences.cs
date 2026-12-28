@@ -1,5 +1,5 @@
-using CryBits.Content.Localization;
 using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 
 namespace CryBits.Content.Catalogs;
 
@@ -53,7 +53,8 @@ public static class ModuleReferences
     public static IReadOnlyList<string> Problems(object definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        string[] unnamed = definition.GetType().GetProperty("Name")?.GetValue(definition) is LocalizationKey { IsEmpty: true }
+        string[] unnamed = definition.GetType().GetProperty("Name")?.GetValue(definition)
+            is LocalizationKey { IsEmpty: true }
             ? ["field 'name' is empty. Give it a text key."]
             : [];
         if (definition is not IValidatedDefinition validated)

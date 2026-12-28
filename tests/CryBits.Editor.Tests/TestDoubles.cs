@@ -1,22 +1,21 @@
-using CryBits.Content.Pipeline.Session;
+using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Content.Rules;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Pipeline.Workspace.Validation;
+using CryBits.Content.Rules;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editor.Services;
-using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -24,12 +23,10 @@ namespace CryBits.Editor.Tests;
 internal static class EditorTestData
 {
     /// <summary>The revision every fixture base snapshot reports.</summary>
-    public static readonly ContentRevision BaseRevision =
-        new(Guid.Parse("c0c0c0c0-c0c0-c0c0-c0c0-c0c0c0c0c0c0"));
+    public static readonly ContentRevision BaseRevision = new(Guid.Parse("c0c0c0c0-c0c0-c0c0-c0c0-c0c0c0c0c0c0"));
 
     /// <summary>A second revision used as a newer live base.</summary>
-    public static readonly ContentRevision OtherRevision =
-        new(Guid.Parse("d0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d0d0"));
+    public static readonly ContentRevision OtherRevision = new(Guid.Parse("d0d0d0d0-d0d0-d0d0-d0d0-d0d0d0d0d0d0"));
 
     /// <summary>The localization key staged by the default edit.</summary>
     public static readonly LocalizationKey Key = new("item.test.name");
@@ -47,24 +44,21 @@ internal static class EditorTestData
     public static readonly AssetId IconId = new(Guid.Parse("66666666-0000-0000-0000-000000000009"));
 
     /// <summary>The identity of the fixture class.</summary>
-    public static readonly ContentId<ClassDefinition> ClassId =
-        new(Guid.Parse("11111111-0000-0000-0000-000000000001"));
+    public static readonly ContentId<ClassDefinition> ClassId = new(Guid.Parse("11111111-0000-0000-0000-000000000001"));
 
     /// <summary>The identity of the fixture item.</summary>
-    public static readonly ContentId<ItemDefinition> ItemId =
-        new(Guid.Parse("22222222-0000-0000-0000-000000000002"));
+    public static readonly ContentId<ItemDefinition> ItemId = new(Guid.Parse("22222222-0000-0000-0000-000000000002"));
 
     /// <summary>The identity of the fixture NPC.</summary>
-    public static readonly ContentId<NpcDefinition> NpcId =
-        new(Guid.Parse("33333333-0000-0000-0000-000000000003"));
+    public static readonly ContentId<NpcDefinition> NpcId = new(Guid.Parse("33333333-0000-0000-0000-000000000003"));
 
     /// <summary>The identity of the fixture shop.</summary>
-    public static readonly ContentId<ShopDefinition> ShopId =
-        new(Guid.Parse("44444444-0000-0000-0000-000000000004"));
+    public static readonly ContentId<ShopDefinition> ShopId = new(Guid.Parse("44444444-0000-0000-0000-000000000004"));
 
     /// <summary>The identity of the fixture tileset.</summary>
-    public static readonly ContentId<TilesetDefinition> TilesetId =
-        new(Guid.Parse("55555555-0000-0000-0000-000000000005"));
+    public static readonly ContentId<TilesetDefinition> TilesetId = new(
+        Guid.Parse("55555555-0000-0000-0000-000000000005")
+    );
 
     /// <summary>A localization key for the fixture map name.</summary>
     public static readonly LocalizationKey MapNameKey = new("map.test.name");
@@ -90,29 +84,24 @@ internal static class EditorTestData
                 "en",
                 new LocalizationCatalog(
                     "en",
-                    ImmutableDictionary<LocalizationKey, string>.Empty.Add(MapNameKey, "Test Map"))),
-            "en");
-        var assets = new AssetCatalog(
-        [
-            new AssetDescriptor(
-                TextureId,
-                AssetKind.Texture,
-                ContentHash.FromUtf8("tileset"),
-                256,
-                256,
-                0,
-                0,
-                0),
+                    ImmutableDictionary<LocalizationKey, string>.Empty.Add(MapNameKey, "Test Map")
+                )
+            ),
+            "en"
+        );
+        var assets = new AssetCatalog([
+            new AssetDescriptor(TextureId, AssetKind.Texture, ContentHash.FromUtf8("tileset"), 256, 256, 0, 0, 0),
         ]);
 
         return new ContentSnapshot(
             BaseRevision,
             ContentSchemaVersion.Current,
             DefinitionSet.Empty,
-            new MapCatalog([new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty)]),
+            new MapCatalog([new MapContent(definition, [])]),
             assets,
             GameRules.Default,
-            localization);
+            localization
+        );
     }
 
     /// <summary>A revision-bearing snapshot with one class, item, NPC, shop, tileset, and map.</summary>
@@ -173,18 +162,9 @@ internal static class EditorTestData
             TileHeight = 32,
             Tiles = [new TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None)],
         };
-        var assets = new AssetCatalog(
-        [
+        var assets = new AssetCatalog([
             .. map.Assets.Items,
-            new AssetDescriptor(
-                IconId,
-                AssetKind.Texture,
-                ContentHash.FromUtf8("icon"),
-                32,
-                32,
-                0,
-                0,
-                0),
+            new AssetDescriptor(IconId, AssetKind.Texture, ContentHash.FromUtf8("icon"), 32, 32, 0, 0, 0),
         ]);
 
         var definitions = new DefinitionSet(
@@ -192,22 +172,26 @@ internal static class EditorTestData
             new DefinitionCatalog<ItemDefinition>([item]),
             new DefinitionCatalog<NpcDefinition>([npc]),
             new DefinitionCatalog<ShopDefinition>([shop]),
-            new DefinitionCatalog<TilesetDefinition>([tileset]));
+            new DefinitionCatalog<TilesetDefinition>([tileset])
+        );
 
         var localization = new LocalizationSet(
             ImmutableDictionary<string, LocalizationCatalog>.Empty.Add(
                 "en",
                 new LocalizationCatalog(
                     "en",
-                    ImmutableDictionary<LocalizationKey, string>.Empty
-                        .Add(MapNameKey, "Test Map")
+                    ImmutableDictionary<LocalizationKey, string>
+                        .Empty.Add(MapNameKey, "Test Map")
                         .Add(new LocalizationKey("class.test.name"), "Warrior")
                         .Add(new LocalizationKey("item.test.name"), "Potion")
                         .Add(new LocalizationKey("npc.test.name"), "Rat")
                         .Add(new LocalizationKey("shop.test.name"), "Shop")
                         .Add(new LocalizationKey("tileset.test.name"), "Tiles")
-                        .Add(new LocalizationKey("npc.test.dialogue"), "Squeak"))),
-            "en");
+                        .Add(new LocalizationKey("npc.test.dialogue"), "Squeak")
+                )
+            ),
+            "en"
+        );
 
         return new ContentSnapshot(
             BaseRevision,
@@ -216,7 +200,8 @@ internal static class EditorTestData
             map.Maps,
             assets,
             GameRules.Default,
-            localization);
+            localization
+        );
     }
 
     /// <summary>Creates a ground tile edit on the fixture map.</summary>
@@ -228,7 +213,8 @@ internal static class EditorTestData
             new ChunkCoord(0, 0),
             MapTileLayer.Ground,
             localIndex,
-            new MapTile(0, (ushort)(localIndex + 1), 0, TileFlags.None));
+            new MapTile(0, (ushort)(localIndex + 1), 0, TileFlags.None)
+        );
 
     /// <summary>A base snapshot that already contains the default localization entry.</summary>
     public static ContentSnapshot LocalizationBase() =>
@@ -242,19 +228,17 @@ internal static class EditorTestData
             new LocalizationSet(
                 ImmutableDictionary<string, LocalizationCatalog>.Empty.Add(
                     "en",
-                    new LocalizationCatalog(
-                        "en",
-                        ImmutableDictionary<LocalizationKey, string>.Empty.Add(Key, "Sword"))),
-                "en"));
+                    new LocalizationCatalog("en", ImmutableDictionary<LocalizationKey, string>.Empty.Add(Key, "Sword"))
+                ),
+                "en"
+            )
+        );
 
     /// <summary>A localization edit that is valid against an empty base.</summary>
-    public static WorkspaceEdit LocalizationEdit() =>
-        new SetLocalizationEdit("en", Key, "Sword");
+    public static WorkspaceEdit LocalizationEdit() => new SetLocalizationEdit("en", Key, "Sword");
 
     /// <summary>The shell options used by tests.</summary>
-    public static EditorShellOptions Options() => new()
-    {
-    };
+    public static EditorShellOptions Options() => new() { };
 }
 
 /// <summary>A store that keeps every saved draft in memory.</summary>
@@ -286,10 +270,7 @@ internal sealed class FakeContentStore : IContentStore
     {
         SaveCalls++;
         SaveEntered.TrySetResult();
-        if (SaveGate is not null)
-        {
-            SaveGate.Task.Wait();
-        }
+        SaveGate?.Task.Wait();
 
         if (Conflict)
         {
@@ -353,7 +334,8 @@ internal sealed class SequencedValidationSession : IProjectSession
     public SequencedValidationSession(
         ProjectSession inner,
         WorkspaceValidationResult invalid,
-        WorkspaceValidationResult valid)
+        WorkspaceValidationResult valid
+    )
     {
         _inner = inner;
         _invalid = invalid;
@@ -394,7 +376,8 @@ internal sealed class SequencedValidationSession : IProjectSession
         _inner.Apply(edit, coalesceWithPrevious);
 
     /// <inheritdoc />
-    public void ApplyAll(IReadOnlyList<WorkspaceEdit> edits, bool coalesceWithPrevious = false) => _inner.ApplyAll(edits, coalesceWithPrevious);
+    public void ApplyAll(IReadOnlyList<WorkspaceEdit> edits, bool coalesceWithPrevious = false) =>
+        _inner.ApplyAll(edits, coalesceWithPrevious);
 
     /// <inheritdoc />
     public void Undo() => _inner.Undo();
@@ -434,8 +417,7 @@ internal sealed class SequencedValidationSession : IProjectSession
         _inner.TryResolveDiagnostic(diagnostic, out path);
 
     /// <inheritdoc />
-    public Task<SaveResult> SaveAsync(CancellationToken ct = default) =>
-        _inner.SaveAsync(ct);
+    public Task<SaveResult> SaveAsync(CancellationToken ct = default) => _inner.SaveAsync(ct);
 
     /// <inheritdoc />
     public void ReplaceAssets(AssetCatalog assets) => _inner.ReplaceAssets(assets);
@@ -467,7 +449,8 @@ internal sealed class GatedValidationSession : IProjectSession
     public GatedValidationSession(
         ProjectSession inner,
         WorkspaceValidationResult stale,
-        WorkspaceValidationResult current)
+        WorkspaceValidationResult current
+    )
     {
         _inner = inner;
         _stale = stale;
@@ -510,7 +493,8 @@ internal sealed class GatedValidationSession : IProjectSession
         _inner.Apply(edit, coalesceWithPrevious);
 
     /// <inheritdoc />
-    public void ApplyAll(IReadOnlyList<WorkspaceEdit> edits, bool coalesceWithPrevious = false) => _inner.ApplyAll(edits, coalesceWithPrevious);
+    public void ApplyAll(IReadOnlyList<WorkspaceEdit> edits, bool coalesceWithPrevious = false) =>
+        _inner.ApplyAll(edits, coalesceWithPrevious);
 
     /// <inheritdoc />
     public void Undo() => _inner.Undo();
@@ -554,8 +538,7 @@ internal sealed class GatedValidationSession : IProjectSession
         _inner.TryResolveDiagnostic(diagnostic, out path);
 
     /// <inheritdoc />
-    public Task<SaveResult> SaveAsync(CancellationToken ct = default) =>
-        _inner.SaveAsync(ct);
+    public Task<SaveResult> SaveAsync(CancellationToken ct = default) => _inner.SaveAsync(ct);
 
     /// <inheritdoc />
     public void ReplaceAssets(AssetCatalog assets) => _inner.ReplaceAssets(assets);

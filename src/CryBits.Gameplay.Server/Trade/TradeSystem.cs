@@ -1,6 +1,7 @@
-using CryBits.Contracts.Modules;
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
@@ -16,7 +17,6 @@ using CryBits.Gameplay.Shared.Trade;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using System.Collections.Immutable;
 
 namespace CryBits.Gameplay.Server.Trade;
 
@@ -40,7 +40,7 @@ namespace CryBits.Gameplay.Server.Trade;
 /// </para>
 /// <para>
 /// An offer reserves its slot in <see cref="TradeRegistry"/> at offer time. The composition root must pass
-/// that same registry as the <see cref="CryBits.Gameplay.Server.Inventory.IInventoryReservationQuery"/>
+/// that same registry as the <see cref="Inventory.IInventoryReservationQuery"/>
 /// of the inventory, equipment, hotbar, shop, and ground-item systems; a mixed set would let one of them
 /// spend a slot the trade already reserved.
 /// </para>
@@ -78,10 +78,10 @@ namespace CryBits.Gameplay.Server.Trade;
     ],
     Writes = [typeof(InventoryState)],
     RunsAfter = ["rpg.ground_items", "rpg.npc_spawn"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class TradeSystem : ISystem
 {
-    private readonly TradeRegistry _registry;
     private readonly IItemHistoryJournal? _history;
     private readonly List<PendingTradeEvent> _pendingEvents = [];
     private readonly TradeChangeFact[] _changes = new TradeChangeFact[TradeRegistry.ChangeCapacity];
@@ -96,12 +96,12 @@ public sealed class TradeSystem : ISystem
     public TradeSystem(TradeRegistry registry, IItemHistoryJournal? history = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        _registry = registry;
+        Registry = registry;
         _history = history;
     }
 
     /// <summary>Gets the registry this system drives.</summary>
-    public TradeRegistry Registry => _registry;
+    public TradeRegistry Registry { get; }
 
     /// <summary>Gets the number of commit facts waiting for the durability port to report stored.</summary>
     public int PendingEventCount => _pendingEvents.Count;
@@ -109,14 +109,15 @@ public sealed class TradeSystem : ISystem
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
-        if (!_registry.Zone.Equals(context.Random.Zone))
+        if (!Registry.Zone.Equals(context.Random.Zone))
         {
             throw new InvalidOperationException(
-                $"The trade registry serves zone {_registry.Zone} but the tick runs zone {context.Random.Zone}; one registry belongs to exactly one zone (ADR-053).");
+                $"The trade registry serves zone {Registry.Zone} but the tick runs zone {context.Random.Zone}; one registry belongs to exactly one zone (ADR-053)."
+            );
         }
 
         var tick = context.Tick.Tick;
-        _registry.Advance(tick);
+        Registry.Advance(tick);
         CancelInvalidSessions(context, tick);
         EmitPendingChanges(context);
         EmitStoredEvents(context);
@@ -166,8 +167,10 @@ public sealed class TradeSystem : ISystem
     /// <summary>Applies one invite request.</summary>
     private void Invite(in SystemContext context, in PlayerCommand<InviteToTrade> command, Tick tick)
     {
-        if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
-            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason))
+        if (
+            !TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
+            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason)
+        )
         {
             Reject(context, command.Actor, command.Sequence, reason, tick);
             return;
@@ -179,21 +182,19 @@ public sealed class TradeSystem : ISystem
             return;
         }
 
-        if (!context.Content.Rules.FairPlay.TradeInCombat
-            && (FightRules.InCombat(context.World, context.Tick, command.Actor)
-                || FightRules.InCombat(context.World, context.Tick, command.Command.Target)))
+        if (
+            !context.Content.Rules.FairPlay.TradeInCombat
+            && (
+                FightRules.InCombat(context.World, context.Tick, command.Actor)
+                || FightRules.InCombat(context.World, context.Tick, command.Command.Target)
+            )
+        )
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat, tick);
             return;
         }
 
-        if (!_registry.TryInvite(
-                tick,
-                actorKey,
-                command.Actor,
-                targetKey,
-                command.Command.Target,
-                out var failure))
+        if (!Registry.TryInvite(tick, actorKey, command.Actor, targetKey, command.Command.Target, out var failure))
         {
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
         }
@@ -202,8 +203,10 @@ public sealed class TradeSystem : ISystem
     /// <summary>Applies one offer request against the actor's current inventory.</summary>
     private void Offer(in SystemContext context, in PlayerCommand<OfferTrade> command, Tick tick)
     {
-        if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
-            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason))
+        if (
+            !TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
+            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason)
+        )
         {
             Reject(context, command.Actor, command.Sequence, reason, tick);
             return;
@@ -223,14 +226,17 @@ public sealed class TradeSystem : ISystem
 
         var inventory = context.World.Read<InventoryState>(command.Actor);
 
-        if (!_registry.TryOffer(
+        if (
+            !Registry.TryOffer(
                 tick,
                 actorKey,
                 targetKey,
                 inventory,
                 command.Command.InventorySlot,
                 command.Command.Amount,
-                out var failure))
+                out var failure
+            )
+        )
         {
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
         }
@@ -239,22 +245,28 @@ public sealed class TradeSystem : ISystem
     /// <summary>Applies one confirmation and commits when both sides confirmed the same version.</summary>
     private void Confirm(in SystemContext context, in PlayerCommand<ConfirmTrade> command, Tick tick)
     {
-        if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
-            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason))
+        if (
+            !TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
+            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason)
+        )
         {
             Reject(context, command.Actor, command.Sequence, reason, tick);
             return;
         }
 
-        if (!context.Content.Rules.FairPlay.TradeInCombat
-            && (FightRules.InCombat(context.World, context.Tick, command.Actor)
-                || FightRules.InCombat(context.World, context.Tick, command.Command.Target)))
+        if (
+            !context.Content.Rules.FairPlay.TradeInCombat
+            && (
+                FightRules.InCombat(context.World, context.Tick, command.Actor)
+                || FightRules.InCombat(context.World, context.Tick, command.Command.Target)
+            )
+        )
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat, tick);
             return;
         }
 
-        if (!_registry.TryConfirm(tick, actorKey, targetKey, command.Command.Version, out var failure))
+        if (!Registry.TryConfirm(tick, actorKey, targetKey, command.Command.Version, out var failure))
         {
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
             return;
@@ -262,7 +274,7 @@ public sealed class TradeSystem : ISystem
 
         EmitPendingChanges(context);
 
-        if (!_registry.TryGetSession(actorKey, out var session) || session.State != TradeState.Confirmed)
+        if (!Registry.TryGetSession(actorKey, out var session) || session.State != TradeState.Confirmed)
         {
             return;
         }
@@ -281,7 +293,7 @@ public sealed class TradeSystem : ISystem
             return;
         }
 
-        var count = _registry.DrainPendingChanges(_changes);
+        var count = Registry.DrainPendingChanges(_changes);
         if (count == 0)
         {
             return;
@@ -302,7 +314,8 @@ public sealed class TradeSystem : ISystem
                 change.OffersB,
                 change.OfferCountA,
                 change.OfferCountB,
-                change.Tick);
+                change.Tick
+            );
 
             context.Events.Emit(eventFact);
         }
@@ -311,14 +324,16 @@ public sealed class TradeSystem : ISystem
     /// <summary>Applies one cancellation request.</summary>
     private void Cancel(in SystemContext context, in PlayerCommand<CancelTrade> command, Tick tick)
     {
-        if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
-            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason))
+        if (
+            !TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
+            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason)
+        )
         {
             Reject(context, command.Actor, command.Sequence, reason, tick);
             return;
         }
 
-        if (!_registry.TryCancel(tick, actorKey, targetKey, out var failure))
+        if (!Registry.TryCancel(tick, actorKey, targetKey, out var failure))
         {
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
         }
@@ -330,16 +345,19 @@ public sealed class TradeSystem : ISystem
         in TradeSessionView session,
         EntityHandle confirmingActor,
         uint sequence,
-        Tick tick)
+        Tick tick
+    )
     {
         var world = context.World;
 
-        if (!world.Entities.IsAlive(session.HandleA)
+        if (
+            !world.Entities.IsAlive(session.HandleA)
             || !world.Entities.IsAlive(session.HandleB)
             || !world.Has<InventoryState>(session.HandleA)
-            || !world.Has<InventoryState>(session.HandleB))
+            || !world.Has<InventoryState>(session.HandleB)
+        )
         {
-            _registry.CancelFor(session.ParticipantA, TradeCancelReason.Disconnect, tick);
+            Registry.CancelFor(session.ParticipantA, TradeCancelReason.Disconnect, tick);
             Reject(context, confirmingActor, sequence, CommandRejectionReason.UnknownTarget, tick);
             return;
         }
@@ -348,8 +366,8 @@ public sealed class TradeSystem : ISystem
         var inventoryB = world.Read<InventoryState>(session.HandleB);
         Span<TradeOffer> offersA = stackalloc TradeOffer[TradeRegistry.MaxOffersPerSide];
         Span<TradeOffer> offersB = stackalloc TradeOffer[TradeRegistry.MaxOffersPerSide];
-        _registry.OffersOf(session.Id, session.ParticipantA).CopyTo(offersA);
-        _registry.OffersOf(session.Id, session.ParticipantB).CopyTo(offersB);
+        Registry.OffersOf(session.Id, session.ParticipantA).CopyTo(offersA);
+        Registry.OffersOf(session.Id, session.ParticipantB).CopyTo(offersB);
 
         // Gathered before the commit so the journal can store the history with the trade. The facts of a
         // refused commit are dropped with this list.
@@ -361,9 +379,11 @@ public sealed class TradeSystem : ISystem
             offersB,
             inventoryA,
             inventoryB,
-            session.Id);
+            session.Id
+        );
 
-        if (!_registry.TryCommit(
+        if (
+            !Registry.TryCommit(
                 context.Content,
                 tick,
                 session.Id,
@@ -373,7 +393,9 @@ public sealed class TradeSystem : ISystem
                 out var failure,
                 world.Has<EquipmentState>(session.HandleA) ? world.Read<EquipmentState>(session.HandleA) : null,
                 world.Has<EquipmentState>(session.HandleB) ? world.Read<EquipmentState>(session.HandleB) : null,
-                history))
+                history
+            )
+        )
         {
             Reject(context, confirmingActor, sequence, Map(failure), tick);
             return;
@@ -391,7 +413,7 @@ public sealed class TradeSystem : ISystem
             write.Value = plan.InventoryB;
         }
 
-        if (!_registry.JournalStoresHistory)
+        if (!Registry.JournalStoresHistory)
         {
             foreach (var fact in history)
             {
@@ -399,7 +421,7 @@ public sealed class TradeSystem : ISystem
             }
         }
 
-        if (_registry.IsStored(plan.Trade))
+        if (Registry.IsStored(plan.Trade))
         {
             context.Events?.Emit(plan.Event);
         }
@@ -421,7 +443,8 @@ public sealed class TradeSystem : ISystem
         ReadOnlySpan<TradeOffer> offersB,
         in InventoryState beforeA,
         in InventoryState beforeB,
-        TradeId trade)
+        TradeId trade
+    )
     {
         if (_history is null)
         {
@@ -441,7 +464,8 @@ public sealed class TradeSystem : ISystem
                 offer,
                 ItemHistoryFacts.Total(beforeA, offer.Item) + shift,
                 ItemHistoryFacts.Total(beforeB, offer.Item) - shift,
-                trade);
+                trade
+            );
         }
 
         for (var index = 0; index < offersB.Length; index++)
@@ -456,7 +480,8 @@ public sealed class TradeSystem : ISystem
                 offer,
                 ItemHistoryFacts.Total(beforeB, offer.Item) + shift,
                 ItemHistoryFacts.Total(beforeA, offer.Item) - shift,
-                trade);
+                trade
+            );
         }
 
         return facts.Facts.ToImmutable();
@@ -484,7 +509,8 @@ public sealed class TradeSystem : ISystem
         in TradeOffer offer,
         int giverBefore,
         int receiverBefore,
-        TradeId trade)
+        TradeId trade
+    )
     {
         ItemHistoryFacts.Record(
             in context,
@@ -497,7 +523,8 @@ public sealed class TradeSystem : ISystem
             giverBefore,
             giverBefore - offer.Amount,
             other: receiver,
-            reference: trade.Value);
+            reference: trade.Value
+        );
         ItemHistoryFacts.Record(
             in context,
             journal,
@@ -509,7 +536,8 @@ public sealed class TradeSystem : ISystem
             receiverBefore,
             receiverBefore + offer.Amount,
             other: giver,
-            reference: trade.Value);
+            reference: trade.Value
+        );
     }
 
     /// <summary>Emits every held commit fact whose pair the durability port reports stored.</summary>
@@ -523,8 +551,8 @@ public sealed class TradeSystem : ISystem
         var index = 0;
         while (index < _pendingEvents.Count)
         {
-            PendingTradeEvent pending = _pendingEvents[index];
-            if (!_registry.IsStored(pending.Trade))
+            var pending = _pendingEvents[index];
+            if (!Registry.IsStored(pending.Trade))
             {
                 index++;
                 continue;
@@ -539,7 +567,7 @@ public sealed class TradeSystem : ISystem
     private void CancelInvalidSessions(in SystemContext context, Tick tick)
     {
         Span<TradeSessionView> sessions = stackalloc TradeSessionView[TradeRegistry.SessionCapacity];
-        var count = _registry.CollectSessions(sessions);
+        var count = Registry.CollectSessions(sessions);
 
         for (var index = 0; index < count; index++)
         {
@@ -552,13 +580,13 @@ public sealed class TradeSystem : ISystem
 
             if (TryGetInvalidReason(context.World, session.HandleA, out var reasonA))
             {
-                _registry.CancelFor(session.ParticipantA, reasonA, tick);
+                Registry.CancelFor(session.ParticipantA, reasonA, tick);
                 continue;
             }
 
             if (TryGetInvalidReason(context.World, session.HandleB, out var reasonB))
             {
-                _registry.CancelFor(session.ParticipantB, reasonB, tick);
+                Registry.CancelFor(session.ParticipantB, reasonB, tick);
             }
         }
     }
@@ -593,7 +621,8 @@ public sealed class TradeSystem : ISystem
         in SystemContext context,
         EntityHandle handle,
         out EntityKey key,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason
+    )
     {
         key = EntityKey.Empty;
         reason = CommandRejectionReason.UnknownTarget;
@@ -643,17 +672,16 @@ public sealed class TradeSystem : ISystem
         world.Has<PlayerProfile>(handle)
         && StaffCharacterFlags.HasCannotTradeOrDrop(world.Read<PlayerProfile>(handle).StaffFlags);
 
-    private static void RejectStaff(
-        in SystemContext context,
-        EntityHandle actor,
-        uint sequence,
-        Tick tick) =>
-        context.Events?.Emit(new CommandRejectedEvent(
-            actor,
-            sequence,
-            CommandRejectionReason.Custom,
-            tick,
-            RefusalText.From("ui.refusal.staff_no_trade")));
+    private static void RejectStaff(in SystemContext context, EntityHandle actor, uint sequence, Tick tick) =>
+        context.Events?.Emit(
+            new CommandRejectedEvent(
+                actor,
+                sequence,
+                CommandRejectionReason.Custom,
+                tick,
+                RefusalText.From("ui.refusal.staff_no_trade")
+            )
+        );
 
     /// <summary>Emits the structured rejection fact of a command.</summary>
     private static void Reject(
@@ -661,8 +689,8 @@ public sealed class TradeSystem : ISystem
         EntityHandle actor,
         uint sequence,
         CommandRejectionReason reason,
-        Tick tick) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, tick));
+        Tick tick
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, tick));
 
     /// <summary>A commit fact held until the durability port reports the pair stored.</summary>
     /// <param name="Trade">The trade identity the fact belongs to.</param>

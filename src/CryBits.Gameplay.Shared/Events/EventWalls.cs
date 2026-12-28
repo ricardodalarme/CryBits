@@ -1,6 +1,6 @@
-using CryBits.Contracts.Movement.Free;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Math;
 
 namespace CryBits.Gameplay.Shared.Events;
@@ -33,11 +33,13 @@ public sealed class EventWalls : IWallGrid
     {
         ArgumentNullException.ThrowIfNull(content);
 
-        if (content.Maps.TryGet(_walls.Map, out var map)
+        if (
+            content.Maps.TryGet(_walls.Map, out var map)
             && placement < map.Definition.Events.Length
             && content.Definitions.Events.TryGet(map.Definition.Events[placement].Event, out var definition)
             && page < definition.Pages.Length
-            && definition.Pages[page].Blocks)
+            && definition.Pages[page].Blocks
+        )
         {
             Block(map.Definition.Events[placement]);
         }

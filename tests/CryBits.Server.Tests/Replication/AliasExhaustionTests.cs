@@ -3,7 +3,6 @@ using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
-using CryBits.Simulation.Zones;
 using CryBits.Testing;
 
 namespace CryBits.Server.Tests.Replication;
@@ -24,15 +23,15 @@ public sealed class AliasExhaustionTests
     public void AnEntityThatCannotBeAliasedIsMetered()
     {
         var harness = new ReplicationHarness(aliasCapacity: 1);
-        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        var npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
 
-        SnapshotBuildResult result = harness.Tick();
+        var result = harness.Tick();
 
         // The local player was created first, so it holds the only alias.
         Assert.False(harness.Observer.LocalPlayer.IsNone);
         Assert.True(harness.AliasOf(harness.LocalPlayer) != WireEntityId.None);
         Assert.Equal(1, harness.Observer.UnaliasedCount);
-        Assert.DoesNotContain(npc, harness.Observer.AssignedAliases.Select(alias => harness.Observer.Aliases.Resolve(alias)));
+        Assert.DoesNotContain(npc, harness.Observer.AssignedAliases.Select(harness.Observer.Aliases.Resolve));
 
         Assert.True(result.Flow.AliasExhausted);
         Assert.Equal(1, result.Flow.UnaliasedEntities);
@@ -43,21 +42,22 @@ public sealed class AliasExhaustionTests
     [Fact]
     public void AnUnaliasedLocalPlayerAsksForAReconnect()
     {
-        ZoneState zone = ReplicationTestKit.NewZone();
-        EntityHandle npc = ReplicationTestKit.NewNpc(zone, 10, 10);
-        EntityHandle player = ReplicationTestKit.NewPlayer(zone, 11, 10, "Observer");
+        var zone = ReplicationTestKit.NewZone();
+        var npc = ReplicationTestKit.NewNpc(zone, 10, 10);
+        var player = ReplicationTestKit.NewPlayer(zone, 11, 10, "Observer");
 
         var manager = new InterestManager(new InterestPolicy(2));
         manager.RegisterZone(zone);
         var session = ReplicationTestKit.NewSession(11);
         var state = new ObserverState();
         state.EnterZone(zone.Id);
-        ObserverInterest observer = manager.RegisterObserver(
+        var observer = manager.RegisterObserver(
             session,
             zone.Id,
             player,
             zone.World.Read<Position>(player),
-            aliasCapacity: 1);
+            aliasCapacity: 1
+        );
 
         var visible = new List<EntityHandle>();
         _ = manager.SyncFrom(session, state, zone.World.Read<Position>(player));
@@ -69,7 +69,7 @@ public sealed class AliasExhaustionTests
         Assert.Equal(1, observer.UnaliasedCount);
 
         var builder = new SnapshotBuilder(zone, ReplicationTestKit.Projection());
-        SnapshotBuildResult result = builder.Build(observer);
+        var result = builder.Build(observer);
 
         Assert.True(result.Flow.AliasExhausted);
         Assert.True(result.Flow.SuggestedReconnect);
@@ -77,29 +77,22 @@ public sealed class AliasExhaustionTests
         // Only the aliased NPC can be spawned; the observer's own player is absent from its own snapshot,
         // which is exactly why the host must reconnect the session.
         Assert.Equal(1, result.SpawnCount);
-        Assert.Equal(
-            zone.World.Entities.Key(npc),
-            ReplicationHarness.Decode(result).Spawns[0].Key);
+        Assert.Equal(zone.World.Entities.Key(npc), ReplicationHarness.Decode(result).Spawns[0].Key);
     }
 
     [Fact]
     public void AnUnaliasedLocalPlayerCannotCommand()
     {
-        ZoneState zone = ReplicationTestKit.NewZone();
+        var zone = ReplicationTestKit.NewZone();
         _ = ReplicationTestKit.NewNpc(zone, 10, 10);
-        EntityHandle player = ReplicationTestKit.NewPlayer(zone, 11, 10, "Observer");
+        var player = ReplicationTestKit.NewPlayer(zone, 11, 10, "Observer");
 
         var manager = new InterestManager(new InterestPolicy(2));
         manager.RegisterZone(zone);
         var session = ReplicationTestKit.NewSession(12);
         var state = new ObserverState();
         state.EnterZone(zone.Id);
-        _ = manager.RegisterObserver(
-            session,
-            zone.Id,
-            player,
-            zone.World.Read<Position>(player),
-            aliasCapacity: 1);
+        _ = manager.RegisterObserver(session, zone.Id, player, zone.World.Read<Position>(player), aliasCapacity: 1);
 
         var visible = new List<EntityHandle>();
         _ = manager.SyncFrom(session, state, zone.World.Read<Position>(player));
@@ -107,33 +100,37 @@ public sealed class AliasExhaustionTests
 
         var decoder = new GameplayCommandMessageDecoder(
             manager,
-            new ModuleCommandDecoder(CryBits.Gameplay.Server.Registration.RpgServer.CreateDefaultGame()));
-        var frame = new CryBits.Server.Sessions.CommandFrame(
+            new ModuleCommandDecoder(Gameplay.Server.Registration.RpgServer.CreateDefaultGame())
+        );
+        var frame = new CommandFrame(
             session,
             zone.Id,
             player,
             1,
             MessageChannel.Commands,
             MessageIds.ModuleCommand,
-            EncodeLeave(0, 1));
+            EncodeLeave(0, 1)
+        );
 
         // The command cannot name an actor alias the session holds, so ingress turns this into an
         // Unauthorized rejection instead of silently accepting a command from a hidden player.
-        var exception = Assert.Throws<CryBits.Contracts.Common.CommandValidationException>(() =>
-            decoder.Decode(frame, new CryBits.Simulation.Buffers.CommandBuffer()));
+        var exception = Assert.Throws<Contracts.Common.CommandValidationException>(() =>
+            decoder.Decode(frame, new Simulation.Buffers.CommandBuffer())
+        );
 
-        Assert.Equal(
-            CryBits.Contracts.Common.CommandRejectionReason.Unauthorized,
-            exception.Reason);
+        Assert.Equal(Contracts.Common.CommandRejectionReason.Unauthorized, exception.Reason);
     }
 
     private static byte[] EncodeLeave(uint actor, uint sequence)
     {
         var buffer = new System.Buffers.ArrayBufferWriter<byte>();
-        Assert.True(MessageRegistry.TryWrite(
-            MessageIds.ModuleCommand,
-            ModuleFrames.Command(actor, sequence, new CryBits.Gameplay.Shared.Party.LeaveParty()),
-            buffer));
+        Assert.True(
+            MessageRegistry.TryWrite(
+                MessageIds.ModuleCommand,
+                ModuleFrames.Command(actor, sequence, new Gameplay.Shared.Party.LeaveParty()),
+                buffer
+            )
+        );
         return buffer.WrittenSpan.ToArray();
     }
 }

@@ -1,14 +1,14 @@
-using CryBits.Gameplay.Shared.Chat;
-using CryBits.Core.Collections;
-using CryBits.Contracts.Common;
 using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Contracts.Common;
+using CryBits.Core.Collections;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Chat;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
@@ -34,11 +34,12 @@ public sealed class CharacterLookResolverTests
     private static readonly ContentId<LookDefinition> Look = new(Guid.Parse("00000000-0000-0000-0000-000000000202"));
     private static readonly ContentId<ItemDefinition> Sword = new(Guid.Parse("00000000-0000-0000-0000-000000000203"));
     private static readonly ContentId<ItemDefinition> Helmet = new(Guid.Parse("00000000-0000-0000-0000-000000000204"));
-    private static readonly ContentId<EquipmentSlotDefinition> RingSlot = new(Guid.Parse("00000000-0000-0000-0000-000000000205"));
+    private static readonly ContentId<EquipmentSlotDefinition> RingSlot = new(
+        Guid.Parse("00000000-0000-0000-0000-000000000205")
+    );
     private static readonly ContentId<ItemDefinition> Ring = new(Guid.Parse("00000000-0000-0000-0000-000000000206"));
 
-    private static readonly AssetCatalog Assets = new(
-    [
+    private static readonly AssetCatalog Assets = new([
         Sheet(BodySheet, "body"),
         Sheet(HairSheet, "hair"),
         Sheet(WeaponSheet, "weapon"),
@@ -48,8 +49,7 @@ public sealed class CharacterLookResolverTests
     ]);
 
     private static readonly DefinitionSet Definitions = new DefinitionSet(
-        new DefinitionCatalog<ClassDefinition>(
-        [
+        new DefinitionCatalog<ClassDefinition>([
             new ClassDefinition
             {
                 Id = Class,
@@ -57,7 +57,7 @@ public sealed class CharacterLookResolverTests
                 Sprite = FallbackSheet,
                 AllowedGenders = Gender.Unisex,
                 BaseStats = StatBlock.Zero,
-                BaseVitals = new CryBits.Content.Definitions.Vitals(100, 0, 100, 0),
+                BaseVitals = new Vitals(100, 0, 100, 0),
                 StartMap = SceneFixture.MapId,
                 StartPosition = TilePosition.Zero,
                 StartDirection = Direction.Down,
@@ -69,7 +69,12 @@ public sealed class CharacterLookResolverTests
                         Name = new LocalizationKey("look.test"),
                         Layers =
                         [
-                            new LookLayer { Role = LookLayerRole.Body, Sheet = BodySheet, Order = 0 },
+                            new LookLayer
+                            {
+                                Role = LookLayerRole.Body,
+                                Sheet = BodySheet,
+                                Order = 0,
+                            },
                             new LookLayer
                             {
                                 Role = LookLayerRole.Hair,
@@ -78,14 +83,18 @@ public sealed class CharacterLookResolverTests
                                 Tint = new LookTint(255, 128, 0),
                                 DirectionOrder = [-5, 10, 10, 10],
                             },
-                            new LookLayer { Role = LookLayerRole.Clothes, Sheet = WeaponSheet, Order = 20 },
+                            new LookLayer
+                            {
+                                Role = LookLayerRole.Clothes,
+                                Sheet = WeaponSheet,
+                                Order = 20,
+                            },
                         ],
                     },
                 ],
             },
         ]),
-        new DefinitionCatalog<ItemDefinition>(
-        [
+        new DefinitionCatalog<ItemDefinition>([
             new ItemDefinition
             {
                 Id = Sword,
@@ -120,10 +129,7 @@ public sealed class CharacterLookResolverTests
                 MaxStack = 1,
                 EquipSlot = EquipmentSlot.Helmet,
                 Price = 1,
-                Appearance = new ItemAppearance
-                {
-                    HideRoles = [LookLayerRole.Hair],
-                },
+                Appearance = new ItemAppearance { HideRoles = [LookLayerRole.Hair] },
             },
             new ItemDefinition
             {
@@ -151,51 +157,55 @@ public sealed class CharacterLookResolverTests
         ]),
         new DefinitionCatalog<NpcDefinition>([]),
         new DefinitionCatalog<ShopDefinition>([]),
-        new DefinitionCatalog<TilesetDefinition>([]))
-        with
-        {
-            EquipmentSlots = new DefinitionCatalog<EquipmentSlotDefinition>(
-            [
-                new EquipmentSlotDefinition
-                {
-                    Id = RingSlot,
-                    Key = "ring",
-                    Name = new LocalizationKey("slot.ring.test"),
-                    Copies = 2,
-                    LookRole = LookLayerRole.Accessory,
-                },
-            ]),
-        };
+        new DefinitionCatalog<TilesetDefinition>([])
+    ) with
+    {
+        EquipmentSlots = new DefinitionCatalog<EquipmentSlotDefinition>([
+            new EquipmentSlotDefinition
+            {
+                Id = RingSlot,
+                Key = "ring",
+                Name = new LocalizationKey("slot.ring.test"),
+                Copies = 2,
+                LookRole = LookLayerRole.Accessory,
+            },
+        ]),
+    };
 
     /// <summary>Layers follow their order and keep the authored tint and frame.</summary>
     [Fact]
     public void ResolveLayers_orders_by_order_applies_tint_and_animates_frames()
     {
-        ReplicaEntity entity = Player(Direction.Down, Look);
+        var entity = Player(Direction.Down, Look);
 
-        ResolvedLookLayer[] layers = CharacterLookResolver.ResolveLayers(
+        var layers = CharacterLookResolver.ResolveLayers(
             entity,
             Assets,
             Definitions,
             cue: null,
             tick: 0,
             new WorldPosition(0, 0),
-            WorldUnitsPerPixel);
+            WorldUnitsPerPixel
+        );
 
-        Assert.Equal([LookLayerRole.Body, LookLayerRole.Hair, LookLayerRole.Clothes], layers.Select(layer => layer.Role));
+        Assert.Equal(
+            [LookLayerRole.Body, LookLayerRole.Hair, LookLayerRole.Clothes],
+            layers.Select(layer => layer.Role)
+        );
         Assert.Equal([BodySheet, HairSheet, WeaponSheet], layers.Select(layer => layer.Sheet));
         Assert.Equal(Rgba.White, layers[0].Tint);
         Assert.Equal(new Rgba(255, 128, 0, 255), layers[1].Tint);
         Assert.Equal(new RectF(0, 2 * FrameSize, FrameSize, FrameSize), layers[0].Source);
 
-        ResolvedLookLayer[] later = CharacterLookResolver.ResolveLayers(
+        var later = CharacterLookResolver.ResolveLayers(
             entity,
             Assets,
             Definitions,
             cue: null,
             tick: 4,
             new WorldPosition(0, 0),
-            WorldUnitsPerPixel);
+            WorldUnitsPerPixel
+        );
 
         Assert.Equal(new RectF(FrameSize, 2 * FrameSize, FrameSize, FrameSize), later[0].Source);
     }
@@ -204,14 +214,20 @@ public sealed class CharacterLookResolverTests
     [Fact]
     public void ResolveLayers_uses_the_direction_order_for_the_facing()
     {
-        ReplicaEntity up = Player(Direction.Up, Look);
-        ReplicaEntity down = Player(Direction.Down, Look);
+        var up = Player(Direction.Up, Look);
+        var down = Player(Direction.Down, Look);
 
-        ResolvedLookLayer[] facingUp = Resolve(up);
-        ResolvedLookLayer[] facingDown = Resolve(down);
+        var facingUp = Resolve(up);
+        var facingDown = Resolve(down);
 
-        Assert.Equal([LookLayerRole.Hair, LookLayerRole.Body, LookLayerRole.Clothes], facingUp.Select(layer => layer.Role));
-        Assert.Equal([LookLayerRole.Body, LookLayerRole.Hair, LookLayerRole.Clothes], facingDown.Select(layer => layer.Role));
+        Assert.Equal(
+            [LookLayerRole.Hair, LookLayerRole.Body, LookLayerRole.Clothes],
+            facingUp.Select(layer => layer.Role)
+        );
+        Assert.Equal(
+            [LookLayerRole.Body, LookLayerRole.Hair, LookLayerRole.Clothes],
+            facingDown.Select(layer => layer.Role)
+        );
         Assert.Equal(-5, facingUp[0].Order);
         Assert.Equal(10, facingDown[1].Order);
     }
@@ -220,39 +236,57 @@ public sealed class CharacterLookResolverTests
     [Fact]
     public void PortraitBuilder_draws_the_look_and_equipment_centred_on_the_body()
     {
-        PortraitFrame? bare = PortraitBuilder.Build(
-            Assets, Definitions, Class.Value, Look.Value, [], artSize: 24, WorldUnitsPerPixel);
-        PortraitFrame? armed = PortraitBuilder.Build(
-            Assets, Definitions, Class.Value, Look.Value, [Sword.Value], artSize: 24, WorldUnitsPerPixel);
+        var bare = PortraitBuilder.Build(
+            Assets,
+            Definitions,
+            Class.Value,
+            Look.Value,
+            [],
+            artSize: 24,
+            WorldUnitsPerPixel
+        );
+        var armed = PortraitBuilder.Build(
+            Assets,
+            Definitions,
+            Class.Value,
+            Look.Value,
+            [Sword.Value],
+            artSize: 24,
+            WorldUnitsPerPixel
+        );
 
         DrawSprite[] plain = [.. bare!.Value.DrawList.Commands.OfType<DrawSprite>()];
         DrawSprite[] worn = [.. armed!.Value.DrawList.Commands.OfType<DrawSprite>()];
         Assert.Equal(3, plain.Length);
         Assert.Equal(plain.Length + 1, worn.Length);
-        DrawSprite body = plain.Single(sprite => sprite.Asset == BodySheet);
-        CameraView camera = armed.Value.Camera;
+        var body = plain.Single(sprite => sprite.Asset == BodySheet);
+        var camera = armed.Value.Camera;
         Assert.Equal(body.Destination.X + (body.Destination.Width / 2), camera.OriginX + (12 * WorldUnitsPerPixel));
-        Assert.Null(PortraitBuilder.Build(
-            Assets, Definitions, Guid.NewGuid(), Look.Value, [], artSize: 24, WorldUnitsPerPixel));
+        Assert.Null(
+            PortraitBuilder.Build(Assets, Definitions, Guid.NewGuid(), Look.Value, [], artSize: 24, WorldUnitsPerPixel)
+        );
     }
 
     /// <summary>Equipped items add their layers and hide the roles they cover.</summary>
     [Fact]
     public void ResolveLayers_applies_equipment_adds_and_hides()
     {
-        ReplicaEntity entity = Player(
+        var entity = Player(
             Direction.Down,
             Look,
-            equipment: new InventoryView(
-            [
+            equipment: new InventoryView([
                 new InventorySlotView(Sword, 1),
                 InventorySlotView.Empty,
                 new InventorySlotView(Helmet, 1),
-            ]));
+            ])
+        );
 
-        ResolvedLookLayer[] layers = Resolve(entity);
+        var layers = Resolve(entity);
 
-        Assert.Equal([LookLayerRole.Body, LookLayerRole.Clothes, LookLayerRole.Weapon], layers.Select(layer => layer.Role));
+        Assert.Equal(
+            [LookLayerRole.Body, LookLayerRole.Clothes, LookLayerRole.Weapon],
+            layers.Select(layer => layer.Role)
+        );
         Assert.DoesNotContain(layers, layer => layer.Role == LookLayerRole.Hair);
         Assert.Equal(30, layers[^1].Order);
     }
@@ -268,14 +302,11 @@ public sealed class CharacterLookResolverTests
         }
 
         slots[6] = new InventorySlotView(Ring, 1);
-        ReplicaEntity entity = Player(
-            Direction.Down,
-            Look,
-            equipment: new InventoryView(slots.MoveToImmutable()));
+        var entity = Player(Direction.Down, Look, equipment: new InventoryView(slots.MoveToImmutable()));
 
-        ResolvedLookLayer[] layers = Resolve(entity);
+        var layers = Resolve(entity);
 
-        ResolvedLookLayer ring = Assert.Single(layers, layer => layer.Order == 40);
+        var ring = Assert.Single(layers, layer => layer.Order == 40);
         Assert.Equal(LookLayerRole.Accessory, ring.Role);
     }
 
@@ -283,20 +314,16 @@ public sealed class CharacterLookResolverTests
     [Fact]
     public void ResolveLayers_falls_back_to_the_sprite_for_players_and_npcs()
     {
-        ReplicaEntity player = Player(Direction.Down, look: default);
-        ReplicaEntity npc = Spawn(
-            EntityKind.Npc,
-            Direction.Down,
-            new AppearanceView(FallbackSheet, 0, 0, 0, 0),
-            profile: null);
+        var player = Player(Direction.Down, look: default);
+        var npc = Spawn(EntityKind.Npc, Direction.Down, new AppearanceView(FallbackSheet, 0, 0, 0, 0), profile: null);
 
-        ResolvedLookLayer[] playerLayers = Resolve(player);
-        ResolvedLookLayer[] npcLayers = Resolve(npc);
+        var playerLayers = Resolve(player);
+        var npcLayers = Resolve(npc);
 
-        ResolvedLookLayer playerLayer = Assert.Single(playerLayers);
+        var playerLayer = Assert.Single(playerLayers);
         Assert.Equal(LookLayerRole.Body, playerLayer.Role);
         Assert.Equal(FallbackSheet, playerLayer.Sheet);
-        ResolvedLookLayer npcLayer = Assert.Single(npcLayers);
+        var npcLayer = Assert.Single(npcLayers);
         Assert.Equal(FallbackSheet, npcLayer.Sheet);
     }
 
@@ -304,41 +331,60 @@ public sealed class CharacterLookResolverTests
     [Fact]
     public void SceneBuilder_emits_a_draw_for_each_look_layer()
     {
-        ReplicaEntity entity = Player(Direction.Down, Look);
+        var entity = Player(Direction.Down, Look);
         var replica = new ReplicaWorld();
-        Assert.True(replica.Apply(new ReplicaSnapshot(
-            serverTick: 1,
-            snapshotSequence: 1,
-            baselineSequence: 0,
-            ackInputSequence: 0,
-            keyframe: true,
-            [
-                new ReplicaSpawn(
-                    new WireEntityId(1),
-                    new EntityKey(Guid.Parse("00000000-0000-0000-0000-000000000301")),
-                    EntityKind.Player,
-                    ReplicaSets.Of(
-                        new PositionView(default, new WorldPosition(2 * 1024, 2 * 1024), Direction.Down),
-                        entity.Appearance,
-                        null)
-                        .With(new CryBits.Gameplay.Shared.Characters.PlayerProfile(CryBits.Core.Collections.FixedString64.From("Aria"), Class, 0))),
-            ],
-            updates: [],
-            despawns: [])).Applied);
+        Assert.True(
+            replica
+                .Apply(
+                    new ReplicaSnapshot(
+                        serverTick: 1,
+                        snapshotSequence: 1,
+                        baselineSequence: 0,
+                        ackInputSequence: 0,
+                        keyframe: true,
+                        [
+                            new ReplicaSpawn(
+                                new WireEntityId(1),
+                                new EntityKey(Guid.Parse("00000000-0000-0000-0000-000000000301")),
+                                EntityKind.Player,
+                                ReplicaSets
+                                    .Of(
+                                        new PositionView(
+                                            default,
+                                            new WorldPosition(2 * 1024, 2 * 1024),
+                                            Direction.Down
+                                        ),
+                                        entity.Appearance,
+                                        null
+                                    )
+                                    .With(
+                                        new Gameplay.Shared.Characters.PlayerProfile(
+                                            FixedString64.From("Aria"),
+                                            Class,
+                                            0
+                                        )
+                                    )
+                            ),
+                        ],
+                        updates: [],
+                        despawns: []
+                    )
+                )
+                .Applied
+        );
 
-        SceneFrame frame = new SceneBuilder(
-            new MapSceneBuilder(Assets, 32),
-            Assets,
-            Definitions).Build(new SceneBuildRequest
-        {
-            Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0)),
-            Revision = SceneFixture.RevisionA,
-            Camera = new CameraView(0, 0, 1, 32, 800, 608),
-            Replica = replica,
-        });
+        var frame = new SceneBuilder(new MapSceneBuilder(Assets, 32), Assets, Definitions).Build(
+            new SceneBuildRequest
+            {
+                Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0)),
+                Revision = SceneFixture.RevisionA,
+                Camera = new CameraView(0, 0, 1, 32, 800, 608),
+                Replica = replica,
+            }
+        );
 
-        DrawSprite[] draws = frame.DrawList.Commands
-            .OfType<DrawSprite>()
+        var draws = frame
+            .DrawList.Commands.OfType<DrawSprite>()
             .Where(sprite => sprite.Asset == BodySheet || sprite.Asset == HairSheet || sprite.Asset == WeaponSheet)
             .ToArray();
 
@@ -356,46 +402,91 @@ public sealed class CharacterLookResolverTests
         var row = facing == Direction.Right ? 1 : 3;
         var body = Sheet(BodySheet, "body");
         var held = new AssetDescriptor(
-            WeaponSheet, AssetKind.Texture, ContentHash.FromUtf8("sword"), 6, 4, 0, 0, 0, [], null);
-        var assets = new AssetCatalog(
-        [
+            WeaponSheet,
+            AssetKind.Texture,
+            ContentHash.FromUtf8("sword"),
+            6,
+            4,
+            0,
+            0,
+            0,
+            [],
+            null
+        );
+        var assets = new AssetCatalog([
             new AssetDescriptor(
-                body.Id, body.Kind, body.ContentHash, body.Width, body.Height, body.PivotX, body.PivotY, 0, body.Frames,
+                body.Id,
+                body.Kind,
+                body.ContentHash,
+                body.Width,
+                body.Height,
+                body.PivotX,
+                body.PivotY,
+                0,
+                body.Frames,
                 new SpriteSheetDefinition(
                     body.SpriteSheet!.Directions,
                     body.SpriteSheet.Animations,
-                    [new SheetAnchor(0, row * FrameSize, false, AnchorPoint.Hand, 12, handY)])),
+                    [new SheetAnchor(0, row * FrameSize, false, AnchorPoint.Hand, 12, handY)]
+                )
+            ),
             held,
         ]);
         var definitions = new DefinitionSet(
             new DefinitionCatalog<ClassDefinition>([]),
-            new DefinitionCatalog<ItemDefinition>(
-            [
+            new DefinitionCatalog<ItemDefinition>([
                 Definitions.Items.Items.Single(item => item.Id == Sword) with
                 {
                     Appearance = new ItemAppearance
                     {
-                        AddLayers = [new LookLayer { Role = LookLayerRole.Weapon, Sheet = WeaponSheet, Order = 30, HeldAt = AnchorPoint.Hand }],
+                        AddLayers =
+                        [
+                            new LookLayer
+                            {
+                                Role = LookLayerRole.Weapon,
+                                Sheet = WeaponSheet,
+                                Order = 30,
+                                HeldAt = AnchorPoint.Hand,
+                            },
+                        ],
                     },
                 },
             ]),
             new DefinitionCatalog<NpcDefinition>([]),
             new DefinitionCatalog<ShopDefinition>([]),
-            new DefinitionCatalog<TilesetDefinition>([]));
+            new DefinitionCatalog<TilesetDefinition>([])
+        );
         var entity = Player(facing, look: default, new InventoryView([new InventorySlotView(Sword, 1)]));
         entity = Spawn(
-            EntityKind.Player, facing, new AppearanceView(BodySheet, 0, 0, 0, 0), new ProfileView("Aria", Class),
-            entity.Equipment);
+            EntityKind.Player,
+            facing,
+            new AppearanceView(BodySheet, 0, 0, 0, 0),
+            new ProfileView("Aria", Class),
+            entity.Equipment
+        );
 
         var layers = CharacterLookResolver.ResolveLayers(
-            entity, assets, definitions, cue: null, tick: 0, new WorldPosition(0, 0), WorldUnitsPerPixel);
+            entity,
+            assets,
+            definitions,
+            cue: null,
+            tick: 0,
+            new WorldPosition(0, 0),
+            WorldUnitsPerPixel
+        );
 
         var sword = layers.Single(layer => layer.Sheet == WeaponSheet);
         Assert.Equal(mirrored, sword.Mirrored);
         // The middle of the 6 x 4 picture is on the hand; the body's pivot is at 8, 10.
         Assert.Equal(
-            new RectF((12 - 8 - 3) * WorldUnitsPerPixel, (handY - 10 - 2) * WorldUnitsPerPixel, 6 * WorldUnitsPerPixel, 4 * WorldUnitsPerPixel),
-            sword.Destination);
+            new RectF(
+                (12 - 8 - 3) * WorldUnitsPerPixel,
+                (handY - 10 - 2) * WorldUnitsPerPixel,
+                6 * WorldUnitsPerPixel,
+                4 * WorldUnitsPerPixel
+            ),
+            sword.Destination
+        );
     }
 
     /// <summary>A freshly imported 3x4 sheet has no sheet block, and held things still show on it.</summary>
@@ -405,17 +496,31 @@ public sealed class CharacterLookResolverTests
     public void A_held_layer_shows_on_a_sheet_that_was_never_cut(Direction facing, bool mirrored, int x)
     {
         var body = new AssetDescriptor(
-            BodySheet, AssetKind.SpriteSheet, ContentHash.FromUtf8("body"), 3 * FrameSize, 4 * FrameSize, 8, 10, 0, [], null);
-        var assets = new AssetCatalog(
-        [
+            BodySheet,
+            AssetKind.SpriteSheet,
+            ContentHash.FromUtf8("body"),
+            3 * FrameSize,
+            4 * FrameSize,
+            8,
+            10,
+            0,
+            [],
+            null
+        );
+        var assets = new AssetCatalog([
             body,
             new AssetDescriptor(WeaponSheet, AssetKind.Texture, ContentHash.FromUtf8("sword"), 6, 4, 0, 0, 0, [], null),
         ]);
-        var sword = new LookLayer { Role = LookLayerRole.Weapon, Sheet = WeaponSheet, Order = 30, HeldAt = AnchorPoint.Hand };
+        var sword = new LookLayer
+        {
+            Role = LookLayerRole.Weapon,
+            Sheet = WeaponSheet,
+            Order = 30,
+            HeldAt = AnchorPoint.Hand,
+        };
         var definitions = new DefinitionSet(
             new DefinitionCatalog<ClassDefinition>([]),
-            new DefinitionCatalog<ItemDefinition>(
-            [
+            new DefinitionCatalog<ItemDefinition>([
                 Definitions.Items.Items.Single(item => item.Id == Sword) with
                 {
                     Appearance = new ItemAppearance { AddLayers = [sword] },
@@ -423,19 +528,32 @@ public sealed class CharacterLookResolverTests
             ]),
             new DefinitionCatalog<NpcDefinition>([]),
             new DefinitionCatalog<ShopDefinition>([]),
-            new DefinitionCatalog<TilesetDefinition>([]));
+            new DefinitionCatalog<TilesetDefinition>([])
+        );
         var entity = Spawn(
-            EntityKind.Player, facing, new AppearanceView(BodySheet, 0, 0, 0, 0), new ProfileView("Aria", Class),
-            new InventoryView([new InventorySlotView(Sword, 1)]));
+            EntityKind.Player,
+            facing,
+            new AppearanceView(BodySheet, 0, 0, 0, 0),
+            new ProfileView("Aria", Class),
+            new InventoryView([new InventorySlotView(Sword, 1)])
+        );
 
         var layers = CharacterLookResolver.ResolveLayers(
-            entity, assets, definitions, cue: null, tick: 0, new WorldPosition(0, 0), WorldUnitsPerPixel);
+            entity,
+            assets,
+            definitions,
+            cue: null,
+            tick: 0,
+            new WorldPosition(0, 0),
+            WorldUnitsPerPixel
+        );
 
         var held = layers.Single(layer => layer.Sheet == WeaponSheet);
         Assert.Equal(mirrored, held.Mirrored);
         Assert.Equal(
             new RectF(x * WorldUnitsPerPixel, -2 * WorldUnitsPerPixel, 6 * WorldUnitsPerPixel, 4 * WorldUnitsPerPixel),
-            held.Destination);
+            held.Destination
+        );
     }
 
     /// <summary>A sheet without a "sit" animation shows a seated character lower, cut at the ground.</summary>
@@ -443,9 +561,15 @@ public sealed class CharacterLookResolverTests
     public void Sitting_on_a_sheet_without_the_pose_draws_the_character_lower()
     {
         var standing = Resolve(Player(Direction.Down, Look));
-        var seated = Resolve(Spawn(
-            EntityKind.Player, Direction.Down, new AppearanceView(FallbackSheet, 0, 0, 0, 0, Look), new ProfileView("Aria", Class),
-            emote: new Emote(FixedString32.From("sit"), 1)));
+        var seated = Resolve(
+            Spawn(
+                EntityKind.Player,
+                Direction.Down,
+                new AppearanceView(FallbackSheet, 0, 0, 0, 0, Look),
+                new ProfileView("Aria", Class),
+                emote: new Emote(FixedString32.From("sit"), 1)
+            )
+        );
 
         var (stood, sat) = (standing[0].Destination, seated[0].Destination);
         Assert.True(sat.Y > stood.Y);
@@ -460,18 +584,21 @@ public sealed class CharacterLookResolverTests
             cue: null,
             tick: 0,
             new WorldPosition(0, 0),
-            WorldUnitsPerPixel);
+            WorldUnitsPerPixel
+        );
 
     private static ReplicaEntity Player(
         Direction facing,
         ContentId<LookDefinition> look,
-        InventoryView? equipment = null) =>
+        InventoryView? equipment = null
+    ) =>
         Spawn(
             EntityKind.Player,
             facing,
             new AppearanceView(FallbackSheet, 0, 0, 0, 0, look),
             new ProfileView("Aria", Class),
-            equipment);
+            equipment
+        );
 
     private static ReplicaEntity Spawn(
         EntityKind kind,
@@ -479,33 +606,41 @@ public sealed class CharacterLookResolverTests
         AppearanceView appearance,
         ProfileView? profile,
         InventoryView? equipment = null,
-        Emote? emote = null)
+        Emote? emote = null
+    )
     {
         var replica = new ReplicaWorld();
-        var result = replica.Apply(new ReplicaSnapshot(
-            serverTick: 1,
-            snapshotSequence: 1,
-            baselineSequence: 0,
-            ackInputSequence: 0,
-            keyframe: true,
-            [
-                new ReplicaSpawn(
-                    new WireEntityId(1),
-                    new EntityKey(Guid.Parse("00000000-0000-0000-0000-000000000302")),
-                    kind,
-                    ReplicaSets.Of(
-                        new PositionView(default, new WorldPosition(0, 0), facing),
-                        appearance,
-                        null)
-                        .With(
-                            profile is { } named
-                                ? new CryBits.Gameplay.Shared.Characters.PlayerProfile(CryBits.Core.Collections.FixedString64.From(named.Name), named.Class, 0)
-                                : null,
-                            ReplicaSets.Worn(equipment),
-                            emote)),
-            ],
-            updates: [],
-            despawns: []));
+        var result = replica.Apply(
+            new ReplicaSnapshot(
+                serverTick: 1,
+                snapshotSequence: 1,
+                baselineSequence: 0,
+                ackInputSequence: 0,
+                keyframe: true,
+                [
+                    new ReplicaSpawn(
+                        new WireEntityId(1),
+                        new EntityKey(Guid.Parse("00000000-0000-0000-0000-000000000302")),
+                        kind,
+                        ReplicaSets
+                            .Of(new PositionView(default, new WorldPosition(0, 0), facing), appearance, null)
+                            .With(
+                                profile is { } named
+                                    ? new CryBits.Gameplay.Shared.Characters.PlayerProfile(
+                                        CryBits.Core.Collections.FixedString64.From(named.Name),
+                                        named.Class,
+                                        0
+                                    )
+                                    : null,
+                                ReplicaSets.Worn(equipment),
+                                emote
+                            )
+                    ),
+                ],
+                updates: [],
+                despawns: []
+            )
+        );
         if (!result.Applied)
         {
             throw new InvalidOperationException("Fixture keyframe was rejected.");
@@ -521,24 +656,16 @@ public sealed class CharacterLookResolverTests
         {
             for (var frame = 0; frame < 2; frame++)
             {
-                frames.Add(new AnimationFrame(
-                    frame * FrameSize,
-                    direction * FrameSize,
-                    FrameSize,
-                    FrameSize,
-                    DurationTicks: 4));
+                frames.Add(
+                    new AnimationFrame(frame * FrameSize, direction * FrameSize, FrameSize, FrameSize, DurationTicks: 4)
+                );
             }
         }
 
         var sheet = new SpriteSheetDefinition(
             SpriteSheetDirections.Four,
-            [
-                new SpriteSheetAnimation(
-                    "idle",
-                    [0, 1, 2, 3, 4, 5, 6, 7],
-                    loop: true,
-                    frameTicks: 4),
-            ]);
+            [new SpriteSheetAnimation("idle", [0, 1, 2, 3, 4, 5, 6, 7], loop: true, frameTicks: 4)]
+        );
         return new AssetDescriptor(
             id,
             AssetKind.SpriteSheet,
@@ -549,6 +676,7 @@ public sealed class CharacterLookResolverTests
             10,
             0,
             [.. frames],
-            sheet);
+            sheet
+        );
     }
 }

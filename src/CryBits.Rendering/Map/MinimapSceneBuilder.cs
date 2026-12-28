@@ -1,10 +1,10 @@
+using System.Collections.Immutable;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
-using System.Collections.Immutable;
 
 namespace CryBits.Rendering.Map;
 
@@ -35,13 +35,14 @@ public static class MinimapSceneBuilder
     /// <summary>Returns how many tiles fit across the minimap viewport at a zoom level.</summary>
     /// <param name="zoom">The zoom level; clamped to <see cref="MinZoom"/>..<see cref="MaxZoom"/>.</param>
     /// <returns>The span across the viewport, in tiles.</returns>
-    public static int VisibleSpanTiles(int zoom) => Math.Clamp(zoom, MinZoom, MaxZoom) switch
-    {
-        1 => 44,
-        2 => 28,
-        3 => 18,
-        _ => 12,
-    };
+    public static int VisibleSpanTiles(int zoom) =>
+        Math.Clamp(zoom, MinZoom, MaxZoom) switch
+        {
+            1 => 44,
+            2 => 28,
+            3 => 18,
+            _ => 12,
+        };
 
     /// <summary>
     /// Builds a one-time static map overview <see cref="SceneFrame"/> from the map's tiles, or from its
@@ -56,19 +57,20 @@ public static class MinimapSceneBuilder
         SceneBuilder scenes,
         MapContent map,
         ContentRevision revision,
-        int maxDimensionPixels = 512)
+        int maxDimensionPixels = 512
+    )
     {
         ArgumentNullException.ThrowIfNull(scenes);
         ArgumentNullException.ThrowIfNull(map);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxDimensionPixels, 1);
 
-        TileRect bounds = map.Definition.Bounds;
-        int widthTiles = Math.Max(1, bounds.Width);
-        int heightTiles = Math.Max(1, bounds.Height);
-        int longestSide = Math.Max(widthTiles, heightTiles);
-        int pixelsPerTile = Math.Clamp(maxDimensionPixels / longestSide, 1, 16);
-        int surfaceWidth = Math.Max(1, widthTiles * pixelsPerTile);
-        int surfaceHeight = Math.Max(1, heightTiles * pixelsPerTile);
+        var bounds = map.Definition.Bounds;
+        var widthTiles = Math.Max(1, bounds.Width);
+        var heightTiles = Math.Max(1, bounds.Height);
+        var longestSide = Math.Max(widthTiles, heightTiles);
+        var pixelsPerTile = Math.Clamp(maxDimensionPixels / longestSide, 1, 16);
+        var surfaceWidth = Math.Max(1, widthTiles * pixelsPerTile);
+        var surfaceHeight = Math.Max(1, heightTiles * pixelsPerTile);
 
         var camera = new CameraView(
             bounds.X * WorldUnits.PerTile,
@@ -76,35 +78,42 @@ public static class MinimapSceneBuilder
             pixelsPerTile,
             WorldUnits.PerTile,
             surfaceWidth,
-            surfaceHeight);
+            surfaceHeight
+        );
 
         if (map.Definition.Minimap.Picture is { } picture)
         {
             var builder = new DrawListBuilder();
             builder.Add(new SetCamera(camera));
-            builder.Add(new DrawSprite(
-                picture,
-                new RectF(
-                    (float)bounds.X * WorldUnits.PerTile,
-                    (float)bounds.Y * WorldUnits.PerTile,
-                    (float)widthTiles * WorldUnits.PerTile,
-                    (float)heightTiles * WorldUnits.PerTile),
-                null,
-                SceneLayers.Ground,
-                0,
-                Rgba.White,
-                SpriteFlip.None));
+            builder.Add(
+                new DrawSprite(
+                    picture,
+                    new RectF(
+                        (float)bounds.X * WorldUnits.PerTile,
+                        (float)bounds.Y * WorldUnits.PerTile,
+                        (float)widthTiles * WorldUnits.PerTile,
+                        (float)heightTiles * WorldUnits.PerTile
+                    ),
+                    null,
+                    SceneLayers.Ground,
+                    0,
+                    Rgba.White,
+                    SpriteFlip.None
+                )
+            );
             return new SceneFrame(builder.Build(), camera, revision, 0);
         }
 
-        return scenes.Build(new SceneBuildRequest
-        {
-            Map = map,
-            Revision = revision,
-            Camera = camera,
-            Replica = null,
-            CullChunks = false,
-        });
+        return scenes.Build(
+            new SceneBuildRequest
+            {
+                Map = map,
+                Revision = revision,
+                Camera = camera,
+                Replica = null,
+                CullChunks = false,
+            }
+        );
     }
 
     /// <summary>
@@ -117,8 +126,8 @@ public static class MinimapSceneBuilder
     {
         ArgumentNullException.ThrowIfNull(map);
 
-        ImmutableArray<WarpEdge> warps = map.Warps;
-        ImmutableArray<MapArea> areas = map.Areas;
+        var warps = map.Warps;
+        var areas = map.Areas;
         if (warps.IsEmpty && areas.IsEmpty)
         {
             return [];
@@ -137,7 +146,7 @@ public static class MinimapSceneBuilder
                 }
 
                 visited[start] = true;
-                MapId target = warps[start].Target.Map;
+                var target = warps[start].Target.Map;
                 var head = 0;
                 var tail = 0;
                 queue[tail++] = start;
@@ -147,8 +156,8 @@ public static class MinimapSceneBuilder
 
                 while (head < tail)
                 {
-                    int current = queue[head++];
-                    TilePosition tile = warps[current].From;
+                    var current = queue[head++];
+                    var tile = warps[current].From;
                     sumX += ((long)tile.X * WorldUnits.PerTile) + (WorldUnits.PerTile / 2);
                     sumY += ((long)tile.Y * WorldUnits.PerTile) + (WorldUnits.PerTile / 2);
                     count++;
@@ -160,7 +169,7 @@ public static class MinimapSceneBuilder
                             continue;
                         }
 
-                        TilePosition candidate = warps[other].From;
+                        var candidate = warps[other].From;
                         if (Math.Abs((long)candidate.X - tile.X) <= 1 && Math.Abs((long)candidate.Y - tile.Y) <= 1)
                         {
                             visited[other] = true;
@@ -169,21 +178,20 @@ public static class MinimapSceneBuilder
                     }
                 }
 
-                results.Add(new MinimapExit(
-                    new WorldPosition((int)(sumX / count), (int)(sumY / count)),
-                    target));
+                results.Add(new MinimapExit(new WorldPosition((int)(sumX / count), (int)(sumY / count)), target));
             }
         }
 
-        foreach (MapArea area in areas)
+        foreach (var area in areas)
         {
             if (area.Kind == MapAreaKind.Warp && area.Warp is { } warp)
             {
-                results.Add(new MinimapExit(
-                    new WorldPosition(
-                        area.Rect.X + (area.Rect.Width / 2),
-                        area.Rect.Y + (area.Rect.Height / 2)),
-                    warp.Map));
+                results.Add(
+                    new MinimapExit(
+                        new WorldPosition(area.Rect.X + (area.Rect.Width / 2), area.Rect.Y + (area.Rect.Height / 2)),
+                        warp.Map
+                    )
+                );
             }
         }
 
@@ -203,18 +211,18 @@ public static class MinimapSceneBuilder
     /// </param>
     public static WorldPosition Focus(TileRect mapBounds, WorldPosition player, int zoom, bool round)
     {
-        int span = VisibleSpanTiles(zoom) * WorldUnits.PerTile;
-        int x = FocusAxis(player.X, mapBounds.X * WorldUnits.PerTile, mapBounds.Width * WorldUnits.PerTile, span);
-        int y = FocusAxis(player.Y, mapBounds.Y * WorldUnits.PerTile, mapBounds.Height * WorldUnits.PerTile, span);
+        var span = VisibleSpanTiles(zoom) * WorldUnits.PerTile;
+        var x = FocusAxis(player.X, mapBounds.X * WorldUnits.PerTile, mapBounds.Width * WorldUnits.PerTile, span);
+        var y = FocusAxis(player.Y, mapBounds.Y * WorldUnits.PerTile, mapBounds.Height * WorldUnits.PerTile, span);
         if (round)
         {
             float dx = player.X - x;
             float dy = player.Y - y;
-            float distance = MathF.Sqrt((dx * dx) + (dy * dy));
-            float rim = span * 0.45f;
+            var distance = MathF.Sqrt((dx * dx) + (dy * dy));
+            var rim = span * 0.45f;
             if (distance > rim)
             {
-                float pull = 1f - (rim / distance);
+                var pull = 1f - (rim / distance);
                 x += (int)MathF.Round(dx * pull);
                 y += (int)MathF.Round(dy * pull);
             }
@@ -236,20 +244,21 @@ public static class MinimapSceneBuilder
     /// <returns>The destination rectangle in minimap pixel coordinates.</returns>
     public static RectF MapDestinationInView(TileRect mapBounds, WorldPosition focus, int viewPixels, int zoom)
     {
-        int spanUnits = VisibleSpanTiles(zoom) * WorldUnits.PerTile;
-        float scale = (float)viewPixels / spanUnits;
-        float viewOriginX = focus.X - (spanUnits * 0.5f);
-        float viewOriginY = focus.Y - (spanUnits * 0.5f);
-        float mapWorldX = (float)mapBounds.X * WorldUnits.PerTile;
-        float mapWorldY = (float)mapBounds.Y * WorldUnits.PerTile;
-        float mapWorldW = (float)Math.Max(1, mapBounds.Width) * WorldUnits.PerTile;
-        float mapWorldH = (float)Math.Max(1, mapBounds.Height) * WorldUnits.PerTile;
+        var spanUnits = VisibleSpanTiles(zoom) * WorldUnits.PerTile;
+        var scale = (float)viewPixels / spanUnits;
+        var viewOriginX = focus.X - (spanUnits * 0.5f);
+        var viewOriginY = focus.Y - (spanUnits * 0.5f);
+        var mapWorldX = (float)mapBounds.X * WorldUnits.PerTile;
+        var mapWorldY = (float)mapBounds.Y * WorldUnits.PerTile;
+        var mapWorldW = (float)Math.Max(1, mapBounds.Width) * WorldUnits.PerTile;
+        var mapWorldH = (float)Math.Max(1, mapBounds.Height) * WorldUnits.PerTile;
 
         return new RectF(
             (mapWorldX - viewOriginX) * scale,
             (mapWorldY - viewOriginY) * scale,
             mapWorldW * scale,
-            mapWorldH * scale);
+            mapWorldH * scale
+        );
     }
 
     /// <summary>Projects a world position into minimap pixel coordinates.</summary>
@@ -260,12 +269,10 @@ public static class MinimapSceneBuilder
     /// <returns>The pixel coordinates inside the minimap viewport.</returns>
     public static PointF WorldToView(WorldPosition position, WorldPosition focus, int viewPixels, int zoom)
     {
-        int spanUnits = VisibleSpanTiles(zoom) * WorldUnits.PerTile;
-        float scale = (float)viewPixels / spanUnits;
-        float half = viewPixels * 0.5f;
-        return new PointF(
-            half + ((position.X - focus.X) * scale),
-            half + ((position.Y - focus.Y) * scale));
+        var spanUnits = VisibleSpanTiles(zoom) * WorldUnits.PerTile;
+        var scale = (float)viewPixels / spanUnits;
+        var half = viewPixels * 0.5f;
+        return new PointF(half + ((position.X - focus.X) * scale), half + ((position.Y - focus.Y) * scale));
     }
 
     /// <summary>
@@ -292,7 +299,8 @@ public static class MinimapSceneBuilder
         bool round,
         int pixelScale = 1,
         ReadOnlySpan<MinimapMark> marks = default,
-        WorldPosition? focus = null)
+        WorldPosition? focus = null
+    )
     {
         ArgumentNullException.ThrowIfNull(builder);
         if (viewPixels <= 0)
@@ -300,20 +308,20 @@ public static class MinimapSceneBuilder
             return;
         }
 
-        int unit = Math.Max(1, pixelScale);
-        float center = viewPixels * 0.5f;
-        float margin = 5f * unit;
-        float maxRadius = Math.Max(0f, center - margin);
-        float maxRadiusSq = maxRadius * maxRadius;
-        WorldPosition view = focus ?? playerPosition;
+        var unit = Math.Max(1, pixelScale);
+        var center = viewPixels * 0.5f;
+        var margin = 5f * unit;
+        var maxRadius = Math.Max(0f, center - margin);
+        var maxRadiusSq = maxRadius * maxRadius;
+        var view = focus ?? playerPosition;
 
         for (var i = 0; i < exits.Length; i++)
         {
-            PointF at = WorldToView(exits[i].Position, view, viewPixels, zoom);
+            var at = WorldToView(exits[i].Position, view, viewPixels, zoom);
             if (round)
             {
-                float dx = at.X - center;
-                float dy = at.Y - center;
+                var dx = at.X - center;
+                var dy = at.Y - center;
                 if ((dx * dx) + (dy * dy) > maxRadiusSq)
                 {
                     continue;
@@ -328,14 +336,14 @@ public static class MinimapSceneBuilder
         }
 
         // A mark's shape is twice as large as the exits' pixels, so it needs more room at the edge.
-        float markRadius = Math.Max(0f, center - (MinimapGlyphs.Reach * unit));
+        var markRadius = Math.Max(0f, center - (MinimapGlyphs.Reach * unit));
         for (var i = 0; i < marks.Length; i++)
         {
-            MinimapMark mark = marks[i];
-            PointF at = WorldToView(mark.Position, view, viewPixels, zoom);
-            float dx = at.X - center;
-            float dy = at.Y - center;
-            float reach = round ? MathF.Sqrt((dx * dx) + (dy * dy)) : MathF.Max(MathF.Abs(dx), MathF.Abs(dy));
+            var mark = marks[i];
+            var at = WorldToView(mark.Position, view, viewPixels, zoom);
+            var dx = at.X - center;
+            var dy = at.Y - center;
+            var reach = round ? MathF.Sqrt((dx * dx) + (dy * dy)) : MathF.Max(MathF.Abs(dx), MathF.Abs(dy));
             if (reach > markRadius)
             {
                 if (!mark.PointsTheWay)
@@ -347,11 +355,11 @@ public static class MinimapSceneBuilder
             }
 
             // Sorted by kind above the exits, so the party is never hidden under a monster.
-            int sort = 1_000 + ((int)mark.Kind * 500) + (i * 2);
+            var sort = 1_000 + ((int)mark.Kind * 500) + (i * 2);
             MinimapGlyphs.Append(builder, mark.Kind, MathF.Round(at.X), MathF.Round(at.Y), unit * 2, unit, sort);
         }
 
-        PointF self = WorldToView(playerPosition, view, viewPixels, zoom);
+        var self = WorldToView(playerPosition, view, viewPixels, zoom);
         AppendPlayerPointer(builder, MathF.Round(self.X), MathF.Round(self.Y), playerFacing, unit);
     }
 
@@ -361,9 +369,9 @@ public static class MinimapSceneBuilder
     /// <param name="height">The picture's height, in pixels.</param>
     public static MapFit Fit(TileRect mapBounds, int width, int height)
     {
-        float worldWidth = (float)Math.Max(1, mapBounds.Width) * WorldUnits.PerTile;
-        float worldHeight = (float)Math.Max(1, mapBounds.Height) * WorldUnits.PerTile;
-        float scale = Math.Min(width / worldWidth, height / worldHeight);
+        var worldWidth = (float)Math.Max(1, mapBounds.Width) * WorldUnits.PerTile;
+        var worldHeight = (float)Math.Max(1, mapBounds.Height) * WorldUnits.PerTile;
+        var scale = Math.Min(width / worldWidth, height / worldHeight);
         return new MapFit(
             (float)mapBounds.X * WorldUnits.PerTile,
             (float)mapBounds.Y * WorldUnits.PerTile,
@@ -371,7 +379,8 @@ public static class MinimapSceneBuilder
             (width - (worldWidth * scale)) / 2,
             (height - (worldHeight * scale)) / 2,
             worldWidth * scale,
-            worldHeight * scale);
+            worldHeight * scale
+        );
     }
 
     /// <summary>Appends the exits, marks and the player's pointer of a whole map to a draw list in pixels.</summary>
@@ -391,74 +400,81 @@ public static class MinimapSceneBuilder
         ReadOnlySpan<MinimapExit> exits,
         int pixelScale,
         ReadOnlySpan<MinimapMark> marks,
-        WorldPosition? chosen)
+        WorldPosition? chosen
+    )
     {
         ArgumentNullException.ThrowIfNull(builder);
-        int unit = Math.Max(1, pixelScale);
+        var unit = Math.Max(1, pixelScale);
 
         for (var i = 0; i < exits.Length; i++)
         {
-            PointF at = fit.ToPicture(exits[i].Position);
+            var at = fit.ToPicture(exits[i].Position);
             AppendExitDoorway(builder, MathF.Round(at.X), MathF.Round(at.Y), unit, i);
         }
 
         for (var i = 0; i < marks.Length; i++)
         {
-            PointF at = fit.ToPicture(marks[i].Position);
-            int sort = 1_000 + ((int)marks[i].Kind * 500) + (i * 2);
+            var at = fit.ToPicture(marks[i].Position);
+            var sort = 1_000 + ((int)marks[i].Kind * 500) + (i * 2);
             MinimapGlyphs.Append(builder, marks[i].Kind, MathF.Round(at.X), MathF.Round(at.Y), unit * 2, unit, sort);
         }
 
         if (chosen is { } place)
         {
-            PointF at = fit.ToPicture(place);
-            float x = MathF.Round(at.X);
-            float y = MathF.Round(at.Y);
+            var at = fit.ToPicture(place);
+            var x = MathF.Round(at.X);
+            var y = MathF.Round(at.Y);
             float half = 11 * unit;
             float thick = 2 * unit;
-            foreach (RectF side in (ReadOnlySpan<RectF>)
-                [
-                    new RectF(x - half, y - half, half * 2, thick),
-                    new RectF(x - half, y + half - thick, half * 2, thick),
-                    new RectF(x - half, y - half, thick, half * 2),
-                    new RectF(x + half - thick, y - half, thick, half * 2),
-                ])
+            foreach (
+                var side in (ReadOnlySpan<RectF>)
+                    [
+                        new RectF(x - half, y - half, half * 2, thick),
+                        new RectF(x - half, y + half - thick, half * 2, thick),
+                        new RectF(x - half, y - half, thick, half * 2),
+                        new RectF(x + half - thick, y - half, thick, half * 2),
+                    ]
+            )
             {
                 builder.Add(new DrawQuad(side, PlayerFillColor, SceneLayers.Overlays, 90_000));
             }
         }
 
-        PointF self = fit.ToPicture(playerPosition);
+        var self = fit.ToPicture(playerPosition);
         AppendPlayerPointer(builder, MathF.Round(self.X), MathF.Round(self.Y), playerFacing, unit);
     }
 
     // Hollow doorway arch glyph (distinct from the pointed player arrow even in monochrome).
     private static void AppendExitDoorway(DrawListBuilder builder, float cx, float cy, int u, int order)
     {
-        int sort = order * 4;
-        builder.Add(new DrawQuad(
-            new RectF(cx - (4 * u), cy - (4 * u), 9 * u, 9 * u),
-            OutlineColor,
-            SceneLayers.Overlays,
-            sort));
-        builder.Add(new DrawQuad(
-            new RectF(cx - (3 * u), cy - (3 * u), 7 * u, 7 * u),
-            ExitArchColor,
-            SceneLayers.Overlays,
-            sort + 1));
-        builder.Add(new DrawQuad(
-            new RectF(cx - (1 * u), cy - (1 * u), 3 * u, 5 * u),
-            ExitOpeningColor,
-            SceneLayers.Overlays,
-            sort + 2));
+        var sort = order * 4;
+        builder.Add(
+            new DrawQuad(new RectF(cx - (4 * u), cy - (4 * u), 9 * u, 9 * u), OutlineColor, SceneLayers.Overlays, sort)
+        );
+        builder.Add(
+            new DrawQuad(
+                new RectF(cx - (3 * u), cy - (3 * u), 7 * u, 7 * u),
+                ExitArchColor,
+                SceneLayers.Overlays,
+                sort + 1
+            )
+        );
+        builder.Add(
+            new DrawQuad(
+                new RectF(cx - (1 * u), cy - (1 * u), 3 * u, 5 * u),
+                ExitOpeningColor,
+                SceneLayers.Overlays,
+                sort + 2
+            )
+        );
     }
 
     // Directional chevron/pointer glyph showing both who the player is and which way they face.
     private static void AppendPlayerPointer(DrawListBuilder builder, float cx, float cy, Direction facing, int u)
     {
         const int BaseSort = 100_000;
-        Direction dir = facing == Direction.None ? Direction.Down : facing;
-        (int tipX, int tipY, int tipW, int tipH) = dir switch
+        var dir = facing == Direction.None ? Direction.Down : facing;
+        (var tipX, var tipY, var tipW, var tipH) = dir switch
         {
             Direction.Up => (-1, -5, 3, 3),
             Direction.Right => (3, -1, 3, 3),
@@ -467,32 +483,47 @@ public static class MinimapSceneBuilder
         };
 
         // Dark outer outline for body and directional nose.
-        builder.Add(new DrawQuad(
-            new RectF(cx - (3 * u), cy - (3 * u), 7 * u, 7 * u),
-            OutlineColor,
-            SceneLayers.Overlays,
-            BaseSort));
-        builder.Add(new DrawQuad(
-            new RectF(cx + ((tipX - 1) * u), cy + ((tipY - 1) * u), (tipW + 2) * u, (tipH + 2) * u),
-            OutlineColor,
-            SceneLayers.Overlays,
-            BaseSort + 1));
+        builder.Add(
+            new DrawQuad(
+                new RectF(cx - (3 * u), cy - (3 * u), 7 * u, 7 * u),
+                OutlineColor,
+                SceneLayers.Overlays,
+                BaseSort
+            )
+        );
+        builder.Add(
+            new DrawQuad(
+                new RectF(cx + ((tipX - 1) * u), cy + ((tipY - 1) * u), (tipW + 2) * u, (tipH + 2) * u),
+                OutlineColor,
+                SceneLayers.Overlays,
+                BaseSort + 1
+            )
+        );
 
         // Bright core + directional nose tip.
-        builder.Add(new DrawQuad(
-            new RectF(cx - (2 * u), cy - (2 * u), 5 * u, 5 * u),
-            PlayerAccentColor,
-            SceneLayers.Overlays,
-            BaseSort + 2));
-        builder.Add(new DrawQuad(
-            new RectF(cx - (1 * u), cy - (1 * u), 3 * u, 3 * u),
-            PlayerFillColor,
-            SceneLayers.Overlays,
-            BaseSort + 3));
-        builder.Add(new DrawQuad(
-            new RectF(cx + (tipX * u), cy + (tipY * u), tipW * u, tipH * u),
-            PlayerFillColor,
-            SceneLayers.Overlays,
-            BaseSort + 4));
+        builder.Add(
+            new DrawQuad(
+                new RectF(cx - (2 * u), cy - (2 * u), 5 * u, 5 * u),
+                PlayerAccentColor,
+                SceneLayers.Overlays,
+                BaseSort + 2
+            )
+        );
+        builder.Add(
+            new DrawQuad(
+                new RectF(cx - (1 * u), cy - (1 * u), 3 * u, 3 * u),
+                PlayerFillColor,
+                SceneLayers.Overlays,
+                BaseSort + 3
+            )
+        );
+        builder.Add(
+            new DrawQuad(
+                new RectF(cx + (tipX * u), cy + (tipY * u), tipW * u, tipH * u),
+                PlayerFillColor,
+                SceneLayers.Overlays,
+                BaseSort + 4
+            )
+        );
     }
 }

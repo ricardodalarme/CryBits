@@ -4,7 +4,6 @@ using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
-using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Shops;
 using CryBits.Gameplay.Server.Trade;
@@ -43,7 +42,8 @@ namespace CryBits.Gameplay.Server.Bank;
     Writes = [typeof(InventoryState), typeof(BankSession)],
     RunsAfter = ["rpg.shops", "rpg.dialogue", "rpg.events"],
     RunsBefore = ["rpg.effects"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null) : ISystem
 {
     /// <summary>How far a player may step from where they opened a bank before it closes.</summary>
@@ -57,10 +57,12 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(content);
-        if (!world.Entities.IsAlive(actor)
+        if (
+            !world.Entities.IsAlive(actor)
             || !world.Has<BankSession>(actor)
             || !world.Has<Position>(actor)
-            || !content.Definitions.Banks.Contains(bank.Value))
+            || !content.Definitions.Banks.Contains(bank.Value)
+        )
         {
             return false;
         }
@@ -100,9 +102,13 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
         {
             var (actor, sequence, move) = (moves[index].Actor, moves[index].Sequence, moves[index].Command);
             var content = context.Content;
-            Change(context, actor, sequence, move.From == BankPlace.Bag ? move.To : move.From,
-                (BankDefinition bank, EntityKey _, ref InventoryState bag, ref BankVault vault) =>
-                    BankOperations.Move(content, bank, move, ref bag, ref vault));
+            Change(
+                context,
+                actor,
+                sequence,
+                move.From == BankPlace.Bag ? move.To : move.From,
+                (bank, _, ref bag, ref vault) => BankOperations.Move(content, bank, move, ref bag, ref vault)
+            );
         }
 
         var money = commands.Get<PlayerCommand<MoveBankMoney>>();
@@ -110,9 +116,9 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
         {
             var (actor, sequence, move) = (money[index].Actor, money[index].Sequence, money[index].Command);
             var content = context.Content;
-            Change(context, actor, sequence, move.Place,
-                (BankDefinition bank, EntityKey owner, ref InventoryState bag, ref BankVault vault) =>
-                    BankOperations.MoveMoney(content, bank, move, owner, ref bag, ref vault));
+            Change(context, actor, sequence, move.Place, (bank, owner, ref bag, ref vault) =>
+                BankOperations.MoveMoney(content, bank, move, owner, ref bag, ref vault)
+            );
         }
 
         var sorts = commands.Get<PlayerCommand<SortBank>>();
@@ -120,19 +126,23 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
         {
             var (actor, sequence, sort) = (sorts[index].Actor, sorts[index].Sequence, sorts[index].Command);
             var content = context.Content;
-            Change(context, actor, sequence, sort.Place,
-                (BankDefinition bank, EntityKey _, ref InventoryState _, ref BankVault vault) =>
-                    BankOperations.Sort(content, bank, sort.Place, sort.Tab, ref vault));
+            Change(context, actor, sequence, sort.Place, (bank, _, ref _, ref vault) =>
+                BankOperations.Sort(content, bank, sort.Place, sort.Tab, ref vault)
+            );
         }
 
         var purchases = commands.Get<PlayerCommand<BuyBankTab>>();
         for (var index = 0; index < purchases.Length; index++)
         {
-            var (actor, sequence, place) = (purchases[index].Actor, purchases[index].Sequence, purchases[index].Command.Place);
+            var (actor, sequence, place) = (
+                purchases[index].Actor,
+                purchases[index].Sequence,
+                purchases[index].Command.Place
+            );
             var content = context.Content;
-            Change(context, actor, sequence, place,
-                (BankDefinition bank, EntityKey owner, ref InventoryState bag, ref BankVault vault) =>
-                    BankOperations.BuyTab(content, bank, place, owner, ref bag, ref vault));
+            Change(context, actor, sequence, place, (bank, owner, ref bag, ref vault) =>
+                BankOperations.BuyTab(content, bank, place, owner, ref bag, ref vault)
+            );
         }
 
         var closes = commands.Get<PlayerCommand<CloseBank>>();
@@ -166,10 +176,18 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
     }
 
     private delegate CommandRejectionReason? Operation(
-        BankDefinition bank, EntityKey owner, ref InventoryState bag, ref BankVault vault);
+        BankDefinition bank,
+        EntityKey owner,
+        ref InventoryState bag,
+        ref BankVault vault
+    );
 
     private static bool TryOpen(
-        in SystemContext context, EntityHandle actor, out BankSession session, out BankDefinition bank)
+        in SystemContext context,
+        EntityHandle actor,
+        out BankSession session,
+        out BankDefinition bank
+    )
     {
         var world = context.World;
         session = default;
@@ -185,9 +203,11 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
 
     private void View(in SystemContext context, EntityHandle actor, uint sequence, BankPlace place)
     {
-        if (!TryOpen(context, actor, out var session, out var bank)
+        if (
+            !TryOpen(context, actor, out var session, out var bank)
             || place is not (BankPlace.Personal or BankPlace.Shared)
-            || (place == BankPlace.Shared && !HasShared(bank, context.World.Entities.Key(actor), session.Bank)))
+            || (place == BankPlace.Shared && !HasShared(bank, context.World.Entities.Key(actor), session.Bank))
+        )
         {
             Reject(context, actor, sequence, CommandRejectionReason.InvalidState);
             return;
@@ -218,14 +238,17 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
         EntityHandle actor,
         uint sequence,
         BankPlace place,
-        Operation operation)
+        Operation operation
+    )
     {
         var world = context.World;
 
         // The shared part is only changed by who looks at it, and so holds it.
-        if (!TryOpen(context, actor, out var session, out var bank)
+        if (
+            !TryOpen(context, actor, out var session, out var bank)
             || !world.Has<InventoryState>(actor)
-            || (place != BankPlace.Personal && (place != BankPlace.Shared || session.Viewing != BankPlace.Shared)))
+            || (place != BankPlace.Personal && (place != BankPlace.Shared || session.Viewing != BankPlace.Shared))
+        )
         {
             Reject(context, actor, sequence, CommandRejectionReason.InvalidState);
             return;
@@ -240,8 +263,10 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
             return;
         }
 
-        if ((place == BankPlace.Shared && !_vaults.TryHold(owner, context.Tick.Tick))
-            || !_vaults.TryRead(owner, session.Bank, place, out var vault))
+        if (
+            (place == BankPlace.Shared && !_vaults.TryHold(owner, context.Tick.Tick))
+            || !_vaults.TryRead(owner, session.Bank, place, out var vault)
+        )
         {
             Reject(context, actor, sequence, CommandRejectionReason.BankInUse);
             return;
@@ -257,8 +282,12 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
         }
 
         // Sorting what is sorted changes nothing, and only needs to be answered.
-        if (bag.Equals(before) && vault.Money == old.Money && vault.BoughtTabs == old.BoughtTabs
-            && vault.Items.SequenceEqual(old.Items))
+        if (
+            bag.Equals(before)
+            && vault.Money == old.Money
+            && vault.BoughtTabs == old.BoughtTabs
+            && vault.Items.SequenceEqual(old.Items)
+        )
         {
             Show(context, actor, session.Bank, place);
             return;
@@ -295,14 +324,17 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
     {
         var world = context.World;
         CommandRejectionReason? refusal = null;
-        var gone = (world.Has<VitalPools>(actor) && world.Read<VitalPools>(actor).IsDead)
+        var gone =
+            (world.Has<VitalPools>(actor) && world.Read<VitalPools>(actor).IsDead)
             || (world.Has<ZoneTransfer>(actor) && world.Read<ZoneTransfer>(actor).HasTarget)
             || !context.Content.Definitions.Banks.Contains(session.Bank.Value)
             || !world.Has<Position>(actor)
             || world.Read<Position>(actor) is var position
-                && (position.Map != session.Map
+                && (
+                    position.Map != session.Map
                     || position.Floor != Floors.Ground
-                    || position.World.DistanceSquared(session.At) > (long)LeaveRange * LeaveRange);
+                    || position.World.DistanceSquared(session.At) > (long)LeaveRange * LeaveRange
+                );
 
         if (!gone)
         {
@@ -314,7 +346,9 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
             {
                 refusal = CommandRejectionReason.InCombat;
             }
-            else if (!session.Shown && !_vaults.TryRead(world.Entities.Key(actor), session.Bank, BankPlace.Personal, out _))
+            else if (
+                !session.Shown && !_vaults.TryRead(world.Entities.Key(actor), session.Bank, BankPlace.Personal, out _)
+            )
             {
                 refusal = CommandRejectionReason.BankInUse;
             }
@@ -346,13 +380,16 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
 
     private void Show(in SystemContext context, EntityHandle actor, ContentId<BankDefinition> bank, BankPlace place)
     {
-        if (context.Events is not { } events
-            || !_vaults.TryRead(context.World.Entities.Key(actor), bank, place, out var vault))
+        if (
+            context.Events is not { } events
+            || !_vaults.TryRead(context.World.Entities.Key(actor), bank, place, out var vault)
+        )
         {
             return;
         }
 
-        var shared = context.Content.Definitions.Banks.TryGet(bank, out var definition)
+        var shared =
+            context.Content.Definitions.Banks.TryGet(bank, out var definition)
             && HasShared(definition, context.World.Entities.Key(actor), bank);
         var parts = Math.Max(1, (vault.Items.Count + BankShownEvent.MaxStacks - 1) / BankShownEvent.MaxStacks);
         var items = default(BankStackList);
@@ -363,12 +400,40 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
             items[count++] = new BankStack(slot, stack.Item, stack.Amount);
             if (count == BankShownEvent.MaxStacks && part < parts - 1)
             {
-                events.Emit(new BankShownEvent(actor, bank, place, shared, vault.Money, vault.BoughtTabs, part++, parts, items, count, context.Tick.Tick));
+                events.Emit(
+                    new BankShownEvent(
+                        actor,
+                        bank,
+                        place,
+                        shared,
+                        vault.Money,
+                        vault.BoughtTabs,
+                        part++,
+                        parts,
+                        items,
+                        count,
+                        context.Tick.Tick
+                    )
+                );
                 (items, count) = (default, 0);
             }
         }
 
-        events.Emit(new BankShownEvent(actor, bank, place, shared, vault.Money, vault.BoughtTabs, part, parts, items, count, context.Tick.Tick));
+        events.Emit(
+            new BankShownEvent(
+                actor,
+                bank,
+                place,
+                shared,
+                vault.Money,
+                vault.BoughtTabs,
+                part,
+                parts,
+                items,
+                count,
+                context.Tick.Tick
+            )
+        );
     }
 
     private void Close(in SystemContext context, EntityHandle actor)
@@ -382,6 +447,10 @@ public sealed class BankSystem(IBankVaults vaults, TradeRegistry? trades = null)
         context.Events?.Emit(new BankClosedEvent(actor, context.Tick.Tick));
     }
 
-    private static void Reject(in SystemContext context, EntityHandle actor, uint sequence, CommandRejectionReason reason) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+    private static void Reject(
+        in SystemContext context,
+        EntityHandle actor,
+        uint sequence,
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 }

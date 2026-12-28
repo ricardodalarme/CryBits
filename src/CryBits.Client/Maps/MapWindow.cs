@@ -1,7 +1,7 @@
-using CryBits.Client.Screens;
+using System.Globalization;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
-using CryBits.Client.Screens.Shared;
+using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
@@ -9,12 +9,11 @@ using CryBits.Core.Math;
 using CryBits.Networking.Messages;
 using CryBits.Rendering.Map;
 using Gum.DataTypes;
-using Gum.Managers;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
+using Gum.Managers;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework.Graphics;
-using System.Globalization;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
 namespace CryBits.Client.Maps;
@@ -115,14 +114,14 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
         var places = new List<MapPlace>();
         var texts = Context.Texts;
         var npcs = Context.Content.Definitions.Npcs;
-        foreach (MapMark mark in Marks.Told)
+        foreach (var mark in Marks.Told)
         {
             var at = new WorldPosition(mark.X, mark.Y);
             switch (mark.Kind)
             {
                 case MapMarkKind.Character:
                     var id = new ContentId<NpcDefinition>(mark.Subject);
-                    if (npcs.TryGet(id, out NpcDefinition? npc))
+                    if (npcs.TryGet(id, out var npc))
                     {
                         var kind = QuestMark?.Invoke(id) switch
                         {
@@ -135,29 +134,36 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
 
                     break;
                 case MapMarkKind.Party:
-                    places.Add(new MapPlace(
-                        Context.Game.Names.Name(new EntityKey(mark.Subject)),
-                        texts.Local("ui.map.party", "Party"),
-                        at));
+                    places.Add(
+                        new MapPlace(
+                            Context.Game.Names.Name(new EntityKey(mark.Subject)),
+                            texts.Local("ui.map.party", "Party"),
+                            at
+                        )
+                    );
                     break;
                 case MapMarkKind.Death:
                     places.Add(new MapPlace(texts.Local("ui.map.death", "Where you died"), string.Empty, at));
                     break;
                 case MapMarkKind.Note:
-                    places.Add(new MapPlace(
-                        mark.Text.Length > 0 ? mark.Text : texts.Local("ui.map.unnamed_note", "Marked place"),
-                        texts.Local("ui.map.note", "Note"),
-                        at));
+                    places.Add(
+                        new MapPlace(
+                            mark.Text.Length > 0 ? mark.Text : texts.Local("ui.map.unnamed_note", "Marked place"),
+                            texts.Local("ui.map.note", "Note"),
+                            at
+                        )
+                    );
                     break;
             }
         }
 
-        foreach (MinimapExit exit in MinimapSceneBuilder.CollectExits(map))
+        foreach (var exit in MinimapSceneBuilder.CollectExits(map))
         {
             if (Marks.IsSeen(exit.Position) && Context.Content.Maps.TryGet(exit.TargetMap, out var target))
             {
-                places.Add(new MapPlace(
-                    texts.Text(target.Definition.Name), texts.Local("ui.map.exit", "Exit"), exit.Position));
+                places.Add(
+                    new MapPlace(texts.Text(target.Definition.Name), texts.Local("ui.map.exit", "Exit"), exit.Position)
+                );
             }
         }
 
@@ -166,7 +172,8 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
         {
             places.RemoveAll(place =>
                 !place.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)
-                && !place.Kind.Contains(search, StringComparison.CurrentCultureIgnoreCase));
+                && !place.Kind.Contains(search, StringComparison.CurrentCultureIgnoreCase)
+            );
         }
 
         places.Sort(static (a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
@@ -179,10 +186,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
         if ((Chosen ?? Context.Self?.Position.World) is { } at)
         {
             Marks.AddNote(at, _note?.Text ?? string.Empty);
-            if (_note is not null)
-            {
-                _note.Text = string.Empty;
-            }
+            _note?.Text = string.Empty;
         }
     }
 
@@ -203,7 +207,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
             return null;
         }
 
-        int scale = Math.Clamp(interfaceScale, 1, 3);
+        var scale = Math.Clamp(interfaceScale, 1, 3);
         return ((int)canvas.AbsoluteWidth * scale, (int)canvas.AbsoluteHeight * scale);
     }
 
@@ -285,7 +289,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
             Context.Changed();
         }
 
-        IReadOnlyList<MapPlace> places = Places();
+        var places = Places();
         MapFit fit = default;
         if (Current is { } map)
         {
@@ -295,16 +299,26 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
         _taken.Clear();
         for (var index = 0; index < _labels.Count; index++)
         {
-            TextRuntime label = _labels[index];
+            var label = _labels[index];
             label.Visible = index < places.Count;
             if (index < places.Count)
             {
                 var at = fit.ToPicture(places[index].Position);
                 label.Text = places[index].Name;
                 // Under the mark, and kept inside the picture.
-                label.X = Math.Clamp(at.X - (label.AbsoluteWidth / 2), 0, Math.Max(0, canvas.AbsoluteWidth - label.AbsoluteWidth));
+                label.X = Math.Clamp(
+                    at.X - (label.AbsoluteWidth / 2),
+                    0,
+                    Math.Max(0, canvas.AbsoluteWidth - label.AbsoluteWidth)
+                );
                 label.Y = MapLabels.Place(
-                    _taken, label.X, at.Y + 8, label.AbsoluteWidth, label.AbsoluteHeight, canvas.AbsoluteHeight);
+                    _taken,
+                    label.X,
+                    at.Y + 8,
+                    label.AbsoluteWidth,
+                    label.AbsoluteHeight,
+                    canvas.AbsoluteHeight
+                );
             }
         }
     }
@@ -319,7 +333,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
         }
 
         // A box the player is typing in keeps every key.
-        foreach (TextBox? box in (ReadOnlySpan<TextBox?>)[_search, _note])
+        foreach (var box in (ReadOnlySpan<TextBox?>)[_search, _note])
         {
             if (box is { IsFocused: true })
             {
@@ -344,15 +358,19 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
     // A click picks a place on the map; a right click writes a note there or takes it away.
     private void ReadPointer()
     {
-        if (_canvas is not { } canvas || Current is not { } map || Gum.GumService.Default.Cursor is not { } cursor
-            || !(cursor.PrimaryClick || cursor.SecondaryClick))
+        if (
+            _canvas is not { } canvas
+            || Current is not { } map
+            || Gum.GumService.Default.Cursor is not { } cursor
+            || !(cursor.PrimaryClick || cursor.SecondaryClick)
+        )
         {
             return;
         }
 
-        float x = cursor.XRespectingGumZoomAndBounds() - canvas.AbsoluteLeft;
-        float y = cursor.YRespectingGumZoomAndBounds() - canvas.AbsoluteTop;
-        MapFit fit = MinimapSceneBuilder.Fit(map.Bounds, (int)canvas.AbsoluteWidth, (int)canvas.AbsoluteHeight);
+        var x = cursor.XRespectingGumZoomAndBounds() - canvas.AbsoluteLeft;
+        var y = cursor.YRespectingGumZoomAndBounds() - canvas.AbsoluteTop;
+        var fit = MinimapSceneBuilder.Fit(map.Bounds, (int)canvas.AbsoluteWidth, (int)canvas.AbsoluteHeight);
         if (fit.ToWorld(x, y) is not { } at)
         {
             return;
@@ -373,26 +391,26 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
             return string.Empty;
         }
 
-        TilePosition here = self.Position.World.ToTile();
+        var here = self.Position.World.ToTile();
         var text = Context.Texts.Format("ui.map.you_at", "You: {0}, {1}", here.X, here.Y);
         if (Chosen is { } chosen)
         {
-            TilePosition tile = chosen.ToTile();
+            var tile = chosen.ToTile();
             text += "   " + Context.Texts.Format("ui.map.chosen_at", "Chosen: {0}, {1}", tile.X, tile.Y);
         }
 
         return text;
     }
 
-    private IReadOnlyList<ListEntry> Rows()
+    private List<ListEntry> Rows()
     {
-        IReadOnlyList<MapPlace> places = Places();
+        var places = Places();
         var pages = Math.Max(1, (places.Count + PageSize - 1) / PageSize);
         _page %= pages;
         var rows = new List<ListEntry>(PageSize);
         for (var index = _page * PageSize; index < places.Count && rows.Count < PageSize; index++)
         {
-            MapPlace place = places[index];
+            var place = places[index];
             var chosen = Chosen == place.Position ? "> " : string.Empty;
             var text = place.Kind.Length > 0 ? $"{chosen}{place.Name} ({place.Kind})" : chosen + place.Name;
             rows.Add(new ListEntry(text, () => Choose(place.Position)));
@@ -402,26 +420,27 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
     }
 
     /// <inheritdoc />
-    public override void Bind(InterfaceBindings b)
+    public override void Bind(InterfaceBindings bindings)
     {
-        ArgumentNullException.ThrowIfNull(b);
+        ArgumentNullException.ThrowIfNull(bindings);
         var texts = Context.Texts;
-        b.Flags["window.map"] = () => IsOpen;
-        b.Flags["map.more.visible"] = () => Places().Count > PageSize;
-        b.Values["map.coords"] = Coordinates;
-        b.Values["map.hint"] = () => Current is { Minimap.Enabled: false }
-            ? texts.Local("ui.map.none", "This place cannot be mapped.")
-            : texts.Local("ui.map.hint", "Right click to write or remove a note.");
-        b.Values["map.search_box"] = () => texts.Local("ui.map.search", "Search");
-        b.Values["map.note_box"] = () => texts.Local("ui.map.note_text", "Note text");
-        b.Values["map.note_add"] = () => texts.Local("ui.map.note_add", "Add note");
-        b.Values["map.note_remove"] = () => texts.Local("ui.map.note_remove", "Remove");
-        b.Values["map.more"] = () => texts.Local("ui.map.more", "More");
-        b.Lists[PlacesList] = Rows;
-        b.Actions["rpg.toggle_map"] = () => IsOpen = !IsOpen;
-        b.Actions["rpg.close_map"] = () => IsOpen = false;
-        b.Actions["rpg.map_note_add"] = AddNote;
-        b.Actions["rpg.map_note_remove"] = RemoveNote;
-        b.Actions["rpg.map_more"] = () => _page++;
+        bindings.Flags["window.map"] = () => IsOpen;
+        bindings.Flags["map.more.visible"] = () => Places().Count > PageSize;
+        bindings.Values["map.coords"] = Coordinates;
+        bindings.Values["map.hint"] = () =>
+            Current is { Minimap.Enabled: false }
+                ? texts.Local("ui.map.none", "This place cannot be mapped.")
+                : texts.Local("ui.map.hint", "Right click to write or remove a note.");
+        bindings.Values["map.search_box"] = () => texts.Local("ui.map.search", "Search");
+        bindings.Values["map.note_box"] = () => texts.Local("ui.map.note_text", "Note text");
+        bindings.Values["map.note_add"] = () => texts.Local("ui.map.note_add", "Add note");
+        bindings.Values["map.note_remove"] = () => texts.Local("ui.map.note_remove", "Remove");
+        bindings.Values["map.more"] = () => texts.Local("ui.map.more", "More");
+        bindings.Lists[PlacesList] = Rows;
+        bindings.Actions["rpg.toggle_map"] = () => IsOpen = !IsOpen;
+        bindings.Actions["rpg.close_map"] = () => IsOpen = false;
+        bindings.Actions["rpg.map_note_add"] = AddNote;
+        bindings.Actions["rpg.map_note_remove"] = RemoveNote;
+        bindings.Actions["rpg.map_more"] = () => _page++;
     }
 }

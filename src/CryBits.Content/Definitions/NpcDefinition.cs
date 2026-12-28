@@ -1,28 +1,33 @@
+using System.Collections.Immutable;
 using System.ComponentModel;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Definitions;
 
 /// <summary>
 /// A non-player character archetype with combat stats, behavior, and drops.
 /// </summary>
-[FormType(TextKey = "npc",
+[FormType(
+    TextKey = "npc",
     NameHelp = "The NPC name players read when they talk or fight.",
     DescriptionHelp = "A short sentence that explains the NPC.",
-    Groups = ["General", "Appearance", "Behavior", "Rules", "Variation", "Stats", "Vitals", "Rewards", "Dialogue", "Attack"])]
+    Groups = [
+        "General",
+        "Appearance",
+        "Behavior",
+        "Rules",
+        "Variation",
+        "Stats",
+        "Vitals",
+        "Rewards",
+        "Dialogue",
+        "Attack",
+    ]
+)]
 [Definition("npc", List = "npcs", Title = "NPCs")]
 public sealed record NpcDefinition : Definition<NpcDefinition>
 {
-    private readonly ContentId<ShopDefinition>? _shop;
-    private readonly long _experienceReward;
-    private readonly ImmutableArray<LootEntry> _drops = [];
-    private readonly ImmutableArray<DamageResistance> _resistances = [];
-    private readonly ImmutableArray<ContentId<LootTableDefinition>> _lootTables = [];
-
-    private readonly ImmutableArray<BehaviorRule> _rules = [];
-
     /// <summary>
     /// Whether players find this NPC marked on the map from anywhere on it: someone who cannot be attacked,
     /// or who trades or talks and does not hunt players.
@@ -30,7 +35,17 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     [Browsable(false)]
     public bool IsLandmark =>
         Unattackable
-        || (Behavior != NpcBehavior.Aggressive && (Shop is not null || Bank is not null || Station is not null || Gathering is not null || Conversation is not null || Dialogue is not null));
+        || (
+            Behavior != NpcBehavior.Aggressive
+            && (
+                Shop is not null
+                || Bank is not null
+                || Station is not null
+                || Gathering is not null
+                || Conversation is not null
+                || Dialogue is not null
+            )
+        );
 
     /// <summary>The title shown under the name, or <see langword="null"/> for none.</summary>
     [Form("Title", "A second line under the name, such as Blacksmith.", Group = "General")]
@@ -48,14 +63,22 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     /// Whether it is a boss: players see its health bar and phase across the top of the screen, and everyone
     /// who helped to kill it finds loot of their own.
     /// </summary>
-    [Form("Boss", "Players see a large health bar with the phase, one phase for each 'health below' rule, and everyone who helped kill it gets loot of their own.", Group = "Behavior")]
+    [Form(
+        "Boss",
+        "Players see a large health bar with the phase, one phase for each 'health below' rule, and everyone who helped kill it gets loot of their own.",
+        Group = "Behavior"
+    )]
     public bool Boss { get; init; }
 
     /// <summary>
     /// Whether a boss leaves loot on every kill. Off, each player gets its loot once per real day, so a
     /// fresh copy of the dungeon cannot be farmed.
     /// </summary>
-    [Form("Boss pays on every kill", "Off, each player gets a boss's loot once per real day. Only for bosses.", Group = "Behavior")]
+    [Form(
+        "Boss pays on every kill",
+        "Off, each player gets a boss's loot once per real day. Only for bosses.",
+        Group = "Behavior"
+    )]
     public bool LootEveryKill { get; init; }
 
     /// <summary>The side the NPC belongs to, such as <c>town</c>; empty for none.</summary>
@@ -63,11 +86,23 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     public string Faction { get; init; } = string.Empty;
 
     /// <summary>The factions whose NPCs it attacks on sight.</summary>
-    [Form("Attacks factions", "NPCs of these factions are attacked on sight. Separate with commas.", Group = "Behavior")]
-    public ImmutableArray<string> Enemies { get; init => field = ContentArrays.Normalize(value); } = [];
+    [Form(
+        "Attacks factions",
+        "NPCs of these factions are attacked on sight. Separate with commas.",
+        Group = "Behavior"
+    )]
+    public ImmutableArray<string> Enemies
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>How the NPC attacks, or <see langword="null"/> to hit the tile in front.</summary>
-    [Form("Has its own attack", "Turn on for a weapon that reaches or swings differently from the game's combat rules.", Group = "Attack")]
+    [Form(
+        "Has its own attack",
+        "Turn on for a weapon that reaches or swings differently from the game's combat rules.",
+        Group = "Attack"
+    )]
     public WeaponProfile? Weapon { get; init; }
 
     /// <summary>A stronger kind that sometimes appears in this one's place.</summary>
@@ -75,19 +110,30 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     public ContentId<NpcDefinition>? RareVersion { get; init; }
 
     /// <summary>The chance per thousand appearances of the rare version.</summary>
-    [Form("Rare chance ‰", "Out of a thousand appearances, how many are the rare version.", Group = "Variation", Min = 0, Max = 1000)]
+    [Form(
+        "Rare chance ‰",
+        "Out of a thousand appearances, how many are the rare version.",
+        Group = "Variation",
+        Min = 0,
+        Max = 1000
+    )]
     public int RareChancePerMille { get; init; }
 
     /// <summary>The behaviour rules, read in order; empty uses the basic <see cref="Behavior"/>.</summary>
     [Form("Rules", "Read from the top; the first that fits wins. Empty uses the behavior above.", Group = "Rules")]
     public ImmutableArray<BehaviorRule> Rules
     {
-        get => _rules;
-        init => _rules = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>How far from where it appeared the NPC gives up a fight; zero never does.</summary>
-    [Form("Gives up after (tiles)", "Led this far from where it appeared, it walks back and heals. Zero never does.", Group = "Behavior", Min = 0)]
+    [Form(
+        "Gives up after (tiles)",
+        "Led this far from where it appeared, it walks back and heals. Zero never does.",
+        Group = "Behavior",
+        Min = 0
+    )]
     public int LeashTiles { get; init; }
 
     /// <summary>The asset used to render the NPC.</summary>
@@ -119,11 +165,11 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     [Form("Experience reward", "The experience granted when the NPC is defeated.", Group = "Rewards", Min = 0)]
     public long ExperienceReward
     {
-        get => _experienceReward;
+        get;
         init
         {
             ArgumentOutOfRangeException.ThrowIfNegative(value);
-            _experienceReward = value;
+            field = value;
         }
     }
 
@@ -131,25 +177,25 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     [Form("Loot", "The independently rolled loot table of the NPC.", Group = "Rewards")]
     public ImmutableArray<LootEntry> Drops
     {
-        get => _drops;
-        init => _drops = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>Shared loot tables rolled when the NPC dies, after <see cref="Drops"/>.</summary>
     [Form("Loot tables", "Shared loot tables rolled when this NPC dies.", Group = "Rewards")]
     public ImmutableArray<ContentId<LootTableDefinition>> LootTables
     {
-        get => _lootTables;
-        init => _lootTables = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>How the NPC reacts to each damage type; a missing type is neutral.</summary>
     [Form(Hidden = true)]
     public ImmutableArray<DamageResistance> Resistances
     {
-        get => _resistances;
-        init => _resistances = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>
     /// The localization key of the dialogue shown when a character talks to the NPC, or
@@ -161,7 +207,11 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     /// <summary>
     /// The conversation held when a character talks to the NPC. It replaces <see cref="Dialogue"/>.
     /// </summary>
-    [Form("Conversation", "The dialogue tree the NPC holds when talked to; it replaces the plain line.", Group = "Dialogue")]
+    [Form(
+        "Conversation",
+        "The dialogue tree the NPC holds when talked to; it replaces the plain line.",
+        Group = "Dialogue"
+    )]
     public ContentId<DialogueDefinition>? Conversation { get; init; }
 
     /// <summary>
@@ -171,17 +221,18 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     [Form("Shop", "The shop the NPC opens when talked to.", Group = "Rewards")]
     public ContentId<ShopDefinition>? Shop
     {
-        get => _shop;
+        get;
         init
         {
             if (value is { IsEmpty: true })
             {
                 throw new ArgumentException(
                     "An optional shop reference must be null or a non-empty content identity.",
-                    nameof(Shop));
+                    nameof(Shop)
+                );
             }
 
-            _shop = value;
+            field = value;
         }
     }
 
@@ -206,10 +257,18 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     public required int RespawnSeconds { get; init; }
 
     /// <summary>When the NPC is in the world. It needs a clock in the rules.</summary>
-    [Form("Appears", "When this NPC is in the world. Day and night come from the clock in the rules.", Group = "Behavior")]
+    [Form(
+        "Appears",
+        "When this NPC is in the world. Day and night come from the clock in the rules.",
+        Group = "Behavior"
+    )]
     public NpcPresence Appears { get; init; }
 
     /// <summary>The spells this monster casts, tried in order.</summary>
     [Form("Spells", "Spells the NPC casts in a fight, tried in this order.", Group = "Behavior")]
-    public ImmutableArray<ContentId<SpellDefinition>> Spells { get; init => field = ContentArrays.Normalize(value); } = [];
+    public ImmutableArray<ContentId<SpellDefinition>> Spells
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 }

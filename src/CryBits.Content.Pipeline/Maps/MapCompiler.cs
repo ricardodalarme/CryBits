@@ -1,10 +1,9 @@
-using CryBits.Content.Pipeline.Folders;
-using CryBits.Content.Pipeline.Diagnostics;
-using CryBits.Content.Definitions;
+using System.Collections.Immutable;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Diagnostics;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Maps;
 
@@ -38,7 +37,6 @@ internal static class MapCompiler
         var definition = draft.Definition;
         var mapSource = CompileSources.Map(definition.Id.Value);
         var chunks = ImmutableDictionary.CreateBuilder<ChunkCoord, MapChunk>();
-        var entries = ImmutableArray.CreateBuilder<ChunkEntry>();
         var seen = new HashSet<ChunkCoord>();
 
         foreach (var authored in draft.Chunks)
@@ -51,7 +49,8 @@ internal static class MapCompiler
                     CompileDiagnosticCodes.DuplicateChunk,
                     FormattableString.Invariant($"The chunk '{chunkCoord.X},{chunkCoord.Y}' is authored twice."),
                     chunkSource,
-                    "Keep one chunk document per coordinate.");
+                    "Keep one chunk document per coordinate."
+                );
                 continue;
             }
 
@@ -79,7 +78,8 @@ internal static class MapCompiler
                     ground,
                     fringe,
                     collision,
-                    attributes.ToImmutable());
+                    attributes.ToImmutable()
+                );
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
@@ -87,7 +87,8 @@ internal static class MapCompiler
                     CompileDiagnosticCodes.InvalidChunk,
                     "The chunk cannot be encoded.",
                     chunkSource,
-                    "Correct the chunk layers, collision, or attributes and recompile.");
+                    "Correct the chunk layers, collision, or attributes and recompile."
+                );
                 continue;
             }
 
@@ -98,7 +99,8 @@ internal static class MapCompiler
                 ground,
                 fringe,
                 collision,
-                attributes.ToImmutable());
+                attributes.ToImmutable()
+            );
             chunks.Add(chunkCoord, chunk);
         }
 
@@ -117,7 +119,8 @@ internal static class MapCompiler
                 CompileDiagnosticCodes.InvalidChunk,
                 FormattableString.Invariant($"The chunk manifest is inconsistent: {manifestError}"),
                 mapSource,
-                "Recompile the map; a manifest is derived from its payloads.");
+                "Recompile the map; a manifest is derived from its payloads."
+            );
             return null;
         }
 
@@ -127,7 +130,8 @@ internal static class MapCompiler
     private static void ApplyMirror(
         MapDefinition definition,
         ChunkCoord coord,
-        ImmutableDictionary<int, TileAttribute>.Builder attributes)
+        ImmutableDictionary<int, TileAttribute>.Builder attributes
+    )
     {
         foreach (var spawn in definition.Spawns)
         {
@@ -137,8 +141,10 @@ internal static class MapCompiler
             }
 
             var index = TileGeometry.LocalIndex(spawn.Position);
-            attributes[index] = (attributes.TryGetValue(index, out var current) ? current : TileAttribute.Empty)
-                with { Spawn = spawn };
+            attributes[index] = (attributes.TryGetValue(index, out var current) ? current : TileAttribute.Empty) with
+            {
+                Spawn = spawn,
+            };
         }
 
         foreach (var placement in definition.Npcs)
@@ -150,8 +156,10 @@ internal static class MapCompiler
 
             var index = TileGeometry.LocalIndex(placement.Position);
             var spawn = new SpawnPoint(0, placement.Position, Direction.Down, SpawnKind.Npc);
-            attributes[index] = (attributes.TryGetValue(index, out var current) ? current : TileAttribute.Empty)
-                with { Spawn = spawn };
+            attributes[index] = (attributes.TryGetValue(index, out var current) ? current : TileAttribute.Empty) with
+            {
+                Spawn = spawn,
+            };
         }
 
         foreach (var warp in definition.Warps)
@@ -162,8 +170,10 @@ internal static class MapCompiler
             }
 
             var index = TileGeometry.LocalIndex(warp.From);
-            attributes[index] = (attributes.TryGetValue(index, out var current) ? current : TileAttribute.Empty)
-                with { Warp = warp.Target };
+            attributes[index] = (attributes.TryGetValue(index, out var current) ? current : TileAttribute.Empty) with
+            {
+                Warp = warp.Target,
+            };
         }
     }
 
@@ -172,7 +182,8 @@ internal static class MapCompiler
         ChunkCoord coord,
         TileLayer layer,
         string layerName,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         if (layer.IsEmpty)
         {
@@ -190,9 +201,11 @@ internal static class MapCompiler
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidPalette,
                 FormattableString.Invariant(
-                    $"The {layerName} layer references palette index {index} at local tile {i}, but the palette has {definition.AssetPaletteLength} entries. Content validation reports the same condition as content.reference.invalid-palette-index."),
+                    $"The {layerName} layer references palette index {index} at local tile {i}, but the palette has {definition.AssetPaletteLength} entries. Content validation reports the same condition as content.reference.invalid-palette-index."
+                ),
                 CompileSources.Chunk(definition.Id.Value, coord.X, coord.Y),
-                "Add the asset to the map palette or correct the layer index.");
+                "Add the asset to the map palette or correct the layer index."
+            );
             return;
         }
     }

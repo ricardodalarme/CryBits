@@ -47,9 +47,7 @@ public sealed class Camera2DTests
             for (var y = -100; y <= 100; y += 23)
             {
                 var world = new WorldPosition(x, y);
-                Assert.Equal(
-                    camera.SnapToPixel(world),
-                    camera.ScreenToWorld(camera.WorldToScreen(world)));
+                Assert.Equal(camera.SnapToPixel(world), camera.ScreenToWorld(camera.WorldToScreen(world)));
             }
         }
     }
@@ -90,7 +88,7 @@ public sealed class Camera2DTests
     {
         var camera = new Camera2D(320, 240);
 
-        bool arrived = camera.MoveTowards(new WorldPosition(1600, 1200), 100);
+        var arrived = camera.MoveTowards(new WorldPosition(1600, 1200), 100);
 
         Assert.False(arrived);
         Assert.Equal(new WorldPosition(100, 100), camera.Origin);

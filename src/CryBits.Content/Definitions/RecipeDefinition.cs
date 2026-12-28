@@ -1,5 +1,5 @@
-using CryBits.Core.Ids;
 using System.Collections.Immutable;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Definitions;
 
@@ -32,10 +32,12 @@ public sealed record RecipeMaterial
 }
 
 /// <summary>What can be made: the items a player hands over and the items they get for them.</summary>
-[FormType(TextKey = "recipe",
+[FormType(
+    TextKey = "recipe",
     NameHelp = "The name players read in the crafting window.",
     DescriptionHelp = "A short sentence about what the recipe makes.",
-    Groups = ["General", "Materials", "Results", "Making"])]
+    Groups = ["General", "Materials", "Results", "Making"]
+)]
 [Definition("recipe", List = "recipes", Title = "Recipes")]
 public sealed record RecipeDefinition : Definition<RecipeDefinition>
 {
@@ -58,11 +60,20 @@ public sealed record RecipeDefinition : Definition<RecipeDefinition>
     public ContentId<CraftingStationDefinition>? Station { get; init; }
 
     /// <summary>Whether a character only sees and makes it after learning it.</summary>
-    [Form("Must be learned", "Players see and make it only after an effect \"learn_recipe\" taught it to them.", Group = "General")]
+    [Form(
+        "Must be learned",
+        "Players see and make it only after an effect \"learn_recipe\" taught it to them.",
+        Group = "General"
+    )]
     public bool MustBeLearned { get; init; }
 
     /// <summary>What is used up.</summary>
-    [Form("Materials", "What making it uses up. Add the currency item to make it cost money.", Group = "Materials", Each = "Material")]
+    [Form(
+        "Materials",
+        "What making it uses up. Add the currency item to make it cost money.",
+        Group = "Materials",
+        Each = "Material"
+    )]
     public ImmutableArray<RecipeMaterial> Ingredients
     {
         get;
@@ -70,7 +81,12 @@ public sealed record RecipeDefinition : Definition<RecipeDefinition>
     } = [];
 
     /// <summary>What must be carried or worn to make it, and is not used up.</summary>
-    [Form("Tools", "What the player must have in the bag or wear; it is not used up.", Group = "Materials", Each = "Tool")]
+    [Form(
+        "Tools",
+        "What the player must have in the bag or wear; it is not used up.",
+        Group = "Materials",
+        Each = "Tool"
+    )]
     public ImmutableArray<RecipeItem> Tools
     {
         get;
@@ -78,7 +94,12 @@ public sealed record RecipeDefinition : Definition<RecipeDefinition>
     } = [];
 
     /// <summary>How long making one takes, in ticks; zero makes it at once.</summary>
-    [Form("Time (ticks)", "How long making one takes (30 ticks = 1 second). Zero makes it at once.", Group = "Making", Min = 0)]
+    [Form(
+        "Time (ticks)",
+        "How long making one takes (30 ticks = 1 second). Zero makes it at once.",
+        Group = "Making",
+        Min = 0
+    )]
     public int CraftTicks { get; init; }
 
     /// <summary>The percentage of attempts that succeed.</summary>
@@ -91,18 +112,33 @@ public sealed record RecipeDefinition : Definition<RecipeDefinition>
 
     /// <summary>What the player needs, besides items, to make it.</summary>
     [Form("Making requires", "What the player needs to make it.", Group = "Making")]
-    public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = [];
+    public ImmutableArray<Condition> Conditions
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The profession it trains, or <see langword="null"/> for none.</summary>
     [Form("Profession", "The profession this trains and asks a level of; empty means none.", Group = "Making")]
     public ContentId<ProfessionDefinition>? Profession { get; init; }
 
     /// <summary>The level of the profession it needs.</summary>
-    [Form("Profession level needed", "The lowest level of the profession that can do it.", Group = "Making", Min = 1, Start = 1)]
+    [Form(
+        "Profession level needed",
+        "The lowest level of the profession that can do it.",
+        Group = "Making",
+        Min = 1,
+        Start = 1
+    )]
     public int ProfessionLevel { get; init; } = 1;
 
     /// <summary>The experience of the profession it gives.</summary>
-    [Form("Profession experience", "What doing it once teaches; less the further the character is past the level needed.", Group = "Making", Min = 0)]
+    [Form(
+        "Profession experience",
+        "What doing it once teaches; less the further the character is past the level needed.",
+        Group = "Making",
+        Min = 0
+    )]
     public int ProfessionExperience { get; init; }
 
     /// <summary>What it makes.</summary>

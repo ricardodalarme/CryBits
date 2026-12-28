@@ -9,7 +9,6 @@ using CryBits.Server.Setup;
 using CryBits.Simulation.State;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Xunit;
 
 namespace CryBits.Server.Tests.Saving;
 
@@ -42,11 +41,14 @@ public sealed class SavedStateServiceTests : IDisposable
 
         // First server run: players donate logs and flip a world switch.
         var store1 = new VariableStore();
-        await using (var service1 = new SavedStateService(
-            new SavedStates([store1]),
-            factory,
-            NullLogger<SavedStateService>.Instance,
-            flushInterval: TimeSpan.FromMinutes(5)))
+        await using (
+            var service1 = new SavedStateService(
+                new SavedStates([store1]),
+                factory,
+                NullLogger<SavedStateService>.Instance,
+                flushInterval: TimeSpan.FromMinutes(5)
+            )
+        )
         {
             await service1.StartAsync(ct);
             store1.ApplyOperation(VariableScope.World, Guid.Empty, "town_logs", VariableOperation.Add, 50);
@@ -57,17 +59,16 @@ public sealed class SavedStateServiceTests : IDisposable
 
         // Second server run: brand-new VariableStore starts up and restores from SQLite.
         var store2 = new VariableStore();
-        await using (var service2 = new SavedStateService(
+        await using var service2 = new SavedStateService(
             new SavedStates([store2]),
             factory,
             NullLogger<SavedStateService>.Instance,
-            flushInterval: TimeSpan.FromMinutes(5)))
-        {
-            await service2.StartAsync(ct);
-            Assert.Equal(100L, store2.GetWorldNumber("town_logs"));
-            Assert.True(store2.GetWorldSwitch("bridge_repaired"));
-            await service2.StopAsync(ct);
-        }
+            flushInterval: TimeSpan.FromMinutes(5)
+        );
+        await service2.StartAsync(ct);
+        Assert.Equal(100L, store2.GetWorldNumber("town_logs"));
+        Assert.True(store2.GetWorldSwitch("bridge_repaired"));
+        await service2.StopAsync(ct);
     }
 
     /// <summary>A party formed in one run is there, with its leader and members, in the next.</summary>
@@ -87,11 +88,14 @@ public sealed class SavedStateServiceTests : IDisposable
         var member = new EntityKey(Guid.Parse("d4000000-0000-4000-8000-000000000002"));
 
         var before = new PartyRegistry(PartyRules.Default);
-        await using (var service = new SavedStateService(
-            new SavedStates([before]),
-            factory,
-            NullLogger<SavedStateService>.Instance,
-            flushInterval: TimeSpan.FromMinutes(5)))
+        await using (
+            var service = new SavedStateService(
+                new SavedStates([before]),
+                factory,
+                NullLogger<SavedStateService>.Instance,
+                flushInterval: TimeSpan.FromMinutes(5)
+            )
+        )
         {
             await service.StartAsync(ct);
             Assert.True(before.TryInvite(new Tick(1), leader, member, out _));
@@ -100,11 +104,14 @@ public sealed class SavedStateServiceTests : IDisposable
         }
 
         var after = new PartyRegistry(PartyRules.Default);
-        await using (var service = new SavedStateService(
-            new SavedStates([after]),
-            factory,
-            NullLogger<SavedStateService>.Instance,
-            flushInterval: TimeSpan.FromMinutes(5)))
+        await using (
+            var service = new SavedStateService(
+                new SavedStates([after]),
+                factory,
+                NullLogger<SavedStateService>.Instance,
+                flushInterval: TimeSpan.FromMinutes(5)
+            )
+        )
         {
             await service.StartAsync(ct);
             await service.StopAsync(ct);
@@ -142,22 +149,21 @@ public sealed class SavedStateServiceTests : IDisposable
         }
 
         var factory = new EfPersistenceStoreFactory(() => EfPersistenceStore.CreateSqlite(connectionString));
-        const string corruptPayload = "{not valid json";
+        const string CorruptPayload = "{not valid json";
         await using (var seed = await factory.OpenScopeAsync(ct))
         {
-            await seed.WorldVariables.SaveAsync(
-                VariableStore.SavedKey,
-                corruptPayload,
-                DateTimeOffset.UtcNow,
-                ct);
+            await seed.WorldVariables.SaveAsync(VariableStore.SavedKey, CorruptPayload, DateTimeOffset.UtcNow, ct);
         }
 
         var store = new VariableStore();
-        await using (var service = new SavedStateService(
-            new SavedStates([store]),
-            factory,
-            NullLogger<SavedStateService>.Instance,
-            flushInterval: TimeSpan.FromMinutes(5)))
+        await using (
+            var service = new SavedStateService(
+                new SavedStates([store]),
+                factory,
+                NullLogger<SavedStateService>.Instance,
+                flushInterval: TimeSpan.FromMinutes(5)
+            )
+        )
         {
             await service.StartAsync(ct);
             store.SetNumber(VariableScope.World, Guid.Empty, "town_logs", 42);
@@ -167,6 +173,6 @@ public sealed class SavedStateServiceTests : IDisposable
         await using var verify = await factory.OpenScopeAsync(ct);
         var preserved = await verify.WorldVariables.GetAsync(VariableStore.SavedKey, ct);
         Assert.NotNull(preserved);
-        Assert.Equal(corruptPayload, preserved.StateJson);
+        Assert.Equal(CorruptPayload, preserved.StateJson);
     }
 }

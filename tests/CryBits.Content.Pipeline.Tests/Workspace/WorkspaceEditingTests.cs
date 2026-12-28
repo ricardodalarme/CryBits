@@ -1,13 +1,10 @@
-using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Tests;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Content.Rules;
-using CryBits.Content.Tests.Validation;
-using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Content.Tests.Validation;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -68,11 +65,7 @@ public sealed class WorkspaceEditingTests
         var baseSnapshot = WorkspaceTestData.Snapshot();
         var workspace = new ProjectSession(baseSnapshot);
         workspace.Apply(new SetRuleEdit(WorkspaceTestData.Rules(1500)));
-        workspace.Apply(
-            new SetLocalizationEdit(
-                "en",
-                new LocalizationKey("item.workspace.name"),
-                "Workspace item"));
+        workspace.Apply(new SetLocalizationEdit("en", new LocalizationKey("item.workspace.name"), "Workspace item"));
 
         workspace.RevertAll();
 
@@ -96,40 +89,55 @@ public sealed class WorkspaceEditingTests
         var dirty = workspace.DirtyDocuments.ToArray();
         var rules = workspace.BuildDraftSnapshot().Rules;
 
-        Assert.Throws<ArgumentException>(
-            () => workspace.Apply(new AddDefinitionEdit<ItemDefinition>(newItem)));
+        Assert.Throws<ArgumentException>(() => workspace.Apply(new AddDefinitionEdit<ItemDefinition>(newItem)));
 
-        Assert.Throws<ArgumentException>(
-            () => workspace.Apply(
+        Assert.Throws<ArgumentException>(() =>
+            workspace.Apply(
                 new UpdateDefinitionEdit<ItemDefinition>(
                     newItem.Id,
-                    newItem with { Id = new ContentId<ItemDefinition>(Guid.Parse("22222222-0000-0000-0000-0000000000bb")) })));
+                    newItem with
+                    {
+                        Id = new ContentId<ItemDefinition>(Guid.Parse("22222222-0000-0000-0000-0000000000bb")),
+                    }
+                )
+            )
+        );
 
-        Assert.Throws<ArgumentException>(
-            () => workspace.Apply(new RemoveDefinitionEdit<ItemDefinition>(
-                new ContentId<ItemDefinition>(Guid.Parse("22222222-0000-0000-0000-0000000000cc")))));
+        Assert.Throws<ArgumentException>(() =>
+            workspace.Apply(
+                new RemoveDefinitionEdit<ItemDefinition>(
+                    new ContentId<ItemDefinition>(Guid.Parse("22222222-0000-0000-0000-0000000000cc"))
+                )
+            )
+        );
 
-        Assert.Throws<ArgumentException>(
-            () => workspace.Apply(
+        Assert.Throws<ArgumentException>(() =>
+            workspace.Apply(
                 new SetTileEdit(
                     WorkspaceTestData.FirstMapId,
                     WorkspaceTestData.ChunkCoord,
                     MapTileLayer.Ground,
                     LocalIndex: 1024,
-                    WorkspaceTestData.Tile())));
+                    WorkspaceTestData.Tile()
+                )
+            )
+        );
 
-        Assert.Throws<ArgumentException>(
-            () => workspace.Apply(
+        Assert.Throws<ArgumentException>(() =>
+            workspace.Apply(
                 new SetTileEdit(
                     WorkspaceTestData.FirstMapId,
                     new ChunkCoord(100, 100),
                     MapTileLayer.Ground,
                     LocalIndex: 0,
-                    WorkspaceTestData.Tile())));
+                    WorkspaceTestData.Tile()
+                )
+            )
+        );
 
-        Assert.Throws<ArgumentException>(
-            () => workspace.Apply(
-                new RemoveSpawnEdit(WorkspaceTestData.FirstMapId, SpawnId: 99)));
+        Assert.Throws<ArgumentException>(() =>
+            workspace.Apply(new RemoveSpawnEdit(WorkspaceTestData.FirstMapId, SpawnId: 99))
+        );
 
         Assert.Equal(dirty, workspace.DirtyDocuments);
         Assert.Equal(rules, workspace.BuildDraftSnapshot().Rules);
@@ -149,7 +157,9 @@ public sealed class WorkspaceEditingTests
                 WorkspaceTestData.ChunkCoord,
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.Tile()));
+                WorkspaceTestData.Tile()
+            )
+        );
 
         workspace.Apply(
             new SetTileEdit(
@@ -157,8 +167,10 @@ public sealed class WorkspaceEditingTests
                 WorkspaceTestData.ChunkCoord,
                 MapTileLayer.Ground,
                 LocalIndex: 1,
-                WorkspaceTestData.Tile()),
-            coalesceWithPrevious: true);
+                WorkspaceTestData.Tile()
+            ),
+            coalesceWithPrevious: true
+        );
 
         Assert.True(workspace.CanUndo);
         workspace.Undo();
@@ -179,7 +191,9 @@ public sealed class WorkspaceEditingTests
                 WorkspaceTestData.ChunkCoord,
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.Tile()));
+                WorkspaceTestData.Tile()
+            )
+        );
 
         workspace.Apply(
             new SetTileEdit(
@@ -187,8 +201,10 @@ public sealed class WorkspaceEditingTests
                 WorkspaceTestData.ChunkCoord,
                 MapTileLayer.Ground,
                 LocalIndex: 10,
-                WorkspaceTestData.Tile()),
-            coalesceWithPrevious: true);
+                WorkspaceTestData.Tile()
+            ),
+            coalesceWithPrevious: true
+        );
 
         workspace.Undo();
         Assert.True(workspace.HasChanges);
@@ -206,7 +222,7 @@ public sealed class WorkspaceEditingTests
         var attribute = new TileAttribute
         {
             Light = 3,
-            LightColor = new CryBits.Content.Definitions.LookTint(120, 170, 255),
+            LightColor = new LookTint(120, 170, 255),
             LightFlickers = true,
         };
 
@@ -216,21 +232,29 @@ public sealed class WorkspaceEditingTests
                 WorkspaceTestData.ChunkCoord,
                 MapTileLayer.Fringe,
                 LocalIndex: 2,
-                tile));
+                tile
+            )
+        );
         workspace.Apply(
             new SetCollisionEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
                 LocalIndex: 2,
-                Blocked: true));
+                Blocked: true
+            )
+        );
         workspace.Apply(
             new SetTileAttributeEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
                 LocalIndex: 2,
-                attribute));
+                attribute
+            )
+        );
 
-        var chunk = workspace.BuildDraftSnapshot().Maps.Get(WorkspaceTestData.FirstMapId)
+        var chunk = workspace
+            .BuildDraftSnapshot()
+            .Maps.Get(WorkspaceTestData.FirstMapId)
             .GetChunk(WorkspaceTestData.ChunkCoord);
 
         Assert.Equal(tile, chunk.Fringe[2]);
@@ -242,12 +266,17 @@ public sealed class WorkspaceEditingTests
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
                 LocalIndex: 2,
-                Value: null));
+                Value: null
+            )
+        );
 
         Assert.False(
-            workspace.BuildDraftSnapshot().Maps.Get(WorkspaceTestData.FirstMapId)
+            workspace
+                .BuildDraftSnapshot()
+                .Maps.Get(WorkspaceTestData.FirstMapId)
                 .GetChunk(WorkspaceTestData.ChunkCoord)
-                .TryGetAttribute(2, out _));
+                .TryGetAttribute(2, out _)
+        );
     }
 
     /// <summary>Painting the default tile on an absent chunk leaves no document behind.</summary>
@@ -262,7 +291,9 @@ public sealed class WorkspaceEditingTests
                 new ChunkCoord(1, 0),
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                Value: default));
+                Value: default
+            )
+        );
 
         Assert.False(workspace.HasChanges);
         Assert.False(workspace.CanUndo);
@@ -274,8 +305,7 @@ public sealed class WorkspaceEditingTests
     {
         var workshop = WorkspaceTestData.Open();
 
-        workshop.Apply(
-            new RemoveChunkEdit(WorkspaceTestData.FirstMapId, WorkspaceTestData.ChunkCoord));
+        workshop.Apply(new RemoveChunkEdit(WorkspaceTestData.FirstMapId, WorkspaceTestData.ChunkCoord));
 
         var draft = workshop.BuildDraftSnapshot().Maps.Get(WorkspaceTestData.FirstMapId);
 
@@ -296,14 +326,13 @@ public sealed class WorkspaceEditingTests
             ContentHash.FromUtf8("empty"),
             TileLayer.Empty,
             TileLayer.Empty,
-            CollisionMask.Empty);
+            CollisionMask.Empty
+        );
 
         workspace.Apply(new AddChunkEdit(WorkspaceTestData.FirstMapId, chunk));
 
         Assert.False(workspace.HasChanges);
-        Assert.DoesNotContain(
-            DocumentPath.Chunk(WorkspaceTestData.FirstMapId, coord),
-            workspace.DirtyDocuments);
+        Assert.DoesNotContain(DocumentPath.Chunk(WorkspaceTestData.FirstMapId, coord), workspace.DirtyDocuments);
     }
 
     /// <summary>Definitions can be added, updated, and removed with full undo coverage.</summary>
@@ -315,23 +344,13 @@ public sealed class WorkspaceEditingTests
         var updated = item with { MaxStack = 5 };
 
         workspace.Apply(new AddDefinitionEdit<ItemDefinition>(item));
-        Assert.Same(
-            item,
-            workspace.BuildDraftSnapshot().Definitions.Items.Get(WorkspaceTestData.NewItemId));
+        Assert.Same(item, workspace.BuildDraftSnapshot().Definitions.Items.Get(WorkspaceTestData.NewItemId));
 
-        workspace.Apply(
-            new UpdateDefinitionEdit<ItemDefinition>(WorkspaceTestData.NewItemId, updated));
-        Assert.Equal(
-            5,
-            workspace.BuildDraftSnapshot().Definitions.Items
-                .Get(WorkspaceTestData.NewItemId)
-                .MaxStack);
+        workspace.Apply(new UpdateDefinitionEdit<ItemDefinition>(WorkspaceTestData.NewItemId, updated));
+        Assert.Equal(5, workspace.BuildDraftSnapshot().Definitions.Items.Get(WorkspaceTestData.NewItemId).MaxStack);
 
-        workspace.Apply(
-            new RemoveDefinitionEdit<ItemDefinition>(WorkspaceTestData.NewItemId));
-        Assert.False(
-            workspace.BuildDraftSnapshot().Definitions.Items
-                .TryGet(WorkspaceTestData.NewItemId, out _));
+        workspace.Apply(new RemoveDefinitionEdit<ItemDefinition>(WorkspaceTestData.NewItemId));
+        Assert.False(workspace.BuildDraftSnapshot().Definitions.Items.TryGet(WorkspaceTestData.NewItemId, out _));
 
         workspace.Undo();
         workspace.Undo();
@@ -368,13 +387,18 @@ public sealed class WorkspaceEditingTests
         workspace.Apply(
             new SetUiDocumentEdit(
                 WorkspaceTestData.UiDocumentId,
-                WorkspaceTestData.UiDocument("{\"root\":true}")));
+                WorkspaceTestData.UiDocument( /*lang=json,strict*/
+                    "{\"root\":true}"
+                )
+            )
+        );
 
         var document = Assert.Single(workspace.DraftUiDocuments);
         Assert.Equal(WorkspaceTestData.UiDocumentId, document.Id);
         Assert.Equal(
             new[] { DocumentPath.UiDocument(WorkspaceTestData.UiDocumentId) },
-            workspace.Diff().Changes.Select(static change => change.Path).ToArray());
+            workspace.Diff().Changes.Select(static change => change.Path).ToArray()
+        );
 
         workspace.Undo();
 
@@ -389,15 +413,11 @@ public sealed class WorkspaceEditingTests
         var workspace = WorkspaceTestData.Open();
         var mapId = WorkspaceTestData.FirstMapId;
         var spawn = new SpawnPoint(2, new TilePosition(20, 20), Direction.Left, SpawnKind.Event);
-        var placement = new NpcPlacement(
-            ValidationTestData.NpcId,
-            new TilePosition(24, 24));
+        var placement = new NpcPlacement(ValidationTestData.NpcId, new TilePosition(24, 24));
         var warp = new WarpEdge(
             new TilePosition(26, 26),
-            new WarpTarget(
-                ValidationTestData.SecondMapId,
-                new TilePosition(1, 1),
-                Direction.Up));
+            new WarpTarget(ValidationTestData.SecondMapId, new TilePosition(1, 1), Direction.Up)
+        );
 
         workspace.Apply(new AddSpawnEdit(mapId, spawn));
         workspace.Apply(new AddNpcPlacementEdit(mapId, placement));
@@ -409,7 +429,8 @@ public sealed class WorkspaceEditingTests
         Assert.Equal(2, draft.Definition.Warps.Length);
         Assert.Equal(
             new[] { DocumentPath.Map(mapId) },
-            workspace.Diff().Changes.Select(static change => change.Path).ToArray());
+            workspace.Diff().Changes.Select(static change => change.Path).ToArray()
+        );
 
         workspace.Apply(new RemoveSpawnEdit(mapId, spawn.Id));
         workspace.Apply(new RemoveNpcPlacementEdit(mapId, placement.Position));
@@ -424,7 +445,7 @@ public sealed class WorkspaceEditingTests
     {
         var workspace = WorkspaceTestData.Open();
 
-        Assert.Throws<ArgumentException>(() => workspace.Apply(new SetRuleEdit(default(GameRules))));
+        Assert.Throws<ArgumentException>(() => workspace.Apply(new SetRuleEdit(default)));
         Assert.False(workspace.HasChanges);
         Assert.False(workspace.CanUndo);
     }

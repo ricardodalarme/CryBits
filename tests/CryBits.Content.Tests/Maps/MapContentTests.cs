@@ -1,7 +1,7 @@
+using System.Collections.Immutable;
 using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Tests.Maps;
 
@@ -57,10 +57,8 @@ public sealed class MapContentTests
     [Fact]
     public void Null_arguments_are_rejected()
     {
-        Assert.Throws<ArgumentNullException>(
-            () => new MapContent(null!, ImmutableDictionary<ChunkCoord, MapChunk>.Empty));
-        Assert.Throws<ArgumentNullException>(
-            () => new MapContent(MapTestData.CreateDefinition(), null!));
+        Assert.Throws<ArgumentNullException>(() => new MapContent(null!, []));
+        Assert.Throws<ArgumentNullException>(() => new MapContent(MapTestData.CreateDefinition(), null!));
     }
 
     /// <summary>Chunk hashes remain addressable through the definition manifest.</summary>
@@ -69,14 +67,11 @@ public sealed class MapContentTests
     {
         var entry = new ChunkEntry(new ChunkCoord(-1, -1), ContentHash.FromUtf8("manifest chunk"));
         var definition = MapTestData.CreateDefinition() with { Chunks = new ChunkIndex([entry]) };
-        var chunk = new MapChunk(
-            entry.Coord,
-            1,
-            entry.Hash,
-            TileLayer.Empty,
-            TileLayer.Empty,
-            CollisionMask.Empty);
-        var content = new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(entry.Coord, chunk));
+        var chunk = new MapChunk(entry.Coord, 1, entry.Hash, TileLayer.Empty, TileLayer.Empty, CollisionMask.Empty);
+        var content = new MapContent(
+            definition,
+            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(entry.Coord, chunk)
+        );
 
         Assert.True(content.Definition.Chunks.TryGet(entry.Coord, out var hash));
         Assert.Equal(entry.Hash, hash);
@@ -93,7 +88,8 @@ public sealed class MapContentTests
         var content = MapTestData.CreateContent(
             MapTestData.MapId,
             MapTestData.CreateChunk(new ChunkCoord(0, 0)),
-            MapTestData.CreateChunk(new ChunkCoord(-1, 2)));
+            MapTestData.CreateChunk(new ChunkCoord(-1, 2))
+        );
 
         Assert.Equal(2, content.Definition.Chunks.Count);
         Assert.True(content.TryValidateManifest(out var error));
@@ -118,14 +114,15 @@ public sealed class MapContentTests
         var chunk = MapTestData.CreateChunk(new ChunkCoord(1, 1));
         var content = new MapContent(
             MapTestData.CreateDefinition(),
-            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(chunk.Coord, chunk));
+            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(chunk.Coord, chunk)
+        );
 
         // The constructor accepts the streaming shape.
         Assert.Single(content.Chunks);
 
         Assert.False(content.TryValidateManifest(out var error));
         Assert.Contains("manifest does not list it", error, StringComparison.Ordinal);
-        Assert.Throws<InvalidOperationException>(() => content.ValidateManifest());
+        Assert.Throws<InvalidOperationException>(content.ValidateManifest);
     }
 
     /// <summary>A manifest entry without a payload is a manifest mismatch.</summary>
@@ -138,11 +135,11 @@ public sealed class MapContentTests
             Chunks = new ChunkIndex([new ChunkEntry(coord, MapTestData.DefaultChunkHash(coord))]),
         };
 
-        var content = new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty);
+        var content = new MapContent(definition, []);
 
         Assert.False(content.TryValidateManifest(out var error));
         Assert.Contains("no payload exists", error, StringComparison.Ordinal);
-        Assert.Throws<InvalidOperationException>(() => content.ValidateManifest());
+        Assert.Throws<InvalidOperationException>(content.ValidateManifest);
     }
 
     /// <summary>A payload hash that disagrees with the manifest entry is a mismatch.</summary>
@@ -157,13 +154,11 @@ public sealed class MapContentTests
             Chunks = new ChunkIndex([new ChunkEntry(coord, manifestHash)]),
         };
         var chunk = MapTestData.CreateChunk(coord, hash: payloadHash);
-        var content = new MapContent(
-            definition,
-            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(coord, chunk));
+        var content = new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(coord, chunk));
 
         Assert.False(content.TryValidateManifest(out var error));
         Assert.Contains("does not match the manifest hash", error, StringComparison.Ordinal);
-        Assert.Throws<InvalidOperationException>(() => content.ValidateManifest());
+        Assert.Throws<InvalidOperationException>(content.ValidateManifest);
     }
 
     /// <summary>An empty payload must be absent from the manifest and the payload lookup.</summary>
@@ -174,7 +169,8 @@ public sealed class MapContentTests
         var emptyChunk = MapTestData.CreateChunk(coord);
         var content = new MapContent(
             MapTestData.CreateDefinition(),
-            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(coord, emptyChunk));
+            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(coord, emptyChunk)
+        );
 
         Assert.True(emptyChunk.IsEmpty);
         Assert.False(content.TryValidateManifest(out var error));

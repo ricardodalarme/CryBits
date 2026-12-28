@@ -12,7 +12,10 @@ public sealed class GroundItemsServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .SendEvent<ItemDroppedEvent>(static (in ItemDroppedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity) && viewer.Sees(f.GroundItem))
+            .SendEvent(
+                static (in ItemDroppedEvent f, IEventViewer viewer) =>
+                    viewer.Sees(f.Entity) && viewer.Sees(f.GroundItem)
+            )
             .SendEvent<ItemPickedUpEvent, ItemPickedUpEvent>(ShowPickUp);
     }
 

@@ -9,5 +9,8 @@ namespace CryBits.Editor.Views;
 public sealed partial class ValidationModuleView : UserControl
 {
     /// <summary>Creates the view.</summary>
-    public ValidationModuleView() => AvaloniaXamlLoader.Load(this);
+    public ValidationModuleView()
+    {
+        AvaloniaXamlLoader.Load(this);
+    }
 }

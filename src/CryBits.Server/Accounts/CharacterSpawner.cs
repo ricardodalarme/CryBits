@@ -1,6 +1,6 @@
-using CryBits.Content.Maps;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
@@ -13,7 +13,6 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Death;
 using CryBits.Gameplay.Server.Events;
 using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Characters;
@@ -54,14 +53,17 @@ public interface ICharacterSpawner
     /// <param name="spawn">The validated spawn request.</param>
     /// <param name="tick">The authoritative tick the spawn happens on.</param>
     /// <returns>The zone-local handle, or a stable failure when the character cannot be materialized.</returns>
-    Result<EntityHandle> Spawn(ZoneState zone, ContentSnapshot content, CharacterSpawnRequest spawn, Tick tick = default);
+    Result<EntityHandle> Spawn(
+        ZoneState zone,
+        ContentSnapshot content,
+        CharacterSpawnRequest spawn,
+        Tick tick = default
+    );
 
     /// <summary>A player is back to a character that stayed in the world, so nothing is spawned.</summary>
     /// <param name="content">The pinned content snapshot.</param>
     /// <param name="spawn">The validated spawn request.</param>
-    void Returned(ContentSnapshot content, CharacterSpawnRequest spawn)
-    {
-    }
+    void Returned(ContentSnapshot content, CharacterSpawnRequest spawn) { }
 }
 
 /// <summary>
@@ -114,7 +116,8 @@ public sealed class CharacterSpawner : ICharacterSpawner
         PartyRegistry? parties = null,
         ILogger<CharacterSpawner>? logger = null,
         VariableStore? variables = null,
-        TickRate? rate = null)
+        TickRate? rate = null
+    )
     {
         _rate = rate ?? TickRate.Default;
         _parties = parties;
@@ -127,26 +130,28 @@ public sealed class CharacterSpawner : ICharacterSpawner
         ZoneState zone,
         ContentSnapshot content,
         CharacterSpawnRequest spawn,
-        Tick tick = default)
+        Tick tick = default
+    )
     {
         ArgumentNullException.ThrowIfNull(zone);
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(spawn);
 
-        if (!content.Definitions.Classes.TryGet(spawn.State.ClassId, out ClassDefinition? classDefinition))
+        if (!content.Definitions.Classes.TryGet(spawn.State.ClassId, out var classDefinition))
         {
             return Result<EntityHandle>.Fail(
-                CharacterErrors.ContentNotReadyError(
-                    "The character class is not part of the pinned content revision."));
+                CharacterErrors.ContentNotReadyError("The character class is not part of the pinned content revision.")
+            );
         }
 
         if (ContainsKey(zone, spawn.Key))
         {
             return Result<EntityHandle>.Fail(
-                CharacterErrors.AlreadyOnlineError("The character entity key is already live in the zone."));
+                CharacterErrors.AlreadyOnlineError("The character entity key is already live in the zone.")
+            );
         }
 
-        if (!TryResolvePosition(zone, content, spawn, classDefinition, out Position position, out Error positionError))
+        if (!TryResolvePosition(zone, content, spawn, classDefinition, out var position, out var positionError))
         {
             return Result<EntityHandle>.Fail(positionError);
         }
@@ -161,11 +166,13 @@ public sealed class CharacterSpawner : ICharacterSpawner
         var around = new FloorWalls<MapWalls>(walls, position.Floor, walls.FloorsAt(position.Tile));
         if (!FreeMovementKernel.Fits(around, position.World, CharacterBody.Box))
         {
-            if (!TryFindFreeTile(walls, position.Tile, out TilePosition free))
+            if (!TryFindFreeTile(walls, position.Tile, out var free))
             {
                 return Result<EntityHandle>.Fail(
                     CharacterErrors.NoSpawnTileError(
-                        $"No free spawn tile is available for map {position.Map} near {position.Tile}."));
+                        $"No free spawn tile is available for map {position.Map} near {position.Tile}."
+                    )
+                );
             }
 
             position = position with { World = free.ToWorldCenter(), Floor = Floors.Ground };
@@ -188,7 +195,8 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 _logger.LogWarning(
                     "Character {CharacterId} spawn refused: its staff role {RoleId} is not part of the pinned content revision.",
                     spawn.CharacterId,
-                    spawn.StaffRoleId);
+                    spawn.StaffRoleId
+                );
                 return Result<EntityHandle>.Fail(CharacterErrors.MissingRoleError(spawn.StaffRoleId));
             }
         }
@@ -202,7 +210,8 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 spawn.AccessLevel,
                 StaffRoleProfile.MarkOf(staffRole),
                 StaffRoleProfile.ColorOf(staffRole),
-                StaffRoleProfile.FlagsOf(staffRole));
+                StaffRoleProfile.FlagsOf(staffRole)
+            );
         }
         catch (ArgumentException)
         {
@@ -221,7 +230,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
         // Everything a save does not replace. The saved sections are applied over it.
         var appearance = new Appearance(classDefinition.Sprite, Palette: 0, Gender: 0, Hair: 0, Body: 0);
 
-        EntityHandle handle = EntityHandle.None;
+        var handle = EntityHandle.None;
         var indexed = false;
 
         try
@@ -252,8 +261,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
             if (!complete)
             {
                 Rollback(zone, handle, indexed: false);
-                return Result<EntityHandle>.Fail(
-                    CharacterErrors.MissingStateError("player components"));
+                return Result<EntityHandle>.Fail(CharacterErrors.MissingStateError("player components"));
             }
 
             foreach (var column in zone.World.Components.All)
@@ -294,7 +302,8 @@ public sealed class CharacterSpawner : ICharacterSpawner
 
             return Result<EntityHandle>.Ok(handle);
         }
-        catch (Exception exception) when (exception is KeyNotFoundException or ArgumentException or InvalidOperationException)
+        catch (Exception exception)
+            when (exception is KeyNotFoundException or ArgumentException or InvalidOperationException)
         {
             Rollback(zone, handle, indexed);
 
@@ -302,9 +311,9 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 exception,
                 "The character {CharacterId} could not be spawned in zone {ZoneId}.",
                 spawn.CharacterId,
-                zone.Id);
-            return Result<EntityHandle>.Fail(
-                CharacterErrors.MissingStateError("player world registration"));
+                zone.Id
+            );
+            return Result<EntityHandle>.Fail(CharacterErrors.MissingStateError("player world registration"));
         }
     }
 
@@ -322,13 +331,14 @@ public sealed class CharacterSpawner : ICharacterSpawner
         foreach (var slot in spawn.State.CustomEquipment)
         {
             var index = EquipmentSlotCatalog.IndexOf(content.Definitions, slot.SlotKey, slot.Copy);
-            if (index < EquipmentSlotCatalog.BuiltInCapacity || index >= EquipmentState.Capacity)
+            if (index is < EquipmentSlotCatalog.BuiltInCapacity or >= EquipmentState.Capacity)
             {
                 _logger.LogWarning(
                     "The saved equipment slot '{SlotKey}#{Copy}' of character {CharacterId} is no longer defined by the content and is ignored.",
                     slot.SlotKey,
                     slot.Copy,
-                    spawn.CharacterId);
+                    spawn.CharacterId
+                );
                 continue;
             }
 
@@ -339,7 +349,11 @@ public sealed class CharacterSpawner : ICharacterSpawner
     }
 
     // After a change of class the saved look may not be one the class offers.
-    private static void KeepLookOfClass(Simulation.Ecs.World world, EntityHandle handle, ClassDefinition classDefinition)
+    private static void KeepLookOfClass(
+        Simulation.Ecs.World world,
+        EntityHandle handle,
+        ClassDefinition classDefinition
+    )
     {
         var look = world.Read<Appearance>(handle).Look;
         if (!look.IsEmpty && !classDefinition.Looks.IsEmpty && !classDefinition.TryGetLook(look.Value, out _))
@@ -358,7 +372,11 @@ public sealed class CharacterSpawner : ICharacterSpawner
         if (_variables is not null)
         {
             EventTriggers.LoggedIn(
-                _variables, content, new EntityKey(spawn.CharacterId), isNew: spawn.State.PlayedTicks == 0);
+                _variables,
+                content,
+                new EntityKey(spawn.CharacterId),
+                isNew: spawn.State.PlayedTicks == 0
+            );
         }
     }
 
@@ -369,8 +387,11 @@ public sealed class CharacterSpawner : ICharacterSpawner
         return _variables is null
             ? default
             : new NameStyle(
-                FixedString64.From(_variables.GetText(VariableScope.Character, spawn.CharacterId, NameStyle.TitleVariable)),
-                (uint)_variables.GetCharacterNumber(character, NameStyle.ColorVariable));
+                FixedString64.From(
+                    _variables.GetText(VariableScope.Character, spawn.CharacterId, NameStyle.TitleVariable)
+                ),
+                (uint)_variables.GetCharacterNumber(character, NameStyle.ColorVariable)
+            );
     }
 
     /// <summary>Applies the saved sections.</summary>
@@ -383,46 +404,52 @@ public sealed class CharacterSpawner : ICharacterSpawner
         ContentSnapshot content,
         EntityHandle handle,
         CharacterSpawnRequest spawn,
-        Tick tick)
+        Tick tick
+    )
     {
         // The saved section is the truth for this character: values left from an earlier session go.
         _variables?.ClearOwner(VariableScope.Character, spawn.CharacterId);
 
         var nowUtc = TimeProvider.System.GetUtcNow();
         var away = nowUtc > spawn.State.LastSeenAt ? nowUtc - spawn.State.LastSeenAt : TimeSpan.Zero;
-        var scope = new SaveScope(
-            content,
-            tick,
-            _rate.TicksFor(away),
-            (kind, key) => _logger.LogWarning(
+        var scope = new SaveScope(content, tick, _rate.TicksFor(away), (kind, key) =>
+            _logger.LogWarning(
                 "The saved {Kind} '{Key}' of character {CharacterId} is no longer defined by the content and is ignored.",
                 kind,
                 key,
-                spawn.CharacterId));
+                spawn.CharacterId
+            )
+        );
         foreach (var section in spawn.State.Sections)
         {
             if (string.Equals(section.Name, VariableStore.CharacterSectionName, StringComparison.Ordinal))
             {
-                if (_variables is not null
-                    && !_variables.TryRestoreCharacterSection(new EntityKey(spawn.CharacterId), section.Data))
+                if (
+                    _variables is not null
+                    && !_variables.TryRestoreCharacterSection(new EntityKey(spawn.CharacterId), section.Data)
+                )
                 {
                     _logger.LogWarning(
                         "The saved variables of character {CharacterId} could not all be read. What was read is used, the saved data is kept as it is, and changes made to variables in this session are not saved.",
-                        spawn.CharacterId);
+                        spawn.CharacterId
+                    );
                 }
 
                 continue;
             }
 
-            var saved = new CryBits.Contracts.Modules.ModuleSaveSection(section.Name, section.Version, section.Data);
-            if (!zone.World.Components.TryRestoreSaved(zone.World, handle, in scope, saved)
-                && zone.World.Components.HasSaved(section.Name))
+            var saved = new Contracts.Modules.ModuleSaveSection(section.Name, section.Version, section.Data);
+            if (
+                !zone.World.Components.TryRestoreSaved(zone.World, handle, in scope, saved)
+                && zone.World.Components.HasSaved(section.Name)
+            )
             {
                 _logger.LogError(
                     "The saved section {Section} version {Version} of character {CharacterId} cannot be read, so the character does not enter the world.",
                     section.Name,
                     section.Version,
-                    spawn.CharacterId);
+                    spawn.CharacterId
+                );
                 return section.Name;
             }
         }
@@ -444,7 +471,8 @@ public sealed class CharacterSpawner : ICharacterSpawner
         CharacterSpawnRequest spawn,
         ClassDefinition classDefinition,
         out Position position,
-        out Error error)
+        out Error error
+    )
     {
         position = new Position(spawn.State.Map, spawn.State.World, spawn.State.Facing, spawn.State.Floor);
         error = default;
@@ -457,21 +485,21 @@ public sealed class CharacterSpawner : ICharacterSpawner
         if (!MapBelongs(content, zone, classDefinition.StartMap))
         {
             error = CharacterErrors.ContentNotReadyError(
-                "The class start map is not part of the zone's pinned content revision.");
+                "The class start map is not part of the zone's pinned content revision."
+            );
             return false;
         }
 
         position = new Position(
             classDefinition.StartMap,
             classDefinition.StartPosition.ToWorldCenter(),
-            classDefinition.StartDirection);
+            classDefinition.StartDirection
+        );
         return true;
     }
 
     private static bool MapBelongs(ContentSnapshot content, ZoneState zone, MapId map) =>
-        !map.IsEmpty
-        && content.Maps.TryGet(map, out var contentMap)
-        && zone.Simulates(contentMap.Definition);
+        !map.IsEmpty && content.Maps.TryGet(map, out var contentMap) && zone.Simulates(contentMap.Definition);
 
     /// <summary>Finds the open tile nearest to a preferred one, searching outward ring by ring.</summary>
     private static bool TryFindFreeTile(MapWalls walls, TilePosition preferred, out TilePosition tile)
@@ -483,8 +511,10 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 for (var x = -radius; x <= radius; x++)
                 {
                     tile = new TilePosition(preferred.X + x, preferred.Y + y);
-                    if (Math.Max(Math.Abs(x), Math.Abs(y)) == radius
-                        && FreeMovementKernel.Fits(walls, tile.ToWorldCenter(), CharacterBody.Box))
+                    if (
+                        Math.Max(Math.Abs(x), Math.Abs(y)) == radius
+                        && FreeMovementKernel.Fits(walls, tile.ToWorldCenter(), CharacterBody.Box)
+                    )
                     {
                         return true;
                     }

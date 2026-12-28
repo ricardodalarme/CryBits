@@ -23,9 +23,7 @@ public sealed class EfAdminAuditRepository : IAdminAuditRepository
     }
 
     /// <inheritdoc />
-    public async Task<Result> RecordAsync(
-        AdminAuditRecord record,
-        CancellationToken cancellationToken = default)
+    public async Task<Result> RecordAsync(AdminAuditRecord record, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(record);
 
@@ -66,7 +64,8 @@ public sealed class EfAdminAuditRepository : IAdminAuditRepository
     /// <inheritdoc />
     public async Task<Result<ImmutableArray<AdminAuditRecord>>> ListRecentAsync(
         int limit,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (limit <= 0)
         {
@@ -75,8 +74,8 @@ public sealed class EfAdminAuditRepository : IAdminAuditRepository
 
         try
         {
-            var entities = await _context.AdminAudit
-                .AsNoTracking()
+            var entities = await _context
+                .AdminAudit.AsNoTracking()
                 .OrderByDescending(entry => entry.OccurredAt)
                 .ThenByDescending(entry => entry.Id)
                 .Take(limit)
@@ -100,13 +99,17 @@ public sealed class EfAdminAuditRepository : IAdminAuditRepository
                             entity.Outcome,
                             entity.ErrorCode,
                             entity.RoleId,
-                            entity.RoleName));
+                            entity.RoleName
+                        )
+                    );
                 }
                 catch (ArgumentException exception)
                 {
                     return Result<ImmutableArray<AdminAuditRecord>>.Fail(
                         PersistenceErrors.InvalidStateError(
-                            $"Admin audit {entity.Id} violates a durable invariant: {exception.Message}"));
+                            $"Admin audit {entity.Id} violates a durable invariant: {exception.Message}"
+                        )
+                    );
                 }
             }
 
@@ -118,8 +121,7 @@ public sealed class EfAdminAuditRepository : IAdminAuditRepository
         }
         catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
         {
-            return Result<ImmutableArray<AdminAuditRecord>>.Fail(
-                StorageErrors.Map(exception, "Listing admin audits"));
+            return Result<ImmutableArray<AdminAuditRecord>>.Fail(StorageErrors.Map(exception, "Listing admin audits"));
         }
     }
 }

@@ -1,6 +1,6 @@
-using CryBits.Networking.Messages;
 using System.Globalization;
 using System.Text;
+using CryBits.Networking.Messages;
 
 namespace CryBits.Server.Accounts;
 
@@ -36,15 +36,16 @@ public static class NameRules
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        var decomposed = name.Trim()
-            .Normalize(NormalizationForm.FormKC)
-            .Normalize(NormalizationForm.FormD);
+        var decomposed = name.Trim().Normalize(NormalizationForm.FormKC).Normalize(NormalizationForm.FormD);
         var builder = new StringBuilder(decomposed.Length);
         foreach (var character in decomposed)
         {
-            if (CharUnicodeInfo.GetUnicodeCategory(character) is UnicodeCategory.NonSpacingMark
-                or UnicodeCategory.SpacingCombiningMark
-                or UnicodeCategory.EnclosingMark)
+            if (
+                CharUnicodeInfo.GetUnicodeCategory(character)
+                is UnicodeCategory.NonSpacingMark
+                    or UnicodeCategory.SpacingCombiningMark
+                    or UnicodeCategory.EnclosingMark
+            )
             {
                 continue;
             }
@@ -143,14 +144,17 @@ public static class NameRules
             }
 
             var category = CharUnicodeInfo.GetUnicodeCategory(character);
-            if (category is UnicodeCategory.UppercaseLetter
-                or UnicodeCategory.LowercaseLetter
-                or UnicodeCategory.TitlecaseLetter
-                or UnicodeCategory.ModifierLetter
-                or UnicodeCategory.OtherLetter
-                or UnicodeCategory.NonSpacingMark
-                or UnicodeCategory.SpacingCombiningMark
-                or UnicodeCategory.EnclosingMark)
+            if (
+                category
+                is UnicodeCategory.UppercaseLetter
+                    or UnicodeCategory.LowercaseLetter
+                    or UnicodeCategory.TitlecaseLetter
+                    or UnicodeCategory.ModifierLetter
+                    or UnicodeCategory.OtherLetter
+                    or UnicodeCategory.NonSpacingMark
+                    or UnicodeCategory.SpacingCombiningMark
+                    or UnicodeCategory.EnclosingMark
+            )
             {
                 return true;
             }
@@ -166,20 +170,22 @@ public static class NameRules
         var builder = new StringBuilder(normalized.Length);
         foreach (var character in normalized)
         {
-            builder.Append(character switch
-            {
-                '0' => 'O',
-                '1' => 'I',
-                '2' => 'Z',
-                '3' => 'E',
-                '4' => 'A',
-                '5' => 'S',
-                '6' => 'G',
-                '7' => 'T',
-                '8' => 'B',
-                '9' => 'G',
-                _ => character,
-            });
+            builder.Append(
+                character switch
+                {
+                    '0' => 'O',
+                    '1' => 'I',
+                    '2' => 'Z',
+                    '3' => 'E',
+                    '4' => 'A',
+                    '5' => 'S',
+                    '6' => 'G',
+                    '7' => 'T',
+                    '8' => 'B',
+                    '9' => 'G',
+                    _ => character,
+                }
+            );
         }
 
         return builder.ToString();

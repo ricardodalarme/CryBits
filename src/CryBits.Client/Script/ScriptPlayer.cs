@@ -47,7 +47,20 @@ public sealed class ScriptPlayer
     private const double PointerPatienceSeconds = 5;
 
     private static readonly HashSet<string> Commands =
-        ["screen", "expect", "click", "hover", "type", "key", "hold", "wait", "size", "screenshot", "drag", "quit"];
+    [
+        "screen",
+        "expect",
+        "click",
+        "hover",
+        "type",
+        "key",
+        "hold",
+        "wait",
+        "size",
+        "screenshot",
+        "drag",
+        "quit",
+    ];
 
     private readonly List<(int Line, string Command, string Argument)> _lines;
     private bool _interactive;
@@ -59,7 +72,10 @@ public sealed class ScriptPlayer
     private bool _pressed;
     private Keys[] _keys = [];
 
-    private ScriptPlayer(List<(int, string, string)> lines) => _lines = lines;
+    private ScriptPlayer(List<(int, string, string)> lines)
+    {
+        _lines = lines;
+    }
 
     /// <summary>Whether every command given so far has ended.</summary>
     public bool Idle => _next >= _lines.Count;
@@ -81,15 +97,17 @@ public sealed class ScriptPlayer
     public string Typed { get; private set; } = string.Empty;
 
     /// <summary>The mouse of this frame.</summary>
-    public MouseState Mouse => new(
-        _pointer.X,
-        _pointer.Y,
-        0,
-        _pressed ? ButtonState.Pressed : ButtonState.Released,
-        ButtonState.Released,
-        ButtonState.Released,
-        ButtonState.Released,
-        ButtonState.Released);
+    public MouseState Mouse =>
+        new(
+            _pointer.X,
+            _pointer.Y,
+            0,
+            _pressed ? ButtonState.Pressed : ButtonState.Released,
+            ButtonState.Released,
+            ButtonState.Released,
+            ButtonState.Released,
+            ButtonState.Released
+        );
 
     /// <summary>The keyboard of this frame.</summary>
     public KeyboardState Keyboard => new(_keys);
@@ -169,7 +187,8 @@ public sealed class ScriptPlayer
                 Fail(line, $"'{command} {argument}' did not happen within {Patience(command)} seconds.");
             }
         }
-        catch (Exception exception) when (exception is FormatException or ArgumentException or IndexOutOfRangeException or OverflowException)
+        catch (Exception exception)
+            when (exception is FormatException or ArgumentException or IndexOutOfRangeException or OverflowException)
         {
             Fail(line, exception.Message);
         }
@@ -203,8 +222,9 @@ public sealed class ScriptPlayer
             case "screen":
                 return target.ScreenName == argument;
             case "expect":
-                return target.TextOf(words[0])?.Contains(
-                    argument[words[0].Length..].Trim(), StringComparison.OrdinalIgnoreCase) == true;
+                return target
+                        .TextOf(words[0])
+                        ?.Contains(argument[words[0].Length..].Trim(), StringComparison.OrdinalIgnoreCase) == true;
             case "click":
             case "hover":
                 return Point(command == "click", words, target);
@@ -227,7 +247,8 @@ public sealed class ScriptPlayer
                 var size = argument.Split('x');
                 target.Resize(
                     int.Parse(size[0], CultureInfo.InvariantCulture),
-                    int.Parse(size[1], CultureInfo.InvariantCulture));
+                    int.Parse(size[1], CultureInfo.InvariantCulture)
+                );
                 return true;
             case "screenshot":
                 target.Screenshot(argument);
@@ -297,7 +318,8 @@ public sealed class ScriptPlayer
         {
             return new Point(
                 int.Parse(name[..comma], CultureInfo.InvariantCulture),
-                int.Parse(name[(comma + 1)..], CultureInfo.InvariantCulture));
+                int.Parse(name[(comma + 1)..], CultureInfo.InvariantCulture)
+            );
         }
 
         var colon = name.IndexOf(':', StringComparison.Ordinal);

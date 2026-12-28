@@ -1,6 +1,4 @@
-using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Diagnostics;
-using CryBits.Core.Ids;
 
 namespace CryBits.Content.Pipeline.Authoring;
 
@@ -20,11 +18,7 @@ internal static class AuthoringValues
     /// <param name="source">The diagnostic source.</param>
     /// <param name="field">The field name.</param>
     /// <returns>The identity, or <see cref="Guid.Empty"/> when missing or malformed.</returns>
-    internal static System.Guid RequiredGuid(
-        CompileDiagnosticBag diagnostics,
-        string? text,
-        string source,
-        string field)
+    internal static Guid RequiredGuid(CompileDiagnosticBag diagnostics, string? text, string source, string field)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -32,11 +26,12 @@ internal static class AuthoringValues
                 CompileDiagnosticCodes.InvalidId,
                 FormattableString.Invariant($"The field '{field}' requires a UUID."),
                 source,
-                FormattableString.Invariant($"Add a canonical UUID to '{field}'."));
-            return System.Guid.Empty;
+                FormattableString.Invariant($"Add a canonical UUID to '{field}'.")
+            );
+            return Guid.Empty;
         }
 
-        if (System.Guid.TryParseExact(text, "D", out var value) && value != System.Guid.Empty)
+        if (Guid.TryParseExact(text, "D", out var value) && value != Guid.Empty)
         {
             return value;
         }
@@ -45,8 +40,9 @@ internal static class AuthoringValues
             CompileDiagnosticCodes.InvalidId,
             FormattableString.Invariant($"The field '{field}' is not a canonical non-empty UUID: '{text}'."),
             source,
-            FormattableString.Invariant($"Use the lowercase 8-4-4-4-12 form in '{field}'."));
-        return System.Guid.Empty;
+            FormattableString.Invariant($"Use the lowercase 8-4-4-4-12 form in '{field}'.")
+        );
+        return Guid.Empty;
     }
 
     /// <summary>Reads a required invariant string.</summary>
@@ -55,11 +51,7 @@ internal static class AuthoringValues
     /// <param name="source">The diagnostic source.</param>
     /// <param name="field">The field name.</param>
     /// <returns>The text, or the empty string when absent.</returns>
-    internal static string Text(
-        CompileDiagnosticBag diagnostics,
-        string? text,
-        string source,
-        string field)
+    internal static string Text(CompileDiagnosticBag diagnostics, string? text, string source, string field)
     {
         if (!string.IsNullOrWhiteSpace(text))
         {
@@ -70,7 +62,8 @@ internal static class AuthoringValues
             CompileDiagnosticCodes.InvalidValue,
             FormattableString.Invariant($"The field '{field}' is required."),
             source,
-            FormattableString.Invariant($"Set '{field}' to a non-empty value."));
+            FormattableString.Invariant($"Set '{field}' to a non-empty value.")
+        );
         return string.Empty;
     }
 
@@ -85,11 +78,7 @@ internal static class AuthoringValues
     /// <param name="source">The diagnostic source.</param>
     /// <param name="field">The field name.</param>
     /// <returns>The value, or zero when absent.</returns>
-    internal static int Int(
-        CompileDiagnosticBag diagnostics,
-        int? value,
-        string source,
-        string field)
+    internal static int Int(CompileDiagnosticBag diagnostics, int? value, string source, string field)
     {
         if (value is { } present)
         {
@@ -100,7 +89,8 @@ internal static class AuthoringValues
             CompileDiagnosticCodes.InvalidValue,
             FormattableString.Invariant($"The field '{field}' requires an integer."),
             source,
-            FormattableString.Invariant($"Set '{field}' to an integer."));
+            FormattableString.Invariant($"Set '{field}' to an integer.")
+        );
         return 0;
     }
 
@@ -110,11 +100,7 @@ internal static class AuthoringValues
     /// <param name="source">The diagnostic source.</param>
     /// <param name="field">The field name.</param>
     /// <returns>The value, or <see langword="false"/> when absent.</returns>
-    internal static bool Bool(
-        CompileDiagnosticBag diagnostics,
-        bool? value,
-        string source,
-        string field)
+    internal static bool Bool(CompileDiagnosticBag diagnostics, bool? value, string source, string field)
     {
         if (value is { } present)
         {
@@ -125,7 +111,8 @@ internal static class AuthoringValues
             CompileDiagnosticCodes.InvalidValue,
             FormattableString.Invariant($"The field '{field}' requires a boolean."),
             source,
-            FormattableString.Invariant($"Set '{field}' to true or false."));
+            FormattableString.Invariant($"Set '{field}' to true or false.")
+        );
         return false;
     }
 
@@ -135,15 +122,15 @@ internal static class AuthoringValues
     /// <param name="value">The parsed value.</param>
     /// <returns><see langword="true"/> when the text names a defined value.</returns>
     internal static bool TryParseEnum<TEnum>(string? text, out TEnum value)
-        where TEnum : struct, System.Enum
+        where TEnum : struct, Enum
     {
         if (!string.IsNullOrEmpty(text))
         {
-            foreach (var name in System.Enum.GetNames<TEnum>())
+            foreach (var name in Enum.GetNames<TEnum>())
             {
                 if (string.Equals(name, text, StringComparison.OrdinalIgnoreCase))
                 {
-                    value = System.Enum.Parse<TEnum>(name);
+                    value = Enum.Parse<TEnum>(name);
                     return true;
                 }
             }

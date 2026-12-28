@@ -69,8 +69,12 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
 
         var folder = Path.Combine(gameFolder, "definitions", name);
         return Directory.Exists(folder)
-            ? Directory.GetFiles(folder, "*.json").Order(StringComparer.Ordinal).Select(path =>
-                ($"definitions/{name}/{Path.GetFileName(path)}", (Func<byte[]>)(() => File.ReadAllBytes(path))))
+            ? Directory
+                .GetFiles(folder, "*.json")
+                .Order(StringComparer.Ordinal)
+                .Select(path =>
+                    ($"definitions/{name}/{Path.GetFileName(path)}", (Func<byte[]>)(() => File.ReadAllBytes(path)))
+                )
             : [];
     }
 
@@ -78,11 +82,14 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
     public void RefuseUnread(IEnumerable<string> names)
     {
         var known = names.ToHashSet(StringComparer.Ordinal);
-        _errors.AddRange((_documents ?? [])
-            .Where(document => !known.Contains(document.Type))
-            .Select(document =>
-                $"{document.File}: the game was built with a module that defines '{document.Type}', which is not "
-                + "loaded. Add its DLL to the game's modules folder."));
+        _errors.AddRange(
+            (_documents ?? [])
+                .Where(document => !known.Contains(document.Type))
+                .Select(document =>
+                    $"{document.File}: the game was built with a module that defines '{document.Type}', which is not "
+                    + "loaded. Add its DLL to the game's modules folder."
+                )
+        );
     }
 
     /// <summary>Checks rules and references once every catalog is read.</summary>
@@ -92,8 +99,13 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
         {
             _errors.AddRange(ModuleReferences.Problems(definition).Select(problem => $"{file}: {problem}"));
 
-            _errors.AddRange(ModuleReferences.FindMissing(definition, _set).Select(missing =>
-                $"{file}: field '{missing.Field}' refers to {missing.Target.Name} {missing.Id}, which does not exist."));
+            _errors.AddRange(
+                ModuleReferences
+                    .FindMissing(definition, _set)
+                    .Select(missing =>
+                        $"{file}: field '{missing.Field}' refers to {missing.Target.Name} {missing.Id}, which does not exist."
+                    )
+            );
         }
 
         return _errors.Count == 0 ? _set : throw new ModuleException(string.Join(Environment.NewLine, _errors));
@@ -101,8 +113,11 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
 
     private sealed class LocalizationKeyConverter : JsonConverter<LocalizationKey>
     {
-        public override LocalizationKey Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-            new(reader.GetString());
+        public override LocalizationKey Read(
+            ref Utf8JsonReader reader,
+            Type typeToConvert,
+            JsonSerializerOptions options
+        ) => new(reader.GetString());
 
         public override void Write(Utf8JsonWriter writer, LocalizationKey value, JsonSerializerOptions options) =>
             writer.WriteStringValue(value.Value);
@@ -114,11 +129,16 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
             typeToConvert.IsGenericType && typeToConvert.GetGenericTypeDefinition() == typeof(ContentId<>);
 
         public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options) =>
-            (JsonConverter)Activator.CreateInstance(typeof(Converter<>).MakeGenericType(typeToConvert.GetGenericArguments()))!;
+            (JsonConverter)
+                Activator.CreateInstance(typeof(Converter<>).MakeGenericType(typeToConvert.GetGenericArguments()))!;
 
         private sealed class Converter<T> : JsonConverter<ContentId<T>>
         {
-            public override ContentId<T> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            public override ContentId<T> Read(
+                ref Utf8JsonReader reader,
+                Type typeToConvert,
+                JsonSerializerOptions options
+            ) =>
                 reader.TryGetGuid(out var id)
                     ? new ContentId<T>(id)
                     : throw new JsonException("An id must be a UUID, such as 0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b.");
@@ -130,7 +150,8 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
             public override ContentId<T> ReadAsPropertyName(
                 ref Utf8JsonReader reader,
                 Type typeToConvert,
-                JsonSerializerOptions options) =>
+                JsonSerializerOptions options
+            ) =>
                 Guid.TryParse(reader.GetString(), out var id)
                     ? new ContentId<T>(id)
                     : throw new JsonException("A key must be a UUID.");
@@ -138,7 +159,8 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
             public override void WriteAsPropertyName(
                 Utf8JsonWriter writer,
                 ContentId<T> value,
-                JsonSerializerOptions options) => writer.WritePropertyName(value.Value.ToString());
+                JsonSerializerOptions options
+            ) => writer.WritePropertyName(value.Value.ToString());
         }
     }
 }

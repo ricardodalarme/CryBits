@@ -28,25 +28,24 @@ internal sealed partial class WorldView
 
     /// <summary>Whether the character's walk plays its own step sounds.</summary>
     public bool HasOwnSteps(EntityKey key) =>
-        _replica.TryGet(key, out ReplicaEntity? entity)
+        _replica.TryGet(key, out var entity)
         && BodyOf(entity) is { SpriteSheet: { } sheet }
         && sheet.TryGetAnimation(CharacterAnimationNames.Walk, out var walk)
         && walk!.Marks.Any(static mark => mark.Kind == AnimationMarkKind.Sound);
 
     /// <summary>The seconds from an attacker starting to strike until the blow lands.</summary>
     public double HitDelaySeconds(EntityKey attacker) =>
-        _replica.TryGet(attacker, out ReplicaEntity? entity) && BodyOf(entity) is { SpriteSheet: { } sheet } body
-            ? AnimationMarks.HitDelayTicks(body, CharacterAnimationPlayer.DirectionIndex(sheet.Directions, entity)) / (double)TickRate
+        _replica.TryGet(attacker, out var entity) && BodyOf(entity) is { SpriteSheet: { } sheet } body
+            ? AnimationMarks.HitDelayTicks(body, CharacterAnimationPlayer.DirectionIndex(sheet.Directions, entity))
+                / (double)TickRate
             : 0;
 
     /// <summary>The seconds a damage or what it shows waits: only a blow that reaches its target has a marked step.</summary>
     public double HitDelaySeconds(in ClientEvent raised) =>
-        raised is DamageRaised { Source: DamageSource.Swing }
-        && (HitOutcome)raised.Detail != HitOutcome.Heal
+        raised is DamageRaised { Source: DamageSource.Swing } && (HitOutcome)raised.Detail != HitOutcome.Heal
             ? HitDelaySeconds(raised.Subject)
-            : raised is VisualCueRaised { OnBlow: true }
-                ? HitDelaySeconds(raised.Target)
-                : 0;
+        : raised is VisualCueRaised { OnBlow: true } ? HitDelaySeconds(raised.Target)
+        : 0;
 
     private AssetDescriptor? BodyOf(ReplicaEntity entity) =>
         _content.Assets.TryGet(CharacterLookResolver.BodySheet(entity, _content.Definitions), out var asset)
@@ -55,9 +54,11 @@ internal sealed partial class WorldView
 
     private void ObserveMarks(ReplicaEntity entity)
     {
-        if (BodyOf(entity) is not { } body
+        if (
+            BodyOf(entity) is not { } body
             || CharacterAnimationSelector.Playing(entity, body, CueFor(entity), _animationTick) is not { } playing
-            || playing.Clip.Marks.IsEmpty)
+            || playing.Clip.Marks.IsEmpty
+        )
         {
             _pictures.Remove(entity.Key);
             return;
@@ -67,8 +68,8 @@ internal sealed partial class WorldView
         var picture = CharacterAnimationPlayer.Picture(entity, body, playing, shown, ArtPixel);
         // An animation on the clock started when it says; walking and standing are one long run.
         var since = playing.Walking || playing.Clip.Loop ? 0 : _animationTick - playing.Elapsed;
-        var before = _pictures.TryGetValue(entity.Key, out var last)
-            && last.Clip == playing.Clip.Name && last.Since == since
+        var before =
+            _pictures.TryGetValue(entity.Key, out var last) && last.Clip == playing.Clip.Name && last.Since == since
                 ? last.Picture
                 : -1;
         _pictures[entity.Key] = (playing.Clip.Name, since, picture);
@@ -88,10 +89,14 @@ internal sealed partial class WorldView
             {
                 MarkSounds.Add(new MarkSound(new AssetId(mark.Reference), entity.Key, shown));
             }
-            else if (mark.Kind == AnimationMarkKind.Effect
+            else if (
+                mark.Kind == AnimationMarkKind.Effect
                 && _content.Definitions.VisualEffects.TryGet(
-                    new ContentId<VisualEffectDefinition>(mark.Reference), out var effect)
-                && Anchors(entity.Key) is { } at)
+                    new ContentId<VisualEffectDefinition>(mark.Reference),
+                    out var effect
+                )
+                && Anchors(entity.Key) is { } at
+            )
             {
                 _visuals.Start(effect, VisualStage.SeedFor(shown, _animationTick), entity.Key, at);
                 if (effect.Sound is { } sound)

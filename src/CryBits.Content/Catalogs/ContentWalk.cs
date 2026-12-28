@@ -1,9 +1,9 @@
-using CryBits.Content.Localization;
-using CryBits.Core.Ids;
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using CryBits.Content.Localization;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Catalogs;
 
@@ -82,10 +82,12 @@ public static class ContentWalk
         }
 
         var type = value.GetType();
-        if (value is string or LocalizationKey or AssetId or MapId
+        if (
+            value is string or LocalizationKey or AssetId or MapId
             || type.IsPrimitive
             || type.IsEnum
-            || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ContentId<>)))
+            || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ContentId<>))
+        )
         {
             return;
         }
@@ -115,8 +117,10 @@ public static class ContentWalk
         }
 
         // Core values, such as positions and bounds, hold no reference, and their computed sizes can overflow.
-        if (type.Namespace?.StartsWith("System", StringComparison.Ordinal) != true
-            && type.Namespace?.StartsWith("CryBits.Core", StringComparison.Ordinal) != true)
+        if (
+            type.Namespace?.StartsWith("System", StringComparison.Ordinal) != true
+            && type.Namespace?.StartsWith("CryBits.Core", StringComparison.Ordinal) != true
+        )
         {
             Members(value, field, depth, visit);
         }
@@ -126,9 +130,11 @@ public static class ContentWalk
     {
         foreach (var property in value.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public))
         {
-            if (property.GetIndexParameters().Length > 0
+            if (
+                property.GetIndexParameters().Length > 0
                 || property.PropertyType.IsByRefLike
-                || (depth == 0 && property.Name == "Id"))
+                || (depth == 0 && property.Name == "Id")
+            )
             {
                 continue;
             }
@@ -139,7 +145,8 @@ public static class ContentWalk
                 path.Length == 0 ? name : $"{path}.{name}",
                 property.IsDefined(typeof(RequiredMemberAttribute), inherit: true),
                 depth + 1,
-                visit);
+                visit
+            );
         }
     }
 }

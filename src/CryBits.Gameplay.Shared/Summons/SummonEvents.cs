@@ -38,7 +38,8 @@ public readonly partial record struct SummonSpawnedEvent(
     long ExpiresAtTick,
     MapId Map,
     WorldPosition At,
-    Tick Tick);
+    Tick Tick
+);
 
 /// <summary>A fact: a summon ended and is about to leave the world.</summary>
 /// <param name="Summon">The zone-local handle of the summon.</param>
@@ -52,4 +53,5 @@ public readonly partial record struct SummonEndedEvent(
     EntityHandle Owner,
     ContentId<SummonDefinition> Definition,
     SummonEndReason Reason,
-    Tick Tick);
+    Tick Tick
+);

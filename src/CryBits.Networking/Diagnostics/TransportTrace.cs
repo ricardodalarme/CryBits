@@ -37,7 +37,8 @@ public sealed class TransportTrace
 
         foreach (var entry in _entries)
         {
-            builder.Append(entry.Time.Ticks.ToString(CultureInfo.InvariantCulture))
+            builder
+                .Append(entry.Time.Ticks.ToString(CultureInfo.InvariantCulture))
                 .Append(' ')
                 .Append(entry.Session.ToString())
                 .Append(' ')

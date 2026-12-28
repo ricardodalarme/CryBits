@@ -1,12 +1,11 @@
-using CryBits.Content.Pipeline.Session;
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
-using CryBits.Editor.Services;
-using System.Collections.Immutable;
 
 namespace CryBits.Editor.Panels.Maps;
 
@@ -17,7 +16,10 @@ public sealed class MapDraft
 {
     private readonly Action<string> _report;
 
-    internal MapDraft(Action<string> report) => _report = report;
+    internal MapDraft(Action<string> report)
+    {
+        _report = report;
+    }
 
     /// <summary>Raised when the session changed or another map was asked for.</summary>
     internal event Action? Changed;
@@ -135,11 +137,8 @@ public sealed class MapDraft
 
     internal void Unsubscribe()
     {
-        if (Session is not null)
-        {
-            Session.StateChanged -= OnSessionStateChanged;
-            Session = null;
-        }
+        Session?.StateChanged -= OnSessionStateChanged;
+        Session = null;
     }
 
     /// <summary>Drops the maps. The open map stays wanted, so the next snapshot can return to it.</summary>

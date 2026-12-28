@@ -1,11 +1,10 @@
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using CryBits.Core.Diagnostics;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using RoslynDiagnostic = Microsoft.CodeAnalysis.Diagnostic;
 using RoslynSeverity = Microsoft.CodeAnalysis.DiagnosticSeverity;
 
@@ -44,8 +43,9 @@ namespace CryBits.Content.Pipeline.Scripts;
 /// </remarks>
 public sealed class ScriptCompiler
 {
-    private static readonly CSharpParseOptions ParseOptions =
-        CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Latest);
+    private static readonly CSharpParseOptions ParseOptions = CSharpParseOptions.Default.WithLanguageVersion(
+        LanguageVersion.Latest
+    );
 
     private static readonly CSharpCompilationOptions CompilationOptions = new(
         OutputKind.DynamicallyLinkedLibrary,
@@ -54,7 +54,8 @@ public sealed class ScriptCompiler
         allowUnsafe: false,
         concurrentBuild: false,
         deterministic: true,
-        nullableContextOptions: NullableContextOptions.Disable);
+        nullableContextOptions: NullableContextOptions.Disable
+    );
 
     private readonly ScriptReferenceSet _references;
     private readonly Lock _gate = new();
@@ -71,9 +72,7 @@ public sealed class ScriptCompiler
     /// The engine assembly does not contain the bundled reference assemblies.
     /// </exception>
     public ScriptCompiler()
-        : this(ScriptReferenceSet.LoadEmbedded())
-    {
-    }
+        : this(ScriptReferenceSet.LoadEmbedded()) { }
 
     /// <summary>Creates a compiler over an explicit reference set.</summary>
     /// <param name="references">The framework reference assemblies scripts compile against.</param>
@@ -101,8 +100,7 @@ public sealed class ScriptCompiler
     /// <param name="scriptsRoot">The directory that holds the game's script files.</param>
     /// <returns>The compile result, including diagnostics and deterministic assembly bytes.</returns>
     /// <exception cref="ArgumentException"><paramref name="scriptsRoot"/> is blank.</exception>
-    public ScriptCompilationResult CompileDirectory(string scriptsRoot) =>
-        CompileDirectory(scriptsRoot, []);
+    public ScriptCompilationResult CompileDirectory(string scriptsRoot) => CompileDirectory(scriptsRoot, []);
 
     /// <summary>Compiles every <c>.cs</c> file under a scripts directory with extra references.</summary>
     /// <param name="scriptsRoot">The directory that holds the game's script files.</param>
@@ -111,7 +109,8 @@ public sealed class ScriptCompiler
     /// <exception cref="ArgumentException"><paramref name="scriptsRoot"/> is blank.</exception>
     public ScriptCompilationResult CompileDirectory(
         string scriptsRoot,
-        ImmutableArray<ScriptReferenceAssembly> references)
+        ImmutableArray<ScriptReferenceAssembly> references
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(scriptsRoot);
         if (!Directory.Exists(scriptsRoot))
@@ -119,7 +118,8 @@ public sealed class ScriptCompiler
             return Failure(
                 ScriptDiagnosticCodes.SourceMissing,
                 "The scripts directory does not exist.",
-                "Create the scripts folder or pass an existing directory.");
+                "Create the scripts folder or pass an existing directory."
+            );
         }
 
         var files = new List<string>();
@@ -135,7 +135,8 @@ public sealed class ScriptCompiler
             return Failure(
                 ScriptDiagnosticCodes.SourceUnreadable,
                 "The scripts directory cannot be read.",
-                "Check the folder permissions and try again.");
+                "Check the folder permissions and try again."
+            );
         }
 
         var sources = ImmutableArray.CreateBuilder<ScriptSource>(files.Count);
@@ -152,7 +153,7 @@ public sealed class ScriptCompiler
             try
             {
                 // A string literal that spans lines takes the file's line endings, which differ per checkout.
-                string text = File.ReadAllText(fullPath).Replace("\r\n", "\n", StringComparison.Ordinal);
+                var text = File.ReadAllText(fullPath).Replace("\r\n", "\n", StringComparison.Ordinal);
                 sources.Add(new ScriptSource(relativePath, text));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -168,9 +169,11 @@ public sealed class ScriptCompiler
                             0,
                             0,
                             "The script file cannot be read.",
-                            "Check the file permissions and try again."),
+                            "Check the file permissions and try again."
+                        ),
                     ],
-                    false);
+                    false
+                );
             }
         }
 
@@ -191,10 +194,9 @@ public sealed class ScriptCompiler
         {
             return Failure(
                 ScriptDiagnosticCodes.ReferenceMissing,
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Script compilation cannot start: {missingReference}."),
-                "Rebuild the engine with its bundled reference assemblies, or pass a complete reference set.");
+                string.Create(CultureInfo.InvariantCulture, $"Script compilation cannot start: {missingReference}."),
+                "Rebuild the engine with its bundled reference assemblies, or pass a complete reference set."
+            );
         }
 
         if (string.IsNullOrWhiteSpace(request.AssemblyName))
@@ -202,7 +204,8 @@ public sealed class ScriptCompiler
             return Failure(
                 ScriptDiagnosticCodes.InvalidRequest,
                 "The script assembly name is missing.",
-                "Set ScriptCompilationRequest.AssemblyName to a non-empty name.");
+                "Set ScriptCompilationRequest.AssemblyName to a non-empty name."
+            );
         }
 
         var sourceValidation = ValidateSources(request.Sources, out var sources);
@@ -220,8 +223,7 @@ public sealed class ScriptCompiler
         _baseKey ??= ComputeBaseKey();
         var additionalKey = ComputeAdditionalKey(additionalReferences);
         var fingerprint = ComputeFingerprint(request.AssemblyName, sources, _baseKey, additionalKey);
-        if (_cachedResult is not null
-            && string.Equals(_cachedFingerprint, fingerprint, StringComparison.Ordinal))
+        if (_cachedResult is not null && string.Equals(_cachedFingerprint, fingerprint, StringComparison.Ordinal))
         {
             return _cachedResult.WithFromCache();
         }
@@ -242,13 +244,16 @@ public sealed class ScriptCompiler
         string assemblyName,
         string referenceKey,
         ImmutableArray<CachedTree> trees,
-        ImmutableArray<MetadataReference> metadataReferences)
+        ImmutableArray<MetadataReference> metadataReferences
+    )
     {
         var previous = _previous;
-        if (previous is not null
+        if (
+            previous is not null
             && string.Equals(previous.ReferenceKey, referenceKey, StringComparison.Ordinal)
             && string.Equals(previous.AssemblyName, assemblyName, StringComparison.Ordinal)
-            && SamePaths(previous.Trees, trees))
+            && SamePaths(previous.Trees, trees)
+        )
         {
             var compilation = previous.Compilation;
             for (var index = 0; index < trees.Length; index++)
@@ -289,9 +294,11 @@ public sealed class ScriptCompiler
         var builder = ImmutableArray.CreateBuilder<CachedTree>(sources.Length);
         foreach (var (path, text) in sources)
         {
-            if (previousByPath is not null
+            if (
+                previousByPath is not null
                 && previousByPath.TryGetValue(path, out var cached)
-                && string.Equals(cached.Text, text, StringComparison.Ordinal))
+                && string.Equals(cached.Text, text, StringComparison.Ordinal)
+            )
             {
                 builder.Add(cached);
                 continue;
@@ -304,9 +311,10 @@ public sealed class ScriptCompiler
         return builder.ToImmutable();
     }
 
-    private ScriptCompilationResult Emit(
+    private static ScriptCompilationResult Emit(
         CSharpCompilation compilation,
-        ImmutableArray<ScriptReferenceAssembly> additionalReferences)
+        ImmutableArray<ScriptReferenceAssembly> additionalReferences
+    )
     {
         using var stream = new MemoryStream();
         var emitResult = compilation.Emit(stream);
@@ -323,39 +331,45 @@ public sealed class ScriptCompiler
             diagnostics.Add(MapDiagnostic(diagnostic, compilation, models));
         }
 
-        if (!emitResult.Success && !diagnostics.Exists(static diagnostic => diagnostic.Severity == Core.Diagnostics.DiagnosticSeverity.Error))
+        if (
+            !emitResult.Success
+            && !diagnostics.Exists(static diagnostic =>
+                diagnostic.Severity == Core.Diagnostics.DiagnosticSeverity.Error
+            )
+        )
         {
-            diagnostics.Add(new ScriptDiagnostic(
-                ScriptDiagnosticCodes.CompilationFailed,
-                Core.Diagnostics.DiagnosticSeverity.Error,
-                string.Empty,
-                0,
-                0,
-                "Script compilation failed without a located compiler error.",
-                "Report this as a compiler defect."));
+            diagnostics.Add(
+                new ScriptDiagnostic(
+                    ScriptDiagnosticCodes.CompilationFailed,
+                    Core.Diagnostics.DiagnosticSeverity.Error,
+                    string.Empty,
+                    0,
+                    0,
+                    "Script compilation failed without a located compiler error.",
+                    "Report this as a compiler defect."
+                )
+            );
         }
 
         diagnostics.AddRange(ScriptApiPolicy.Analyze(compilation, models, additionalReferences));
 
         var ordered = OrderDiagnostics(diagnostics);
-        var success = emitResult.Success
+        var success =
+            emitResult.Success
             && !ordered.Any(static diagnostic => diagnostic.Severity == Core.Diagnostics.DiagnosticSeverity.Error);
         if (!success)
         {
             return new ScriptCompilationResult(false, [], ordered, false);
         }
 
-        return new ScriptCompilationResult(
-            true,
-            ImmutableArray.Create(stream.ToArray()),
-            ordered,
-            false);
+        return new ScriptCompilationResult(true, ImmutableArray.Create(stream.ToArray()), ordered, false);
     }
 
     private static ScriptDiagnostic MapDiagnostic(
         RoslynDiagnostic diagnostic,
         CSharpCompilation compilation,
-        Dictionary<SyntaxTree, SemanticModel> models)
+        Dictionary<SyntaxTree, SemanticModel> models
+    )
     {
         var filePath = string.Empty;
         var line = 0;
@@ -384,33 +398,36 @@ public sealed class ScriptCompiler
             }
         }
 
-        var suggestion = diagnostic.Severity == RoslynSeverity.Error
-            ? ScriptSuggestionFinder.Suggest(diagnostic, model)
-            : null;
+        var suggestion =
+            diagnostic.Severity == RoslynSeverity.Error ? ScriptSuggestionFinder.Suggest(diagnostic, model) : null;
 
         return new ScriptDiagnostic(
             diagnostic.Id,
-            diagnostic.Severity == RoslynSeverity.Error ? Core.Diagnostics.DiagnosticSeverity.Error : Core.Diagnostics.DiagnosticSeverity.Warning,
+            diagnostic.Severity == RoslynSeverity.Error
+                ? Core.Diagnostics.DiagnosticSeverity.Error
+                : Core.Diagnostics.DiagnosticSeverity.Warning,
             filePath,
             line,
             column,
             diagnostic.GetMessage(CultureInfo.InvariantCulture),
-            suggestion);
+            suggestion
+        );
     }
 
     private ImmutableArray<MetadataReference> GetMetadataReferences(
         ImmutableArray<ScriptReferenceAssembly> additionalReferences,
-        string additionalKey)
+        string additionalKey
+    )
     {
-        if (_combinedReferences is not null
-            && string.Equals(_additionalKey, additionalKey, StringComparison.Ordinal))
+        if (_combinedReferences is not null && string.Equals(_additionalKey, additionalKey, StringComparison.Ordinal))
         {
             return _combinedReferences.Value;
         }
 
         _baseReferences ??= _references.CreateMetadataReferences();
         var builder = ImmutableArray.CreateBuilder<MetadataReference>(
-            _baseReferences.Value.Length + additionalReferences.Length);
+            _baseReferences.Value.Length + additionalReferences.Length
+        );
         builder.AddRange(_baseReferences.Value);
         foreach (var reference in additionalReferences)
         {
@@ -455,7 +472,8 @@ public sealed class ScriptCompiler
         string assemblyName,
         ImmutableArray<(string Path, string Text)> sources,
         string baseKey,
-        string additionalKey)
+        string additionalKey
+    )
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         AppendString(hash, "CryBits.ScriptCompiler.v1");
@@ -506,7 +524,8 @@ public sealed class ScriptCompiler
 
     private static ScriptCompilationResult? ValidateSources(
         ImmutableArray<ScriptSource> input,
-        out ImmutableArray<(string Path, string Text)> sources)
+        out ImmutableArray<(string Path, string Text)> sources
+    )
     {
         sources = [];
         if (input.IsDefaultOrEmpty)
@@ -514,7 +533,8 @@ public sealed class ScriptCompiler
             return Failure(
                 ScriptDiagnosticCodes.NoSources,
                 "No script sources were supplied.",
-                "Add a C# .cs file under the game's scripts folder.");
+                "Add a C# .cs file under the game's scripts folder."
+            );
         }
 
         var diagnostics = new List<ScriptDiagnostic>();
@@ -524,28 +544,37 @@ public sealed class ScriptCompiler
         {
             if (source is null || string.IsNullOrWhiteSpace(source.Path) || source.Text is null)
             {
-                diagnostics.Add(new ScriptDiagnostic(
-                    ScriptDiagnosticCodes.InvalidSource,
-                    Core.Diagnostics.DiagnosticSeverity.Error,
-                    source?.Path ?? string.Empty,
-                    0,
-                    0,
-                    "A script source needs a non-empty path and source text.",
-                    "Pass a ScriptSource with the file path and its source text."));
+                diagnostics.Add(
+                    new ScriptDiagnostic(
+                        ScriptDiagnosticCodes.InvalidSource,
+                        Core.Diagnostics.DiagnosticSeverity.Error,
+                        source?.Path ?? string.Empty,
+                        0,
+                        0,
+                        "A script source needs a non-empty path and source text.",
+                        "Pass a ScriptSource with the file path and its source text."
+                    )
+                );
                 continue;
             }
 
             var path = source.Path.Replace('\\', '/');
             if (!seen.Add(path))
             {
-                diagnostics.Add(new ScriptDiagnostic(
-                    ScriptDiagnosticCodes.DuplicateSource,
-                    Core.Diagnostics.DiagnosticSeverity.Error,
-                    path,
-                    0,
-                    0,
-                    string.Create(CultureInfo.InvariantCulture, $"The script path '{path}' is supplied more than once."),
-                    "Give every script file a unique relative path."));
+                diagnostics.Add(
+                    new ScriptDiagnostic(
+                        ScriptDiagnosticCodes.DuplicateSource,
+                        Core.Diagnostics.DiagnosticSeverity.Error,
+                        path,
+                        0,
+                        0,
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"The script path '{path}' is supplied more than once."
+                        ),
+                        "Give every script file a unique relative path."
+                    )
+                );
                 continue;
             }
 
@@ -558,13 +587,14 @@ public sealed class ScriptCompiler
         }
 
         normalized.Sort(static (left, right) => string.CompareOrdinal(left.Path, right.Path));
-        sources = ImmutableArray.CreateRange(normalized);
+        sources = [.. normalized];
         return null;
     }
 
     private static ScriptCompilationResult? ValidateReferences(
         ImmutableArray<ScriptReferenceAssembly> input,
-        out ImmutableArray<ScriptReferenceAssembly> references)
+        out ImmutableArray<ScriptReferenceAssembly> references
+    )
     {
         references = [];
         if (input.IsDefaultOrEmpty)
@@ -577,27 +607,33 @@ public sealed class ScriptCompiler
         {
             if (reference is null || reference.Image.IsDefaultOrEmpty)
             {
-                diagnostics.Add(new ScriptDiagnostic(
-                    ScriptDiagnosticCodes.InvalidReference,
-                    Core.Diagnostics.DiagnosticSeverity.Error,
-                    string.Empty,
-                    0,
-                    0,
-                    "An additional script reference has no assembly image.",
-                    "Pass a reference loaded from an existing assembly file."));
+                diagnostics.Add(
+                    new ScriptDiagnostic(
+                        ScriptDiagnosticCodes.InvalidReference,
+                        Core.Diagnostics.DiagnosticSeverity.Error,
+                        string.Empty,
+                        0,
+                        0,
+                        "An additional script reference has no assembly image.",
+                        "Pass a reference loaded from an existing assembly file."
+                    )
+                );
                 continue;
             }
 
             if (string.IsNullOrWhiteSpace(reference.Name))
             {
-                diagnostics.Add(new ScriptDiagnostic(
-                    ScriptDiagnosticCodes.InvalidReference,
-                    Core.Diagnostics.DiagnosticSeverity.Error,
-                    string.Empty,
-                    0,
-                    0,
-                    "An additional script reference has no name.",
-                    "Name the reference after its assembly file."));
+                diagnostics.Add(
+                    new ScriptDiagnostic(
+                        ScriptDiagnosticCodes.InvalidReference,
+                        Core.Diagnostics.DiagnosticSeverity.Error,
+                        string.Empty,
+                        0,
+                        0,
+                        "An additional script reference has no name.",
+                        "Name the reference after its assembly file."
+                    )
+                );
             }
         }
 
@@ -615,8 +651,10 @@ public sealed class ScriptCompiler
         while (index < ordered.Length)
         {
             var groupEnd = index + 1;
-            while (groupEnd < ordered.Length
-                && string.Equals(ordered[groupEnd].Name, ordered[index].Name, StringComparison.Ordinal))
+            while (
+                groupEnd < ordered.Length
+                && string.Equals(ordered[groupEnd].Name, ordered[index].Name, StringComparison.Ordinal)
+            )
             {
                 groupEnd++;
             }
@@ -633,16 +671,20 @@ public sealed class ScriptCompiler
 
             if (conflict)
             {
-                diagnostics.Add(new ScriptDiagnostic(
-                    ScriptDiagnosticCodes.InvalidReference,
-                    Core.Diagnostics.DiagnosticSeverity.Error,
-                    string.Empty,
-                    0,
-                    0,
-                    string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"Two script references named '{ordered[index].Name}' have different assembly images."),
-                    "Pass one image for each reference name."));
+                diagnostics.Add(
+                    new ScriptDiagnostic(
+                        ScriptDiagnosticCodes.InvalidReference,
+                        Core.Diagnostics.DiagnosticSeverity.Error,
+                        string.Empty,
+                        0,
+                        0,
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"Two script references named '{ordered[index].Name}' have different assembly images."
+                        ),
+                        "Pass one image for each reference name."
+                    )
+                );
             }
             else if (!ContainsImage(kept, ordered[index].Image))
             {
@@ -657,7 +699,7 @@ public sealed class ScriptCompiler
             return new ScriptCompilationResult(false, [], OrderDiagnostics(diagnostics), false);
         }
 
-        references = ImmutableArray.CreateRange(kept);
+        references = [.. kept];
         return null;
     }
 
@@ -692,7 +734,7 @@ public sealed class ScriptCompiler
     private static ImmutableArray<ScriptDiagnostic> OrderDiagnostics(List<ScriptDiagnostic> diagnostics)
     {
         diagnostics.Sort(CompareDiagnostics);
-        return ImmutableArray.CreateRange(diagnostics);
+        return [.. diagnostics];
     }
 
     private static int CompareDiagnostics(ScriptDiagnostic left, ScriptDiagnostic right)
@@ -731,7 +773,8 @@ public sealed class ScriptCompiler
         string? suggestion,
         string filePath = "",
         int line = 0,
-        int column = 0) =>
+        int column = 0
+    ) =>
         new(
             false,
             [],
@@ -743,9 +786,11 @@ public sealed class ScriptCompiler
                     line,
                     column,
                     message,
-                    suggestion),
+                    suggestion
+                ),
             ],
-            false);
+            false
+        );
 
     private readonly record struct CachedTree(string Path, string Text, SyntaxTree Tree);
 
@@ -753,5 +798,6 @@ public sealed class ScriptCompiler
         string ReferenceKey,
         string AssemblyName,
         ImmutableArray<CachedTree> Trees,
-        CSharpCompilation Compilation);
+        CSharpCompilation Compilation
+    );
 }

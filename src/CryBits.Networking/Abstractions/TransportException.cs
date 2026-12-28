@@ -28,25 +28,36 @@ public sealed class TransportException : Exception
     /// <summary>Creates a transport exception carrying <paramref name="error"/>.</summary>
     /// <param name="error">The failure class and message.</param>
     public TransportException(TransportError error)
-        : base(error.Message) => TransportErrorValue = error;
+        : base(error.Message)
+    {
+        TransportErrorValue = error;
+    }
 
     /// <summary>Creates a transport exception carrying <paramref name="error"/> and a cause.</summary>
     /// <param name="error">The failure class and message.</param>
     /// <param name="innerException">The underlying failure.</param>
     public TransportException(TransportError error, Exception innerException)
-        : base(error.Message, innerException) => TransportErrorValue = error;
+        : base(error.Message, innerException)
+    {
+        TransportErrorValue = error;
+    }
 
     /// <summary>Creates a transport exception with an explicit message.</summary>
     /// <param name="message">The diagnostic message.</param>
     public TransportException(string message)
-        : base(message) => TransportErrorValue = new TransportError(TransportErrorCode.Internal, message);
+        : base(message)
+    {
+        TransportErrorValue = new TransportError(TransportErrorCode.Internal, message);
+    }
 
     /// <summary>Creates a transport exception with an explicit message and a cause.</summary>
     /// <param name="message">The diagnostic message.</param>
     /// <param name="innerException">The underlying failure.</param>
     public TransportException(string message, Exception innerException)
-        : base(message, innerException) =>
+        : base(message, innerException)
+    {
         TransportErrorValue = new TransportError(TransportErrorCode.Internal, message);
+    }
 
     /// <summary>The failure class and message.</summary>
     public TransportError TransportErrorValue { get; }
@@ -62,9 +73,12 @@ public sealed class TransportException : Exception
     /// <param name="capacity">The queue capacity in messages.</param>
     /// <returns>An exception with <see cref="TransportErrorCode.Backpressure"/>.</returns>
     public static TransportException Backpressure(ChannelKind channel, int capacity) =>
-        new(new TransportError(
-            TransportErrorCode.Backpressure,
-            $"The {channel} channel queue is full ({capacity} messages)."));
+        new(
+            new TransportError(
+                TransportErrorCode.Backpressure,
+                $"The {channel} channel queue is full ({capacity} messages)."
+            )
+        );
 
     /// <summary>Creates the exception reported when a channel is reused with a different delivery mode.</summary>
     /// <param name="channel">The channel already bound to another mode.</param>
@@ -74,8 +88,12 @@ public sealed class TransportException : Exception
     public static TransportException DeliveryModeConflict(
         ChannelKind channel,
         DeliveryMode bound,
-        DeliveryMode requested) =>
-        new(new TransportError(
-            TransportErrorCode.Unsupported,
-            $"The {channel} channel is already bound to {bound} and cannot carry {requested}."));
+        DeliveryMode requested
+    ) =>
+        new(
+            new TransportError(
+                TransportErrorCode.Unsupported,
+                $"The {channel} channel is already bound to {bound} and cannot carry {requested}."
+            )
+        );
 }

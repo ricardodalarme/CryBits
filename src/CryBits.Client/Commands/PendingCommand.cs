@@ -1,8 +1,6 @@
 using CryBits.Contracts.Movement;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
 using CryBits.Contracts.Movement.Free;
-using System.Collections.Immutable;
+using CryBits.Core.Math;
 
 namespace CryBits.Client.Commands;
 
@@ -51,7 +49,8 @@ public readonly record struct PendingCommand(
     Direction Direction,
     MovementMode Mode,
     int Slot,
-    byte Heading = 0)
+    byte Heading = 0
+)
 {
     /// <summary>Creates a move command.</summary>
     /// <param name="sequence">The monotonic client sequence; never zero.</param>

@@ -54,7 +54,8 @@ public static class XxHash64
                     offset += 32;
                 }
 
-                accumulator = BitOperations.RotateLeft(v1, 1)
+                accumulator =
+                    BitOperations.RotateLeft(v1, 1)
                     + BitOperations.RotateLeft(v2, 7)
                     + BitOperations.RotateLeft(v3, 12)
                     + BitOperations.RotateLeft(v4, 18);

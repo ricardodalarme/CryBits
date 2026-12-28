@@ -1,16 +1,14 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Content.Pipeline.Authoring;
-using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Validation;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Pipeline.Workspace.Validation;
+using CryBits.Content.Validation;
 using CryBits.Core.Ids;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 
 namespace CryBits.Content.Pipeline.Tools;
 
@@ -30,26 +28,25 @@ namespace CryBits.Content.Pipeline.Tools;
 /// return to the last valid saved state. This mirrors the editor's validation-before-save rule.
 /// </para>
 /// </remarks>
-public sealed partial class ContentProject
+public sealed partial class ContentProject : IDisposable
 {
-    private readonly ProjectFolder _folder;
     private readonly ProjectFolderStore _store;
     private readonly ContentVocabulary _effects;
     private readonly ProjectSession _session;
 
     private ContentProject(ProjectFolder folder, ContentVocabulary effects)
     {
-        _folder = folder;
+        Folder = folder;
         _effects = effects;
         _store = new ProjectFolderStore(folder);
         _session = new ProjectSession(folder.Snapshot, _store, effects);
     }
 
     /// <summary>The project folder this session writes to.</summary>
-    public ProjectFolder Folder => _folder;
+    public ProjectFolder Folder { get; }
 
     /// <summary>The absolute path of the project folder.</summary>
-    public string Root => _folder.Path;
+    public string Root => Folder.Path;
 
     /// <summary>The current draft snapshot, including staged edits.</summary>
     /// <exception cref="InvalidOperationException">
@@ -65,6 +62,9 @@ public sealed partial class ContentProject
 
     /// <summary>The number of undo groups in the session.</summary>
     public int UndoDepth => _session.UndoDepth;
+
+    /// <inheritdoc />
+    public void Dispose() => _session.Dispose();
 
     /// <summary>Opens an existing project folder.</summary>
     /// <param name="path">The project folder path.</param>
@@ -87,10 +87,7 @@ public sealed partial class ContentProject
     /// </param>
     /// <returns>A session over the new project.</returns>
     /// <exception cref="ProjectFolderException">The folder is not empty or cannot be compiled.</exception>
-    public static ContentProject Create(
-        string path,
-        ContentProjectTemplate template,
-        ContentVocabulary? effects = null)
+    public static ContentProject Create(string path, ContentProjectTemplate template, ContentVocabulary? effects = null)
     {
         var registry = effects ?? ContentVocabulary.BuiltIn;
         var folder = template switch
@@ -133,7 +130,8 @@ public sealed partial class ContentProject
             throw new ContentToolException(
                 "content.asset.manifest-read-failed",
                 FormattableString.Invariant($"assets.json could not be read: {exception.Message}"),
-                exception);
+                exception
+            );
         }
 
         ReadOnlySpan<byte> text = bytes;
@@ -145,17 +143,23 @@ public sealed partial class ContentProject
         JsonObject root;
         try
         {
-            root = JsonNode.Parse(
+            root =
+                JsonNode.Parse(
                     text,
-                    documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip }) as JsonObject
-                ?? throw new ContentToolException("content.asset.manifest-invalid", "assets.json must be a JSON object.");
+                    documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip }
+                ) as JsonObject
+                ?? throw new ContentToolException(
+                    "content.asset.manifest-invalid",
+                    "assets.json must be a JSON object."
+                );
         }
         catch (JsonException exception)
         {
             throw new ContentToolException(
                 "content.asset.manifest-invalid",
                 FormattableString.Invariant($"assets.json is not valid JSON: {exception.Message}"),
-                exception);
+                exception
+            );
         }
 
         if (root["assets"] is not JsonArray list)
@@ -199,7 +203,8 @@ public sealed partial class ContentProject
 
         throw new ContentToolException(
             "content.asset.manifest-invalid",
-            FormattableString.Invariant($"assets.json field '{field}' must be a string."));
+            FormattableString.Invariant($"assets.json field '{field}' must be a string.")
+        );
     }
 
     /// <summary>Applies edits as one undo step and saves when the draft has no errors.</summary>
@@ -238,7 +243,8 @@ public sealed partial class ContentProject
         {
             throw new ContentToolException(
                 "content.undo.invalid-steps",
-                FormattableString.Invariant($"Undo steps must be at least 1, but it is {steps}."));
+                FormattableString.Invariant($"Undo steps must be at least 1, but it is {steps}.")
+            );
         }
 
         var depth = _session.UndoDepth;
@@ -247,7 +253,9 @@ public sealed partial class ContentProject
             throw new ContentToolException(
                 "content.undo.empty",
                 FormattableString.Invariant(
-                    $"There {(depth == 1 ? "is" : "are")} only {depth} change group(s) to undo, but {steps} were requested."));
+                    $"There {(depth == 1 ? "is" : "are")} only {depth} change group(s) to undo, but {steps} were requested."
+                )
+            );
         }
 
         Repeat(_session.Undo, steps);
@@ -256,7 +264,8 @@ public sealed partial class ContentProject
             Repeat(_session.Redo, steps);
             throw new ContentToolException(
                 "content.undo.invalid-draft",
-                "The undo would leave a draft with validation errors, so nothing was changed. Fix the draft or use revert_all.");
+                "The undo would leave a draft with validation errors, so nothing was changed. Fix the draft or use revert_all."
+            );
         }
 
         return Finish(rollback: () => Repeat(_session.Redo, steps));
@@ -302,7 +311,10 @@ public sealed partial class ContentProject
 
         rollback();
         throw saved.Outcome == SaveOutcome.Conflict
-            ? new ContentToolException("project.changed", $"{saved.Message} Reopen the project before editing those files.")
+            ? new ContentToolException(
+                "project.changed",
+                $"{saved.Message} Reopen the project before editing those files."
+            )
             : new ContentToolException("project.save-failed", saved.Message);
     }
 }

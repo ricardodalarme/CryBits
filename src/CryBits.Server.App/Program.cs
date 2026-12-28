@@ -1,31 +1,31 @@
 using CryBits.Server.App;
 using CryBits.Server.Operations;
 using CryBits.Server.Setup;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 var migrate = args.Contains("--migrate", StringComparer.Ordinal);
 var exitOnEof = args.Contains("--exit-on-eof", StringComparer.Ordinal);
-var arguments = args
-    .Where(static argument => argument is not "--migrate" and not "--exit-on-eof")
-    .ToArray();
+var arguments = args.Where(static argument => argument is not "--migrate" and not "--exit-on-eof").ToArray();
 var builder = WebApplication.CreateBuilder(arguments);
-builder.Configuration.AddCommandLine(arguments, new Dictionary<string, string>
-{
-    ["--game"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.Game)}",
-    ["--listen"] = $"{ServerOptions.SectionName}:Network:ListenHost",
-    ["--port"] = $"{ServerOptions.SectionName}:Network:ListenPort",
-    ["--database"] = $"{ServerOptions.SectionName}:ConnectionString",
-    ["--development"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.Development)}",
-    ["--seed"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.ZoneWorldSeed)}",
-    ["--real-clock"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.ClockFollowsRealTime)}",
-    ["--record"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.Record)}",
-    ["--public-host"] = $"{ServerOptions.SectionName}:Network:PublicHost",
-    ["--login-host"] = $"{ServerOptions.SectionName}:Network:LoginHost",
-    ["--login-port"] = $"{ServerOptions.SectionName}:Network:LoginPort",
-    ["--public-game-host"] = $"{ServerOptions.SectionName}:Network:PublicGameHost",
-    ["--public-game-port"] = $"{ServerOptions.SectionName}:Network:PublicGamePort",
-});
+builder.Configuration.AddCommandLine(
+    arguments,
+    new Dictionary<string, string>
+    {
+        ["--game"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.Game)}",
+        ["--listen"] = $"{ServerOptions.SectionName}:Network:ListenHost",
+        ["--port"] = $"{ServerOptions.SectionName}:Network:ListenPort",
+        ["--database"] = $"{ServerOptions.SectionName}:ConnectionString",
+        ["--development"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.Development)}",
+        ["--seed"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.ZoneWorldSeed)}",
+        ["--real-clock"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.ClockFollowsRealTime)}",
+        ["--record"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.Record)}",
+        ["--public-host"] = $"{ServerOptions.SectionName}:Network:PublicHost",
+        ["--login-host"] = $"{ServerOptions.SectionName}:Network:LoginHost",
+        ["--login-port"] = $"{ServerOptions.SectionName}:Network:LoginPort",
+        ["--public-game-host"] = $"{ServerOptions.SectionName}:Network:PublicGameHost",
+        ["--public-game-port"] = $"{ServerOptions.SectionName}:Network:PublicGamePort",
+    }
+);
 
 // Health and metrics stay on this computer. The default port 5000 is taken by AirPlay on macOS.
 if (string.IsNullOrEmpty(builder.Configuration["urls"]))
@@ -44,15 +44,17 @@ builder.Services.AddSingleton(new ServerConsoleOptions(exitOnEof));
 builder.Services.AddHostedService(provider => new ServerConsole(
     provider.GetRequiredService<CryBits.Server.Admin.IAdminService>(),
     provider.GetRequiredService<ServerConsoleOptions>(),
-    provider.GetRequiredService<IHostApplicationLifetime>()));
+    provider.GetRequiredService<IHostApplicationLifetime>()
+));
 builder.Services.AddHealthChecks().AddCheck<ServerHealthCheck>("server");
 
 // The host owns the graceful-shutdown budget; the server options feed it so one value governs both.
-var shutdownTimeoutSeconds =
-    builder.Configuration.GetValue<int?>($"{ServerOptions.SectionName}:{nameof(ServerOptions.ShutdownTimeoutSeconds)}")
-    ?? new ServerOptions().ShutdownTimeoutSeconds;
-builder.Services.Configure<HostOptions>(
-    options => options.ShutdownTimeout = TimeSpan.FromSeconds(shutdownTimeoutSeconds));
+var shutdownTimeoutSeconds = builder.Configuration.GetValue<int?>(
+    $"{ServerOptions.SectionName}:{nameof(ServerOptions.ShutdownTimeoutSeconds)}"
+) ?? new ServerOptions().ShutdownTimeoutSeconds;
+builder.Services.Configure<HostOptions>(options =>
+    options.ShutdownTimeout = TimeSpan.FromSeconds(shutdownTimeoutSeconds)
+);
 
 var app = builder.Build();
 
@@ -64,8 +66,9 @@ if (migrate)
     var backup = await backups.BeforeMigrationPathAsync();
     if (backup.IsFailure)
     {
-        Console.Error.WriteLine(
-            "The database could not be backed up before migrating: " + backup.Error.Message);
+        await Console
+            .Error.WriteLineAsync("The database could not be backed up before migrating: " + backup.Error.Message)
+            .ConfigureAwait(false);
         Environment.ExitCode = 1;
         return;
     }
@@ -86,14 +89,14 @@ try
 }
 catch (Exception error) when (error is not OutOfMemoryException)
 {
-    Console.Error.WriteLine("The game could not be loaded: " + error.Message);
+    await Console.Error.WriteLineAsync("The game could not be loaded: " + error.Message).ConfigureAwait(false);
     Environment.ExitCode = 1;
     return;
 }
 
 foreach (var warning in game.Warnings)
 {
-    Console.Error.WriteLine("Module warning: " + warning);
+    await Console.Error.WriteLineAsync("Module warning: " + warning).ConfigureAwait(false);
 }
 
 // Held while the server runs, before touching the SQLite file, so another server, single-player client,
@@ -101,7 +104,7 @@ foreach (var warning in game.Warnings)
 using var databaseLock = PersistenceBootstrapper.TryLockDatabase(startupOptions);
 if (databaseLock is null)
 {
-    Console.Error.WriteLine("Another server or a repair is using this database.");
+    await Console.Error.WriteLineAsync("Another server or a repair is using this database.").ConfigureAwait(false);
     Environment.ExitCode = 1;
     return;
 }
@@ -112,8 +115,7 @@ await PersistenceBootstrapper.CreateIfMissingAsync(startupOptions);
 var schema = await PersistenceBootstrapper.VerifyAsync(startupOptions);
 if (schema.IsFailure)
 {
-    throw new InvalidOperationException(
-        "The database schema is not compatible with this build: " + schema.Error.Code);
+    throw new InvalidOperationException("The database schema is not compatible with this build: " + schema.Error.Code);
 }
 
 ServerEndpoints.Map(app);

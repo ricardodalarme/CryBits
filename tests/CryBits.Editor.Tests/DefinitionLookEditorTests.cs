@@ -1,32 +1,26 @@
-using CryBits.Content.Pipeline.Session;
-using System.Collections.Immutable;
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.PropertyGrid.Controls;
 using Avalonia.VisualTree;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
 using CryBits.Editor.Views;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
 /// <summary>Round-trips class looks and item appearance through the forms and definition JSON.</summary>
 public sealed class DefinitionLookEditorTests
 {
-    private static readonly ContentId<LookDefinition> LookId =
-        new(Guid.Parse("33333333-0000-4000-8000-000000000033"));
+    private static readonly ContentId<LookDefinition> LookId = new(Guid.Parse("33333333-0000-4000-8000-000000000033"));
 
     private static readonly LocalizationKey LookName = new("class.test.look");
 
@@ -48,7 +42,8 @@ public sealed class DefinitionLookEditorTests
         Assert.Equal(LookLayerRole.Body, layers.Rows[0].Values[0]);
         Assert.Equal(
             EditorTestData.TextureId.Value.ToString("D"),
-            Assert.IsType<ReferenceChoice>(layers.Rows[0].Values[1]).Id);
+            Assert.IsType<ReferenceChoice>(layers.Rows[0].Values[1]).Id
+        );
         Assert.Equal(LookLayerRole.Hair, layers.Rows[1].Values[0]);
         Assert.Equal("#ff8000ff", layers.Rows[1].Values[3]);
         Assert.Equal("-1,10,10,10", layers.Rows[1].Values[4]);
@@ -73,20 +68,14 @@ public sealed class DefinitionLookEditorTests
         Assert.Equal(LookLayerRole.Body, look.Layers[1].Role);
 
         // Add a second look with a new layer; the form assigns a fresh identity.
-        var newLayer = new PropertyGridListRow(
-        [
+        var newLayer = new PropertyGridListRow([
             LookLayerRole.Boots,
             new ReferenceChoice(EditorTestData.TextureId.Value.ToString("D"), "tiles"),
             30,
             "",
             "",
         ]);
-        var newLook = new PropertyGridListRow(
-        [
-            string.Empty,
-            "Second look",
-            new PropertyGridListValue([newLayer]),
-        ]);
+        var newLook = new PropertyGridListRow([string.Empty, "Second look", new PropertyGridListValue([newLayer])]);
         form.SetValue("Looks", new PropertyGridListValue([editedLook, newLook]));
 
         Assert.True(session.TryGetDraftSnapshot(out draft));
@@ -103,11 +92,11 @@ public sealed class DefinitionLookEditorTests
         // Remove a layer from the added look.
         form.SetValue(
             "Looks",
-            new PropertyGridListValue(
-            [
+            new PropertyGridListValue([
                 editedLook,
                 new PropertyGridListRow([added.Id.Value.ToString("D"), "Second look", new PropertyGridListValue([])]),
-            ]));
+            ])
+        );
         Assert.True(session.TryGetDraftSnapshot(out draft));
         Assert.Empty(draft!.Definitions.Classes.Get(EditorTestData.ClassId).Looks[1].Layers);
     }
@@ -127,7 +116,8 @@ public sealed class DefinitionLookEditorTests
         Assert.Equal(LookLayerRole.Weapon, layerRow.Values[0]);
         Assert.Equal(
             EditorTestData.TextureId.Value.ToString("D"),
-            Assert.IsType<ReferenceChoice>(layerRow.Values[1]).Id);
+            Assert.IsType<ReferenceChoice>(layerRow.Values[1]).Id
+        );
         Assert.Equal(20, layerRow.Values[2]);
         var hidden = Assert.IsType<PropertyGridListValue>(form.GetValue("Appearance.HideRoles"));
         Assert.Equal(LookLayerRole.Hair, Assert.Single(hidden.Rows).Values[0]);
@@ -138,11 +128,11 @@ public sealed class DefinitionLookEditorTests
         form.SetValue("Appearance.AddLayers", new PropertyGridListValue([editedLayer]));
         form.SetValue(
             "Appearance.HideRoles",
-            new PropertyGridListValue(
-            [
+            new PropertyGridListValue([
                 new PropertyGridListRow([LookLayerRole.Hair]),
                 new PropertyGridListRow([LookLayerRole.Helmet]),
-            ]));
+            ])
+        );
 
         Assert.True(session.TryGetDraftSnapshot(out var draft));
         var updated = draft!.Definitions.Items.Get(EditorTestData.ItemId);
@@ -170,8 +160,13 @@ public sealed class DefinitionLookEditorTests
         try
         {
             var folder = EditorProjects.Open(game);
-            var paladin = folder.Snapshot.Definitions.Classes.Items.Single(static candidate => candidate.ParentClass is not null);
-            using var session = new ProjectSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
+            var paladin = folder.Snapshot.Definitions.Classes.Items.Single(static candidate =>
+                candidate.ParentClass is not null
+            );
+            using var session = new ProjectSession(
+                folder.Snapshot,
+                new FakeContentStore { BaseSnapshot = folder.Snapshot }
+            );
             var form = new DefinitionForm(typeof(ClassDefinition), DefinitionFormRegistry.Default, session);
             form.LoadExisting(paladin);
 
@@ -189,7 +184,10 @@ public sealed class DefinitionLookEditorTests
             Assert.True(saved.Locked);
             Assert.Equal(paladin.ParentClass, saved.ParentClass);
             Assert.Equal(paladin.Modifiers, saved.Modifiers);
-            Assert.Equal(paladin.LevelRewards.Select(static r => (r.Level, r.StatPoints)), saved.LevelRewards.Select(static r => (r.Level, r.StatPoints)));
+            Assert.Equal(
+                paladin.LevelRewards.Select(static r => (r.Level, r.StatPoints)),
+                saved.LevelRewards.Select(static r => (r.Level, r.StatPoints))
+            );
         }
         finally
         {
@@ -204,13 +202,18 @@ public sealed class DefinitionLookEditorTests
         try
         {
             var folder = EditorProjects.Open(game);
-            var classDefinition = folder.Snapshot.Definitions.Classes.Items
-                .First(static candidate => candidate.Looks.Length > 0);
-            var item = folder.Snapshot.Definitions.Items.Items
-                .First(static candidate => candidate.Appearance is not null);
+            var classDefinition = folder.Snapshot.Definitions.Classes.Items.First(static candidate =>
+                candidate.Looks.Length > 0
+            );
+            var item = folder.Snapshot.Definitions.Items.Items.First(static candidate =>
+                candidate.Appearance is not null
+            );
             var expectedLook = classDefinition.Looks[0];
             var expectedAppearance = item.Appearance!;
-            using var session = new ProjectSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
+            using var session = new ProjectSession(
+                folder.Snapshot,
+                new FakeContentStore { BaseSnapshot = folder.Snapshot }
+            );
             var classForm = new DefinitionForm(typeof(ClassDefinition), DefinitionFormRegistry.Default, session);
             var itemForm = new DefinitionForm(typeof(ItemDefinition), DefinitionFormRegistry.Default, session);
             classForm.LoadExisting(classDefinition);
@@ -220,23 +223,25 @@ public sealed class DefinitionLookEditorTests
             var looks = Assert.IsType<PropertyGridListValue>(classForm.GetValue("Looks"));
             var firstLook = new PropertyGridListRow([.. looks.Rows[0].Values]);
             var layers = Assert.IsType<PropertyGridListValue>(firstLook.Values[2]);
-            var layerRows = layers.Rows
-                .Select(static row => new PropertyGridListRow([.. row.Values]))
-                .ToArray();
+            var layerRows = layers.Rows.Select(static row => new PropertyGridListRow([.. row.Values])).ToArray();
             layerRows[0].Values[3] = "#123456ff";
             firstLook.Values[2] = new PropertyGridListValue(layerRows);
             classForm.SetValue(
                 "Looks",
-                new PropertyGridListValue([firstLook, .. looks.Rows.Skip(1).Select(static row => new PropertyGridListRow([.. row.Values]))]));
+                new PropertyGridListValue([
+                    firstLook,
+                    .. looks.Rows.Skip(1).Select(static row => new PropertyGridListRow([.. row.Values])),
+                ])
+            );
 
             var hidden = Assert.IsType<PropertyGridListValue>(itemForm.GetValue("Appearance.HideRoles"));
             itemForm.SetValue(
                 "Appearance.HideRoles",
-                new PropertyGridListValue(
-                [
+                new PropertyGridListValue([
                     .. hidden.Rows.Select(static row => new PropertyGridListRow([.. row.Values])),
                     new PropertyGridListRow([LookLayerRole.Boots]),
-                ]));
+                ])
+            );
 
             Assert.True(session.TryGetDraftSnapshot(out var draft));
             var written = folder.Save(draft!);
@@ -244,11 +249,14 @@ public sealed class DefinitionLookEditorTests
             Assert.Contains(
                 "\"looks\"",
                 File.ReadAllText(Path.Combine(game, "definitions", "classes.json")),
-                StringComparison.Ordinal);
-            var itemFile = Directory.EnumerateFiles(Path.Combine(game, "definitions"), "*.json")
+                StringComparison.Ordinal
+            );
+            var itemFile = Directory
+                .EnumerateFiles(Path.Combine(game, "definitions"), "*.json")
                 .Single(file =>
                     File.ReadAllText(file).Contains(item.Id.Value.ToString("D"), StringComparison.OrdinalIgnoreCase)
-                    && File.ReadAllText(file).Contains("\"appearance\"", StringComparison.Ordinal));
+                    && File.ReadAllText(file).Contains("\"appearance\"", StringComparison.Ordinal)
+                );
             Assert.Contains("\"appearance\"", File.ReadAllText(itemFile), StringComparison.Ordinal);
 
             var reopened = EditorProjects.Open(game).Snapshot;
@@ -271,81 +279,106 @@ public sealed class DefinitionLookEditorTests
     }
 
     [Fact]
-    public Task ClassLookForm_AddsReordersAndPicksSheetsThroughThePropertyGrid() => AvaloniaTestHost.RunAsync(async () =>
-    {
-        var snapshot = SnapshotWithLookAndAppearance();
-        using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
-        using var module = new DefinitionEditorViewModel(assetName: static id => id.Value.ToString("N"));
-        module.AttachSession(session);
-        module.SelectedKind = ContentType.Of<ClassDefinition>();
-        module.SelectedDefinition = module.Definitions.Single();
-        var view = new DefinitionModuleView { DataContext = module };
-        var window = new Window { Content = view, Width = 1440, Height = 2400 };
-        window.Show();
-        AvaloniaTestHost.Pump();
+    public Task ClassLookForm_AddsReordersAndPicksSheetsThroughThePropertyGrid() =>
+        AvaloniaTestHost.RunAsync(() =>
+        {
+            var snapshot = SnapshotWithLookAndAppearance();
+            using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
+            using var module = new DefinitionEditorViewModel(assetName: static id => id.Value.ToString("N"));
+            module.AttachSession(session);
+            module.SelectedKind = ContentType.Of<ClassDefinition>();
+            module.SelectedDefinition = module.Definitions.Single();
+            var view = new DefinitionModuleView { DataContext = module };
+            var window = new Window
+            {
+                Content = view,
+                Width = 1440,
+                Height = 2400,
+            };
+            window.Show();
+            AvaloniaTestHost.Pump();
 
-        var grid = Assert.IsType<PropertyGrid>(view.FindControl<PropertyGrid>("DefinitionPropertyGrid"));
-        Assert.NotNull(module.Form<ClassDefinition>().GetValue("Looks"));
-        var looksControl = LooksControl(grid);
+            var grid = Assert.IsType<PropertyGrid>(view.FindControl<PropertyGrid>("DefinitionPropertyGrid"));
+            Assert.NotNull(module.Form<ClassDefinition>().GetValue("Looks"));
+            var looksControl = LooksControl(grid);
 
-        // Add a second look.
-        var addLook = looksControl.GetVisualDescendants().OfType<Button>()
-            .Single(button => AutomationProperties.GetName(button) == "Add Looks");
-        addLook.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        AvaloniaTestHost.Pump();
-        Assert.True(session.TryGetDraftSnapshot(out var draft));
-        Assert.Equal(2, draft!.Definitions.Classes.Get(EditorTestData.ClassId).Looks.Length);
-        Assert.True(draft.Definitions.Classes.Get(EditorTestData.ClassId).Looks[1].Id.IsEmpty == false);
+            // Add a second look.
+            var addLook = looksControl
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => AutomationProperties.GetName(button) == "Add Looks");
+            addLook.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            AvaloniaTestHost.Pump();
+            Assert.True(session.TryGetDraftSnapshot(out var draft));
+            Assert.Equal(2, draft!.Definitions.Classes.Get(EditorTestData.ClassId).Looks.Length);
+            Assert.True(!draft.Definitions.Classes.Get(EditorTestData.ClassId).Looks[1].Id.IsEmpty);
 
-        // Add a layer to the new look and move the existing layers up.
-        looksControl = LooksControl(grid);
-        var newLayers = looksControl.GetVisualDescendants().OfType<DefinitionListControl>()
-            .Single(control => AutomationProperties.GetName(control) == "Looks row 2 Layers");
-        var addLayer = newLayers.GetVisualDescendants().OfType<Button>()
-            .Single(button => AutomationProperties.GetName(button) == "Add Looks row 2 Layers");
-        addLayer.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        AvaloniaTestHost.Pump();
-        Assert.True(session.TryGetDraftSnapshot(out draft));
-        Assert.Single(draft!.Definitions.Classes.Get(EditorTestData.ClassId).Looks[1].Layers);
+            // Add a layer to the new look and move the existing layers up.
+            looksControl = LooksControl(grid);
+            var newLayers = looksControl
+                .GetVisualDescendants()
+                .OfType<DefinitionListControl>()
+                .Single(control => AutomationProperties.GetName(control) == "Looks row 2 Layers");
+            var addLayer = newLayers
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => AutomationProperties.GetName(button) == "Add Looks row 2 Layers");
+            addLayer.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            AvaloniaTestHost.Pump();
+            Assert.True(session.TryGetDraftSnapshot(out draft));
+            Assert.Single(draft!.Definitions.Classes.Get(EditorTestData.ClassId).Looks[1].Layers);
 
-        looksControl = LooksControl(grid);
-        var firstLayers = looksControl.GetVisualDescendants().OfType<DefinitionListControl>()
-            .Single(control => AutomationProperties.GetName(control) == "Looks row 1 Layers");
-        var moveUp = firstLayers.GetVisualDescendants().OfType<Button>()
-            .Single(button => AutomationProperties.GetName(button) == "Move Looks row 1 Layers row 2 up");
-        moveUp.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        AvaloniaTestHost.Pump();
-        Assert.True(session.TryGetDraftSnapshot(out draft));
-        var reordered = draft!.Definitions.Classes.Get(EditorTestData.ClassId).Looks[0].Layers;
-        Assert.Equal(LookLayerRole.Hair, reordered[0].Role);
-        Assert.Equal(LookLayerRole.Body, reordered[1].Role);
+            looksControl = LooksControl(grid);
+            var firstLayers = looksControl
+                .GetVisualDescendants()
+                .OfType<DefinitionListControl>()
+                .Single(control => AutomationProperties.GetName(control) == "Looks row 1 Layers");
+            var moveUp = firstLayers
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => AutomationProperties.GetName(button) == "Move Looks row 1 Layers row 2 up");
+            moveUp.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            AvaloniaTestHost.Pump();
+            Assert.True(session.TryGetDraftSnapshot(out draft));
+            var reordered = draft!.Definitions.Classes.Get(EditorTestData.ClassId).Looks[0].Layers;
+            Assert.Equal(LookLayerRole.Hair, reordered[0].Role);
+            Assert.Equal(LookLayerRole.Body, reordered[1].Role);
 
-        // Pick a different sheet on the moved hair layer.
-        looksControl = LooksControl(grid);
-        firstLayers = looksControl.GetVisualDescendants().OfType<DefinitionListControl>()
-            .Single(control => AutomationProperties.GetName(control) == "Looks row 1 Layers");
-        var picker = firstLayers.GetVisualDescendants().OfType<ReferencePickerControl>()
-            .Single(control => AutomationProperties.GetName(control) == "Looks row 1 Layers row 1 Sheet");
-        var choose = picker.GetVisualDescendants().OfType<Button>()
-            .Single(button => AutomationProperties.GetName(button) == "Looks row 1 Layers row 1 Sheet: choose");
-        choose.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        AvaloniaTestHost.Pump();
-        var popup = picker.GetVisualDescendants().OfType<Popup>().Single();
-        var list = popup.Child!.GetVisualDescendants().OfType<ListBox>().Single();
-        list.SelectedItem = list.ItemsSource!.Cast<ReferenceChoice>()
-            .Single(choice => choice.Id == EditorTestData.IconId.Value.ToString("D"));
-        AvaloniaTestHost.Pump();
-        Assert.True(session.TryGetDraftSnapshot(out draft));
-        Assert.Equal(
-            EditorTestData.IconId,
-            draft!.Definitions.Classes.Get(EditorTestData.ClassId).Looks[0].Layers[0].Sheet);
+            // Pick a different sheet on the moved hair layer.
+            looksControl = LooksControl(grid);
+            firstLayers = looksControl
+                .GetVisualDescendants()
+                .OfType<DefinitionListControl>()
+                .Single(control => AutomationProperties.GetName(control) == "Looks row 1 Layers");
+            var picker = firstLayers
+                .GetVisualDescendants()
+                .OfType<ReferencePickerControl>()
+                .Single(control => AutomationProperties.GetName(control) == "Looks row 1 Layers row 1 Sheet");
+            var choose = picker
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => AutomationProperties.GetName(button) == "Looks row 1 Layers row 1 Sheet: choose");
+            choose.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            AvaloniaTestHost.Pump();
+            var popup = picker.GetVisualDescendants().OfType<Popup>().Single();
+            var list = popup.Child!.GetVisualDescendants().OfType<ListBox>().Single();
+            list.SelectedItem = list.ItemsSource!.Cast<ReferenceChoice>()
+                .Single(choice => choice.Id == EditorTestData.IconId.Value.ToString("D"));
+            AvaloniaTestHost.Pump();
+            Assert.True(session.TryGetDraftSnapshot(out draft));
+            Assert.Equal(
+                EditorTestData.IconId,
+                draft!.Definitions.Classes.Get(EditorTestData.ClassId).Looks[0].Layers[0].Sheet
+            );
 
-        window.Close();
-        AvaloniaTestHost.Pump();
-    });
+            window.Close();
+            AvaloniaTestHost.Pump();
+            return Task.CompletedTask;
+        });
 
     private static DefinitionListControl LooksControl(PropertyGrid grid) =>
-        grid.GetVisualDescendants().OfType<DefinitionListControl>()
+        grid.GetVisualDescendants()
+            .OfType<DefinitionListControl>()
             .Single(static control => AutomationProperties.GetName(control) == "Looks");
 
     private static ContentSnapshot SnapshotWithLookAndAppearance()
@@ -358,7 +391,12 @@ public sealed class DefinitionLookEditorTests
             Name = LookName,
             Layers =
             [
-                new LookLayer { Role = LookLayerRole.Body, Sheet = EditorTestData.TextureId, Order = 0 },
+                new LookLayer
+                {
+                    Role = LookLayerRole.Body,
+                    Sheet = EditorTestData.TextureId,
+                    Order = 0,
+                },
                 new LookLayer
                 {
                     Role = LookLayerRole.Hair,
@@ -376,7 +414,12 @@ public sealed class DefinitionLookEditorTests
             {
                 AddLayers =
                 [
-                    new LookLayer { Role = LookLayerRole.Weapon, Sheet = EditorTestData.TextureId, Order = 20 },
+                    new LookLayer
+                    {
+                        Role = LookLayerRole.Weapon,
+                        Sheet = EditorTestData.TextureId,
+                        Order = 20,
+                    },
                 ],
                 HideRoles = [LookLayerRole.Hair],
             },
@@ -386,10 +429,9 @@ public sealed class DefinitionLookEditorTests
         {
             var entries = localization.Locales["en"].Entries.SetItem(LookName, "Test Look");
             localization = new LocalizationSet(
-                localization.Locales.SetItem(
-                    "en",
-                    new LocalizationCatalog("en", entries)),
-                localization.FallbackLocale);
+                localization.Locales.SetItem("en", new LocalizationCatalog("en", entries)),
+                localization.FallbackLocale
+            );
         }
 
         return new ContentSnapshot(
@@ -400,10 +442,12 @@ public sealed class DefinitionLookEditorTests
                 new DefinitionCatalog<ItemDefinition>([item]),
                 definitions.Npcs,
                 definitions.Shops,
-                definitions.Tilesets),
+                definitions.Tilesets
+            ),
             baseSnapshot.Maps,
             baseSnapshot.Assets,
             baseSnapshot.Rules,
-            localization);
+            localization
+        );
     }
 }

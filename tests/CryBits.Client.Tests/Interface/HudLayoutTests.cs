@@ -1,11 +1,11 @@
-using CryBits.Gameplay.Shared.Hotbar;
+using System.Text.Json;
 using CryBits.Client.Game;
-using CryBits.Content.Definitions;
 using CryBits.Client.Interface;
+using CryBits.Content.Definitions;
+using CryBits.Gameplay.Shared.Hotbar;
 using Gum.Managers;
 using Gum.Wireframe;
 using RenderingLibrary.Graphics;
-using System.Text.Json;
 
 namespace CryBits.Client.Tests.Interface;
 
@@ -17,16 +17,28 @@ public sealed class HudLayoutTests
 {
     private static readonly string[] FixedHud =
     [
-        "Vitals", "TargetFrame", "Chat", "QuestTracker", "HotbarWindow", "CharacterButton",
-        "InventoryButton", "PartyButton", "TradeButton", "SettingsButton",
+        "Vitals",
+        "TargetFrame",
+        "Chat",
+        "QuestTracker",
+        "HotbarWindow",
+        "CharacterButton",
+        "InventoryButton",
+        "PartyButton",
+        "TradeButton",
+        "SettingsButton",
     ];
 
     [Fact]
     public void Grid_cells_stay_in_rows_after_the_list_was_stacked()
     {
         // An item list with no rows yet is a stacked button list; the grid must undo that.
-        var container = new GraphicalUiElement(new InvisibleRenderable()) { Width = 276, Height = 230 };
-        container.ChildrenLayout = ChildrenLayout.TopToBottomStack;
+        var container = new GraphicalUiElement(new InvisibleRenderable())
+        {
+            Width = 276,
+            Height = 230,
+            ChildrenLayout = ChildrenLayout.TopToBottomStack,
+        };
         var layout = new ItemGridLayout(276, 42, 42, 4);
         var cells = new List<GraphicalUiElement>();
         ItemGridPlacement.PrepareContainer(container);
@@ -53,22 +65,29 @@ public sealed class HudLayoutTests
     public void Item_grids_fit_their_windows(int width, int height)
     {
         var hud = Hud.Load(width, height);
-        foreach (var (grid, window, count) in new[]
+        foreach (
+            var (grid, window, count) in new[]
+            {
+                ("InventorySlots", "InventoryWindow", 30),
+                ("InventorySlots", "InventoryWindow", 40),
+                ("EquipmentSlots", "CharacterWindow", EquipmentSlotCatalog.MaxTotalSlots),
+                ("ShopStock", "ShopWindow", 18),
+                ("HotbarSlots", "HotbarWindow", HotbarState.Capacity),
+                ("TradeInventory", "TradeWindow", 30),
+                ("TradeYourOffers", "TradeWindow", 11),
+                ("TradeTheirOffers", "TradeWindow", 11),
+            }
+        )
         {
-            ("InventorySlots", "InventoryWindow", 30),
-            ("InventorySlots", "InventoryWindow", 40),
-            ("EquipmentSlots", "CharacterWindow", EquipmentSlotCatalog.MaxTotalSlots),
-            ("ShopStock", "ShopWindow", 18),
-            ("HotbarSlots", "HotbarWindow", HotbarState.Capacity),
-            ("TradeInventory", "TradeWindow", 30),
-            ("TradeYourOffers", "TradeWindow", 11),
-            ("TradeTheirOffers", "TradeWindow", 11),
-        })
-        {
-            Rect area = hud.Rect(grid);
+            var area = hud.Rect(grid);
             var layout = new ItemGridLayout(
-                (int)area.Width, hud.Int(grid, "CellWidth"), hud.Int(grid, "CellHeight"), hud.Int(grid, "CellGap"));
-            var cells = Enumerable.Range(0, count)
+                (int)area.Width,
+                hud.Int(grid, "CellWidth"),
+                hud.Int(grid, "CellHeight"),
+                hud.Int(grid, "CellGap")
+            );
+            var cells = Enumerable
+                .Range(0, count)
                 .Select(layout.Cell)
                 .Select(cell => new Rect(area.X + cell.X, area.Y + cell.Y, cell.Width, cell.Height))
                 .ToList();
@@ -101,9 +120,9 @@ public sealed class HudLayoutTests
     [InlineData(1920, 1080)]
     public void Trade_and_inventory_open_leave_every_control_reachable(int width, int height)
     {
-        int scale = Display.InterfaceScale(width, height);
-        int canvasWidth = width / scale;
-        int canvasHeight = height / scale;
+        var scale = Display.InterfaceScale(width, height);
+        var canvasWidth = width / scale;
+        var canvasHeight = height / scale;
         var hud = Hud.Load(canvasWidth, canvasHeight);
         var screen = new Rect(0, 0, canvasWidth, canvasHeight);
         string[] names = [.. FixedHud, "InventoryWindow", "TradeWindow"];
@@ -119,7 +138,8 @@ public sealed class HudLayoutTests
         // The status has no fixed height and wraps: "Bruna wants to trade..." takes two 18-pixel lines.
         Assert.True(
             hud.Int("TradeWindowNearbyTitle", "Y") - hud.Int("TradeWindowStatus", "Y") >= 36,
-            "TradeWindowStatus needs room for two lines above TradeWindowNearbyTitle");
+            "TradeWindowStatus needs room for two lines above TradeWindowNearbyTitle"
+        );
     }
 
     [Theory]
@@ -130,32 +150,32 @@ public sealed class HudLayoutTests
     [InlineData(1920, 1080, 8)]
     public void Trade_nearby_fits_many_players_without_overlapping_titles_or_bag(int width, int height, int playerCount)
     {
-        int scale = Display.InterfaceScale(width, height);
+        var scale = Display.InterfaceScale(width, height);
         var hud = Hud.Load(width / scale, height / scale);
-        Rect nearby = hud.Rect("TradeNearby");
-        Rect bagTitle = hud.Rect("TradeWindowBagTitle");
-        Rect bag = hud.Rect("TradeInventory");
-        float spacing = hud.Has("TradeNearby", "StackSpacing") ? hud.Int("TradeNearby", "StackSpacing") : 2f;
+        var nearby = hud.Rect("TradeNearby");
+        var bagTitle = hud.Rect("TradeWindowBagTitle");
+        var bag = hud.Rect("TradeInventory");
+        var spacing = hud.Has("TradeNearby", "StackSpacing") ? hud.Int("TradeNearby", "StackSpacing") : 2f;
 
-        ButtonListLayout layout = GumInterface.ComputeButtonListLayout(
-            nearby.Width,
-            nearby.Height,
-            spacing,
-            playerCount);
+        var layout = GumInterface.ComputeButtonListLayout(nearby.Width, nearby.Height, spacing, playerCount);
 
         Assert.Equal(playerCount, layout.VisibleCount);
         var rows = new List<Rect>(layout.VisibleCount);
         for (var index = 0; index < layout.VisibleCount; index++)
         {
-            int col = layout.Columns > 1 ? index % layout.Columns : 0;
-            int row = layout.Columns > 1 ? index / layout.Columns : index;
+            var col = layout.Columns > 1 ? index % layout.Columns : 0;
+            var row = layout.Columns > 1 ? index / layout.Columns : index;
             var rect = new Rect(
                 nearby.X + (col * (layout.RowWidth + spacing)),
                 nearby.Y + (row * (layout.RowHeight + spacing)),
                 layout.RowWidth,
-                layout.RowHeight);
+                layout.RowHeight
+            );
             Assert.True(nearby.Contains(rect), $"TradeNearby:{index} {rect} leaves TradeNearby {nearby}");
-            Assert.False(rect.Overlaps(bagTitle), $"TradeNearby:{index} {rect} overlaps TradeWindowBagTitle {bagTitle}");
+            Assert.False(
+                rect.Overlaps(bagTitle),
+                $"TradeNearby:{index} {rect} overlaps TradeWindowBagTitle {bagTitle}"
+            );
             Assert.False(rect.Overlaps(bag), $"TradeNearby:{index} {rect} overlaps TradeInventory {bag}");
             rows.Add(rect);
         }
@@ -170,25 +190,29 @@ public sealed class HudLayoutTests
     public void Worn_items_stay_beside_the_bag_shop_trade_and_bank(int width, int height)
     {
         var hud = Hud.Load(width, height);
-        Rect window = hud.Rect("CharacterWindow");
+        var window = hud.Rect("CharacterWindow");
         var compact = new Rect(
-            window.X, window.Y, hud.Int("CharacterCompact", "Width"), hud.Int("CharacterCompact", "Height"));
-        int cell = hud.Int("EquipmentSlots", "CellWidth");
-        int gap = hud.Int("EquipmentSlots", "CellGap");
-        int left = hud.Int("EquipmentSlots", "X");
-        int room = hud.Int("EquipmentSlots", "Width"); // Relative to the window: a margin.
+            window.X,
+            window.Y,
+            hud.Int("CharacterCompact", "Width"),
+            hud.Int("CharacterCompact", "Height")
+        );
+        var cell = hud.Int("EquipmentSlots", "CellWidth");
+        var gap = hud.Int("EquipmentSlots", "CellGap");
+        var left = hud.Int("EquipmentSlots", "X");
+        var room = hud.Int("EquipmentSlots", "Width"); // Relative to the window: a margin.
 
         // One row in the full window; the sample's eight slots stay one row in the shrunk one.
         var full = new ItemGridLayout((int)window.Width + room, cell, cell, gap);
         var shrunk = new ItemGridLayout((int)compact.Width + room, cell, cell, gap);
         Assert.Equal(1, full.Rows(EquipmentSlotCatalog.MaxTotalSlots));
         Assert.Equal(1, shrunk.Rows(8));
-        ItemGridCell last = shrunk.Cell(EquipmentSlotCatalog.MaxTotalSlots - 1);
+        var last = shrunk.Cell(EquipmentSlotCatalog.MaxTotalSlots - 1);
         Assert.InRange(hud.Int("EquipmentSlots", "Y") + last.Y + last.Height, 0, (int)compact.Height);
         Assert.InRange(left + last.X + last.Width, 0, (int)compact.Width);
 
         Assert.False(window.Overlaps(hud.Rect("InventoryWindow")));
-        foreach (string other in new[] { "InventoryWindow", "ShopWindow", "TradeWindow", "BankWindow" })
+        foreach (var other in new[] { "InventoryWindow", "ShopWindow", "TradeWindow", "BankWindow" })
         {
             Assert.False(compact.Overlaps(hud.Rect(other)), other);
         }
@@ -199,7 +223,7 @@ public sealed class HudLayoutTests
     [InlineData(960, 540)]
     public void The_hotbar_sits_in_the_top_right_corner(int width, int height)
     {
-        Rect hotbar = Hud.Load(width, height).Rect("HotbarWindow");
+        var hotbar = Hud.Load(width, height).Rect("HotbarWindow");
 
         Assert.Equal(width - 10, hotbar.X + hotbar.Width);
         Assert.Equal(4, hotbar.Y);
@@ -214,9 +238,14 @@ public sealed class HudLayoutTests
         var screen = new Rect(0, 0, width, height);
 
         Assert.All(
-            hud.Names.Where(name => name.EndsWith("Window", StringComparison.Ordinal) && hud.Has(name, "Width") && hud.Has(name, "Height"))
+            hud.Names.Where(name =>
+                    name.EndsWith("Window", StringComparison.Ordinal)
+                    && hud.Has(name, "Width")
+                    && hud.Has(name, "Height")
+                )
                 .Append("Dialogue"),
-            name => Assert.True(screen.Contains(hud.Rect(name)), $"{name} {hud.Rect(name)}"));
+            name => Assert.True(screen.Contains(hud.Rect(name)), $"{name} {hud.Rect(name)}")
+        );
     }
 
     [Theory]
@@ -225,8 +254,8 @@ public sealed class HudLayoutTests
     public void A_long_chat_stays_inside_the_chat_window(int width, int height)
     {
         var hud = Hud.Load(width, height);
-        Rect chat = hud.Rect("Chat");
-        Rect log = hud.Rect("ChatLog");
+        var chat = hud.Rect("Chat");
+        var log = hud.Rect("ChatLog");
 
         Assert.True(log.Width > 0 && log.Height > 0);
         Assert.True(chat.Contains(log), $"ChatLog {log} leaves Chat {chat}");
@@ -241,8 +270,8 @@ public sealed class HudLayoutTests
     {
         var hud = Hud.Load(width, height);
         var screen = new Rect(0, 0, width, height);
-        Rect tracker = hud.Rect("QuestTracker");
-        Rect inventory = hud.Rect("InventoryWindow");
+        var tracker = hud.Rect("QuestTracker");
+        var inventory = hud.Rect("InventoryWindow");
 
         Assert.True(tracker.Width > 0 && tracker.Height > 0);
         Assert.True(inventory.Width > 0 && inventory.Height > 0);
@@ -256,11 +285,13 @@ public sealed class HudLayoutTests
     {
         var hud = Hud.Load(1280, 720);
 
-        Assert.All(
-            hud.Names.Where(name => hud.Has(name, "ListName")),
-            name => Assert.True(
-                hud.Has(name, "CellComponent") || (hud.Has(name, "ChildrenLayout") && hud.Int(name, "ChildrenLayout") != 0),
-                name));
+        Assert.All(hud.Names.Where(name => hud.Has(name, "ListName")), name =>
+            Assert.True(
+                hud.Has(name, "CellComponent")
+                    || (hud.Has(name, "ChildrenLayout") && hud.Int(name, "ChildrenLayout") != 0),
+                name
+            )
+        );
     }
 
     [Theory]
@@ -271,10 +302,10 @@ public sealed class HudLayoutTests
     {
         var hud = Hud.Load(width, height);
         var screen = new Rect(0, 0, width, height);
-        Rect party = hud.Rect("PartyWindow");
+        var party = hud.Rect("PartyWindow");
 
         Assert.True(screen.Contains(party), $"PartyWindow {party} leaves the window");
-        foreach (string name in FixedHud)
+        foreach (var name in FixedHud)
         {
             Assert.False(party.Overlaps(hud.Rect(name)), $"PartyWindow {party} overlaps {name} {hud.Rect(name)}");
         }
@@ -288,26 +319,40 @@ public sealed class HudLayoutTests
     {
         var hud = Hud.Load(width, height);
         var screen = new Rect(0, 0, width, height);
-        Rect window = hud.Rect("SettingsWindow");
+        var window = hud.Rect("SettingsWindow");
 
         Assert.True(screen.Contains(window), $"SettingsWindow {window} leaves the window");
         Assert.False(
             hud.Rect("SettingsMuteLabel").Overlaps(hud.Rect("SettingsMuteButton")),
-            $"SettingsMuteLabel {hud.Rect("SettingsMuteLabel")} overlaps SettingsMuteButton {hud.Rect("SettingsMuteButton")}");
-        foreach (string child in new[]
-                 {
-                     "SettingsWindowTitle", "SettingsWindowClose", "SettingsWindowStatus",
-                     "SettingsVolumeLabel", "SettingsVolumeDown", "SettingsVolumeUp",
-                     "SettingsMusicLabel", "SettingsMusicDown", "SettingsMusicUp",
-                     "SettingsSoundLabel", "SettingsSoundDown", "SettingsSoundUp",
-                     "SettingsScaleLabel", "SettingsScaleButton", "SettingsMuteLabel",
-                     "SettingsMuteButton", "SettingsOpenKeysButton",
-                 })
+            $"SettingsMuteLabel {hud.Rect("SettingsMuteLabel")} overlaps SettingsMuteButton {hud.Rect("SettingsMuteButton")}"
+        );
+        foreach (
+            var child in new[]
+            {
+                "SettingsWindowTitle",
+                "SettingsWindowClose",
+                "SettingsWindowStatus",
+                "SettingsVolumeLabel",
+                "SettingsVolumeDown",
+                "SettingsVolumeUp",
+                "SettingsMusicLabel",
+                "SettingsMusicDown",
+                "SettingsMusicUp",
+                "SettingsSoundLabel",
+                "SettingsSoundDown",
+                "SettingsSoundUp",
+                "SettingsScaleLabel",
+                "SettingsScaleButton",
+                "SettingsMuteLabel",
+                "SettingsMuteButton",
+                "SettingsOpenKeysButton",
+            }
+        )
         {
             Assert.True(window.Contains(hud.Rect(child)), $"{child} {hud.Rect(child)} leaves SettingsWindow {window}");
         }
 
-        foreach (string name in FixedHud)
+        foreach (var name in FixedHud)
         {
             Assert.False(window.Overlaps(hud.Rect(name)), $"SettingsWindow {window} overlaps {name} {hud.Rect(name)}");
         }
@@ -324,16 +369,24 @@ public sealed class HudLayoutTests
 
     private sealed class Hud(Dictionary<string, JsonElement> values, int width, int height)
     {
-        public IEnumerable<string> Names => values.Keys.Select(key => key[..key.IndexOf('.', StringComparison.Ordinal)]).Distinct();
+        public IEnumerable<string> Names =>
+            values.Keys.Select(key => key[..key.IndexOf('.', StringComparison.Ordinal)]).Distinct();
 
         public static Hud Load(int width, int height)
         {
-            using var file = JsonDocument.Parse(File.ReadAllText(
-                Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj")));
+            using var file = JsonDocument.Parse(
+                File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj"))
+            );
             var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-            foreach (var variable in file.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray())
+            foreach (
+                var variable in file.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray()
+            )
             {
-                foreach (var property in variable.EnumerateObject().Where(p => p.Name.StartsWith("ValueAs", StringComparison.Ordinal)))
+                foreach (
+                    var property in variable
+                        .EnumerateObject()
+                        .Where(p => p.Name.StartsWith("ValueAs", StringComparison.Ordinal))
+                )
                 {
                     values[variable.GetProperty("Name").GetString()!] = property.Value.Clone();
                 }
@@ -359,15 +412,16 @@ public sealed class HudLayoutTests
                 ? Rect(parentName.GetString()!)
                 : new Rect(0, 0, width, height);
             // A width or height "relative to parent" adds to the parent's.
-            float ownWidth = Size(name, "Width")
-                + (Has(name, "WidthUnits") && Int(name, "WidthUnits") == 2 ? parent.Width : 0);
-            float ownHeight = Size(name, "Height")
-                + (Has(name, "HeightUnits") && Int(name, "HeightUnits") == 2 ? parent.Height : 0);
+            var ownWidth =
+                Size(name, "Width") + (Has(name, "WidthUnits") && Int(name, "WidthUnits") == 2 ? parent.Width : 0);
+            var ownHeight =
+                Size(name, "Height") + (Has(name, "HeightUnits") && Int(name, "HeightUnits") == 2 ? parent.Height : 0);
             return new Rect(
                 Position(name, "X", parent.X, parent.Width, ownWidth),
                 Position(name, "Y", parent.Y, parent.Height, ownHeight),
                 ownWidth,
-                ownHeight);
+                ownHeight
+            );
         }
 
         private float Size(string name, string property) =>
@@ -375,9 +429,12 @@ public sealed class HudLayoutTests
 
         private float Position(string name, string axis, float start, float length, float size)
         {
-            int units = Has(name, axis + "Units") ? Int(name, axis + "Units") : 0;
-            int origin = Has(name, axis + "Origin") ? Int(name, axis + "Origin") : 0;
-            float anchor = units is 4 or 5 ? length : units is 6 or 7 ? length / 2 : 0;
+            var units = Has(name, axis + "Units") ? Int(name, axis + "Units") : 0;
+            var origin = Has(name, axis + "Origin") ? Int(name, axis + "Origin") : 0;
+            var anchor =
+                units is 4 or 5 ? length
+                : units is 6 or 7 ? length / 2
+                : 0;
             return start + anchor + Size(name, axis) - (size * origin / 2);
         }
     }

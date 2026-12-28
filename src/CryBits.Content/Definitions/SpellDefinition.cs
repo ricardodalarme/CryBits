@@ -21,10 +21,12 @@ public enum SpellTarget : byte
 }
 
 /// <summary>A spell that players and monsters can cast.</summary>
-[FormType(TextKey = "spell",
+[FormType(
+    TextKey = "spell",
     NameHelp = "The name players read in the spell book and on the hotbar.",
     DescriptionHelp = "A sentence that says what the spell does.",
-    Groups = ["General", "Targeting", "Cost", "Timing", "Learning", "Effects", "Area", "Projectile", "Presentation"])]
+    Groups = ["General", "Targeting", "Cost", "Timing", "Learning", "Effects", "Area", "Projectile", "Presentation"]
+)]
 [Definition("spell", List = "spells", Title = "Spells")]
 public sealed partial record SpellDefinition : Definition<SpellDefinition>
 {
@@ -34,25 +36,28 @@ public sealed partial record SpellDefinition : Definition<SpellDefinition>
     /// <summary>The farthest a spell may reach or spread, in tiles.</summary>
     public const int MaxTiles = 32;
 
-    private readonly string _key = string.Empty;
-
     /// <summary>The stable name used by effects and scripts.</summary>
-    [Form("Key", "Stable lowercase name used by the learn_spell effect, scripts and saves (e.g. firebolt).", Group = "General")]
+    [Form(
+        "Key",
+        "Stable lowercase name used by the learn_spell effect, scripts and saves (e.g. firebolt).",
+        Group = "General"
+    )]
     public required string Key
     {
-        get => _key;
+        get;
         init
         {
             if (!IsValidKey(value))
             {
                 throw new ArgumentException(
                     $"Spell key '{value}' must be 1..{MaxKeyLength} lowercase letters, digits, underscores, or dots.",
-                    nameof(Key));
+                    nameof(Key)
+                );
             }
 
-            _key = value;
+            field = value;
         }
-    }
+    } = string.Empty;
 
     /// <summary>The picture on the hotbar and in the spell book.</summary>
     [Form("Icon", "The picture in the spell book and on the hotbar.", Group = "General", Required = true)]
@@ -67,11 +72,23 @@ public sealed partial record SpellDefinition : Definition<SpellDefinition>
     public SpellTarget Target { get; init; } = SpellTarget.Enemy;
 
     /// <summary>How far the target may be, or how far a directed spell reaches.</summary>
-    [Form("Range (tiles)", "How far the target may be. Zero centres the area on the caster.", Group = "Targeting", Min = 0, Max = 32)]
+    [Form(
+        "Range (tiles)",
+        "How far the target may be. Zero centres the area on the caster.",
+        Group = "Targeting",
+        Min = 0,
+        Max = 32
+    )]
     public int RangeTiles { get; init; } = 1;
 
     /// <summary>The area around the point of impact; zero hits one target.</summary>
-    [Form("Area radius (tiles)", "Zero affects one target; more affects everyone around the point of impact.", Group = "Targeting", Min = 0, Max = 32)]
+    [Form(
+        "Area radius (tiles)",
+        "Zero affects one target; more affects everyone around the point of impact.",
+        Group = "Targeting",
+        Min = 0,
+        Max = 32
+    )]
     public int RadiusTiles { get; init; }
 
     /// <summary>The most characters one cast may affect; zero means no limit.</summary>
@@ -95,15 +112,30 @@ public sealed partial record SpellDefinition : Definition<SpellDefinition>
     public int CostItemCount { get; init; }
 
     /// <summary>How long the caster prepares, in ticks; zero casts at once.</summary>
-    [Form("Cast time (ticks)", "Preparation before the spell goes off (30 ticks = 1 second). Zero casts at once.", Group = "Timing", Min = 0)]
+    [Form(
+        "Cast time (ticks)",
+        "Preparation before the spell goes off (30 ticks = 1 second). Zero casts at once.",
+        Group = "Timing",
+        Min = 0
+    )]
     public int CastTicks { get; init; }
 
     /// <summary>How long before the spell can be cast again, in ticks.</summary>
-    [Form("Cooldown (ticks)", "Wait before the spell can be cast again (30 ticks = 1 second).", Group = "Timing", Min = 0)]
+    [Form(
+        "Cooldown (ticks)",
+        "Wait before the spell can be cast again (30 ticks = 1 second).",
+        Group = "Timing",
+        Min = 0
+    )]
     public int CooldownTicks { get; init; }
 
     /// <summary>Casting one spell of a group starts the cooldown of all of them; empty for none.</summary>
-    [Form("Cooldown group", "Casting one spell of a group starts the cooldown of all of them.", Group = "Timing", Trim = true)]
+    [Form(
+        "Cooldown group",
+        "Casting one spell of a group starts the cooldown of all of them.",
+        Group = "Timing",
+        Trim = true
+    )]
     public string CooldownGroup { get; init; } = string.Empty;
 
     /// <summary>Whether the caster may walk while preparing; otherwise a step cancels the cast.</summary>
@@ -115,34 +147,64 @@ public sealed partial record SpellDefinition : Definition<SpellDefinition>
     public bool InterruptedByDamage { get; init; }
 
     /// <summary>The level at which a player learns the spell unasked; zero means it must be taught.</summary>
-    [Form("Learned at level", "Players learn it unasked at this level. Zero means it must be taught by an item or a dialogue.", Group = "Learning", Min = 0)]
+    [Form(
+        "Learned at level",
+        "Players learn it unasked at this level. Zero means it must be taught by an item or a dialogue.",
+        Group = "Learning",
+        Min = 0
+    )]
     public int LearnAtLevel { get; init; }
 
     /// <summary>The classes that may learn the spell; empty means every class.</summary>
     [Form("Classes", "The classes that may learn the spell. Empty means every class.", Group = "Learning")]
-    public ImmutableArray<ContentId<ClassDefinition>> Classes { get; init => field = ContentArrays.Normalize(value); } = [];
+    public ImmutableArray<ContentId<ClassDefinition>> Classes
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>What happens to each target.</summary>
     [Form("On each target", "What happens to every target.", Group = "Effects")]
-    public ImmutableArray<Effect> Effects { get; init => field = ContentArrays.Normalize(value); } = [];
+    public ImmutableArray<Effect> Effects
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>What happens to the caster.</summary>
     [Form("On the caster", "What happens to the caster, such as a dash.", Group = "Effects")]
-    public ImmutableArray<Effect> CasterEffects { get; init => field = ContentArrays.Normalize(value); } = [];
+    public ImmutableArray<Effect> CasterEffects
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>
     /// An area left on the ground when the spell goes off, or <see langword="null"/> for a spell that
     /// applies its effects at once.
     /// </summary>
-    [Form("Leaves an area", "The area left on the ground after the spell goes off; leave empty to apply the effects once.", Group = "Area")]
+    [Form(
+        "Leaves an area",
+        "The area left on the ground after the spell goes off; leave empty to apply the effects once.",
+        Group = "Area"
+    )]
     public ContentId<AreaDefinition>? Area { get; init; }
 
     /// <summary>What the caster needs to cast.</summary>
     [Form("Casting requires", "What the caster needs before casting.", Group = "Effects")]
-    public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = [];
+    public ImmutableArray<Condition> Conditions
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>How far a projectile travels each tick, in world units; zero hits at once.</summary>
-    [Form("Projectile speed", "World units travelled each tick (1024 is one tile). Zero hits at once.", Group = "Projectile", Min = 0)]
+    [Form(
+        "Projectile speed",
+        "World units travelled each tick (1024 is one tile). Zero hits at once.",
+        Group = "Projectile",
+        Min = 0
+    )]
     public int ProjectileSpeed { get; init; }
 
     /// <summary>How many further characters a projectile passes through.</summary>

@@ -48,7 +48,7 @@ public sealed class ClientEventReader
     /// <returns><see langword="false"/> when no unconsumed event is available.</returns>
     public bool TryRead(out ClientEvent clientEvent)
     {
-        long oldest = _stream.OldestAvailableSequence;
+        var oldest = _stream.OldestAvailableSequence;
         if (Position < oldest)
         {
             DroppedEvents += oldest - Position;
@@ -70,12 +70,12 @@ public sealed class ClientEventReader
     /// <param name="destination">The list to append to.</param>
     /// <returns>The number of events appended.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="destination"/> is <see langword="null"/>.</exception>
-    public int Drain(List<ClientEvent> destination)
+    public int Drain(ICollection<ClientEvent> destination)
     {
         ArgumentNullException.ThrowIfNull(destination);
 
         var drained = 0;
-        while (TryRead(out ClientEvent clientEvent))
+        while (TryRead(out var clientEvent))
         {
             destination.Add(clientEvent);
             drained++;

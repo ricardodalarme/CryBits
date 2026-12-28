@@ -43,7 +43,8 @@ public static class TokenKeySchedule
         ReadOnlySpan<byte> clientSalt,
         ReadOnlySpan<byte> serverNonce,
         string label,
-        Span<byte> destination)
+        Span<byte> destination
+    )
     {
         if (rootKey.Length != KeySize)
         {
@@ -57,12 +58,20 @@ public static class TokenKeySchedule
 
         if (serverNonce.Length != 8)
         {
-            throw new ArgumentOutOfRangeException(nameof(serverNonce), serverNonce.Length, "A server nonce is 8 bytes.");
+            throw new ArgumentOutOfRangeException(
+                nameof(serverNonce),
+                serverNonce.Length,
+                "A server nonce is 8 bytes."
+            );
         }
 
         if (destination.Length != KeySize)
         {
-            throw new ArgumentOutOfRangeException(nameof(destination), destination.Length, "A derived key is 32 bytes.");
+            throw new ArgumentOutOfRangeException(
+                nameof(destination),
+                destination.Length,
+                "A derived key is 32 bytes."
+            );
         }
 
         Span<byte> salt = stackalloc byte[SaltSize];
@@ -92,7 +101,8 @@ public static class TokenKeySchedule
         Span<byte> handshakeClientToServer,
         Span<byte> handshakeServerToClient,
         Span<byte> packetClientToServer,
-        Span<byte> packetServerToClient)
+        Span<byte> packetServerToClient
+    )
     {
         Derive(clientToServerRootKey, clientSalt, serverNonce, HandshakeClientToServerLabel, handshakeClientToServer);
         Derive(serverToClientRootKey, clientSalt, serverNonce, HandshakeServerToClientLabel, handshakeServerToClient);

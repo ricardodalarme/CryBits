@@ -2,7 +2,6 @@ using CryBits.Content.Assets;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Rendering.Assets;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
 
@@ -60,9 +59,7 @@ public sealed class MapSceneBuilder
     /// <param name="assets">The asset catalog used to reject tiles whose asset is not renderable.</param>
     /// <exception cref="ArgumentNullException"><paramref name="assets"/> is <see langword="null"/>.</exception>
     public MapSceneBuilder(AssetCatalog assets)
-        : this(assets, TilePixels)
-    {
-    }
+        : this(assets, TilePixels) { }
 
     /// <summary>Creates a builder for a game with its own tile size.</summary>
     /// <param name="assets">The asset catalog used to reject tiles whose asset is not renderable.</param>
@@ -142,7 +139,7 @@ public sealed class MapSceneBuilder
     {
         ArgumentNullException.ThrowIfNull(map);
 
-        MapChunk chunk = map.GetChunk(coord);
+        var chunk = map.GetChunk(coord);
         var key = new MapChunkKey(map.Definition.Id, revision, coord, chunk.Hash);
         lock (_gate)
         {
@@ -152,14 +149,14 @@ public sealed class MapSceneBuilder
                 _revision = revision;
             }
 
-            if (_cache.TryGetValue(key, out MapChunkDrawList? cached))
+            if (_cache.TryGetValue(key, out var cached))
             {
                 _hits++;
                 return cached;
             }
 
             _misses++;
-            MapChunkDrawList built = Build(map, key, chunk);
+            var built = Build(map, key, chunk);
             PruneSuperseded(key);
             _cache[key] = built;
             return built;
@@ -191,7 +188,7 @@ public sealed class MapSceneBuilder
         lock (_gate)
         {
             var dropped = 0;
-            foreach (MapChunkKey key in _cache.Keys.ToArray())
+            foreach (var key in _cache.Keys.ToArray())
             {
                 if (key.Map == map && (coord is null || key.Coord == coord))
                 {
@@ -224,8 +221,8 @@ public sealed class MapSceneBuilder
     /// <returns>The immutable chunk draw lists.</returns>
     private MapChunkDrawList Build(MapContent map, MapChunkKey key, MapChunk chunk)
     {
-        DrawList ground = BuildLayer(map, key, chunk.Ground, SceneLayers.Ground, out DrawList staticGround, out var groundTiles);
-        DrawList fringe = BuildLayer(map, key, chunk.Fringe, SceneLayers.Fringe, out DrawList staticFringe, out var fringeTiles);
+        var ground = BuildLayer(map, key, chunk.Ground, SceneLayers.Ground, out var staticGround, out var groundTiles);
+        var fringe = BuildLayer(map, key, chunk.Fringe, SceneLayers.Fringe, out var staticFringe, out var fringeTiles);
         var animated = new List<AnimatedTileTemplate>(groundTiles.Count + fringeTiles.Count);
         animated.AddRange(groundTiles);
         animated.AddRange(fringeTiles);
@@ -252,7 +249,8 @@ public sealed class MapSceneBuilder
         TileLayer layer,
         int renderLayer,
         out DrawList staticList,
-        out List<AnimatedTileTemplate> animated)
+        out List<AnimatedTileTemplate> animated
+    )
     {
         animated = [];
         if (layer.IsEmpty)
@@ -268,23 +266,23 @@ public sealed class MapSceneBuilder
 
         for (var index = 0; index < TileLayer.Length; index++)
         {
-            ushort assetIndex = layer.AssetIndex[index];
+            var assetIndex = layer.AssetIndex[index];
             if (assetIndex >= palette.Length)
             {
                 continue;
             }
 
-            AssetId asset = palette[assetIndex];
-            if (asset.IsEmpty || !_assets.TryGet(asset, out AssetDescriptor? descriptor))
+            var asset = palette[assetIndex];
+            if (asset.IsEmpty || !_assets.TryGet(asset, out var descriptor))
             {
                 continue;
             }
 
-            TileFlags flags = layer.Flags[index];
-            int localX = index % ChunkCoord.SizeInTiles;
-            int localY = index / ChunkCoord.SizeInTiles;
-            int worldX = checked((tiles.X + localX) * WorldUnits.PerTile);
-            int worldY = checked((tiles.Y + localY) * WorldUnits.PerTile);
+            var flags = layer.Flags[index];
+            var localX = index % ChunkCoord.SizeInTiles;
+            var localY = index / ChunkCoord.SizeInTiles;
+            var worldX = checked((tiles.X + localX) * WorldUnits.PerTile);
+            var worldY = checked((tiles.Y + localY) * WorldUnits.PerTile);
             var destination = RectF.FromWorld(worldX, worldY, WorldUnits.PerTile, WorldUnits.PerTile);
 
             var command = new DrawSprite(
@@ -294,7 +292,8 @@ public sealed class MapSceneBuilder
                 renderLayer,
                 worldY,
                 Rgba.White,
-                FlipOf(flags));
+                FlipOf(flags)
+            );
 
             builder.Add(command);
             if ((flags & TileFlags.Animated) != 0 && !descriptor.Frames.IsDefaultOrEmpty)
@@ -334,12 +333,14 @@ public sealed class MapSceneBuilder
     /// <param name="key">The key about to be inserted.</param>
     private void PruneSuperseded(MapChunkKey key)
     {
-        foreach (MapChunkKey existing in _cache.Keys.ToArray())
+        foreach (var existing in _cache.Keys.ToArray())
         {
-            if (existing.Map == key.Map
+            if (
+                existing.Map == key.Map
                 && existing.Revision == key.Revision
                 && existing.Coord == key.Coord
-                && existing.Hash != key.Hash)
+                && existing.Hash != key.Hash
+            )
             {
                 _cache.Remove(existing);
             }
@@ -350,7 +351,7 @@ public sealed class MapSceneBuilder
     /// <param name="revision">The revision to keep.</param>
     private void PruneOtherRevisions(ContentRevision revision)
     {
-        foreach (MapChunkKey key in _cache.Keys.ToArray())
+        foreach (var key in _cache.Keys.ToArray())
         {
             if (key.Revision != revision)
             {

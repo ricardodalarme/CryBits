@@ -1,17 +1,16 @@
-using CryBits.Contracts.Movement;
+using System.Diagnostics.CodeAnalysis;
+using CryBits.Client.Events;
 using CryBits.Client.Party;
 using CryBits.Client.Screens;
-using CryBits.Contracts.Common;
-using CryBits.Client.Events;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Content.Maps;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Movement.Collision;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Rendering.Views;
-using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Client.Combat;
 
@@ -35,12 +34,12 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
     {
         get
         {
-            if (_key.IsEmpty || Context.Self is not { } self || !IsTargetable(_key, out ReplicaEntity? target))
+            if (_key.IsEmpty || Context.Self is not { } self || !IsTargetable(_key, out var target))
             {
                 return null;
             }
 
-            long range = (long)RangeTiles * WorldUnits.PerTile;
+            var range = (long)RangeTiles * WorldUnits.PerTile;
             return InRange(self, target, range * range) ? target : null;
         }
     }
@@ -95,8 +94,9 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
     /// <returns><see langword="false"/> when none is near.</returns>
     public bool CycleAlly()
     {
-        var near = Near(entity => entity.Kind == EntityKind.Player
-            && (_party.Others.Count == 0 || _party.Contains(entity.Key)));
+        var near = Near(entity =>
+            entity.Kind == EntityKind.Player && (_party.Others.Count == 0 || _party.Contains(entity.Key))
+        );
         if (_party.Others.Count > 0)
         {
             // A fixed order, so the same number of presses always reaches the same friend.
@@ -113,11 +113,15 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
         var candidates = new List<(EntityKey Key, bool Monster, long Distance)>();
         if (Context.Self is { } self)
         {
-            long range = (long)RangeTiles * WorldUnits.PerTile;
-            long rangeSquared = range * range;
-            foreach (ReplicaEntity entity in Context.World.Entities)
+            var range = (long)RangeTiles * WorldUnits.PerTile;
+            var rangeSquared = range * range;
+            foreach (var entity in Context.World.Entities)
             {
-                if (!IsTargetable(entity.Key, out ReplicaEntity? target) || !InRange(self, target, rangeSquared) || !wanted(target))
+                if (
+                    !IsTargetable(entity.Key, out var target)
+                    || !InRange(self, target, rangeSquared)
+                    || !wanted(target)
+                )
                 {
                     continue;
                 }
@@ -128,16 +132,18 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
             }
         }
 
-        candidates.Sort(static (left, right) =>
-        {
-            if (left.Monster != right.Monster)
+        candidates.Sort(
+            static (left, right) =>
             {
-                return left.Monster ? -1 : 1;
-            }
+                if (left.Monster != right.Monster)
+                {
+                    return left.Monster ? -1 : 1;
+                }
 
-            var byDistance = left.Distance.CompareTo(right.Distance);
-            return byDistance != 0 ? byDistance : left.Key.CompareTo(right.Key);
-        });
+                var byDistance = left.Distance.CompareTo(right.Distance);
+                return byDistance != 0 ? byDistance : left.Key.CompareTo(right.Key);
+            }
+        );
         return [.. candidates.Select(static candidate => candidate.Key)];
     }
 
@@ -150,7 +156,7 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
         }
 
         _asAlly = false;
-        EntityKey next = candidates[(candidates.IndexOf(_key) + 1) % candidates.Count];
+        var next = candidates[(candidates.IndexOf(_key) + 1) % candidates.Count];
         if (_key != next)
         {
             _key = next;
@@ -182,21 +188,24 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
         }
 
         ReplicaEntity? best = null;
-        long bestDistance = long.MaxValue;
-        foreach (ReplicaEntity entity in Context.World.Entities)
+        var bestDistance = long.MaxValue;
+        foreach (var entity in Context.World.Entities)
         {
-            if (!IsTargetable(entity.Key, out ReplicaEntity? candidate) || Spares(entity.Key)
+            if (
+                !IsTargetable(entity.Key, out var candidate)
+                || Spares(entity.Key)
                 || IsUnattackable(candidate)
                 || (candidate.Kind == EntityKind.Player && Sheltered(self, candidate))
                 || (monstersOnly && !IsMonster(candidate))
-                || !CanHit(self, candidate, shape, reachUnits, collision))
+                || !CanHit(self, candidate, shape, reachUnits, collision)
+            )
             {
                 continue;
             }
 
             long x = candidate.Position.World.X - self.Position.World.X;
             long y = candidate.Position.World.Y - self.Position.World.Y;
-            long distance = (x * x) + (y * y);
+            var distance = (x * x) + (y * y);
             if (distance <= bestDistance)
             {
                 best = candidate;
@@ -223,7 +232,12 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
         switch (raised)
         {
             // Healing starts no fight and picks no target, and a chosen party member stays chosen.
-            case DamageRaised when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Subject == self && raised.Target != self && !_party.Contains(_key) && !_asAlly:
+            case DamageRaised
+                when (HitOutcome)raised.Detail != HitOutcome.Heal
+                    && raised.Subject == self
+                    && raised.Target != self
+                    && !_party.Contains(_key)
+                    && !_asAlly:
                 Select(raised.Target);
                 break;
             case DamageRaised when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Target == self && Key.IsEmpty:
@@ -241,7 +255,7 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
     private bool IsTargetable(EntityKey key, [NotNullWhen(true)] out ReplicaEntity? target)
     {
         target = null;
-        if (key.IsEmpty || key == Context.Player.Key || !Context.World.TryGet(key, out ReplicaEntity? entity))
+        if (key.IsEmpty || key == Context.Player.Key || !Context.World.TryGet(key, out var entity))
         {
             return false;
         }
@@ -265,7 +279,7 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
 
     private bool Sheltered(ReplicaEntity self, ReplicaEntity other)
     {
-        if (!Context.Content.Maps.TryGet(Context.World.CurrentMap, out MapContent? found))
+        if (!Context.Content.Maps.TryGet(Context.World.CurrentMap, out var found))
         {
             return false;
         }
@@ -278,7 +292,9 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
     }
 
     private bool IsUnattackable(ReplicaEntity entity) =>
-        entity.Npc is { } npc && Context.Content.Definitions.Npcs.TryGet(npc, out var definition) && definition.Unattackable;
+        entity.Npc is { } npc
+        && Context.Content.Definitions.Npcs.TryGet(npc, out var definition)
+        && definition.Unattackable;
 
     private bool IsMonster(ReplicaEntity entity) =>
         entity.Npc is { } npc
@@ -303,7 +319,8 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
         ReplicaEntity other,
         WeaponShape shape,
         int reachUnits,
-        MapCatalogCollision collision)
+        MapCatalogCollision collision
+    )
     {
         var map = Context.World.CurrentMap;
         var from = Place(map, self);

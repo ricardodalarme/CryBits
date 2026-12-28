@@ -103,7 +103,8 @@ namespace CryBits.Gameplay.Server.Death;
         typeof(NpcState),
     ],
     RunsAfter = ["rpg.progression"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class DeathSystem : ISystem
 {
     // A ledger tick for a death already charged whose wait has not started.
@@ -144,7 +145,9 @@ public sealed class DeathSystem : ISystem
         ArgumentNullException.ThrowIfNull(content);
 
         var place = DeathPenalty.ReturnPlace(
-            content.Maps.TryGet(map, out var found) ? found.Definition : null, characterClass);
+            content.Maps.TryGet(map, out var found) ? found.Definition : null,
+            characterClass
+        );
         return new Spawn(ContentId<NpcDefinition>.Empty, place.Position, 0, WaitNotStarted, place.Map);
     }
 
@@ -153,9 +156,7 @@ public sealed class DeathSystem : ISystem
     {
         var world = context.World;
         var events = context.Events;
-        var damage = events is null
-            ? ReadOnlySpan<DamageDealtEvent>.Empty
-            : events.Read<DamageDealtEvent>();
+        var damage = events is null ? [] : events.Read<DamageDealtEvent>();
 
         foreach (var handle in world.Query<VitalPools, Position>())
         {
@@ -200,9 +201,11 @@ public sealed class DeathSystem : ISystem
         }
 
         var at = world.Read<Position>(handle);
-        if (at.Map == map
+        if (
+            at.Map == map
             && Math.Abs((long)at.Tile.X - tile.X) <= DeathPlace.ReachTiles
-            && Math.Abs((long)at.Tile.Y - tile.Y) <= DeathPlace.ReachTiles)
+            && Math.Abs((long)at.Tile.Y - tile.Y) <= DeathPlace.ReachTiles
+        )
         {
             DeathPlace.Forget(_variables, key);
         }
@@ -211,11 +214,7 @@ public sealed class DeathSystem : ISystem
     /// <summary>
     /// Clears a respawn ledger left behind by an external revive, so the next death is not instant.
     /// </summary>
-    private static void ClearStaleLedger(
-        in SystemContext context,
-        World world,
-        EntityHandle handle,
-        bool isNpc)
+    private static void ClearStaleLedger(in SystemContext context, World world, EntityHandle handle, bool isNpc)
     {
         if (world.Has<Spawn>(handle))
         {
@@ -264,19 +263,19 @@ public sealed class DeathSystem : ISystem
             return;
         }
 
-        if (!context.Content.Definitions.Classes.TryGet(
-                world.Read<PlayerProfile>(handle).Class,
-                out var definition))
+        if (!context.Content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(handle).Class, out var definition))
         {
             return;
         }
 
         var ledger = world.Read<Spawn>(handle);
         var place = DeathPenalty.RecordedPlace(context.Content.Maps, definition, ledger.SpawnMap, ledger.SpawnTile);
-        if (place.Map != transfer.TargetMap
+        if (
+            place.Map != transfer.TargetMap
             || !IsRespawnTile(place.Position, transfer.TargetPosition)
             || !context.Content.Maps.TryGet(transfer.TargetMap, out var targetMap)
-            || targetMap.Definition.Zone != transfer.TargetZone)
+            || targetMap.Definition.Zone != transfer.TargetZone
+        )
         {
             return;
         }
@@ -293,8 +292,8 @@ public sealed class DeathSystem : ISystem
             return true;
         }
 
-        long dx = (long)tile.X - start.X;
-        long dy = (long)tile.Y - start.Y;
+        var dx = (long)tile.X - start.X;
+        var dy = (long)tile.Y - start.Y;
         return (dx == 0 && (dy == 1 || dy == -1)) || (dy == 0 && (dx == 1 || dx == -1));
     }
 
@@ -305,7 +304,8 @@ public sealed class DeathSystem : ISystem
         in SystemContext context,
         World world,
         EntityHandle handle,
-        ReadOnlySpan<DamageDealtEvent> damage)
+        ReadOnlySpan<DamageDealtEvent> damage
+    )
     {
         var npc = world.Read<NpcState>(handle);
 
@@ -316,12 +316,11 @@ public sealed class DeathSystem : ISystem
             return;
         }
 
-        var spawn = world.Has<Spawn>(handle)
-            ? world.Read<Spawn>(handle)
-            : default;
+        var spawn = world.Has<Spawn>(handle) ? world.Read<Spawn>(handle) : default;
         var hasSpawn = world.Has<Spawn>(handle);
         var tick = context.Tick.Tick.Value;
-        var isSummon = npc.SpawnIndex == SummonState.SpawnIndex
+        var isSummon =
+            npc.SpawnIndex == SummonState.SpawnIndex
             || (world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(handle));
         var respawnAt = isSummon ? long.MaxValue : RespawnTick(tick, spawn.RespawnSeconds, context.Tick.Rate.Hertz);
 
@@ -349,7 +348,8 @@ public sealed class DeathSystem : ISystem
         in SystemContext context,
         World world,
         EntityHandle handle,
-        ReadOnlySpan<DamageDealtEvent> damage)
+        ReadOnlySpan<DamageDealtEvent> damage
+    )
     {
         if (world.Has<Spawn>(handle))
         {
@@ -363,7 +363,10 @@ public sealed class DeathSystem : ISystem
                     SpawnMap = place.Map,
                     SpawnTile = place.Position,
                     RespawnAtTick = RespawnTick(
-                        context.Tick.Tick.Value, context.Content.Rules.Death.RespawnSeconds, context.Tick.Rate.Hertz),
+                        context.Tick.Tick.Value,
+                        context.Content.Rules.Death.RespawnSeconds,
+                        context.Tick.Rate.Hertz
+                    ),
                 };
                 return;
             }
@@ -408,7 +411,8 @@ public sealed class DeathSystem : ISystem
             characterClass,
             progression.Level,
             progression.Experience,
-            DeathPenalty.Percent(context.Content.Rules.Death, DeathMap(context, world, handle), progression.Level));
+            DeathPenalty.Percent(context.Content.Rules.Death, DeathMap(context, world, handle), progression.Level)
+        );
         if (left != progression.Experience)
         {
             using var write = world.Write<ProgressionState>(handle);
@@ -425,7 +429,8 @@ public sealed class DeathSystem : ISystem
         in SystemContext context,
         World world,
         EntityHandle handle,
-        ReadOnlySpan<DamageDealtEvent> damage)
+        ReadOnlySpan<DamageDealtEvent> damage
+    )
     {
         var position = world.Read<Position>(handle);
         var center = position.Tile.ToWorldCenter();
@@ -482,8 +487,7 @@ public sealed class DeathSystem : ISystem
         }
 
         var last = FightRules.Credit(world, last0);
-        if (!world.Has<NpcState>(last)
-            || !world.Components.TryGet<NpcMind>(out _) || !world.Has<NpcMind>(victim))
+        if (!world.Has<NpcState>(last) || !world.Components.TryGet<NpcMind>(out _) || !world.Has<NpcMind>(victim))
         {
             return last;
         }
@@ -494,10 +498,7 @@ public sealed class DeathSystem : ISystem
         for (var slot = 0; slot < NpcMind.ThreatCapacity; slot++)
         {
             var entry = mind.Threat[slot];
-            if (!mind.HarmedBy(slot)
-                || entry.Amount <= most
-                || entry.Foe.IsNone
-                || !world.Entities.IsAlive(entry.Foe))
+            if (!mind.HarmedBy(slot) || entry.Amount <= most || entry.Foe.IsNone || !world.Entities.IsAlive(entry.Foe))
             {
                 continue;
             }
@@ -519,9 +520,11 @@ public sealed class DeathSystem : ISystem
     /// </summary>
     private void AwardKill(in SystemContext context, World world, EntityHandle killer, in NpcState npc)
     {
-        if (!world.Has<PlayerProfile>(killer)
+        if (
+            !world.Has<PlayerProfile>(killer)
             || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition)
-            || definition.ExperienceReward <= 0)
+            || definition.ExperienceReward <= 0
+        )
         {
             return;
         }
@@ -542,7 +545,13 @@ public sealed class DeathSystem : ISystem
         for (var index = 0; index < count; index++)
         {
             var member = sharers[index];
-            GiveKillExperience(context, member, member == killer ? reward - pool + share : share, definition.Level, count);
+            GiveKillExperience(
+                context,
+                member,
+                member == killer ? reward - pool + share : share,
+                definition.Level,
+                count
+            );
         }
     }
 
@@ -568,8 +577,10 @@ public sealed class DeathSystem : ISystem
                     continue;
                 }
 
-                if (player == killer
-                    || (!world.Read<VitalPools>(player).IsDead && world.Read<Position>(player).Map == map))
+                if (
+                    player == killer
+                    || (!world.Read<VitalPools>(player).IsDead && world.Read<Position>(player).Map == map)
+                )
                 {
                     sharers[count++] = player;
                 }
@@ -582,20 +593,37 @@ public sealed class DeathSystem : ISystem
     }
 
     // Scales one member's part by the level gap to the enemy and the party bonus before awarding it.
-    private static void GiveKillExperience(in SystemContext context, EntityHandle handle, long amount, int enemyLevel, int sharers)
+    private static void GiveKillExperience(
+        in SystemContext context,
+        EntityHandle handle,
+        long amount,
+        int enemyLevel,
+        int sharers
+    )
     {
         var rules = context.Content.Rules.Progression;
         if (context.World.Has<ProgressionState>(handle))
         {
             var level = context.World.Read<ProgressionState>(handle).Level;
-            amount = ExperienceCurve.ScaleForLevelDifference(amount, level, enemyLevel, rules.LevelDifferenceScalePercent);
+            amount = ExperienceCurve.ScaleForLevelDifference(
+                amount,
+                level,
+                enemyLevel,
+                rules.LevelDifferenceScalePercent
+            );
         }
 
         GiveExperience(
             context,
             handle,
             ExperienceCurve.ApplyBonuses(
-                amount, rules.ExperienceBonusPerMille, sharers, rules.PartyBonusPerMemberPerMille, restedBonusPerMille: 0));
+                amount,
+                rules.ExperienceBonusPerMille,
+                sharers,
+                rules.PartyBonusPerMemberPerMille,
+                restedBonusPerMille: 0
+            )
+        );
     }
 
     /// <summary>Publishes one award and applies it in the same phase.</summary>
@@ -611,11 +639,7 @@ public sealed class DeathSystem : ISystem
     }
 
     /// <summary>Writes or stages the player respawn binding.</summary>
-    private void SchedulePlayerRespawn(
-        in SystemContext context,
-        World world,
-        EntityHandle handle,
-        long respawnAt)
+    private void SchedulePlayerRespawn(in SystemContext context, World world, EntityHandle handle, long respawnAt)
     {
         // Decided here: a return place in another zone is reached after the map that chose it is left behind.
         var position = world.Read<Position>(handle);
@@ -646,25 +670,23 @@ public sealed class DeathSystem : ISystem
         structural.AddComponent(
             new AddComponentCommand<Spawn>(
                 handle,
-                new Spawn(ContentId<NpcDefinition>.Empty, spawnTile, 0, respawnAt, spawnMap)));
+                new Spawn(ContentId<NpcDefinition>.Empty, spawnTile, 0, respawnAt, spawnMap)
+            )
+        );
     }
 
     /// <summary>Restores a player at a free class-start tile and clears the death ledger.</summary>
-    private void RespawnPlayer(
-        in SystemContext context,
-        World world,
-        EntityHandle handle,
-        in Spawn spawn)
+    private void RespawnPlayer(in SystemContext context, World world, EntityHandle handle, in Spawn spawn)
     {
         var position = world.Read<Position>(handle);
         var map = position.Map;
         var tile = spawn.SpawnTile;
         var facing = position.Facing;
 
-        if (world.Has<PlayerProfile>(handle)
-            && context.Content.Definitions.Classes.TryGet(
-                world.Read<PlayerProfile>(handle).Class,
-                out var definition))
+        if (
+            world.Has<PlayerProfile>(handle)
+            && context.Content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(handle).Class, out var definition)
+        )
         {
             var place = DeathPenalty.RecordedPlace(context.Content.Maps, definition, spawn.SpawnMap, spawn.SpawnTile);
             map = place.Map;
@@ -775,8 +797,9 @@ public sealed class DeathSystem : ISystem
             return false;
         }
 
-        if (!context.Content.Maps.TryGet(fromMap, out var source)
-            || !context.Content.Maps.TryGet(toMap, out var target))
+        if (
+            !context.Content.Maps.TryGet(fromMap, out var source) || !context.Content.Maps.TryGet(toMap, out var target)
+        )
         {
             return false;
         }
@@ -793,7 +816,8 @@ public sealed class DeathSystem : ISystem
         World world,
         EntityHandle handle,
         MapId map,
-        TilePosition tile)
+        TilePosition tile
+    )
     {
         if (world.Has<ZoneTransfer>(handle) && world.Read<ZoneTransfer>(handle).HasTarget)
         {
@@ -819,9 +843,7 @@ public sealed class DeathSystem : ISystem
     private WarpTarget ResolveReturnPlace(in SystemContext context, World world, EntityHandle handle)
     {
         var position = world.Read<Position>(handle);
-        if (!context.Content.Definitions.Classes.TryGet(
-                world.Read<PlayerProfile>(handle).Class,
-                out var definition))
+        if (!context.Content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(handle).Class, out var definition))
         {
             return new WarpTarget(default, position.Tile, position.Facing);
         }
@@ -832,11 +854,13 @@ public sealed class DeathSystem : ISystem
             return forced;
         }
 
-        if (_variables is not null
+        if (
+            _variables is not null
             && RespawnPlace.TryGet(_variables, world.Entities.Key(handle), out var boundMap, out var boundTile)
             && context.Content.Maps.TryGet(boundMap, out var target)
             && target.Definition.Contains(boundTile)
-            && target.Definition.Copy.IsShared)
+            && target.Definition.Copy.IsShared
+        )
         {
             return new WarpTarget(boundMap, boundTile, definition.StartDirection);
         }
@@ -851,7 +875,8 @@ public sealed class DeathSystem : ISystem
         EntityHandle handle,
         MapId map,
         TilePosition preferred,
-        out TilePosition tile)
+        out TilePosition tile
+    )
     {
         var collision = GetCollision(context);
 
@@ -873,7 +898,10 @@ public sealed class DeathSystem : ISystem
             }
 
             var candidate = new TilePosition((int)x, (int)y);
-            if (!collision.IsBlocked(map, candidate, handle) && !IsBlockedByEvent(context, world, handle, map, candidate))
+            if (
+                !collision.IsBlocked(map, candidate, handle)
+                && !IsBlockedByEvent(context, world, handle, map, candidate)
+            )
             {
                 tile = candidate;
                 return true;
@@ -889,11 +917,14 @@ public sealed class DeathSystem : ISystem
         World world,
         EntityHandle handle,
         MapId map,
-        TilePosition tile)
+        TilePosition tile
+    )
     {
-        if (!world.Components.TryGet<EventViews>(out _)
+        if (
+            !world.Components.TryGet<EventViews>(out _)
             || !world.Has<EventViews>(handle)
-            || !context.Content.Maps.TryGet(map, out var content))
+            || !context.Content.Maps.TryGet(map, out var content)
+        )
         {
             return false;
         }
@@ -913,13 +944,15 @@ public sealed class DeathSystem : ISystem
             }
 
             var placement = content.Definition.Events[seen.Placement];
-            if (tile.X >= placement.Position.X
+            if (
+                tile.X >= placement.Position.X
                 && tile.X < placement.Position.X + placement.Width
                 && tile.Y >= placement.Position.Y
                 && tile.Y < placement.Position.Y + placement.Height
                 && context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
                 && seen.Page < definition.Pages.Length
-                && definition.Pages[seen.Page].Blocks)
+                && definition.Pages[seen.Page].Blocks
+            )
             {
                 return true;
             }
@@ -929,13 +962,14 @@ public sealed class DeathSystem : ISystem
     }
 
     /// <summary>Gets the cardinal direction at a fixed index: up, right, down, left.</summary>
-    private static Direction CardinalAt(int index) => index switch
-    {
-        0 => Direction.Up,
-        1 => Direction.Right,
-        2 => Direction.Down,
-        _ => Direction.Left,
-    };
+    private static Direction CardinalAt(int index) =>
+        index switch
+        {
+            0 => Direction.Up,
+            1 => Direction.Right,
+            2 => Direction.Down,
+            _ => Direction.Left,
+        };
 
     /// <summary>Keeps the death ledger and retries the respawn on the next tick.</summary>
     private static void DeferRespawn(World world, EntityHandle handle, in Spawn spawn)
@@ -953,24 +987,22 @@ public sealed class DeathSystem : ISystem
     /// <summary>Gets the collision view for the pinned content snapshot, rebuilding it only when the inputs change.</summary>
     private MapCatalogCollision GetCollision(in SystemContext context)
     {
-        if (_collision is null
+        if (
+            _collision is null
             || !ReferenceEquals(_collisionContent, context.Content)
-            || !ReferenceEquals(_collisionSpatial, context.Spatial))
+            || !ReferenceEquals(_collisionSpatial, context.Spatial)
+        )
         {
             _collisionContent = context.Content;
             _collisionSpatial = context.Spatial;
-            _collision = new MapCatalogCollision(
-                context.Content.Maps);
+            _collision = new MapCatalogCollision(context.Content.Maps);
         }
 
         return _collision;
     }
 
     /// <summary>Finds the last live attacker credited with the killing blow.</summary>
-    private static EntityHandle? FindKiller(
-        World world,
-        EntityHandle victim,
-        ReadOnlySpan<DamageDealtEvent> damage)
+    private static EntityHandle? FindKiller(World world, EntityHandle victim, ReadOnlySpan<DamageDealtEvent> damage)
     {
         for (var i = damage.Length - 1; i >= 0; i--)
         {

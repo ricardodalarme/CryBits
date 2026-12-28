@@ -1,17 +1,17 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Death;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Summons;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Server.Party;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Summons;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Quests;
 
@@ -19,10 +19,18 @@ namespace CryBits.Gameplay.Server.Quests;
 [System(
     Name = "rpg.quests",
     Phase = SystemPhase.GlobalDomain,
-    Reads = [typeof(QuestLog), typeof(NpcState), typeof(CryBits.Gameplay.Shared.Spawning.Spawn), typeof(Position), typeof(VitalPools), typeof(SummonState)],
+    Reads = [
+        typeof(QuestLog),
+        typeof(NpcState),
+        typeof(Spawn),
+        typeof(Position),
+        typeof(VitalPools),
+        typeof(SummonState),
+    ],
     Writes = [typeof(QuestLog)],
     RunsAfter = ["rpg.ground_items", "rpg.npc_spawn"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class QuestSystem : ISystem
 {
     private readonly PartyRegistry? _parties;
@@ -57,14 +65,16 @@ public sealed class QuestSystem : ISystem
         for (var index = 0; index < deaths.Length; index++)
         {
             var death = deaths[index];
-            if (death.Killer is not { } killer
+            if (
+                death.Killer is not { } killer
                 || !world.Entities.IsAlive(death.Entity)
                 || !world.Has<NpcState>(death.Entity)
                 || (world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(death.Entity))
                 || !world.Entities.IsAlive(killer)
                 || !world.Has<QuestLog>(killer)
                 || !world.Has<VitalPools>(killer)
-                || world.Read<VitalPools>(killer).IsDead)
+                || world.Read<VitalPools>(killer).IsDead
+            )
             {
                 continue;
             }
@@ -84,11 +94,13 @@ public sealed class QuestSystem : ISystem
             var count = _parties.CopyPartyMembers(self, members);
             foreach (var handle in world.Query<QuestLog, VitalPools>())
             {
-                if (handle != killer
+                if (
+                    handle != killer
                     && !world.Read<VitalPools>(handle).IsDead
                     && members[..count].Contains(world.Entities.Key(handle))
                     && world.Has<Position>(handle)
-                    && world.Read<Position>(handle).Map == map)
+                    && world.Read<Position>(handle).Map == map
+                )
                 {
                     Count(context, handle, victim, kind);
                 }
@@ -156,10 +168,12 @@ public sealed class QuestSystem : ISystem
             for (var slot = 0; slot < QuestLog.Capacity; slot++)
             {
                 var entry = next[slot];
-                if (entry.Quest.IsEmpty
+                if (
+                    entry.Quest.IsEmpty
                     || !entry.Done
                     || !definitions.TryGet(entry.Quest, out var quest)
-                    || quest.Repeat == QuestRepeat.Never)
+                    || quest.Repeat == QuestRepeat.Never
+                )
                 {
                     continue;
                 }
@@ -192,7 +206,8 @@ public sealed class QuestSystem : ISystem
         in SystemContext context,
         EntityHandle player,
         ContentId<NpcDefinition> victim,
-        ContentId<NpcDefinition> kind)
+        ContentId<NpcDefinition> kind
+    )
     {
         var world = context.World;
         var log = world.Read<QuestLog>(player);
@@ -200,9 +215,11 @@ public sealed class QuestSystem : ISystem
         for (var slot = 0; slot < QuestLog.Capacity; slot++)
         {
             var entry = next[slot];
-            if (entry.Quest.IsEmpty
+            if (
+                entry.Quest.IsEmpty
                 || entry.Done
-                || !context.Content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out var quest))
+                || !context.Content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out var quest)
+            )
             {
                 continue;
             }

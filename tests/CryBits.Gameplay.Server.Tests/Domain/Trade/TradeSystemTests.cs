@@ -1,26 +1,26 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Ai;
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.Spawning;
+using CryBits.Gameplay.Server.Tests.Systems.Core;
+using CryBits.Gameplay.Server.Tests.Systems.Inventory;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Trade;
-using CryBits.Gameplay.Server.GroundItems;
-using CryBits.Gameplay.Server.Spawning;
-using CryBits.Gameplay.Server.Trade;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
-using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 using CryBits.Simulation.Zones;
-using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Gameplay.Server.Tests.Domain.Trade;
 
@@ -40,7 +40,8 @@ public sealed class TradeSystemTests
         var inventory = DomainTestKit.Inventory(
             (InventoryTestKit.Sword, 1),
             (InventoryTestKit.Elixir, 3),
-            (InventoryTestKit.Rock, 5));
+            (InventoryTestKit.Rock, 5)
+        );
         var actor = zone.AddPlayer(1, inventory);
         var partner = zone.AddPlayer(2);
         Reserve(zone, actor, partner, slot: 0, amount: 1, inventory);
@@ -61,7 +62,9 @@ public sealed class TradeSystemTests
         zone.World.Add(keeper, zone.World.Read<Position>(actor));
         zone.World.Add(keeper, new NpcState(InventoryTestKit.Merchant, EntityHandle.None, -1, 0));
 
-        zone.AddCommand(new PlayerCommand<SellItem>(actor, 2, new SellItem(InventoryTestKit.Market, InventoryTestKit.Sword, 1)));
+        zone.AddCommand(
+            new PlayerCommand<SellItem>(actor, 2, new SellItem(InventoryTestKit.Market, InventoryTestKit.Sword, 1))
+        );
         zone.RunPhase(SystemPhase.Simulation, 2);
 
         Assert.Equal(CommandRejectionReason.ReservationConflict, SingleRejection(zone));
@@ -182,7 +185,8 @@ public sealed class TradeSystemTests
                 TradeChangeKind.OfferChanged,
                 TradeChangeKind.Confirmed,
             ],
-            updates.Select(update => update.Change).ToArray());
+            updates.Select(update => update.Change).ToArray()
+        );
         // An intermediate offer update carries the offers as they stood when it was recorded, not the
         // offers a later command in the same tick added.
         Assert.Equal(1, updates[1].Version);
@@ -236,7 +240,8 @@ public sealed class TradeSystemTests
                 new ZoneId(Guid.Parse("11111111-1111-1111-1111-111111111111")),
                 DomainTestKit.Map,
                 new TilePosition(2, 2),
-                TransferState.Requested);
+                TransferState.Requested
+            );
         }
 
         zone.RunPhase(SystemPhase.GlobalDomain, 1001);
@@ -304,13 +309,6 @@ public sealed class TradeSystemTests
         Assert.Equal(10, zone.World.Read<InventoryState>(b).GetSlot(0).Amount);
     }
 
-    /// <summary>Reads the active trade identity of one participant.</summary>
-    private static TradeId AssertSessionId(DomainZone zone, EntityHandle participant)
-    {
-        Assert.True(zone.Trade.TryGetSession(zone.World.Entities.Key(participant), out var view));
-        return view.Id;
-    }
-
     /// <summary>A journal rejection is reported to the confirming client and moves nothing.</summary>
     [Fact]
     public void Journal_failure_is_reported_and_leaves_both_inventories_untouched()
@@ -329,9 +327,7 @@ public sealed class TradeSystemTests
         zone.AddCommand(new PlayerCommand<ConfirmTrade>(b, 5, new ConfirmTrade(a, -1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
-        Assert.Equal(
-            CommandRejectionReason.InvalidState,
-            SingleRejection(zone));
+        Assert.Equal(CommandRejectionReason.InvalidState, SingleRejection(zone));
         Assert.Empty(zone.Events<TradeCommittedEvent>().ToArray());
         Assert.Equal(10, zone.World.Read<InventoryState>(a).GetSlot(0).Amount);
         Assert.Equal(InventoryTestKit.Sword, zone.World.Read<InventoryState>(b).GetSlot(0).Item);
@@ -415,7 +411,8 @@ public sealed class TradeSystemTests
         var graph = SystemGraph.Build(
             world.Components,
             [SystemDescriptor.FromInstance(new GroundItemSystem(reservations))],
-            boundary);
+            boundary
+        );
 
         var inventory = InventoryTestKit.Full(InventoryTestKit.Plate, reservedSlot);
         var player = DomainTestKit.AddPlayer(world, 1, inventory);
@@ -435,7 +432,8 @@ public sealed class TradeSystemTests
             new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone),
             boundary.Commands,
             boundary.Events,
-            boundary.Structural);
+            boundary.Structural
+        );
 
         graph.ExecutePhase(SystemPhase.GlobalDomain, in context);
 
@@ -473,7 +471,8 @@ public sealed class TradeSystemTests
             random,
             commands,
             events: null,
-            structural: null);
+            structural: null
+        );
         sinkless.ExecutePhase(SystemPhase.GlobalDomain, in sinklessContext);
 
         Assert.Equal(1, registry.PendingChangeCount);
@@ -493,7 +492,8 @@ public sealed class TradeSystemTests
             random,
             boundary.Commands,
             boundary.Events,
-            boundary.Structural);
+            boundary.Structural
+        );
         withEvents.ExecutePhase(SystemPhase.GlobalDomain, in drainContext);
 
         var emitted = Assert.Single(boundary.Events.Read<TradeUpdatedEvent>().ToArray());
@@ -509,13 +509,16 @@ public sealed class TradeSystemTests
         EntityHandle partner,
         int slot,
         int amount,
-        in InventoryState inventory)
+        in InventoryState inventory
+    )
     {
         var actorKey = zone.World.Entities.Key(actor);
         var partnerKey = zone.World.Entities.Key(partner);
 
         Assert.True(zone.Trade.TryInvite(DomainTestKit.At(0), actorKey, actor, partnerKey, partner, out _));
-        Assert.True(zone.Trade.TryOffer(DomainTestKit.At(0), actorKey, partnerKey, inventory, slot, amount, out var failure));
+        Assert.True(
+            zone.Trade.TryOffer(DomainTestKit.At(0), actorKey, partnerKey, inventory, slot, amount, out var failure)
+        );
         Assert.Equal(TradeFailure.None, failure);
     }
 
@@ -526,7 +529,9 @@ public sealed class TradeSystemTests
         var partnerKey = zone.World.Entities.Key(partner);
         var inventory = zone.World.Read<InventoryState>(actor);
 
-        Assert.True(zone.Trade.TryOffer(DomainTestKit.At(0), actorKey, partnerKey, inventory, slot, amount, out var failure));
+        Assert.True(
+            zone.Trade.TryOffer(DomainTestKit.At(0), actorKey, partnerKey, inventory, slot, amount, out var failure)
+        );
         Assert.Equal(TradeFailure.None, failure);
     }
 

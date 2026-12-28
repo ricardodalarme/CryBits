@@ -1,6 +1,6 @@
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Trade;
-using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Server.Trade;
 
@@ -25,4 +25,5 @@ public readonly record struct TradeCommitPlan(
     EntityKey ParticipantB,
     InventoryState InventoryA,
     InventoryState InventoryB,
-    TradeCommittedEvent Event);
+    TradeCommittedEvent Event
+);

@@ -29,7 +29,8 @@ public sealed class ServerTickDriverTests
         };
 
         var driver = new ServerTickDriver(step, ThirtyHertz, clock, metrics);
-        await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken).WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken)
+            .WaitAsync(Timeout, TestContext.Current.CancellationToken);
 
         Assert.Equal(30, step.Ticks.Count);
         Assert.Equal(Enumerable.Range(0, 30).Select(value => (long)value), step.Ticks);
@@ -63,7 +64,8 @@ public sealed class ServerTickDriverTests
         };
 
         var driver = new ServerTickDriver(step, HundredHertz, clock, metrics);
-        await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken).WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken)
+            .WaitAsync(Timeout, TestContext.Current.CancellationToken);
 
         // Two ticks were due; the rest of the stall was reported as lag instead of replaying it.
         Assert.Equal([0L, 1L, 2L], step.Ticks);
@@ -96,7 +98,8 @@ public sealed class ServerTickDriverTests
         };
 
         var driver = new ServerTickDriver(step, HundredHertz, clock, metrics, maxCatchUp: 2);
-        await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken).WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken)
+            .WaitAsync(Timeout, TestContext.Current.CancellationToken);
 
         Assert.Equal([0L, 1L, 2L], step.Ticks);
         Assert.Equal(18, metrics.LagTickCount);
@@ -189,7 +192,8 @@ public sealed class ServerTickDriverTests
         };
 
         var driver = new ServerTickDriver(step, ThirtyHertz, clock, metrics);
-        await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken).WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken)
+            .WaitAsync(Timeout, TestContext.Current.CancellationToken);
 
         Assert.True(driver.HasFaulted);
         Assert.Equal(3, step.Ticks.Count);
@@ -218,7 +222,8 @@ public sealed class ServerTickDriverTests
         };
 
         var driver = new ServerTickDriver(step, ThirtyHertz, clock, metrics);
-        await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken).WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken)
+            .WaitAsync(Timeout, TestContext.Current.CancellationToken);
 
         Assert.True(driver.HasFaulted);
         Assert.Equal(2, metrics.FaultedTickCount);
@@ -241,7 +246,8 @@ public sealed class ServerTickDriverTests
         };
 
         var driver = new ServerTickDriver(step, ThirtyHertz, clock);
-        await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken).WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken)
+            .WaitAsync(Timeout, TestContext.Current.CancellationToken);
 
         Assert.Equal(4, driver.LastTick.Value);
     }
@@ -259,9 +265,7 @@ public sealed class ServerTickDriverTests
             Ticks.Add(tick.Value);
             OnTick?.Invoke(tick);
 
-            return Handler is not null
-                ? Handler(tick)
-                : new TickResult(tick, 0, 0, 0, 0, 0, 0, 0);
+            return Handler is not null ? Handler(tick) : new TickResult(tick, 0, 0, 0, 0, 0, 0, 0);
         }
     }
 }

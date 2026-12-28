@@ -1,5 +1,5 @@
-using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Client.Modules;
 
@@ -18,7 +18,8 @@ public sealed class ClientModel
         ImmutableArray<ModuleEventHandler> eventHandlers,
         ImmutableArray<EntityVisual> visuals = default,
         ImmutableArray<ModuleEventSound> eventSounds = default,
-        ImmutableArray<ModuleWindow> windows = default)
+        ImmutableArray<ModuleWindow> windows = default
+    )
     {
         Values = values.IsDefault ? [] : values;
         Bindings = bindings.IsDefault ? [] : bindings;
@@ -76,13 +77,13 @@ public sealed class ClientModel
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(sink);
-        if (!_eventHandlers.TryGetValue(value.GetType(), out ModuleEventHandler[]? handlers))
+        if (!_eventHandlers.TryGetValue(value.GetType(), out var handlers))
         {
             return false;
         }
 
         var handled = false;
-        foreach (ModuleEventHandler handler in handlers)
+        foreach (var handler in handlers)
         {
             handled |= handler.TryHandle(value, sink);
         }

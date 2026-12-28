@@ -16,15 +16,16 @@ internal static class ConditionRules
         ValidationContext context,
         ImmutableArray<Condition> conditions,
         string source,
-        string field) =>
-        Validate(context, conditions, source, field, depth: 0);
+        string field
+    ) => Validate(context, conditions, source, field, depth: 0);
 
     private static void Validate(
         ValidationContext context,
         ImmutableArray<Condition> conditions,
         string source,
         string field,
-        int depth)
+        int depth
+    )
     {
         if (conditions.IsDefaultOrEmpty)
         {
@@ -36,8 +37,10 @@ internal static class ConditionRules
             context.Error(
                 ValidationCodes.InvalidCondition,
                 FormattableString.Invariant(
-                    $"The list at '{field}' holds more than {ConditionLimits.MaxConditionsPerList} conditions."),
-                source);
+                    $"The list at '{field}' holds more than {ConditionLimits.MaxConditionsPerList} conditions."
+                ),
+                source
+            );
         }
 
         for (var index = 0; index < conditions.Length; index++)
@@ -48,10 +51,12 @@ internal static class ConditionRules
 
     private static void Validate(ValidationContext context, Condition condition, string source, string field, int depth)
     {
-        void Error(string problem) => context.Error(
-            ValidationCodes.InvalidCondition,
-            FormattableString.Invariant($"The condition at '{field}' {problem}"),
-            source);
+        void Error(string problem) =>
+            context.Error(
+                ValidationCodes.InvalidCondition,
+                FormattableString.Invariant($"The condition at '{field}' {problem}"),
+                source
+            );
 
         if (depth > ConditionLimits.MaxDepth)
         {
@@ -76,8 +81,9 @@ internal static class ConditionRules
             case MapCondition value when !context.TryGetMap(value.Map, out _):
                 Error("needs a map: pick one that exists.");
                 break;
-            case VariableCondition value when !VariableDefinition.IsValidKey(value.Key)
-                || (value.OtherKey is not null && !VariableDefinition.IsValidKey(value.OtherKey)):
+            case VariableCondition value
+                when !VariableDefinition.IsValidKey(value.Key)
+                    || (value.OtherKey is not null && !VariableDefinition.IsValidKey(value.OtherKey)):
                 Error("needs a variable key: lowercase letters, digits, underscores, or dots.");
                 break;
             case HasItemCondition { Amount: < 1 }:
@@ -126,7 +132,7 @@ internal static class ConditionRules
                 return;
             }
 
-            foreach (var name in FormulaNames.Unknown(formula!))
+            foreach (var name in FormulaNames.Unknown(formula))
             {
                 Error($"reads '{name}', which nothing provides. Check the spelling.");
             }

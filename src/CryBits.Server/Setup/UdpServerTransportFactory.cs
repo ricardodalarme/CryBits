@@ -40,7 +40,8 @@ public sealed class UdpServerTransportFactory : IServerTransportFactory
         int maxSessions,
         ConnectTokenAuthority authority,
         TimeProvider? timeProvider = null,
-        Func<long>? monotonicMilliseconds = null)
+        Func<long>? monotonicMilliseconds = null
+    )
     {
         _network = network ?? throw new ArgumentNullException(nameof(network));
         _maxSessions = maxSessions;
@@ -62,9 +63,12 @@ public sealed class UdpServerTransportFactory : IServerTransportFactory
             TimeProvider = _timeProvider,
             MonotonicMilliseconds = _monotonicMilliseconds,
         };
-        return ValueTask.FromResult<ITransportListener>(new UdpTransportListener(
-            new TransportAddress(_network.ListenHost, _network.ListenPort),
-            options,
-            _authority));
+        return ValueTask.FromResult<ITransportListener>(
+            new UdpTransportListener(
+                new TransportAddress(_network.ListenHost, _network.ListenPort),
+                options,
+                _authority
+            )
+        );
     }
 }

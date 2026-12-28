@@ -1,22 +1,19 @@
-using CryBits.Content.Pipeline.Session;
-using CryBits.Content;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Folders;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Validation;
 using CryBits.Core.Ids;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Services;
 using Mining.Shared;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
 /// <summary>Module definition files a person wrote survive a save, and their ids are checked.</summary>
 public sealed class ModuleDefinitionFileTests : IDisposable
 {
-    private static readonly ContentId<OreDefinition> CopperId =
-        new(Guid.Parse("0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b"));
+    private static readonly ContentId<OreDefinition> CopperId = new(Guid.Parse("0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b"));
 
     private readonly string _game = StarterGameCopy.CreateWithMiningModule();
 
@@ -31,10 +28,16 @@ public sealed class ModuleDefinitionFileTests : IDisposable
         var folder = EditorProjects.Open(_game);
         var files = Directory.GetFiles(Ores).Length;
 
-        folder.Save(WithOres(folder.Snapshot, ores => ores.Select(ore =>
-            ore.Id == CopperId ? ore with { Experience = 40 } : ore)));
-        folder.Save(WithOres(folder.Snapshot, ores => ores.Select(ore =>
-            ore.Id == CopperId ? ore with { Experience = 41 } : ore)));
+        folder.Save(
+            WithOres(folder.Snapshot, ores =>
+                ores.Select(ore => ore.Id == CopperId ? ore with { Experience = 40 } : ore)
+            )
+        );
+        folder.Save(
+            WithOres(folder.Snapshot, ores =>
+                ores.Select(ore => ore.Id == CopperId ? ore with { Experience = 41 } : ore)
+            )
+        );
 
         Assert.Equal(files, Directory.GetFiles(Ores).Length);
         var text = File.ReadAllText(file);
@@ -63,8 +66,9 @@ public sealed class ModuleDefinitionFileTests : IDisposable
         var renamed = Path.Combine(Ores, "renamed.json");
         File.Move(file, renamed);
         var files = Directory.GetFiles(Ores).Length;
-        var edited = WithOres(folder.Snapshot, ores => ores.Select(ore =>
-            ore.Id == CopperId ? ore with { Experience = 40 } : ore));
+        var edited = WithOres(folder.Snapshot, ores =>
+            ores.Select(ore => ore.Id == CopperId ? ore with { Experience = 40 } : ore)
+        );
 
         Assert.Throws<ProjectFolderChangedException>(() => folder.Save(edited));
         folder.Save(edited, overwriteExternalChanges: true);
@@ -79,8 +83,9 @@ public sealed class ModuleDefinitionFileTests : IDisposable
         var file = HandWriteCopper();
         var folder = EditorProjects.Open(_game);
         File.Delete(file);
-        var edited = WithOres(folder.Snapshot, ores => ores.Select(ore =>
-            ore.Id == CopperId ? ore with { Experience = 40 } : ore));
+        var edited = WithOres(folder.Snapshot, ores =>
+            ores.Select(ore => ore.Id == CopperId ? ore with { Experience = 40 } : ore)
+        );
 
         Assert.Throws<ProjectFolderChangedException>(() => folder.Save(edited));
         folder.Save(edited, overwriteExternalChanges: true);
@@ -104,17 +109,18 @@ public sealed class ModuleDefinitionFileTests : IDisposable
     public void An_id_inside_a_module_definition_that_does_not_exist_is_an_error()
     {
         var folder = EditorProjects.Open(_game);
-        Assert.DoesNotContain(
-            ContentValidator.Validate(folder.Snapshot, folder.Effects).Diagnostics,
-            static d => d.Code == ValidationCodes.MissingModuleReference);
+        Assert.DoesNotContain(ContentValidator.Validate(folder.Snapshot, folder.Effects).Diagnostics, static d =>
+            d.Code == ValidationCodes.MissingModuleReference
+        );
         var gone = new ContentId<ItemDefinition>(Guid.Parse("0198f2d4-6c1a-7b3e-9d20-000000000001"));
 
-        var broken = WithOres(folder.Snapshot, ores => ores.Select(ore =>
-            ore.Id == CopperId ? ore with { Drop = gone } : ore));
+        var broken = WithOres(folder.Snapshot, ores =>
+            ores.Select(ore => ore.Id == CopperId ? ore with { Drop = gone } : ore)
+        );
 
-        var problem = Assert.Single(
-            ContentValidator.Validate(broken, folder.Effects).Diagnostics,
-            static d => d.Code == ValidationCodes.MissingModuleReference);
+        var problem = Assert.Single(ContentValidator.Validate(broken, folder.Effects).Diagnostics, static d =>
+            d.Code == ValidationCodes.MissingModuleReference
+        );
         Assert.Contains("'drop'", problem.Message, StringComparison.Ordinal);
     }
 
@@ -123,8 +129,7 @@ public sealed class ModuleDefinitionFileTests : IDisposable
     {
         var folder = EditorProjects.Open(_game);
         var files = Directory.GetFiles(Ores).Length;
-        using var session = new ProjectSession(
-            folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         var item = folder.Snapshot.Definitions.Items.Items[0];
 
         session.Apply(new UpdateDefinitionEdit<ItemDefinition>(item.Id, item with { Price = item.Price + 1 }));
@@ -144,9 +149,9 @@ public sealed class ModuleDefinitionFileTests : IDisposable
 
         var folder = EditorProjects.Open(_game);
 
-        var problem = Assert.Single(
-            ContentValidator.Validate(folder.Snapshot, folder.Effects).Diagnostics,
-            static d => d.Code == ValidationCodes.InvalidModuleDefinition);
+        var problem = Assert.Single(ContentValidator.Validate(folder.Snapshot, folder.Effects).Diagnostics, static d =>
+            d.Code == ValidationCodes.InvalidModuleDefinition
+        );
         Assert.Contains("experience", problem.Message, StringComparison.Ordinal);
         Assert.Equal($"mygame.ore/{CopperId.Value:D}", problem.Source);
     }
@@ -159,22 +164,27 @@ public sealed class ModuleDefinitionFileTests : IDisposable
 
         var folder = EditorProjects.Open(_game);
 
-        var problem = Assert.Single(
-            ContentValidator.Validate(folder.Snapshot, folder.Effects).Diagnostics,
-            static d => d.Code == ValidationCodes.InvalidModuleDefinition);
+        var problem = Assert.Single(ContentValidator.Validate(folder.Snapshot, folder.Effects).Diagnostics, static d =>
+            d.Code == ValidationCodes.InvalidModuleDefinition
+        );
         Assert.Contains("'name' is empty", problem.Message, StringComparison.Ordinal);
     }
 
     private static ContentSnapshot WithOres(
         ContentSnapshot snapshot,
-        Func<IEnumerable<OreDefinition>, IEnumerable<OreDefinition>> change) =>
-        snapshot.WithDefinitions(snapshot.Definitions.With(
-            new DefinitionCatalog<OreDefinition>(change(snapshot.Definitions.Get<OreDefinition>().Items))));
+        Func<IEnumerable<OreDefinition>, IEnumerable<OreDefinition>> change
+    ) =>
+        snapshot.WithDefinitions(
+            snapshot.Definitions.With(
+                new DefinitionCatalog<OreDefinition>(change(snapshot.Definitions.Get<OreDefinition>().Items))
+            )
+        );
 
     // Another casing and a trailing comma, both of which the loader accepts.
     private string HandWriteCopper()
     {
-        var file = Directory.GetFiles(Ores, "*.json")
+        var file = Directory
+            .GetFiles(Ores, "*.json")
             .Single(path => File.ReadAllText(path).Contains(CopperId.Value.ToString(), StringComparison.Ordinal));
         File.WriteAllText(
             file,
@@ -184,7 +194,8 @@ public sealed class ModuleDefinitionFileTests : IDisposable
               "name": "ore.copper.name",
               "Experience": 25,
             }
-            """);
+            """
+        );
         return file;
     }
 }

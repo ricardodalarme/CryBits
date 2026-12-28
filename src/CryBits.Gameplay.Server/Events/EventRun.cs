@@ -20,18 +20,20 @@ internal readonly record struct EventRun(Guid Event, Guid Placement, int Page, i
     /// <summary>The variable that holds a copy a refusal stopped halfway.</summary>
     internal static string ParkedKey(Guid placement) => $"e.{placement:N}.parked";
 
-    internal string Write() => string.Create(
-        CultureInfo.InvariantCulture, $"{Event:N}:{Placement:N}:{Page}:{Step}:{(Applied ? 1 : 0)}");
+    internal string Write() =>
+        string.Create(CultureInfo.InvariantCulture, $"{Event:N}:{Placement:N}:{Page}:{Step}:{(Applied ? 1 : 0)}");
 
     internal static bool TryRead(string? text, out EventRun run)
     {
         run = default;
         var parts = (text ?? string.Empty).Split(':');
-        if (parts.Length != 5
+        if (
+            parts.Length != 5
             || !Guid.TryParse(parts[0], out var definition)
             || !Guid.TryParse(parts[1], out var placement)
             || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var page)
-            || !int.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out var step))
+            || !int.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out var step)
+        )
         {
             return false;
         }

@@ -1,6 +1,6 @@
-using CryBits.Content.Pipeline.Workspace.Editing;
-using CryBits.Content.Definitions;
 using System.Collections.Immutable;
+using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Workspace.Editing;
 
 namespace CryBits.Editor.Panels.Definitions;
 
@@ -10,8 +10,15 @@ public sealed partial class EventEditorForm
     private ImmutableArray<string> _about = [];
 
     /// <summary>Whether the trigger can be about one thing in particular.</summary>
-    public bool HasAbout => Page is { Trigger: EventTrigger.Kill or EventTrigger.Equipment or EventTrigger.ItemGained
-        or EventTrigger.QuestFinished or EventTrigger.VariableChanged };
+    public bool HasAbout =>
+        Page
+            is {
+                Trigger: EventTrigger.Kill
+                    or EventTrigger.Equipment
+                    or EventTrigger.ItemGained
+                    or EventTrigger.QuestFinished
+                    or EventTrigger.VariableChanged
+            };
 
     /// <summary>What the trigger can be about: any, or one character, item, quest or variable.</summary>
     public IReadOnlyList<string> AboutChoices { get; private set; } = [];
@@ -55,14 +62,21 @@ public sealed partial class EventEditorForm
         get => Page is { Help.IsEmpty: false } page ? Read(page.Help) : string.Empty;
         set
         {
-            if (_loading || !IsCommand || _event is null || Page is not { } page || value is null || value == CommandHelp)
+            if (
+                _loading
+                || !IsCommand
+                || Definition is null
+                || Page is not { } page
+                || value is null
+                || value == CommandHelp
+            )
             {
                 return;
             }
 
             var edits = new List<WorkspaceEdit>();
             var key = string.IsNullOrWhiteSpace(value) ? default : Write(page.Help, value, "help", edits);
-            Stage(_event with { Pages = _event.Pages.SetItem(_page, page with { Help = key }) }, edits);
+            Stage(Definition with { Pages = Definition.Pages.SetItem(_page, page with { Help = key }) }, edits);
         }
     }
 
@@ -88,10 +102,12 @@ public sealed partial class EventEditorForm
         {
             if (IsCommand && value != Cooldown)
             {
-                ChangePage(page => page with
-                {
-                    CooldownSeconds = (int)Math.Clamp(value, 0, EventDefinition.MaxCooldownSeconds),
-                });
+                ChangePage(page =>
+                    page with
+                    {
+                        CooldownSeconds = (int)Math.Clamp(value, 0, EventDefinition.MaxCooldownSeconds),
+                    }
+                );
             }
         }
     }
@@ -119,9 +135,12 @@ public sealed partial class EventEditorForm
         var found = trigger switch
         {
             EventTrigger.Kill => definitions.Npcs.Items.Select(one => (one.Id.Value.ToString("D"), Read(one.Name))),
-            EventTrigger.Equipment or EventTrigger.ItemGained =>
-                definitions.Items.Items.Select(one => (one.Id.Value.ToString("D"), Read(one.Name))),
-            EventTrigger.QuestFinished => definitions.Quests.Items.Select(one => (one.Id.Value.ToString("D"), Read(one.Name))),
+            EventTrigger.Equipment or EventTrigger.ItemGained => definitions.Items.Items.Select(one =>
+                (one.Id.Value.ToString("D"), Read(one.Name))
+            ),
+            EventTrigger.QuestFinished => definitions.Quests.Items.Select(one =>
+                (one.Id.Value.ToString("D"), Read(one.Name))
+            ),
             EventTrigger.VariableChanged => definitions.Variables.Items.Select(static one => (one.Key, one.Key)),
             _ => [],
         };

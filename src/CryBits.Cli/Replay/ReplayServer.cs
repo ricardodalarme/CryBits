@@ -1,8 +1,8 @@
+using System.Collections.Concurrent;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Security;
 using CryBits.Server.Sessions;
 using CryBits.Server.Setup;
-using System.Collections.Concurrent;
 
 namespace CryBits.Cli.Replay;
 
@@ -24,10 +24,13 @@ internal sealed class ReplayPorts : IServerTransportFactory, ISessionCommandSink
 
     public async ValueTask<ITransportListener> CreateAsync(CancellationToken cancellationToken)
     {
-        ITransportListener listener = await new UdpServerTransportFactory(
+        var listener = await new UdpServerTransportFactory(
             new ServerNetworkOptions { ListenPort = 0 },
             maxSessions: 64,
-            authority: Authority ?? throw new InvalidOperationException("The login authority is not set yet.")).CreateAsync(cancellationToken).ConfigureAwait(false);
+            authority: Authority ?? throw new InvalidOperationException("The login authority is not set yet.")
+        )
+            .CreateAsync(cancellationToken)
+            .ConfigureAwait(false);
         Address = listener.LocalAddress;
         return new Listener(listener, NextSessions);
     }
@@ -40,8 +43,8 @@ internal sealed class ReplayPorts : IServerTransportFactory, ISessionCommandSink
 
         public async ValueTask<ISessionChannel> AcceptAsync(CancellationToken ct)
         {
-            ISessionChannel channel = await inner.AcceptAsync(ct).ConfigureAwait(false);
-            return next.TryDequeue(out SessionId id) ? new Channel(channel, id) : channel;
+            var channel = await inner.AcceptAsync(ct).ConfigureAwait(false);
+            return next.TryDequeue(out var id) ? new Channel(channel, id) : channel;
         }
 
         public ValueTask DisposeAsync() => inner.DisposeAsync();

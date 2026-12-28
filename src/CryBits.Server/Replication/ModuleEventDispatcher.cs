@@ -69,7 +69,8 @@ public sealed class ModuleEventDispatcher
         TickEventAccumulator batch,
         ulong tick,
         Action<ModuleEvent> send,
-        EntityKey character = default)
+        EntityKey character = default
+    )
     {
         ArgumentNullException.ThrowIfNull(observer);
         ArgumentNullException.ThrowIfNull(batch);
@@ -99,7 +100,8 @@ public sealed class ModuleEventDispatcher
         EntityHandle localPlayer,
         EntityKey character,
         ulong tick,
-        Action<ModuleEvent> send)
+        Action<ModuleEvent> send
+    )
         where TFact : struct
     {
         ArgumentNullException.ThrowIfNull(observer);
@@ -112,7 +114,14 @@ public sealed class ModuleEventDispatcher
     }
 
     private static bool TrySend<T>(
-        Viewer viewer, ushort number, in T value, uint target, byte audience, ulong tick, Action<ModuleEvent> send)
+        Viewer viewer,
+        ushort number,
+        in T value,
+        uint target,
+        byte audience,
+        ulong tick,
+        Action<ModuleEvent> send
+    )
         where T : struct, IWireContract<T>
     {
         var unresolved = false;
@@ -123,7 +132,7 @@ public sealed class ModuleEventDispatcher
                 return EntityHandle.None;
             }
 
-            if (viewer.Observer.Aliases.TryGetAlias(handle, out WireEntityId alias))
+            if (viewer.Observer.Aliases.TryGetAlias(handle, out var alias))
             {
                 return new EntityHandle(alias.Value, 1);
             }
@@ -174,8 +183,10 @@ public sealed class ModuleEventDispatcher
             var player = batch.Read<ToPlayer<T>>();
             for (var index = 0; index < player.Length; index++)
             {
-                if (player[index].Player == viewer.Player
-                    && viewer.Observer.Aliases.TryGetAlias(player[index].Player, out WireEntityId alias))
+                if (
+                    player[index].Player == viewer.Player
+                    && viewer.Observer.Aliases.TryGetAlias(player[index].Player, out var alias)
+                )
                 {
                     TrySend(viewer, number, player[index].Event, alias.Value, ModuleEventAudience.Player, tick, send);
                 }
@@ -203,8 +214,10 @@ public sealed class ModuleEventDispatcher
             var count = 0;
             for (var index = 0; index < facts.Length && count < maxPerTick; index++)
             {
-                if (delivery(in facts[index], viewer, out var sent)
-                    && TrySend(viewer, number, sent, 0, ModuleEventAudience.Zone, tick, send))
+                if (
+                    delivery(in facts[index], viewer, out var sent)
+                    && TrySend(viewer, number, sent, 0, ModuleEventAudience.Zone, tick, send)
+                )
                 {
                     count++;
                 }

@@ -1,7 +1,7 @@
-using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Definitions;
 
@@ -57,10 +57,12 @@ public enum StaffRight
 /// A game defines the roles it wants. Leaving the list empty keeps the engine's built-in levels from the
 /// account access value, so a game never has to define roles it does not use.
 /// </remarks>
-[FormType(TextKey = "staff_role",
+[FormType(
+    TextKey = "staff_role",
     NameHelp = "The role's name, shown in the editor and to staff.",
     DescriptionHelp = "A short note about what this role is for.",
-    Groups = ["General", "Look", "Rights", "Limits", "Rules"])]
+    Groups = ["General", "Look", "Rights", "Limits", "Rules"]
+)]
 [Definition("staff_role", List = "staffRoles", Title = "Staff roles")]
 public sealed record StaffRoleDefinition : Definition<StaffRoleDefinition>
 {
@@ -83,7 +85,11 @@ public sealed record StaffRoleDefinition : Definition<StaffRoleDefinition>
     public LookTint Color { get; init; } = LookTint.White;
 
     /// <summary>The rights this role holds, one by one.</summary>
-    [Form("Rights", "Each command this role may run. A command whose right is not checked refuses with the missing right.", Group = "Rights")]
+    [Form(
+        "Rights",
+        "Each command this role may run. A command whose right is not checked refuses with the missing right.",
+        Group = "Rights"
+    )]
     public StaffRight Rights { get; init; } = StaffRight.None;
 
     /// <summary>The longest ban this role may issue, in hours; zero means the role cannot ban.</summary>
@@ -102,7 +108,9 @@ public sealed record StaffRoleDefinition : Definition<StaffRoleDefinition>
 
     /// <summary>The maps the role may act on; empty means every map.</summary>
     [DisplayName("Only on these maps")]
-    [Description("Leave empty to allow the role everywhere. With maps chosen, commands on a character elsewhere are refused.")]
+    [Description(
+        "Leave empty to allow the role everywhere. With maps chosen, commands on a character elsewhere are refused."
+    )]
     [Form(Group = "Rules", Each = "Map")]
     public ImmutableArray<MapId> AllowedMaps
     {

@@ -1,19 +1,19 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Rules;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Contracts.Movement;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
-using CryBits.Content.Rules;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Core;
 
@@ -27,7 +27,14 @@ public sealed class WindUpAttackTests
     [Fact]
     public void Wind_up_lands_on_its_tick_and_recovery_gates_the_next_attack()
     {
-        var zone = Zone(new WeaponProfile { WindUpTicks = 3, HitTicks = 1, RecoveryTicks = 6 });
+        var zone = Zone(
+            new WeaponProfile
+            {
+                WindUpTicks = 3,
+                HitTicks = 1,
+                RecoveryTicks = 6,
+            }
+        );
         var attacker = Armed(zone, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
@@ -37,7 +44,10 @@ public sealed class WindUpAttackTests
         Assert.Equal(20, Hp(zone, target));
         Assert.Equal(5, Assert.Single(zone.Events<SwungEvent>().ToArray()).Tick.Value);
         var started = zone.World.Read<AttackState>(attacker);
-        Assert.Equal((target, 8L, 5L, 10), (started.PendingTarget, started.PendingHitTick, started.LastSwingTick, started.CooldownTicks));
+        Assert.Equal(
+            (target, 8L, 5L, 10),
+            (started.PendingTarget, started.PendingHitTick, started.LastSwingTick, started.CooldownTicks)
+        );
 
         zone.RunPhase(SystemPhase.Simulation, 6);
         Assert.Empty(zone.Events<DamageDealtEvent>().ToArray());
@@ -60,7 +70,10 @@ public sealed class WindUpAttackTests
         // Ten ticks after the swing began, the next attack starts; before that it is refused.
         zone.AddCommand(new PlayerCommand<Attack>(attacker, 2, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 14);
-        Assert.Equal(CommandRejectionReason.OnCooldown, Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OnCooldown,
+            Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason
+        );
 
         zone.AddCommand(new PlayerCommand<Attack>(attacker, 3, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 15);
@@ -140,7 +153,14 @@ public sealed class WindUpAttackTests
     {
         var zone = Zone(
             tile => tile == new TilePosition(3, 1),
-            new WeaponProfile { Shape = WeaponShape.Arc, RangeTiles = 3, WindUpTicks = 3, RecoveryTicks = 6 });
+            new WeaponProfile
+            {
+                Shape = WeaponShape.Arc,
+                RangeTiles = 3,
+                WindUpTicks = 3,
+                RecoveryTicks = 6,
+            }
+        );
         var attacker = Armed(zone, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
@@ -206,7 +226,8 @@ public sealed class WindUpAttackTests
         zone.RunPhase(SystemPhase.Simulation, 5);
         zone.World.Add(
             attacker,
-            ActiveStatuses.Empty.WithSlot(0, new StatusInstance(Stun, EntityKey.Empty, 100, 0, 0, 1)));
+            ActiveStatuses.Empty.WithSlot(0, new StatusInstance(Stun, EntityKey.Empty, 100, 0, 0, 1))
+        );
 
         zone.RunPhase(SystemPhase.Simulation, 6);
         zone.RunPhase(SystemPhase.Simulation, 7);
@@ -238,7 +259,14 @@ public sealed class WindUpAttackTests
     [Fact]
     public void A_longer_hit_phase_lands_once_and_extends_the_recovery_gate()
     {
-        var zone = Zone(new WeaponProfile { WindUpTicks = 2, HitTicks = 3, RecoveryTicks = 4 });
+        var zone = Zone(
+            new WeaponProfile
+            {
+                WindUpTicks = 2,
+                HitTicks = 3,
+                RecoveryTicks = 4,
+            }
+        );
         var attacker = Armed(zone, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
@@ -260,7 +288,10 @@ public sealed class WindUpAttackTests
         // Cycle is wind-up 2 + hit 3 + recovery 4 = 9 ticks: tick 13 is refused, tick 14 starts.
         zone.AddCommand(new PlayerCommand<Attack>(attacker, 2, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 13);
-        Assert.Equal(CommandRejectionReason.OnCooldown, Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OnCooldown,
+            Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason
+        );
         zone.AddCommand(new PlayerCommand<Attack>(attacker, 3, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 14);
         Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
@@ -271,14 +302,16 @@ public sealed class WindUpAttackTests
     [Fact]
     public void An_npc_attack_waits_for_its_wind_up()
     {
-        var zone = NpcWeaponZone(new WeaponProfile
-        {
-            Shape = WeaponShape.Arc,
-            RangeTiles = 1,
-            WindUpTicks = 2,
-            HitTicks = 1,
-            RecoveryTicks = 3,
-        });
+        var zone = NpcWeaponZone(
+            new WeaponProfile
+            {
+                Shape = WeaponShape.Arc,
+                RangeTiles = 1,
+                WindUpTicks = 2,
+                HitTicks = 1,
+                RecoveryTicks = 3,
+            }
+        );
         var npc = CoreSystemTestKit.AddNpc(zone, 1, new TilePosition(1, 1));
         var player = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(2, 1));
         using (var write = zone.World.Write<NpcState>(npc))
@@ -305,7 +338,8 @@ public sealed class WindUpAttackTests
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
             combat: new CombatRules(10, 1, 0, 1500, 2, 1, 4, 1),
-            vitals: new VitalsRules(0, 0, 0));
+            vitals: new VitalsRules(0, 0, 0)
+        );
         var zone = CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(rules));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
@@ -323,7 +357,10 @@ public sealed class WindUpAttackTests
         // The cycle is wind-up 2 + hit 1 + recovery 4 = 7 ticks.
         zone.AddCommand(new PlayerCommand<Attack>(attacker, 2, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 11);
-        Assert.Equal(CommandRejectionReason.OnCooldown, Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OnCooldown,
+            Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason
+        );
         zone.AddCommand(new PlayerCommand<Attack>(attacker, 3, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 12);
         Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
@@ -334,7 +371,7 @@ public sealed class WindUpAttackTests
     [Fact]
     public void Wind_up_fights_repeat_for_the_same_seed_and_ticks()
     {
-        (long Tick, int Amount, bool Critical, HitOutcome Outcome)[] Run()
+        static (long Tick, int Amount, bool Critical, HitOutcome Outcome)[] Run()
         {
             var rules = CoreSystemTestKit.Rules(
                 movement: new MovementRules(1024, 1024, 3, 2),
@@ -344,7 +381,8 @@ public sealed class WindUpAttackTests
                     BaseHitChancePerMille = 700,
                     RandomSpreadPerMille = 200,
                 },
-                vitals: new VitalsRules(0, 0, 0));
+                vitals: new VitalsRules(0, 0, 0)
+            );
             var zone = CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(rules));
             var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
             var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1), hp: 200);
@@ -384,7 +422,7 @@ public sealed class WindUpAttackTests
     {
         var player = CoreSystemTestKit.AddPlayer(zone, 1, tile);
         zone.World.Add(player, EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(Blade, 1)));
-        zone.World.Add(player, CryBits.Gameplay.Shared.Spells.Casting.Empty);
+        zone.World.Add(player, Shared.Spells.Casting.Empty);
         return player;
     }
 
@@ -395,28 +433,47 @@ public sealed class WindUpAttackTests
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
             combat: new CombatRules(10, 0, 0, 1500, 0, 1, 22, 1),
-            vitals: new VitalsRules(0, 0, 0));
+            vitals: new VitalsRules(0, 0, 0)
+        );
         var basis = CoreSystemTestKit.NewContent(rules, blocked);
-        var items = weapons.Select((weapon, index) => new ItemDefinition
-        {
-            Id = index == 0 ? Blade : new ContentId<ItemDefinition>(Guid.Parse($"91000000-0000-4000-8000-00000000002{index + 2}")),
-            Name = new LocalizationKey("item.blade.name"),
-            Icon = CoreSystemTestKit.Asset,
-            Kind = ItemKind.Equipment,
-            Stackable = false,
-            MaxStack = 1,
-            EquipSlot = EquipmentSlot.Weapon,
-            Price = 1,
-            Weapon = weapon,
-        });
+        var items = weapons.Select(
+            (weapon, index) =>
+                new ItemDefinition
+                {
+                    Id =
+                        index == 0
+                            ? Blade
+                            : new ContentId<ItemDefinition>(
+                                Guid.Parse($"91000000-0000-4000-8000-00000000002{index + 2}")
+                            ),
+                    Name = new LocalizationKey("item.blade.name"),
+                    Icon = CoreSystemTestKit.Asset,
+                    Kind = ItemKind.Equipment,
+                    Stackable = false,
+                    MaxStack = 1,
+                    EquipSlot = EquipmentSlot.Weapon,
+                    Price = 1,
+                    Weapon = weapon,
+                }
+        );
         var definitions = new DefinitionSet(
             basis.Definitions.Classes,
             new DefinitionCatalog<ItemDefinition>([.. items]),
             basis.Definitions.Npcs,
             basis.Definitions.Shops,
-            basis.Definitions.Tilesets);
-        return CoreSystemTestKit.NewZone(new ContentSnapshot(
-            basis.Revision, basis.SchemaVersion, definitions, basis.Maps, basis.Assets, basis.Rules, basis.Localization));
+            basis.Definitions.Tilesets
+        );
+        return CoreSystemTestKit.NewZone(
+            new ContentSnapshot(
+                basis.Revision,
+                basis.SchemaVersion,
+                definitions,
+                basis.Maps,
+                basis.Assets,
+                basis.Rules,
+                basis.Localization
+            )
+        );
     }
 
     private static CoreZone NpcWeaponZone(WeaponProfile weapon)
@@ -424,7 +481,8 @@ public sealed class WindUpAttackTests
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
             combat: new CombatRules(10, 0, 0, 1500, 0, 1, 22, 1),
-            vitals: new VitalsRules(0, 0, 0));
+            vitals: new VitalsRules(0, 0, 0)
+        );
         var basis = CoreSystemTestKit.NewContent(rules);
         var npc = basis.Definitions.Npcs.Items[0] with { Weapon = weapon };
         var definitions = new DefinitionSet(
@@ -432,9 +490,19 @@ public sealed class WindUpAttackTests
             basis.Definitions.Items,
             new DefinitionCatalog<NpcDefinition>([npc]),
             basis.Definitions.Shops,
-            basis.Definitions.Tilesets);
-        return CoreSystemTestKit.NewZone(new ContentSnapshot(
-            basis.Revision, basis.SchemaVersion, definitions, basis.Maps, basis.Assets, basis.Rules, basis.Localization));
+            basis.Definitions.Tilesets
+        );
+        return CoreSystemTestKit.NewZone(
+            new ContentSnapshot(
+                basis.Revision,
+                basis.SchemaVersion,
+                definitions,
+                basis.Maps,
+                basis.Assets,
+                basis.Rules,
+                basis.Localization
+            )
+        );
     }
 
     private static CoreZone StunZone(WeaponProfile weapon)
@@ -442,7 +510,8 @@ public sealed class WindUpAttackTests
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
             combat: new CombatRules(10, 0, 0, 1500, 0, 1, 22, 1),
-            vitals: new VitalsRules(0, 0, 0));
+            vitals: new VitalsRules(0, 0, 0)
+        );
         var basis = CoreSystemTestKit.NewContent(rules);
         var item = new ItemDefinition
         {
@@ -469,11 +538,21 @@ public sealed class WindUpAttackTests
             new DefinitionCatalog<ItemDefinition>([item]),
             basis.Definitions.Npcs,
             basis.Definitions.Shops,
-            basis.Definitions.Tilesets)
+            basis.Definitions.Tilesets
+        )
         {
             Statuses = new DefinitionCatalog<StatusDefinition>([stun]),
         };
-        return CoreSystemTestKit.NewZone(new ContentSnapshot(
-            basis.Revision, basis.SchemaVersion, definitions, basis.Maps, basis.Assets, basis.Rules, basis.Localization));
+        return CoreSystemTestKit.NewZone(
+            new ContentSnapshot(
+                basis.Revision,
+                basis.SchemaVersion,
+                definitions,
+                basis.Maps,
+                basis.Assets,
+                basis.Rules,
+                basis.Localization
+            )
+        );
     }
 }

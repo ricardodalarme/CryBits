@@ -1,7 +1,5 @@
 using CryBits.Contracts.Components;
 
-using CryBits.Core.Ids;
-
 namespace CryBits.Networking.Snapshots;
 
 /// <summary>

@@ -137,4 +137,5 @@ public readonly record struct SnapshotFlowHint(
     int UnaliasedEntities,
     bool AliasExhausted,
     bool SuggestedReconnect,
-    int QuarantinedEntities);
+    int QuarantinedEntities
+);

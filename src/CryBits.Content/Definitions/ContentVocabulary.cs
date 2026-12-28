@@ -12,8 +12,6 @@ namespace CryBits.Content.Definitions;
 /// </summary>
 public sealed partial class ContentVocabulary
 {
-    private static readonly ContentVocabulary BuiltInVocabulary = CreateBuiltIn();
-
     private readonly ImmutableDictionary<(Type Kind, string Name), Type> _byName;
     private readonly ImmutableDictionary<Type, string> _byType;
     private readonly ImmutableHashSet<(string Variable, string Name)> _windowNames;
@@ -21,7 +19,8 @@ public sealed partial class ContentVocabulary
     private ContentVocabulary(
         ImmutableDictionary<(Type Kind, string Name), Type> byName,
         ImmutableDictionary<Type, string> byType,
-        ImmutableHashSet<(string Variable, string Name)> windowNames)
+        ImmutableHashSet<(string Variable, string Name)> windowNames
+    )
     {
         _windowNames = windowNames;
         _byName = byName;
@@ -30,7 +29,7 @@ public sealed partial class ContentVocabulary
     }
 
     /// <summary>The kinds the engine ships.</summary>
-    public static ContentVocabulary BuiltIn => BuiltInVocabulary;
+    public static ContentVocabulary BuiltIn { get; } = CreateBuiltIn();
 
     /// <summary>The effect names, in ordinal order.</summary>
     public IReadOnlyList<string> Names { get; }
@@ -39,8 +38,7 @@ public sealed partial class ContentVocabulary
     public int Count => Names.Count;
 
     /// <summary>A vocabulary with no kinds.</summary>
-    public static ContentVocabulary CreateEmpty() =>
-        new(ImmutableDictionary<(Type, string), Type>.Empty, ImmutableDictionary<Type, string>.Empty, []);
+    public static ContentVocabulary CreateEmpty() => new([], [], []);
 
     /// <summary>Whether an effect has the name.</summary>
     /// <param name="name">The <c>type</c> content files write.</param>
@@ -50,18 +48,18 @@ public sealed partial class ContentVocabulary
     /// <param name="name">The <c>type</c> content files write.</param>
     /// <param name="effectType">The record type.</param>
     public bool TryGetType(string name, [MaybeNullWhen(false)] out Type effectType) =>
-        _byName.TryGetValue((typeof(Effect), name), out effectType!);
+        _byName.TryGetValue((typeof(Effect), name), out effectType);
 
     /// <summary>Finds the name of an effect, condition or event command record.</summary>
     /// <param name="type">The record type.</param>
     /// <param name="name">The name content files write.</param>
-    public bool TryGetName(Type type, [MaybeNullWhen(false)] out string name) =>
-        _byType.TryGetValue(type, out name!);
+    public bool TryGetName(Type type, [MaybeNullWhen(false)] out string name) => _byType.TryGetValue(type, out name);
 
     /// <summary>The names and records of one kind, in ordinal name order.</summary>
     /// <typeparam name="TKind"><see cref="Effect"/>, <see cref="Condition"/>, <see cref="EventCommand"/> or <see cref="CutsceneStep"/>.</typeparam>
     public IEnumerable<(string Name, Type Type)> Of<TKind>() =>
-        _byName.Where(entry => entry.Key.Kind == typeof(TKind))
+        _byName
+            .Where(entry => entry.Key.Kind == typeof(TKind))
             .Select(entry => (entry.Key.Name, entry.Value))
             .OrderBy(entry => entry.Name, StringComparer.Ordinal);
 
@@ -78,7 +76,8 @@ public sealed partial class ContentVocabulary
 
     /// <summary>One line for every kind a game added, the same in equal builds.</summary>
     public IEnumerable<string> Added() =>
-        _byName.Where(entry => !BuiltInVocabulary._byName.ContainsKey(entry.Key))
+        _byName
+            .Where(entry => !BuiltIn._byName.ContainsKey(entry.Key))
             .Select(entry => (Kind: Word(entry.Key.Kind).Replace(' ', '-'), entry.Key.Name))
             .Concat(_windowNames.Select(entry => (Kind: "window", Name: $"{entry.Variable}:{entry.Name}")))
             .OrderBy(entry => entry.Kind, StringComparer.Ordinal)
@@ -99,7 +98,8 @@ public sealed partial class ContentVocabulary
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(type);
 
-        var kind = type.IsAssignableTo(typeof(Effect)) ? typeof(Effect)
+        var kind =
+            type.IsAssignableTo(typeof(Effect)) ? typeof(Effect)
             : type.IsAssignableTo(typeof(Condition)) ? typeof(Condition)
             : type.IsAssignableTo(typeof(EventCommand)) ? typeof(EventCommand)
             : type.IsAssignableTo(typeof(CutsceneStep)) ? typeof(CutsceneStep)
@@ -108,22 +108,29 @@ public sealed partial class ContentVocabulary
         {
             throw new ArgumentException(
                 $"The type {type.Name} must be a concrete record derived from Effect, Condition, EventCommand or CutsceneStep.",
-                nameof(type));
+                nameof(type)
+            );
         }
 
         var word = Word(kind);
-        if (!(kind == typeof(EventCommand) || kind == typeof(CutsceneStep) ? CamelPattern() : NamePattern()).IsMatch(name))
+        if (
+            !(kind == typeof(EventCommand) || kind == typeof(CutsceneStep) ? CamelPattern() : NamePattern()).IsMatch(
+                name
+            )
+        )
         {
             throw new ArgumentException(
                 $"The {word} type name '{name}' must be identifiers separated by dots, such as 'damage' or 'mygame.knockback'.",
-                nameof(name));
+                nameof(name)
+            );
         }
 
         if (kind == typeof(Effect) && Encoding.UTF8.GetByteCount(name) > FixedString64.Capacity)
         {
             throw new ArgumentException(
                 $"The effect type name '{name}' is {Encoding.UTF8.GetByteCount(name)} UTF-8 bytes, above the {FixedString64.Capacity}-byte EffectAppliedEvent limit.",
-                nameof(name));
+                nameof(name)
+            );
         }
 
         if (_byName.ContainsKey((kind, name)))
@@ -135,15 +142,18 @@ public sealed partial class ContentVocabulary
         {
             throw new ArgumentException(
                 $"The {word} type {type.Name} is already registered as '{registered}'.",
-                nameof(type));
+                nameof(type)
+            );
         }
 
         return new ContentVocabulary(_byName.Add((kind, name), type), _byType.Add(type, name), _windowNames);
     }
 
     private static string Word(Type kind) =>
-        kind == typeof(Effect) ? "effect" : kind == typeof(Condition) ? "condition"
-            : kind == typeof(EventCommand) ? "event command" : "cutscene step";
+        kind == typeof(Effect) ? "effect"
+        : kind == typeof(Condition) ? "condition"
+        : kind == typeof(EventCommand) ? "event command"
+        : "cutscene step";
 
     private static ContentVocabulary CreateBuiltIn() =>
         CreateEmpty()

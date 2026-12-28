@@ -24,9 +24,7 @@ internal static class MapIteration
             coords.Add(pair.Key);
         }
 
-        coords.Sort(static (left, right) => left.X != right.X
-            ? left.X.CompareTo(right.X)
-            : left.Y.CompareTo(right.Y));
+        coords.Sort(static (left, right) => left.X != right.X ? left.X.CompareTo(right.X) : left.Y.CompareTo(right.Y));
 
         return coords;
     }

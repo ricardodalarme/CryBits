@@ -1,6 +1,6 @@
-using CryBits.Core.Ids;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Definitions;
 

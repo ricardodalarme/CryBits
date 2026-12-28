@@ -1,7 +1,7 @@
-using CryBits.Rendering.Atmosphere;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
+using CryBits.Rendering.Atmosphere;
 
 namespace CryBits.Rendering.Tests.Atmosphere;
 
@@ -32,7 +32,10 @@ public sealed class SkyStateTests
         for (var frame = 0; frame < 1200; frame++)
         {
             // The server stalls for five seconds, then goes on from where it stalled.
-            var tick = frame < 300 ? frame / 2 : frame < 600 ? 150 : 150 + ((frame - 600) / 2);
+            var tick =
+                frame < 300 ? frame / 2
+                : frame < 600 ? 150
+                : 150 + ((frame - 600) / 2);
             sky.Advance(Frame, (ulong)(300 + tick), 30);
 
             Assert.True(sky.Seconds >= before);
@@ -86,10 +89,11 @@ public sealed class SkyStateTests
         Assert.All(struck.Zip(struck.Skip(1)), pair => Assert.True(pair.Second - pair.First >= 1.1));
     }
 
-    private static WeatherDefinition Weather(int lightning) => new()
-    {
-        Id = new ContentId<WeatherDefinition>(Guid.Parse("5eaa0000-0000-4000-8000-000000000001")),
-        Name = new LocalizationKey("weather.rain.name"),
-        LightningPerMinute = lightning,
-    };
+    private static WeatherDefinition Weather(int lightning) =>
+        new()
+        {
+            Id = new ContentId<WeatherDefinition>(Guid.Parse("5eaa0000-0000-4000-8000-000000000001")),
+            Name = new LocalizationKey("weather.rain.name"),
+            LightningPerMinute = lightning,
+        };
 }

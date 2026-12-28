@@ -20,8 +20,8 @@ public sealed class HandshakeRoundTripTests
         Assert.Equal(ClientHandshakeState.AwaitingServerHello, client.State);
 
         // ClientHello round-trips through the wire before the server sees it.
-        ClientHello hello = RoundTrip(client.CreateHello());
-        HandshakeStep serverStep = server.AcceptClientHello(hello, 0, 100);
+        var hello = RoundTrip(client.CreateHello());
+        var serverStep = server.AcceptClientHello(hello, 0, 100);
         Assert.Equal(HandshakeAction.SendServerHello, serverStep.Action);
         Assert.Equal(ServerHandshakeState.AwaitingAuthResult, server.State);
         Assert.Equal(HandshakeTestData.ClientVersion, server.ClientVersion);
@@ -29,13 +29,13 @@ public sealed class HandshakeRoundTripTests
         Assert.False(server.CanSendSnapshot);
         Assert.False(server.CanAcceptCommand);
 
-        HandshakeStep clientStep = client.AcceptServerHello(RoundTrip(server.CreateServerHello()), 0, 100);
+        var clientStep = client.AcceptServerHello(RoundTrip(server.CreateServerHello()), 0, 100);
         Assert.Equal(HandshakeAction.None, clientStep.Action);
         Assert.Equal(ClientHandshakeState.AwaitingAuthResult, client.State);
         Assert.Equal(HandshakeTestData.SessionToken, client.SessionToken);
         Assert.False(client.CanSendCommand);
 
-        AuthResult authResult = RoundTrip(HandshakeTestData.AuthSuccess());
+        var authResult = RoundTrip(HandshakeTestData.AuthSuccess());
         Assert.Equal(HandshakeAction.SendAuthResult, server.SubmitAuthResult(authResult, 0, 100).Action);
         Assert.Equal(ServerHandshakeState.AwaitingSelectCharacter, server.State);
 
@@ -44,7 +44,7 @@ public sealed class HandshakeRoundTripTests
         Assert.Equal(HandshakeTestData.AccountId, client.AccountId);
         Assert.Equal(HandshakeTestData.CharacterId, client.Characters.Span[0]);
 
-        SelectCharacter selection = HandshakeTestData.Selection();
+        var selection = HandshakeTestData.Selection();
         Assert.Equal(HandshakeAction.SendSelectCharacter, client.SubmitSelectCharacter(selection, 0, 100).Action);
         Assert.Equal(ClientHandshakeState.AwaitingContentManifest, client.State);
         Assert.False(client.CanSendCommand);
@@ -54,7 +54,7 @@ public sealed class HandshakeRoundTripTests
         Assert.Equal(HandshakeTestData.CharacterId, server.SelectedCharacterId);
         Assert.False(server.CanSendSnapshot);
 
-        ContentManifest manifest = RoundTrip(server.CreateContentManifest());
+        var manifest = RoundTrip(server.CreateContentManifest());
         Assert.Equal(HandshakeAction.None, client.AcceptContentManifest(manifest, 0, 100).Action);
         Assert.Equal(ClientHandshakeState.LoadingContent, client.State);
         Assert.Equal(HandshakeTestData.ContentRevision, client.ContentRevision);
@@ -63,7 +63,7 @@ public sealed class HandshakeRoundTripTests
         Assert.Equal(HandshakeAction.None, server.AcknowledgeContent(0, 100).Action);
         Assert.Equal(ServerHandshakeState.AwaitingZoneReady, server.State);
 
-        ZoneReady ready = RoundTrip(HandshakeTestData.ZoneReady());
+        var ready = RoundTrip(HandshakeTestData.ZoneReady());
         Assert.Equal(HandshakeAction.SendZoneReady, client.SubmitZoneReady(ready, 0, 100).Action);
         Assert.Equal(ClientHandshakeState.AwaitingZoneReady, client.State);
         Assert.True(client.CanReceiveSnapshot);
@@ -92,8 +92,7 @@ public sealed class HandshakeRoundTripTests
     [Fact]
     public void HappyPath_ContentRevisionMismatchIsAllowed()
     {
-        var client = HandshakeTestData.NewClient(
-            contentRevision: new Guid("ffffffff-ffff-ffff-ffff-ffffffffffff"));
+        var client = HandshakeTestData.NewClient(contentRevision: new Guid("ffffffff-ffff-ffff-ffff-ffffffffffff"));
         var server = HandshakeTestData.NewServer();
 
         Assert.Equal(HandshakeAction.SendClientHello, client.Begin().Action);
@@ -108,65 +107,59 @@ public sealed class HandshakeRoundTripTests
         var client = HandshakeTestData.NewClient();
         client.Begin();
 
-        ClientHello hello = client.CreateHello();
-        var writer = new System.Buffers.ArrayBufferWriter<byte>();
+        var hello = client.CreateHello();
+        var writer = new ArrayBufferWriter<byte>();
         hello.WriteTo(writer);
-        byte[] payload = writer.WrittenSpan.ToArray();
+        var payload = writer.WrittenSpan.ToArray();
 
-        FrameHeader header = FrameCodec.CreateHeader(
+        var header = FrameCodec.CreateHeader(
             MessageIds.ClientHello,
             FrameFlags.ResponseRequired,
             MessageChannel.Control,
             0,
-            payload);
-        byte[] frame = FrameTestData.EncodeStream(header, payload);
+            payload
+        );
+        var frame = FrameTestData.EncodeStream(header, payload);
 
-        FrameReadResult decoded = FrameCodec.Read(FrameTestData.Sequence(frame));
+        var decoded = FrameCodec.Read(FrameTestData.Sequence(frame));
         Assert.True(decoded.Success, decoded.Error?.ToString());
 
-        ClientHello received = RoundTrip(decoded.Payload.ToArray());
+        var received = RoundTrip(decoded.Payload.ToArray());
         Assert.Equal(hello.Version, received.Version);
         Assert.Equal(hello.ContractHash, received.ContractHash);
     }
 
     private static ClientHello RoundTrip(ClientHello value)
     {
-        var writer = new System.Buffers.ArrayBufferWriter<byte>();
+        var writer = new ArrayBufferWriter<byte>();
         value.WriteTo(writer);
         return ClientHello.ReadFrom(writer.WrittenSpan);
     }
 
     private static ServerHello RoundTrip(ServerHello value)
     {
-        var writer = new System.Buffers.ArrayBufferWriter<byte>();
+        var writer = new ArrayBufferWriter<byte>();
         value.WriteTo(writer);
         return ServerHello.ReadFrom(writer.WrittenSpan);
     }
 
     private static AuthResult RoundTrip(AuthResult value)
     {
-        var writer = new System.Buffers.ArrayBufferWriter<byte>();
+        var writer = new ArrayBufferWriter<byte>();
         value.WriteTo(writer);
         return AuthResult.ReadFrom(writer.WrittenSpan);
     }
 
-    private static SelectCharacter RoundTrip(SelectCharacter value)
-    {
-        var writer = new System.Buffers.ArrayBufferWriter<byte>();
-        value.WriteTo(writer);
-        return SelectCharacter.ReadFrom(writer.WrittenSpan);
-    }
-
     private static ContentManifest RoundTrip(ContentManifest value)
     {
-        var writer = new System.Buffers.ArrayBufferWriter<byte>();
+        var writer = new ArrayBufferWriter<byte>();
         value.WriteTo(writer);
         return ContentManifest.ReadFrom(writer.WrittenSpan);
     }
 
     private static ZoneReady RoundTrip(ZoneReady value)
     {
-        var writer = new System.Buffers.ArrayBufferWriter<byte>();
+        var writer = new ArrayBufferWriter<byte>();
         value.WriteTo(writer);
         return ZoneReady.ReadFrom(writer.WrittenSpan);
     }

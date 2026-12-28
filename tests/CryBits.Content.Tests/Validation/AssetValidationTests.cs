@@ -22,16 +22,19 @@ public sealed class AssetValidationTests
             0,
             0,
             0,
-            0);
+            0
+        );
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshot(assets: [.. ValidationTestData.CreateAssets(), asset]));
+            ValidationTestData.CreateSnapshot(assets: [.. ValidationTestData.CreateAssets(), asset])
+        );
 
         ValidationAssertions.AssertContains(
             report,
             ValidationCodes.InvalidDescriptor,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"asset/{ValidationTestData.UnknownAssetId.Value:D}"));
+            FormattableString.Invariant($"asset/{ValidationTestData.UnknownAssetId.Value:D}")
+        );
     }
 
     /// <summary>Animation frames on an asset without sheet dimensions are rejected.</summary>
@@ -47,16 +50,19 @@ public sealed class AssetValidationTests
             0,
             0,
             0,
-            [new AnimationFrame(0, 0, 32, 32, 4)]);
+            [new AnimationFrame(0, 0, 32, 32, 4)]
+        );
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshot(assets: [.. ValidationTestData.CreateAssets(), asset]));
+            ValidationTestData.CreateSnapshot(assets: [.. ValidationTestData.CreateAssets(), asset])
+        );
 
         ValidationAssertions.AssertContains(
             report,
             ValidationCodes.InvalidFrame,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"asset/{ValidationTestData.UnknownAssetId.Value:D}"));
+            FormattableString.Invariant($"asset/{ValidationTestData.UnknownAssetId.Value:D}")
+        );
     }
 
     /// <summary>An asset without frames is not reported.</summary>
@@ -82,16 +88,19 @@ public sealed class AssetValidationTests
             32,
             0,
             0,
-            0);
+            0
+        );
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshot(assets: [.. ValidationTestData.CreateAssets(), asset]));
+            ValidationTestData.CreateSnapshot(assets: [.. ValidationTestData.CreateAssets(), asset])
+        );
 
         ValidationAssertions.AssertContains(
             report,
             ValidationCodes.AnimatedWithoutFrames,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"asset/{ValidationTestData.UnknownAssetId.Value:D}"));
+            FormattableString.Invariant($"asset/{ValidationTestData.UnknownAssetId.Value:D}")
+        );
     }
 
     /// <summary>A tile flagged animated must resolve an asset that declares frames.</summary>
@@ -111,7 +120,8 @@ public sealed class AssetValidationTests
             report,
             ValidationCodes.AnimatedWithoutFrames,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/chunk/0,0"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/chunk/0,0")
+        );
     }
 
     /// <summary>An animated tile that resolves an animation asset with frames is accepted.</summary>
@@ -146,15 +156,18 @@ public sealed class AssetValidationTests
             32,
             0,
             0,
-            0);
+            0
+        );
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshot(assets: [.. ValidationTestData.CreateAssets(), asset]));
+            ValidationTestData.CreateSnapshot(assets: [.. ValidationTestData.CreateAssets(), asset])
+        );
 
         ValidationAssertions.AssertContains(
             report,
             ValidationCodes.UndefinedEnum,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"asset/{ValidationTestData.UnknownAssetId.Value:D}"));
+            FormattableString.Invariant($"asset/{ValidationTestData.UnknownAssetId.Value:D}")
+        );
     }
 }

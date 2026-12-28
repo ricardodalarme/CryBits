@@ -13,7 +13,7 @@ public sealed class TextLayoutTests
     [Fact]
     public void Layout_PlacesGlyphsAtPenAndOffsets()
     {
-        FontAtlas atlas = Atlas(('A', 0, 0, 10), ('B', 2, 1, 12));
+        var atlas = Atlas(('A', 0, 0, 10), ('B', 2, 1, 12));
 
         var glyphs = TextLayout.Layout(atlas, "AB", new PointF(100, 50), Rgba.White, 4, 9, TextAlign.Left);
 
@@ -28,7 +28,7 @@ public sealed class TextLayoutTests
     [Fact]
     public void Layout_CenterAndRightAlignAroundTheAnchor()
     {
-        FontAtlas atlas = Atlas(('A', 0, 0, 10), ('B', 0, 0, 10));
+        var atlas = Atlas(('A', 0, 0, 10), ('B', 0, 0, 10));
 
         var centered = TextLayout.Layout(atlas, "AB", new PointF(100, 0), Rgba.White, 0, 0, TextAlign.Center);
         var right = TextLayout.Layout(atlas, "AB", new PointF(100, 0), Rgba.White, 0, 0, TextAlign.Right);
@@ -46,7 +46,8 @@ public sealed class TextLayoutTests
             ascent: 12,
             descent: 4,
             [Glyph('A', 0, 0, 10), Glyph('B', 0, 0, 10)],
-            [new FontKerning('A', 'B', -2)]);
+            [new FontKerning('A', 'B', -2)]
+        );
 
         var glyphs = TextLayout.Layout(atlas, "AB", new PointF(0, 0), Rgba.White, 0, 0, TextAlign.Left);
 
@@ -57,7 +58,7 @@ public sealed class TextLayoutTests
     [Fact]
     public void Layout_AdvancesByLineHeightForEachNewline()
     {
-        FontAtlas atlas = Atlas(('A', 0, 0, 10));
+        var atlas = Atlas(('A', 0, 0, 10));
 
         var glyphs = TextLayout.Layout(atlas, "A\nA", new PointF(0, 0), Rgba.White, 0, 0, TextAlign.Left);
 
@@ -69,7 +70,7 @@ public sealed class TextLayoutTests
     [Fact]
     public void Layout_FallsBackToQuestionMarkForUnknownCodepoints()
     {
-        FontAtlas atlas = Atlas(('?', 0, 0, 6));
+        var atlas = Atlas(('?', 0, 0, 6));
 
         var glyphs = TextLayout.Layout(atlas, "z", new PointF(0, 0), Rgba.White, 0, 0, TextAlign.Left);
 
@@ -81,7 +82,7 @@ public sealed class TextLayoutTests
     [Fact]
     public void Layout_SkipsUnknownCodepointsWhenThereIsNoFallback()
     {
-        FontAtlas atlas = Atlas(('A', 0, 0, 10));
+        var atlas = Atlas(('A', 0, 0, 10));
 
         var glyphs = TextLayout.Layout(atlas, "AzA", PointF.Zero, Rgba.White, 0, 0, TextAlign.Left);
 
@@ -93,7 +94,9 @@ public sealed class TextLayoutTests
     [Fact]
     public void Layout_EmptyTextProducesNoGlyphs()
     {
-        Assert.Empty(TextLayout.Layout(Atlas(('A', 0, 0, 10)), string.Empty, PointF.Zero, Rgba.White, 0, 0, TextAlign.Left));
+        Assert.Empty(
+            TextLayout.Layout(Atlas(('A', 0, 0, 10)), string.Empty, PointF.Zero, Rgba.White, 0, 0, TextAlign.Left)
+        );
     }
 
     [Fact]
@@ -103,7 +106,13 @@ public sealed class TextLayoutTests
     }
 
     private static FontAtlas Atlas(params (char Codepoint, int OffsetX, int OffsetY, int Advance)[] glyphs) =>
-        new(FontId, 16, 12, 4, glyphs.Select(glyph => Glyph(glyph.Codepoint, glyph.OffsetX, glyph.OffsetY, glyph.Advance)));
+        new(
+            FontId,
+            16,
+            12,
+            4,
+            glyphs.Select(glyph => Glyph(glyph.Codepoint, glyph.OffsetX, glyph.OffsetY, glyph.Advance))
+        );
 
     private static FontGlyph Glyph(char codepoint, int offsetX, int offsetY, int advance) =>
         new(codepoint, PageId, new RectF(0, 0, 8, 8), offsetX, offsetY, advance);

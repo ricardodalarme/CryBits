@@ -1,7 +1,6 @@
-using CryBits.Editor.Services;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Tools;
-using CryBits.Content.Pipeline.Folders;
+using CryBits.Editor.Services;
 
 namespace CryBits.Editor.Tests;
 
@@ -20,23 +19,37 @@ public sealed class SpawnAreaTests : IDisposable
         var npcs = before.Definitions.Npcs.Items.Take(2).Select(static npc => npc.Id).ToArray();
         var free = Free(map);
 
-        ContentProject.Open(_game).PlaceNpc(
-            map.Id, npcs[0].Value, free.X, free.Y, 30, radius: 4, count: 3, nightCount: 6, nightX: free.X, nightY: free.Y,
-            also: [$"{npcs[1].Value:D}:2"]);
+        ContentProject
+            .Open(_game)
+            .PlaceNpc(
+                map.Id,
+                npcs[0].Value,
+                free.X,
+                free.Y,
+                30,
+                radius: 4,
+                count: 3,
+                nightCount: 6,
+                nightX: free.X,
+                nightY: free.Y,
+                also: [$"{npcs[1].Value:D}:2"]
+            );
 
-        var reopened = EditorProjects.Open(_game).Snapshot.Maps.Get(map.Id).Definition.Npcs
-            .Single(npc => npc.Position == free);
-        Assert.Equal((4, 3, (int?)6, 30), (reopened.Radius, reopened.Count, reopened.NightCount, reopened.RespawnSeconds));
+        var reopened = EditorProjects
+            .Open(_game)
+            .Snapshot.Maps.Get(map.Id)
+            .Definition.Npcs.Single(npc => npc.Position == free);
+        Assert.Equal((4, 3, 6, 30), (reopened.Radius, reopened.Count, reopened.NightCount, reopened.RespawnSeconds));
         Assert.Equal(free, reopened.NightPosition);
         Assert.Equal(new SpawnChoice(npcs[1], 2), Assert.Single(reopened.Others));
     }
 
     // A walkable tile next to an NPC that is already placed.
-    private static CryBits.Core.Math.TilePosition Free(MapDefinition map)
+    private static Core.Math.TilePosition Free(MapDefinition map)
     {
         var used = map.Npcs.Select(static npc => npc.Position).ToHashSet();
-        return map.Npcs
-            .Select(static npc => new CryBits.Core.Math.TilePosition(npc.Position.X + 1, npc.Position.Y))
+        return map
+            .Npcs.Select(static npc => new Core.Math.TilePosition(npc.Position.X + 1, npc.Position.Y))
             .First(tile => !used.Contains(tile));
     }
 }

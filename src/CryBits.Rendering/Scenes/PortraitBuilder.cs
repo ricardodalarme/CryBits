@@ -37,30 +37,42 @@ public static class PortraitBuilder
         Guid lookId,
         IReadOnlyList<Guid> equipment,
         int artSize,
-        int worldUnitsPerPixel)
+        int worldUnitsPerPixel
+    )
     {
         ArgumentNullException.ThrowIfNull(assets);
         ArgumentNullException.ThrowIfNull(definitions);
         ArgumentNullException.ThrowIfNull(equipment);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(artSize);
         var id = new ContentId<ClassDefinition>(classId);
-        if (!definitions.Classes.TryGet(id, out ClassDefinition? characterClass))
+        if (!definitions.Classes.TryGet(id, out var characterClass))
         {
             return null;
         }
 
         var entity = ReplicaEntity.Standing(
-            id, characterClass.Sprite, new ContentId<LookDefinition>(lookId), equipment);
+            id,
+            characterClass.Sprite,
+            new ContentId<LookDefinition>(lookId),
+            equipment
+        );
 
-        ResolvedLookLayer[] layers = CharacterLookResolver.ResolveLayers(
-            entity, assets, definitions, cue: null, tick: 0, new WorldPosition(0, 0), worldUnitsPerPixel);
+        var layers = CharacterLookResolver.ResolveLayers(
+            entity,
+            assets,
+            definitions,
+            cue: null,
+            tick: 0,
+            new WorldPosition(0, 0),
+            worldUnitsPerPixel
+        );
         if (layers.Length == 0)
         {
             return null;
         }
 
         var body = Array.Find(layers, static layer => layer.Role == LookLayerRole.Body);
-        RectF centred = body.Sheet.IsEmpty ? layers[0].Destination : body.Destination;
+        var centred = body.Sheet.IsEmpty ? layers[0].Destination : body.Destination;
         var half = artSize * worldUnitsPerPixel / 2;
         var camera = new CameraView(
             (int)(centred.X + (centred.Width / 2)) - half,
@@ -68,20 +80,24 @@ public static class PortraitBuilder
             1,
             worldUnitsPerPixel,
             artSize,
-            artSize);
+            artSize
+        );
 
         var builder = new DrawListBuilder();
         builder.Add(new SetCamera(camera));
-        foreach (ResolvedLookLayer layer in layers)
+        foreach (var layer in layers)
         {
-            builder.Add(new DrawSprite(
-                layer.Sheet,
-                layer.Destination,
-                layer.Source,
-                SceneLayers.Characters,
-                0,
-                layer.Tint,
-                layer.Mirrored ? SpriteFlip.Horizontal : SpriteFlip.None));
+            builder.Add(
+                new DrawSprite(
+                    layer.Sheet,
+                    layer.Destination,
+                    layer.Source,
+                    SceneLayers.Characters,
+                    0,
+                    layer.Tint,
+                    layer.Mirrored ? SpriteFlip.Horizontal : SpriteFlip.None
+                )
+            );
         }
 
         return new PortraitFrame(builder.Build(), camera);

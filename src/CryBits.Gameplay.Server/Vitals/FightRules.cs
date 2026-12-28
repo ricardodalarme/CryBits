@@ -1,21 +1,20 @@
-using CryBits.Gameplay.Shared.Bank;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Server.Party;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Maps;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Ecs;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Bank;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Summons;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Vitals;
 
@@ -35,18 +34,22 @@ public static class FightRules
     public static EntityHandle Credit(World world, EntityHandle entity)
     {
         ArgumentNullException.ThrowIfNull(world);
-        if (entity.IsNone
+        if (
+            entity.IsNone
             || !world.Entities.IsAlive(entity)
             || !world.Components.TryGet<SummonState>(out _)
-            || !world.Has<SummonState>(entity))
+            || !world.Has<SummonState>(entity)
+        )
         {
             return entity;
         }
 
         var summon = world.Read<SummonState>(entity);
-        if (!summon.HasOwner
+        if (
+            !summon.HasOwner
             || !world.Entities.IsAlive(summon.Owner)
-            || (!summon.OwnerKey.IsEmpty && !world.Entities.Key(summon.Owner).Equals(summon.OwnerKey)))
+            || (!summon.OwnerKey.IsEmpty && !world.Entities.Key(summon.Owner).Equals(summon.OwnerKey))
+        )
         {
             return entity;
         }
@@ -72,7 +75,8 @@ public static class FightRules
         EntityHandle attacker,
         EntityHandle target,
         IPartyQuery? parties,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason
+    )
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(world);
@@ -119,8 +123,11 @@ public static class FightRules
         }
 
         reason = CommandRejectionReason.TargetProtected;
-        if (IsUnderLevel(rules, world, creditedAttacker) || IsUnderLevel(rules, world, creditedTarget)
-            || IsTooFarApart(rules, world, creditedAttacker, creditedTarget))
+        if (
+            IsUnderLevel(rules, world, creditedAttacker)
+            || IsUnderLevel(rules, world, creditedTarget)
+            || IsTooFarApart(rules, world, creditedAttacker, creditedTarget)
+        )
         {
             return false;
         }
@@ -146,8 +153,14 @@ public static class FightRules
         && world.Entities.IsAlive(target)
         && world.Components.TryGet<NpcState>(out _)
         && world.Has<NpcState>(target)
-        && ((content.Definitions.Npcs.TryGet(world.Read<NpcState>(target).Definition, out var npc) && npc.Unattackable)
-            || (world.Components.TryGet<NpcMind>(out _) && world.Has<NpcMind>(target) && world.Read<NpcMind>(target).Returning));
+        && (
+            (content.Definitions.Npcs.TryGet(world.Read<NpcState>(target).Definition, out var npc) && npc.Unattackable)
+            || (
+                world.Components.TryGet<NpcMind>(out _)
+                && world.Has<NpcMind>(target)
+                && world.Read<NpcMind>(target).Returning
+            )
+        );
 
     /// <summary>
     /// Whether a player stands in a safe place and has not attacked anyone, for harm whose author is gone.
@@ -163,7 +176,13 @@ public static class FightRules
     /// <param name="attacker">The entity doing harm.</param>
     /// <param name="target">The entity taking it.</param>
     /// <param name="damage">The damage before the rule.</param>
-    public static int ScaleDamage(FairPlayRules rules, World world, EntityHandle attacker, EntityHandle target, int damage)
+    public static int ScaleDamage(
+        FairPlayRules rules,
+        World world,
+        EntityHandle attacker,
+        EntityHandle target,
+        int damage
+    )
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(world);
@@ -184,8 +203,7 @@ public static class FightRules
     public static bool InCombat(World world, TickContext tick, EntityHandle entity)
     {
         ArgumentNullException.ThrowIfNull(world);
-        return world.Has<AttackState>(entity)
-            && world.Read<AttackState>(entity).FightUntilTick > tick.Tick.Value;
+        return world.Has<AttackState>(entity) && world.Read<AttackState>(entity).FightUntilTick > tick.Tick.Value;
     }
 
     /// <summary>The tick until which a player is protected when that protection starts now.</summary>
@@ -201,7 +219,8 @@ public static class FightRules
         World world,
         TickContext tick,
         EntityHandle attacker,
-        EntityHandle target)
+        EntityHandle target
+    )
     {
         var now = tick.Tick.Value;
         var creditedAttacker = Credit(world, attacker);
@@ -209,9 +228,12 @@ public static class FightRules
         var pvp = attacker != target && IsPlayer(world, creditedAttacker) && IsPlayer(world, creditedTarget);
         var rules = content.Rules.FairPlay;
         // Whoever hits out of safety can be answered, even when the target had it coming.
-        var unprovoked = pvp
-            && (!IsAggressor(rules, world, tick, creditedTarget)
-                || IsSheltered(content, world, attacker, creditedAttacker, target, creditedTarget));
+        var unprovoked =
+            pvp
+            && (
+                !IsAggressor(rules, world, tick, creditedTarget)
+                || IsSheltered(content, world, attacker, creditedAttacker, target, creditedTarget)
+            );
         var seconds = pvp ? rules.PlayerCombatSeconds : rules.CombatSeconds;
         var until = seconds > 0 ? now + ((long)seconds * tick.Rate.Hertz) : 0;
 
@@ -255,11 +277,7 @@ public static class FightRules
 
         var state = world.Read<AttackState>(handle);
         using var write = world.Write<AttackState>(handle);
-        write.Value = state with
-        {
-            FightUntilTick = Math.Max(state.FightUntilTick, until),
-            LastHitTick = now,
-        };
+        write.Value = state with { FightUntilTick = Math.Max(state.FightUntilTick, until), LastHitTick = now };
     }
 
     /// <summary>Records help: healing a player who is fighting puts the helper in that fight.</summary>
@@ -267,8 +285,13 @@ public static class FightRules
     {
         helper = Credit(world, helper);
         target = Credit(world, target);
-        if (helper == target || !IsPlayer(world, helper) || !IsPlayer(world, target)
-            || !InCombat(world, tick, target) || !world.Has<AttackState>(helper))
+        if (
+            helper == target
+            || !IsPlayer(world, helper)
+            || !IsPlayer(world, target)
+            || !InCombat(world, tick, target)
+            || !world.Has<AttackState>(helper)
+        )
         {
             return;
         }
@@ -298,7 +321,10 @@ public static class FightRules
         || (world.Has<CraftingSession>(entity) && world.Read<CraftingSession>(entity).IsOpen);
 
     private static bool IsPlayer(World world, EntityHandle entity) =>
-        !entity.IsNone && world.Entities.IsAlive(entity) && world.Has<PlayerProfile>(entity) && world.Has<Position>(entity);
+        !entity.IsNone
+        && world.Entities.IsAlive(entity)
+        && world.Has<PlayerProfile>(entity)
+        && world.Has<Position>(entity);
 
     private static bool IsPlayerEntity(World world, EntityHandle entity) => IsPlayer(world, entity);
 
@@ -309,7 +335,8 @@ public static class FightRules
         EntityHandle attacker,
         EntityHandle creditedAttacker,
         EntityHandle target,
-        EntityHandle creditedTarget) =>
+        EntityHandle creditedTarget
+    ) =>
         IsSafePlace(content, world, attacker)
         || IsSafePlace(content, world, creditedAttacker)
         || IsSafePlace(content, world, target)

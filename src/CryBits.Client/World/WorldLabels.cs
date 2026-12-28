@@ -14,7 +14,15 @@ namespace CryBits.Client.World;
 /// <param name="Title">A second, quieter line under the name, or empty.</param>
 /// <param name="Mark">A quest mark above the name, or empty.</param>
 public readonly record struct LabelSubject(
-    EntityKey Key, int X, int Top, string Name, Rgba Color, double? Health, string Title = "", string Mark = "");
+    EntityKey Key,
+    int X,
+    int Top,
+    string Name,
+    Rgba Color,
+    double? Health,
+    string Title = "",
+    string Mark = ""
+);
 
 /// <summary>
 /// Name plates, health bars and the numbers that float up from hits. It only turns facts into draw
@@ -65,7 +73,7 @@ public sealed class WorldLabels
 
         var list = new DrawListBuilder();
         var named = new List<(int X, int Y)>();
-        foreach (LabelSubject subject in subjects)
+        foreach (var subject in subjects)
         {
             _places[subject.Key] = (subject.X, subject.Top);
             var y = subject.Top - 2;
@@ -73,12 +81,22 @@ public sealed class WorldLabels
             {
                 y -= 5;
                 var left = subject.X - (BarWidth / 2);
-                list.Add(new DrawQuad(new RectF(left - 1, y - 1, BarWidth + 2, 6), new Rgba(10, 10, 14, 230), SceneLayers.Overlays, 0));
-                list.Add(new DrawQuad(
-                    new RectF(left, y, (int)Math.Ceiling(BarWidth * Math.Clamp(health, 0, 1)), 4),
-                    new Rgba(214, 60, 60, 255),
-                    SceneLayers.Overlays,
-                    1));
+                list.Add(
+                    new DrawQuad(
+                        new RectF(left - 1, y - 1, BarWidth + 2, 6),
+                        new Rgba(10, 10, 14, 230),
+                        SceneLayers.Overlays,
+                        0
+                    )
+                );
+                list.Add(
+                    new DrawQuad(
+                        new RectF(left, y, (int)Math.Ceiling(BarWidth * Math.Clamp(health, 0, 1)), 4),
+                        new Rgba(214, 60, 60, 255),
+                        SceneLayers.Overlays,
+                        1
+                    )
+                );
             }
 
             if (subject.Name.Length > 0)
@@ -91,7 +109,11 @@ public sealed class WorldLabels
                     line -= _lineHeight;
                 }
 
-                while (named.Any(other => Math.Abs(other.X - subject.X) < NameRoom && Math.Abs(other.Y - line) < _lineHeight))
+                while (
+                    named.Any(other =>
+                        Math.Abs(other.X - subject.X) < NameRoom && Math.Abs(other.Y - line) < _lineHeight
+                    )
+                )
                 {
                     line -= _lineHeight;
                 }
@@ -119,7 +141,8 @@ public sealed class WorldLabels
                     text,
                     at.X + (column * 14),
                     at.Top - (2 * _lineHeight) - 6 - (int)(Rise * age),
-                    new Rgba(color.R, color.G, color.B, (byte)(255 * Math.Clamp(alpha, 0, 1))));
+                    new Rgba(color.R, color.G, color.B, (byte)(255 * Math.Clamp(alpha, 0, 1)))
+                );
             }
         }
 
@@ -129,8 +152,17 @@ public sealed class WorldLabels
     // A dark copy one unit down and right keeps text readable on any ground.
     private void Text(DrawListBuilder list, string text, int x, int y, Rgba color)
     {
-        list.Add(new DrawText(
-            _font, text, new PointF(x + 1, y + 1), new Rgba(0, 0, 0, color.A), SceneLayers.Overlays, 2, TextAlign.Center));
+        list.Add(
+            new DrawText(
+                _font,
+                text,
+                new PointF(x + 1, y + 1),
+                new Rgba(0, 0, 0, color.A),
+                SceneLayers.Overlays,
+                2,
+                TextAlign.Center
+            )
+        );
         list.Add(new DrawText(_font, text, new PointF(x, y), color, SceneLayers.Overlays, 3, TextAlign.Center));
     }
 }

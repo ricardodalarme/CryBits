@@ -9,11 +9,11 @@ public sealed class MapLabelsTests
     {
         var taken = new List<(float X, float Y, float Width, float Height)>();
 
-        float first = MapLabels.Place(taken, 10, 50, 60, 14, pictureHeight: 200);
-        float second = MapLabels.Place(taken, 30, 52, 60, 14, pictureHeight: 200);
-        float third = MapLabels.Place(taken, 20, 50, 60, 14, pictureHeight: 200);
-        float apart = MapLabels.Place(taken, 200, 50, 60, 14, pictureHeight: 200);
-        float low = MapLabels.Place(taken, 10, 400, 60, 14, pictureHeight: 200);
+        var first = MapLabels.Place(taken, 10, 50, 60, 14, pictureHeight: 200);
+        var second = MapLabels.Place(taken, 30, 52, 60, 14, pictureHeight: 200);
+        var third = MapLabels.Place(taken, 20, 50, 60, 14, pictureHeight: 200);
+        var apart = MapLabels.Place(taken, 200, 50, 60, 14, pictureHeight: 200);
+        var low = MapLabels.Place(taken, 10, 400, 60, 14, pictureHeight: 200);
 
         Assert.Equal(50, first);
         Assert.Equal(66, second);

@@ -4,14 +4,10 @@ namespace CryBits.Networking.Errors;
 public sealed class ProtocolEncodeException : InvalidOperationException
 {
     public ProtocolEncodeException(string message)
-        : base(message)
-    {
-    }
+        : base(message) { }
 
     public ProtocolEncodeException(string message, Exception innerException)
-        : base(message, innerException)
-    {
-    }
+        : base(message, innerException) { }
 }
 
 /// <summary>Why a payload could not be read.</summary>

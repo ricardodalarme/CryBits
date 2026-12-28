@@ -1,14 +1,12 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Content.Serialization;
 using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Pipeline.Folders;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Rules;
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using CryBits.Content.Serialization;
 
 namespace CryBits.Content.Pipeline.Tools;
 
@@ -24,7 +22,8 @@ internal static class ContentDocumentCodec
         ContentType kind,
         JsonObject fields,
         ContentVocabulary effects,
-        string source)
+        string source
+    )
     {
         ArgumentNullException.ThrowIfNull(fields);
         ArgumentNullException.ThrowIfNull(effects);
@@ -39,7 +38,10 @@ internal static class ContentDocumentCodec
 
         var found = diagnostics.ToImmutableSorted();
         throw found.Any(static diagnostic => diagnostic.Code == CompileDiagnosticCodes.UnknownField)
-            ? new ContentToolException("content.field.unknown", string.Join(Environment.NewLine, found.Select(static diagnostic => diagnostic.Message)))
+            ? new ContentToolException(
+                "content.field.unknown",
+                string.Join(Environment.NewLine, found.Select(static diagnostic => diagnostic.Message))
+            )
             : Invalid(diagnostics);
     }
 
@@ -61,13 +63,20 @@ internal static class ContentDocumentCodec
                 throw new ContentToolException(
                     "content.field.unknown",
                     FormattableString.Invariant(
-                        $"The field '{pair.Key}' is not part of {list.ListName}. Fields: {string.Join(", ", known.Order(StringComparer.Ordinal))}. Call describe_fields for details."));
+                        $"The field '{pair.Key}' is not part of {list.ListName}. Fields: {string.Join(", ", known.Order(StringComparer.Ordinal))}. Call describe_fields for details."
+                    )
+                );
             }
         }
     }
 
     private static string[] FieldNames(ContentType list, ContentVocabulary? effects = null) =>
-        [.. ContentJson.Options(effects).GetTypeInfo(list.RecordType).Properties.Select(static property => property.Name)];
+        [
+            .. ContentJson
+                .Options(effects)
+                .GetTypeInfo(list.RecordType)
+                .Properties.Select(static property => property.Name),
+        ];
 
     internal static GameRules ParseRules(JsonObject fields, string source)
     {
@@ -137,10 +146,16 @@ internal static class ContentDocumentCodec
                 ?? throw new ContentToolException(
                     "content.field.unknown",
                     FormattableString.Invariant(
-                        $"The field '{location}' is not part of rules. Fields: {string.Join(", ", properties.Select(static property => property.Name).Order(StringComparer.Ordinal))}. Call describe_fields for details."));
+                        $"The field '{location}' is not part of rules. Fields: {string.Join(", ", properties.Select(static property => property.Name).Order(StringComparer.Ordinal))}. Call describe_fields for details."
+                    )
+                );
             if (pair.Value is JsonObject nested)
             {
-                RequireKnownRules(Nullable.GetUnderlyingType(found.PropertyType) ?? found.PropertyType, nested, location);
+                RequireKnownRules(
+                    Nullable.GetUnderlyingType(found.PropertyType) ?? found.PropertyType,
+                    nested,
+                    location
+                );
             }
         }
     }
@@ -151,13 +166,12 @@ internal static class ContentDocumentCodec
     internal static ContentToolException Invalid(CompileDiagnosticBag diagnostics)
     {
         ArgumentNullException.ThrowIfNull(diagnostics);
-        var lines = diagnostics.ToImmutableSorted()
-            .Where(static diagnostic => diagnostic.Severity == CryBits.Core.Diagnostics.DiagnosticSeverity.Error)
+        var lines = diagnostics
+            .ToImmutableSorted()
+            .Where(static diagnostic => diagnostic.Severity == Core.Diagnostics.DiagnosticSeverity.Error)
             .Select(static diagnostic => FormattableString.Invariant($"{diagnostic.Code}: {diagnostic.Message}"))
             .ToArray();
-        var text = lines.Length == 0
-            ? "The content fields are invalid."
-            : string.Join(Environment.NewLine, lines);
+        var text = lines.Length == 0 ? "The content fields are invalid." : string.Join(Environment.NewLine, lines);
         return new ContentToolException("content.document.invalid", text);
     }
 }

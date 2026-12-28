@@ -22,7 +22,8 @@ public static class BankOperations
     }
 
     /// <summary>The squares one part of a bank has.</summary>
-    public static int Capacity(BankDefinition bank, BankPlace place, BankVault vault) => bank.TabSlots * Tabs(bank, place, vault);
+    public static int Capacity(BankDefinition bank, BankPlace place, BankVault vault) =>
+        bank.TabSlots * Tabs(bank, place, vault);
 
     /// <summary>What the next tab of a part costs, or <see langword="null"/> when none is for sale.</summary>
     public static long? NextTabPrice(BankDefinition bank, BankPlace place, BankVault vault) =>
@@ -37,11 +38,15 @@ public static class BankOperations
         BankDefinition bank,
         in MoveBankItem move,
         ref InventoryState bag,
-        ref BankVault vault)
+        ref BankVault vault
+    )
     {
         var (from, to, amount) = (move.From, move.To, move.Amount);
         var place = from == BankPlace.Bag ? to : from;
-        if (place is not (BankPlace.Personal or BankPlace.Shared) || (from != BankPlace.Bag && to != BankPlace.Bag && from != to))
+        if (
+            place is not (BankPlace.Personal or BankPlace.Shared)
+            || (from != BankPlace.Bag && to != BankPlace.Bag && from != to)
+        )
         {
             return CommandRejectionReason.InvalidState;
         }
@@ -59,19 +64,27 @@ public static class BankOperations
         }
 
         var source = side.Get(from, move.FromSlot);
-        if (source.IsEmpty || amount <= 0 || amount > source.Amount
-            || !content.Definitions.Items.TryGet(source.Item, out var item))
+        if (
+            source.IsEmpty
+            || amount <= 0
+            || amount > source.Amount
+            || !content.Definitions.Items.TryGet(source.Item, out var item)
+        )
         {
             return CommandRejectionReason.InvalidState;
         }
 
-        if (to != BankPlace.Bag && Refusal(content, bank, to, source.Item) is { } refused && !IsMoney(content, source.Item))
+        if (
+            to != BankPlace.Bag
+            && Refusal(content, bank, to, source.Item) is { } refused
+            && !IsMoney(content, source.Item)
+        )
         {
             return refused;
         }
 
         // Money is a balance in a bank, not a stack in a square.
-        if (IsMoney(content, source.Item) && (from == BankPlace.Bag) != (to == BankPlace.Bag))
+        if (IsMoney(content, source.Item) && from == BankPlace.Bag != (to == BankPlace.Bag))
         {
             if (from != BankPlace.Bag)
             {
@@ -161,8 +174,12 @@ public static class BankOperations
             else
             {
                 // Two different stacks trade places, which only a whole stack can do.
-                if (amount != source.Amount || (from != BankPlace.Bag && move.FromSlot >= capacity)
-                    || source.Amount > cap || !Fits(content, bank, from, there))
+                if (
+                    amount != source.Amount
+                    || (from != BankPlace.Bag && move.FromSlot >= capacity)
+                    || source.Amount > cap
+                    || !Fits(content, bank, from, there)
+                )
                 {
                     return full;
                 }
@@ -180,9 +197,13 @@ public static class BankOperations
         }
 
         var next = side.Bag;
-        if (deposits && bank.Fee > 0
+        if (
+            deposits
+            && bank.Fee > 0
             && InventoryOperations.TryResolveCurrency(content, out var coin)
-            && InventoryOperations.TryRemove(content, next, coin, bank.Fee, null, default, out next) != InventoryFailure.None)
+            && InventoryOperations.TryRemove(content, next, coin, bank.Fee, null, default, out next)
+                != InventoryFailure.None
+        )
         {
             return CommandRejectionReason.NotEnoughCurrency;
         }
@@ -200,12 +221,15 @@ public static class BankOperations
         in MoveBankMoney move,
         EntityKey owner,
         ref InventoryState bag,
-        ref BankVault vault)
+        ref BankVault vault
+    )
     {
-        if (move.Amount <= 0
+        if (
+            move.Amount <= 0
             || move.Place is not (BankPlace.Personal or BankPlace.Shared)
             || (!move.Withdraw && Tabs(bank, move.Place, vault) == 0)
-            || !InventoryOperations.TryResolveCurrency(content, out var currency))
+            || !InventoryOperations.TryResolveCurrency(content, out var currency)
+        )
         {
             return CommandRejectionReason.InvalidState;
         }
@@ -219,7 +243,10 @@ public static class BankOperations
                 return CommandRejectionReason.NotEnoughCurrency;
             }
 
-            if (InventoryOperations.TryAdd(content, bag, currency, move.Amount, null, owner, out next) != InventoryFailure.None)
+            if (
+                InventoryOperations.TryAdd(content, bag, currency, move.Amount, null, owner, out next)
+                != InventoryFailure.None
+            )
             {
                 return CommandRejectionReason.InventoryFull;
             }
@@ -233,7 +260,10 @@ public static class BankOperations
                 return CommandRejectionReason.BankFull;
             }
 
-            if (InventoryOperations.TryRemove(content, bag, currency, move.Amount, null, owner, out next) != InventoryFailure.None)
+            if (
+                InventoryOperations.TryRemove(content, bag, currency, move.Amount, null, owner, out next)
+                != InventoryFailure.None
+            )
             {
                 return CommandRejectionReason.NotEnoughCurrency;
             }
@@ -249,7 +279,12 @@ public static class BankOperations
     /// <summary>Stacks what is alike in one tab and orders it by kind and name.</summary>
     /// <returns><see langword="null"/> on success, otherwise why nothing changed.</returns>
     public static CommandRejectionReason? Sort(
-        ContentSnapshot content, BankDefinition bank, BankPlace place, int tab, ref BankVault vault)
+        ContentSnapshot content,
+        BankDefinition bank,
+        BankPlace place,
+        int tab,
+        ref BankVault vault
+    )
     {
         if (tab < 0 || tab >= Tabs(bank, place, vault))
         {
@@ -268,7 +303,9 @@ public static class BankOperations
         }
 
         var ordered = totals
-            .Select(pair => (pair.Key, pair.Value, Known: content.Definitions.Items.TryGet(pair.Key, out var item) ? item : null))
+            .Select(pair =>
+                (pair.Key, pair.Value, Known: content.Definitions.Items.TryGet(pair.Key, out var item) ? item : null)
+            )
             .OrderBy(static entry => entry.Known?.Kind)
             .ThenBy(static entry => entry.Known?.Name.Value, StringComparer.Ordinal)
             .ThenBy(static entry => entry.Key.Value);
@@ -307,7 +344,8 @@ public static class BankOperations
         BankPlace place,
         EntityKey owner,
         ref InventoryState bag,
-        ref BankVault vault)
+        ref BankVault vault
+    )
     {
         if (NextTabPrice(bank, place, vault) is not { } price)
         {
@@ -316,9 +354,12 @@ public static class BankOperations
 
         if (price > 0)
         {
-            if (!InventoryOperations.TryResolveCurrency(content, out var currency)
+            if (
+                !InventoryOperations.TryResolveCurrency(content, out var currency)
                 || price > int.MaxValue
-                || InventoryOperations.TryRemove(content, bag, currency, (int)price, null, owner, out var next) != InventoryFailure.None)
+                || InventoryOperations.TryRemove(content, bag, currency, (int)price, null, owner, out var next)
+                    != InventoryFailure.None
+            )
             {
                 return CommandRejectionReason.NotEnoughCurrency;
             }
@@ -346,10 +387,18 @@ public static class BankOperations
 
     // Why a stack may not lie in a part of a bank.
     private static CommandRejectionReason? Refusal(
-        ContentSnapshot content, BankDefinition bank, BankPlace place, ContentId<ItemDefinition> id)
+        ContentSnapshot content,
+        BankDefinition bank,
+        BankPlace place,
+        ContentId<ItemDefinition> id
+    )
     {
-        if (!content.Definitions.Items.TryGet(id, out var item) || item.Kind == ItemKind.Quest || IsMoney(content, id)
-            || bank.Forbidden.Contains(id))
+        if (
+            !content.Definitions.Items.TryGet(id, out var item)
+            || item.Kind == ItemKind.Quest
+            || IsMoney(content, id)
+            || bank.Forbidden.Contains(id)
+        )
         {
             return CommandRejectionReason.BankRefused;
         }

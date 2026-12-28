@@ -1,7 +1,8 @@
 using CryBits.Persistence.Models;
-using Microsoft.EntityFrameworkCore;
-
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
+
+using CryBits.Persistence.Tests.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace CryBits.Persistence.Tests.EfCore;
 
@@ -43,10 +44,12 @@ public sealed class SqliteCharacterRepositoryTests
         var account = TestData.Account(usernameNormalized: "list", id: TestData.AccountId);
         await database.SeedAsync(
             TestData.Character(id: TestData.OtherCharacterId, nameNormalized: "zoe", nameDisplay: "Zoe"),
-            account);
+            account
+        );
         await database.SeedAsync(
             TestData.Character(id: TestData.ThirdCharacterId, nameNormalized: "amy", nameDisplay: "Amy"),
-            account);
+            account
+        );
 
         await using var store = database.CreateStore();
         var result = await store.Characters.ListByAccountAsync(account.Id);
@@ -68,7 +71,9 @@ public sealed class SqliteCharacterRepositoryTests
                 id: TestData.OtherCharacterId,
                 accountId: account.Id,
                 nameNormalized: "aria",
-                nameDisplay: "Aria"));
+                nameDisplay: "Aria"
+            )
+        );
 
         Assert.True(duplicate.IsFailure);
         Assert.Equal(PersistenceErrors.Duplicate, duplicate.Error.Code);
@@ -83,11 +88,7 @@ public sealed class SqliteCharacterRepositoryTests
 
         await using var store = database.CreateStore();
         var nextState = character.State with { Level = 9, PlayedTicks = 5000 };
-        var updated = character.WithState(
-            nextState,
-            character.ContentRevision,
-            TestData.Updated,
-            TestData.Updated);
+        var updated = character.WithState(nextState, character.ContentRevision, TestData.Updated, TestData.Updated);
 
         var result = await store.Characters.UpdateAsync(updated, character.Version);
 
@@ -115,20 +116,30 @@ public sealed class SqliteCharacterRepositoryTests
 
         var firstWrite = await first.Characters.UpdateAsync(
             firstView.Value.WithState(
-                firstView.Value.State with { Level = 6 },
+                firstView.Value.State with
+                {
+                    Level = 6,
+                },
                 firstView.Value.ContentRevision,
                 TestData.Updated,
-                null),
-            firstView.Value.Version);
+                null
+            ),
+            firstView.Value.Version
+        );
         Assert.True(firstWrite.IsSuccess, Failure(firstWrite));
 
         var secondWrite = await second.Characters.UpdateAsync(
             secondView.Value.WithState(
-                secondView.Value.State with { Level = 7 },
+                secondView.Value.State with
+                {
+                    Level = 7,
+                },
                 secondView.Value.ContentRevision,
                 TestData.Updated,
-                null),
-            secondView.Value.Version);
+                null
+            ),
+            secondView.Value.Version
+        );
 
         Assert.True(secondWrite.IsFailure);
         Assert.Equal(PersistenceErrors.Conflict, secondWrite.Error.Code);
@@ -150,11 +161,17 @@ public sealed class SqliteCharacterRepositoryTests
             var loaded = await first.Characters.GetAsync(character.Id);
             var saved = await first.Characters.UpdateAsync(
                 loaded.Value.WithState(
-                    loaded.Value.State with { Level = 12, Sections = [new ModuleSaveSection("rpg.progression", 1, "{}")] },
+                    loaded.Value.State with
+                    {
+                        Level = 12,
+                        Sections = [new ModuleSaveSection("rpg.progression", 1, "{}")],
+                    },
                     loaded.Value.ContentRevision,
                     TestData.Updated,
-                    TestData.Updated),
-                loaded.Value.Version);
+                    TestData.Updated
+                ),
+                loaded.Value.Version
+            );
             Assert.True(saved.IsSuccess, Failure(saved));
         }
 
@@ -192,7 +209,8 @@ public sealed class SqliteCharacterRepositoryTests
         await using (var context = database.CreateContext())
         {
             var row = await context.Characters.SingleAsync(stored => stored.Id == character.Id);
-            row.GoodsJson = "{\"bag\":[]}";
+            row.GoodsJson = /*lang=json,strict*/
+                "{\"bag\":[]}";
             await context.SaveChangesAsync();
         }
 
@@ -229,10 +247,10 @@ public sealed class SqliteCharacterRepositoryTests
         await cancelled.CancelAsync();
 
         await using var store = database.CreateStore();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            async () => await store.Characters.CreateAsync(TestData.Character(), cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await store.Characters.CreateAsync(TestData.Character(), cancelled.Token)
+        );
     }
 
-    private static string? Failure<T>(CryBits.Core.Results.Result<T> result) =>
-        result.IsFailure ? result.Error.Message : null;
+    private static string? Failure<T>(Core.Results.Result<T> result) => result.IsFailure ? result.Error.Message : null;
 }

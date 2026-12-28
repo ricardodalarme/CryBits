@@ -9,10 +9,6 @@ public sealed class EventsModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game
-            .AddCommand<Interact>()
-            .AddCommand<UseEvent>()
-            .AddCommand<AnswerEvent>()
-            .AddEvent<EventShown>();
+        game.AddCommand<Interact>().AddCommand<UseEvent>().AddCommand<AnswerEvent>().AddEvent<EventShown>();
     }
 }

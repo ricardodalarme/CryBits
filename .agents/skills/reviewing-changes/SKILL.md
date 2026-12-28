@@ -11,6 +11,7 @@ Review in a fresh context. Read the ticket and the whole diff, then run things. 
 base="$(cat "$work/eng/integration-branch")"
 git log --oneline "$base"..HEAD && git diff "$base"...HEAD
 bash .agents/skills/committing-changes/scripts/check_commits.sh
+dotnet csharpier check .
 $work/eng/play.py tools      # use the feature; landing runs all tests
 ```
 

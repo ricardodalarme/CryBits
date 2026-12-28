@@ -1,9 +1,5 @@
-using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
-using CryBits.Core.Ids;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Modules;
-using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Replication;
 
@@ -33,7 +29,8 @@ internal abstract class SentComponent(ushort id, Audience audience)
         ClientViews views,
         ISentBaselines? baselines,
         SnapshotComponentSetWriter set,
-        List<SentValue> sent);
+        List<SentValue> sent
+    );
 
     /// <summary>The components of a game that clients receive, in number order.</summary>
     public static SentComponent[] Of(GameModel game)
@@ -69,7 +66,8 @@ internal abstract class SentComponent(ushort id, Audience audience)
             ClientViews views,
             ISentBaselines? baselines,
             SnapshotComponentSetWriter set,
-            List<SentValue> sent)
+            List<SentValue> sent
+        )
         {
             T value;
             if (views.Of<T>() is { } view)

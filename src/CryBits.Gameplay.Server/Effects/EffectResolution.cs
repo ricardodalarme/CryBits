@@ -1,13 +1,13 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
-using CryBits.Simulation.Ecs;
-using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Requests;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Effects;
 
@@ -20,7 +20,8 @@ internal static class EffectResolution
         MapCatalog maps,
         IPartyQuery? parties,
         in EffectRequest request,
-        List<EntityHandle> recipients)
+        List<EntityHandle> recipients
+    )
     {
         recipients.Clear();
         var user = request.Source.IsNone ? request.Target : request.Source;
@@ -92,7 +93,13 @@ internal static class EffectResolution
         }
     }
 
-    private static void AddArea(World world, MapCatalog maps, EntityHandle user, Effect effect, List<EntityHandle> recipients)
+    private static void AddArea(
+        World world,
+        MapCatalog maps,
+        EntityHandle user,
+        Effect effect,
+        List<EntityHandle> recipients
+    )
     {
         if (user.IsNone || !world.Entities.IsAlive(user) || !world.Has<Position>(user))
         {
@@ -104,10 +111,12 @@ internal static class EffectResolution
         foreach (var entity in world.Query<Position, VitalPools>())
         {
             var position = world.Read<Position>(entity);
-            if (position.Map != center.Map
+            if (
+                position.Map != center.Map
                 || !Floors.Meet(maps, center, position)
                 || Math.Abs(position.Tile.X - center.Tile.X) > effect.AreaRadiusTiles
-                || Math.Abs(position.Tile.Y - center.Tile.Y) > effect.AreaRadiusTiles)
+                || Math.Abs(position.Tile.Y - center.Tile.Y) > effect.AreaRadiusTiles
+            )
             {
                 continue;
             }

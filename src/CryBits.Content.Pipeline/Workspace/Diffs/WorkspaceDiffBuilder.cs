@@ -1,5 +1,5 @@
-using CryBits.Content.Pipeline.Workspace.Documents;
 using System.Collections.Immutable;
+using CryBits.Content.Pipeline.Workspace.Documents;
 
 namespace CryBits.Content.Pipeline.Workspace.Diffs;
 
@@ -17,9 +17,7 @@ internal static class WorkspaceDiffBuilder
     /// <param name="baseDocuments">The base snapshot documents.</param>
     /// <param name="overlay">The draft overlay keyed by document path.</param>
     /// <returns>The stable diff.</returns>
-    internal static WorkspaceDiff Build(
-        DocumentSet baseDocuments,
-        IReadOnlyDictionary<DocumentPath, object?> overlay)
+    internal static WorkspaceDiff Build(DocumentSet baseDocuments, IReadOnlyDictionary<DocumentPath, object?> overlay)
     {
         ArgumentNullException.ThrowIfNull(baseDocuments);
         ArgumentNullException.ThrowIfNull(overlay);
@@ -51,11 +49,10 @@ internal static class WorkspaceDiffBuilder
                 continue;
             }
 
-            var kind = after is null
-                ? ChangeKind.Removed
-                : before is null
-                    ? ChangeKind.Added
-                    : ChangeKind.Modified;
+            var kind =
+                after is null ? ChangeKind.Removed
+                : before is null ? ChangeKind.Added
+                : ChangeKind.Modified;
 
             changes.Add(new DocumentChange(path, kind, before, after));
         }

@@ -31,7 +31,10 @@ public sealed record WeaponProfile
     public const int MaxTiles = 32;
 
     /// <summary>What a swing reaches.</summary>
-    [Form("Shape", "Arc hits in front, Line thrusts straight, Circle hits all around, Target hits one aimed foe, Projectile shoots.")]
+    [Form(
+        "Shape",
+        "Arc hits in front, Line thrusts straight, Circle hits all around, Target hits one aimed foe, Projectile shoots."
+    )]
     public WeaponShape Shape { get; init; }
 
     /// <summary>How far the swing or the shot reaches, in tiles.</summary>

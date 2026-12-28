@@ -1,5 +1,6 @@
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore.Infrastructure;
+using CryBits.Persistence.Models;
 using CryBits.Persistence.Transactions;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -34,8 +35,7 @@ internal sealed class EfTransaction : ITransaction
     {
         if (_isComplete)
         {
-            return Result.Fail(
-                PersistenceErrors.InvalidStateError("The transaction is already complete."));
+            return Result.Fail(PersistenceErrors.InvalidStateError("The transaction is already complete."));
         }
 
         try
@@ -45,8 +45,7 @@ internal sealed class EfTransaction : ITransaction
         }
         catch (OperationCanceledException)
         {
-            return Result.Fail(
-                PersistenceErrors.UnavailableError("The transaction commit was cancelled."));
+            return Result.Fail(PersistenceErrors.UnavailableError("The transaction commit was cancelled."));
         }
         catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
         {
@@ -64,8 +63,7 @@ internal sealed class EfTransaction : ITransaction
     {
         if (_isComplete)
         {
-            return Result.Fail(
-                PersistenceErrors.InvalidStateError("The transaction is already complete."));
+            return Result.Fail(PersistenceErrors.InvalidStateError("The transaction is already complete."));
         }
 
         try
@@ -75,8 +73,7 @@ internal sealed class EfTransaction : ITransaction
         }
         catch (OperationCanceledException)
         {
-            return Result.Fail(
-                PersistenceErrors.UnavailableError("The transaction rollback was cancelled."));
+            return Result.Fail(PersistenceErrors.UnavailableError("The transaction rollback was cancelled."));
         }
         catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
         {

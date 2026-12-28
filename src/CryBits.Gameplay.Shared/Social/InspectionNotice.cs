@@ -25,4 +25,5 @@ public readonly partial record struct InspectionNotice(
     bool ShowsEquipment,
     InspectedItems Items,
     string About,
-    Tick Tick);
+    Tick Tick
+);

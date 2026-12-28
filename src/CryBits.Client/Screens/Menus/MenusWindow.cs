@@ -29,8 +29,6 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 
     private int _character;
 
-    private string _status = string.Empty;
-
     private ClientScreen Screen
     {
         get => Context.Screen;
@@ -40,16 +38,16 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     /// <summary>The message of the menu screens.</summary>
     public string Status
     {
-        get => _status;
+        get;
         private set
         {
-            if (!string.Equals(_status, value, StringComparison.Ordinal))
+            if (!string.Equals(field, value, StringComparison.Ordinal))
             {
-                _status = value;
+                field = value;
                 Context.Changed();
             }
         }
-    }
+    } = string.Empty;
 
     /// <summary>The user name typed on the login screen.</summary>
     public Func<(string User, string Password)> Credentials { get; set; } = () => (string.Empty, string.Empty);
@@ -112,23 +110,25 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         {
             NewAccountProblem.UserName => Context.Texts.Local(
                 "ui.register.user_name",
-                "The user name needs 3 or more letters, digits or underscores."),
+                "The user name needs 3 or more letters, digits or underscores."
+            ),
             NewAccountProblem.Password => Context.Texts.Local(
                 "ui.register.password",
-                "The password needs 8 or more characters."),
+                "The password needs 8 or more characters."
+            ),
             NewAccountProblem.Mismatch => Context.Texts.Local(
                 "ui.register.password_mismatch",
-                "The two passwords are not the same."),
+                "The two passwords are not the same."
+            ),
             _ => null,
         };
     }
 
     private static NewAccountProblem NewAccountProblemFor(string user, string password, string again) =>
-        user.Length < 3 || !user.All(c => char.IsLetterOrDigit(c) || c == '_')
-            ? NewAccountProblem.UserName
-            : password.Length < 8 ? NewAccountProblem.Password
-            : password != again ? NewAccountProblem.Mismatch
-            : NewAccountProblem.None;
+        user.Length < 3 || !user.All(c => char.IsLetterOrDigit(c) || c == '_') ? NewAccountProblem.UserName
+        : password.Length < 8 ? NewAccountProblem.Password
+        : password != again ? NewAccountProblem.Mismatch
+        : NewAccountProblem.None;
 
     /// <summary>Does what Enter means on the screen on display.</summary>
     public void Submit()
@@ -176,21 +176,24 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         }
         else if (screen == nameof(ClientScreen.Recover))
         {
-            RecoveryInputs = () => (
-                ui.TextBox("RecoverUsername").Text ?? string.Empty,
-                ui.TextBox("RecoveryCode").Text ?? string.Empty,
-                ui.PasswordBox("RecoverPassword").Password ?? string.Empty,
-                ui.PasswordBox("RecoverConfirm").Password ?? string.Empty);
+            RecoveryInputs = () =>
+                (
+                    ui.TextBox("RecoverUsername").Text ?? string.Empty,
+                    ui.TextBox("RecoveryCode").Text ?? string.Empty,
+                    ui.PasswordBox("RecoverPassword").Password ?? string.Empty,
+                    ui.PasswordBox("RecoverConfirm").Password ?? string.Empty
+                );
             ui.TextBox("RecoverUsername").IsFocused = true;
         }
         else if (screen == nameof(ClientScreen.Account))
         {
-            ChangePasswordInputs = () => (
-                ui.PasswordBox("CurrentPassword").Password ?? string.Empty,
-                ui.PasswordBox("NewPassword").Password ?? string.Empty,
-                ui.PasswordBox("NewConfirm").Password ?? string.Empty);
-            DeleteAccountPassword = () =>
-                ui.PasswordBox("DeletePassword").Password ?? string.Empty;
+            ChangePasswordInputs = () =>
+                (
+                    ui.PasswordBox("CurrentPassword").Password ?? string.Empty,
+                    ui.PasswordBox("NewPassword").Password ?? string.Empty,
+                    ui.PasswordBox("NewConfirm").Password ?? string.Empty
+                );
+            DeleteAccountPassword = () => ui.PasswordBox("DeletePassword").Password ?? string.Empty;
             ui.PasswordBox("CurrentPassword").IsFocused = true;
         }
         else if (screen == nameof(ClientScreen.Characters))
@@ -262,30 +265,31 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     }
 
     /// <inheritdoc />
-    public override void Bind(InterfaceBindings b)
+    public override void Bind(InterfaceBindings bindings)
     {
-        b.Values["client.status"] = () => Status;
-        b.Actions["client.login"] = LogInFromForm;
-        b.Actions["client.show_register"] = () => Open(ClientScreen.Register);
-        b.Actions["client.show_login"] = () => Open(ClientScreen.Login);
-        b.Actions["client.show_recover"] = () => Open(ClientScreen.Recover);
-        b.Actions["client.show_account"] = () => Open(ClientScreen.Account);
-        b.Actions["client.show_characters"] = () => Open(ClientScreen.Characters);
-        b.Actions["client.register"] = Register;
-        b.Actions["client.recover"] = RecoverAccount;
-        b.Actions["client.change_password"] = ChangePassword;
-        b.Actions["client.delete_account"] = DeleteAccount;
-        b.Actions["client.create_character"] = CreateCharacter;
-        b.Actions["client.delete_character"] = DeleteCharacter;
-        b.Actions["client.play"] = () => Play();
-        b.Actions["client.logout"] = () =>
+        bindings.Values["client.status"] = () => Status;
+        bindings.Actions["client.login"] = LogInFromForm;
+        bindings.Actions["client.show_register"] = () => Open(ClientScreen.Register);
+        bindings.Actions["client.show_login"] = () => Open(ClientScreen.Login);
+        bindings.Actions["client.show_recover"] = () => Open(ClientScreen.Recover);
+        bindings.Actions["client.show_account"] = () => Open(ClientScreen.Account);
+        bindings.Actions["client.show_characters"] = () => Open(ClientScreen.Characters);
+        bindings.Actions["client.register"] = Register;
+        bindings.Actions["client.recover"] = RecoverAccount;
+        bindings.Actions["client.change_password"] = ChangePassword;
+        bindings.Actions["client.delete_account"] = DeleteAccount;
+        bindings.Actions["client.create_character"] = CreateCharacter;
+        bindings.Actions["client.delete_character"] = DeleteCharacter;
+        bindings.Actions["client.play"] = () => Play();
+        bindings.Actions["client.logout"] = () =>
         {
             if (Combat.InCombat && Context.Content.Rules.FairPlay.LingerInCombat)
             {
                 var why = Context.Texts.Format(
                     "ui.fight.logout_blocked",
                     "In combat: wait {0}s before logging out.",
-                    Combat.SecondsLeft);
+                    Combat.SecondsLeft
+                );
                 Context.Log.Add(why);
                 Context.Log.Announce(why);
                 return;
@@ -298,80 +302,95 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
                 Open(ClientScreen.Login);
             });
         };
-        b.Lists["client.characters"] = () => [.. _characters.Select((c, index) => new ListEntry(
-            Context.Texts.Format(
-                "ui.characters.row",
-                "{0}{1}  -  {2}, level {3}",
-                index == _character ? "> " : string.Empty,
-                c.Name,
-                ClassName(c.ClassId),
-                c.Level),
-            () =>
-            {
-                _character = index;
-                _confirmDelete = null;
-            },
-            Portrait: new Portrait(
-                Guid.TryParse(c.ClassId, out var classId) ? classId : Guid.Empty,
-                c.LookId,
-                c.Equipment,
-                RowPortraitSize)))];
-        b.Values["screen.login.title"] = () => Context.Texts.Local("ui.screen.login.title", "CryBits");
-        b.Values["screen.login.username"] = () => Context.Texts.Local("ui.screen.login.username", "User name");
-        b.Values["screen.login.password"] = () => Context.Texts.Local("ui.screen.login.password", "Password");
-        b.Values["screen.login.login"] = () => Context.Texts.Local("ui.screen.login.login", "Log in");
-        b.Values["screen.login.register"] = () => Context.Texts.Local("ui.screen.login.register", "Create account");
-        b.Values["screen.login.recover"] = () => Context.Texts.Local("ui.screen.login.recover", "Forgot password");
-        b.Values["screen.recover.title"] = () => Context.Texts.Local("ui.screen.recover.title", "Recover account");
-        b.Values["screen.recover.username"] = () =>
+        bindings.Lists["client.characters"] = () =>
+            [
+                .. _characters.Select(
+                    (c, index) =>
+                        new ListEntry(
+                            Context.Texts.Format(
+                                "ui.characters.row",
+                                "{0}{1}  -  {2}, level {3}",
+                                index == _character ? "> " : string.Empty,
+                                c.Name,
+                                ClassName(c.ClassId),
+                                c.Level
+                            ),
+                            () =>
+                            {
+                                _character = index;
+                                _confirmDelete = null;
+                            },
+                            Portrait: new Portrait(
+                                Guid.TryParse(c.ClassId, out var classId) ? classId : Guid.Empty,
+                                c.LookId,
+                                c.Equipment,
+                                RowPortraitSize
+                            )
+                        )
+                ),
+            ];
+        bindings.Values["screen.login.title"] = () => Context.Texts.Local("ui.screen.login.title", "CryBits");
+        bindings.Values["screen.login.username"] = () => Context.Texts.Local("ui.screen.login.username", "User name");
+        bindings.Values["screen.login.password"] = () => Context.Texts.Local("ui.screen.login.password", "Password");
+        bindings.Values["screen.login.login"] = () => Context.Texts.Local("ui.screen.login.login", "Log in");
+        bindings.Values["screen.login.register"] = () =>
+            Context.Texts.Local("ui.screen.login.register", "Create account");
+        bindings.Values["screen.login.recover"] = () =>
+            Context.Texts.Local("ui.screen.login.recover", "Forgot password");
+        bindings.Values["screen.recover.title"] = () =>
+            Context.Texts.Local("ui.screen.recover.title", "Recover account");
+        bindings.Values["screen.recover.username"] = () =>
             Context.Texts.Local("ui.screen.recover.username", "User name");
-        b.Values["screen.recover.code"] = () =>
-            Context.Texts.Local("ui.screen.recover.code", "Recovery code");
-        b.Values["screen.recover.password"] = () =>
+        bindings.Values["screen.recover.code"] = () => Context.Texts.Local("ui.screen.recover.code", "Recovery code");
+        bindings.Values["screen.recover.password"] = () =>
             Context.Texts.Local("ui.screen.recover.password", "New password (8 or more characters)");
-        b.Values["screen.recover.confirm"] = () =>
+        bindings.Values["screen.recover.confirm"] = () =>
             Context.Texts.Local("ui.screen.recover.confirm", "New password again");
-        b.Values["screen.recover.submit"] = () =>
+        bindings.Values["screen.recover.submit"] = () =>
             Context.Texts.Local("ui.screen.recover.submit", "Reset password");
-        b.Values["screen.recover.back"] = () => Context.Texts.Local("ui.screen.recover.back", "Back");
-        b.Values["screen.account.title"] = () => Context.Texts.Local("ui.screen.account.title", "Account");
-        b.Values["screen.account.current"] = () =>
+        bindings.Values["screen.recover.back"] = () => Context.Texts.Local("ui.screen.recover.back", "Back");
+        bindings.Values["screen.account.title"] = () => Context.Texts.Local("ui.screen.account.title", "Account");
+        bindings.Values["screen.account.current"] = () =>
             Context.Texts.Local("ui.screen.account.current", "Current password");
-        b.Values["screen.account.password"] = () =>
+        bindings.Values["screen.account.password"] = () =>
             Context.Texts.Local("ui.screen.account.password", "New password (8 or more characters)");
-        b.Values["screen.account.confirm"] = () =>
+        bindings.Values["screen.account.confirm"] = () =>
             Context.Texts.Local("ui.screen.account.confirm", "New password again");
-        b.Values["screen.account.change"] = () =>
+        bindings.Values["screen.account.change"] = () =>
             Context.Texts.Local("ui.screen.account.change", "Change password");
-        b.Values["screen.account.delete_hint"] = () =>
+        bindings.Values["screen.account.delete_hint"] = () =>
             Context.Texts.Local("ui.screen.account.delete_hint", "Deleting removes the account and its data for good.");
-        b.Values["screen.account.delete_password"] = () =>
+        bindings.Values["screen.account.delete_password"] = () =>
             Context.Texts.Local("ui.screen.account.delete_password", "Password");
-        b.Values["screen.account.delete"] = () =>
+        bindings.Values["screen.account.delete"] = () =>
             Context.Texts.Local("ui.screen.account.delete", "Delete account");
-        b.Values["screen.account.back"] = () => Context.Texts.Local("ui.screen.account.back", "Back");
-        b.Values["screen.register.title"] = () => Context.Texts.Local("ui.screen.register.title", "Create an account");
-        b.Values["screen.register.username"] = () =>
+        bindings.Values["screen.account.back"] = () => Context.Texts.Local("ui.screen.account.back", "Back");
+        bindings.Values["screen.register.title"] = () =>
+            Context.Texts.Local("ui.screen.register.title", "Create an account");
+        bindings.Values["screen.register.username"] = () =>
             Context.Texts.Local("ui.screen.register.username", "User name (3 or more letters or digits)");
-        b.Values["screen.register.password"] = () =>
+        bindings.Values["screen.register.password"] = () =>
             Context.Texts.Local("ui.screen.register.password", "Password (8 or more characters)");
-        b.Values["screen.register.confirm"] = () => Context.Texts.Local("ui.screen.register.confirm", "Password again");
-        b.Values["screen.register.create"] = () => Context.Texts.Local("ui.screen.register.create", "Create");
-        b.Values["screen.register.back"] = () => Context.Texts.Local("ui.screen.register.back", "Back");
-        b.Values["screen.characters.title"] = () =>
+        bindings.Values["screen.register.confirm"] = () =>
+            Context.Texts.Local("ui.screen.register.confirm", "Password again");
+        bindings.Values["screen.register.create"] = () => Context.Texts.Local("ui.screen.register.create", "Create");
+        bindings.Values["screen.register.back"] = () => Context.Texts.Local("ui.screen.register.back", "Back");
+        bindings.Values["screen.characters.title"] = () =>
             Context.Texts.Local("ui.screen.characters.title", "Your characters");
-        b.Values["screen.characters.play"] = () => Context.Texts.Local("ui.screen.characters.play", "Play");
-        b.Values["screen.characters.delete"] = () => Context.Texts.Local("ui.screen.characters.delete", "Delete");
-        b.Values["screen.characters.new_title"] = () =>
+        bindings.Values["screen.characters.play"] = () => Context.Texts.Local("ui.screen.characters.play", "Play");
+        bindings.Values["screen.characters.delete"] = () =>
+            Context.Texts.Local("ui.screen.characters.delete", "Delete");
+        bindings.Values["screen.characters.new_title"] = () =>
             Context.Texts.Local("ui.screen.characters.new_title", "New character");
-        b.Values["screen.characters.name"] = () => Context.Texts.Local("ui.screen.characters.name", "Name");
-        b.Values["screen.characters.class"] = () => Context.Texts.Local("ui.screen.characters.class", "Class");
-        b.Values["screen.characters.look"] = () => Context.Texts.Local("ui.screen.characters.look", "Look");
-        b.Values["screen.characters.create"] = () =>
+        bindings.Values["screen.characters.name"] = () => Context.Texts.Local("ui.screen.characters.name", "Name");
+        bindings.Values["screen.characters.class"] = () => Context.Texts.Local("ui.screen.characters.class", "Class");
+        bindings.Values["screen.characters.look"] = () => Context.Texts.Local("ui.screen.characters.look", "Look");
+        bindings.Values["screen.characters.create"] = () =>
             Context.Texts.Local("ui.screen.characters.create", "Create character");
-        b.Values["screen.characters.account"] = () =>
+        bindings.Values["screen.characters.account"] = () =>
             Context.Texts.Local("ui.screen.characters.account", "Account");
-        b.Values["screen.characters.logout"] = () => Context.Texts.Local("ui.screen.characters.logout", "Log out");
+        bindings.Values["screen.characters.logout"] = () =>
+            Context.Texts.Local("ui.screen.characters.logout", "Log out");
     }
 
     private string ClassName(string id) =>
@@ -396,7 +415,8 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         {
             Status = Context.Texts.Local(
                 "ui.recover.user_name",
-                "The user name needs 3 or more letters, digits or underscores.");
+                "The user name needs 3 or more letters, digits or underscores."
+            );
             return;
         }
 
@@ -421,7 +441,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         Run(async () =>
         {
             Status = Context.Texts.Local("ui.recover.requesting", "Checking the recovery code...");
-            ClientPasswordResetRequest request = await Context.Session.Accounts.RequestPasswordResetAsync(user, code);
+            var request = await Context.Session.Accounts.RequestPasswordResetAsync(user, code);
             if (!request.Succeeded)
             {
                 Status = Context.Texts.Friendly(request.Error!);
@@ -429,10 +449,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             }
 
             Status = Context.Texts.Local("ui.recover.resetting", "Setting the new password...");
-            ClientCommandResult reset = await Context.Session.Accounts.ResetPasswordAsync(
-                user,
-                request.ResetToken!,
-                password);
+            var reset = await Context.Session.Accounts.ResetPasswordAsync(user, request.ResetToken!, password);
             if (!reset.Succeeded)
             {
                 Status = Context.Texts.Friendly(reset.Error!);
@@ -443,7 +460,8 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             Status = Context.Texts.Format(
                 "ui.recover.done_code",
                 "Password reset. New recovery code (shown once): {0}. Log in.",
-                request.NewRecoveryCode!);
+                request.NewRecoveryCode!
+            );
         });
     }
 
@@ -471,7 +489,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         Run(async () =>
         {
             Status = Context.Texts.Local("ui.account.changing", "Changing the password...");
-            ClientCommandResult result = await Context.Session.Accounts.ChangePasswordAsync(current, password);
+            var result = await Context.Session.Accounts.ChangePasswordAsync(current, password);
             if (!result.Succeeded)
             {
                 Status = Context.Texts.Friendly(result.Error!);
@@ -497,7 +515,8 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             _confirmAccountDelete = true;
             Status = Context.Texts.Local(
                 "ui.account.confirm_delete",
-                "Press Delete account again to remove the account and its data for good.");
+                "Press Delete account again to remove the account and its data for good."
+            );
             return;
         }
 
@@ -505,7 +524,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         Run(async () =>
         {
             Status = Context.Texts.Local("ui.account.deleting", "Deleting the account...");
-            ClientCommandResult result = await Context.Session.Accounts.DeleteAccountAsync(password);
+            var result = await Context.Session.Accounts.DeleteAccountAsync(password);
             if (!result.Succeeded)
             {
                 Status = Context.Texts.Friendly(result.Error!);
@@ -529,8 +548,8 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         Run(async () =>
         {
             Status = Context.Texts.Local("ui.register.creating", "Creating the account...");
-            ClientAccounts commands = Context.Session.Accounts;
-            ClientCommandResult result = await commands.RegisterAsync(user, password);
+            var commands = Context.Session.Accounts;
+            var result = await commands.RegisterAsync(user, password);
             if (!result.Succeeded)
             {
                 Status = Context.Texts.Friendly(result.Error!);
@@ -547,19 +566,20 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             }
 
             // The code is shown once, so it goes wherever signing in ended, with why when it failed.
-            bool signedIn = Screen == ClientScreen.Characters;
-            string next = Status;
+            var signedIn = Screen == ClientScreen.Characters;
+            var next = Status;
             if (!signedIn)
             {
                 Screen = ClientScreen.Login;
             }
 
-            string created = string.IsNullOrEmpty(result.RecoveryCode)
+            var created = string.IsNullOrEmpty(result.RecoveryCode)
                 ? Context.Texts.Local("ui.register.created", "Account created.")
                 : Context.Texts.Format(
                     "ui.register.created_recovery",
                     "Account created. Recovery code (shown once): {0}.",
-                    result.RecoveryCode);
+                    result.RecoveryCode
+                );
             Status = next.Length == 0 ? created : created + " " + next;
         });
     }
@@ -571,16 +591,18 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         {
             Status = Context.Texts.Local(
                 "ui.characters.name_too_short",
-                "A character name needs 3 or more letters or digits.");
+                "A character name needs 3 or more letters or digits."
+            );
             return;
         }
 
         Run(async () =>
         {
-            ClientCommandResult result = await Context.Session.Characters.CreateCharacterAsync(
+            var result = await Context.Session.Characters.CreateCharacterAsync(
                 name,
                 _picker.Class?.Id.Value ?? Guid.Empty,
-                _picker.Look?.Id.Value ?? Guid.Empty);
+                _picker.Look?.Id.Value ?? Guid.Empty
+            );
             if (!result.Succeeded)
             {
                 Status = result.Error!;
@@ -611,13 +633,14 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             Status = Context.Texts.Format(
                 "ui.characters.confirm_delete",
                 "Press Delete again to delete {0} for good.",
-                chosen.Name);
+                chosen.Name
+            );
             return;
         }
 
         Run(async () =>
         {
-            ClientCommandResult result = await Context.Session.Characters.DeleteCharacterAsync(chosen.Id);
+            var result = await Context.Session.Characters.DeleteCharacterAsync(chosen.Id);
             _confirmDelete = null;
             Status = result.Succeeded
                 ? Context.Texts.Format("ui.characters.deleted", "{0} was deleted.", chosen.Name)
@@ -633,14 +656,15 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         {
             Run(async () =>
             {
-                bool failed = Context.Session.Messages.ServerError == ProtocolErrorCode.Internal;
+                var failed = Context.Session.Messages.ServerError == ProtocolErrorCode.Internal;
                 await Context.Session.DisconnectAsync();
                 Context.NewGame();
                 Open(ClientScreen.Login);
                 Status = failed
                     ? Context.Texts.Local(
                         "ui.connection.server_error",
-                        "Something went wrong on the server and it disconnected you. Log in again.")
+                        "Something went wrong on the server and it disconnected you. Log in again."
+                    )
                     : Context.Texts.Local("ui.connection.lost", "You were disconnected from the server. Log in again.");
             });
         }
@@ -653,7 +677,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     {
         Context.NewGame();
         Status = Context.Texts.Local("ui.login.signing_in", "Signing in...");
-        ClientCommandResult result = await Context.Session.Accounts.LoginAsync(user, password);
+        var result = await Context.Session.Accounts.LoginAsync(user, password);
         if (!result.Succeeded)
         {
             Status = Context.Texts.Friendly(result.Error!);
@@ -661,34 +685,36 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         }
 
         await RefreshCharactersAsync();
-        Status = _characters.Count == 0
-            ? Context.Texts.Local("ui.login.no_characters", "Create your first character.")
-            : string.Empty;
+        Status =
+            _characters.Count == 0
+                ? Context.Texts.Local("ui.login.no_characters", "Create your first character.")
+                : string.Empty;
         Screen = ClientScreen.Characters;
     }
 
     /// <summary>Enters the world with one character.</summary>
     /// <param name="name">The character name, or <see langword="null"/> for the selected one.</param>
-    public void Play(string? name = null) => Run(async () =>
-    {
-        AccountCharacter? chosen = name is null
-            ? _characters.ElementAtOrDefault(_character)
-            : _characters.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
-        if (chosen is null)
+    public void Play(string? name = null) =>
+        Run(async () =>
         {
-            Status = Context.Texts.Local("ui.login.choose_character", "Choose a character first.");
-            return;
-        }
+            var chosen = name is null
+                ? _characters.ElementAtOrDefault(_character)
+                : _characters.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (chosen is null)
+            {
+                Status = Context.Texts.Local("ui.login.choose_character", "Choose a character first.");
+                return;
+            }
 
-        await EnterWorldAsync(chosen);
-    });
+            await EnterWorldAsync(chosen);
+        });
 
     private async Task EnterWorldAsync(AccountCharacter chosen)
     {
         // Before asking: what the server tells on entry belongs to the new game.
         Context.NewGame();
         Status = Context.Texts.Local("ui.login.entering_world", "Entering the world...");
-        ClientCommandResult result = Context.Session.Characters.PendingStaffLogin is not null
+        var result = Context.Session.Characters.PendingStaffLogin is not null
             ? await Context.Session.Characters.ConfirmStaffLoginAsync()
             : await Context.Session.Characters.SelectCharacterAsync(chosen.Id);
         if (!result.Succeeded)
@@ -697,7 +723,8 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
                 ? Context.Texts.Format(
                     "ui.login.staff_confirm",
                     "Press Play again to confirm staff login as {0}.",
-                    pending.RoleName)
+                    pending.RoleName
+                )
                 : result.Error!;
             return;
         }
@@ -716,7 +743,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 
     private async Task RefreshCharactersAsync()
     {
-        CharacterListResult list = await Context.Session.Characters.ListCharactersAsync();
+        var list = await Context.Session.Characters.ListCharactersAsync();
         _characters = list.Characters;
         _character = Math.Clamp(_character, 0, Math.Max(0, _characters.Count - 1));
     }

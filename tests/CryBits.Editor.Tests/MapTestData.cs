@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -7,7 +8,6 @@ using CryBits.Content.Rules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Editor.Tests;
 
@@ -21,12 +21,10 @@ internal static class MapTestData
     public static readonly ChunkCoord SecondChunk = new(1, 0);
 
     /// <summary>The identity of the fixture's second map.</summary>
-    public static readonly MapId SecondMapId =
-        new(Guid.Parse("77777777-0000-0000-0000-00000000000b"));
+    public static readonly MapId SecondMapId = new(Guid.Parse("77777777-0000-0000-0000-00000000000b"));
 
     /// <summary>A second tileset texture identity.</summary>
-    public static readonly AssetId SecondTextureId =
-        new(Guid.Parse("66666666-0000-0000-0000-000000000009"));
+    public static readonly AssetId SecondTextureId = new(Guid.Parse("66666666-0000-0000-0000-000000000009"));
 
     /// <summary>The content hash stored on the first fixture chunk.</summary>
     public static readonly ContentHash FirstChunkHash = ContentHash.FromUtf8("chunk-0-0");
@@ -41,7 +39,7 @@ internal static class MapTestData
     /// </remarks>
     public static ContentSnapshot PaintableBase()
     {
-        MapChunk chunk = FilledChunk(FirstChunk, assetIndex: 0, source: 7);
+        var chunk = FilledChunk(FirstChunk, assetIndex: 0, source: 7);
         var definition = new MapDefinition
         {
             Id = EditorTestData.MapId,
@@ -55,41 +53,36 @@ internal static class MapTestData
         };
 
         return Snapshot(
-            new MapContent(
-                definition,
-                ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk)));
+            new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk))
+        );
     }
 
     /// <summary>A snapshot over a map whose palette reserves an empty slot for erasing.</summary>
     public static ContentSnapshot EraseBase()
     {
-        MapChunk chunk = FilledChunk(FirstChunk, assetIndex: 1, source: 7);
-        MapDefinition definition = Definition(
-            [AssetId.Empty, EditorTestData.TextureId, SecondTextureId]) with
+        var chunk = FilledChunk(FirstChunk, assetIndex: 1, source: 7);
+        var definition = Definition([AssetId.Empty, EditorTestData.TextureId, SecondTextureId]) with
         {
             Chunks = new ChunkIndex([new ChunkEntry(FirstChunk, chunk.Hash)]),
         };
 
         return Snapshot(
-            new MapContent(
-                definition,
-                ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk)));
+            new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk))
+        );
     }
 
     /// <summary>A snapshot whose palette reserves the empty slot at index one.</summary>
     public static ContentSnapshot EraseBaseWithEmptyAtOne()
     {
-        MapChunk chunk = FilledChunk(FirstChunk, assetIndex: 2, source: 7);
-        MapDefinition definition = Definition(
-            [EditorTestData.TextureId, AssetId.Empty, SecondTextureId]) with
+        var chunk = FilledChunk(FirstChunk, assetIndex: 2, source: 7);
+        var definition = Definition([EditorTestData.TextureId, AssetId.Empty, SecondTextureId]) with
         {
             Chunks = new ChunkIndex([new ChunkEntry(FirstChunk, chunk.Hash)]),
         };
 
         return Snapshot(
-            new MapContent(
-                definition,
-                ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk)));
+            new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk))
+        );
     }
 
     /// <summary>A snapshot over two maps; the second has a duplicate palette entry.</summary>
@@ -98,17 +91,13 @@ internal static class MapTestData
     /// <summary>The second map of the fixture, with a duplicate palette entry.</summary>
     public static MapContent SecondMap()
     {
-        MapChunk chunk = FilledChunk(FirstChunk, assetIndex: 1, source: 7);
-        MapDefinition definition = Definition(
-            SecondMapId,
-            [EditorTestData.TextureId, SecondTextureId, SecondTextureId]) with
+        var chunk = FilledChunk(FirstChunk, assetIndex: 1, source: 7);
+        var definition = Definition(SecondMapId, [EditorTestData.TextureId, SecondTextureId, SecondTextureId]) with
         {
             Chunks = new ChunkIndex([new ChunkEntry(FirstChunk, chunk.Hash)]),
         };
 
-        return new MapContent(
-            definition,
-            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk));
+        return new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk));
     }
 
     /// <summary>A snapshot over a map with two authored chunks on the top row.</summary>
@@ -116,8 +105,7 @@ internal static class MapTestData
 
     /// <summary>An asset catalog that contains the fixture tileset texture.</summary>
     public static AssetCatalog Assets() =>
-        new(
-        [
+        new([
             new AssetDescriptor(
                 EditorTestData.TextureId,
                 AssetKind.Texture,
@@ -126,7 +114,8 @@ internal static class MapTestData
                 256,
                 0,
                 0,
-                0),
+                0
+            ),
             new AssetDescriptor(
                 SecondTextureId,
                 AssetKind.Texture,
@@ -135,7 +124,8 @@ internal static class MapTestData
                 256,
                 0,
                 0,
-                0),
+                0
+            ),
         ]);
 
     /// <summary>A map with two complete ground chunks.</summary>
@@ -149,16 +139,15 @@ internal static class MapTestData
             Bounds = new TileRect(0, 0, 64, 64),
             Environment = MapEnvironment.Default,
             AssetPalette = [EditorTestData.TextureId],
-            Chunks = new ChunkIndex(
-            [
+            Chunks = new ChunkIndex([
                 new ChunkEntry(FirstChunk, FirstChunkHash),
                 new ChunkEntry(SecondChunk, SecondChunkHash),
             ]),
             Revision = 1,
         };
 
-        var chunks = ImmutableDictionary<ChunkCoord, MapChunk>.Empty
-            .Add(FirstChunk, Chunk(FirstChunk, FirstChunkHash))
+        var chunks = ImmutableDictionary<ChunkCoord, MapChunk>
+            .Empty.Add(FirstChunk, Chunk(FirstChunk, FirstChunkHash))
             .Add(SecondChunk, Chunk(SecondChunk, SecondChunkHash));
 
         return new MapContent(definition, chunks);
@@ -185,10 +174,12 @@ internal static class MapTestData
                     "en",
                     new LocalizationCatalog(
                         "en",
-                        ImmutableDictionary<LocalizationKey, string>.Empty.Add(
-                            EditorTestData.MapNameKey,
-                            "Test Map"))),
-                "en"));
+                        ImmutableDictionary<LocalizationKey, string>.Empty.Add(EditorTestData.MapNameKey, "Test Map")
+                    )
+                ),
+                "en"
+            )
+        );
 
     /// <summary>Creates a complete ground chunk whose tiles all address the fixture palette.</summary>
     /// <param name="coord">The chunk coordinate.</param>
@@ -209,9 +200,11 @@ internal static class MapTestData
                 ImmutableArray.Create(assetIndex),
                 ImmutableArray.Create(sourceX),
                 ImmutableArray.Create(sourceY),
-                ImmutableArray.Create(flags)),
+                ImmutableArray.Create(flags)
+            ),
             TileLayer.Empty,
-            CollisionMask.Empty);
+            CollisionMask.Empty
+        );
     }
 
     /// <summary>Creates a collision-mask chunk used by the inspector tests.</summary>
@@ -236,9 +229,11 @@ internal static class MapTestData
                 ImmutableArray.Create(assets),
                 ImmutableArray.Create(sourceX),
                 ImmutableArray.Create(sourceY),
-                ImmutableArray.Create(flags)),
+                ImmutableArray.Create(flags)
+            ),
             TileLayer.Empty,
-            CollisionMask.Empty);
+            CollisionMask.Empty
+        );
     }
 
     /// <summary>Creates a map definition with the fixture identity and the given palette.</summary>
@@ -266,20 +261,13 @@ internal static class MapTestData
     /// <summary>A snapshot whose map has a duplicate palette entry and an out-of-bounds tile source.</summary>
     public static ContentSnapshot ValidationBase()
     {
-        var palette = ImmutableArray.Create(
-            EditorTestData.TextureId,
-            SecondTextureId,
-            SecondTextureId);
-        MapChunk chunk = ChunkWithTiles(new TileValue(1, 250));
-        MapDefinition definition = Definition(palette) with
-        {
-            Chunks = new ChunkIndex([new ChunkEntry(FirstChunk, chunk.Hash)]),
-        };
+        var palette = ImmutableArray.Create(EditorTestData.TextureId, SecondTextureId, SecondTextureId);
+        var chunk = ChunkWithTiles(new TileValue(1, 250));
+        var definition = Definition(palette) with { Chunks = new ChunkIndex([new ChunkEntry(FirstChunk, chunk.Hash)]) };
 
         return Snapshot(
-            new MapContent(
-                definition,
-                ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk)));
+            new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk))
+        );
     }
 
     /// <summary>Creates a chunk whose first cells carry the supplied authored values.</summary>
@@ -306,9 +294,11 @@ internal static class MapTestData
                 ImmutableArray.Create(assets),
                 ImmutableArray.Create(sourceX),
                 ImmutableArray.Create(sourceY),
-                ImmutableArray.Create(flags)),
+                ImmutableArray.Create(flags)
+            ),
             TileLayer.Empty,
-            CollisionMask.Empty);
+            CollisionMask.Empty
+        );
     }
 
     /// <summary>One authored cell of a validation fixture chunk.</summary>
@@ -318,6 +308,5 @@ internal static class MapTestData
 
     /// <summary>Creates an NPC identity that the tool tests use without a definition.</summary>
     /// <returns>A non-empty NPC reference.</returns>
-    public static ContentId<NpcDefinition> Npc() =>
-        new(Guid.Parse("55555555-0000-0000-0000-000000000005"));
+    public static ContentId<NpcDefinition> Npc() => new(Guid.Parse("55555555-0000-0000-0000-000000000005"));
 }

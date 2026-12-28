@@ -1,4 +1,5 @@
 using CryBits.Persistence.Models;
+using CryBits.Persistence.Tests.Models;
 using CryBits.Persistence.Tests.Repositories.Fakes;
 
 namespace CryBits.Persistence.Tests.Repositories;
@@ -32,7 +33,9 @@ public sealed class AccountRepositoryTests
         await repository.CreateAsync(TestData.Account(), TestContext.Current.CancellationToken);
 
         var duplicate = await repository.CreateAsync(
-            TestData.Account(id: TestData.OtherAccountId, usernameDisplay: "Alice II"), TestContext.Current.CancellationToken);
+            TestData.Account(id: TestData.OtherAccountId, usernameDisplay: "Alice II"),
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(duplicate.IsFailure);
         Assert.Equal(PersistenceErrors.Duplicate, duplicate.Error.Code);
@@ -47,7 +50,11 @@ public sealed class AccountRepositoryTests
 
         var byName = await repository.FindByNormalizedUsernameAsync("nobody", TestContext.Current.CancellationToken);
         var byId = await repository.GetAsync(missingId, TestContext.Current.CancellationToken);
-        var update = await repository.UpdateAsync(TestData.Account(id: missingId), 0, TestContext.Current.CancellationToken);
+        var update = await repository.UpdateAsync(
+            TestData.Account(id: missingId),
+            0,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.Equal(PersistenceErrors.NotFound, byName.Error.Code);
         Assert.Equal(PersistenceErrors.NotFound, byId.Error.Code);
@@ -63,15 +70,25 @@ public sealed class AccountRepositoryTests
         await repository.CreateAsync(account, TestContext.Current.CancellationToken);
 
         var updated = await repository.UpdateAsync(
-            account with { UsernameDisplay = "Alice II", UpdatedAt = TestData.Updated },
+            account with
+            {
+                UsernameDisplay = "Alice II",
+                UpdatedAt = TestData.Updated,
+            },
             0,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(updated.IsSuccess);
         Assert.Equal(TestData.AccountId, updated.Value.Id);
         Assert.Equal("Alice II", updated.Value.UsernameDisplay);
         Assert.Equal(TestData.Updated, updated.Value.UpdatedAt);
-        Assert.Equal(account.UsernameNormalized, (await repository.GetAsync(TestData.AccountId, TestContext.Current.CancellationToken)).Value.UsernameNormalized);
+        Assert.Equal(
+            account.UsernameNormalized,
+            (await repository.GetAsync(TestData.AccountId, TestContext.Current.CancellationToken))
+                .Value
+                .UsernameNormalized
+        );
     }
 
     /// <summary>Renaming an account onto another account's normalized username returns duplicate.</summary>
@@ -80,20 +97,27 @@ public sealed class AccountRepositoryTests
     {
         var repository = new InMemoryAccountRepository();
         await repository.CreateAsync(TestData.Account(), TestContext.Current.CancellationToken);
-        var other = TestData.Account(
-            id: TestData.OtherAccountId,
-            usernameNormalized: "bran",
-            usernameDisplay: "Bran");
+        var other = TestData.Account(id: TestData.OtherAccountId, usernameNormalized: "bran", usernameDisplay: "Bran");
         await repository.CreateAsync(other, TestContext.Current.CancellationToken);
 
         var renamed = await repository.UpdateAsync(
-            other with { UsernameNormalized = "alice", UsernameDisplay = "Bran" },
+            other with
+            {
+                UsernameNormalized = "alice",
+                UsernameDisplay = "Bran",
+            },
             0,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(renamed.IsFailure);
         Assert.Equal(PersistenceErrors.Duplicate, renamed.Error.Code);
-        Assert.Equal("bran", (await repository.GetAsync(TestData.OtherAccountId, TestContext.Current.CancellationToken)).Value.UsernameNormalized);
+        Assert.Equal(
+            "bran",
+            (await repository.GetAsync(TestData.OtherAccountId, TestContext.Current.CancellationToken))
+                .Value
+                .UsernameNormalized
+        );
     }
 
     /// <summary>The repository is the only owner of the version increment.</summary>
@@ -105,13 +129,21 @@ public sealed class AccountRepositoryTests
         await repository.CreateAsync(account, TestContext.Current.CancellationToken);
 
         var updated = await repository.UpdateAsync(
-            account with { UsernameDisplay = "Alice II", UpdatedAt = TestData.Updated },
+            account with
+            {
+                UsernameDisplay = "Alice II",
+                UpdatedAt = TestData.Updated,
+            },
             account.Version,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(updated.IsSuccess);
         Assert.Equal(1, updated.Value.Version);
-        Assert.Equal(1, (await repository.GetAsync(TestData.AccountId, TestContext.Current.CancellationToken)).Value.Version);
+        Assert.Equal(
+            1,
+            (await repository.GetAsync(TestData.AccountId, TestContext.Current.CancellationToken)).Value.Version
+        );
     }
 
     /// <summary>A stale version returns conflict and does not overwrite the newer row.</summary>
@@ -122,18 +154,29 @@ public sealed class AccountRepositoryTests
         var account = TestData.Account();
         await repository.CreateAsync(account, TestContext.Current.CancellationToken);
         await repository.UpdateAsync(
-            account with { UsernameDisplay = "Alice II" },
+            account with
+            {
+                UsernameDisplay = "Alice II",
+            },
             0,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         var stale = await repository.UpdateAsync(
-            account with { UsernameDisplay = "Lost" },
+            account with
+            {
+                UsernameDisplay = "Lost",
+            },
             0,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(stale.IsFailure);
         Assert.Equal(PersistenceErrors.Conflict, stale.Error.Code);
-        Assert.Equal("Alice II", (await repository.GetAsync(TestData.AccountId, TestContext.Current.CancellationToken)).Value.UsernameDisplay);
+        Assert.Equal(
+            "Alice II",
+            (await repository.GetAsync(TestData.AccountId, TestContext.Current.CancellationToken)).Value.UsernameDisplay
+        );
     }
 
     /// <summary>A record version that disagrees with the expected version is an invalid state.</summary>
@@ -144,7 +187,14 @@ public sealed class AccountRepositoryTests
         var account = TestData.Account();
         await repository.CreateAsync(account, TestContext.Current.CancellationToken);
 
-        var inconsistent = await repository.UpdateAsync(account with { Version = 5 }, 0, TestContext.Current.CancellationToken);
+        var inconsistent = await repository.UpdateAsync(
+            account with
+            {
+                Version = 5,
+            },
+            0,
+            TestContext.Current.CancellationToken
+        );
         var negative = await repository.UpdateAsync(account, -1, TestContext.Current.CancellationToken);
 
         Assert.Equal(PersistenceErrors.InvalidState, inconsistent.Error.Code);
@@ -159,13 +209,15 @@ public sealed class AccountRepositoryTests
         var token = new CancellationToken(canceled: true);
         var account = TestData.Account();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => repository.FindByNormalizedUsernameAsync("alice", token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            repository.FindByNormalizedUsernameAsync("alice", token)
+        );
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.GetAsync(TestData.AccountId, token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.CreateAsync(account, token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.UpdateAsync(account, 0, token));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => repository.DeleteAsync(TestData.AccountId, 0, token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            repository.DeleteAsync(TestData.AccountId, 0, token)
+        );
     }
 
     /// <summary>Deleting with a stale version returns conflict and keeps the row.</summary>
@@ -176,14 +228,19 @@ public sealed class AccountRepositoryTests
         var account = TestData.Account();
         await repository.CreateAsync(account, TestContext.Current.CancellationToken);
         await repository.UpdateAsync(
-            account with { UsernameDisplay = "Alice II" },
+            account with
+            {
+                UsernameDisplay = "Alice II",
+            },
             account.Version,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         var stale = await repository.DeleteAsync(
             TestData.AccountId,
             account.Version,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(stale.IsFailure);
         Assert.Equal(PersistenceErrors.Conflict, stale.Error.Code);
@@ -201,11 +258,13 @@ public sealed class AccountRepositoryTests
         var deleted = await repository.DeleteAsync(
             TestData.AccountId,
             account.Version,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(deleted.IsSuccess);
         Assert.Equal(
             PersistenceErrors.NotFound,
-            (await repository.GetAsync(TestData.AccountId, TestContext.Current.CancellationToken)).Error.Code);
+            (await repository.GetAsync(TestData.AccountId, TestContext.Current.CancellationToken)).Error.Code
+        );
     }
 }

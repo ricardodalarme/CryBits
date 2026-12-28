@@ -8,7 +8,6 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Vitals;
@@ -77,8 +76,8 @@ public sealed class DomainPlanTests
         Assert.Contains(typeof(EquipmentState), snapshots.Reads);
         Assert.Contains(typeof(HotbarState), snapshots.Reads);
         Assert.Contains(typeof(QuestLog), snapshots.Reads);
-        Assert.Contains(typeof(CryBits.Gameplay.Shared.Vitals.CustomVitals), snapshots.Reads);
-        Assert.Contains(typeof(CryBits.Gameplay.Shared.Statuses.ActiveStatuses), snapshots.Reads);
+        Assert.Contains(typeof(CustomVitals), snapshots.Reads);
+        Assert.Contains(typeof(Shared.Statuses.ActiveStatuses), snapshots.Reads);
     }
 
     /// <summary>The persistence phase runs the snapshot system after every gameplay phase.</summary>
@@ -99,7 +98,8 @@ public sealed class DomainPlanTests
 
             Assert.True(
                 (int)system.Phase <= (int)SystemPhase.Persistence,
-                $"{system.SystemType.Name} runs after the persistence phase.");
+                $"{system.SystemType.Name} runs after the persistence phase."
+            );
         }
 
         Assert.Equal(zone.Graph.Systems.Count - 1, snapshots);

@@ -1,9 +1,9 @@
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Hotbar;
-using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
 
 namespace CryBits.Testing.Scenarios;
 
@@ -43,7 +43,8 @@ public sealed record PlayerSpawn(
     int MaxHp,
     int MaxMp,
     long Experience,
-    int Level);
+    int Level
+);
 
 /// <summary>
 /// A deterministic non-player character spawn of a scenario.
@@ -62,7 +63,8 @@ public sealed record NpcSpawn(
     ContentId<NpcDefinition> Definition,
     int Hp,
     int MaxHp,
-    int RespawnSeconds);
+    int RespawnSeconds
+);
 
 /// <summary>
 /// A deterministic ground-item spawn of a scenario.
@@ -83,4 +85,5 @@ public sealed record GroundItemSpawn(
     TilePosition Tile,
     ContentId<ItemDefinition> Item,
     int Amount,
-    long DespawnTick);
+    long DespawnTick
+);

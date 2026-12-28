@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.ComponentModel.DataAnnotations;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
@@ -9,8 +11,6 @@ using CryBits.Editor.Panels.Text;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.ViewModels;
 using CryBits.Rendering.Assets;
-using System.Collections.Immutable;
-using System.ComponentModel.DataAnnotations;
 
 namespace CryBits.Editor.Panels.Maps;
 
@@ -26,7 +26,6 @@ public sealed class MapPropertiesPanel : ViewModelBase
         _assetImages = assetImages;
     }
 
-    private ImmutableRecordAdapter? _mapProperties;
     private Guid _propertiesMapId;
     private AssetCatalog? _propertiesAssets;
     private bool _applyingPropertyEdit;
@@ -34,16 +33,16 @@ public sealed class MapPropertiesPanel : ViewModelBase
     /// <summary>
     /// The property-grid adapter for the open map, or <see langword="null"/> when no map is open.
     /// </summary>
-    public ImmutableRecordAdapter? Adapter => _mapProperties;
+    public ImmutableRecordAdapter? Adapter { get; private set; }
 
     internal void Clear()
     {
-        if (_mapProperties is null && _propertiesMapId == Guid.Empty)
+        if (Adapter is null && _propertiesMapId == Guid.Empty)
         {
             return;
         }
 
-        _mapProperties = null;
+        Adapter = null;
         _propertiesMapId = Guid.Empty;
         _propertiesAssets = null;
         _applyingPropertyEdit = false;
@@ -59,12 +58,13 @@ public sealed class MapPropertiesPanel : ViewModelBase
         }
 
         var definition = map.Definition;
-        var sameMap = _mapProperties is not null
+        var sameMap =
+            Adapter is not null
             && _propertiesMapId == definition.Id.Value
             && ReferenceEquals(_propertiesAssets, assets);
         if (sameMap)
         {
-            _mapProperties!.UpdateValue(definition);
+            Adapter!.UpdateValue(definition);
             if (_applyingPropertyEdit)
             {
                 return;
@@ -72,12 +72,12 @@ public sealed class MapPropertiesPanel : ViewModelBase
 
             // Undo, redo, a map switch or an external change must rebuild the cells so they show
             // the record the workspace now holds.
-            _mapProperties = CreateMapPropertiesAdapter(definition);
+            Adapter = CreateMapPropertiesAdapter(definition);
             OnPropertyChanged(nameof(Adapter));
             return;
         }
 
-        _mapProperties = CreateMapPropertiesAdapter(definition);
+        Adapter = CreateMapPropertiesAdapter(definition);
         _propertiesMapId = definition.Id.Value;
         _propertiesAssets = assets;
         OnPropertyChanged(nameof(Adapter));
@@ -104,11 +104,15 @@ public sealed class MapPropertiesPanel : ViewModelBase
     }
 
     private IReadOnlyList<MapAssetChoice> Choices(AssetCatalog assets, Func<AssetKind, bool> wanted) =>
-    [
-        new MapAssetChoice(null, "None"),
-        .. assets.Items.Where(asset => wanted(asset.Kind)).Select(asset =>
-            new MapAssetChoice(asset.Id, _draft.AssetName?.Invoke(asset.Id) ?? asset.Id.Value.ToString("D"))),
-    ];
+        [
+            new MapAssetChoice(null, "None"),
+            .. assets
+                .Items.Where(asset => wanted(asset.Kind))
+                .Select(asset => new MapAssetChoice(
+                    asset.Id,
+                    _draft.AssetName?.Invoke(asset.Id) ?? asset.Id.Value.ToString("D")
+                )),
+        ];
 
     private ImmutableRecordAdapter CreateMapPropertiesAdapter(MapDefinition definition)
     {
@@ -121,7 +125,8 @@ public sealed class MapPropertiesPanel : ViewModelBase
             .. _draft.Definitions.Weathers.Items.Select(weather => new ReferenceChoice(
                 weather.Id.Value.ToString("D"),
                 GameText.Read(_draft.Localization, weather.Name),
-                null)),
+                null
+            )),
         ];
         PropertyGridField[] fields =
         [
@@ -173,7 +178,8 @@ public sealed class MapPropertiesPanel : ViewModelBase
                 Name = "Darkness",
                 DisplayName = "Darkness",
                 Category = "Environment",
-                Description = "How dark the map is, from 0 (daylight) to 100 (black). Tile lights and players open holes in it.",
+                Description =
+                    "How dark the map is, from 0 (daylight) to 100 (black). Tile lights and players open holes in it.",
                 ValueType = typeof(int),
                 Getter = static value => ((MapDefinition)value).Environment.Darkness,
                 Setter = (current, value) => ApplyDarkness((MapDefinition)current, value),
@@ -187,9 +193,13 @@ public sealed class MapPropertiesPanel : ViewModelBase
                 Description = "The weather of this map. Make and change weathers in Definitions.",
                 ValueType = typeof(ReferenceChoice),
                 Getter = current => FindWeather(weathers, ((MapDefinition)current).Environment.Weather),
-                Setter = (current, value) => ApplyEnvironment(
-                    (MapDefinition)current,
-                    environment => environment with { Weather = WeatherFromChoice(value) }),
+                Setter = (current, value) =>
+                    ApplyEnvironment((MapDefinition)current, environment =>
+                        environment with
+                        {
+                            Weather = WeatherFromChoice(value),
+                        }
+                    ),
                 Choices = weathers,
             },
             new()
@@ -200,9 +210,13 @@ public sealed class MapPropertiesPanel : ViewModelBase
                 Description = "How often the weather is there, in percent. The sky changes every three minutes.",
                 ValueType = typeof(int),
                 Getter = static value => ((MapDefinition)value).Environment.WeatherChance,
-                Setter = (current, value) => ApplyEnvironment(
-                    (MapDefinition)current,
-                    environment => environment with { WeatherChance = Percent(value) }),
+                Setter = (current, value) =>
+                    ApplyEnvironment((MapDefinition)current, environment =>
+                        environment with
+                        {
+                            WeatherChance = Percent(value),
+                        }
+                    ),
                 Attributes = [new RangeAttribute(0, 100)],
             },
             new()
@@ -210,12 +224,17 @@ public sealed class MapPropertiesPanel : ViewModelBase
                 Name = "Indoors",
                 DisplayName = "Indoors",
                 Category = "Sky",
-                Description = "A map under a roof has no weather and no daylight. For one house on a map, add an Indoors area.",
+                Description =
+                    "A map under a roof has no weather and no daylight. For one house on a map, add an Indoors area.",
                 ValueType = typeof(bool),
                 Getter = static value => ((MapDefinition)value).Environment.Indoors,
-                Setter = (current, value) => ApplyEnvironment(
-                    (MapDefinition)current,
-                    environment => environment with { Indoors = value is true }),
+                Setter = (current, value) =>
+                    ApplyEnvironment((MapDefinition)current, environment =>
+                        environment with
+                        {
+                            Indoors = value is true,
+                        }
+                    ),
             },
             new()
             {
@@ -225,9 +244,13 @@ public sealed class MapPropertiesPanel : ViewModelBase
                 Description = "A sound that repeats while players are on this map, such as wind or water.",
                 ValueType = typeof(ReferenceChoice),
                 Getter = current => FindChoice(sounds, ((MapDefinition)current).Environment.AmbientSound),
-                Setter = (current, value) => ApplyEnvironment(
-                    (MapDefinition)current,
-                    environment => environment with { AmbientSound = AssetFromChoice(value, SoundChoices, "sound") }),
+                Setter = (current, value) =>
+                    ApplyEnvironment((MapDefinition)current, environment =>
+                        environment with
+                        {
+                            AmbientSound = AssetFromChoice(value, SoundChoices, "sound"),
+                        }
+                    ),
                 Choices = sounds,
             },
             new()
@@ -238,9 +261,13 @@ public sealed class MapPropertiesPanel : ViewModelBase
                 Description = "The sound of a step on this map. Empty uses the game's step sound.",
                 ValueType = typeof(ReferenceChoice),
                 Getter = current => FindChoice(sounds, ((MapDefinition)current).Environment.StepSound),
-                Setter = (current, value) => ApplyEnvironment(
-                    (MapDefinition)current,
-                    environment => environment with { StepSound = AssetFromChoice(value, SoundChoices, "sound") }),
+                Setter = (current, value) =>
+                    ApplyEnvironment((MapDefinition)current, environment =>
+                        environment with
+                        {
+                            StepSound = AssetFromChoice(value, SoundChoices, "sound"),
+                        }
+                    ),
                 Choices = sounds,
             },
             new()
@@ -262,9 +289,13 @@ public sealed class MapPropertiesPanel : ViewModelBase
                 Description = "How much the fog image hides, from 0 to 100.",
                 ValueType = typeof(int),
                 Getter = static value => ((MapDefinition)value).Environment.FogOpacity,
-                Setter = (current, value) => ApplyEnvironment(
-                    (MapDefinition)current,
-                    environment => environment with { FogOpacity = Percent(value) }),
+                Setter = (current, value) =>
+                    ApplyEnvironment((MapDefinition)current, environment =>
+                        environment with
+                        {
+                            FogOpacity = Percent(value),
+                        }
+                    ),
                 Attributes = [new RangeAttribute(0, 100)],
             },
             new()
@@ -275,9 +306,8 @@ public sealed class MapPropertiesPanel : ViewModelBase
                 Description = "Show the small map in the corner while players are on this map.",
                 ValueType = typeof(bool),
                 Getter = static value => ((MapDefinition)value).Minimap.Enabled,
-                Setter = (current, value) => ApplyMinimap(
-                    (MapDefinition)current,
-                    minimap => minimap with { Enabled = value is true }),
+                Setter = (current, value) =>
+                    ApplyMinimap((MapDefinition)current, minimap => minimap with { Enabled = value is true }),
             },
             new()
             {
@@ -287,9 +317,8 @@ public sealed class MapPropertiesPanel : ViewModelBase
                 Description = "Cover the parts of this map a character has not been to, on the minimap and the map.",
                 ValueType = typeof(bool),
                 Getter = static value => ((MapDefinition)value).Minimap.Fog,
-                Setter = (current, value) => ApplyMinimap(
-                    (MapDefinition)current,
-                    minimap => minimap with { Fog = value is true }),
+                Setter = (current, value) =>
+                    ApplyMinimap((MapDefinition)current, minimap => minimap with { Fog = value is true }),
             },
             new()
             {
@@ -299,9 +328,13 @@ public sealed class MapPropertiesPanel : ViewModelBase
                 Description = "An image drawn on the minimap instead of the map's tiles. Empty draws the map itself.",
                 ValueType = typeof(ReferenceChoice),
                 Getter = current => FindChoice(fog, ((MapDefinition)current).Minimap.Picture),
-                Setter = (current, value) => ApplyMinimap(
-                    (MapDefinition)current,
-                    minimap => minimap with { Picture = AssetFromChoice(value, FogChoices, "minimap picture") }),
+                Setter = (current, value) =>
+                    ApplyMinimap((MapDefinition)current, minimap =>
+                        minimap with
+                        {
+                            Picture = AssetFromChoice(value, FogChoices, "minimap picture"),
+                        }
+                    ),
                 Choices = fog,
             },
         ];
@@ -320,17 +353,20 @@ public sealed class MapPropertiesPanel : ViewModelBase
         return new ReferenceChoice(choice.Id?.Value.ToString("D"), choice.Label, thumbnail);
     }
 
-    private static ReferenceChoice FindChoice(IReadOnlyList<ReferenceChoice> choices, AssetId? id)
+    private static ReferenceChoice FindChoice(ReferenceChoice[] choices, AssetId? id)
     {
         if (id is not { } asset)
         {
-            return choices.Count > 0 ? choices[0] : ReferenceChoice.None;
+            return choices.Length > 0 ? choices[0] : ReferenceChoice.None;
         }
 
         var key = asset.Value.ToString("D");
-        return choices.FirstOrDefault(choice =>
-                string.Equals(choice.Id, key, StringComparison.OrdinalIgnoreCase))
-            ?? new ReferenceChoice(key, FormattableString.Invariant($"Missing asset {MapText.Short(asset.Value)}"), null);
+        return choices.FirstOrDefault(choice => string.Equals(choice.Id, key, StringComparison.OrdinalIgnoreCase))
+            ?? new ReferenceChoice(
+                key,
+                FormattableString.Invariant($"Missing asset {MapText.Short(asset.Value)}"),
+                null
+            );
     }
 
     private MapDefinition ApplyMapName(MapDefinition definition, object? value)
@@ -356,7 +392,8 @@ public sealed class MapPropertiesPanel : ViewModelBase
         {
             throw new ArgumentException(
                 FormattableString.Invariant($"A map is 1 to {MapText.LargestSide} tiles wide."),
-                nameof(value));
+                nameof(value)
+            );
         }
 
         return ApplyMapEdits(
@@ -365,7 +402,8 @@ public sealed class MapPropertiesPanel : ViewModelBase
             {
                 Bounds = new TileRect(definition.Bounds.X, definition.Bounds.Y, width, definition.Bounds.Height),
             },
-            text: null);
+            text: null
+        );
     }
 
     private MapDefinition ApplyMapHeight(MapDefinition definition, object? value)
@@ -379,7 +417,8 @@ public sealed class MapPropertiesPanel : ViewModelBase
         {
             throw new ArgumentException(
                 FormattableString.Invariant($"A map is 1 to {MapText.LargestSide} tiles tall."),
-                nameof(value));
+                nameof(value)
+            );
         }
 
         return ApplyMapEdits(
@@ -388,7 +427,8 @@ public sealed class MapPropertiesPanel : ViewModelBase
             {
                 Bounds = new TileRect(definition.Bounds.X, definition.Bounds.Y, definition.Bounds.Width, height),
             },
-            text: null);
+            text: null
+        );
     }
 
     private MapDefinition ApplyMapMusic(MapDefinition definition, object? value)
@@ -400,7 +440,8 @@ public sealed class MapPropertiesPanel : ViewModelBase
             {
                 Environment = definition.Environment with { Music = asset },
             },
-            text: null);
+            text: null
+        );
     }
 
     private MapDefinition ApplyDarkness(MapDefinition definition, object? value)
@@ -416,7 +457,8 @@ public sealed class MapPropertiesPanel : ViewModelBase
             {
                 Environment = definition.Environment with { Darkness = darkness },
             },
-            text: null);
+            text: null
+        );
     }
 
     private MapDefinition ApplyEnvironment(MapDefinition definition, Func<MapEnvironment, MapEnvironment> change) =>
@@ -440,7 +482,7 @@ public sealed class MapPropertiesPanel : ViewModelBase
         return Guid.TryParse(choice.Id, out var id) ? new ContentId<WeatherDefinition>(id) : null;
     }
 
-    private static ReferenceChoice FindWeather(IReadOnlyList<ReferenceChoice> choices, ContentId<WeatherDefinition>? id)
+    private static ReferenceChoice FindWeather(ReferenceChoice[] choices, ContentId<WeatherDefinition>? id)
     {
         if (id is not { } weather)
         {
@@ -449,7 +491,11 @@ public sealed class MapPropertiesPanel : ViewModelBase
 
         var key = weather.Value.ToString("D");
         return choices.FirstOrDefault(choice => string.Equals(choice.Id, key, StringComparison.OrdinalIgnoreCase))
-            ?? new ReferenceChoice(key, FormattableString.Invariant($"Missing weather {MapText.Short(weather.Value)}"), null);
+            ?? new ReferenceChoice(
+                key,
+                FormattableString.Invariant($"Missing weather {MapText.Short(weather.Value)}"),
+                null
+            );
     }
 
     private MapDefinition ApplyMapFog(MapDefinition definition, object? value)
@@ -461,13 +507,11 @@ public sealed class MapPropertiesPanel : ViewModelBase
             {
                 Environment = definition.Environment with { FogTexture = asset },
             },
-            text: null);
+            text: null
+        );
     }
 
-    private static AssetId? AssetFromChoice(
-        object? value,
-        IReadOnlyList<MapAssetChoice> choices,
-        string label)
+    private static AssetId? AssetFromChoice(object? value, IReadOnlyList<MapAssetChoice> choices, string label)
     {
         if (value is not ReferenceChoice choice)
         {
@@ -481,7 +525,10 @@ public sealed class MapPropertiesPanel : ViewModelBase
 
         if (!Guid.TryParse(choice.Id, out var id))
         {
-            throw new ArgumentException(FormattableString.Invariant($"The {label} has no valid identity."), nameof(value));
+            throw new ArgumentException(
+                FormattableString.Invariant($"The {label} has no valid identity."),
+                nameof(value)
+            );
         }
 
         var asset = new AssetId(id);
@@ -489,16 +536,14 @@ public sealed class MapPropertiesPanel : ViewModelBase
         {
             throw new ArgumentException(
                 FormattableString.Invariant($"Choose a {label} from the game's assets."),
-                nameof(value));
+                nameof(value)
+            );
         }
 
         return asset;
     }
 
-    private MapDefinition ApplyMapEdits(
-        MapDefinition current,
-        MapDefinition updated,
-        WorkspaceEdit? text)
+    private MapDefinition ApplyMapEdits(MapDefinition current, MapDefinition updated, WorkspaceEdit? text)
     {
         if (_draft.Session is null)
         {

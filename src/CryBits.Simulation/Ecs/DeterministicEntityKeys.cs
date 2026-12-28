@@ -1,7 +1,7 @@
+using System.Buffers.Binary;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using System.Buffers.Binary;
 
 namespace CryBits.Simulation.Ecs;
 
@@ -77,7 +77,13 @@ public static class DeterministicEntityKeys
     /// <param name="slot">Which NPC of the placement, from zero.</param>
     /// <returns>A non-empty, deterministic key.</returns>
     public static EntityKey ForPlacedNpc(
-        ulong worldSeed, ZoneId zone, Tick tick, int mapOrdinal, int placement, int slot) =>
+        ulong worldSeed,
+        ZoneId zone,
+        Tick tick,
+        int mapOrdinal,
+        int placement,
+        int slot
+    ) =>
         // The slot has its own bits of the domain, so no number of maps can make two indices meet.
         Derive(worldSeed, zone, tick, NpcDomain | ((uint)slot << 8), unchecked((mapOrdinal * 65536) + placement));
 
@@ -102,7 +108,7 @@ public static class DeterministicEntityKeys
     public static EntityKey Derive(ulong worldSeed, ZoneId zone, Tick tick, uint domain, int index)
     {
         var seed = DeterministicSeed.Derive(worldSeed, zone, tick, domain);
-        var mixer = new SplitMix64(seed ^ unchecked((ulong)(uint)index * 0x9E3779B97F4A7C15UL));
+        var mixer = new SplitMix64(seed ^ unchecked((uint)index * 0x9E3779B97F4A7C15UL));
 
         Span<byte> bytes = stackalloc byte[16];
         BinaryPrimitives.WriteUInt64LittleEndian(bytes, mixer.NextUInt64());

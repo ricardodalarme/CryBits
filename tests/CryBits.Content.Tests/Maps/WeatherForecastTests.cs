@@ -21,7 +21,10 @@ public sealed class WeatherForecastTests
             var start = (ulong)period * WeatherForecast.PeriodTicks;
             var first = WeatherForecast.Falls(MapTestData.MapId, Sometimes, start);
 
-            Assert.Equal(first, WeatherForecast.Falls(MapTestData.MapId, Sometimes, start + WeatherForecast.PeriodTicks - 1));
+            Assert.Equal(
+                first,
+                WeatherForecast.Falls(MapTestData.MapId, Sometimes, start + WeatherForecast.PeriodTicks - 1)
+            );
             falling += first ? 1 : 0;
         }
 

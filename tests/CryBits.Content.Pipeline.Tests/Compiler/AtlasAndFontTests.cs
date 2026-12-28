@@ -1,6 +1,4 @@
-using CryBits.Content.Tests;
 using CryBits.Content.Assets;
-using CryBits.Content.Pipeline.Assets;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 
@@ -28,19 +26,19 @@ public sealed class AtlasAndFontTests
         Assert.Equal(2, sprite.Descriptor.Frames.Length);
         Assert.Equal(4, sprite.Descriptor.Frames[0].DurationTicks);
         Assert.NotNull(sprite.Rect);
-        AssertPageContains(assets, sprite.Descriptor.AtlasPage, sprite.Rect!.Value);
+        AssertPageContains(assets, sprite.Descriptor.AtlasPage, sprite.Rect.Value);
 
         var icon = assets.Get(new AssetId(CompilerTestWorkspace.IconAssetId));
         Assert.Equal(16, icon.Descriptor.Width);
         Assert.Equal(16, icon.Descriptor.Height);
         Assert.NotNull(icon.Rect);
-        AssertPageContains(assets, icon.Descriptor.AtlasPage, icon.Rect!.Value);
+        AssertPageContains(assets, icon.Descriptor.AtlasPage, icon.Rect.Value);
 
         var tileset = assets.Get(new AssetId(CompilerTestWorkspace.TilesetTextureAssetId));
         Assert.Equal(64, tileset.Descriptor.Width);
         Assert.Equal(64, tileset.Descriptor.Height);
         Assert.NotNull(tileset.Rect);
-        AssertPageContains(assets, tileset.Descriptor.AtlasPage, tileset.Rect!.Value);
+        AssertPageContains(assets, tileset.Descriptor.AtlasPage, tileset.Rect.Value);
     }
 
     /// <summary>Atlas rectangles never overlap on a shared page.</summary>
@@ -71,7 +69,8 @@ public sealed class AtlasAndFontTests
 
                 Assert.False(
                     left.Rect!.Value.Intersects(right.Rect!.Value),
-                    $"'{left.Id.Value:D}' overlaps '{right.Id.Value:D}'.");
+                    $"'{left.Id.Value:D}' overlaps '{right.Id.Value:D}'."
+                );
             }
         }
     }
@@ -133,7 +132,10 @@ public sealed class AtlasAndFontTests
 
         var space = size.Glyphs.First(static glyph => glyph.Codepoint == 0x20);
         Assert.Equal(0, space.Width);
-        Assert.True(space.Advance > 0, $"space advance={space.Advance} glyphId={space.GlyphId} codepoints={codepoints.Length} first={string.Join(",", size.Glyphs.Take(5).Select(g => g.Codepoint))}");
+        Assert.True(
+            space.Advance > 0,
+            $"space advance={space.Advance} glyphId={space.GlyphId} codepoints={codepoints.Length} first={string.Join(",", size.Glyphs.Take(5).Select(g => g.Codepoint))}"
+        );
 
         var page = assets.Pages.First(candidate => candidate.Index == letter.Page);
         Assert.Equal(AtlasPageFormat.Alpha8, page.Format);
@@ -149,19 +151,20 @@ public sealed class AtlasAndFontTests
     [Fact]
     public void Compile_reports_a_missing_glyph_for_authored_text()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring[CompilerTestWorkspace.LocalizationPath] =
-                files.Authoring[CompilerTestWorkspace.LocalizationPath]
-                    .Replace("\"Café Potion\"", "\"漢 Potion\"", StringComparison.Ordinal));
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring[CompilerTestWorkspace.LocalizationPath] = files
+                .Authoring[CompilerTestWorkspace.LocalizationPath]
+                .Replace("\"Café Potion\"", "\"漢 Potion\"", StringComparison.Ordinal)
+        );
 
         var result = workspace.Compile(strict: false);
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == "content.compile.font-missing-glyph"
-                && diagnostic.Source!.Contains("U+6F22", StringComparison.Ordinal)
-                && diagnostic.Severity == CryBits.Core.Diagnostics.DiagnosticSeverity.Error);
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == "content.compile.font-missing-glyph"
+            && diagnostic.Source!.Contains("U+6F22", StringComparison.Ordinal)
+            && diagnostic.Severity == Core.Diagnostics.DiagnosticSeverity.Error
+        );
     }
 
     private static void AssertPageContains(AssetSection assets, int pageIndex, TextureRect rect)

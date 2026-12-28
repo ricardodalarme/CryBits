@@ -1,15 +1,15 @@
-using CryBits.Contracts.Modules;
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Progression;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Equipment;
 using CryBits.Gameplay.Server.Hotbar;
 using CryBits.Gameplay.Server.Shops;
-using CryBits.Content.Definitions;
-using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Inventory;
 
@@ -25,7 +25,7 @@ public sealed class InventorySystemTests
         var zone = Zone();
 
         var hotbar = IndexOf<HotbarSystem>(zone);
-        var inventory = IndexOf<CryBits.Gameplay.Server.Inventory.InventorySystem>(zone);
+        var inventory = IndexOf<Server.Inventory.InventorySystem>(zone);
         var equipment = IndexOf<EquipmentSystem>(zone);
         var shops = IndexOf<ShopSystem>(zone);
 
@@ -48,7 +48,8 @@ public sealed class InventorySystemTests
             new TilePosition(1, 1),
             hp: 50,
             mp: 10,
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2))
+        );
 
         zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -78,7 +79,8 @@ public sealed class InventorySystemTests
             new TilePosition(1, 1),
             hp: 95,
             mp: 48,
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -96,7 +98,8 @@ public sealed class InventorySystemTests
             new TilePosition(1, 1),
             hp: 50,
             mp: 10,
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -114,7 +117,8 @@ public sealed class InventorySystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -122,7 +126,8 @@ public sealed class InventorySystemTests
         Assert.True(zone.World.Read<InventoryState>(player).GetSlot(0).IsEmpty);
         Assert.Equal(
             new ItemStack(InventoryTestKit.Sword, 1),
-            zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon));
+            zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon)
+        );
         Assert.Equal(1, zone.Events<ItemEquippedEvent>().Length);
         Assert.Equal(0, zone.Events<ItemUsedEvent>().Length);
     }
@@ -149,7 +154,8 @@ public sealed class InventorySystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Rock, 2)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Rock, 2))
+        );
 
         zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -167,7 +173,8 @@ public sealed class InventorySystemTests
             1,
             new TilePosition(1, 1),
             hp: 0,
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -184,7 +191,8 @@ public sealed class InventorySystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -204,7 +212,8 @@ public sealed class InventorySystemTests
             new TilePosition(1, 1),
             hp: 10,
             mp: 0,
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 3)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 3))
+        );
 
         zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.AddCommand(new PlayerCommand<UseItem>(player, 2, new UseItem(0)));
@@ -217,7 +226,6 @@ public sealed class InventorySystemTests
     }
 
     /// <summary>Builds a zone with the standard fixture content.</summary>
-
     /// <summary>A game's bag size limits where a stack can be moved.</summary>
     [Fact]
     public void Moving_past_the_end_of_the_bag_is_rejected()
@@ -226,7 +234,8 @@ public sealed class InventorySystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<MoveItem>(player, 1, new MoveItem(0, 30, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);

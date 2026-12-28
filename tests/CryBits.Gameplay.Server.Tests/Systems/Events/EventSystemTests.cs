@@ -1,16 +1,16 @@
-using CryBits.Contracts.Modules;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
-using CryBits.Gameplay.Shared.Events;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Tests.Systems.Dialogues;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Events;
 
@@ -22,20 +22,37 @@ public sealed class EventSystemTests
     private const int Shared = 3;
     private const int Halves = 4;
     private const int Counter = 5;
-    private const int Welcome = 6;
     private const int Door = 6;
 
     private static readonly MapId Elsewhere = new(Guid.Parse("a0000000-0000-4000-8000-00000000000e"));
 
-    private static readonly ContentId<EventDefinition> ChestEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000001"));
-    private static readonly ContentId<EventDefinition> GateEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000002"));
-    private static readonly ContentId<EventDefinition> LeverEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000003"));
-    private static readonly ContentId<EventDefinition> SharedEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000004"));
-    private static readonly ContentId<EventDefinition> CounterEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000006"));
-    private static readonly ContentId<EventDefinition> WelcomeEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000007"));
-    private static readonly ContentId<EventDefinition> GiftEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000008"));
-    private static readonly ContentId<EventDefinition> DoorEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000009"));
-    private static readonly ContentId<EventDefinition> HalvesEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000005"));
+    private static readonly ContentId<EventDefinition> ChestEvent = new(
+        Guid.Parse("e0000000-0000-4000-8000-000000000001")
+    );
+    private static readonly ContentId<EventDefinition> GateEvent = new(
+        Guid.Parse("e0000000-0000-4000-8000-000000000002")
+    );
+    private static readonly ContentId<EventDefinition> LeverEvent = new(
+        Guid.Parse("e0000000-0000-4000-8000-000000000003")
+    );
+    private static readonly ContentId<EventDefinition> SharedEvent = new(
+        Guid.Parse("e0000000-0000-4000-8000-000000000004")
+    );
+    private static readonly ContentId<EventDefinition> CounterEvent = new(
+        Guid.Parse("e0000000-0000-4000-8000-000000000006")
+    );
+    private static readonly ContentId<EventDefinition> WelcomeEvent = new(
+        Guid.Parse("e0000000-0000-4000-8000-000000000007")
+    );
+    private static readonly ContentId<EventDefinition> GiftEvent = new(
+        Guid.Parse("e0000000-0000-4000-8000-000000000008")
+    );
+    private static readonly ContentId<EventDefinition> DoorEvent = new(
+        Guid.Parse("e0000000-0000-4000-8000-000000000009")
+    );
+    private static readonly ContentId<EventDefinition> HalvesEvent = new(
+        Guid.Parse("e0000000-0000-4000-8000-000000000005")
+    );
 
     [Fact]
     public void A_chest_pays_each_player_once_and_shows_each_of_them_their_own_page()
@@ -260,8 +277,10 @@ public sealed class EventSystemTests
     {
         private long _tick;
 
-        public Game(bool oneAtATime = false, bool sayFirst = false, bool welcome = false, bool door = false) =>
+        public Game(bool oneAtATime = false, bool sayFirst = false, bool welcome = false, bool door = false)
+        {
             World = new DialogueQuestZone(Content(oneAtATime, sayFirst, welcome, door));
+        }
 
         public DialogueQuestZone World { get; }
 
@@ -307,7 +326,9 @@ public sealed class EventSystemTests
 
         public void Face(EntityHandle player, int placement)
         {
-            var map = World.Content.Maps.Items.Single(one => one.Definition.Id == World.World.Read<Position>(player).Map);
+            var map = World.Content.Maps.Items.Single(one =>
+                one.Definition.Id == World.World.Read<Position>(player).Map
+            );
             if (placement < map.Definition.Events.Length)
             {
                 World.Face(player, map.Definition.Events[placement].Position);
@@ -355,7 +376,8 @@ public sealed class EventSystemTests
 
         public int Gold(EntityHandle player) => DialogueQuestTestKit.Quantity(World, player, DialogueQuestTestKit.Gold);
 
-        public int Count(EntityHandle player, ContentId<ItemDefinition> item) => DialogueQuestTestKit.Quantity(World, player, item);
+        public int Count(EntityHandle player, ContentId<ItemDefinition> item) =>
+            DialogueQuestTestKit.Quantity(World, player, item);
 
         public int Page(EntityHandle player, int placement) => World.World.Read<EventViews>(player).PageOf(placement);
 
@@ -388,12 +410,12 @@ public sealed class EventSystemTests
                             : Array.Empty<EventPlacement>(),
                     ],
                 },
-                map.Chunks);
+                map.Chunks
+            );
 
             var opened = new VariableCondition("self.opened");
             var pulled = new VariableCondition("gate", VariableScope.World);
-            var events = new DefinitionCatalog<EventDefinition>(
-            [
+            var events = new DefinitionCatalog<EventDefinition>([
                 Event(
                     ChestEvent,
                     new EventPage
@@ -401,8 +423,7 @@ public sealed class EventSystemTests
                         Commands =
                         [
                             new SayCommand(new("event.open")),
-                            new EffectsCommand(
-                            [
+                            new EffectsCommand([
                                 new GiveItemEffect(DialogueQuestTestKit.Gold, 10),
                                 new SetVariableEffect("self.opened", VariableScope.Character, VariableOperation.Set, 1),
                             ]),
@@ -411,7 +432,8 @@ public sealed class EventSystemTests
                             new ChoicesCommand(new("event.more"), [new EventChoice(new("event.yes"), [], [])]),
                         ],
                     },
-                    new EventPage { Conditions = [opened], Commands = [new SayCommand(new("event.empty"))] }),
+                    new EventPage { Conditions = [opened], Commands = [new SayCommand(new("event.empty"))] }
+                ),
                 Event(GateEvent, new EventPage(), new EventPage { Conditions = [pulled] }),
                 Event(
                     LeverEvent,
@@ -419,10 +441,12 @@ public sealed class EventSystemTests
                     {
                         Commands =
                         [
-                            new EffectsCommand(
-                                [new SetVariableEffect("gate", VariableScope.World, VariableOperation.Set, 1)]),
+                            new EffectsCommand([
+                                new SetVariableEffect("gate", VariableScope.World, VariableOperation.Set, 1),
+                            ]),
                         ],
-                    }),
+                    }
+                ),
                 SharedReward(oneAtATime, sayFirst),
                 Event(
                     DoorEvent,
@@ -433,87 +457,107 @@ public sealed class EventSystemTests
                             new EffectsCommand([new WarpEffect(Elsewhere, new TilePosition(3, 4))]),
                             new WaitCommand(3),
                         ],
-                    }),
+                    }
+                ),
                 Event(
                     GiftEvent,
                     new EventPage
                     {
                         Commands =
                         [
-                            new EffectsCommand(
-                            [
+                            new EffectsCommand([
                                 new GiveItemEffect(DialogueQuestTestKit.Gold, 7),
-                                new SetVariableEffect("self.welcomed", VariableScope.Character, VariableOperation.Set, 1),
+                                new SetVariableEffect(
+                                    "self.welcomed",
+                                    VariableScope.Character,
+                                    VariableOperation.Set,
+                                    1
+                                ),
                             ]),
                             new SayCommand(new("event.open")),
                         ],
-                    }),
+                    }
+                ),
                 Event(
                     WelcomeEvent,
                     new EventPage { Trigger = EventTrigger.Arrive, Commands = [new CallCommand(GiftEvent)] },
-                    new EventPage { Conditions = [new VariableCondition("self.welcomed")] }),
+                    new EventPage { Conditions = [new VariableCondition("self.welcomed")] }
+                ),
                 Event(
                     CounterEvent,
                     new EventPage
                     {
                         Commands =
                         [
-                            new RepeatCommand(
-                            [
-                                new EffectsCommand(
-                                [
+                            new RepeatCommand([
+                                new EffectsCommand([
                                     new GiveItemEffect(DialogueQuestTestKit.Gold, 1),
-                                    new SetVariableEffect("self.count", VariableScope.Character, VariableOperation.Add, 1),
+                                    new SetVariableEffect(
+                                        "self.count",
+                                        VariableScope.Character,
+                                        VariableOperation.Add,
+                                        1
+                                    ),
                                 ]),
                                 new IfCommand(
-                                    [new VariableCondition("self.count", Value: 3)], [new BreakCommand()], []),
+                                    [new VariableCondition("self.count", Value: 3)],
+                                    [new BreakCommand()],
+                                    []
+                                ),
                             ]),
                         ],
-                    }),
+                    }
+                ),
                 Event(
                     HalvesEvent,
                     new EventPage
                     {
                         Commands =
                         [
-                            new EffectsCommand(
-                            [
+                            new EffectsCommand([
                                 new GiveItemEffect(DialogueQuestTestKit.Gold, 10),
                                 new SetVariableEffect("self.begun", VariableScope.Character, VariableOperation.Set, 1),
                             ]),
                             new EffectsCommand([new GiveItemEffect(DialogueQuestTestKit.Blade, 1)]),
                         ],
                     },
-                    new EventPage { Conditions = [new VariableCondition("self.begun")] }),
+                    new EventPage { Conditions = [new VariableCondition("self.begun")] }
+                ),
             ]);
 
             return new ContentSnapshot(
                 content.Revision,
                 content.SchemaVersion,
-                content.Definitions with { Events = events },
-                new MapCatalog(door
-                    ?
-                    [
-                        map,
-                        new MapContent(
-                            map.Definition with
-                            {
-                                Id = Elsewhere,
-                                Events = [new EventPlacement(Placement(9), WelcomeEvent, new TilePosition(9, 9))],
-                            },
-                            map.Chunks),
-                    ]
-                    : [map]),
+                content.Definitions with
+                {
+                    Events = events,
+                },
+                new MapCatalog(
+                    door
+                        ?
+                        [
+                            map,
+                            new MapContent(
+                                map.Definition with
+                                {
+                                    Id = Elsewhere,
+                                    Events = [new EventPlacement(Placement(9), WelcomeEvent, new TilePosition(9, 9))],
+                                },
+                                map.Chunks
+                            ),
+                        ]
+                        : [map]
+                ),
                 content.Assets,
                 content.Rules,
-                content.Localization);
+                content.Localization
+            );
         }
 
         // Damage comes first: its source is nobody, and the page must still be checked for the player.
         private static EventDefinition SharedReward(bool oneAtATime, bool sayFirst)
         {
-            EventCommand reward = new EffectsCommand(
-            [
+            EventCommand reward = new EffectsCommand([
                 new DamageEffect(1),
                 new GiveItemEffect(DialogueQuestTestKit.Gold, 10),
                 new SetVariableEffect("looted", VariableScope.World, VariableOperation.Set, 1),
@@ -521,16 +565,22 @@ public sealed class EventSystemTests
             var looted = new VariableCondition("looted", VariableScope.World);
             return Event(
                 SharedEvent,
-                new EventPage
-                {
-                    Commands = sayFirst ? [new SayCommand(new("event.open")), reward] : [reward],
-                },
-                new EventPage { Conditions = [looted] }) with { OneAtATime = oneAtATime };
+                new EventPage { Commands = sayFirst ? [new SayCommand(new("event.open")), reward] : [reward] },
+                new EventPage { Conditions = [looted] }
+            ) with
+            {
+                OneAtATime = oneAtATime,
+            };
         }
 
         private static Guid Placement(int number) => Guid.Parse($"e1000000-0000-4000-8000-{number:D12}");
 
         private static EventDefinition Event(ContentId<EventDefinition> id, params EventPage[] pages) =>
-            new() { Id = id, Name = new("event.name"), Pages = [.. pages] };
+            new()
+            {
+                Id = id,
+                Name = new("event.name"),
+                Pages = [.. pages],
+            };
     }
 }

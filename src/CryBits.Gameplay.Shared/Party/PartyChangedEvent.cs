@@ -1,6 +1,6 @@
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Party;
 
@@ -18,4 +18,9 @@ namespace CryBits.Gameplay.Shared.Party;
 /// <param name="Leader">The durable identity of the party leader, or the inviter for <see cref="PartyChangeKind.Invited"/>.</param>
 /// <param name="Tick">The tick at which the party changed.</param>
 [Event("rpg.party_changed")]
-public readonly partial record struct PartyChangedEvent(EntityKey Entity, PartyChangeKind Kind, EntityKey Leader, Tick Tick);
+public readonly partial record struct PartyChangedEvent(
+    EntityKey Entity,
+    PartyChangeKind Kind,
+    EntityKey Leader,
+    Tick Tick
+);

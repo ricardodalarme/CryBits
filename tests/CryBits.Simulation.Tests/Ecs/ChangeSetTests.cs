@@ -79,7 +79,8 @@ public sealed class ChangeSetTests
         var changes = new ChangeSet();
         changes.Mark(2, 1);
         changes.MarkStructural(
-            new StructuralChange(StructuralChangeKind.Spawned, new EntityHandle(2, 1), EntityKey.New(), 0));
+            new StructuralChange(StructuralChangeKind.Spawned, new EntityHandle(2, 1), EntityKey.New(), 0)
+        );
 
         changes.Clear();
 

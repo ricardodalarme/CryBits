@@ -48,13 +48,16 @@ public static class CutsceneStarter
         ContentId<CutsceneDefinition> cutscene,
         IPartyQuery? parties = null,
         VariableStore? variables = null,
-        bool once = true)
+        bool once = true
+    )
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(content);
-        if (!content.Definitions.Get<CutsceneDefinition>().TryGet(cutscene, out var definition)
+        if (
+            !content.Definitions.Get<CutsceneDefinition>().TryGet(cutscene, out var definition)
             || definition.Length() == 0
-            || !world.Has<Position>(player))
+            || !world.Has<Position>(player)
+        )
         {
             return false;
         }
@@ -72,9 +75,11 @@ public static class CutsceneStarter
         var count = parties.CopyPartyMembers(starter, members);
         foreach (var other in world.Query<PlayerProfile, Position>())
         {
-            if (other != player
+            if (
+                other != player
                 && members[..count].Contains(world.Entities.Key(other))
-                && IsNear(at, world.Read<Position>(other)))
+                && IsNear(at, world.Read<Position>(other))
+            )
             {
                 started |= Watch(world, other, watch, variables, once);
             }
@@ -105,11 +110,18 @@ public static class CutsceneStarter
         && Math.Abs(other.Tile.Y - starter.Tile.Y) <= GatherTiles;
 
     private static bool Watch(
-        World world, EntityHandle player, in CutsceneWatch watch, VariableStore? variables, bool once)
+        World world,
+        EntityHandle player,
+        in CutsceneWatch watch,
+        VariableStore? variables,
+        bool once
+    )
     {
-        if (!world.Has<CutsceneWatch>(player)
+        if (
+            !world.Has<CutsceneWatch>(player)
             || world.Read<CutsceneWatch>(player).IsWatching
-            || (world.Has<VitalPools>(player) && world.Read<VitalPools>(player).IsDead))
+            || (world.Has<VitalPools>(player) && world.Read<VitalPools>(player).IsDead)
+        )
         {
             return false;
         }
@@ -126,14 +138,15 @@ public static class CutsceneStarter
 
             variables.SetSwitch(VariableScope.Character, owner, seen, true);
             variables.SetText(
-                VariableScope.Character, owner, Unfinished, $"{watch.Cutscene.Value:N}:{watch.Map.Value:N}");
+                VariableScope.Character,
+                owner,
+                Unfinished,
+                $"{watch.Cutscene.Value:N}:{watch.Map.Value:N}"
+            );
         }
 
         using var write = world.Write<CutsceneWatch>(player);
-        write.Value = watch with
-        {
-            Health = world.Has<VitalPools>(player) ? world.Read<VitalPools>(player).Hp : 0,
-        };
+        write.Value = watch with { Health = world.Has<VitalPools>(player) ? world.Read<VitalPools>(player).Hp : 0 };
         return true;
     }
 }

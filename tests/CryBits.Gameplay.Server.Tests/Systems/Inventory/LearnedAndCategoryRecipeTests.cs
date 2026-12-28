@@ -5,11 +5,8 @@ using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Gameplay.Server.Crafting;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Inventory;
@@ -18,9 +15,15 @@ namespace CryBits.Gameplay.Server.Tests.Systems.Inventory;
 public sealed class LearnedAndCategoryRecipeTests
 {
     private static readonly TilePosition Tile = new(5, 5);
-    private static readonly ContentId<ItemCategoryDefinition> Wood = new(Guid.Parse("54000000-0000-4000-8000-000000000001"));
-    private static readonly ContentId<ItemCategoryDefinition> Oak = new(Guid.Parse("54000000-0000-4000-8000-000000000002"));
-    private static readonly ContentId<RecipeDefinition> Recipe = new(Guid.Parse("51000000-0000-4000-8000-0000000000aa"));
+    private static readonly ContentId<ItemCategoryDefinition> Wood = new(
+        Guid.Parse("54000000-0000-4000-8000-000000000001")
+    );
+    private static readonly ContentId<ItemCategoryDefinition> Oak = new(
+        Guid.Parse("54000000-0000-4000-8000-000000000002")
+    );
+    private static readonly ContentId<RecipeDefinition> Recipe = new(
+        Guid.Parse("51000000-0000-4000-8000-0000000000aa")
+    );
 
     // The rock of the fixture is oak, which is a wood, and the gem is some other wood.
     private static readonly ContentId<ItemDefinition> OakLog = InventoryTestKit.Rock;
@@ -60,8 +63,7 @@ public sealed class LearnedAndCategoryRecipeTests
     public void The_more_specific_material_is_served_first(bool named)
     {
         var specific = named ? new RecipeMaterial { Item = OakLog } : Any(Oak, 1);
-        var (zone, player) = Hand(
-            [Any(Wood, 1), specific], InventoryTestKit.Inventory((OakLog, 2), (PineLog, 2)));
+        var (zone, player) = Hand([Any(Wood, 1), specific], InventoryTestKit.Inventory((OakLog, 2), (PineLog, 2)));
 
         Make(zone, player, 1);
         Make(zone, player, 2);
@@ -69,7 +71,8 @@ public sealed class LearnedAndCategoryRecipeTests
         // Two plates and no log.
         Assert.All(
             zone.World.Read<InventoryState>(player).Slots.ToArray().Where(static stack => !stack.IsEmpty),
-            static stack => Assert.Equal(InventoryTestKit.Plate, stack.Item));
+            static stack => Assert.Equal(InventoryTestKit.Plate, stack.Item)
+        );
         Assert.Equal(2, zone.World.Read<InventoryState>(player).UsedSlotCount);
     }
 
@@ -108,7 +111,11 @@ public sealed class LearnedAndCategoryRecipeTests
     public void A_scroll_that_teaches_nothing_is_not_spent()
     {
         var (zone, player) = Hand(
-            Any(Wood, 1), InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)), learned: true, scroll: true);
+            Any(Wood, 1),
+            InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)),
+            learned: true,
+            scroll: true
+        );
 
         zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -127,7 +134,8 @@ public sealed class LearnedAndCategoryRecipeTests
 
         Assert.Equal(
             CommandRejectionReason.AlreadyKnown,
-            Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason);
+            Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason
+        );
         var kept = zone.World.Read<InventoryState>(player).GetSlot(0);
         Assert.Equal((InventoryTestKit.Elixir, 1), (kept.Item, kept.Amount));
         Assert.Empty(zone.Events<RecipeLearnedEvent>().ToArray().Skip(1));
@@ -144,38 +152,64 @@ public sealed class LearnedAndCategoryRecipeTests
     }
 
     private static (InventoryZone Zone, EntityHandle Player) Hand(
-        RecipeMaterial material, InventoryState bag, StubReservations? reservations = null, bool learned = false, bool scroll = false) =>
-        Hand([material], bag, reservations, learned, scroll);
+        RecipeMaterial material,
+        InventoryState bag,
+        StubReservations? reservations = null,
+        bool learned = false,
+        bool scroll = false
+    ) => Hand([material], bag, reservations, learned, scroll);
 
     private static (InventoryZone Zone, EntityHandle Player) Hand(
-        RecipeMaterial[] materials, InventoryState bag, StubReservations? reservations = null, bool learned = false, bool scroll = false)
+        RecipeMaterial[] materials,
+        InventoryState bag,
+        StubReservations? reservations = null,
+        bool learned = false,
+        bool scroll = false
+    )
     {
         var content = InventoryTestKit.NewContent(withSecondCurrency: true);
         var items = content.Definitions.Items.Items.Select(item =>
             item.Id == OakLog ? item with { Category = Oak }
             : item.Id == PineLog ? item with { Category = Wood }
-            : item.Id == InventoryTestKit.Elixir && scroll ? item with { Effects = [new LearnRecipeEffect(Recipe)], PotionExperience = 0 }
-            : item);
-        content = content.WithDefinitions(content.Definitions with
-        {
-            Items = new DefinitionCatalog<ItemDefinition>([.. items]),
-            ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>(
-            [
-                new ItemCategoryDefinition { Id = Wood, Name = new LocalizationKey("category.wood"), Key = "wood" },
-                new ItemCategoryDefinition { Id = Oak, Name = new LocalizationKey("category.oak"), Key = "oak", Parent = Wood },
-            ]),
-            Recipes = new DefinitionCatalog<RecipeDefinition>(
-            [
-                new RecipeDefinition
+            : item.Id == InventoryTestKit.Elixir && scroll
+                ? item with
                 {
-                    Id = Recipe,
-                    Name = new LocalizationKey("recipe.plate.name"),
-                    MustBeLearned = learned,
-                    Ingredients = [.. materials],
-                    Results = [new RecipeItem { Item = InventoryTestKit.Plate }],
-                },
-            ]),
-        });
+                    Effects = [new LearnRecipeEffect(Recipe)],
+                    PotionExperience = 0,
+                }
+            : item
+        );
+        content = content.WithDefinitions(
+            content.Definitions with
+            {
+                Items = new DefinitionCatalog<ItemDefinition>([.. items]),
+                ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>([
+                    new ItemCategoryDefinition
+                    {
+                        Id = Wood,
+                        Name = new LocalizationKey("category.wood"),
+                        Key = "wood",
+                    },
+                    new ItemCategoryDefinition
+                    {
+                        Id = Oak,
+                        Name = new LocalizationKey("category.oak"),
+                        Key = "oak",
+                        Parent = Wood,
+                    },
+                ]),
+                Recipes = new DefinitionCatalog<RecipeDefinition>([
+                    new RecipeDefinition
+                    {
+                        Id = Recipe,
+                        Name = new LocalizationKey("recipe.plate.name"),
+                        MustBeLearned = learned,
+                        Ingredients = [.. materials],
+                        Results = [new RecipeItem { Item = InventoryTestKit.Plate }],
+                    },
+                ]),
+            }
+        );
         var zone = InventoryTestKit.NewZone(content, reservations);
         return (zone, zone.AddPlayer(1, Tile, inventory: bag));
     }

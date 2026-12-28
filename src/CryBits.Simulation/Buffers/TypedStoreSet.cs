@@ -24,7 +24,10 @@ internal sealed class TypedStoreSet
     private readonly ReadOnlyCollection<Type> _registeredTypes;
 
     /// <summary>Initializes an empty store set.</summary>
-    internal TypedStoreSet() => _registeredTypes = _registrationOrder.AsReadOnly();
+    internal TypedStoreSet()
+    {
+        _registeredTypes = _registrationOrder.AsReadOnly();
+    }
 
     /// <summary>The number of values held across every typed list.</summary>
     internal int Count { get; private set; }
@@ -63,7 +66,7 @@ internal sealed class TypedStoreSet
             return CollectionsMarshal.AsSpan(typed.Values);
         }
 
-        return ReadOnlySpan<T>.Empty;
+        return [];
     }
 
     /// <summary>Gets the number of values stored for one payload type.</summary>

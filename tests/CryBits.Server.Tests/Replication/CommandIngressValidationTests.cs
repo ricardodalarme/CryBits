@@ -19,7 +19,6 @@ using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Trade;
 using CryBits.Server.Replication;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Modules;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -35,10 +34,13 @@ public sealed class CommandIngressValidationTests
     private static readonly EntityHandle Target = new(4, 1);
     private static readonly ContentId<ShopDefinition> Shop = new(Guid.Parse("018f0000-0000-7000-8000-000000000001"));
     private static readonly ContentId<ItemDefinition> Item = new(Guid.Parse("018f0000-0000-7000-8000-000000000002"));
-    private static readonly ContentId<StatusDefinition> Status = new(Guid.Parse("018f0000-0000-7000-8000-000000000003"));
+    private static readonly ContentId<StatusDefinition> Status = new(
+        Guid.Parse("018f0000-0000-7000-8000-000000000003")
+    );
 
     private static Action<uint, EntityHandle> Send<T>(T command)
-        where T : struct => (sequence, actor) =>
+        where T : struct =>
+        (sequence, actor) =>
         {
             Assert.True(Encoder.TryEncode(typeof(T), command, out var number, out var payload));
             Assert.True(Decoder.TryDecode(number, payload, actor, sequence, null, new CommandBuffer(), out _));
@@ -97,17 +99,19 @@ public sealed class CommandIngressValidationTests
     [Fact]
     public void Absent_targets_are_refused()
     {
-        foreach (var send in new[]
-        {
-            Send(new PickUpItem(EntityHandle.None)),
-            Send(new Interact(EntityHandle.None)),
-            Send(new InviteToParty(EntityHandle.None)),
-            Send(new AcceptParty(EntityHandle.None)),
-            Send(new InviteToTrade(EntityHandle.None)),
-            Send(new OfferTrade(EntityHandle.None, 0, 1)),
-            Send(new ConfirmTrade(EntityHandle.None, 0)),
-            Send(new CancelTrade(EntityHandle.None)),
-        })
+        foreach (
+            var send in new[]
+            {
+                Send(new PickUpItem(EntityHandle.None)),
+                Send(new Interact(EntityHandle.None)),
+                Send(new InviteToParty(EntityHandle.None)),
+                Send(new AcceptParty(EntityHandle.None)),
+                Send(new InviteToTrade(EntityHandle.None)),
+                Send(new OfferTrade(EntityHandle.None, 0, 1)),
+                Send(new ConfirmTrade(EntityHandle.None, 0)),
+                Send(new CancelTrade(EntityHandle.None)),
+            }
+        )
         {
             Refused(Range, send);
         }
@@ -162,7 +166,10 @@ public sealed class CommandIngressValidationTests
         Refused(Range, Send(new SellItem(Shop, ContentId<ItemDefinition>.Empty, 1)));
         Refused(Range, Send(new CancelStatus(ContentId<StatusDefinition>.Empty)));
         Refused(CommandRejectionReason.InvalidState, Send(new AllocateStat(AttributeKind.Strength, "  ")));
-        Refused(CommandRejectionReason.InvalidState, Send(new AllocateStat(AttributeKind.Strength, new string('a', 33))));
+        Refused(
+            CommandRejectionReason.InvalidState,
+            Send(new AllocateStat(AttributeKind.Strength, new string('a', 33)))
+        );
     }
 
     [Fact]
@@ -170,18 +177,23 @@ public sealed class CommandIngressValidationTests
     {
         Refused(CommandRejectionReason.Unauthorized, Send(new SendChat(ChatChannel.System, "hi", string.Empty)));
         Refused(CommandRejectionReason.InvalidMessage, Send(new SendChat(ChatChannel.Local, " \t\r\n", string.Empty)));
-        Refused(CommandRejectionReason.InvalidMessage, Send(new SendChat(ChatChannel.Local, string.Empty, string.Empty)));
+        Refused(
+            CommandRejectionReason.InvalidMessage,
+            Send(new SendChat(ChatChannel.Local, string.Empty, string.Empty))
+        );
     }
 
     [Fact]
     public void Undefined_enum_values_do_not_decode()
     {
-        foreach (var (type, command) in new (Type, object)[]
-        {
-            (typeof(UnequipItem), new UnequipItem((EquipmentSlot)200, -1)),
-            (typeof(AllocateStat), new AllocateStat((AttributeKind)200, string.Empty)),
-            (typeof(SendChat), new SendChat((ChatChannel)200, "hi", string.Empty)),
-        })
+        foreach (
+            var (type, command) in new (Type, object)[]
+            {
+                (typeof(UnequipItem), new UnequipItem((EquipmentSlot)200, -1)),
+                (typeof(AllocateStat), new AllocateStat((AttributeKind)200, string.Empty)),
+                (typeof(SendChat), new SendChat((ChatChannel)200, "hi", string.Empty)),
+            }
+        )
         {
             Assert.True(Encoder.TryEncode(type, command, out var number, out var payload));
             Assert.False(Decoder.TryDecode(number, payload, Actor, 1, null, new CommandBuffer(), out _));
@@ -192,8 +204,6 @@ public sealed class CommandIngressValidationTests
         CommandRejectionReason reason,
         Action<uint, EntityHandle> send,
         uint sequence = 1,
-        EntityHandle? actor = null) =>
-        Assert.Equal(
-            reason,
-            Assert.Throws<CommandValidationException>(() => send(sequence, actor ?? Actor)).Reason);
+        EntityHandle? actor = null
+    ) => Assert.Equal(reason, Assert.Throws<CommandValidationException>(() => send(sequence, actor ?? Actor)).Reason);
 }

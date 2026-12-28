@@ -1,7 +1,7 @@
-using CryBits.Rendering.Tests;
 using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Rendering.Tests;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Replication;
@@ -25,7 +25,7 @@ public sealed class SnapshotHistoryTests
         world.Apply(Move(2, tick: 11, tileX: 1));
         world.Apply(Move(3, tick: 12, tileX: 2));
 
-        SnapshotHistory<PositionView> history = History(world);
+        var history = History(world);
 
         Assert.Equal(3, history.Count);
         Assert.Equal(10ul, history.OldestTick);
@@ -44,7 +44,7 @@ public sealed class SnapshotHistoryTests
         world.Apply(Move(3, tick: 12, tileX: 2));
         world.Apply(Move(4, tick: 13, tileX: 3));
 
-        SnapshotHistory<PositionView> history = History(world);
+        var history = History(world);
 
         Assert.Equal(SnapshotHistory<PositionView>.DefaultCapacity, history.Count);
         Assert.Equal(11ul, history.OldestTick);
@@ -58,7 +58,7 @@ public sealed class SnapshotHistoryTests
         world.Apply(Spawn(1, tick: 10, tileX: 0));
         world.Apply(Move(2, tick: 10, tileX: 3));
 
-        SnapshotHistory<PositionView> history = History(world);
+        var history = History(world);
 
         Assert.Equal(1, history.Count);
         Assert.Equal(2u, history.Newest.Sequence);
@@ -75,14 +75,14 @@ public sealed class SnapshotHistoryTests
         // A late snapshot built on an older tick describes state the newest sample already superseded.
         world.Apply(Move(3, tick: 11, tileX: 2));
 
-        SnapshotHistory<PositionView> history = History(world);
+        var history = History(world);
 
         Assert.Equal(2, history.Count);
         Assert.Equal(10ul, history.OldestTick);
         Assert.Equal(11ul, history.NewestTick);
-        Assert.True(string.CompareOrdinal(
-            history.Samples[0].Sequence.ToString(),
-            history.Samples[^1].Sequence.ToString()) < 0);
+        Assert.True(
+            string.CompareOrdinal(history.Samples[0].Sequence.ToString(), history.Samples[^1].Sequence.ToString()) < 0
+        );
     }
 
     [Fact]
@@ -91,15 +91,12 @@ public sealed class SnapshotHistoryTests
         var world = new ReplicaWorld();
         world.Apply(Spawn(1, tick: 10, tileX: 0));
 
-        SnapshotHistory<PositionView> history = History(world);
-        IList<SnapshotSample<PositionView>> view =
-            Assert.IsAssignableFrom<IList<SnapshotSample<PositionView>>>(history.Samples);
+        var history = History(world);
+        var view = Assert.IsAssignableFrom<IList<SnapshotSample<PositionView>>>(history.Samples);
 
         Assert.True(view.IsReadOnly);
-        Assert.Throws<NotSupportedException>(
-            () => view.Add(new SnapshotSample<PositionView>(11, 2, Position(1, 0))));
-        Assert.Throws<NotSupportedException>(
-            () => view[0] = new SnapshotSample<PositionView>(11, 2, Position(1, 0)));
+        Assert.Throws<NotSupportedException>(() => view.Add(new SnapshotSample<PositionView>(11, 2, Position(1, 0))));
+        Assert.Throws<NotSupportedException>(() => view[0] = new SnapshotSample<PositionView>(11, 2, Position(1, 0)));
         Assert.Equal(1, history.Count);
     }
 
@@ -109,17 +106,17 @@ public sealed class SnapshotHistoryTests
         var world = new ReplicaWorld();
         world.Apply(Spawn(1, tick: 10, tileX: 0));
 
-        SnapshotHistory<PositionView> history = History(world);
+        var history = History(world);
 
-        Assert.True(history.TryGetSample(0, out SnapshotSample<PositionView>? sample));
+        Assert.True(history.TryGetSample(0, out var sample));
         Assert.Equal(10ul, sample!.Value.Tick);
         Assert.False(history.TryGetSample(1, out _));
     }
 
     private static SnapshotHistory<PositionView> History(ReplicaWorld world)
     {
-        Assert.True(world.TryGet(Alias, out ReplicaEntity? entity));
-        return entity!.PositionHistory;
+        Assert.True(world.TryGet(Alias, out var entity));
+        return entity.PositionHistory;
     }
 
     private static ReplicaSnapshot Spawn(uint sequence, ulong tick, int tileX)
@@ -132,14 +129,11 @@ public sealed class SnapshotHistoryTests
             keyframe: sequence == 1,
             spawns:
             [
-                new ReplicaSpawn(
-                    Alias,
-                    Key,
-                    EntityKind.Player,
-                    ReplicaSets.Of(Position(tileX, 0), null, null, null)),
+                new ReplicaSpawn(Alias, Key, EntityKind.Player, ReplicaSets.Of(Position(tileX, 0), null, null, null)),
             ],
             updates: [],
-            despawns: []);
+            despawns: []
+        );
     }
 
     private static ReplicaSnapshot Move(uint sequence, ulong tick, int tileX)
@@ -151,11 +145,9 @@ public sealed class SnapshotHistoryTests
             0,
             keyframe: false,
             spawns: [],
-            updates:
-            [
-                new ReplicaUpdate(Alias, ReplicaSets.Of(Position(tileX, 0), null, null, null)),
-            ],
-            despawns: []);
+            updates: [new ReplicaUpdate(Alias, ReplicaSets.Of(Position(tileX, 0), null, null, null))],
+            despawns: []
+        );
     }
 
     private static PositionView Position(int tileX, int tileY)
@@ -163,6 +155,7 @@ public sealed class SnapshotHistoryTests
         return new PositionView(
             new TilePosition(tileX, tileY),
             new WorldPosition((tileX * WorldUnits.PerTile) + 512, (tileY * WorldUnits.PerTile) + 512),
-            Direction.Right);
+            Direction.Right
+        );
     }
 }

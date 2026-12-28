@@ -23,10 +23,7 @@ public abstract class ViewModelBase : INotifyPropertyChanged
     /// <param name="value">The new value.</param>
     /// <param name="propertyName">The property name; supplied by the compiler.</param>
     /// <returns><see langword="true"/> when the value changed.</returns>
-    protected bool SetProperty<T>(
-        ref T field,
-        T value,
-        [CallerMemberName] string? propertyName = null)
+    protected bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {
         if (EqualityComparer<T>.Default.Equals(field, value))
         {

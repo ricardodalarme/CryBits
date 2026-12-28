@@ -1,5 +1,5 @@
-using CryBits.Gameplay.Shared.Inventory;
 using System.Collections.Immutable;
+using CryBits.Gameplay.Shared.Inventory;
 
 namespace CryBits.Gameplay.Shared.Bank;
 
@@ -17,5 +17,8 @@ public sealed record BankVault(int Money, ImmutableSortedDictionary<int, ItemSta
 
     /// <summary>A copy with one square replaced.</summary>
     public BankVault With(int slot, ItemStack stack) =>
-        this with { Items = stack.IsEmpty ? Items.Remove(slot) : Items.SetItem(slot, stack) };
+        this with
+        {
+            Items = stack.IsEmpty ? Items.Remove(slot) : Items.SetItem(slot, stack),
+        };
 }

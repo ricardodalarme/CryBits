@@ -113,20 +113,21 @@ public sealed record InterestPolicy
     public InterestPolicy(
         int radiusChunks = DefaultRadiusChunks,
         PartyVisibilityPolicy? party = null,
-        SnapshotBandwidthPolicy? budget = null)
+        SnapshotBandwidthPolicy? budget = null
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegative(radiusChunks);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(radiusChunks, MaxRadiusChunks);
 
-        var snapshotBudget = budget
-            ?? new SnapshotBandwidthPolicy(DefaultMaxSnapshotBytes, DefaultSlowClientBytes);
+        var snapshotBudget = budget ?? new SnapshotBandwidthPolicy(DefaultMaxSnapshotBytes, DefaultSlowClientBytes);
 
         if (snapshotBudget.MaxSnapshotBytes < 0)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(budget),
                 snapshotBudget.MaxSnapshotBytes,
-                "The snapshot budget cannot be negative.");
+                "The snapshot budget cannot be negative."
+            );
         }
 
         if (snapshotBudget.SlowClientBytes < 0)
@@ -134,7 +135,8 @@ public sealed record InterestPolicy
             throw new ArgumentOutOfRangeException(
                 nameof(budget),
                 snapshotBudget.SlowClientBytes,
-                "The slow-client budget cannot be negative.");
+                "The slow-client budget cannot be negative."
+            );
         }
 
         Party = party ?? PartyVisibilityPolicy.Default;
@@ -156,22 +158,17 @@ public sealed record InterestPolicy
     public SnapshotBandwidthPolicy Budget { get; }
 
     /// <summary>The number of chunks in the base area of interest.</summary>
-    public int VisibleChunkCount =>
-        checked(((RadiusChunks * 2) + 1) * ((RadiusChunks * 2) + 1));
+    public int VisibleChunkCount => checked(((RadiusChunks * 2) + 1) * ((RadiusChunks * 2) + 1));
 
     /// <summary>The extra chunks a party member may occupy beyond the base radius.</summary>
     public int PartyExtensionChunks => Party.Enabled ? Party.ExtensionChunks : 0;
 
     /// <summary>The number of chunks in the party extension ring; zero when party visibility is off.</summary>
-    public int PartyRingCount =>
-        PartyExtensionChunks == 0
-            ? 0
-            : checked(ExtendedChunkCount - VisibleChunkCount);
+    public int PartyRingCount => PartyExtensionChunks == 0 ? 0 : checked(ExtendedChunkCount - VisibleChunkCount);
 
     /// <summary>The base radius plus the party extension, in chunks.</summary>
     public int ExtendedRadiusChunks => checked(RadiusChunks + PartyExtensionChunks);
 
     /// <summary>The number of chunks inside <see cref="ExtendedRadiusChunks"/>.</summary>
-    public int ExtendedChunkCount =>
-        checked(((ExtendedRadiusChunks * 2) + 1) * ((ExtendedRadiusChunks * 2) + 1));
+    public int ExtendedChunkCount => checked(((ExtendedRadiusChunks * 2) + 1) * ((ExtendedRadiusChunks * 2) + 1));
 }

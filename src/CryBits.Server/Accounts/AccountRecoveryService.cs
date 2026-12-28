@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Core.Results;
 using CryBits.Networking.Messages;
-using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Server.Saving;
 using Microsoft.Extensions.Logging;
@@ -60,8 +59,7 @@ public static class RecoveryErrors
 
     /// <summary>Creates an invalid-recovery-code failure.</summary>
     /// <returns>The error.</returns>
-    public static Error InvalidRecoveryCodeError() =>
-        new(InvalidRecoveryCode, "The recovery code is not valid.");
+    public static Error InvalidRecoveryCodeError() => new(InvalidRecoveryCode, "The recovery code is not valid.");
 
     /// <summary>Creates an invalid-reset-token failure.</summary>
     /// <returns>The error.</returns>
@@ -70,13 +68,11 @@ public static class RecoveryErrors
 
     /// <summary>Creates an expired-reset-token failure.</summary>
     /// <returns>The error.</returns>
-    public static Error ResetTokenExpiredError() =>
-        new(ResetTokenExpired, "The reset token has expired.");
+    public static Error ResetTokenExpiredError() => new(ResetTokenExpired, "The reset token has expired.");
 
     /// <summary>Creates an invalid-password failure.</summary>
     /// <returns>The error.</returns>
-    public static Error InvalidPasswordError() =>
-        new(InvalidPassword, "The password must have 8 to 128 characters.");
+    public static Error InvalidPasswordError() => new(InvalidPassword, "The password must have 8 to 128 characters.");
 
     /// <summary>Creates an invalid-current-password failure.</summary>
     /// <returns>The error.</returns>
@@ -90,8 +86,7 @@ public static class RecoveryErrors
 
     /// <summary>Creates an account-not-found failure.</summary>
     /// <returns>The error.</returns>
-    public static Error AccountNotFoundError() =>
-        new(AccountNotFound, "The account does not exist.");
+    public static Error AccountNotFoundError() => new(AccountNotFound, "The account does not exist.");
 
     /// <summary>Creates a persistence failure.</summary>
     /// <param name="error">The persistence failure.</param>
@@ -108,8 +103,7 @@ public static class RecoveryErrors
 public sealed record PasswordResetRequestResult(string ResetToken, string NewRecoveryCode)
 {
     /// <inheritdoc />
-    public override string ToString() =>
-        $"{nameof(PasswordResetRequestResult)}(ResetToken=***, NewRecoveryCode=***)";
+    public override string ToString() => $"{nameof(PasswordResetRequestResult)}(ResetToken=***, NewRecoveryCode=***)";
 }
 
 /// <summary>An administrative reset token and its expiry.</summary>
@@ -161,7 +155,8 @@ public interface IAccountRecoveryService
         string username,
         string recoveryCode,
         string? address = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Sets a new password using a single-use reset token.</summary>
     /// <param name="username">The account name as typed.</param>
@@ -175,7 +170,8 @@ public interface IAccountRecoveryService
         string resetToken,
         string newPassword,
         string? address = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Changes the password of an authenticated account after proving the current password.</summary>
     /// <param name="accountId">The authenticated account.</param>
@@ -189,7 +185,8 @@ public interface IAccountRecoveryService
         string currentPassword,
         string newPassword,
         string? address = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Deletes an authenticated account and its data after proving the current password.</summary>
     /// <param name="accountId">The authenticated account.</param>
@@ -201,7 +198,8 @@ public interface IAccountRecoveryService
         Guid accountId,
         string password,
         string? address = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Deletes an account and its data using a single-use reset token.</summary>
     /// <param name="username">The account name as typed.</param>
@@ -213,7 +211,8 @@ public interface IAccountRecoveryService
         string username,
         string resetToken,
         string? address = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Issues a single-use reset token for an administrator.</summary>
     /// <param name="username">The account name as typed.</param>
@@ -221,7 +220,8 @@ public interface IAccountRecoveryService
     /// <returns>The reset token and expiry, or a stable failure.</returns>
     Task<Result<IssuedResetToken>> IssueAdminResetTokenAsync(
         string username,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }
 
 /// <summary>
@@ -280,7 +280,8 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         TimeProvider? timeProvider = null,
         TimeSpan? resetTokenLifetime = null,
         ILogger<AccountRecoveryService>? logger = null,
-        DeletedCharacters? deletedCharacters = null)
+        DeletedCharacters? deletedCharacters = null
+    )
     {
         _deleted = deletedCharacters;
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
@@ -293,24 +294,20 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
             throw new ArgumentOutOfRangeException(
                 nameof(resetTokenLifetime),
                 _resetTokenLifetime,
-                "The reset token lifetime must be positive.");
+                "The reset token lifetime must be positive."
+            );
         }
 
         _logger = logger ?? NullLogger<AccountRecoveryService>.Instance;
         _requestNames = new AttemptLimiter(MaxResetRequestsPerNamePerMinute, TimeSpan.FromMinutes(1), _time);
-        _requestAddresses = new AttemptLimiter(
-            MaxResetRequestsPerAddressPerMinute,
-            TimeSpan.FromMinutes(1),
-            _time);
+        _requestAddresses = new AttemptLimiter(MaxResetRequestsPerAddressPerMinute, TimeSpan.FromMinutes(1), _time);
         _verificationNames = new AttemptLimiter(MaxVerificationsPerNamePerMinute, TimeSpan.FromMinutes(1), _time);
         _verificationAddresses = new AttemptLimiter(
             MaxVerificationsPerAddressPerMinute,
             TimeSpan.FromMinutes(1),
-            _time);
-        _accountActions = new AttemptLimiter(
-            MaxAccountActionsPerAccountPerMinute,
-            TimeSpan.FromMinutes(1),
-            _time);
+            _time
+        );
+        _accountActions = new AttemptLimiter(MaxAccountActionsPerAccountPerMinute, TimeSpan.FromMinutes(1), _time);
     }
 
     /// <inheritdoc />
@@ -318,13 +315,15 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         string username,
         string recoveryCode,
         string? address = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var name = username?.Trim() ?? string.Empty;
         if (name.Length == 0)
         {
             return Result<PasswordResetRequestResult>.Fail(
-                RecoveryErrors.InvalidRequestError("A username is required."));
+                RecoveryErrors.InvalidRequestError("A username is required.")
+            );
         }
 
         var normalizedName = NameRules.Normalize(name);
@@ -345,8 +344,8 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         }
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
-        var found = await scope.Accounts
-            .FindByNormalizedUsernameAsync(normalizedName, cancellationToken)
+        var found = await scope
+            .Accounts.FindByNormalizedUsernameAsync(normalizedName, cancellationToken)
             .ConfigureAwait(false);
         if (found.IsFailure)
         {
@@ -360,12 +359,15 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         }
 
         var account = found.Value;
-        if (!await VerifySecretAsync(
-                account.RecoveryCodeHash,
-                account.RecoveryCodeScheme,
-                normalizedCode,
-                cancellationToken)
-            .ConfigureAwait(false))
+        if (
+            !await VerifySecretAsync(
+                    account.RecoveryCodeHash,
+                    account.RecoveryCodeScheme,
+                    normalizedCode,
+                    cancellationToken
+                )
+                .ConfigureAwait(false)
+        )
         {
             return Result<PasswordResetRequestResult>.Fail(RecoveryErrors.InvalidRecoveryCodeError());
         }
@@ -378,18 +380,21 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         var updated = account
             .WithRecoveryCode(
                 await _passwordHasher.HashAsync(normalizedNewRecoveryCode, cancellationToken).ConfigureAwait(false),
-                _passwordHasher.Scheme)
+                _passwordHasher.Scheme
+            )
             .WithPasswordResetToken(
-                await _passwordHasher.HashAsync(RecoveryTokens.Normalize(resetToken), cancellationToken)
+                await _passwordHasher
+                    .HashAsync(RecoveryTokens.Normalize(resetToken), cancellationToken)
                     .ConfigureAwait(false),
                 _passwordHasher.Scheme,
-                expiresAt) with
+                expiresAt
+            ) with
         {
             UpdatedAt = now,
         };
 
-        var stored = await scope.Accounts
-            .UpdateAsync(updated, account.Version, cancellationToken)
+        var stored = await scope
+            .Accounts.UpdateAsync(updated, account.Version, cancellationToken)
             .ConfigureAwait(false);
         if (stored.IsFailure)
         {
@@ -397,8 +402,7 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         }
 
         _logger.LogInformation("Issued a recovery-code password reset for account {AccountId}.", account.Id);
-        return Result<PasswordResetRequestResult>.Ok(
-            new PasswordResetRequestResult(resetToken, newRecoveryCode));
+        return Result<PasswordResetRequestResult>.Ok(new PasswordResetRequestResult(resetToken, newRecoveryCode));
     }
 
     /// <inheritdoc />
@@ -407,7 +411,8 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         string resetToken,
         string newPassword,
         string? address = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var name = username?.Trim() ?? string.Empty;
         var token = RecoveryTokens.Normalize(resetToken);
@@ -433,8 +438,8 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         }
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
-        var found = await scope.Accounts
-            .FindByNormalizedUsernameAsync(normalizedName, cancellationToken)
+        var found = await scope
+            .Accounts.FindByNormalizedUsernameAsync(normalizedName, cancellationToken)
             .ConfigureAwait(false);
         if (found.IsFailure)
         {
@@ -459,11 +464,12 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
             .WithPassword(
                 await _passwordHasher.HashAsync(newPassword, cancellationToken).ConfigureAwait(false),
                 _passwordHasher.Scheme,
-                now)
+                now
+            )
             .WithoutPasswordResetToken();
 
-        var stored = await scope.Accounts
-            .UpdateAsync(updated, account.Version, cancellationToken)
+        var stored = await scope
+            .Accounts.UpdateAsync(updated, account.Version, cancellationToken)
             .ConfigureAwait(false);
         if (stored.IsFailure)
         {
@@ -483,7 +489,8 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         string currentPassword,
         string newPassword,
         string? address = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (accountId == Guid.Empty || string.IsNullOrEmpty(currentPassword))
         {
@@ -512,7 +519,8 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
             return Result.Fail(
                 found.Error.Code == PersistenceErrors.NotFound
                     ? RecoveryErrors.AccountNotFoundError()
-                    : RecoveryErrors.PersistenceFailedError(found.Error));
+                    : RecoveryErrors.PersistenceFailedError(found.Error)
+            );
         }
 
         var account = found.Value;
@@ -529,10 +537,11 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
             .WithPassword(
                 await _passwordHasher.HashAsync(newPassword, cancellationToken).ConfigureAwait(false),
                 _passwordHasher.Scheme,
-                now)
+                now
+            )
             .WithoutPasswordResetToken();
-        var stored = await scope.Accounts
-            .UpdateAsync(updated, account.Version, cancellationToken)
+        var stored = await scope
+            .Accounts.UpdateAsync(updated, account.Version, cancellationToken)
             .ConfigureAwait(false);
         if (stored.IsFailure)
         {
@@ -549,7 +558,8 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         Guid accountId,
         string password,
         string? address = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (accountId == Guid.Empty || string.IsNullOrEmpty(password))
         {
@@ -573,7 +583,8 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
             return Result.Fail(
                 found.Error.Code == PersistenceErrors.NotFound
                     ? RecoveryErrors.AccountNotFoundError()
-                    : RecoveryErrors.PersistenceFailedError(found.Error));
+                    : RecoveryErrors.PersistenceFailedError(found.Error)
+            );
         }
 
         var account = found.Value;
@@ -591,8 +602,8 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
             return Result.Fail(RecoveryErrors.PersistenceFailedError(characters.Error));
         }
 
-        var deleted = await scope.Accounts
-            .DeleteAsync(account.Id, account.Version, cancellationToken)
+        var deleted = await scope
+            .Accounts.DeleteAsync(account.Id, account.Version, cancellationToken)
             .ConfigureAwait(false);
         if (deleted.IsFailure)
         {
@@ -602,7 +613,8 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
                     PersistenceErrors.NotFound => RecoveryErrors.AccountNotFoundError(),
                     PersistenceErrors.Conflict => RecoveryErrors.InvalidCurrentPasswordError(),
                     _ => RecoveryErrors.PersistenceFailedError(deleted.Error),
-                });
+                }
+            );
         }
 
         ReportDeleted(characters.Value);
@@ -616,7 +628,8 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         string username,
         string resetToken,
         string? address = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var name = username?.Trim() ?? string.Empty;
         var token = RecoveryTokens.Normalize(resetToken);
@@ -637,8 +650,8 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         }
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
-        var found = await scope.Accounts
-            .FindByNormalizedUsernameAsync(normalizedName, cancellationToken)
+        var found = await scope
+            .Accounts.FindByNormalizedUsernameAsync(normalizedName, cancellationToken)
             .ConfigureAwait(false);
         if (found.IsFailure)
         {
@@ -664,15 +677,16 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
             return Result.Fail(RecoveryErrors.PersistenceFailedError(characters.Error));
         }
 
-        var deleted = await scope.Accounts
-            .DeleteAsync(account.Id, account.Version, cancellationToken)
+        var deleted = await scope
+            .Accounts.DeleteAsync(account.Id, account.Version, cancellationToken)
             .ConfigureAwait(false);
         if (deleted.IsFailure)
         {
             return Result.Fail(
                 deleted.Error.Code is PersistenceErrors.NotFound or PersistenceErrors.Conflict
                     ? RecoveryErrors.InvalidResetTokenError()
-                    : RecoveryErrors.PersistenceFailedError(deleted.Error));
+                    : RecoveryErrors.PersistenceFailedError(deleted.Error)
+            );
         }
 
         ReportDeleted(characters.Value);
@@ -684,44 +698,44 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
     /// <inheritdoc />
     public async Task<Result<IssuedResetToken>> IssueAdminResetTokenAsync(
         string username,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var name = username?.Trim() ?? string.Empty;
         if (name.Length == 0)
         {
-            return Result<IssuedResetToken>.Fail(
-                RecoveryErrors.InvalidRequestError("A username is required."));
+            return Result<IssuedResetToken>.Fail(RecoveryErrors.InvalidRequestError("A username is required."));
         }
 
         var normalizedName = NameRules.Normalize(name);
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
-        var found = await scope.Accounts
-            .FindByNormalizedUsernameAsync(normalizedName, cancellationToken)
+        var found = await scope
+            .Accounts.FindByNormalizedUsernameAsync(normalizedName, cancellationToken)
             .ConfigureAwait(false);
         if (found.IsFailure)
         {
             return Result<IssuedResetToken>.Fail(
                 found.Error.Code == PersistenceErrors.NotFound
                     ? RecoveryErrors.AccountNotFoundError()
-                    : RecoveryErrors.PersistenceFailedError(found.Error));
+                    : RecoveryErrors.PersistenceFailedError(found.Error)
+            );
         }
 
         var account = found.Value;
         var token = RecoveryTokens.Generate();
         var now = _time.GetUtcNow();
         var expiresAt = now + _resetTokenLifetime;
-        var updated = account
-            .WithPasswordResetToken(
-                await _passwordHasher.HashAsync(RecoveryTokens.Normalize(token), cancellationToken)
-                    .ConfigureAwait(false),
-                _passwordHasher.Scheme,
-                expiresAt) with
+        var updated = account.WithPasswordResetToken(
+            await _passwordHasher.HashAsync(RecoveryTokens.Normalize(token), cancellationToken).ConfigureAwait(false),
+            _passwordHasher.Scheme,
+            expiresAt
+        ) with
         {
             UpdatedAt = now,
         };
 
-        var stored = await scope.Accounts
-            .UpdateAsync(updated, account.Version, cancellationToken)
+        var stored = await scope
+            .Accounts.UpdateAsync(updated, account.Version, cancellationToken)
             .ConfigureAwait(false);
         if (stored.IsFailure)
         {
@@ -735,14 +749,18 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
     private async Task<Result> VerifyResetTokenAsync(
         AccountRecord account,
         string normalizedToken,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        if (!await VerifySecretAsync(
-                account.PasswordResetTokenHash,
-                account.PasswordResetTokenScheme,
-                normalizedToken,
-                cancellationToken)
-            .ConfigureAwait(false))
+        if (
+            !await VerifySecretAsync(
+                    account.PasswordResetTokenHash,
+                    account.PasswordResetTokenScheme,
+                    normalizedToken,
+                    cancellationToken
+                )
+                .ConfigureAwait(false)
+        )
         {
             return Result.Fail(RecoveryErrors.InvalidResetTokenError());
         }
@@ -759,18 +777,20 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         string? hash,
         string? scheme,
         string candidate,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        if (string.IsNullOrEmpty(hash)
+        if (
+            string.IsNullOrEmpty(hash)
             || string.IsNullOrEmpty(scheme)
-            || !string.Equals(scheme, _passwordHasher.Scheme, StringComparison.Ordinal))
+            || !string.Equals(scheme, _passwordHasher.Scheme, StringComparison.Ordinal)
+        )
         {
             await _passwordHasher.VerifyDummyAsync(candidate, cancellationToken).ConfigureAwait(false);
             return false;
         }
 
-        return (await _passwordHasher.VerifyAsync(hash, candidate, cancellationToken).ConfigureAwait(false))
-            .Succeeded;
+        return (await _passwordHasher.VerifyAsync(hash, candidate, cancellationToken).ConfigureAwait(false)).Succeeded;
     }
 
     private bool TryTakeRequestBudget(string normalizedName, string? address)
@@ -830,15 +850,16 @@ public static class RecoveryErrorMapping
     /// <summary>Maps a recovery error to the wire account error.</summary>
     /// <param name="error">The recovery failure.</param>
     /// <returns>The wire error code.</returns>
-    public static AccountError ToAccountError(Error error) => error.Code switch
-    {
-        RecoveryErrors.InvalidRecoveryCode => AccountError.InvalidRecoveryCode,
-        RecoveryErrors.InvalidResetToken => AccountError.InvalidResetToken,
-        RecoveryErrors.ResetTokenExpired => AccountError.ResetTokenExpired,
-        RecoveryErrors.InvalidPassword => AccountError.InvalidPassword,
-        RecoveryErrors.InvalidCurrentPassword => AccountError.InvalidCurrentPassword,
-        RecoveryErrors.TooManyAttempts => AccountError.TooManyAttempts,
-        RecoveryErrors.AccountNotFound => AccountError.AccountNotFound,
-        _ => AccountError.Internal,
-    };
+    public static AccountError ToAccountError(Error error) =>
+        error.Code switch
+        {
+            RecoveryErrors.InvalidRecoveryCode => AccountError.InvalidRecoveryCode,
+            RecoveryErrors.InvalidResetToken => AccountError.InvalidResetToken,
+            RecoveryErrors.ResetTokenExpired => AccountError.ResetTokenExpired,
+            RecoveryErrors.InvalidPassword => AccountError.InvalidPassword,
+            RecoveryErrors.InvalidCurrentPassword => AccountError.InvalidCurrentPassword,
+            RecoveryErrors.TooManyAttempts => AccountError.TooManyAttempts,
+            RecoveryErrors.AccountNotFound => AccountError.AccountNotFound,
+            _ => AccountError.Internal,
+        };
 }

@@ -1,6 +1,6 @@
-using CryBits.Content.Pipeline.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using CryBits.Content.Pipeline.Diagnostics;
 
 namespace CryBits.Content.Pipeline.Authoring;
 
@@ -33,7 +33,8 @@ internal static class AuthoringJson
         string path,
         string relativePath,
         JsonTypeInfo<T> typeInfo,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
         where T : class
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -58,7 +59,8 @@ internal static class AuthoringJson
                 CompileDiagnosticCodes.ReadFailed,
                 "The document cannot be read.",
                 CompileSources.Document(relativePath),
-                "Check the file permissions and recompile.");
+                "Check the file permissions and recompile."
+            );
             return null;
         }
     }
@@ -67,7 +69,8 @@ internal static class AuthoringJson
         byte[] bytes,
         string relativePath,
         JsonTypeInfo<T> typeInfo,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
         where T : class
     {
         ArgumentNullException.ThrowIfNull(bytes);
@@ -90,7 +93,8 @@ internal static class AuthoringJson
                     CompileDiagnosticCodes.InvalidDocument,
                     "The document is the JSON literal null.",
                     source,
-                    "Replace the document with a JSON object.");
+                    "Replace the document with a JSON object."
+                );
             }
 
             return document;
@@ -102,10 +106,10 @@ internal static class AuthoringJson
                 CompileDiagnosticCodes.InvalidDocument,
                 string.IsNullOrEmpty(location)
                     ? "The document does not match the authoring schema."
-                    : FormattableString.Invariant(
-                        $"The document does not match the authoring schema at '{location}'."),
+                    : FormattableString.Invariant($"The document does not match the authoring schema at '{location}'."),
                 source,
-                "Correct the field type or range named by the JSON path.");
+                "Correct the field type or range named by the JSON path."
+            );
             return null;
         }
         catch (NotSupportedException)
@@ -114,7 +118,8 @@ internal static class AuthoringJson
                 CompileDiagnosticCodes.InvalidDocument,
                 "The document does not match the authoring schema.",
                 source,
-                "Correct the field type or range and recompile.");
+                "Correct the field type or range and recompile."
+            );
             return null;
         }
     }
@@ -124,10 +129,7 @@ internal static class AuthoringJson
     /// <param name="source">The diagnostic source.</param>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     /// <returns><see langword="true"/> when the bytes are syntactically valid JSON.</returns>
-    internal static bool HasValidSyntax(
-        byte[] bytes,
-        string source,
-        CompileDiagnosticBag diagnostics)
+    internal static bool HasValidSyntax(byte[] bytes, string source, CompileDiagnosticBag diagnostics)
     {
         try
         {
@@ -143,9 +145,11 @@ internal static class AuthoringJson
                 line is null || position is null
                     ? "The document is not valid JSON."
                     : FormattableString.Invariant(
-                        $"The document is not valid JSON at line {line + 1}, byte {position + 1}."),
+                        $"The document is not valid JSON at line {line + 1}, byte {position + 1}."
+                    ),
                 source,
-                "Correct the JSON syntax and recompile.");
+                "Correct the JSON syntax and recompile."
+            );
             return false;
         }
     }

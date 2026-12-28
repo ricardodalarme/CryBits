@@ -1,7 +1,12 @@
-using CryBits.Client;
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 using CryBits.Client.Login;
 using CryBits.Client.Startup;
-using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
@@ -13,13 +18,6 @@ using CryBits.Networking.Versioning;
 using CryBits.Server.Accounts;
 using CryBits.Server.Setup;
 using CryBits.Server.Tests.Integration;
-using System.Buffers;
-using System.Buffers.Binary;
-using System.Net;
-using System.Net.Security;
-using System.Net.Sockets;
-using System.Security.Authentication;
-using System.Security.Cryptography.X509Certificates;
 
 namespace CryBits.Server.Tests.Accounts;
 
@@ -34,7 +32,8 @@ public sealed class LoginEndpointTests
 
         public LoginHost(
             Func<ServerNetworkOptions, ServerNetworkOptions>? configure = null,
-            IAuthenticationService? authentication = null)
+            IAuthenticationService? authentication = null
+        )
         {
             Harness = new OnlineServerHarness(startSessionManager: false);
             Network = new ServerNetworkOptions
@@ -43,10 +42,7 @@ public sealed class LoginEndpointTests
                 ListenPort = 0,
                 LoginHost = "127.0.0.1",
                 LoginPort = 0,
-                LoginTls = new ServerLoginTlsOptions
-                {
-                    DataDirectory = Path.Combine(_folder.FullName, "server-data"),
-                },
+                LoginTls = new ServerLoginTlsOptions { DataDirectory = Path.Combine(_folder.FullName, "server-data") },
             };
             if (configure is not null)
             {
@@ -55,19 +51,17 @@ public sealed class LoginEndpointTests
 
             var options = new ServerOptions { Network = Network, MaxSessions = 8 };
             Time = TimeProvider.System;
-            long now = Time.GetUtcNow().ToUnixTimeMilliseconds();
+            var now = Time.GetUtcNow().ToUnixTimeMilliseconds();
             Authority = new ConnectTokenAuthority(
                 serverStartUtcMs: now - 10_000,
                 lifetimeMilliseconds: Network.ConnectTokenLifetimeSeconds * 1000L,
                 historyCapacity: Network.MaxTokenHistory,
                 maxPendingPerAccount: Network.MaxPendingTokensPerAccount,
-                monotonicMilliseconds: () => 0);
+                monotonicMilliseconds: () => 0
+            );
             _authentication = new CountingAuthentication(authentication ?? Harness.Authentication);
             Registration = new RegistrationService(Harness.StoreFactory, Harness.PasswordHasher, true, Time);
-            Recovery = new AccountRecoveryService(
-                Harness.StoreFactory,
-                Harness.PasswordHasher,
-                timeProvider: Time);
+            Recovery = new AccountRecoveryService(Harness.StoreFactory, Harness.PasswordHasher, timeProvider: Time);
             Endpoint = new LoginEndpoint(
                 options,
                 Authority,
@@ -77,7 +71,8 @@ public sealed class LoginEndpointTests
                 bans: null,
                 game: null,
                 Time,
-                Harness.Clock);
+                Harness.Clock
+            );
         }
 
         public OnlineServerHarness Harness { get; }
@@ -105,7 +100,9 @@ public sealed class LoginEndpointTests
             string pin,
             string? pinStorePath = null,
             LoginTrustMode? mode = LoginTrustMode.Pinned,
-            Func<LoginPinRequest, string?>? pinEntry = null) => new()
+            Func<LoginPinRequest, string?>? pinEntry = null
+        ) =>
+            new()
             {
                 Host = "127.0.0.1",
                 Port = 7777,
@@ -122,7 +119,8 @@ public sealed class LoginEndpointTests
                 options ?? ClientOptions(Endpoint.Fingerprint!),
                 new LoginTrustStore(options?.PinStorePath),
                 contract ?? NetworkContract.HashFor(RpgShared.Model),
-                "test-client");
+                "test-client"
+            );
 
         public async ValueTask DisposeAsync()
         {
@@ -136,11 +134,12 @@ public sealed class LoginEndpointTests
     {
         public int Calls { get; private set; }
 
-        public Task<CryBits.Core.Results.Result<AuthenticatedAccount>> AuthenticateAsync(
+        public Task<Core.Results.Result<AuthenticatedAccount>> AuthenticateAsync(
             string username,
             string password,
             string? address = null,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             Calls++;
             return inner.AuthenticateAsync(username, password, address, cancellationToken);
@@ -152,9 +151,9 @@ public sealed class LoginEndpointTests
     {
         await using var host = new LoginHost();
         await host.StartAsync();
-        TlsLoginClient client = host.LoginClient();
+        var client = host.LoginClient();
 
-        LoginResult result = await client.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
+        var result = await client.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
 
         Assert.Equal((ushort)0, result.ErrorCode);
         Assert.Equal(host.Harness.Account.Id, result.AccountId);
@@ -165,7 +164,7 @@ public sealed class LoginEndpointTests
         Assert.Equal("127.0.0.1", result.GameHost);
         Assert.Equal((ushort)7777, result.GamePort);
 
-        Assert.True(host.Authority.TryOpen(result.ConnectToken.Span, 0, out ConnectTokenContents? contents, out _));
+        Assert.True(host.Authority.TryOpen(result.ConnectToken.Span, 0, out var contents, out _));
         using (contents)
         {
             Assert.Equal(host.Harness.Account.Id, contents!.AccountId);
@@ -175,7 +174,11 @@ public sealed class LoginEndpointTests
             Assert.Equal(result.ServerToClientRootKey.ToArray(), contents.ServerToClientRootKey.ToArray());
         }
 
-        Assert.DoesNotContain(Convert.ToHexString(result.ConnectToken.Span)[..16], result.ToString()!, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(
+            Convert.ToHexString(result.ConnectToken.Span)[..16],
+            result.ToString()!,
+            StringComparison.OrdinalIgnoreCase
+        );
     }
 
     [Fact]
@@ -183,12 +186,17 @@ public sealed class LoginEndpointTests
     {
         await using var host = new LoginHost();
         await host.StartAsync();
-        TlsLoginClient client = host.LoginClient();
+        var client = host.LoginClient();
 
-        LoginResult wrong = await client.SignInAsync("alice", "wrong-password", Nonce, TestContext.Current.CancellationToken);
-        LoginResult unknown = await client.SignInAsync("nobody", "wrong-password", Nonce, TestContext.Current.CancellationToken);
+        var wrong = await client.SignInAsync("alice", "wrong-password", Nonce, TestContext.Current.CancellationToken);
+        var unknown = await client.SignInAsync(
+            "nobody",
+            "wrong-password",
+            Nonce,
+            TestContext.Current.CancellationToken
+        );
 
-        foreach (LoginResult result in new[] { wrong, unknown })
+        foreach (var result in new[] { wrong, unknown })
         {
             Assert.Equal((ushort)AccountError.InvalidCredentials, result.ErrorCode);
             Assert.Equal(Guid.Empty, result.AccountId);
@@ -208,11 +216,12 @@ public sealed class LoginEndpointTests
     {
         await using var host = new LoginHost();
         await host.StartAsync();
-        ClientConnectionOptions options = host.ClientOptions(pin: string.Empty);
-        TlsLoginClient client = host.LoginClient(options);
+        var options = host.ClientOptions(pin: string.Empty);
+        var client = host.LoginClient(options);
 
-        LoginEndpointException error = await Assert.ThrowsAsync<LoginEndpointException>(
-            async () => await client.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken));
+        var error = await Assert.ThrowsAsync<LoginEndpointException>(async () =>
+            await client.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)
+        );
 
         Assert.Equal(LoginEndpointErrorCode.TrustRequired, error.Code);
         Assert.Equal(host.Endpoint.Fingerprint, error.Fingerprint);
@@ -226,60 +235,57 @@ public sealed class LoginEndpointTests
     {
         await using var host = new LoginHost();
         await host.StartAsync();
-        string storePath = Path.Combine(host.Folder, "trust", "login-trust.txt");
+        var storePath = Path.Combine(host.Folder, "trust", "login-trust.txt");
 
-        ClientConnectionOptions mismatchOptions = host.ClientOptions(
-            pin: string.Empty,
-            pinStorePath: storePath,
-            pinEntry: _ => new string('0', 64));
-        LoginEndpointException mismatch = await Assert.ThrowsAsync<LoginEndpointException>(
-            async () => await host.LoginClient(mismatchOptions).SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken));
+        var mismatchOptions = host.ClientOptions(pin: string.Empty, pinStorePath: storePath, pinEntry: _ => new string(
+            '0',
+            64
+        ));
+        var mismatch = await Assert.ThrowsAsync<LoginEndpointException>(async () =>
+            await host.LoginClient(mismatchOptions)
+                .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)
+        );
         Assert.Equal(LoginEndpointErrorCode.PinMismatch, mismatch.Code);
         Assert.False(File.Exists(storePath));
         Assert.Equal(0, host.AuthenticationCalls);
 
-        ClientConnectionOptions cancelOptions = host.ClientOptions(
-            pin: string.Empty,
-            pinStorePath: storePath,
-            pinEntry: _ => null);
-        LoginEndpointException cancelled = await Assert.ThrowsAsync<LoginEndpointException>(
-            async () => await host.LoginClient(cancelOptions).SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken));
+        var cancelOptions = host.ClientOptions(pin: string.Empty, pinStorePath: storePath, pinEntry: _ => null);
+        var cancelled = await Assert.ThrowsAsync<LoginEndpointException>(async () =>
+            await host.LoginClient(cancelOptions)
+                .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)
+        );
         Assert.Equal(LoginEndpointErrorCode.PinEntryCancelled, cancelled.Code);
         Assert.False(File.Exists(storePath));
         Assert.Equal(0, host.AuthenticationCalls);
 
         string? seenFingerprint = null;
-        ClientConnectionOptions entryOptions = host.ClientOptions(
-            pin: string.Empty,
-            pinStorePath: storePath,
-            pinEntry: request =>
-            {
-                seenFingerprint = request.Fingerprint;
-                return request.Fingerprint;
-            });
-        LoginResult success = await host.LoginClient(entryOptions).SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
+        var entryOptions = host.ClientOptions(pin: string.Empty, pinStorePath: storePath, pinEntry: request =>
+        {
+            seenFingerprint = request.Fingerprint;
+            return request.Fingerprint;
+        });
+        var success = await host.LoginClient(entryOptions)
+            .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
         Assert.Equal((ushort)0, success.ErrorCode);
         Assert.Equal(host.Endpoint.Fingerprint, seenFingerprint);
         Assert.True(File.Exists(storePath));
         if (!OperatingSystem.IsWindows())
         {
-            Assert.Equal(
-                UnixFileMode.UserRead | UnixFileMode.UserWrite,
-                File.GetUnixFileMode(storePath));
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(storePath));
         }
 
         var store = new LoginTrustStore(storePath);
-        string endpointKey = LoginTrustStore.CanonicalEndpointKey("127.0.0.1", host.Endpoint.LocalAddress!.Value.Port);
-        Assert.True(store.TryGet(endpointKey, out LoginTrustRecord record));
+        var endpointKey = LoginTrustStore.CanonicalEndpointKey("127.0.0.1", host.Endpoint.LocalAddress!.Value.Port);
+        Assert.True(store.TryGet(endpointKey, out var record));
         Assert.Equal(LoginTrustMode.Pinned, record.Mode);
         Assert.Equal(host.Endpoint.Fingerprint, record.Pin);
 
         // The saved pin is reused without prompting again, and no request is sent before the handshake.
-        ClientConnectionOptions reuseOptions = host.ClientOptions(
-            pin: string.Empty,
-            pinStorePath: storePath,
-            pinEntry: _ => throw new InvalidOperationException("The saved pin must be used without prompting."));
-        LoginResult reused = await host.LoginClient(reuseOptions).SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
+        var reuseOptions = host.ClientOptions(pin: string.Empty, pinStorePath: storePath, pinEntry: _ =>
+            throw new InvalidOperationException("The saved pin must be used without prompting.")
+        );
+        var reused = await host.LoginClient(reuseOptions)
+            .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
         Assert.Equal((ushort)0, reused.ErrorCode);
     }
 
@@ -288,27 +294,28 @@ public sealed class LoginEndpointTests
     {
         await using var host = new LoginHost();
         await host.StartAsync();
-        string storePath = Path.Combine(host.Folder, "trust", "login-trust.txt");
-        LoginResult first = await host.LoginClient(host.ClientOptions(host.Endpoint.Fingerprint!, storePath))
+        var storePath = Path.Combine(host.Folder, "trust", "login-trust.txt");
+        var first = await host.LoginClient(host.ClientOptions(host.Endpoint.Fingerprint!, storePath))
             .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
         Assert.Equal((ushort)0, first.ErrorCode);
-        int callsAfterLogin = host.AuthenticationCalls;
+        var callsAfterLogin = host.AuthenticationCalls;
 
-        ClientConnectionOptions caOptions = host.ClientOptions(
-            pin: string.Empty,
-            pinStorePath: storePath,
-            mode: LoginTrustMode.Ca);
-        LoginEndpointException conflict = await Assert.ThrowsAsync<LoginEndpointException>(
-            async () => await host.LoginClient(caOptions).SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken));
+        var caOptions = host.ClientOptions(pin: string.Empty, pinStorePath: storePath, mode: LoginTrustMode.Ca);
+        var conflict = await Assert.ThrowsAsync<LoginEndpointException>(async () =>
+            await host.LoginClient(caOptions)
+                .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)
+        );
         Assert.Equal(LoginEndpointErrorCode.TrustStoreConflict, conflict.Code);
         Assert.Equal(callsAfterLogin, host.AuthenticationCalls);
 
-        ClientConnectionOptions freshCa = host.ClientOptions(
+        var freshCa = host.ClientOptions(
             pin: string.Empty,
             pinStorePath: Path.Combine(host.Folder, "trust", "ca.txt"),
-            mode: LoginTrustMode.Ca);
-        LoginEndpointException untrusted = await Assert.ThrowsAsync<LoginEndpointException>(
-            async () => await host.LoginClient(freshCa).SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken));
+            mode: LoginTrustMode.Ca
+        );
+        var untrusted = await Assert.ThrowsAsync<LoginEndpointException>(async () =>
+            await host.LoginClient(freshCa).SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)
+        );
         Assert.Equal(LoginEndpointErrorCode.CertificateInvalid, untrusted.Code);
         Assert.Equal(callsAfterLogin, host.AuthenticationCalls);
         Assert.False(File.Exists(freshCa.PinStorePath));
@@ -317,23 +324,25 @@ public sealed class LoginEndpointTests
     [Fact]
     public async Task A_renewed_pinned_certificate_fails_closed_until_the_pin_is_reset_explicitly()
     {
-        string pinFolder = Path.Combine(Path.GetTempPath(), "crybits-pins-" + Path.GetRandomFileName());
+        var pinFolder = Path.Combine(Path.GetTempPath(), "crybits-pins-" + Path.GetRandomFileName());
         Directory.CreateDirectory(pinFolder);
-        string storePath = Path.Combine(pinFolder, "pins.txt");
-        string dataDirectory = Path.Combine(Path.GetTempPath(), "crybits-renew-" + Path.GetRandomFileName());
+        var storePath = Path.Combine(pinFolder, "pins.txt");
+        var dataDirectory = Path.Combine(Path.GetTempPath(), "crybits-renew-" + Path.GetRandomFileName());
         string oldPin;
         int oldPort;
         try
         {
-            LoginHost firstHost = new(network => network with
-            {
-                LoginTls = network.LoginTls with { DataDirectory = dataDirectory },
-            });
+            LoginHost firstHost = new(network =>
+                network with
+                {
+                    LoginTls = network.LoginTls with { DataDirectory = dataDirectory },
+                }
+            );
             try
             {
                 await firstHost.StartAsync();
-                LoginResult initial = await firstHost.LoginClient(
-                        firstHost.ClientOptions(firstHost.Endpoint.Fingerprint!, storePath))
+                var initial = await firstHost
+                    .LoginClient(firstHost.ClientOptions(firstHost.Endpoint.Fingerprint!, storePath))
                     .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
                 Assert.Equal((ushort)0, initial.ErrorCode);
                 oldPin = firstHost.Endpoint.Fingerprint!;
@@ -348,28 +357,35 @@ public sealed class LoginEndpointTests
             File.Delete(Path.Combine(dataDirectory, "login-cert.pem"));
             File.Delete(Path.Combine(dataDirectory, "login-key.pem"));
 
-            await using var secondHost = new LoginHost(network => network with
-            {
-                LoginPort = oldPort,
-                LoginTls = network.LoginTls with { DataDirectory = dataDirectory },
-            });
+            await using var secondHost = new LoginHost(network =>
+                network with
+                {
+                    LoginPort = oldPort,
+                    LoginTls = network.LoginTls with { DataDirectory = dataDirectory },
+                }
+            );
             await secondHost.StartAsync();
             Assert.NotEqual(oldPin, secondHost.Endpoint.Fingerprint);
-            string endpointKey = LoginTrustStore.CanonicalEndpointKey("127.0.0.1", secondHost.Endpoint.LocalAddress!.Value.Port);
+            var endpointKey = LoginTrustStore.CanonicalEndpointKey(
+                "127.0.0.1",
+                secondHost.Endpoint.LocalAddress!.Value.Port
+            );
 
-            ClientConnectionOptions staleOptions = secondHost.ClientOptions(pin: string.Empty, pinStorePath: storePath);
-            LoginEndpointException mismatch = await Assert.ThrowsAsync<LoginEndpointException>(
-                async () => await secondHost.LoginClient(staleOptions).SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken));
+            var staleOptions = secondHost.ClientOptions(pin: string.Empty, pinStorePath: storePath);
+            var mismatch = await Assert.ThrowsAsync<LoginEndpointException>(async () =>
+                await secondHost
+                    .LoginClient(staleOptions)
+                    .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)
+            );
             Assert.Equal(LoginEndpointErrorCode.PinMismatch, mismatch.Code);
             Assert.Equal(0, secondHost.AuthenticationCalls);
 
             // Explicit reset: remove the old pin, then enter the new owner fingerprint.
             var store = new LoginTrustStore(storePath);
             store.Remove(endpointKey);
-            ClientConnectionOptions resetOptions = secondHost.ClientOptions(
-                pin: secondHost.Endpoint.Fingerprint!,
-                pinStorePath: storePath);
-            LoginResult renewed = await secondHost.LoginClient(resetOptions)
+            var resetOptions = secondHost.ClientOptions(pin: secondHost.Endpoint.Fingerprint!, pinStorePath: storePath);
+            var renewed = await secondHost
+                .LoginClient(resetOptions)
                 .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
             Assert.Equal((ushort)0, renewed.ErrorCode);
         }
@@ -380,9 +396,7 @@ public sealed class LoginEndpointTests
                 Directory.Delete(pinFolder, recursive: true);
                 Directory.Delete(dataDirectory, recursive: true);
             }
-            catch (IOException)
-            {
-            }
+            catch (IOException) { }
         }
     }
 
@@ -391,23 +405,43 @@ public sealed class LoginEndpointTests
     {
         await using var host = new LoginHost();
         await host.StartAsync();
-        TlsLoginClient client = host.LoginClient();
+        var client = host.LoginClient();
 
-        AccountActionResult wrongAuth = await client.ChangePasswordAsync(
-            "alice", "wrong-password", "new-password-1", Nonce, TestContext.Current.CancellationToken);
+        var wrongAuth = await client.ChangePasswordAsync(
+            "alice",
+            "wrong-password",
+            "new-password-1",
+            Nonce,
+            TestContext.Current.CancellationToken
+        );
         Assert.Equal((ushort)AccountError.InvalidCredentials, wrongAuth.ErrorCode);
 
-        AccountActionResult wrongCurrent = await client.ChangePasswordAsync(
-            "alice", "wrong-password-1", "new-password-1", Nonce, TestContext.Current.CancellationToken);
+        var wrongCurrent = await client.ChangePasswordAsync(
+            "alice",
+            "wrong-password-1",
+            "new-password-1",
+            Nonce,
+            TestContext.Current.CancellationToken
+        );
         Assert.Equal((ushort)AccountError.InvalidCredentials, wrongCurrent.ErrorCode);
 
-        AccountActionResult changed = await client.ChangePasswordAsync(
-            "alice", "secret", "new-password-1", Nonce, TestContext.Current.CancellationToken);
+        var changed = await client.ChangePasswordAsync(
+            "alice",
+            "secret",
+            "new-password-1",
+            Nonce,
+            TestContext.Current.CancellationToken
+        );
         Assert.Equal((ushort)0, changed.ErrorCode);
 
-        LoginResult oldPassword = await client.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
+        var oldPassword = await client.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
         Assert.Equal((ushort)AccountError.InvalidCredentials, oldPassword.ErrorCode);
-        LoginResult newPassword = await client.SignInAsync("alice", "new-password-1", Nonce, TestContext.Current.CancellationToken);
+        var newPassword = await client.SignInAsync(
+            "alice",
+            "new-password-1",
+            Nonce,
+            TestContext.Current.CancellationToken
+        );
         Assert.Equal((ushort)0, newPassword.ErrorCode);
         Assert.Equal(147, newPassword.ConnectToken.Length);
     }
@@ -417,42 +451,52 @@ public sealed class LoginEndpointTests
     {
         await using var host = new LoginHost();
         await host.StartAsync();
-        TlsLoginClient client = host.LoginClient();
+        var client = host.LoginClient();
 
-        RegisterResult registered = await client.RegisterAsync("bob", "password-1", TestContext.Current.CancellationToken);
+        var registered = await client.RegisterAsync("bob", "password-1", TestContext.Current.CancellationToken);
         Assert.Equal((ushort)AccountError.None, registered.ErrorCode);
         Assert.False(string.IsNullOrEmpty(registered.RecoveryCode));
 
-        PasswordResetRequested requested = await client.RequestPasswordResetAsync(
+        var requested = await client.RequestPasswordResetAsync(
             "bob",
             registered.RecoveryCode,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         Assert.Equal((ushort)AccountError.None, requested.ErrorCode);
         Assert.False(string.IsNullOrEmpty(requested.ResetToken));
         Assert.False(string.IsNullOrEmpty(requested.NewRecoveryCode));
 
-        AccountActionResult reset = await client.ResetPasswordAsync(
+        var reset = await client.ResetPasswordAsync(
             "bob",
             requested.ResetToken,
             "password-2",
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         Assert.Equal((ushort)0, reset.ErrorCode);
-        Assert.Equal((ushort)AccountError.InvalidCredentials,
-            (await client.SignInAsync("bob", "password-1", Nonce, TestContext.Current.CancellationToken)).ErrorCode);
-        Assert.Equal((ushort)0,
-            (await client.SignInAsync("bob", "password-2", Nonce, TestContext.Current.CancellationToken)).ErrorCode);
+        Assert.Equal(
+            (ushort)AccountError.InvalidCredentials,
+            (await client.SignInAsync("bob", "password-1", Nonce, TestContext.Current.CancellationToken)).ErrorCode
+        );
+        Assert.Equal(
+            (ushort)0,
+            (await client.SignInAsync("bob", "password-2", Nonce, TestContext.Current.CancellationToken)).ErrorCode
+        );
 
-        PasswordResetRequested secondRequest = await client.RequestPasswordResetAsync(
+        var secondRequest = await client.RequestPasswordResetAsync(
             "bob",
             requested.NewRecoveryCode,
-            TestContext.Current.CancellationToken);
-        AccountActionResult deleted = await client.DeleteAccountWithTokenAsync(
+            TestContext.Current.CancellationToken
+        );
+        var deleted = await client.DeleteAccountWithTokenAsync(
             "bob",
             secondRequest.ResetToken,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         Assert.Equal((ushort)0, deleted.ErrorCode);
-        Assert.Equal((ushort)AccountError.InvalidCredentials,
-            (await client.SignInAsync("bob", "password-2", Nonce, TestContext.Current.CancellationToken)).ErrorCode);
+        Assert.Equal(
+            (ushort)AccountError.InvalidCredentials,
+            (await client.SignInAsync("bob", "password-2", Nonce, TestContext.Current.CancellationToken)).ErrorCode
+        );
     }
 
     [Fact]
@@ -460,24 +504,42 @@ public sealed class LoginEndpointTests
     {
         await using var quotaHost = new LoginHost(network => network with { MaxTokenIssuancesPerAccountPerMinute = 2 });
         await quotaHost.StartAsync();
-        TlsLoginClient quotaClient = quotaHost.LoginClient();
-        Assert.Equal((ushort)0,
-            (await quotaClient.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)).ErrorCode);
-        Assert.Equal((ushort)0,
-            (await quotaClient.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)).ErrorCode);
-        LoginResult limited = await quotaClient.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
+        var quotaClient = quotaHost.LoginClient();
+        Assert.Equal(
+            (ushort)0,
+            (await quotaClient.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)).ErrorCode
+        );
+        Assert.Equal(
+            (ushort)0,
+            (await quotaClient.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)).ErrorCode
+        );
+        var limited = await quotaClient.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
         Assert.Equal((ushort)AccountError.TooManyAttempts, limited.ErrorCode);
         Assert.Equal(0, limited.ConnectToken.Length);
 
-        await using var connectionHost = new LoginHost(network => network with { MaxLoginConnectionsPerAddressPerMinute = 3 });
+        await using var connectionHost = new LoginHost(network =>
+            network with
+            {
+                MaxLoginConnectionsPerAddressPerMinute = 3,
+            }
+        );
         await connectionHost.StartAsync();
-        TlsLoginClient connectionClient = connectionHost.LoginClient();
-        Assert.Equal((ushort)0,
-            (await connectionClient.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)).ErrorCode);
-        Assert.Equal((ushort)0,
-            (await connectionClient.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)).ErrorCode);
-        await Assert.ThrowsAnyAsync<LoginEndpointException>(
-            async () => await connectionClient.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken));
+        var connectionClient = connectionHost.LoginClient();
+        Assert.Equal(
+            (ushort)0,
+            (
+                await connectionClient.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)
+            ).ErrorCode
+        );
+        Assert.Equal(
+            (ushort)0,
+            (
+                await connectionClient.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)
+            ).ErrorCode
+        );
+        await Assert.ThrowsAnyAsync<LoginEndpointException>(async () =>
+            await connectionClient.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)
+        );
     }
 
     [Fact]
@@ -486,17 +548,25 @@ public sealed class LoginEndpointTests
         await using var host = new LoginHost();
         await host.StartAsync();
 
-        TlsLoginClient wrongContract = host.LoginClient(contract: ContentHash.FromUtf8("another build"));
-        LoginEndpointException contractError = await Assert.ThrowsAsync<LoginEndpointException>(
-            async () => await wrongContract.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken));
+        var wrongContract = host.LoginClient(contract: ContentHash.FromUtf8("another build"));
+        var contractError = await Assert.ThrowsAsync<LoginEndpointException>(async () =>
+            await wrongContract.SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)
+        );
         Assert.Equal(LoginEndpointErrorCode.Protocol, contractError.Code);
         Assert.Equal(0, host.AuthenticationCalls);
 
         await using var raw = await RawLoginConnection.OpenAsync(host.Endpoint.LocalAddress!.Value);
-        await raw.WriteAsync(MessageIds.LoginHello, new LoginHello(
-            ProtocolVersion.Current, NetworkContract.HashFor(RpgShared.Model), "raw-client", LoginPurpose.SignIn));
+        await raw.WriteAsync(
+            MessageIds.LoginHello,
+            new LoginHello(
+                ProtocolVersion.Current,
+                NetworkContract.HashFor(RpgShared.Model),
+                "raw-client",
+                LoginPurpose.SignIn
+            )
+        );
         await raw.WriteAsync(MessageIds.Register, new Register("alice", "secret"));
-        (ushort MessageId, object Payload)? reply = await raw.ReadAsync();
+        var reply = await raw.ReadAsync();
         Assert.NotNull(reply);
         Assert.Equal(MessageIds.ProtocolError, reply!.Value.MessageId);
         var error = Assert.IsType<ProtocolError>(reply.Value.Payload);
@@ -504,13 +574,21 @@ public sealed class LoginEndpointTests
         Assert.Equal(0, host.AuthenticationCalls);
 
         await using var versionRaw = await RawLoginConnection.OpenAsync(host.Endpoint.LocalAddress!.Value);
-        await versionRaw.WriteAsync(MessageIds.LoginHello, new LoginHello(
-            new ProtocolVersion(1, 0), NetworkContract.HashFor(RpgShared.Model), "raw-client", LoginPurpose.SignIn));
-        (ushort MessageId, object Payload)? versionReply = await versionRaw.ReadAsync();
+        await versionRaw.WriteAsync(
+            MessageIds.LoginHello,
+            new LoginHello(
+                new ProtocolVersion(1, 0),
+                NetworkContract.HashFor(RpgShared.Model),
+                "raw-client",
+                LoginPurpose.SignIn
+            )
+        );
+        var versionReply = await versionRaw.ReadAsync();
         Assert.Equal(MessageIds.ProtocolError, versionReply!.Value.MessageId);
         Assert.Equal(
             (ushort)ProtocolErrorCode.VersionMismatch,
-            Assert.IsType<ProtocolError>(versionReply.Value.Payload).Code);
+            Assert.IsType<ProtocolError>(versionReply.Value.Payload).Code
+        );
     }
 
     [Fact]
@@ -520,7 +598,7 @@ public sealed class LoginEndpointTests
         await host.StartAsync();
         var options = new ClientConnectionOptions { LoginPort = host.Endpoint.LocalAddress!.Value.Port };
 
-        LoginResult result = await host.LoginClient(options)
+        var result = await host.LoginClient(options)
             .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
 
         Assert.Equal((ushort)0, result.ErrorCode);
@@ -531,20 +609,21 @@ public sealed class LoginEndpointTests
     {
         await using var host = new LoginHost();
         await host.StartAsync();
-        string storePath = Path.Combine(host.Folder, "trust", "login-trust.txt");
-        string key = LoginTrustStore.CanonicalEndpointKey("127.0.0.1", host.Endpoint.LocalAddress!.Value.Port);
+        var storePath = Path.Combine(host.Folder, "trust", "login-trust.txt");
+        var key = LoginTrustStore.CanonicalEndpointKey("127.0.0.1", host.Endpoint.LocalAddress!.Value.Port);
         new LoginTrustStore(storePath).Store(key, new LoginTrustRecord(LoginTrustMode.Pinned, new string('1', 64)));
 
-        LoginEndpointException stale = await Assert.ThrowsAsync<LoginEndpointException>(
-            async () => await host.LoginClient(host.ClientOptions(string.Empty, storePath))
-                .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken));
+        var stale = await Assert.ThrowsAsync<LoginEndpointException>(async () =>
+            await host.LoginClient(host.ClientOptions(string.Empty, storePath))
+                .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken)
+        );
         Assert.Contains("--pin", stale.Message, StringComparison.Ordinal);
 
-        LoginResult result = await host.LoginClient(host.ClientOptions(host.Endpoint.Fingerprint!, storePath))
+        var result = await host.LoginClient(host.ClientOptions(host.Endpoint.Fingerprint!, storePath))
             .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
 
         Assert.Equal((ushort)0, result.ErrorCode);
-        Assert.True(new LoginTrustStore(storePath).TryGet(key, out LoginTrustRecord record));
+        Assert.True(new LoginTrustStore(storePath).TryGet(key, out var record));
         Assert.Equal(host.Endpoint.Fingerprint, record.Pin);
     }
 
@@ -593,12 +672,17 @@ public sealed class LoginEndpointTests
         await using var host = new LoginHost();
         await host.StartAsync();
         using var client = new TcpClient();
-        await client.ConnectAsync(IPAddress.Loopback, host.Endpoint.LocalAddress!.Value.Port, TestContext.Current.CancellationToken);
+        await client.ConnectAsync(
+            IPAddress.Loopback,
+            host.Endpoint.LocalAddress!.Value.Port,
+            TestContext.Current.CancellationToken
+        );
         await using var ssl = new SslStream(client.GetStream(), false, (_, _, _, _) => true);
 
         await ssl.AuthenticateAsClientAsync(
             new SslClientAuthenticationOptions { TargetHost = "127.0.0.1", EnabledSslProtocols = only },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.Equal(only, ssl.SslProtocol);
     }
@@ -609,30 +693,39 @@ public sealed class LoginEndpointTests
     public async Task The_client_reaches_a_server_that_speaks_only_one_allowed_version(SslProtocols only)
     {
         Assert.SkipWhen(only == SslProtocols.Tls13 && OperatingSystem.IsMacOS(), "macOS SslStream has no TLS 1.3.");
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        using X509Certificate2 generated = LoginCertificateProfile.GenerateSelfSigned("127.0.0.1", DateTime.UtcNow, true);
-        using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12(
-            generated.Export(X509ContentType.Pkcs12), null, X509KeyStorageFlags.DefaultKeySet);
+        var ct = TestContext.Current.CancellationToken;
+        using var generated = LoginCertificateProfile.GenerateSelfSigned("127.0.0.1", DateTime.UtcNow, true);
+        using var certificate = X509CertificateLoader.LoadPkcs12(
+            generated.Export(X509ContentType.Pkcs12),
+            null,
+            X509KeyStorageFlags.DefaultKeySet
+        );
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
-        Task<int> received = Task.Run(async () =>
-        {
-            using TcpClient accepted = await listener.AcceptTcpClientAsync(ct);
-            await using var ssl = new SslStream(accepted.GetStream());
-            await ssl.AuthenticateAsServerAsync(
-                new SslServerAuthenticationOptions { ServerCertificate = certificate, EnabledSslProtocols = only },
-                ct);
-            return await ssl.ReadAsync(new byte[64], ct);
-        }, ct);
+        var received = Task.Run(
+            async () =>
+            {
+                using var accepted = await listener.AcceptTcpClientAsync(ct);
+                await using var ssl = new SslStream(accepted.GetStream());
+                await ssl.AuthenticateAsServerAsync(
+                    new SslServerAuthenticationOptions { ServerCertificate = certificate, EnabledSslProtocols = only },
+                    ct
+                );
+                return await ssl.ReadAsync(new byte[64], ct);
+            },
+            ct
+        );
         var login = new TlsLoginClient(
             new ClientConnectionOptions { LoginPort = ((IPEndPoint)listener.LocalEndpoint).Port },
             new LoginTrustStore(),
             NetworkContract.HashFor(RpgShared.Model),
-            "test-client");
+            "test-client"
+        );
 
         // The server hangs up without an answer; what matters is that the request crossed the handshake.
-        await Assert.ThrowsAsync<LoginEndpointException>(
-            async () => await login.SignInAsync("alice", "secret", Nonce, ct));
+        await Assert.ThrowsAsync<LoginEndpointException>(async () =>
+            await login.SignInAsync("alice", "secret", Nonce, ct)
+        );
 
         Assert.True(await received > 0);
     }
@@ -654,13 +747,15 @@ public sealed class LoginEndpointTests
             var client = new TcpClient();
             await client.ConnectAsync(IPAddress.Parse(address.Host), address.Port);
             var ssl = new SslStream(client.GetStream(), false, (_, _, _, _) => true);
-            await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
-            {
-                TargetHost = address.Host,
-                EnabledSslProtocols = LoginTlsProtocol.EnabledProtocols,
-                CipherSuitesPolicy = LoginTlsProtocol.CipherPolicy,
-                AllowTlsResume = false,
-            });
+            await ssl.AuthenticateAsClientAsync(
+                new SslClientAuthenticationOptions
+                {
+                    TargetHost = address.Host,
+                    EnabledSslProtocols = LoginTlsProtocol.EnabledProtocols,
+                    CipherSuitesPolicy = LoginTlsProtocol.CipherPolicy,
+                    AllowTlsResume = false,
+                }
+            );
             return new RawLoginConnection(client, ssl);
         }
 
@@ -672,7 +767,8 @@ public sealed class LoginEndpointTests
             FrameCodec.Write(
                 frame,
                 FrameCodec.CreateHeader(id, FrameFlags.None, MessageChannel.Control, _sequence++, body.WrittenSpan),
-                body.WrittenSpan);
+                body.WrittenSpan
+            );
             await _ssl.WriteAsync(frame.WrittenMemory);
             await _ssl.FlushAsync();
         }
@@ -681,16 +777,19 @@ public sealed class LoginEndpointTests
         {
             var prefix = new byte[4];
             await _ssl.ReadExactlyAsync(prefix);
-            uint length = BinaryPrimitives.ReadUInt32LittleEndian(prefix);
+            var length = BinaryPrimitives.ReadUInt32LittleEndian(prefix);
             var frame = new byte[FrameCodec.StreamHeaderLength + (int)length];
             prefix.CopyTo(frame, 0);
             await _ssl.ReadExactlyAsync(frame.AsMemory(4));
-            FrameReadResult read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
+            var read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
             Assert.True(read.Success);
-            Assert.True(MessageRegistry.TryRead(
-                read.Header.MessageId,
-                frame.AsSpan(FrameCodec.StreamHeaderLength),
-                out object? decoded));
+            Assert.True(
+                MessageRegistry.TryRead(
+                    read.Header.MessageId,
+                    frame.AsSpan(FrameCodec.StreamHeaderLength),
+                    out var decoded
+                )
+            );
             return (read.Header.MessageId, decoded!);
         }
 

@@ -55,14 +55,21 @@ public sealed class AgentRunSettings : CommandSettings
 public sealed class AgentRunCommand(IAnsiConsole console) : AsyncCommand<AgentRunSettings>
 {
     /// <inheritdoc />
-    public override async Task<int> ExecuteAsync(CommandContext context, AgentRunSettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(
+        CommandContext context,
+        AgentRunSettings settings,
+        CancellationToken cancellationToken
+    )
     {
         if (settings.List)
         {
-            foreach (AgentMission mission in AgentMissionCatalog.All)
+            foreach (var mission in AgentMissionCatalog.All)
             {
-                console.WriteLine(FormattableString.Invariant(
-                    $"{mission.Id,-16} time={mission.Budget.TimeLimit.TotalSeconds:0}s cost=${mission.Budget.MaxCostUsd:0.00} steps={mission.Budget.MaxSteps} — {mission.Description}"));
+                console.WriteLine(
+                    FormattableString.Invariant(
+                        $"{mission.Id, -16} time={mission.Budget.TimeLimit.TotalSeconds:0}s cost=${mission.Budget.MaxCostUsd:0.00} steps={mission.Budget.MaxSteps} — {mission.Description}"
+                    )
+                );
             }
 
             return 0;
@@ -84,26 +91,37 @@ public sealed class AgentRunCommand(IAnsiConsole console) : AsyncCommand<AgentRu
         }
 
         var repository = new Repository(Repository.Find());
-        string output = string.IsNullOrWhiteSpace(settings.Output)
-            ? Path.Combine(repository.Root, "artifacts", "agent-runs", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture))
+        var output = string.IsNullOrWhiteSpace(settings.Output)
+            ? Path.Combine(
+                repository.Root,
+                "artifacts",
+                "agent-runs",
+                DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)
+            )
             : Path.GetFullPath(settings.Output);
 
         var runner = new AgentMissionRunner(repository);
-        AgentRunReport report = await runner.RunAsync(
-            new AgentRunOptions
-            {
-                Game = settings.Game,
-                Seed = settings.Seed,
-                OutputDirectory = output,
-                Missions = selected,
-                TimeLimitOverride = settings.TimeLimitSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null,
-                MaxCostOverrideUsd = settings.MaxCostUsd,
-                KeepAllRecordings = settings.KeepRecordings,
-            },
-            cancellationToken).ConfigureAwait(false);
+        var report = await runner
+            .RunAsync(
+                new AgentRunOptions
+                {
+                    Game = settings.Game,
+                    Seed = settings.Seed,
+                    OutputDirectory = output,
+                    Missions = selected,
+                    TimeLimitOverride = settings.TimeLimitSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null,
+                    MaxCostOverrideUsd = settings.MaxCostUsd,
+                    KeepAllRecordings = settings.KeepRecordings,
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
 
-        console.WriteLine(FormattableString.Invariant(
-            $"Agent run finished: {report.Missions.Count} mission(s), {report.Problems.Count} unique problem(s), {report.DurationMs} ms."));
+        console.WriteLine(
+            FormattableString.Invariant(
+                $"Agent run finished: {report.Missions.Count} mission(s), {report.Problems.Count} unique problem(s), {report.DurationMs} ms."
+            )
+        );
         console.WriteLine($"Report: {Path.Combine(output, "report.md")}");
         return report.Problems.Count == 0 && report.Missions.All(static m => m.Succeeded) ? 0 : 1;
     }

@@ -1,6 +1,6 @@
+using System.Text;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Editing;
-using System.Text;
 
 namespace CryBits.Editor.Panels.Text;
 
@@ -11,7 +11,9 @@ internal static class GameText
 {
     /// <summary>The text of a key in the game's main language, or the key itself when it has none.</summary>
     public static string Read(LocalizationSet text, LocalizationKey key) =>
-        key.IsEmpty ? string.Empty : text.TryGet(key, out var value) ? value : key.Value;
+        key.IsEmpty ? string.Empty
+        : text.TryGet(key, out var value) ? value
+        : key.Value;
 
     /// <summary>
     /// The key to store for <paramref name="value"/> and the edit that gives it that text. A key that
@@ -23,7 +25,8 @@ internal static class GameText
         LocalizationKey current,
         string value,
         string prefix,
-        string suffix)
+        string suffix
+    )
     {
         value = value.Trim();
         if (value.Length == 0)

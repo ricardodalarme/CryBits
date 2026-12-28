@@ -1,6 +1,5 @@
 using CryBits.Client.Chat;
 using CryBits.Client.Events;
-using CryBits.Client.Screens;
 using CryBits.Client.Screens.Hud;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Testing;
@@ -12,26 +11,32 @@ public sealed class ChatScreenTests
     [Fact]
     public async Task The_private_tab_never_says_anything_aloud()
     {
-        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ScreenList screens = fixture.Screens;
+        await using var fixture = await SocialScreenFixture.StartAsync();
+        var screens = fixture.Screens;
         screens.Context.Log.Tab = ChatTab.Private;
 
         screens.Get<HudWindow>().Say("my secret");
 
-        Assert.Contains("Write to someone first", screens.Context.Log.Text().Replace('\n', ' '), StringComparison.Ordinal);
+        Assert.Contains(
+            "Write to someone first",
+            screens.Context.Log.Text().Replace('\n', ' '),
+            StringComparison.Ordinal
+        );
         Assert.Empty(screens.Game.Chat.Partner);
 
         // The partner stays the one written to, even when a third player writes.
         screens.Game.Chat.Partner = "Friend";
-        fixture.Runtime.Publish(new ChatRaised
-        {
-            ServerTick = 101,
-            Subject = SocialScreenFixture.Other,
-            Channel = ChatChannel.Private,
-            Message = "see my <Short sword> <3",
-            FromName = "Carl",
-            ToName = "Hero",
-        });
+        fixture.Runtime.Publish(
+            new ChatRaised
+            {
+                ServerTick = 101,
+                Subject = SocialScreenFixture.Other,
+                Channel = ChatChannel.Private,
+                Message = "see my <Short sword> <3",
+                FromName = "Carl",
+                ToName = "Hero",
+            }
+        );
         screens.Update();
         // A typed name in angle brackets does not pass for a link.
         Assert.Contains("(Short sword)", screens.Context.Log.Text().Replace('\n', ' '), StringComparison.Ordinal);
@@ -45,8 +50,8 @@ public sealed class ChatScreenTests
     [Fact]
     public async Task The_next_character_starts_with_an_empty_chat_memory()
     {
-        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ScreenList screens = fixture.Screens;
+        await using var fixture = await SocialScreenFixture.StartAsync();
+        var screens = fixture.Screens;
         screens.Game.Chat.LastWhisperer = "Friend";
         screens.Game.Chat.Partner = "Friend";
         screens.Get<HudWindow>().Say("/g hello");

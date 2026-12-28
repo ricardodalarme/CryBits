@@ -1,8 +1,8 @@
-using CryBits.Networking.Abstractions;
-using LiteNetLib;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
+using CryBits.Networking.Abstractions;
+using LiteNetLib;
 
 namespace CryBits.Networking.Udp;
 
@@ -82,12 +82,22 @@ internal sealed class UdpHost : INetEventListener
 
         var reason = Reason(disconnectInfo);
         session.Complete(reason);
-        session.Connected.TrySetException(new TransportException(new TransportError(
-            TransportErrorCode.Unsupported,
-            $"The connection to {peer.Address}:{peer.Port} failed: {disconnectInfo.Reason}.")));
+        session.Connected.TrySetException(
+            new TransportException(
+                new TransportError(
+                    TransportErrorCode.Unsupported,
+                    $"The connection to {peer.Address}:{peer.Port} failed: {disconnectInfo.Reason}."
+                )
+            )
+        );
     }
 
-    public void OnNetworkReceive(NetPeer peer, NetPacketReader reader, byte channelNumber, DeliveryMethod deliveryMethod)
+    public void OnNetworkReceive(
+        NetPeer peer,
+        NetPacketReader reader,
+        byte channelNumber,
+        DeliveryMethod deliveryMethod
+    )
     {
         // LiteNetLib still delivers data for a peer that is shutting down. Never create a session here.
         if (_sessions.TryGetValue(peer, out var session))
@@ -109,13 +119,13 @@ internal sealed class UdpHost : INetEventListener
         // A lasting failure reaches the session as a disconnect.
     }
 
-    public void OnNetworkReceiveUnconnected(IPEndPoint remoteEndPoint, NetPacketReader reader, UnconnectedMessageType messageType)
-    {
-    }
+    public void OnNetworkReceiveUnconnected(
+        IPEndPoint remoteEndPoint,
+        NetPacketReader reader,
+        UnconnectedMessageType messageType
+    ) { }
 
-    public void OnNetworkLatencyUpdate(NetPeer peer, int latency)
-    {
-    }
+    public void OnNetworkLatencyUpdate(NetPeer peer, int latency) { }
 
     private static TransportCloseReason Reason(DisconnectInfo info)
     {

@@ -16,7 +16,7 @@ public sealed class OggSoundTests
         var sound = new OggSound(Tone);
         var total = 0;
         var loud = false;
-        for (byte[] part = sound.Read(loop: false); part.Length > 0; part = sound.Read(loop: false))
+        for (var part = sound.Read(loop: false); part.Length > 0; part = sound.Read(loop: false))
         {
             total += part.Length;
             loud |= part.Any(static value => value != 0);
@@ -45,8 +45,9 @@ public sealed class OggSoundTests
     {
         SkipWithoutAudio();
         var track = new AssetId(Guid.Parse("a7a50000-0000-4000-8000-000000000201"));
-        using var board = new SoundBoard(
-            Path.Combine(Path.GetTempPath(), "nonexistent-crybits-audio"), 0f, id => id == track ? Tone : null);
+        using var board = new SoundBoard(Path.Combine(Path.GetTempPath(), "nonexistent-crybits-audio"), 0f, id =>
+            id == track ? Tone : null
+        );
         Assert.False(board.IsMusicPlaying);
 
         board.Music(track, MusicFade.Seconds);
@@ -59,7 +60,7 @@ public sealed class OggSoundTests
     public void Music_ogg_in_the_audio_folder_is_the_default_track_and_bad_files_are_skipped()
     {
         SkipWithoutAudio();
-        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-audio");
+        var folder = Directory.CreateTempSubdirectory("crybits-audio");
         try
         {
             File.WriteAllBytes(Path.Combine(folder.FullName, "bad.ogg"), [.. "OggSnot really"u8]);
@@ -81,9 +82,10 @@ public sealed class OggSoundTests
     {
         try
         {
-            using SoundEffectInstance probe = OggSound.Stream(Tone);
+            using var probe = OggSound.Stream(Tone);
         }
-        catch (Exception exception) when (exception is NoAudioHardwareException or DllNotFoundException or TypeInitializationException)
+        catch (Exception exception)
+            when (exception is NoAudioHardwareException or DllNotFoundException or TypeInitializationException)
         {
             Assert.Skip("This machine has no audio device.");
         }

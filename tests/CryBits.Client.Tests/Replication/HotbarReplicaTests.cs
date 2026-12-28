@@ -1,9 +1,9 @@
-using CryBits.Rendering.Tests;
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
+using CryBits.Rendering.Tests;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Replication;
@@ -25,17 +25,38 @@ public sealed class HotbarReplicaTests
     }
 
     private static ReplicaSnapshot Update(ReplicaComponentSet components) =>
-        new(11, 2, 1, 0, keyframe: false, spawns: [], updates: [new ReplicaUpdate(new WireEntityId(7), components)], despawns: []);
+        new(
+            11,
+            2,
+            1,
+            0,
+            keyframe: false,
+            spawns: [],
+            updates: [new ReplicaUpdate(new WireEntityId(7), components)],
+            despawns: []
+        );
 
     private static ReplicaEntity Spawn(ReplicaWorld world, object component)
     {
-        EntityKey key = SnapshotFactory.NewKey(0x44);
-        var spawn = ReplicaSets.Of(new PositionView(default, default, CryBits.Core.Math.Direction.Down)).With(component);
-        Assert.True(world.Apply(new ReplicaSnapshot(
-            10, 1, 0, 0, keyframe: true,
-            spawns: [new ReplicaSpawn(new WireEntityId(7), key, EntityKind.Player, spawn)],
-            updates: [], despawns: [])).Applied);
-        Assert.True(world.TryGet(key, out ReplicaEntity? entity));
-        return entity!;
+        var key = SnapshotFactory.NewKey(0x44);
+        var spawn = ReplicaSets.Of(new PositionView(default, default, Core.Math.Direction.Down)).With(component);
+        Assert.True(
+            world
+                .Apply(
+                    new ReplicaSnapshot(
+                        10,
+                        1,
+                        0,
+                        0,
+                        keyframe: true,
+                        spawns: [new ReplicaSpawn(new WireEntityId(7), key, EntityKind.Player, spawn)],
+                        updates: [],
+                        despawns: []
+                    )
+                )
+                .Applied
+        );
+        Assert.True(world.TryGet(key, out var entity));
+        return entity;
     }
 }

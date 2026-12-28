@@ -1,8 +1,8 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
-using System.Collections.ObjectModel;
-using System.ComponentModel;
 
 namespace CryBits.Editor.Panels.Animations;
 
@@ -12,7 +12,6 @@ public sealed partial class AnimationsViewModel
     private readonly ObservableCollection<MapPick> _mapPicks = [];
     private ContentSnapshot? _mapGame;
     private MapId _mapId;
-    private bool _onMap;
 
     /// <summary>The maps to stand on.</summary>
     public IReadOnlyList<MapPick> MapPicks => _mapPicks;
@@ -23,10 +22,10 @@ public sealed partial class AnimationsViewModel
     /// <summary>Whether the map shows.</summary>
     public bool ShowOnMap
     {
-        get => _onMap;
+        get;
         set
         {
-            if (SetProperty(ref _onMap, value) && value)
+            if (SetProperty(ref field, value) && value)
             {
                 MapPreview.Open(_mapGame, _mapId);
                 FeedMap();
@@ -59,8 +58,14 @@ public sealed partial class AnimationsViewModel
     // Whatever changes the preview above changes the one on the map.
     private void OnPreviewChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(Tick) or nameof(Shown) or nameof(Layers) or nameof(SelectedClip)
-            or nameof(SelectedFacing))
+        if (
+            e.PropertyName
+            is nameof(Tick)
+                or nameof(Shown)
+                or nameof(Layers)
+                or nameof(SelectedClip)
+                or nameof(SelectedFacing)
+        )
         {
             FeedMap();
         }
@@ -77,12 +82,13 @@ public sealed partial class AnimationsViewModel
     private void ShowMaps(ContentSnapshot? game)
     {
         _mapGame = game;
-        var picks = game?.Maps.Items
-            .Select(map => new MapPick(
+        var picks = game?.Maps.Items.Select(map => new MapPick(
                 map.Definition.Id,
-                DefinitionLabel.For(map.Definition.Id.Value, map.Definition.Name, game.Localization)))
+                DefinitionLabel.For(map.Definition.Id.Value, map.Definition.Name, game.Localization)
+            ))
             .OrderBy(static pick => pick.Name, StringComparer.OrdinalIgnoreCase)
-            .ToArray() ?? [];
+            .ToArray()
+            ?? [];
         if (!picks.SequenceEqual(_mapPicks))
         {
             var was = _reloading;

@@ -1,12 +1,11 @@
-using CryBits.Contracts.Common;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using Gum.Wireframe;
 
 namespace CryBits.Client.Modules;
 
@@ -71,12 +70,16 @@ public interface IClientEventSink
 public readonly record struct InputContext(
     EntityHandle Target,
     EntityKind? TargetKind = null,
-    ContentId<NpcDefinition>? TargetNpc = null);
+    ContentId<NpcDefinition>? TargetNpc = null
+);
 
 /// <summary>A value the interface shows by name, such as <c>mining.level</c>.</summary>
 public abstract class NamedValue
 {
-    private protected NamedValue(string name, string module) => (Name, Module) = (name, module);
+    private protected NamedValue(string name, string module)
+    {
+        (Name, Module) = (name, module);
+    }
 
     /// <summary>The name a label refers to.</summary>
     public string Name { get; }
@@ -101,7 +104,10 @@ public sealed class NamedValue<TComponent, TValue> : NamedValue
     private readonly Func<TComponent, TValue> _read;
 
     internal NamedValue(string name, string module, Func<TComponent, TValue> read)
-        : base(name, module) => _read = read;
+        : base(name, module)
+    {
+        _read = read;
+    }
 
     /// <inheritdoc />
     public override Type ComponentType => typeof(TComponent);
@@ -125,8 +131,10 @@ public sealed class NamedValue<TComponent, TValue> : NamedValue
 /// <summary>A named action on a key that sends a command.</summary>
 public abstract class CommandBinding
 {
-    private protected CommandBinding(string name, string module, InputControl key) =>
+    private protected CommandBinding(string name, string module, InputControl key)
+    {
         (Name, Module, Key) = (name, module, key);
+    }
 
     /// <summary>The action's name.</summary>
     public string Name { get; }
@@ -169,7 +177,8 @@ internal sealed class CommandBinding<TCommand>(
     string module,
     InputControl key,
     Func<InputContext, TCommand> create,
-    Func<InputContext, bool>? when) : CommandBinding(name, module, key)
+    Func<InputContext, bool>? when
+) : CommandBinding(name, module, key)
     where TCommand : struct
 {
     public override Type CommandType => typeof(TCommand);
@@ -186,7 +195,10 @@ internal sealed class CommandBinding<TCommand>(
 /// <summary>A client module's reaction to one server event.</summary>
 public abstract class ModuleEventHandler
 {
-    private protected ModuleEventHandler(string module) => Module = module;
+    private protected ModuleEventHandler(string module)
+    {
+        Module = module;
+    }
 
     /// <summary>The module that added the handler.</summary>
     public string Module { get; }
@@ -201,9 +213,8 @@ public abstract class ModuleEventHandler
     public abstract bool TryHandle(object value, IClientEventSink sink);
 }
 
-internal sealed class ModuleEventHandler<TEvent>(
-    string module,
-    Action<TEvent, IClientEventSink> handle) : ModuleEventHandler(module)
+internal sealed class ModuleEventHandler<TEvent>(string module, Action<TEvent, IClientEventSink> handle)
+    : ModuleEventHandler(module)
     where TEvent : struct
 {
     public override Type EventType => typeof(TEvent);
@@ -223,10 +234,10 @@ internal sealed class ModuleEventHandler<TEvent>(
 /// <summary>Collects the values and bindings of a game.</summary>
 public sealed class ClientBuilder : GamePartBuilder
 {
-    private readonly Dictionary<string, NamedValue> _values = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, CommandBinding> _bindings = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, EntityVisual> _visuals = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ModuleEventSound> _eventSounds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, NamedValue> _values = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, CommandBinding> _bindings = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, EntityVisual> _visuals = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, ModuleEventSound> _eventSounds = [with(StringComparer.Ordinal)];
     private readonly List<ModuleEventHandler> _eventHandlers = [];
     private readonly List<ModuleWindow> _windows = [];
 
@@ -257,7 +268,8 @@ public sealed class ClientBuilder : GamePartBuilder
         string action,
         InputControl key,
         Func<InputContext, TCommand> create,
-        Func<InputContext, bool>? when = null)
+        Func<InputContext, bool>? when = null
+    )
         where TCommand : struct
     {
         ModuleNames.Check("action", action, Game.CurrentModule);
@@ -329,7 +341,7 @@ public sealed class ClientBuilder : GamePartBuilder
             throw new ModuleException($"{Module}: window '{name}' is already added by {existing.Module}.");
         }
 
-        bool builtIn = Game.CurrentModule?.Assembly == typeof(ClientBuilder).Assembly;
+        var builtIn = Game.CurrentModule?.Assembly == typeof(ClientBuilder).Assembly;
         _windows.Add(new ModuleWindow(name, Module, builtIn, create));
         return this;
     }
@@ -344,14 +356,16 @@ public sealed class ClientBuilder : GamePartBuilder
             [.. _eventHandlers],
             [.. _visuals.Values.OrderBy(v => v.Name, StringComparer.Ordinal)],
             [.. _eventSounds.Values.OrderBy(s => s.Name, StringComparer.Ordinal)],
-            [.. _windows.OrderByDescending(w => w.BuiltIn)]);
+            [.. _windows.OrderByDescending(w => w.BuiltIn)]
+        );
 
         foreach (var value in client.Values)
         {
             if (!model.Components.Contains(value.ComponentType))
             {
                 throw new ModuleException(
-                    $"{value.Module}: '{value.Name}' uses {value.ComponentType.Name}, which no module registers with AddComponent.");
+                    $"{value.Module}: '{value.Name}' uses {value.ComponentType.Name}, which no module registers with AddComponent."
+                );
             }
         }
 
@@ -360,7 +374,8 @@ public sealed class ClientBuilder : GamePartBuilder
             if (!model.Components.Contains(visual.ComponentType))
             {
                 throw new ModuleException(
-                    $"{visual.Module}: '{visual.Name}' uses {visual.ComponentType.Name}, which no module registers with AddComponent.");
+                    $"{visual.Module}: '{visual.Name}' uses {visual.ComponentType.Name}, which no module registers with AddComponent."
+                );
             }
         }
 
@@ -369,7 +384,8 @@ public sealed class ClientBuilder : GamePartBuilder
             if (!model.Commands.Contains(binding.CommandType))
             {
                 throw new ModuleException(
-                    $"{binding.Module}: '{binding.Name}' uses {binding.CommandType.Name}, which no module registers with AddCommand.");
+                    $"{binding.Module}: '{binding.Name}' uses {binding.CommandType.Name}, which no module registers with AddCommand."
+                );
             }
         }
 
@@ -378,7 +394,8 @@ public sealed class ClientBuilder : GamePartBuilder
             if (!model.Events.Contains(handler.EventType))
             {
                 throw new ModuleException(
-                    $"{handler.Module}: an event handler uses {handler.EventType.Name}, which no module registers with AddEvent.");
+                    $"{handler.Module}: an event handler uses {handler.EventType.Name}, which no module registers with AddEvent."
+                );
             }
         }
 
@@ -387,7 +404,8 @@ public sealed class ClientBuilder : GamePartBuilder
             if (!model.Events.Contains(sound.EventType))
             {
                 throw new ModuleException(
-                    $"{sound.Module}: '{sound.Name}' uses {sound.EventType.Name}, which no module registers with AddEvent.");
+                    $"{sound.Module}: '{sound.Name}' uses {sound.EventType.Name}, which no module registers with AddEvent."
+                );
             }
         }
 
@@ -395,7 +413,9 @@ public sealed class ClientBuilder : GamePartBuilder
         {
             model.Warn(
                 $"The key {clash.Key} is bound to more than one action: "
-                + string.Join(", ", clash.Select(b => $"'{b.Name}' ({b.Module})")) + ".");
+                    + string.Join(", ", clash.Select(b => $"'{b.Name}' ({b.Module})"))
+                    + "."
+            );
         }
 
         return client;

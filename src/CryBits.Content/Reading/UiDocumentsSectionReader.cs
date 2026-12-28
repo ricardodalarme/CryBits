@@ -46,7 +46,8 @@ internal static class UiDocumentsSectionReader
             {
                 throw new SectionDecodeException(
                     "The UI documents are duplicated or not in canonical identity order.",
-                    reader.Offset);
+                    reader.Offset
+                );
             }
 
             previous = id;

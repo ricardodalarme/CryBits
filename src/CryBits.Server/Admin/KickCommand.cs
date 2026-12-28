@@ -27,8 +27,7 @@ internal sealed class KickCommand : AdminCommandHandler
     {
         if (command.Arguments.Count < 1 || string.IsNullOrWhiteSpace(command.Arguments[0]))
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError("Usage: kick <player> [reason]."));
+            return Result<AdminResult>.Fail(AdminErrors.InvalidArgumentsError("Usage: kick <player> [reason]."));
         }
 
         var target = command.Arguments[0].Trim();
@@ -49,7 +48,8 @@ internal sealed class KickCommand : AdminCommandHandler
                 return Result<AdminResult>.Fail(scoped.Error);
             }
 
-            var ranked = await _players.CheckRankAsync(command, actor.AccountId, actor.AccessLevel, cancellationToken)
+            var ranked = await _players
+                .CheckRankAsync(command, actor.AccountId, actor.AccessLevel, cancellationToken)
                 .ConfigureAwait(false);
             if (ranked.IsFailure)
             {
@@ -75,8 +75,7 @@ internal sealed class KickCommand : AdminCommandHandler
 
         if (disconnected == 0)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.NotFoundError($"No online player matches '{target}'."));
+            return Result<AdminResult>.Fail(AdminErrors.NotFoundError($"No online player matches '{target}'."));
         }
 
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -90,7 +89,8 @@ internal sealed class KickCommand : AdminCommandHandler
         }
 
         return Result<AdminResult>.Ok(
-            new AdminResult($"Kicked {disconnected} session(s) matching '{target}'.", values));
+            new AdminResult($"Kicked {disconnected} session(s) matching '{target}'.", values)
+        );
     }
 
     private bool MatchesKick(SessionActor actor, string target, Guid? accountId) =>

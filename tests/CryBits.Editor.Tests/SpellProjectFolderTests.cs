@@ -1,6 +1,5 @@
-using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
-using CryBits.Content.Pipeline.Folders;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;

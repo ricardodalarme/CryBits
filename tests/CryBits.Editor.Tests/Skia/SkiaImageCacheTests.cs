@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
-using CryBits.Rendering.Assets;
 using CryBits.Editor.Skia;
+using CryBits.Rendering.Assets;
 using CryBits.Rendering.Tests.Assets;
 
 namespace CryBits.Editor.Tests.Skia;
@@ -20,8 +20,8 @@ public sealed class SkiaImageCacheTests
         var factory = new RecordingSkiaImageFactory();
         using var cache = new SkiaImageCache(source, factory);
 
-        ISkiaImageHandle? first = cache.Get(SpriteId);
-        ISkiaImageHandle? second = cache.Get(SpriteId);
+        var first = cache.Get(SpriteId);
+        var second = cache.Get(SpriteId);
 
         Assert.Same(first, second);
         Assert.Single(factory.Created);
@@ -46,14 +46,14 @@ public sealed class SkiaImageCacheTests
         var factory = new RecordingSkiaImageFactory();
         using var cache = new SkiaImageCache(source, factory);
         cache.Activate(RevisionA);
-        RecordingSkiaImage first = (RecordingSkiaImage)cache.Get(SpriteId)!;
-        RecordingSkiaImage white = (RecordingSkiaImage)cache.GetWhite();
+        var first = (RecordingSkiaImage)cache.Get(SpriteId)!;
+        var white = (RecordingSkiaImage)cache.GetWhite();
 
         cache.Activate(RevisionB);
 
         Assert.True(first.IsDisposed);
         Assert.True(white.IsDisposed);
-        RecordingSkiaImage second = (RecordingSkiaImage)cache.Get(SpriteId)!;
+        var second = (RecordingSkiaImage)cache.Get(SpriteId)!;
         Assert.NotSame(first, second);
         Assert.Equal(3, factory.Created.Count);
     }
@@ -66,7 +66,7 @@ public sealed class SkiaImageCacheTests
         var factory = new RecordingSkiaImageFactory();
         using var cache = new SkiaImageCache(source, factory);
         cache.Activate(RevisionA);
-        RecordingSkiaImage image = (RecordingSkiaImage)cache.Get(SpriteId)!;
+        var image = (RecordingSkiaImage)cache.Get(SpriteId)!;
 
         cache.Activate(RevisionA);
 
@@ -80,7 +80,7 @@ public sealed class SkiaImageCacheTests
         var source = new FakeImageSource();
         source.Images[SpriteId] = new AssetImage(2, 2, AssetImageFormat.Rgba8888, new byte[16]);
         var cache = new SkiaImageCache(source, new RecordingSkiaImageFactory());
-        RecordingSkiaImage image = (RecordingSkiaImage)cache.Get(SpriteId)!;
+        var image = (RecordingSkiaImage)cache.Get(SpriteId)!;
 
         cache.Dispose();
 

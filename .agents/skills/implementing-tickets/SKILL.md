@@ -35,6 +35,7 @@ edit in the main checkout.
 ## While working
 
 - Build and test only the affected project while you iterate. Landing runs everything.
+- Run `dotnet csharpier format .` before committing; the gates check it with `dotnet csharpier check .`.
 - `$work/eng/play.py stop` after changing code; the next call builds and starts it again.
 - Search for an existing type before adding one. This codebase already has most basics.
 - Replace what the ticket replaces. Do not leave the old path beside the new one unless the

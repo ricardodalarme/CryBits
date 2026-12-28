@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using CryBits.Content.Localization;
 using CryBits.Core.Collections;
 using CryBits.Core.Results;
@@ -5,8 +7,6 @@ using CryBits.Networking.Messages;
 using CryBits.Server.Sessions;
 using CryBits.Server.Zones;
 using Microsoft.Extensions.Logging;
-using System.Globalization;
-using System.Text;
 
 namespace CryBits.Server.Admin;
 
@@ -31,24 +31,20 @@ internal sealed class AnnounceCommand : AdminCommandHandler
     public override Task<Result<AdminResult>> RunAsync(AdminCommand command, CancellationToken cancellationToken) =>
         AnnounceAsync(command, cancellationToken);
 
-    private async Task<Result<AdminResult>> AnnounceAsync(
-        AdminCommand command,
-        CancellationToken cancellationToken)
+    private async Task<Result<AdminResult>> AnnounceAsync(AdminCommand command, CancellationToken cancellationToken)
     {
         if (command.Arguments.Count == 0)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError("Usage: announce <message>."));
+            return Result<AdminResult>.Fail(AdminErrors.InvalidArgumentsError("Usage: announce <message>."));
         }
 
         var text = string.Join(' ', command.Arguments).Trim();
         if (text.Length == 0)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError("An announcement message is required."));
+            return Result<AdminResult>.Fail(AdminErrors.InvalidArgumentsError("An announcement message is required."));
         }
 
-        if (text.StartsWith('@') && text.Length > 1 && _content?.Snapshot is { } content)
+        if (text.StartsWith('@', StringComparison.Ordinal) && text.Length > 1 && _content?.Snapshot is { } content)
         {
             var localizationKey = new LocalizationKey(text[1..]);
             if (!localizationKey.IsEmpty)
@@ -66,18 +62,18 @@ internal sealed class AnnounceCommand : AdminCommandHandler
         {
             return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError(
-                    $"An announcement must be 1 to {FixedString256.Capacity} UTF-8 bytes of text."));
+                    $"An announcement must be 1 to {FixedString256.Capacity} UTF-8 bytes of text."
+                )
+            );
         }
 
         var sent = 0;
         var payload = new System.Buffers.ArrayBufferWriter<byte>(128);
-        if (!MessageRegistry.TryWrite(
-                MessageIds.ServerNotice,
-                new ServerNotice(text),
-                payload))
+        if (!MessageRegistry.TryWrite(MessageIds.ServerNotice, new ServerNotice(text), payload))
         {
             return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError("The announcement could not be encoded."));
+                AdminErrors.InvalidArgumentsError("The announcement could not be encoded.")
+            );
         }
 
         foreach (var actor in _sessions.Sessions)
@@ -89,17 +85,19 @@ internal sealed class AnnounceCommand : AdminCommandHandler
 
             try
             {
-                await actor.Frames
-                    .SendAsync(MessageIds.ServerNotice, MessageChannel.Control, payload.WrittenMemory, cancellationToken)
+                await actor
+                    .Frames.SendAsync(
+                        MessageIds.ServerNotice,
+                        MessageChannel.Control,
+                        payload.WrittenMemory,
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
                 sent++;
             }
             catch (Exception exception) when (exception is not OutOfMemoryException and not OperationCanceledException)
             {
-                _logger.LogDebug(
-                    exception,
-                    "Announcing to session {SessionId} failed.",
-                    actor.Id);
+                _logger.LogDebug(exception, "Announcing to session {SessionId} failed.", actor.Id);
             }
         }
 
@@ -108,8 +106,7 @@ internal sealed class AnnounceCommand : AdminCommandHandler
             ["delivered"] = sent.ToString(CultureInfo.InvariantCulture),
             ["message"] = text,
         };
-        return Result<AdminResult>.Ok(
-            new AdminResult($"Announced to {sent} session(s).", values));
+        return Result<AdminResult>.Ok(new AdminResult($"Announced to {sent} session(s).", values));
     }
 
     private static string Sanitize(string text)

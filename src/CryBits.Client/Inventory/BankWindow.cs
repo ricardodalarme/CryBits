@@ -1,13 +1,10 @@
+using System.Globalization;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
-using CryBits.Client.Shops;
 using CryBits.Content.Definitions;
 using CryBits.Gameplay.Shared.Bank;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Rendering.Views;
 using Gum.Forms.Controls;
 using Microsoft.Xna.Framework.Input;
-using System.Globalization;
 
 namespace CryBits.Client.Inventory;
 
@@ -59,46 +56,50 @@ public sealed class BankWindow : ClientWindow
     public override WindowKind Kind => WindowKind.Items;
 
     /// <inheritdoc />
-    public override void Bind(InterfaceBindings b)
+    public override void Bind(InterfaceBindings bindings)
     {
-        b.Flags["window.bank"] = () => IsOpen;
+        bindings.Flags["window.bank"] = () => IsOpen;
         // An account part emptied after its tabs were removed keeps its buttons while it is looked at.
-        b.Flags["bank.shared.visible"] = () => Current is { HasShared: true } or { Place: BankPlace.Shared };
-        b.Flags["bank.mine.open"] = () => Current is { Place: BankPlace.Personal, HasShared: true };
-        b.Flags["bank.shared.open"] = () => Current is { Place: BankPlace.Shared };
-        b.Flags["bank.tabs.visible"] = () => Tabs() > 1;
-        b.Flags["bank.buy.visible"] = () => TabPrice() is not null;
-        b.Actions["rpg.close_bank"] = () => IsOpen = false;
-        b.Actions["rpg.bank_mine"] = () => Look(BankPlace.Personal);
-        b.Actions["rpg.bank_account"] = () => Look(BankPlace.Shared);
-        b.Actions["rpg.bank_clear"] = () =>
+        bindings.Flags["bank.shared.visible"] = () => Current is { HasShared: true } or { Place: BankPlace.Shared };
+        bindings.Flags["bank.mine.open"] = () => Current is { Place: BankPlace.Personal, HasShared: true };
+        bindings.Flags["bank.shared.open"] = () => Current is { Place: BankPlace.Shared };
+        bindings.Flags["bank.tabs.visible"] = () => Tabs() > 1;
+        bindings.Flags["bank.buy.visible"] = () => TabPrice() is not null;
+        bindings.Actions["rpg.close_bank"] = () => IsOpen = false;
+        bindings.Actions["rpg.bank_mine"] = () => Look(BankPlace.Personal);
+        bindings.Actions["rpg.bank_account"] = () => Look(BankPlace.Shared);
+        bindings.Actions["rpg.bank_clear"] = () =>
         {
             State.Search = string.Empty;
             Context.Changed();
         };
-        b.Actions["rpg.bank_tab"] = () => State.Tab = (State.Tab + 1) % Math.Max(1, Tabs());
-        b.Actions["rpg.bank_buy_tab"] = BuyTab;
-        b.Actions["rpg.bank_sort"] = Sort;
-        b.Actions["rpg.bank_amount"] = () => State.NextStep();
-        b.Actions["rpg.bank_deposit"] = () => MoveMoney(withdraw: false);
-        b.Actions["rpg.bank_withdraw"] = () => MoveMoney(withdraw: true);
-        b.Values["hud.bank_title"] = Title;
-        b.Values["bank.mine"] = () => Context.Texts.Local("ui.bank.personal", "My bank");
-        b.Values["bank.account"] = () => Context.Texts.Local("ui.bank.shared", "Account bank");
-        b.Values["bank.tab"] = TabName;
-        b.Lists["bank.tab_icon"] = TabIcon;
-        b.Values["bank.buy_tab"] = () => Context.Texts.Format("ui.bank.buy_tab", "New tab: {0} gold", TabPrice() ?? 0);
-        b.Values["bank.search"] = () => Context.Texts.Local("ui.bank.search", "Search bag and bank");
-        b.Values["bank.sort"] = () => Context.Texts.Local("ui.bank.sort", "Sort");
-        b.Values["bank.money"] = () => Context.Texts.Format("ui.bank.money", "In the bank: {0} gold", Current?.Money ?? 0);
-        b.Values["bank.amount"] = () => State.Step == 0
-            ? Context.Texts.Local("ui.bank.all", "All")
-            : State.Step.ToString(CultureInfo.InvariantCulture);
-        b.Values["bank.deposit"] = () => Context.Texts.Local("ui.bank.deposit", "Deposit");
-        b.Values["bank.withdraw"] = () => Context.Texts.Local("ui.bank.withdraw", "Withdraw");
-        b.Lists[BankGrid] = Rows;
-        _grids.Declare(b, BankGrid, ItemGridKind.Bank, "bank",
-            () => Context.Texts.Local("ui.bank.hint", "Click to take. Drag items in and out."));
+        bindings.Actions["rpg.bank_tab"] = () => State.Tab = (State.Tab + 1) % Math.Max(1, Tabs());
+        bindings.Actions["rpg.bank_buy_tab"] = BuyTab;
+        bindings.Actions["rpg.bank_sort"] = Sort;
+        bindings.Actions["rpg.bank_amount"] = State.NextStep;
+        bindings.Actions["rpg.bank_deposit"] = () => MoveMoney(withdraw: false);
+        bindings.Actions["rpg.bank_withdraw"] = () => MoveMoney(withdraw: true);
+        bindings.Values["hud.bank_title"] = Title;
+        bindings.Values["bank.mine"] = () => Context.Texts.Local("ui.bank.personal", "My bank");
+        bindings.Values["bank.account"] = () => Context.Texts.Local("ui.bank.shared", "Account bank");
+        bindings.Values["bank.tab"] = TabName;
+        bindings.Lists["bank.tab_icon"] = TabIcon;
+        bindings.Values["bank.buy_tab"] = () =>
+            Context.Texts.Format("ui.bank.buy_tab", "New tab: {0} gold", TabPrice() ?? 0);
+        bindings.Values["bank.search"] = () => Context.Texts.Local("ui.bank.search", "Search bag and bank");
+        bindings.Values["bank.sort"] = () => Context.Texts.Local("ui.bank.sort", "Sort");
+        bindings.Values["bank.money"] = () =>
+            Context.Texts.Format("ui.bank.money", "In the bank: {0} gold", Current?.Money ?? 0);
+        bindings.Values["bank.amount"] = () =>
+            State.Step == 0
+                ? Context.Texts.Local("ui.bank.all", "All")
+                : State.Step.ToString(CultureInfo.InvariantCulture);
+        bindings.Values["bank.deposit"] = () => Context.Texts.Local("ui.bank.deposit", "Deposit");
+        bindings.Values["bank.withdraw"] = () => Context.Texts.Local("ui.bank.withdraw", "Withdraw");
+        bindings.Lists[BankGrid] = Rows;
+        _grids.Declare(bindings, BankGrid, ItemGridKind.Bank, "bank", () =>
+            Context.Texts.Local("ui.bank.hint", "Click to take. Drag items in and out.")
+        );
     }
 
     /// <inheritdoc />
@@ -169,7 +170,9 @@ public sealed class BankWindow : ClientWindow
         var tabs = Math.Min(free + shown.BoughtTabs, BankDefinition.MaxTabs);
 
         // What a game that made its banks smaller left beyond the end is still there to take.
-        return shown.Items.IsEmpty ? tabs : Math.Max(tabs, (shown.Items.Max(static stack => stack.Slot) / bank.TabSlots) + 1);
+        return shown.Items.IsEmpty
+            ? tabs
+            : Math.Max(tabs, (shown.Items.Max(static stack => stack.Slot) / bank.TabSlots) + 1);
     }
 
     private long? TabPrice()
@@ -186,7 +189,7 @@ public sealed class BankWindow : ClientWindow
     private string Title() =>
         Definition is { } bank ? Context.Texts.Text(bank.Name) : Context.Texts.Local("ui.hud.bank_title", "Bank");
 
-    private IReadOnlyList<ListEntry> Rows()
+    private List<ListEntry> Rows()
     {
         _slots.Clear();
         if (Current is not { } shown || Definition is not { } bank)
@@ -203,34 +206,40 @@ public sealed class BankWindow : ClientWindow
         else
         {
             // A search looks through every tab, and shows as many finds as one tab holds.
-            _slots.AddRange(shown.Items
-                .Where(stack => State.Matches(Context.Names.Item(stack.Item)))
-                .Take(bank.TabSlots)
-                .Select(static stack => stack.Slot));
+            _slots.AddRange(
+                shown
+                    .Items.Where(stack => State.Matches(Context.Names.Item(stack.Item)))
+                    .Take(bank.TabSlots)
+                    .Select(static stack => stack.Slot)
+            );
         }
 
         var rows = new List<ListEntry>(bank.TabSlots);
         foreach (var slot in _slots)
         {
-            if (!held.TryGetValue(slot, out var stack) || !Context.Content.Definitions.Items.TryGet(stack.Item, out var item))
+            if (
+                !held.TryGetValue(slot, out var stack)
+                || !Context.Content.Definitions.Items.TryGet(stack.Item, out var item)
+            )
             {
                 rows.Add(Empty());
                 continue;
             }
 
             var at = stack;
-            rows.Add(new ListEntry(
-                $"{Context.Texts.Text(item.Name)} x{stack.Amount}",
-                () => Withdraw(at),
-                new ItemSlot(
-                    item.Icon,
-                    stack.Amount > 1 ? stack.Amount.ToString(CultureInfo.InvariantCulture) : string.Empty,
-                    ItemText.Describe(
-                        Context,
-                        item,
-                        Context.Texts.Local("ui.bank.hint_take", "Click to take")),
-                    ItemLooks.Rarity(Context.Content, item),
-                    Accent: ItemLooks.Tint(Context.Content, item))));
+            rows.Add(
+                new ListEntry(
+                    $"{Context.Texts.Text(item.Name)} x{stack.Amount}",
+                    () => Withdraw(at),
+                    new ItemSlot(
+                        item.Icon,
+                        stack.Amount > 1 ? stack.Amount.ToString(CultureInfo.InvariantCulture) : string.Empty,
+                        ItemText.Describe(Context, item, Context.Texts.Local("ui.bank.hint_take", "Click to take")),
+                        ItemLooks.Rarity(Context.Content, item),
+                        Accent: ItemLooks.Tint(Context.Content, item)
+                    )
+                )
+            );
         }
 
         while (rows.Count < bank.TabSlots)
@@ -244,9 +253,10 @@ public sealed class BankWindow : ClientWindow
     }
 
     private bool Send<T>(T command)
-        where T : struct => _grids.Send(
-            [ItemGridKind.Bank, ItemGridKind.Inventory],
-            () => Context.Session.Commands.SendModuleCommandAsync(command));
+        where T : struct =>
+        _grids.Send([ItemGridKind.Bank, ItemGridKind.Inventory], () =>
+            Context.Session.Commands.SendModuleCommandAsync(command)
+        );
 
     private void Look(BankPlace place)
     {
@@ -270,7 +280,14 @@ public sealed class BankWindow : ClientWindow
 
     private IReadOnlyList<ListEntry> TabIcon() =>
         Current is not null && Look() is { Icon.IsEmpty: false } look
-            ? [new ListEntry(TabName(), () => State.Tab = (State.Tab + 1) % Math.Max(1, Tabs()), new ItemSlot(look.Icon, Tooltip: TabName()))]
+            ?
+            [
+                new ListEntry(
+                    TabName(),
+                    () => State.Tab = (State.Tab + 1) % Math.Max(1, Tabs()),
+                    new ItemSlot(look.Icon, Tooltip: TabName())
+                ),
+            ]
             : [];
 
     private void BuyTab()
@@ -293,7 +310,16 @@ public sealed class BankWindow : ClientWindow
     {
         if (Current is { } shown)
         {
-            Send(new MoveBankItem(shown.Place, stack.Slot, BankPlace.Bag, MoveBankItem.AnySlot, State.Take(stack.Amount), 0));
+            Send(
+                new MoveBankItem(
+                    shown.Place,
+                    stack.Slot,
+                    BankPlace.Bag,
+                    MoveBankItem.AnySlot,
+                    State.Take(stack.Amount),
+                    0
+                )
+            );
         }
     }
 
@@ -304,15 +330,25 @@ public sealed class BankWindow : ClientWindow
     private bool DepositByDrop(ItemGridDrop drop) =>
         Current is { } shown
         && Context.Self?.Inventory is { } inventory
-        && ItemGrids.TrySlot(inventory, drop.FromIndex, out InventorySlotView slot)
+        && ItemGrids.TrySlot(inventory, drop.FromIndex, out var slot)
         && !slot.IsEmpty
-        && Send(new MoveBankItem(
-            BankPlace.Bag, drop.FromIndex, shown.Place, Target(drop.ToIndex), Part(slot.Amount, drop.Split), State.Tab));
+        && Send(
+            new MoveBankItem(
+                BankPlace.Bag,
+                drop.FromIndex,
+                shown.Place,
+                Target(drop.ToIndex),
+                Part(slot.Amount, drop.Split),
+                State.Tab
+            )
+        );
 
     private bool WithdrawByDrop(ItemGridDrop drop) =>
         Current is { } shown
         && Find(drop.FromIndex) is { } stack
-        && Send(new MoveBankItem(shown.Place, stack.Slot, BankPlace.Bag, drop.ToIndex, Part(stack.Amount, drop.Split), 0));
+        && Send(
+            new MoveBankItem(shown.Place, stack.Slot, BankPlace.Bag, drop.ToIndex, Part(stack.Amount, drop.Split), 0)
+        );
 
     private bool MoveByDrop(ItemGridDrop drop) =>
         drop.FromIndex != drop.ToIndex
@@ -365,11 +401,13 @@ public sealed class BankWindow : ClientWindow
         long total = 0;
         if (Context.Self?.Inventory is { } inventory)
         {
-            foreach (InventorySlotView slot in inventory.Slots)
+            foreach (var slot in inventory.Slots)
             {
-                if (!slot.IsEmpty
+                if (
+                    !slot.IsEmpty
                     && Context.Content.Definitions.Items.TryGet(slot.Item, out var item)
-                    && item.Kind == ItemKind.Currency)
+                    && item.Kind == ItemKind.Currency
+                )
                 {
                     total += slot.Amount;
                 }

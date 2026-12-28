@@ -4,7 +4,7 @@ namespace CryBits.Contracts.Common;
 /// The stable reason a command was rejected.
 /// </summary>
 /// <remarks>
-/// The value travels in a <see cref="CryBits.Contracts.Common.CommandRejectedEvent"/> so a
+/// The value travels in a <see cref="CommandRejectedEvent"/> so a
 /// client can explain the rejection
 /// without parsing text. Values are wire data: never renumber an existing member, only append.
 /// </remarks>

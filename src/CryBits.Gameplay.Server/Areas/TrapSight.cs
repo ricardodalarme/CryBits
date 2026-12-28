@@ -5,14 +5,8 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Vitals;
-using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Areas;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Simulation.Ecs;
-using System.Collections.Immutable;
 
 namespace CryBits.Gameplay.Server.Areas;
 
@@ -35,14 +29,17 @@ public static class TrapSight
         World world,
         EntityHandle viewer,
         ReadOnlySpan<EntityKey> partyKeys,
-        EntityHandle entity)
+        EntityHandle entity
+    )
     {
-        if (content is null
+        if (
+            content is null
             || !world.Components.TryGet<AreaState>(out _)
             || !world.Entities.IsAlive(entity)
             || !world.Has<AreaState>(entity)
             || !content.Definitions.Areas.TryGet(world.Read<AreaState>(entity).Definition, out var area)
-            || !area.IsTrap)
+            || !area.IsTrap
+        )
         {
             return false;
         }
@@ -78,7 +75,7 @@ public static class TrapSight
             }
         }
 
-        return !CanDetect(content, world, viewer, entity, state, area);
+        return !CanDetect(content, world, viewer, entity, area);
     }
 
     private static bool CanDetect(
@@ -86,8 +83,8 @@ public static class TrapSight
         World world,
         EntityHandle viewer,
         EntityHandle trap,
-        in AreaState state,
-        AreaDefinition definition)
+        AreaDefinition definition
+    )
     {
         if (!world.Has<Position>(viewer) || !world.Has<Position>(trap))
         {
@@ -101,16 +98,18 @@ public static class TrapSight
             return false;
         }
 
-        long dx = (long)viewerPosition.World.X - trapPosition.World.X;
-        long dy = (long)viewerPosition.World.Y - trapPosition.World.Y;
-        long radius = (long)definition.DetectionRadiusTiles * WorldUnits.PerTile;
+        var dx = (long)viewerPosition.World.X - trapPosition.World.X;
+        var dy = (long)viewerPosition.World.Y - trapPosition.World.Y;
+        var radius = (long)definition.DetectionRadiusTiles * WorldUnits.PerTile;
         if ((dx * dx) + (dy * dy) > radius * radius)
         {
             return false;
         }
 
-        if (!string.IsNullOrWhiteSpace(definition.DetectionStatusKey)
-            && StatusRules.HasStatus(content, world, viewer, definition.DetectionStatusKey))
+        if (
+            !string.IsNullOrWhiteSpace(definition.DetectionStatusKey)
+            && StatusRules.HasStatus(content, world, viewer, definition.DetectionStatusKey)
+        )
         {
             return true;
         }
@@ -125,5 +124,4 @@ public static class TrapSight
 
     private static int ResolveStat(ContentSnapshot content, World world, EntityHandle entity, string key) =>
         DerivedVitals.ResolveStat(content, world, entity, key);
-
 }

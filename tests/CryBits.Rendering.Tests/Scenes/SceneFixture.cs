@@ -1,12 +1,12 @@
-using CryBits.Contracts.Common;
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Common;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
-using System.Collections.Immutable;
 
 namespace CryBits.Rendering.Tests.Scenes;
 
@@ -33,8 +33,7 @@ internal static class SceneFixture
     public static readonly ContentHash ChunkHash = ContentHash.FromUtf8("crybits.rendering.fixture.chunk");
 
     /// <summary>The catalog used by every scene test.</summary>
-    public static readonly AssetCatalog Assets = new(
-    [
+    public static readonly AssetCatalog Assets = new([
         Descriptor(Tileset, 64, 32),
         Descriptor(Fringe, 64, 32),
         Descriptor(Character, 32, 32),
@@ -50,9 +49,9 @@ internal static class SceneFixture
     {
         var chunks = ImmutableDictionary.CreateBuilder<ChunkCoord, MapChunk>();
         var entries = new List<ChunkEntry>(coords.Length);
-        foreach (ChunkCoord coord in coords)
+        foreach (var coord in coords)
         {
-            MapChunk chunk = Chunk(coord);
+            var chunk = Chunk(coord);
             chunks.Add(coord, chunk);
             entries.Add(new ChunkEntry(coord, chunk.Hash));
         }
@@ -81,7 +80,8 @@ internal static class SceneFixture
             ChunkHash,
             Layer((0, 1, 0, 0, TileFlags.FlipX)),
             Layer((33, 2, 32, 0, TileFlags.None)),
-            CollisionMask.Empty);
+            CollisionMask.Empty
+        );
 
     /// <summary>Creates a chunk with explicit layers.</summary>
     public static MapChunk Chunk(ChunkCoord coord, TileLayer ground, TileLayer fringe) =>
@@ -95,7 +95,8 @@ internal static class SceneFixture
             hash,
             Layer((0, 1, 0, 0, TileFlags.FlipX)),
             Layer((33, 2, 32, 0, TileFlags.None)),
-            CollisionMask.Empty);
+            CollisionMask.Empty
+        );
 
     /// <summary>Creates a chunk with an explicit payload hash and layers.</summary>
     public static MapChunk Chunk(ChunkCoord coord, ContentHash hash, TileLayer ground, TileLayer fringe) =>
@@ -121,22 +122,26 @@ internal static class SceneFixture
             ImmutableArray.Create(asset),
             ImmutableArray.Create(sourceX),
             ImmutableArray.Create(sourceY),
-            ImmutableArray.Create(flags));
+            ImmutableArray.Create(flags)
+        );
     }
 
     /// <summary>Builds a replica from a keyframe of spawn records.</summary>
     public static ReplicaWorld Replica(params ReplicaSpawn[] spawns)
     {
         var world = new ReplicaWorld();
-        ReplicaApplyResult result = world.Apply(new ReplicaSnapshot(
-            serverTick: 1,
-            snapshotSequence: 1,
-            baselineSequence: 0,
-            ackInputSequence: 0,
-            keyframe: true,
-            spawns,
-            updates: [],
-            despawns: []));
+        var result = world.Apply(
+            new ReplicaSnapshot(
+                serverTick: 1,
+                snapshotSequence: 1,
+                baselineSequence: 0,
+                ackInputSequence: 0,
+                keyframe: true,
+                spawns,
+                updates: [],
+                despawns: []
+            )
+        );
 
         if (!result.Applied)
         {
@@ -153,7 +158,8 @@ internal static class SceneFixture
         EntityKind kind,
         int tileX,
         int tileY,
-        AssetId sprite) =>
+        AssetId sprite
+    ) =>
         new(
             new WireEntityId(wireId),
             key,
@@ -162,7 +168,10 @@ internal static class SceneFixture
                 new PositionView(
                     new TilePosition(tileX, tileY),
                     new WorldPosition(tileX * Tile, tileY * Tile),
-                    Direction.None),
+                    Direction.None
+                ),
                 new AppearanceView(sprite, 0, 0, 0, 0),
-                inventory: null));
+                inventory: null
+            )
+        );
 }

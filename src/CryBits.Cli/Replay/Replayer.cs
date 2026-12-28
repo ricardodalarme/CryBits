@@ -1,7 +1,8 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using CryBits.Cli.Mcp;
 using CryBits.Cli.Services;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Security;
@@ -17,9 +18,6 @@ using CryBits.Server.Zones;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using System.Globalization;
-using System.Net;
-using System.Net.Sockets;
 
 namespace CryBits.Cli.Replay;
 
@@ -32,15 +30,17 @@ public sealed record ReplayResult(
     long? DivergedAt,
     int HashesCompared,
     bool ContentChanged,
-    IReadOnlyList<string> FailedChecks)
+    IReadOnlyList<string> FailedChecks
+)
 {
     /// <inheritdoc />
     public override string ToString()
     {
-        string hashes = DivergedAt is { } tick
-            ? $"the state differs from the recording at tick {tick}" + (ContentChanged ? " (the content changed too)" : "")
+        var hashes = DivergedAt is { } tick
+            ? $"the state differs from the recording at tick {tick}"
+                + (ContentChanged ? " (the content changed too)" : "")
             : $"{HashesCompared} state hashes match";
-        string checks = FailedChecks.Count == 0 ? "every check holds" : "FAILED:\n" + string.Join('\n', FailedChecks);
+        var checks = FailedChecks.Count == 0 ? "every check holds" : "FAILED:\n" + string.Join('\n', FailedChecks);
         return $"{hashes}; {checks}";
     }
 }
@@ -61,23 +61,26 @@ public static class Replayer
     public static async Task<ReplayResult> RunAsync(
         Repository repository,
         Recording recording,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(recording);
-        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-replay-");
+        var folder = Directory.CreateTempSubdirectory("crybits-replay-");
         try
         {
-            string source = Path.Combine(repository.Root, recording.Game);
-            ContentBuildOutcome built = new ContentBuildService().Build(
+            var source = Path.Combine(repository.Root, recording.Game);
+            var built = new ContentBuildService().Build(
                 source,
                 ContentBuildService.DefaultAssetRoot(source),
                 folder.FullName,
-                new ContentRevision(recording.Revision));
+                new ContentRevision(recording.Revision)
+            );
             if (!built.Success)
             {
                 throw new InvalidOperationException(
-                    "The game does not build:\n" + string.Join('\n', built.Diagnostics.Select(static d => d.Message)));
+                    "The game does not build:\n" + string.Join('\n', built.Diagnostics.Select(static d => d.Message))
+                );
             }
 
             return await PlayAsync(repository, recording, folder.FullName, cancellationToken).ConfigureAwait(false);
@@ -92,23 +95,26 @@ public static class Replayer
         Repository repository,
         Recording recording,
         string folder,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        int loginPort = FreeTcpPort();
+        var loginPort = FreeTcpPort();
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Server:ConnectionString"] = "Data Source=" + Path.Combine(folder, "server.db") + ";Pooling=False",
-                ["Server:Game"] = folder,
-                ["Server:Development"] = "true",
-                ["Server:ZoneWorldSeed"] = recording.Seed.ToString(CultureInfo.InvariantCulture),
-                ["Server:PasswordHashing:MemorySizeKb"] = "8",
-                ["Server:PasswordHashing:Iterations"] = "1",
-                ["Server:PasswordHashing:Parallelism"] = "1",
-                ["Server:Network:LoginHost"] = "127.0.0.1",
-                ["Server:Network:LoginPort"] = loginPort.ToString(CultureInfo.InvariantCulture),
-                ["Server:Network:LoginTls:DataDirectory"] = Path.Combine(folder, "server-data"),
-            })
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Server:ConnectionString"] = "Data Source=" + Path.Combine(folder, "server.db") + ";Pooling=False",
+                    ["Server:Game"] = folder,
+                    ["Server:Development"] = "true",
+                    ["Server:ZoneWorldSeed"] = recording.Seed.ToString(CultureInfo.InvariantCulture),
+                    ["Server:PasswordHashing:MemorySizeKb"] = "8",
+                    ["Server:PasswordHashing:Iterations"] = "1",
+                    ["Server:PasswordHashing:Parallelism"] = "1",
+                    ["Server:Network:LoginHost"] = "127.0.0.1",
+                    ["Server:Network:LoginPort"] = loginPort.ToString(CultureInfo.InvariantCulture),
+                    ["Server:Network:LoginTls:DataDirectory"] = Path.Combine(folder, "server-data"),
+                }
+            )
             .Build();
         var ports = new ReplayPorts();
         var services = new ServiceCollection();
@@ -120,10 +126,10 @@ public static class Replayer
         });
         services.AddSingleton<ISessionCommandSink>(ports);
         services.AddCryBitsServer(configuration);
-        await using ServiceProvider provider = services.BuildServiceProvider();
-        await PersistenceBootstrapper.CreateIfMissingAsync(
-            provider.GetRequiredService<IOptions<ServerOptions>>().Value,
-            cancellationToken).ConfigureAwait(false);
+        await using var provider = services.BuildServiceProvider();
+        await PersistenceBootstrapper
+            .CreateIfMissingAsync(provider.GetRequiredService<IOptions<ServerOptions>>().Value, cancellationToken)
+            .ConfigureAwait(false);
         // Held before the first tick, so the replay sees the recorded day and not today's.
         if (recording.Events.OfType<RecordedDay>().FirstOrDefault() is { } first)
         {
@@ -132,9 +138,9 @@ public static class Replayer
 
         provider.GetRequiredService<TickLoop>().RestoreRecordedStates(recording.Events);
 
-        ServerRuntime runtime = provider.GetRequiredService<ServerRuntime>();
+        var runtime = provider.GetRequiredService<ServerRuntime>();
         // Asked to pause before it starts, so a busy computer cannot run it past the first recorded tick.
-        Task paused = provider.GetRequiredService<TickLoop>().PauseAsync(cancellationToken);
+        var paused = provider.GetRequiredService<TickLoop>().PauseAsync(cancellationToken);
         await runtime.StartAsync(cancellationToken).ConfigureAwait(false);
         await paused.ConfigureAwait(false);
         await using var seen = new PlaySession(repository);
@@ -164,7 +170,8 @@ public static class Replayer
         PlaySession seen,
         Recording recording,
         string folder,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         private readonly TickLoop _host = provider.GetRequiredService<TickLoop>();
         private readonly Dictionary<Guid, string> _players = [];
@@ -176,18 +183,19 @@ public static class Replayer
             await _host.PauseAsync(cancellationToken).ConfigureAwait(false);
             long? diverged = null;
             var compared = 0;
-            foreach (IGrouping<long, RecordingEvent> tick in recording.Events.GroupBy(static e => e.Tick))
+            foreach (var tick in recording.Events.GroupBy(static e => e.Tick))
             {
-                long before = tick.Key - 1 - _host.LastTick.Value;
+                var before = tick.Key - 1 - _host.LastTick.Value;
                 if (before < 0 && tick.Any(static e => e is not (RecordedHash or RecordedDay or RecordedState)))
                 {
                     throw new InvalidOperationException(
-                        $"The replay server was already past tick {tick.Key} before it could be paused.");
+                        $"The replay server was already past tick {tick.Key} before it could be paused."
+                    );
                 }
 
                 await StepAsync(before).ConfigureAwait(false);
                 var joining = new List<(RecordedJoin Join, Task<Player> Player)>();
-                foreach (RecordingEvent happened in tick)
+                foreach (var happened in tick)
                 {
                     switch (happened)
                     {
@@ -235,14 +243,15 @@ public static class Replayer
                 diverged,
                 compared,
                 Recording.HashContent(folder) != recording.Content,
-                [.. recording.Checks.Select(Check).OfType<string>()]);
+                [.. recording.Checks.Select(Check).OfType<string>()]
+            );
         }
 
         private async Task StepAsync(long ticks)
         {
             while (ticks > 0)
             {
-                int chunk = (int)Math.Min(ticks, TicksPerPump);
+                var chunk = (int)Math.Min(ticks, TicksPerPump);
                 await _host.StepAsync(chunk, cancellationToken).ConfigureAwait(false);
                 ticks -= chunk;
                 seen.Pump();
@@ -253,21 +262,22 @@ public static class Replayer
         // The spawn is a request the next tick serves, so this returns once the request waits for that tick.
         private async Task<Task<Player>> JoinAsync(RecordedJoin join)
         {
-            bool known = _accounts.TryGetValue(join.Account, out string? owner);
+            var known = _accounts.TryGetValue(join.Account, out var owner);
             owner ??= join.Name;
             _accounts[join.Account] = owner;
             await SeedAsync(join, owner, createAccount: !known).ConfigureAwait(false);
-            CharacterSpawnQueue spawns = provider.GetRequiredService<CharacterSpawnQueue>();
-            int waiting = spawns.Count;
+            var spawns = provider.GetRequiredService<CharacterSpawnQueue>();
+            var waiting = spawns.Count;
             ports.NextSessions.Enqueue(new SessionId(join.Session));
-            Task<Player> player = Player.JoinAsync(
+            var player = Player.JoinAsync(
                 join.Name,
                 "agent_" + owner.ToLowerInvariant(),
                 ports.Address.Port,
                 folder,
                 register: false,
                 cancellationToken,
-                loginPort: loginPort);
+                loginPort: loginPort
+            );
             await WaitAsync(() => player.IsFaulted || spawns.Count > waiting, $"{join.Name} to ask to enter")
                 .ConfigureAwait(false);
             if (player.IsFaulted)
@@ -285,16 +295,16 @@ public static class Replayer
                 return;
             }
 
-            CharacterState state = CharacterStateJson.TryDeserialize(join.State) is { IsSuccess: true } read
+            var state = CharacterStateJson.TryDeserialize(join.State) is { IsSuccess: true } read
                 ? read.Value
                 : throw new InvalidOperationException($"The recorded state of {join.Name} can no longer be read.");
             var factory = provider.GetRequiredService<IPersistenceStoreFactory>();
-            await using IPersistenceScope scope = await factory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
-            DateTimeOffset now = TimeProvider.System.GetUtcNow();
+            await using var scope = await factory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
+            var now = TimeProvider.System.GetUtcNow();
             if (createAccount)
             {
                 var hasher = provider.GetRequiredService<IPasswordHasher>();
-                string username = "agent_" + owner.ToLowerInvariant();
+                var username = "agent_" + owner.ToLowerInvariant();
                 var account = new AccountRecord(
                     join.Account,
                     NameRules.Normalize(username),
@@ -305,11 +315,14 @@ public static class Replayer
                     Status: 0,
                     Version: 0,
                     now,
-                    now);
+                    now
+                );
                 var stored = await scope.Accounts.CreateAsync(account, cancellationToken).ConfigureAwait(false);
                 if (stored.IsFailure)
                 {
-                    throw new InvalidOperationException($"Could not create the account of {join.Name}: {stored.Error.Message}");
+                    throw new InvalidOperationException(
+                        $"Could not create the account of {join.Name}: {stored.Error.Message}"
+                    );
                 }
             }
 
@@ -324,7 +337,8 @@ public static class Replayer
                 Version: 0,
                 now,
                 now,
-                LastSeenAt: null);
+                LastSeenAt: null
+            );
             var saved = await scope.Characters.CreateAsync(character, cancellationToken).ConfigureAwait(false);
             if (saved.IsFailure)
             {
@@ -336,7 +350,7 @@ public static class Replayer
 
         private async Task LeaveAsync(RecordedLeave leave)
         {
-            if (!_players.Remove(leave.Session, out string? name))
+            if (!_players.Remove(leave.Session, out var name))
             {
                 return;
             }
@@ -344,9 +358,8 @@ public static class Replayer
             await seen.LeaveAsync(name).ConfigureAwait(false);
             var sessions = provider.GetRequiredService<ISessionManager>();
             var id = new SessionId(leave.Session);
-            await WaitAsync(
-                () => !sessions.TryGet(id, out SessionActor actor) || actor.HasDisconnected,
-                $"{name} to disconnect").ConfigureAwait(false);
+            await WaitAsync(() => !sessions.TryGet(id, out var actor) || actor.HasDisconnected, $"{name} to disconnect")
+                .ConfigureAwait(false);
         }
 
         private void Enqueue(RecordedCommand command)
@@ -356,7 +369,8 @@ public static class Replayer
                 new SessionId(command.Session),
                 (ChannelKind)command.Channel,
                 command.Sequence,
-                command.Payload);
+                command.Payload
+            );
             if (!queue.TryEnqueue(frame))
             {
                 throw new InvalidOperationException($"The server's command queue is full at tick {command.Tick}.");
@@ -379,8 +393,8 @@ public static class Replayer
                 return $"{check}: {name} is not playing at the end";
             }
 
-            Player player = seen.Find(name);
-            string observed = seen.With(() =>
+            var player = seen.Find(name);
+            var observed = seen.With(() =>
             {
                 player.Reported = 0;
                 return seen.Observe(player);
@@ -397,7 +411,7 @@ public static class Replayer
     public static (string Player, bool Has, string Text) Parse(string check)
     {
         ArgumentNullException.ThrowIfNull(check);
-        string[] parts = check.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
+        var parts = check.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
         return parts is [var name, var verb and ("has" or "lacks"), var text]
             ? (name, verb == "has", text)
             : throw new InvalidOperationException($"A check is 'Name has text' or 'Name lacks text', not '{check}'.");

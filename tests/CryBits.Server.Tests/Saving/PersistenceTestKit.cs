@@ -1,4 +1,4 @@
-using CryBits.Content.Catalogs;
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
@@ -12,7 +12,6 @@ using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence.Models;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Saving;
 
@@ -32,18 +31,22 @@ internal static class PersistenceTestKit
         ContentId<ClassDefinition>? classId = null,
         long tick = 12,
         InventoryState? inventoryOverride = null,
-        ImmutableArray<CryBits.Contracts.Modules.ModuleSaveSection> sections = default,
-        ImmutableArray<CryBits.Gameplay.Shared.Equipment.EquipmentSaveSlot> customEquipment = default,
-        WorldPosition? at = null)
+        ImmutableArray<Contracts.Modules.ModuleSaveSection> sections = default,
+        ImmutableArray<EquipmentSaveSlot> customEquipment = default,
+        WorldPosition? at = null
+    )
     {
         var record = Record();
-        var inventory = inventoryOverride ?? InventoryState.Empty.WithSlot(
-            inventorySlot,
-            new ItemStack(new ContentId<ItemDefinition>(Guid.Parse("77777777-7777-7777-7777-777777777777")), 2));
+        var inventory = inventoryOverride
+            ?? InventoryState.Empty.WithSlot(
+                inventorySlot,
+                new ItemStack(new ContentId<ItemDefinition>(Guid.Parse("77777777-7777-7777-7777-777777777777")), 2)
+            );
 
         var equipment = EquipmentState.Empty.With(
             EquipmentSlot.Weapon,
-            new ItemStack(new ContentId<ItemDefinition>(Guid.Parse("88888888-8888-8888-8888-888888888888")), 1));
+            new ItemStack(new ContentId<ItemDefinition>(Guid.Parse("88888888-8888-8888-8888-888888888888")), 1)
+        );
 
         var custom = sections.IsDefault ? [] : sections;
         var vitals = new VitalPools(hp, 10, 100, 30);
@@ -64,10 +67,11 @@ internal static class PersistenceTestKit
                 Captured(TestSections.ProgressionSection(progression)),
                 .. custom,
             ],
-            customEquipment);
+            customEquipment
+        );
     }
 
-    private static CryBits.Contracts.Modules.ModuleSaveSection Captured(ModuleSaveSection section) =>
+    private static Contracts.Modules.ModuleSaveSection Captured(ModuleSaveSection section) =>
         new(section.Name, section.Version, section.Data);
 
     public static CharacterRecord WithRecordState(CharacterRecord record, CharacterState state) =>

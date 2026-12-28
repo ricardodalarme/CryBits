@@ -23,4 +23,5 @@ public readonly record struct ContentSection(
     ContentSectionId Id,
     ushort Version,
     ReadOnlyMemory<byte> Payload,
-    bool Compress);
+    bool Compress
+);

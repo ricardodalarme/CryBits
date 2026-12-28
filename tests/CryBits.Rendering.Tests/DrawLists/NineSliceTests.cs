@@ -20,7 +20,8 @@ public sealed class NineSliceTests
             layer: 2,
             ySort: 3,
             sourceWidth: 32,
-            sourceHeight: 16);
+            sourceHeight: 16
+        );
 
         Assert.Equal(9, slices.Length);
         Assert.Equal(new RectF(10, 20, 8, 4), slices[0].Destination);
@@ -50,7 +51,8 @@ public sealed class NineSliceTests
             layer: 0,
             ySort: 0,
             sourceWidth: 32,
-            sourceHeight: 32);
+            sourceHeight: 32
+        );
 
         Assert.NotEmpty(slices);
         Assert.All(slices, slice =>
@@ -73,7 +75,8 @@ public sealed class NineSliceTests
             layer: 0,
             ySort: 0,
             sourceWidth: 16,
-            sourceHeight: 16);
+            sourceHeight: 16
+        );
 
         Assert.Empty(slices);
     }
@@ -89,7 +92,8 @@ public sealed class NineSliceTests
             layer: 0,
             ySort: 0,
             sourceWidth: 16,
-            sourceHeight: 16);
+            sourceHeight: 16
+        );
 
         Assert.Single(slices);
         Assert.Equal(new RectF(0, 0, 10, 10), slices[0].Destination);

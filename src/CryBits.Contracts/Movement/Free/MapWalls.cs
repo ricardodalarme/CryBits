@@ -1,8 +1,7 @@
-using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Movement.Collision;
 
 namespace CryBits.Contracts.Movement.Free;
 

@@ -1,5 +1,6 @@
 using CryBits.Contracts.Common;
 using CryBits.Core.Collections;
+
 namespace CryBits.Networking.Snapshots;
 
 /// <summary>
@@ -39,7 +40,9 @@ public record SnapshotSpawnPolicy
     public virtual BitSet256 Required(EntityKind kind)
     {
         var required = default(BitSet256);
-        if (kind is EntityKind.Player or EntityKind.Npc or EntityKind.GroundItem or EntityKind.Effect or EntityKind.Area)
+        if (
+            kind is EntityKind.Player or EntityKind.Npc or EntityKind.GroundItem or EntityKind.Effect or EntityKind.Area
+        )
         {
             required.Set(SnapshotComponentId.Position);
         }

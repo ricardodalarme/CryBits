@@ -10,9 +10,7 @@ public interface IAdminAuditRepository
     /// <param name="record">The audit record.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
     /// <returns>Success, or a stable persistence failure.</returns>
-    Task<Result> RecordAsync(
-        AdminAuditRecord record,
-        CancellationToken cancellationToken = default);
+    Task<Result> RecordAsync(AdminAuditRecord record, CancellationToken cancellationToken = default);
 
     /// <summary>Reads the newest audit records in reverse chronological order.</summary>
     /// <param name="limit">The maximum number of records.</param>
@@ -20,5 +18,6 @@ public interface IAdminAuditRepository
     /// <returns>The newest records.</returns>
     Task<Result<System.Collections.Immutable.ImmutableArray<AdminAuditRecord>>> ListRecentAsync(
         int limit,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
@@ -25,9 +26,9 @@ public sealed class WeatherFieldTests
     [Fact]
     public void Particles_ThinOutAsTheWeatherFades()
     {
-        var full = Draw(Rain(), seconds: 3, amount: 1).Count;
+        var full = Draw(Rain(), seconds: 3, amount: 1).Length;
 
-        Assert.Equal(full / 2, Draw(Rain(), seconds: 3, amount: 0.5f).Count);
+        Assert.Equal(full / 2, Draw(Rain(), seconds: 3, amount: 0.5f).Length);
         Assert.Empty(Draw(Rain(), seconds: 3, amount: 0));
     }
 
@@ -75,7 +76,12 @@ public sealed class WeatherFieldTests
                         rises.Dequeue();
                     }
 
-                    Assert.True(rises.Count <= 3, FormattableString.Invariant($"{perMinute} a minute flashes {rises.Count} times at {hundredth / 100.0} s."));
+                    Assert.True(
+                        rises.Count <= 3,
+                        FormattableString.Invariant(
+                            $"{perMinute} a minute flashes {rises.Count} times at {hundredth / 100.0} s."
+                        )
+                    );
                 }
 
                 before = now;
@@ -83,16 +89,17 @@ public sealed class WeatherFieldTests
         }
     }
 
-    private static WeatherDefinition Rain() => new()
-    {
-        Id = new ContentId<WeatherDefinition>(Guid.Parse("5eaa0000-0000-4000-8000-000000000001")),
-        Name = new LocalizationKey("weather.rain.name"),
-        Particles = 100,
-        Length = 6,
-        FallSpeed = 200,
-    };
+    private static WeatherDefinition Rain() =>
+        new()
+        {
+            Id = new ContentId<WeatherDefinition>(Guid.Parse("5eaa0000-0000-4000-8000-000000000001")),
+            Name = new LocalizationKey("weather.rain.name"),
+            Particles = 100,
+            Length = 6,
+            FallSpeed = 200,
+        };
 
-    private static IReadOnlyList<DrawCommand> Draw(WeatherDefinition weather, double seconds, float amount)
+    private static ImmutableArray<DrawCommand> Draw(WeatherDefinition weather, double seconds, float amount)
     {
         var builder = new DrawListBuilder();
         WeatherField.AddParticles(builder, View, 8, weather, seconds, amount);

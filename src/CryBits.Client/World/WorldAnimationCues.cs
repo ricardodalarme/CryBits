@@ -71,10 +71,11 @@ public sealed class WorldAnimationCues
     {
         // A spell's own damage must not replace the cast pose, and a hit does not restart an attack
         // whose wind-up already started it.
-        if ((HitOutcome)raised.Detail != HitOutcome.Heal
+        if (
+            (HitOutcome)raised.Detail != HitOutcome.Heal
             && raised.Source != DamageSource.Effect
-            && !(_cues.TryGetValue(raised.Subject, out CharacterAnimationCue cue)
-                && cue.Animation == CharacterAnimation.Attack))
+            && !(_cues.TryGetValue(raised.Subject, out var cue) && cue.Animation == CharacterAnimation.Attack)
+        )
         {
             _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Attack, tick);
         }
@@ -85,18 +86,25 @@ public sealed class WorldAnimationCues
     /// <param name="tick">The shared animation clock tick.</param>
     public void Flinch(in ClientEvent raised, ulong tick)
     {
-        if ((HitOutcome)raised.Detail is not (HitOutcome.Miss or HitOutcome.Dodge
-            or HitOutcome.Immune or HitOutcome.Absorbed or HitOutcome.Heal)
-            && !_dead.Contains(raised.Target))
+        if (
+            (HitOutcome)raised.Detail
+                is not (
+                    HitOutcome.Miss
+                    or HitOutcome.Dodge
+                    or HitOutcome.Immune
+                    or HitOutcome.Absorbed
+                    or HitOutcome.Heal
+                )
+            && !_dead.Contains(raised.Target)
+        )
         {
-            _cues[raised.Target] = new CharacterAnimationCue(
-                CharacterAnimation.Hurt, tick, AttackUnder(raised.Target));
+            _cues[raised.Target] = new CharacterAnimationCue(CharacterAnimation.Hurt, tick, AttackUnder(raised.Target));
         }
     }
 
     // The attack a hit reaction is about to cover, for sheets that do not draw being hit.
     private ulong? AttackUnder(EntityKey entity) =>
-        !_cues.TryGetValue(entity, out CharacterAnimationCue cue) ? null
+        !_cues.TryGetValue(entity, out var cue) ? null
         : cue.Animation == CharacterAnimation.Attack ? cue.StartTick
         : cue.AttackStartTick;
 
@@ -105,7 +113,7 @@ public sealed class WorldAnimationCues
     /// <param name="ticks">How far the clock moved.</param>
     public void Hold(EntityKey entity, ulong ticks)
     {
-        if (_cues.TryGetValue(entity, out CharacterAnimationCue cue))
+        if (_cues.TryGetValue(entity, out var cue))
         {
             _cues[entity] = cue with
             {
@@ -130,9 +138,11 @@ public sealed class WorldAnimationCues
         {
             _dead.Add(entity);
         }
-        else if (_dead.Remove(entity)
-            && _cues.TryGetValue(entity, out CharacterAnimationCue cue)
-            && cue.Animation == CharacterAnimation.Death)
+        else if (
+            _dead.Remove(entity)
+            && _cues.TryGetValue(entity, out var cue)
+            && cue.Animation == CharacterAnimation.Death
+        )
         {
             _cues.Remove(entity);
         }
@@ -146,7 +156,7 @@ public sealed class WorldAnimationCues
     /// <param name="serverTick">The tick of the newest snapshot, which says how long ago it started.</param>
     public void Follow(EntityKey entity, bool moving, EmoteView emote, ulong tick, ulong serverTick = 0)
     {
-        if (moving && _cues.TryGetValue(entity, out CharacterAnimationCue cue) && !cue.Moved)
+        if (moving && _cues.TryGetValue(entity, out var cue) && !cue.Moved)
         {
             _cues[entity] = cue with { Moved = true };
         }
@@ -168,7 +178,7 @@ public sealed class WorldAnimationCues
     /// <returns>The recorded cue, or <see langword="null"/> when the entity has none.</returns>
     public CharacterAnimationCue? CueFor(EntityKey entity)
     {
-        CharacterAnimationCue? cue = _cues.TryGetValue(entity, out CharacterAnimationCue found) ? found : null;
+        CharacterAnimationCue? cue = _cues.TryGetValue(entity, out var found) ? found : null;
         return _emotes.TryGetValue(entity, out var emote)
             ? (cue ?? new CharacterAnimationCue(CharacterAnimation.Idle, 0)) with
             {

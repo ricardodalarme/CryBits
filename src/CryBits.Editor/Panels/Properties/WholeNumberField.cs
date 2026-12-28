@@ -48,15 +48,19 @@ public sealed class WholeNumberField : NumericUpDown
             return;
         }
 
-        var rejected = Text is { } text
-            && (!decimal.TryParse(text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var number)
+        var rejected =
+            Text is { } text
+            && (
+                !decimal.TryParse(text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var number)
                 || number < Minimum
-                || number > Maximum);
+                || number > Maximum
+            );
         if (rejected)
         {
             var message = string.Create(
                 CultureInfo.InvariantCulture,
-                $"Not saved. Enter a whole number from {Minimum} to {Maximum}.");
+                $"Not saved. Enter a whole number from {Minimum} to {Maximum}."
+            );
             var error = new DataValidationException(message);
             DataValidationErrors.SetError(this, error);
 

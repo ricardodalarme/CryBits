@@ -15,5 +15,6 @@ public interface IDescribedSystem : ISystem
         bool enforceWrites = false,
         string? name = null,
         string? stage = null,
-        IReadOnlyList<string>? afterNames = null);
+        IReadOnlyList<string>? afterNames = null
+    );
 }

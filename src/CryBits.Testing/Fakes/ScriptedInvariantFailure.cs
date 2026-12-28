@@ -1,7 +1,7 @@
+using System.Globalization;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Testing.Invariants;
-using System.Globalization;
 
 namespace CryBits.Testing.Fakes;
 
@@ -24,7 +24,8 @@ public sealed class ScriptedInvariantFailure : IInvariantFailureHook
         Tick tick,
         string message,
         InvariantCode code = InvariantCode.Injected,
-        EntityHandle entity = default)
+        EntityHandle entity = default
+    )
     {
         ArgumentNullException.ThrowIfNull(message);
 
@@ -59,7 +60,8 @@ public sealed class ScriptedInvariantFailure : IInvariantFailureHook
             Code,
             tick,
             Entity,
-            string.Create(CultureInfo.InvariantCulture, $"injected failure: {Message}"));
+            string.Create(CultureInfo.InvariantCulture, $"injected failure: {Message}")
+        );
 
         return true;
     }

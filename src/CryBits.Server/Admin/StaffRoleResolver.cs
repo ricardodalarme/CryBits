@@ -1,11 +1,10 @@
-using CryBits.Content.Catalogs;
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
-using CryBits.Persistence;
+using CryBits.Persistence.Models;
 using CryBits.Server.Saving;
 using CryBits.Server.Zones;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Admin;
 
@@ -32,7 +31,8 @@ internal sealed record StaffResolution(
     bool NeedsSecondStaff = false,
     bool RequiresExtraLogin = false,
     bool CannotTradeOrDrop = false,
-    bool HiddenFromRankings = false);
+    bool HiddenFromRankings = false
+);
 
 /// <summary>
 /// Resolves the staff role of an account from the durable assignment and the live content, falling back to
@@ -58,12 +58,13 @@ internal sealed class StaffRoleResolver
     /// <returns>The built-in resolution.</returns>
     public static StaffResolution BuiltIn(byte fallbackAccessLevel)
     {
-        AdminRole role = AdminPermissions.RoleFor(fallbackAccessLevel);
+        var role = AdminPermissions.RoleFor(fallbackAccessLevel);
         return new StaffResolution(
             AdminPermissions.ForRole(role),
             Guid.Empty,
             MissingRole: false,
-            IsOwner: role == AdminRole.Owner);
+            IsOwner: role == AdminRole.Owner
+        );
     }
 
     /// <summary>Resolves the rights for an account, or its built-in level when it has no staff role assignment.</summary>
@@ -74,7 +75,8 @@ internal sealed class StaffRoleResolver
     public async Task<Result<StaffResolution>> ResolveAsync(
         Guid accountId,
         byte fallbackAccessLevel,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (_store is null || accountId == Guid.Empty)
         {
@@ -92,7 +94,9 @@ internal sealed class StaffRoleResolver
 
             return Result<StaffResolution>.Fail(
                 AdminErrors.PersistenceFailedError(
-                    $"The staff role of account {accountId} could not be read: {assignment.Error.Code}."));
+                    $"The staff role of account {accountId} could not be read: {assignment.Error.Code}."
+                )
+            );
         }
 
         var content = _content?.Snapshot;
@@ -112,10 +116,11 @@ internal sealed class StaffRoleResolver
         if (role is null)
         {
             return Result<StaffResolution>.Ok(
-                new StaffResolution(AdminPermission.None, assignment.Value.RoleId, MissingRole: true, IsOwner: false));
+                new StaffResolution(AdminPermission.None, assignment.Value.RoleId, MissingRole: true, IsOwner: false)
+            );
         }
 
-        AdminPermission rights = AdminPermissions.ForRights(role.Rights);
+        var rights = AdminPermissions.ForRights(role.Rights);
         return Result<StaffResolution>.Ok(
             new StaffResolution(
                 rights,
@@ -128,7 +133,8 @@ internal sealed class StaffRoleResolver
                 role.NeedsSecondStaff,
                 role.ExtraLoginStep,
                 role.CannotTradeOrDrop,
-                role.HiddenFromRankings));
+                role.HiddenFromRankings
+            )
+        );
     }
-
 }

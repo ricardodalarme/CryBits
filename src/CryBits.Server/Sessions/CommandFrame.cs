@@ -36,7 +36,8 @@ public readonly record struct CommandFrame(
     uint Sequence,
     MessageChannel Channel,
     ushort MessageId,
-    ReadOnlyMemory<byte> Payload);
+    ReadOnlyMemory<byte> Payload
+);
 
 /// <summary>
 /// How a typed command decoder handled one frame.
@@ -65,7 +66,7 @@ public enum CommandDecodeStatus
 /// <para>
 /// The decoder is expected to build the command through its contract constructor, so an out-of-range slot,
 /// an absent target, a non-cardinal direction, or a non-zero-sequence violation raises
-/// <see cref="CryBits.Contracts.Common.CommandValidationException"/>. Ingress converts that
+/// <see cref="CommandValidationException"/>. Ingress converts that
 /// exception into a <see cref="CommandRejectedEvent"/> and keeps the session and the tick alive.
 /// </para>
 /// <para>
@@ -83,7 +84,6 @@ public interface ICommandMessageDecoder
 {
     /// <summary>What the command of a frame declares.</summary>
     CommandPolicy PolicyOf(in CommandFrame frame) => default;
-
 
     /// <summary>Decodes one frame into the tick's command buffer.</summary>
     /// <param name="frame">The decoded frame and its resolved actor.</param>
@@ -146,7 +146,5 @@ public sealed class DiscardingCommandRejectionSink : ICommandRejectionSink
     public static DiscardingCommandRejectionSink Instance { get; } = new();
 
     /// <inheritdoc />
-    public void Reject(in CommandRejectedEvent rejection)
-    {
-    }
+    public void Reject(in CommandRejectedEvent rejection) { }
 }

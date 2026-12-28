@@ -34,7 +34,8 @@ public sealed class GameContentReloadSource : IContentReloadSource
     public GameContentReloadSource(
         string? gameFolder,
         GameModel? model = null,
-        ILogger<GameContentReloadSource>? logger = null)
+        ILogger<GameContentReloadSource>? logger = null
+    )
     {
         _gameFolder = gameFolder;
         _model = model;
@@ -50,15 +51,17 @@ public sealed class GameContentReloadSource : IContentReloadSource
         {
             return Task.FromResult(
                 Result<ContentSnapshot>.Fail(
-                    AdminErrors.ReloadUnavailableError("No game folder is configured to reload.")));
+                    AdminErrors.ReloadUnavailableError("No game folder is configured to reload.")
+                )
+            );
         }
 
         try
         {
-            ContentSnapshot snapshot = GameContent.Load(_gameFolder, _model?.Effects);
+            var snapshot = GameContent.Load(_gameFolder, _model?.Effects);
             if (_model is not null)
             {
-                DefinitionSet definitions = _model.LoadDefinitions(_gameFolder, snapshot.Definitions);
+                var definitions = _model.LoadDefinitions(_gameFolder, snapshot.Definitions);
                 snapshot = snapshot.WithDefinitions(definitions);
             }
 
@@ -71,8 +74,7 @@ public sealed class GameContentReloadSource : IContentReloadSource
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             _logger?.LogWarning(exception, "Reloading content from {GameFolder} failed.", _gameFolder);
-            return Task.FromResult(
-                Result<ContentSnapshot>.Fail(AdminErrors.ReloadFailedError(exception.Message)));
+            return Task.FromResult(Result<ContentSnapshot>.Fail(AdminErrors.ReloadFailedError(exception.Message)));
         }
     }
 }

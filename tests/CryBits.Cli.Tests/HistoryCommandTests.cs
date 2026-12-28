@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text.Json;
 using CryBits.Cli.Services;
 using CryBits.Content.Definitions;
 using CryBits.Core.History;
@@ -6,9 +8,6 @@ using CryBits.Core.Math;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.Models;
-using System.Collections.Immutable;
-using System.Diagnostics;
-using System.Text.Json;
 
 namespace CryBits.Cli.Tests;
 
@@ -22,7 +21,7 @@ public sealed class HistoryCommandTests
     [Fact]
     public async Task An_administrator_finds_the_copied_sword_removes_both_copies_and_gives_back_the_money()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         var root = Directory.CreateTempSubdirectory("crybits-cli-history-").FullName;
         try
         {
@@ -31,7 +30,15 @@ public sealed class HistoryCommandTests
             await SeedAsync(connection, ct);
             var game = BuildGame(root);
 
-            var follow = await RunAsync(ct, "history", "follow", Sword.ToString("D"), "--database", connection, "--json");
+            var follow = await RunAsync(
+                ct,
+                "history",
+                "follow",
+                Sword.ToString("D"),
+                "--database",
+                connection,
+                "--json"
+            );
             Assert.Equal(0, follow.ExitCode);
             using var followJson = JsonDocument.Parse(follow.Output);
             var entries = followJson.RootElement.GetProperty("entries");
@@ -39,7 +46,10 @@ public sealed class HistoryCommandTests
             Assert.Equal("Shop", entries[0].GetProperty("reason").GetString());
             Assert.Equal("Created", entries[0].GetProperty("kind").GetString());
             var traceId = entries[0].GetProperty("traceId").GetString()!;
-            Assert.Equal("Aria", followJson.RootElement.GetProperty("names").GetProperty(CharacterId.ToString("D")).GetString());
+            Assert.Equal(
+                "Aria",
+                followJson.RootElement.GetProperty("names").GetProperty(CharacterId.ToString("D")).GetString()
+            );
 
             var followText = await RunAsync(ct, "history", "follow", traceId, "--database", connection);
             Assert.Equal(0, followText.ExitCode);
@@ -53,20 +63,35 @@ public sealed class HistoryCommandTests
 
             var take = await RunAsync(
                 ct,
-                "history", "take", "Aria", Sword.ToString("D"), "2",
-                "--database", connection,
-                "--requester", "admin",
-                "--json");
+                "history",
+                "take",
+                "Aria",
+                Sword.ToString("D"),
+                "2",
+                "--database",
+                connection,
+                "--requester",
+                "admin",
+                "--json"
+            );
             Assert.Equal(0, take.ExitCode);
 
             var give = await RunAsync(
                 ct,
-                "history", "give", "Aria", Gold.ToString("D"), "100",
-                "--database", connection,
+                "history",
+                "give",
+                "Aria",
+                Gold.ToString("D"),
+                "100",
+                "--database",
+                connection,
                 "--money",
-                "--game", game,
-                "--requester", "admin",
-                "--json");
+                "--game",
+                game,
+                "--requester",
+                "admin",
+                "--json"
+            );
             Assert.Equal(0, give.ExitCode);
 
             var report = await RunAsync(ct, "history", "report", "--database", connection, "--json");
@@ -117,7 +142,7 @@ public sealed class HistoryCommandTests
     [Fact]
     public async Task Give_refuses_unknown_items_and_impossible_amounts_and_changes_nothing()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         var root = Directory.CreateTempSubdirectory("crybits-cli-history-").FullName;
         try
         {
@@ -128,8 +153,7 @@ public sealed class HistoryCommandTests
 
             async Task RefusedAsync(string expected, params string[] arguments)
             {
-                var run = await RunAsync(
-                    ct, ["history", "give", "Aria", .. arguments, "--database", connection]);
+                var run = await RunAsync(ct, ["history", "give", "Aria", .. arguments, "--database", connection]);
                 Assert.NotEqual(0, run.ExitCode);
                 Assert.Contains(expected, run.Output, StringComparison.OrdinalIgnoreCase);
             }
@@ -160,13 +184,18 @@ public sealed class HistoryCommandTests
         var folder = AppContext.BaseDirectory;
         while (!Directory.Exists(Path.Combine(folder, "samples", "StarterGame")))
         {
-            folder = Path.GetDirectoryName(folder) ?? throw new InvalidOperationException("The sample game is missing.");
+            folder = Path.GetDirectoryName(folder)
+                ?? throw new InvalidOperationException("The sample game is missing.");
         }
 
         var sample = Path.Combine(folder, "samples", "StarterGame");
         var output = Path.Combine(root, "game");
         var outcome = new ContentBuildService().Build(
-            sample, ContentBuildService.DefaultAssetRoot(sample), output, default);
+            sample,
+            ContentBuildService.DefaultAssetRoot(sample),
+            output,
+            default
+        );
         Assert.True(outcome.Success);
         return output;
     }
@@ -196,9 +225,10 @@ public sealed class HistoryCommandTests
                 new InventorySlotState(0, new ContentId<ItemDefinition>(Sword), 2),
                 new InventorySlotState(1, new ContentId<ItemDefinition>(Gold), 100),
             ],
-            ImmutableArray<EquipmentSlotState>.Empty,
+            [],
             42,
-            now);
+            now
+        );
         var account = new AccountRecord(AccountId, "ALICE", "Alice", "hash", "argon2id", 1, 1, 0, now, now);
         var character = new CharacterRecord(
             CharacterId,
@@ -211,22 +241,53 @@ public sealed class HistoryCommandTests
             0,
             now,
             now,
-            null);
+            null
+        );
 
         await using var store = EfPersistenceStore.CreateSqlite(connection);
         Assert.True((await store.Accounts.CreateAsync(account, ct)).IsSuccess);
         Assert.True((await store.Characters.CreateAsync(character, ct)).IsSuccess);
         var shopRows = new ItemHistoryRecord[]
         {
-            new(Guid.CreateVersion7(), Trace, now, 10, ItemHistoryKind.Destroyed, ItemHistoryReason.Shop, true, CharacterId, null, Gold, 100, 200, 100, 0, null),
-            new(Guid.CreateVersion7(), Guid.CreateVersion7(), now, 10, ItemHistoryKind.Created, ItemHistoryReason.Shop, false, CharacterId, null, Sword, 1, 0, 1, 0, null),
+            new(
+                Guid.CreateVersion7(),
+                Trace,
+                now,
+                10,
+                ItemHistoryKind.Destroyed,
+                ItemHistoryReason.Shop,
+                true,
+                CharacterId,
+                null,
+                Gold,
+                100,
+                200,
+                100,
+                0,
+                null
+            ),
+            new(
+                Guid.CreateVersion7(),
+                Guid.CreateVersion7(),
+                now,
+                10,
+                ItemHistoryKind.Created,
+                ItemHistoryReason.Shop,
+                false,
+                CharacterId,
+                null,
+                Sword,
+                1,
+                0,
+                1,
+                0,
+                null
+            ),
         };
         Assert.True((await store.History.AppendBatchAsync([.. shopRows], ct)).IsSuccess);
     }
 
-    private static async Task<(int ExitCode, string Output)> RunAsync(
-        CancellationToken ct,
-        params string[] arguments)
+    private static async Task<(int ExitCode, string Output)> RunAsync(CancellationToken ct, params string[] arguments)
     {
         var start = new ProcessStartInfo("dotnet")
         {

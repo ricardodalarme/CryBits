@@ -1,16 +1,15 @@
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Hotbar;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Server.GroundItems;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Trade;
+using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using System.Collections.Immutable;
-using System.Globalization;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
 
 namespace CryBits.Testing.Scenarios;
 
@@ -169,22 +168,26 @@ public sealed class HarnessScenarioBuilder
         int maxHp = 100,
         int maxMp = 50,
         long experience = 0,
-        int level = 1) =>
-        Player(new PlayerSpawn(
-            key,
-            _map,
-            tile,
-            name,
-            heroClass,
-            inventory ?? InventoryState.Empty,
-            equipment ?? EquipmentState.Empty,
-            hotbar ?? HotbarState.Empty,
-            hp,
-            mp,
-            maxHp,
-            maxMp,
-            experience,
-            level));
+        int level = 1
+    ) =>
+        Player(
+            new PlayerSpawn(
+                key,
+                _map,
+                tile,
+                name,
+                heroClass,
+                inventory ?? InventoryState.Empty,
+                equipment ?? EquipmentState.Empty,
+                hotbar ?? HotbarState.Empty,
+                hp,
+                mp,
+                maxHp,
+                maxMp,
+                experience,
+                level
+            )
+        );
 
     /// <summary>Spawns a player at the scenario start tick from a full spawn record.</summary>
     /// <param name="spawn">The spawn record.</param>
@@ -213,8 +216,8 @@ public sealed class HarnessScenarioBuilder
         ContentId<NpcDefinition> definition,
         int hp,
         int maxHp = -1,
-        int respawnSeconds = 1) =>
-        Npc(new NpcSpawn(key, _map, tile, definition, hp, maxHp < 0 ? hp : maxHp, respawnSeconds));
+        int respawnSeconds = 1
+    ) => Npc(new NpcSpawn(key, _map, tile, definition, hp, maxHp < 0 ? hp : maxHp, respawnSeconds));
 
     /// <summary>Spawns a non-player character at the scenario start tick from a full spawn record.</summary>
     /// <param name="spawn">The spawn record.</param>
@@ -241,8 +244,8 @@ public sealed class HarnessScenarioBuilder
         TilePosition tile,
         ContentId<ItemDefinition> item,
         int amount,
-        long despawnTick = 0) =>
-        GroundItem(new GroundItemSpawn(key, _map, tile, item, amount, despawnTick));
+        long despawnTick = 0
+    ) => GroundItem(new GroundItemSpawn(key, _map, tile, item, amount, despawnTick));
 
     /// <summary>Places a ground stack at the scenario start tick from a full spawn record.</summary>
     /// <param name="spawn">The spawn record.</param>
@@ -297,7 +300,8 @@ public sealed class HarnessScenarioBuilder
             _groundItemDespawnTicks,
             _partyIdSeed,
             _tradeIdSeed,
-            ImmutableArray.CreateRange(_actions));
+            [.. _actions]
+        );
     }
 
     /// <summary>Takes the next monotonic command sequence number.</summary>
@@ -335,7 +339,8 @@ public sealed class HarnessScenarioBuilder
         {
             throw new ArgumentException(
                 $"The scenario already schedules a spawn with the key {key}; entity keys must be unique.",
-                nameof(key));
+                nameof(key)
+            );
         }
     }
 
@@ -350,8 +355,10 @@ public sealed class HarnessScenarioBuilder
             throw new ArgumentException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The scenario already spawns a collidable entity at map {map.Value} tile {tile.X},{tile.Y}; two collidable entities cannot share a tile."),
-                nameof(tile));
+                    $"The scenario already spawns a collidable entity at map {map.Value} tile {tile.X},{tile.Y}; two collidable entities cannot share a tile."
+                ),
+                nameof(tile)
+            );
         }
     }
 }

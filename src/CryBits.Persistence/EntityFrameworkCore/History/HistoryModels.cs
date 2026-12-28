@@ -3,7 +3,7 @@ using CryBits.Core.History;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
 
-namespace CryBits.Persistence.History;
+namespace CryBits.Persistence.EntityFrameworkCore.History;
 
 /// <summary>Stable failure codes of the history queries and administrator repairs.</summary>
 public static class HistoryErrors
@@ -66,7 +66,8 @@ public sealed record HistoryTimeline(
     string Key,
     string MatchedBy,
     ImmutableArray<ItemHistoryRecord> Entries,
-    ImmutableDictionary<Guid, string> Names);
+    ImmutableDictionary<Guid, string> Names
+);
 
 /// <summary>One character's day from the ledger.</summary>
 /// <param name="CharacterId">The character identity.</param>
@@ -87,7 +88,8 @@ public sealed record CharacterDayReport(
     long ItemsLost,
     long MoneyGained,
     long MoneyLost,
-    ImmutableDictionary<Guid, string> Names);
+    ImmutableDictionary<Guid, string> Names
+);
 
 /// <summary>Money made and spent for one reason in a report.</summary>
 /// <param name="Reason">The reason.</param>
@@ -137,7 +139,8 @@ public sealed record HistoryDailyReport(
     DateOnly Day,
     ImmutableArray<MoneyReasonTotal> MoneyByReason,
     ImmutableArray<RichestCharacter> Richest,
-    ImmutableArray<HistoryAlert> Alerts);
+    ImmutableArray<HistoryAlert> Alerts
+);
 
 /// <summary>One item or money movement a repair moves between two characters.</summary>
 /// <param name="FromCharacterId">The character losing the items.</param>
@@ -154,7 +157,8 @@ public sealed record RepairMove(
     string ToName,
     Guid ItemId,
     int Amount,
-    bool IsMoney);
+    bool IsMoney
+);
 
 /// <summary>The outcome of an undo-trade preview or repair.</summary>
 /// <param name="Reference">The trade identity.</param>
@@ -167,7 +171,8 @@ public sealed record UndoTradeResult(
     bool Applied,
     ImmutableArray<RepairMove> Moves,
     string Warning,
-    ImmutableArray<ItemHistoryRecord> Written);
+    ImmutableArray<ItemHistoryRecord> Written
+);
 
 /// <summary>The outcome of a give or take repair.</summary>
 /// <param name="Applied">Whether the repair wrote the character and ledger.</param>
@@ -186,4 +191,5 @@ public sealed record ItemRepairResult(
     int Amount,
     int Before,
     int After,
-    ItemHistoryRecord Written);
+    ItemHistoryRecord Written
+);

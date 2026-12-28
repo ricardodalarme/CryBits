@@ -1,6 +1,6 @@
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Vitals;
@@ -17,9 +17,11 @@ public static class NpcSight
 
     private static bool Hides(World world, EntityHandle player, EntityHandle npc)
     {
-        if (!world.Components.TryGet<HiddenNpcs>(out _)
+        if (
+            !world.Components.TryGet<HiddenNpcs>(out _)
             || !world.Entities.IsAlive(player)
-            || !world.Has<HiddenNpcs>(player))
+            || !world.Has<HiddenNpcs>(player)
+        )
         {
             return false;
         }

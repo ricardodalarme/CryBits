@@ -13,10 +13,7 @@ public readonly record struct PlayOutputLine(bool IsError, string Text);
 /// <param name="FileName">The executable to start.</param>
 /// <param name="Arguments">The arguments, in order.</param>
 /// <param name="WorkingDirectory">The working directory of the process.</param>
-public sealed record PlayProcessSpec(
-    string FileName,
-    ImmutableArray<string> Arguments,
-    string WorkingDirectory)
+public sealed record PlayProcessSpec(string FileName, ImmutableArray<string> Arguments, string WorkingDirectory)
 {
     /// <summary>Environment variables added to the process environment.</summary>
     public IReadOnlyDictionary<string, string> Environment { get; init; } = ImmutableDictionary<string, string>.Empty;
@@ -77,7 +74,7 @@ public sealed class SystemPlayProcessRunner : IPlayProcessRunner
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        foreach (string argument in spec.Arguments)
+        foreach (var argument in spec.Arguments)
         {
             start.ArgumentList.Add(argument);
         }
@@ -87,7 +84,7 @@ public sealed class SystemPlayProcessRunner : IPlayProcessRunner
             start.Environment[pair.Key] = pair.Value;
         }
 
-        Process process = Process.Start(start)
+        var process = Process.Start(start)
             ?? throw new InvalidOperationException($"Could not start '{spec.FileName}'.");
         return new SystemPlayProcess(process);
     }
@@ -143,7 +140,7 @@ public sealed class SystemPlayProcessRunner : IPlayProcessRunner
         public IReadOnlyList<PlayOutputLine> DrainOutput()
         {
             var lines = new List<PlayOutputLine>();
-            while (_output.TryDequeue(out PlayOutputLine line))
+            while (_output.TryDequeue(out var line))
             {
                 lines.Add(line);
             }

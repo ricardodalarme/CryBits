@@ -15,25 +15,17 @@ public abstract class ScreenPart(ScreenContext context)
 
     /// <summary>Adds the names a screen file may bind to this part.</summary>
     /// <param name="bindings">This part's own table; a name another part already declared is refused.</param>
-    public virtual void Bind(InterfaceBindings bindings)
-    {
-    }
+    public virtual void Bind(InterfaceBindings bindings) { }
 
     /// <summary>Runs each frame before the server's events are read.</summary>
-    public virtual void BeginFrame()
-    {
-    }
+    public virtual void BeginFrame() { }
 
     /// <summary>Reacts to one thing that happened.</summary>
     /// <param name="raised">The event. A refused command arrives through <see cref="OnRefused"/> instead.</param>
-    public virtual void OnEvent(in ClientEvent raised)
-    {
-    }
+    public virtual void OnEvent(in ClientEvent raised) { }
 
     /// <summary>Runs each frame after the server's events were read.</summary>
-    public virtual void Update()
-    {
-    }
+    public virtual void Update() { }
 
     /// <summary>The server refused a request. A part that was waiting for it stops and says why.</summary>
     /// <param name="reason">What to tell the player.</param>

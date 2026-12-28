@@ -1,10 +1,10 @@
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Server.Ai;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Ai;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Ai;
@@ -14,18 +14,20 @@ public sealed class NpcChaseTests
 {
     private static readonly TileRect Bounds = new(0, 0, 16, 16);
 
-    private static readonly TilePosition[] Ring =
-    [
-        new(5, 5),
-        new(9, 5),
-        new(9, 9),
-        new(5, 9),
-    ];
+    private static readonly TilePosition[] Ring = [new(5, 5), new(9, 5), new(9, 9), new(5, 9)];
 
     private static readonly TilePosition[] Starts =
     [
-        new(4, 5), new(4, 6), new(4, 7), new(4, 8), new(5, 4),
-        new(6, 4), new(4, 4), new(3, 5), new(5, 3), new(3, 4),
+        new(4, 5),
+        new(4, 6),
+        new(4, 7),
+        new(4, 8),
+        new(5, 4),
+        new(6, 4),
+        new(4, 4),
+        new(3, 5),
+        new(5, 3),
+        new(3, 4),
     ];
 
     /// <summary>Ten NPCs follow a player all the way around a building without stopping or leaving the floor.</summary>
@@ -73,7 +75,8 @@ public sealed class NpcChaseTests
                 var position = zone.World.Read<Position>(npcs[index]).World;
                 Assert.True(
                     FreeMovementKernel.Fits(walls, position, CharacterBody.Box),
-                    $"NPC {index} left the floor at {position} on tick {tick}.");
+                    $"NPC {index} left the floor at {position} on tick {tick}."
+                );
                 if (position == last[index])
                 {
                     maxStuck[index]++;
@@ -97,14 +100,17 @@ public sealed class NpcChaseTests
         {
             Assert.True(
                 maxStuck[index] <= 2 * NpcBrainSystem.ReplanInterval,
-                $"NPC {index} stood still for {maxStuck[index]} ticks in a row.");
+                $"NPC {index} stood still for {maxStuck[index]} ticks in a row."
+            );
             Assert.True(
                 movedTicks[index] > Ticks / 2,
-                $"NPC {index} only moved on {movedTicks[index]} of {Ticks} ticks.");
+                $"NPC {index} only moved on {movedTicks[index]} of {Ticks} ticks."
+            );
             finals[index] = zone.World.Read<Position>(npcs[index]).World;
             Assert.True(
                 finals[index].DistanceSquared(playerFinal) <= 1536L * 1536,
-                $"NPC {index} ended {finals[index]} far from the player at {playerFinal}.");
+                $"NPC {index} ended {finals[index]} far from the player at {playerFinal}."
+            );
         }
 
         Assert.Equal(npcs.Length, finals.Distinct().Count());
@@ -131,7 +137,8 @@ public sealed class NpcChaseTests
             {
                 Assert.True(
                     firstPositions[left].DistanceSquared(firstPositions[right]) >= 128L * 128,
-                    $"Chasers {left} and {right} settled too close: {firstPositions[left]} and {firstPositions[right]}.");
+                    $"Chasers {left} and {right} settled too close: {firstPositions[left]} and {firstPositions[right]}."
+                );
             }
         }
     }
@@ -141,7 +148,8 @@ public sealed class NpcChaseTests
         int ticks,
         out WorldPosition player,
         out WorldPosition[] positions,
-        out CryBits.Core.Hashing.ContentHash hash)
+        out CryBits.Core.Hashing.ContentHash hash
+    )
     {
         var zone = CreateZone(new TilePosition(8, 5), out var playerHandle, out var npcs);
         for (var tick = 1; tick <= ticks; tick++)
@@ -162,14 +170,14 @@ public sealed class NpcChaseTests
     /// <summary>Builds the sixteen-by-sixteen fixture with a three-by-three building in the middle.</summary>
     private static AiZone CreateZone(TilePosition playerTile, out EntityHandle player, out EntityHandle[] npcs)
     {
-        var building = (TilePosition tile) =>
-            tile.X is >= 6 and <= 8 && tile.Y is >= 6 and <= 8;
+        static bool building(TilePosition tile) => tile.X is >= 6 and <= 8 && tile.Y is >= 6 and <= 8;
         var content = AiTestKit.NewContent(
             blocked: building,
             bounds: Bounds,
             movement: new MovementRules(32, 32, 3, 2),
             npcSpeed: 64,
-            aggroRangeTiles: 8);
+            aggroRangeTiles: 8
+        );
         var zone = new AiZone(content);
         player = AiTestKit.AddPlayer(zone, 100, playerTile);
         npcs = new EntityHandle[Starts.Length];

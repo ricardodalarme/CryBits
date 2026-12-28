@@ -78,12 +78,13 @@ public sealed class ItemGridLayout
     public ItemGridCell Cell(int index)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
-        int columns = Columns;
+        var columns = Columns;
         return new ItemGridCell(
-            (index % columns) * (CellWidth + Gap),
-            (index / columns) * (CellHeight + Gap),
+            index % columns * (CellWidth + Gap),
+            index / columns * (CellHeight + Gap),
             CellWidth,
-            CellHeight);
+            CellHeight
+        );
     }
 
     /// <summary>Finds the cell under a point relative to the container.</summary>
@@ -98,22 +99,22 @@ public sealed class ItemGridLayout
             return -1;
         }
 
-        int pitchX = CellWidth + Gap;
-        int pitchY = CellHeight + Gap;
+        var pitchX = CellWidth + Gap;
+        var pitchY = CellHeight + Gap;
         if (x % pitchX >= CellWidth || y % pitchY >= CellHeight)
         {
             return -1;
         }
 
-        int columns = Columns;
-        int column = x / pitchX;
+        var columns = Columns;
+        var column = x / pitchX;
         if (column >= columns)
         {
             return -1;
         }
 
-        int row = y / pitchY;
-        int index = (row * columns) + column;
+        var row = y / pitchY;
+        var index = (row * columns) + column;
         return index < count ? index : -1;
     }
 
@@ -134,10 +135,10 @@ public sealed class ItemGridLayout
             return 0;
         }
 
-        int columns = Columns;
-        int rows = Rows(count);
-        int row = index / columns;
-        int column = index % columns;
+        var columns = Columns;
+        var rows = Rows(count);
+        var row = index / columns;
+        var column = index % columns;
 
         switch (direction)
         {
@@ -153,7 +154,7 @@ public sealed class ItemGridLayout
                 if (row + 1 < rows)
                 {
                     row++;
-                    int lastRowColumns = count - (row * columns);
+                    var lastRowColumns = count - (row * columns);
                     column = Math.Min(column, lastRowColumns - 1);
                 }
 
@@ -257,7 +258,7 @@ public sealed class ItemGridModel
     /// <returns><see langword="true"/> when the selection changed.</returns>
     public bool Select(int index)
     {
-        int next = index < 0 ? -1 : ClampIndex(index);
+        var next = index < 0 ? -1 : ClampIndex(index);
         if (next == SelectedIndex)
         {
             return false;
@@ -282,7 +283,7 @@ public sealed class ItemGridModel
             return Select(0);
         }
 
-        int next = Layout.Navigate(SelectedIndex, Count, direction);
+        var next = Layout.Navigate(SelectedIndex, Count, direction);
         if (next < 0 || next == SelectedIndex)
         {
             return false;

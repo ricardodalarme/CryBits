@@ -1,5 +1,3 @@
-using CryBits.Core.Hashing;
-
 namespace CryBits.Networking.Security;
 
 /// <summary>
@@ -14,10 +12,7 @@ namespace CryBits.Networking.Security;
 public sealed class ConnectTokenAuthority : IDisposable
 {
     private readonly Lock _gate = new();
-    private readonly ConnectTokenKeyRing _keys;
     private readonly ConnectTokenIssuer _issuer;
-    private readonly ConnectTokenHistory _history;
-    private readonly long _serverStartUtcMs;
     private bool _disposed;
 
     /// <summary>Creates the authority for one server process.</summary>
@@ -33,29 +28,31 @@ public sealed class ConnectTokenAuthority : IDisposable
         int historyCapacity = ConnectTokenHistory.DefaultCapacity,
         int maxPendingPerAccount = ConnectTokenHistory.DefaultMaxPendingPerAccount,
         ISecureRandomSource? random = null,
-        Func<long>? monotonicMilliseconds = null)
+        Func<long>? monotonicMilliseconds = null
+    )
     {
-        _serverStartUtcMs = serverStartUtcMs;
-        _keys = new ConnectTokenKeyRing(random, monotonicMilliseconds, lifetimeMilliseconds);
-        _issuer = new ConnectTokenIssuer(_keys, random, lifetimeMilliseconds);
-        _history = new ConnectTokenHistory(
+        ServerStartUtcMs = serverStartUtcMs;
+        Keys = new ConnectTokenKeyRing(random, monotonicMilliseconds, lifetimeMilliseconds);
+        _issuer = new ConnectTokenIssuer(Keys, random, lifetimeMilliseconds);
+        History = new ConnectTokenHistory(
             historyCapacity,
             maxPendingPerAccount,
             lifetimeMilliseconds,
-            serverStartUtcMs);
+            serverStartUtcMs
+        );
     }
 
     /// <summary>The server start wall-clock value in Unix milliseconds.</summary>
-    public long ServerStartUtcMs => _serverStartUtcMs;
+    public long ServerStartUtcMs { get; }
 
     /// <summary>The configured token lifetime in milliseconds.</summary>
     public long LifetimeMilliseconds => _issuer.LifetimeMilliseconds;
 
     /// <summary>The underlying key ring, for operator rotation and tests.</summary>
-    public ConnectTokenKeyRing Keys => _keys;
+    public ConnectTokenKeyRing Keys { get; }
 
     /// <summary>The single-use history, for tests and diagnostics.</summary>
-    public ConnectTokenHistory History => _history;
+    public ConnectTokenHistory History { get; }
 
     /// <summary>Issues a single-use token for an account and its canonical bound address.</summary>
     /// <param name="accountId">The authenticated account.</param>
@@ -67,7 +64,8 @@ public sealed class ConnectTokenAuthority : IDisposable
         Guid accountId,
         long credentialVersion,
         CanonicalClientAddress boundClientAddress,
-        long nowUtcMs)
+        long nowUtcMs
+    )
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         lock (_gate)
@@ -84,7 +82,7 @@ public sealed class ConnectTokenAuthority : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         lock (_gate)
         {
-            return _keys.Rotate(monotonicMs);
+            return Keys.Rotate(monotonicMs);
         }
     }
 
@@ -98,7 +96,8 @@ public sealed class ConnectTokenAuthority : IDisposable
         ReadOnlySpan<byte> token,
         long monotonicMs,
         out ConnectTokenContents? contents,
-        out ConnectTokenHeader header)
+        out ConnectTokenHeader header
+    )
     {
         contents = null;
         header = default;
@@ -110,7 +109,7 @@ public sealed class ConnectTokenAuthority : IDisposable
         Span<byte> key = stackalloc byte[32];
         try
         {
-            if (!_keys.TryResolve(header.KeyId, monotonicMs, key))
+            if (!Keys.TryResolve(header.KeyId, monotonicMs, key))
             {
                 return false;
             }
@@ -132,6 +131,6 @@ public sealed class ConnectTokenAuthority : IDisposable
         }
 
         _disposed = true;
-        _keys.Dispose();
+        Keys.Dispose();
     }
 }

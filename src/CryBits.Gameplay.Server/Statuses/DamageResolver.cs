@@ -1,21 +1,21 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Vitals;
 
 namespace CryBits.Gameplay.Server.Statuses;
 
@@ -50,21 +50,22 @@ public static class DamageResolver
         int amount,
         ContentId<DamageTypeDefinition>? damageType,
         bool periodic,
-        int shieldAvailable = -1)
+        int shieldAvailable = -1
+    )
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(world);
 
         var creditedAttacker = FightRules.Credit(world, attacker);
         var creditedTarget = FightRules.Credit(world, target);
-        var shield = shieldAvailable >= 0
-            ? shieldAvailable
-            : StatusRules.HasComponent(world, target) ? world.Read<ActiveStatuses>(target).TotalShield : 0;
-        var fairPlay = attacker != target
-            && world.Has<PlayerProfile>(creditedAttacker)
-            && world.Has<PlayerProfile>(creditedTarget)
-            ? content.Rules.FairPlay.PlayerDamagePercent
-            : 100;
+        var shield =
+            shieldAvailable >= 0 ? shieldAvailable
+            : StatusRules.HasComponent(world, target) ? world.Read<ActiveStatuses>(target).TotalShield
+            : 0;
+        var fairPlay =
+            attacker != target && world.Has<PlayerProfile>(creditedAttacker) && world.Has<PlayerProfile>(creditedTarget)
+                ? content.Rules.FairPlay.PlayerDamagePercent
+                : 100;
 
         return new DamageInput
         {
@@ -75,7 +76,8 @@ public static class DamageResolver
             AttackerLevel = LevelOf(world, creditedAttacker),
             TargetLevel = LevelOf(world, creditedTarget),
             IsBackAttack = !periodic && IsBackAttack(world, attacker, target),
-            TargetInvulnerable = StatusRules.HasRestriction(content, world, target, StatusRestriction.Invulnerable)
+            TargetInvulnerable =
+                StatusRules.HasRestriction(content, world, target, StatusRestriction.Invulnerable)
                 || FightRules.IsUntouchable(content, world, target)
                 || NpcSight.Apart(world, attacker, target),
             Category = CategoryOf(content, damageType),
@@ -97,7 +99,8 @@ public static class DamageResolver
             in input,
             in rules,
             chance => local.NextBool(chance, PerMille),
-            spread => (int)local.NextInt64(-spread, spread + 1L));
+            spread => (int)local.NextInt64(-spread, spread + 1L)
+        );
         random = local;
         return result;
     }
@@ -135,9 +138,10 @@ public static class DamageResolver
         var vitals = world.Read<VitalPools>(target);
         var removed = Math.Clamp(result.FinalDamage, 0, Math.Max(0, vitals.Hp));
         // Only healing is capped by the maximum: a hit never lowers hit points beyond its own damage.
-        var hitPoints = result.Healing > 0
-            ? (int)Math.Min((long)vitals.Hp + result.Healing, Math.Max(vitals.Hp, vitals.MaxHp))
-            : vitals.Hp - removed;
+        var hitPoints =
+            result.Healing > 0
+                ? (int)Math.Min((long)vitals.Hp + result.Healing, Math.Max(vitals.Hp, vitals.MaxHp))
+                : vitals.Hp - removed;
         if (hitPoints != vitals.Hp)
         {
             using var write = world.Write<VitalPools>(target);
@@ -162,7 +166,8 @@ public static class DamageResolver
         Tick tick,
         in DamageResult result,
         DamageSource source,
-        EntityHandle? credit = null)
+        EntityHandle? credit = null
+    )
     {
         if (events is null)
         {
@@ -170,8 +175,19 @@ public static class DamageResolver
         }
 
         var amount = result.Outcome == HitOutcome.Heal ? result.Healing : result.FinalDamage;
-        events.Emit(new DamageDealtEvent(
-            attacker, target, amount, result.IsCritical, tick, result.Outcome, result.ShieldAbsorbed, source, credit));
+        events.Emit(
+            new DamageDealtEvent(
+                attacker,
+                target,
+                amount,
+                result.IsCritical,
+                tick,
+                result.Outcome,
+                result.ShieldAbsorbed,
+                source,
+                credit
+            )
+        );
     }
 
     private static DamageCategory CategoryOf(ContentSnapshot content, ContentId<DamageTypeDefinition>? type) =>
@@ -186,13 +202,25 @@ public static class DamageResolver
         EntityHandle target,
         Tick tick,
         int restored,
-        EntityHandle? credit = null)
+        EntityHandle? credit = null
+    )
     {
         if (restored > 0)
         {
             // A healer who is gone still leaves a number over the one healed.
-            events?.Emit(new DamageDealtEvent(
-                healer.IsNone ? target : healer, target, restored, false, tick, HitOutcome.Heal, 0, DamageSource.Effect, credit));
+            events?.Emit(
+                new DamageDealtEvent(
+                    healer.IsNone ? target : healer,
+                    target,
+                    restored,
+                    false,
+                    tick,
+                    HitOutcome.Heal,
+                    0,
+                    DamageSource.Effect,
+                    credit
+                )
+            );
         }
     }
 
@@ -209,8 +237,10 @@ public static class DamageResolver
             return world.Read<ProgressionState>(handle).Agility;
         }
 
-        if (world.Has<NpcState>(handle)
-            && content.Definitions.Npcs.TryGet(world.Read<NpcState>(handle).Definition, out var npc))
+        if (
+            world.Has<NpcState>(handle)
+            && content.Definitions.Npcs.TryGet(world.Read<NpcState>(handle).Definition, out var npc)
+        )
         {
             return npc.Stats.Agility;
         }
@@ -249,7 +279,8 @@ public static class DamageResolver
         ContentSnapshot content,
         World world,
         EntityHandle target,
-        ContentId<DamageTypeDefinition>? type)
+        ContentId<DamageTypeDefinition>? type
+    )
     {
         target = FightRules.Credit(world, target);
         if (type is null)
@@ -257,14 +288,18 @@ public static class DamageResolver
             return DamageMath.NeutralPerMille;
         }
 
-        if (world.Has<NpcState>(target)
-            && content.Definitions.Npcs.TryGet(world.Read<NpcState>(target).Definition, out var npc))
+        if (
+            world.Has<NpcState>(target)
+            && content.Definitions.Npcs.TryGet(world.Read<NpcState>(target).Definition, out var npc)
+        )
         {
             return DamageMath.ResistanceOf(npc.Resistances, type);
         }
 
-        if (world.Has<PlayerProfile>(target)
-            && content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(target).Class, out var playerClass))
+        if (
+            world.Has<PlayerProfile>(target)
+            && content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(target).Class, out var playerClass)
+        )
         {
             var resistance = DamageMath.ResistanceOf(playerClass.Resistances, type);
             if (world.Has<EquipmentState>(target))
@@ -284,7 +319,8 @@ public static class DamageResolver
                         resistance = Math.Clamp(
                             resistance + itemResistance,
                             DamageResistance.MinPerMille,
-                            DamageResistance.MaxPerMille);
+                            DamageResistance.MaxPerMille
+                        );
                     }
                 }
             }
@@ -302,6 +338,6 @@ public static class DamageResolver
         ContentSnapshot content,
         World world,
         EntityHandle handle,
-        out StatBlock attributes) =>
-        DerivedVitals.TryResolveAttributes(content, world, handle, out attributes);
+        out StatBlock attributes
+    ) => DerivedVitals.TryResolveAttributes(content, world, handle, out attributes);
 }

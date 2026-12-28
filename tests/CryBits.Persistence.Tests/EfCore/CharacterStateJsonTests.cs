@@ -1,5 +1,6 @@
 using CryBits.Persistence.EntityFrameworkCore.Json;
 using CryBits.Persistence.Models;
+using CryBits.Persistence.Tests.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace CryBits.Persistence.Tests.EfCore;
@@ -37,7 +38,8 @@ public sealed class CharacterStateJsonTests
     [InlineData("\"level\":5", "\"level\":0")]
     public void Deserialize_RejectsADocumentItCannotTrust(string stored, string broken)
     {
-        var json = CharacterStateJson.Serialize(ProviderTestData.RichState())
+        var json = CharacterStateJson
+            .Serialize(ProviderTestData.RichState())
             .Replace(stored, broken, StringComparison.Ordinal);
 
         var result = CharacterStateJson.TryDeserialize(json);
@@ -71,6 +73,5 @@ public sealed class CharacterStateJsonTests
         Assert.Equal(5, row.Level);
     }
 
-    private static string? Failure<T>(CryBits.Core.Results.Result<T> result) =>
-        result.IsFailure ? result.Error.Message : null;
+    private static string? Failure<T>(Core.Results.Result<T> result) => result.IsFailure ? result.Error.Message : null;
 }

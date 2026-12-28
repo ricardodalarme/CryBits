@@ -1,5 +1,5 @@
-using CryBits.Client.Startup;
 using System.Globalization;
+using CryBits.Client.Startup;
 
 namespace CryBits.Client.Desktop;
 
@@ -28,10 +28,15 @@ public sealed record LaunchOptions
     public string? PinStore { get; init; }
 
     /// <summary>The trusted server file in the user's own application data folder.</summary>
-    public static string DefaultPinStore => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
-        "CryBits",
-        "trusted-servers.txt");
+    public static string DefaultPinStore =>
+        Path.Combine(
+            Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData,
+                Environment.SpecialFolderOption.DoNotVerify
+            ),
+            "CryBits",
+            "trusted-servers.txt"
+        );
 
     /// <summary>The zone to enter.</summary>
     public Guid Zone { get; init; } = Guid.Parse("9f1c2a4e-7b3d-4c5a-8e6f-0a1b2c3d4e5f");
@@ -53,9 +58,9 @@ public sealed record LaunchOptions
 
     /// <summary>The usage text.</summary>
     public const string Usage =
-        "CryBits.Client --game <folder> --server <host:port> [--login-port 7778] [--pin <fingerprint> | --trust-ca] [--pin-store <file>] [--zone <guid>] [--size 1280x720] " +
-        "[--single-player [--database <file>] [--server-program <dll>]] " +
-        "[--user <name> --password <text> [--character <name>]] [--screenshot <file.png> [--after <seconds>] [--open <window>]] [--script <file>] [--agent stdio] [--volume 0..1]";
+        "CryBits.Client --game <folder> --server <host:port> [--login-port 7778] [--pin <fingerprint> | --trust-ca] [--pin-store <file>] [--zone <guid>] [--size 1280x720] "
+        + "[--single-player [--database <file>] [--server-program <dll>]] "
+        + "[--user <name> --password <text> [--character <name>]] [--screenshot <file.png> [--after <seconds>] [--open <window>]] [--script <file>] [--agent stdio] [--volume 0..1]";
 
     /// <summary>Reads the command line.</summary>
     /// <param name="args">The arguments.</param>
@@ -68,7 +73,7 @@ public sealed record LaunchOptions
         var options = new LaunchOptions();
         for (var index = 0; index < args.Count; index++)
         {
-            string name = args[index];
+            var name = args[index];
             if (name == "--single-player")
             {
                 options = options with { SinglePlayer = true };
@@ -86,7 +91,7 @@ public sealed record LaunchOptions
                 throw new ArgumentException($"'{name}' needs a value. {Usage}");
             }
 
-            string value = args[++index];
+            var value = args[++index];
             options = name switch
             {
                 "--game" => options with { Game = value },
@@ -100,15 +105,24 @@ public sealed record LaunchOptions
                 "--password" => options with { Play = options.Play with { Password = value } },
                 "--character" => options with { Play = options.Play with { Character = value } },
                 "--screenshot" => options with { Play = options.Play with { Screenshot = value } },
-                "--after" => options with { Play = options.Play with { ScreenshotAfter = double.Parse(value, CultureInfo.InvariantCulture) } },
+                "--after" => options with
+                {
+                    Play = options.Play with { ScreenshotAfter = double.Parse(value, CultureInfo.InvariantCulture) },
+                },
                 "--open" => options with { Play = options.Play with { Open = value } },
                 "--script" => options with { Play = options.Play with { Script = value } },
                 "--agent" => value == "stdio"
-                    ? options with { Play = options.Play with { Agent = true } }
+                    ? options with
+                    {
+                        Play = options.Play with { Agent = true },
+                    }
                     : throw new ArgumentException($"'--agent' takes 'stdio'. {Usage}"),
                 "--database" => options with { Database = value },
                 "--server-program" => options with { ServerProgram = value },
-                "--volume" => options with { Play = options.Play with { Volume = float.Parse(value, CultureInfo.InvariantCulture) } },
+                "--volume" => options with
+                {
+                    Play = options.Play with { Volume = float.Parse(value, CultureInfo.InvariantCulture) },
+                },
                 _ => throw new ArgumentException($"Unknown option '{name}'. {Usage}"),
             };
         }
@@ -118,15 +132,22 @@ public sealed record LaunchOptions
 
     private LaunchOptions WithServer(string value)
     {
-        int colon = value.LastIndexOf(':');
+        var colon = value.LastIndexOf(':', StringComparison.Ordinal);
         return colon < 0
-            ? this with { Host = value }
-            : this with { Host = value[..colon], Port = int.Parse(value[(colon + 1)..], CultureInfo.InvariantCulture) };
+            ? this with
+            {
+                Host = value,
+            }
+            : this with
+            {
+                Host = value[..colon],
+                Port = int.Parse(value[(colon + 1)..], CultureInfo.InvariantCulture),
+            };
     }
 
     private static (int, int) ParseSize(string value)
     {
-        string[] parts = value.Split('x');
+        var parts = value.Split('x');
         return (int.Parse(parts[0], CultureInfo.InvariantCulture), int.Parse(parts[1], CultureInfo.InvariantCulture));
     }
 }

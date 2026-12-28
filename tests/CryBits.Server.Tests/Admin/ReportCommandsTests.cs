@@ -1,5 +1,4 @@
 using CryBits.Server.Admin;
-using CryBits.Server.Tests.Integration;
 using Microsoft.Extensions.Time.Testing;
 
 namespace CryBits.Server.Tests.Admin;
@@ -12,7 +11,7 @@ public sealed class ReportCommandsTests
     {
         var ct = TestContext.Current.CancellationToken;
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero));
-        AdminService admin = CreateAdmin(clock, out FakeAdminAuditRepository audit, out FakeStaffRoleRepository staffRoles);
+        var admin = CreateAdmin(clock, out var audit, out var staffRoles);
         var reporter = Guid.Parse("b0b0b0b0-0000-4000-8000-000000000001");
 
         var first = await admin.ExecuteAsync(Report(reporter, "Alice", "spam"), ct);
@@ -48,7 +47,7 @@ public sealed class ReportCommandsTests
     {
         var ct = TestContext.Current.CancellationToken;
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero));
-        AdminService admin = CreateAdmin(clock, out _, out _);
+        var admin = CreateAdmin(clock, out _, out _);
         var reporter = Guid.Parse("b0b0b0b0-0000-4000-8000-000000000002");
 
         Assert.True((await admin.ExecuteAsync(Report(reporter, "Alice", "old"), ct)).IsSuccess);
@@ -65,10 +64,10 @@ public sealed class ReportCommandsTests
     {
         var ct = TestContext.Current.CancellationToken;
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero));
-        AdminService admin = CreateAdmin(clock, out FakeAdminAuditRepository audit, out _);
+        var admin = CreateAdmin(clock, out var audit, out _);
 
-        const int capacity = 200;
-        for (var index = 0; index <= capacity; index++)
+        const int Capacity = 200;
+        for (var index = 0; index <= Capacity; index++)
         {
             var reporter = Guid.Parse($"b0b0b0b0-0000-4000-8000-{index + 1:x12}");
             var sent = await admin.ExecuteAsync(Report(reporter, "target-" + index, "spam"), ct);
@@ -77,7 +76,10 @@ public sealed class ReportCommandsTests
 
         var listed = await admin.ExecuteAsync(new AdminCommand("reports", []), ct);
         Assert.True(listed.IsSuccess);
-        Assert.Equal(capacity.ToString(System.Globalization.CultureInfo.InvariantCulture), listed.Value.Values["count"]);
+        Assert.Equal(
+            Capacity.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            listed.Value.Values["count"]
+        );
         Assert.Contains("target-200", listed.Value.Values["list"], StringComparison.Ordinal);
         Assert.DoesNotContain("target-0:", listed.Value.Values["list"], StringComparison.Ordinal);
         Assert.DoesNotContain(audit.Records, static record => record.Command == "report");
@@ -93,7 +95,8 @@ public sealed class ReportCommandsTests
     private static AdminService CreateAdmin(
         FakeTimeProvider clock,
         out FakeAdminAuditRepository audit,
-        out FakeStaffRoleRepository staffRoles)
+        out FakeStaffRoleRepository staffRoles
+    )
     {
         audit = new FakeAdminAuditRepository();
         staffRoles = new FakeStaffRoleRepository();
@@ -101,11 +104,13 @@ public sealed class ReportCommandsTests
             new FakeAccountRepository(),
             new FakeCharacterRepository(),
             adminAudit: audit,
-            staffRoles: staffRoles);
+            staffRoles: staffRoles
+        );
         return new AdminService(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             store: store,
-            timeProvider: clock);
+            timeProvider: clock
+        );
     }
 }

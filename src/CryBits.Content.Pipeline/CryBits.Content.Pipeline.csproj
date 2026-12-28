@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <ItemGroup>
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="HarfBuzzSharp" />
@@ -22,18 +21,23 @@
     not allowed in scripts. Roslyn is not trim- or Native-AOT-safe; hosts that load scripts cannot
     use Native AOT (ADR-074).
   -->
-  <Target Name="EmbedScriptReferenceAssemblies"
-          BeforeTargets="AssignTargetPaths"
-          DependsOnTargets="ResolveReferences">
+  <Target
+    Name="EmbedScriptReferenceAssemblies"
+    BeforeTargets="AssignTargetPaths"
+    DependsOnTargets="ResolveReferences"
+  >
     <ItemGroup>
-      <_ScriptReferenceAssembly Include="@(ReferencePath)"
-                                 Condition="$(NetCoreTargetingPackRoot) != '' and $([System.String]::Copy('%(ReferencePath.Identity)').StartsWith('$(NetCoreTargetingPackRoot)')) and '%(ReferencePath.Filename)' != 'Microsoft.CSharp' and ($([System.String]::Copy('%(ReferencePath.Filename)').StartsWith('System')) or '%(ReferencePath.Filename)' == 'mscorlib' or '%(ReferencePath.Filename)' == 'netstandard')" />
+      <_ScriptReferenceAssembly
+        Include="@(ReferencePath)"
+        Condition="$(NetCoreTargetingPackRoot) != '' and $([System.String]::Copy('%(ReferencePath.Identity)').StartsWith('$(NetCoreTargetingPackRoot)')) and '%(ReferencePath.Filename)' != 'Microsoft.CSharp' and ($([System.String]::Copy('%(ReferencePath.Filename)').StartsWith('System')) or '%(ReferencePath.Filename)' == 'mscorlib' or '%(ReferencePath.Filename)' == 'netstandard')"
+      />
       <EmbeddedResource Include="@(_ScriptReferenceAssembly)">
         <LogicalName>CryBits.ScriptReferences.%(Filename)%(Extension)</LogicalName>
       </EmbeddedResource>
     </ItemGroup>
-    <Error Condition="'@(_ScriptReferenceAssembly->Count())' == '0'"
-           Text="No .NET reference assemblies were found in '$(NetCoreTargetingPackRoot)'. Script compilation cannot be built without them." />
+    <Error
+      Condition="'@(_ScriptReferenceAssembly->Count())' == '0'"
+      Text="No .NET reference assemblies were found in '$(NetCoreTargetingPackRoot)'. Script compilation cannot be built without them."
+    />
   </Target>
-
 </Project>

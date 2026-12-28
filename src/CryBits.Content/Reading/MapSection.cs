@@ -1,9 +1,9 @@
+using System.Collections.Immutable;
+using System.Text.Json;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Serialization;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
-using System.Text.Json;
 
 namespace CryBits.Content.Reading;
 
@@ -33,7 +33,11 @@ public static class MapSection
             writer.WriteUInt32(checked((uint)json.Length));
             writer.WriteBytes(json);
             writer.WriteUInt32(checked((uint)map.Chunks.Count));
-            foreach (var chunk in map.Chunks.Values.OrderBy(static found => found.Coord.X).ThenBy(static found => found.Coord.Y))
+            foreach (
+                var chunk in map
+                    .Chunks.Values.OrderBy(static found => found.Coord.X)
+                    .ThenBy(static found => found.Coord.Y)
+            )
             {
                 var payload = MapChunkCodec.Encode(chunk);
                 writer.WriteUInt32(checked((uint)payload.Length));
@@ -61,7 +65,8 @@ public static class MapSection
             reader.EnsureEnd();
             return new MapCatalog(maps);
         }
-        catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidDataException or NotSupportedException)
+        catch (Exception exception)
+            when (exception is JsonException or ArgumentException or InvalidDataException or NotSupportedException)
         {
             // A record refuses a value it cannot hold, and a catalog refuses a repeated id.
             throw new SectionDecodeException(exception.Message, reader.Offset);
@@ -88,15 +93,18 @@ public static class MapSection
             {
                 throw new SectionDecodeException(
                     FormattableString.Invariant(
-                        $"A chunk payload revision {chunk.Revision} differs from its map revision {definition.Revision}."),
-                    reader.Offset);
+                        $"A chunk payload revision {chunk.Revision} differs from its map revision {definition.Revision}."
+                    ),
+                    reader.Offset
+                );
             }
 
             if (!chunks.TryAdd(chunk.Coord, chunk))
             {
                 throw new SectionDecodeException(
                     FormattableString.Invariant($"The chunk '{chunk.Coord.X},{chunk.Coord.Y}' is duplicated."),
-                    reader.Offset);
+                    reader.Offset
+                );
             }
 
             entries.Add(new ChunkEntry(chunk.Coord, chunk.Hash));

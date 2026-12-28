@@ -1,10 +1,8 @@
 using CryBits.Persistence.EntityFrameworkCore;
-using CryBits.Persistence.EntityFrameworkCore.Schema;
-using Microsoft.EntityFrameworkCore;
+#pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
+
 using Npgsql;
 using Testcontainers.PostgreSql;
-
-#pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
 
 namespace CryBits.Persistence.Tests.EfCore;
 
@@ -27,14 +25,13 @@ internal static class PostgresTestServer
     private const string RequiredVariable = "CRYBITS_REQUIRE_POSTGRES";
 
     private static readonly SemaphoreSlim Gate = new(1, 1);
-    private static PostgreSqlContainer? _container;
-    private static string? _skipReason;
+    private static PostgreSqlContainer? Container;
+    private static string? SkipReason;
 
     /// <summary>Returns <see langword="true"/> when PostgreSQL tests must not be skipped.</summary>
     private static bool IsRequired =>
         Environment.GetEnvironmentVariable(RequiredVariable) is { Length: > 0 } value
-        && (value == "1"
-            || (bool.TryParse(value, out var required) && required));
+        && (value == "1" || (bool.TryParse(value, out var required) && required));
 
     /// <summary>Starts the container on first use and returns its connection string.</summary>
     /// <returns>The container connection string.</returns>
@@ -43,31 +40,31 @@ internal static class PostgresTestServer
         await Gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (_skipReason is not null)
+            if (SkipReason is not null)
             {
-                SkipOrFail(_skipReason);
+                SkipOrFail(SkipReason);
             }
 
-            if (_container is not null)
+            if (Container is not null)
             {
-                return _container.GetConnectionString();
+                return Container.GetConnectionString();
             }
 
             try
             {
                 var container = new PostgreSqlBuilder("postgres:17-alpine").Build();
                 await container.StartAsync().ConfigureAwait(false);
-                _container = container;
+                Container = container;
                 return container.GetConnectionString();
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                _skipReason =
-                    "PostgreSQL provider tests require Docker; Testcontainers could not start: " +
-                    $"{exception.GetType().Name}: {exception.Message}. " +
-                    $"Set {RequiredVariable}=1 to make this a failure instead of a skip, and run the " +
-                    "Docker-backed suite before W7-H.";
-                SkipOrFail(_skipReason);
+                SkipReason =
+                    "PostgreSQL provider tests require Docker; Testcontainers could not start: "
+                    + $"{exception.GetType().Name}: {exception.Message}. "
+                    + $"Set {RequiredVariable}=1 to make this a failure instead of a skip, and run the "
+                    + "Docker-backed suite before W7-H.";
+                SkipOrFail(SkipReason);
             }
 
             return string.Empty;
@@ -123,8 +120,7 @@ internal sealed class PostgresTestDatabase : ProviderTestDatabase, IAsyncDisposa
     }
 
     /// <inheritdoc />
-    public override EfPersistenceStore CreateStore() =>
-        EfPersistenceStore.CreatePostgres(ConnectionString);
+    public override EfPersistenceStore CreateStore() => EfPersistenceStore.CreatePostgres(ConnectionString);
 
     /// <summary>Creates a typed PostgreSQL context over this database.</summary>
     /// <returns>A new context the caller disposes.</returns>

@@ -12,65 +12,65 @@ using CryBits.Gameplay.Server.Ai;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Death;
 using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Progression;
-using CryBits.Gameplay.Server.Spells;
-using CryBits.Gameplay.Server.Spawning;
-using CryBits.Gameplay.Server.Summons;
-using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Server.Quests;
+using CryBits.Gameplay.Server.Spawning;
+using CryBits.Gameplay.Server.Spells;
+using CryBits.Gameplay.Server.Summons;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
-using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Spells;
-using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Registration;
-using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Shared.Effects;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Summons;
 
 /// <summary>Covers summon lifecycle, ownership credit, limits, duration, orders and rules.</summary>
 public sealed class SummonTests
 {
-    private static readonly ContentId<SummonDefinition> SummonId =
-        new(Guid.Parse("e2205000-0000-4000-8000-000000000101"));
+    private static readonly ContentId<SummonDefinition> SummonId = new(
+        Guid.Parse("e2205000-0000-4000-8000-000000000101")
+    );
 
-    private static readonly ContentId<NpcDefinition> TemplateId =
-        new(Guid.Parse("e2206000-0000-4000-8000-000000000101"));
+    private static readonly ContentId<NpcDefinition> TemplateId = new(
+        Guid.Parse("e2206000-0000-4000-8000-000000000101")
+    );
 
-    private static readonly ContentId<NpcDefinition> EnemyId =
-        new(Guid.Parse("e2206000-0000-4000-8000-000000000102"));
+    private static readonly ContentId<NpcDefinition> EnemyId = new(Guid.Parse("e2206000-0000-4000-8000-000000000102"));
 
-    private static readonly ContentId<SpellDefinition> SummonSpellId =
-        new(Guid.Parse("e2201000-0000-4000-8000-000000000101"));
+    private static readonly ContentId<SpellDefinition> SummonSpellId = new(
+        Guid.Parse("e2201000-0000-4000-8000-000000000101")
+    );
 
-    private static readonly ContentId<QuestDefinition> KillQuestId =
-        new(Guid.Parse("e2207000-0000-4000-8000-000000000101"));
+    private static readonly ContentId<QuestDefinition> KillQuestId = new(
+        Guid.Parse("e2207000-0000-4000-8000-000000000101")
+    );
 
-    private static readonly ContentId<QuestDefinition> SummonKillQuestId =
-        new(Guid.Parse("e2207000-0000-4000-8000-000000000102"));
+    private static readonly ContentId<QuestDefinition> SummonKillQuestId = new(
+        Guid.Parse("e2207000-0000-4000-8000-000000000102")
+    );
 
-    private static readonly ContentId<ItemDefinition> DropId =
-        new(Guid.Parse("e2203000-0000-4000-8000-000000000101"));
+    private static readonly ContentId<ItemDefinition> DropId = new(Guid.Parse("e2203000-0000-4000-8000-000000000101"));
 
     /// <summary>A cast creates a summon owned by the caster, runs its duration and allows a recast after expiry.</summary>
     [Fact]
     public void Cast_creates_a_summon_that_expires_at_the_exact_tick_and_can_be_called_again()
     {
-        var field = new CastField(Duration: 5, MaxPerOwner: 1, manaCost: 10, cooldown: 30);
+        var field = new CastField(duration: 5, maxPerOwner: 1, manaCost: 10, cooldown: 30);
         var owner = field.AddCaster(1, new TilePosition(2, 2), mp: 50);
 
         field.Cast(owner, 100, SummonSpellId);
@@ -100,7 +100,7 @@ public sealed class SummonTests
     [Fact]
     public void Cast_at_limit_is_refused_before_paying_and_starts_no_cooldown()
     {
-        var field = new CastField(Duration: 100, MaxPerOwner: 1, manaCost: 10, cooldown: 30);
+        var field = new CastField(duration: 100, maxPerOwner: 1, manaCost: 10, cooldown: 30);
         var owner = field.AddCaster(1, new TilePosition(2, 2), mp: 50);
 
         field.Cast(owner, 100, SummonSpellId);
@@ -121,7 +121,7 @@ public sealed class SummonTests
     [Fact]
     public void Limits_are_per_owner_and_same_tick_casts_are_serialized()
     {
-        var field = new CastField(Duration: 100, MaxPerOwner: 1, manaCost: 10);
+        var field = new CastField(duration: 100, maxPerOwner: 1, manaCost: 10);
         var first = field.AddCaster(1, new TilePosition(2, 2), mp: 50);
         var second = field.AddCaster(2, new TilePosition(3, 2), mp: 50);
 
@@ -131,7 +131,7 @@ public sealed class SummonTests
         Assert.Equal(40, field.Mp(first));
         Assert.Equal(40, field.Mp(second));
 
-        var same = new CastField(Duration: 100, MaxPerOwner: 1, manaCost: 10);
+        var same = new CastField(duration: 100, maxPerOwner: 1, manaCost: 10);
         var owner = same.AddCaster(3, new TilePosition(2, 2), mp: 50);
         same.Zone.AddCommand(new PlayerCommand<CastSpell>(owner, 1, new CastSpell(SummonSpellId, EntityHandle.None)));
         same.Zone.AddCommand(new PlayerCommand<CastSpell>(owner, 2, new CastSpell(SummonSpellId, EntityHandle.None)));
@@ -146,18 +146,21 @@ public sealed class SummonTests
     [Fact]
     public void Direct_request_beyond_the_limit_is_ignored()
     {
-        var field = new CastField(Duration: 100, MaxPerOwner: 1);
+        var field = new CastField(duration: 100, maxPerOwner: 1);
         var owner = field.AddCaster(1, new TilePosition(2, 2), mp: 50);
         field.Cast(owner, 100, SummonSpellId);
         Assert.Equal(1, field.SummonCount);
 
-        field.Zone.AddCommand(new SummonRequest(
-            SummonId,
-            owner,
-            CoreSystemTestKit.Map,
-            new TilePosition(2, 3).ToWorldCenter(),
-            Direction.Down,
-            0));
+        field.Zone.AddCommand(
+            new SummonRequest(
+                SummonId,
+                owner,
+                CoreSystemTestKit.Map,
+                new TilePosition(2, 3).ToWorldCenter(),
+                Direction.Down,
+                0
+            )
+        );
         field.Run(101);
         Assert.Equal(1, field.SummonCount);
     }
@@ -216,14 +219,16 @@ public sealed class SummonTests
             field.RunSimulation(tick);
             hits.AddRange(field.Zone.Events<DamageDealtEvent>().ToArray());
             field.RunPost(tick);
-            died = field.Zone.Events<EntityDiedEvent>().ToArray()
+            died = field
+                .Zone.Events<EntityDiedEvent>()
+                .ToArray()
                 .Where(value => value.Entity == enemy)
                 .Select(static value => (EntityDiedEvent?)value)
                 .FirstOrDefault();
         }
 
         Assert.NotNull(died);
-        Assert.Equal(owner, died!.Value.Killer);
+        Assert.Equal(owner, died.Value.Killer);
         Assert.Contains(hits, hit => hit.Attacker == summon && hit.Victim == enemy && hit.Credit == owner);
         Assert.True(field.World.Read<ProgressionState>(owner).Experience > 0);
     }
@@ -232,7 +237,7 @@ public sealed class SummonTests
     [Fact]
     public void Summon_damage_comes_from_the_owner_attributes()
     {
-        int HitDamage(int strength)
+        static int HitDamage(int strength)
         {
             var field = new Field(SummonOrder.Follow);
             var owner = field.AddPlayer(1, new TilePosition(2, 2), strength: strength);
@@ -340,11 +345,15 @@ public sealed class SummonTests
         }
         else if (cause == "transfer")
         {
-            field.World.Add(owner, new ZoneTransfer(
-                new ZoneId(Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")),
-                CoreSystemTestKit.WarpMap,
-                new TilePosition(1, 1),
-                TransferState.Requested));
+            field.World.Add(
+                owner,
+                new ZoneTransfer(
+                    new ZoneId(Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")),
+                    CoreSystemTestKit.WarpMap,
+                    new TilePosition(1, 1),
+                    TransferState.Requested
+                )
+            );
         }
         else
         {
@@ -354,7 +363,9 @@ public sealed class SummonTests
 
         field.RunPost(101);
         Assert.Equal(0, field.SummonCount);
-        Assert.Contains(field.Zone.Events<SummonEndedEvent>().ToArray(), ended => ended.Reason == SummonEndReason.OwnerGone);
+        Assert.Contains(field.Zone.Events<SummonEndedEvent>().ToArray(), ended =>
+            ended.Reason == SummonEndReason.OwnerGone
+        );
 
         // A fresh zone never has a saved copy of a summon.
         var restarted = new Field(SummonOrder.Follow);
@@ -414,9 +425,9 @@ public sealed class SummonTests
         }
 
         field.RunSimulation(101);
-        var hit = Assert.Single(
-            field.Zone.Events<DamageDealtEvent>().ToArray(),
-            value => value.Attacker == summon && value.Victim == enemy);
+        var hit = Assert.Single(field.Zone.Events<DamageDealtEvent>().ToArray(), value =>
+            value.Attacker == summon && value.Victim == enemy
+        );
         Assert.Equal(owner, hit.Credit);
         Assert.Equal(28, hit.Amount);
     }
@@ -524,7 +535,7 @@ public sealed class SummonTests
     [Fact]
     public void Summon_binding_is_not_a_saved_component()
     {
-        ushort number = RpgShared.Model.Components.NumberOf<SummonState>();
+        var number = RpgShared.Model.Components.NumberOf<SummonState>();
         Assert.DoesNotContain(number, RpgShared.Model.SavedComponents);
     }
 
@@ -532,7 +543,7 @@ public sealed class SummonTests
     [Fact]
     public void Summon_state_repeats_for_the_same_seed()
     {
-        ulong Run()
+        static ulong Run()
         {
             var field = new Field(SummonOrder.Follow);
             var owner = field.AddPlayer(1, new TilePosition(2, 2));
@@ -563,18 +574,21 @@ public sealed class SummonTests
         bool fight = false,
         bool includeWarpMap = false,
         bool hostileFactions = false,
-        string? damageFormula = null)
+        string? damageFormula = null
+    )
     {
-        var rules = CoreSystemTestKit.NewContent(rules: CoreSystemTestKit.Rules(
-            movement: new MovementRules(1024, 1024, 3, 2),
-            combat: new CombatRules(10, 0, 0, 1000, 0, 1, 2, 1) { DamageFormula = damageFormula },
-            vitals: new VitalsRules(0, 0, 0)),
+        var rules = CoreSystemTestKit.NewContent(
+            rules: CoreSystemTestKit.Rules(
+                movement: new MovementRules(1024, 1024, 3, 2),
+                combat: new CombatRules(10, 0, 0, 1000, 0, 1, 2, 1) { DamageFormula = damageFormula },
+                vitals: new VitalsRules(0, 0, 0)
+            ),
             includeWarpMap: includeWarpMap,
-            fightRule: fightRule);
+            fightRule: fightRule
+        );
         var definitions = rules.Definitions with
         {
-            Npcs = new DefinitionCatalog<NpcDefinition>(
-            [
+            Npcs = new DefinitionCatalog<NpcDefinition>([
                 Template(summon.Npc, summon.Order, hostileFactions),
                 new NpcDefinition
                 {
@@ -593,8 +607,7 @@ public sealed class SummonTests
                     Drops = [new LootEntry(DropId, 1000, 1, 1)],
                 },
             ]),
-            Items = new DefinitionCatalog<ItemDefinition>(
-            [
+            Items = new DefinitionCatalog<ItemDefinition>([
                 new ItemDefinition
                 {
                     Id = DropId,
@@ -606,8 +619,7 @@ public sealed class SummonTests
                     Price = 1,
                 },
             ]),
-            Quests = new DefinitionCatalog<QuestDefinition>(
-            [
+            Quests = new DefinitionCatalog<QuestDefinition>([
                 new QuestDefinition
                 {
                     Id = KillQuestId,
@@ -624,8 +636,7 @@ public sealed class SummonTests
                 },
             ]),
             Summons = new DefinitionCatalog<SummonDefinition>([summon]),
-            Spells = new DefinitionCatalog<SpellDefinition>(
-            [
+            Spells = new DefinitionCatalog<SpellDefinition>([
                 new SpellDefinition
                 {
                     Id = SummonSpellId,
@@ -642,11 +653,7 @@ public sealed class SummonTests
         var gameRules = fight
             ? rules.Rules with
             {
-                FairPlay = rules.Rules.FairPlay with
-                {
-                    PlayersCanFight = true,
-                    ProtectionSeconds = 0,
-                },
+                FairPlay = rules.Rules.FairPlay with { PlayersCanFight = true, ProtectionSeconds = 0 },
             }
             : rules.Rules;
         return new ContentSnapshot(
@@ -656,7 +663,8 @@ public sealed class SummonTests
             rules.Maps,
             rules.Assets,
             gameRules,
-            rules.Localization);
+            rules.Localization
+        );
     }
 
     private static int CountSummons(World world)
@@ -670,43 +678,49 @@ public sealed class SummonTests
         return count;
     }
 
-    private static NpcDefinition Template(ContentId<NpcDefinition> id, SummonOrder order, bool hostileFactions = false) => new()
-    {
-        Id = id,
-        Name = new LocalizationKey("npc.summon_template.name"),
-        Sprite = CoreSystemTestKit.Asset,
-        Behavior = NpcBehavior.Idle,
-        Faction = hostileFactions ? "spirits" : string.Empty,
-        Enemies = hostileFactions ? ["beasts"] : [],
-        Stats = new StatBlock(1, 1, 1, 1, 1),
-        Vitals = new Content.Definitions.Vitals(80, 0, 80, 0),
-        AggroRangeTiles = hostileFactions ? 5 : 0,
-        MovementSpeed = order == SummonOrder.Stay ? 0 : 128,
-        ExperienceReward = 40,
-        Drops = [new LootEntry(DropId, 1000, 1, 1)],
-        RespawnSeconds = 0,
-    };
+    private static NpcDefinition Template(
+        ContentId<NpcDefinition> id,
+        SummonOrder order,
+        bool hostileFactions = false
+    ) =>
+        new()
+        {
+            Id = id,
+            Name = new LocalizationKey("npc.summon_template.name"),
+            Sprite = CoreSystemTestKit.Asset,
+            Behavior = NpcBehavior.Idle,
+            Faction = hostileFactions ? "spirits" : string.Empty,
+            Enemies = hostileFactions ? ["beasts"] : [],
+            Stats = new StatBlock(1, 1, 1, 1, 1),
+            Vitals = new Content.Definitions.Vitals(80, 0, 80, 0),
+            AggroRangeTiles = hostileFactions ? 5 : 0,
+            MovementSpeed = order == SummonOrder.Stay ? 0 : 128,
+            ExperienceReward = 40,
+            Drops = [new LootEntry(DropId, 1000, 1, 1)],
+            RespawnSeconds = 0,
+        };
 
-    private static SummonDefinition Summon(SummonOrder order, int duration, int maxPerOwner) => new()
-    {
-        Id = SummonId,
-        Name = new LocalizationKey("summon.test.name"),
-        Description = new LocalizationKey("summon.test.description"),
-        Npc = TemplateId,
-        DurationTicks = duration,
-        MaxPerOwner = maxPerOwner,
-        Order = order,
-        AttacksOwnerTarget = true,
-    };
+    private static SummonDefinition Summon(SummonOrder order, int duration, int maxPerOwner) =>
+        new()
+        {
+            Id = SummonId,
+            Name = new LocalizationKey("summon.test.name"),
+            Description = new LocalizationKey("summon.test.description"),
+            Npc = TemplateId,
+            DurationTicks = duration,
+            MaxPerOwner = maxPerOwner,
+            Order = order,
+            AttacksOwnerTarget = true,
+        };
 
     private sealed class CastField
     {
         private readonly ContentSnapshot _content;
         private uint _sequence;
 
-        internal CastField(int Duration, int MaxPerOwner, int manaCost = 0, int cooldown = 0)
+        internal CastField(int duration, int maxPerOwner, int manaCost = 0, int cooldown = 0)
         {
-            var summon = SummonTests.Summon(SummonOrder.Follow, Duration, MaxPerOwner);
+            var summon = Summon(SummonOrder.Follow, duration, maxPerOwner);
             _content = Content(summon, manaCost, cooldown);
             Zone = CoreSystemTestKit.NewZone(_content, withSystems: false);
             Parties = new PartyRegistry(PartyRules.Default);
@@ -792,16 +806,18 @@ public sealed class SummonTests
             bool fight = false,
             bool includeWarpMap = false,
             bool hostileFactions = false,
-            string? damageFormula = null)
+            string? damageFormula = null
+        )
         {
-            var summon = SummonTests.Summon(order, duration: 100, maxPerOwner: 1);
+            var summon = Summon(order, duration: 100, maxPerOwner: 1);
             Content = Content(
                 summon,
                 fightRule: fightRule,
                 fight: fight,
                 includeWarpMap: includeWarpMap,
                 hostileFactions: hostileFactions,
-                damageFormula: damageFormula);
+                damageFormula: damageFormula
+            );
             Parties = new PartyRegistry(PartyRules.Default);
             Zone = CoreSystemTestKit.NewZone(
                 Content,
@@ -820,7 +836,8 @@ public sealed class SummonTests
                     new GroundItemSystem(),
                     new NpcSpawnSystem(),
                     new QuestSystem(Parties),
-                ]);
+                ]
+            );
         }
 
         internal ContentSnapshot Content { get; }
@@ -845,7 +862,15 @@ public sealed class SummonTests
 
         internal EntityHandle AddPlayer(int key, TilePosition tile, int strength = 0, int level = 1)
         {
-            var player = CoreSystemTestKit.AddPlayer(Zone, key, tile, hp: 100, mp: 50, level: level, strength: strength);
+            var player = CoreSystemTestKit.AddPlayer(
+                Zone,
+                key,
+                tile,
+                hp: 100,
+                mp: 50,
+                level: level,
+                strength: strength
+            );
             World.Add(player, Spellbook.Empty);
             return player;
         }
@@ -869,13 +894,16 @@ public sealed class SummonTests
 
         internal void CreateSummon(EntityHandle owner, long tick, int x, int y)
         {
-            Zone.AddCommand(new SummonRequest(
-                SummonId,
-                owner,
-                CoreSystemTestKit.Map,
-                new TilePosition(x, y).ToWorldCenter(),
-                Direction.Down,
-                0));
+            Zone.AddCommand(
+                new SummonRequest(
+                    SummonId,
+                    owner,
+                    CoreSystemTestKit.Map,
+                    new TilePosition(x, y).ToWorldCenter(),
+                    Direction.Down,
+                    0
+                )
+            );
             Zone.RunPhase(SystemPhase.PostSimulation, tick);
         }
 

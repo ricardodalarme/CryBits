@@ -1,7 +1,7 @@
-using CryBits.Contracts.Common;
 using CryBits.Client.Events;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.World;
+using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
 
@@ -38,8 +38,13 @@ public sealed class WorldFeedbackTests
         var labels = new WorldLabels(default, 16);
         Feedback.Show(labels, ClientEvent.Damage(1, Self, Spider, 27, critical: true), Self);
 
-        string[] texts = labels.Build([new(Spider, 100, 80, string.Empty, new Rgba(255, 255, 255, 255), null)])
-            .Items.OfType<DrawText>().Select(t => t.Text).ToArray();
+        string[] texts =
+        [
+            .. labels
+                .Build([new(Spider, 100, 80, string.Empty, new Rgba(255, 255, 255, 255), null)])
+                .Items.OfType<DrawText>()
+                .Select(t => t.Text),
+        ];
 
         Assert.Contains("27!", texts);
     }
@@ -50,8 +55,12 @@ public sealed class WorldFeedbackTests
         var labels = new WorldLabels(default, 16);
         var white = new Rgba(255, 255, 255, 255);
 
-        var rows = labels.Build([new(Self, 100, 80, "Fang", white, null), new(Spider, 110, 80, "Potion", white, null)])
-            .Items.OfType<DrawText>().GroupBy(t => t.Text).Select(g => g.Min(t => t.Position.Y)).ToArray();
+        var rows = labels
+            .Build([new(Self, 100, 80, "Fang", white, null), new(Spider, 110, 80, "Potion", white, null)])
+            .Items.OfType<DrawText>()
+            .GroupBy(t => t.Text)
+            .Select(g => g.Min(t => t.Position.Y))
+            .ToArray();
 
         Assert.True(Math.Abs(rows[0] - rows[1]) >= 16);
     }
@@ -72,7 +81,8 @@ public sealed class WorldFeedbackTests
             page id=0 file="font_0.png"
             char id=65 x=1 y=2 width=8 height=11 xoffset=0 yoffset=2 xadvance=9 page=0 chnl=15
             """,
-            default);
+            default
+        );
 
         Assert.Equal("font_0.png", page);
         Assert.Equal(18, atlas.Measure("AA"));

@@ -38,7 +38,8 @@ public sealed class ZoneSpatialIndex
 
             comparison = left.Tile.X.CompareTo(right.Tile.X);
             return comparison != 0 ? comparison : left.Tile.Y.CompareTo(right.Tile.Y);
-        });
+        }
+    );
 
     private readonly Dictionary<ChunkCoord, Bucket> _buckets = [];
     private readonly Dictionary<EntityHandle, Entry> _entries = [];
@@ -74,7 +75,8 @@ public sealed class ZoneSpatialIndex
 
         var chunk = ChunkCoord.FromTile(position.Tile);
         var key = new OccupancyKey(position.Map, position.Tile);
-        var blocks = collidable && (!_occupancy.ContainsKey(key) || TryClaimOccupiedTile(handle, position.Map, position.Tile));
+        var blocks =
+            collidable && (!_occupancy.ContainsKey(key) || TryClaimOccupiedTile(handle, position.Map, position.Tile));
 
         GetOrCreateBucket(chunk).Add(handle);
         if (blocks)
@@ -130,7 +132,8 @@ public sealed class ZoneSpatialIndex
         if (entry.Map != oldPosition.Map || entry.Tile != oldPosition.Tile)
         {
             throw new InvalidOperationException(
-                $"The old position {oldPosition.Map} {oldPosition.Tile} does not match the indexed position {entry.Map} {entry.Tile} of {handle}.");
+                $"The old position {oldPosition.Map} {oldPosition.Tile} does not match the indexed position {entry.Map} {entry.Tile} of {handle}."
+            );
         }
 
         var newChunk = ChunkCoord.FromTile(newPosition.Tile);
@@ -140,8 +143,7 @@ public sealed class ZoneSpatialIndex
         var blocks = collidable;
         if (collidable && (tileChanged || !entry.Collidable))
         {
-            blocks = !_occupancy.ContainsKey(newKey)
-                || TryClaimOccupiedTile(handle, newPosition.Map, newPosition.Tile);
+            blocks = !_occupancy.ContainsKey(newKey) || TryClaimOccupiedTile(handle, newPosition.Map, newPosition.Tile);
         }
 
         if (entry.Chunk != newChunk)
@@ -170,9 +172,7 @@ public sealed class ZoneSpatialIndex
     /// valid until the next mutation of this index.
     /// </returns>
     public ReadOnlySpan<EntityHandle> QueryChunk(ChunkCoord chunk) =>
-        _buckets.TryGetValue(chunk, out var bucket)
-            ? bucket.Handles
-            : ReadOnlySpan<EntityHandle>.Empty;
+        _buckets.TryGetValue(chunk, out var bucket) ? bucket.Handles : [];
 
     /// <summary>Gets the sorted handles of one map whose tile falls in one chunk.</summary>
     /// <param name="map">The map to query.</param>
@@ -196,7 +196,7 @@ public sealed class ZoneSpatialIndex
     {
         if (!_buckets.TryGetValue(chunk, out var bucket))
         {
-            return ReadOnlySpan<EntityHandle>.Empty;
+            return [];
         }
 
         var handles = bucket.Handles;
@@ -223,8 +223,9 @@ public sealed class ZoneSpatialIndex
     /// <param name="results">The list that receives the handles. Its previous content is replaced.</param>
     /// <exception cref="ArgumentNullException"><paramref name="results"/> is <see langword="null"/>.</exception>
     /// <remarks>The results are ascending by handle, independent of bucket iteration order.</remarks>
-    public void QueryAabb(TileRect bounds, List<EntityHandle> results) =>
-        QueryAabbCore(null, bounds, results);
+#pragma warning disable CA1002 // The query reuses the caller's list buffer; no allocation per tick.
+    public void QueryAabb(TileRect bounds, List<EntityHandle> results) => QueryAabbCore(null, bounds, results);
+#pragma warning restore CA1002
 
     /// <summary>Collects the sorted handles of one map whose tile is inside a tile rectangle.</summary>
     /// <param name="map">The map to query.</param>
@@ -235,8 +236,10 @@ public sealed class ZoneSpatialIndex
     /// Bounds are tile coordinates, which adjacent maps can share; this overload excludes every other
     /// map of the zone. Results are ascending by handle.
     /// </remarks>
+#pragma warning disable CA1002 // The query reuses the caller's list buffer; no allocation per tick.
     public void QueryAabb(MapId map, TileRect bounds, List<EntityHandle> results) =>
         QueryAabbCore(map, bounds, results);
+#pragma warning restore CA1002
 
     /// <summary>Collects the sorted handles whose tile is within a square radius of a centre tile.</summary>
     /// <param name="center">The centre tile, included in the query.</param>
@@ -248,8 +251,10 @@ public sealed class ZoneSpatialIndex
     /// The radius is square, not circular: a tile is included when both coordinate deltas are at most
     /// <paramref name="radiusTiles"/>. Results are ascending by handle.
     /// </remarks>
+#pragma warning disable CA1002 // The query reuses the caller's list buffer; no allocation per tick.
     public void QueryRadius(TilePosition center, int radiusTiles, List<EntityHandle> results) =>
         QueryRadiusCore(null, center, radiusTiles, results);
+#pragma warning restore CA1002
 
     /// <summary>Collects the sorted handles of one map within a square radius of a centre tile.</summary>
     /// <param name="map">The map to query.</param>
@@ -262,8 +267,10 @@ public sealed class ZoneSpatialIndex
     /// The radius is square, not circular, and only tiles of <paramref name="map"/> are considered, so a
     /// neighbouring map that shares tile coordinates is never returned. Results are ascending by handle.
     /// </remarks>
+#pragma warning disable CA1002 // The query reuses the caller's list buffer; no allocation per tick.
     public void QueryRadius(MapId map, TilePosition center, int radiusTiles, List<EntityHandle> results) =>
         QueryRadiusCore(map, center, radiusTiles, results);
+#pragma warning restore CA1002
 
     /// <summary>Finds the collidable entity that blocks a tile on a map.</summary>
     /// <param name="map">The map to test.</param>
@@ -336,7 +343,8 @@ public sealed class ZoneSpatialIndex
             if (positions.Has(handle) && !_entries.ContainsKey(handle))
             {
                 throw new InvalidOperationException(
-                    $"The positioned entity {handle} is missing from the spatial index.");
+                    $"The positioned entity {handle} is missing from the spatial index."
+                );
             }
         }
     }
@@ -435,31 +443,32 @@ public sealed class ZoneSpatialIndex
         if (position.Map != entry.Map || position.Tile != entry.Tile)
         {
             throw new InvalidOperationException(
-                $"The indexed position {entry.Map} {entry.Tile} of {handle} is stale; the world has {position.Map} {position.Tile}.");
+                $"The indexed position {entry.Map} {entry.Tile} of {handle} is stale; the world has {position.Map} {position.Tile}."
+            );
         }
 
         var chunk = ChunkCoord.FromTile(position.Tile);
-        if (chunk != entry.Chunk
-            || !_buckets.TryGetValue(chunk, out var bucket)
-            || bucket.IndexOf(handle) < 0)
+        if (chunk != entry.Chunk || !_buckets.TryGetValue(chunk, out var bucket) || bucket.IndexOf(handle) < 0)
         {
-            throw new InvalidOperationException(
-                $"The entity {handle} is missing from the chunk bucket {chunk}.");
+            throw new InvalidOperationException($"The entity {handle} is missing from the chunk bucket {chunk}.");
         }
 
-        var occupiedByThis = _occupancy.TryGetValue(new OccupancyKey(position.Map, position.Tile), out var occupant)
+        var occupiedByThis =
+            _occupancy.TryGetValue(new OccupancyKey(position.Map, position.Tile), out var occupant)
             && occupant == handle;
 
         if (entry.Collidable && !occupiedByThis)
         {
             throw new InvalidOperationException(
-                $"The collidable entity {handle} is missing from the occupancy of {position.Map} {position.Tile}.");
+                $"The collidable entity {handle} is missing from the occupancy of {position.Map} {position.Tile}."
+            );
         }
 
         if (!entry.Collidable && occupiedByThis)
         {
             throw new InvalidOperationException(
-                $"The non-collidable entity {handle} occupies {position.Map} {position.Tile}.");
+                $"The non-collidable entity {handle} occupies {position.Map} {position.Tile}."
+            );
         }
     }
 
@@ -470,19 +479,22 @@ public sealed class ZoneSpatialIndex
         if (!_entries.TryGetValue(handle, out var entry))
         {
             throw new InvalidOperationException(
-                $"The occupancy of {key.Map} {key.Tile} points at {handle}, which is not indexed.");
+                $"The occupancy of {key.Map} {key.Tile} points at {handle}, which is not indexed."
+            );
         }
 
         if (!entry.Collidable)
         {
             throw new InvalidOperationException(
-                $"The occupancy of {key.Map} {key.Tile} points at the non-collidable entity {handle}.");
+                $"The occupancy of {key.Map} {key.Tile} points at the non-collidable entity {handle}."
+            );
         }
 
         if (entry.Map != key.Map || entry.Tile != key.Tile)
         {
             throw new InvalidOperationException(
-                $"The occupancy of {key.Map} {key.Tile} points at {handle}, which is indexed at {entry.Map} {entry.Tile}.");
+                $"The occupancy of {key.Map} {key.Tile} points at {handle}, which is indexed at {entry.Map} {entry.Tile}."
+            );
         }
     }
 
@@ -529,9 +541,11 @@ public sealed class ZoneSpatialIndex
         for (var read = 0; read < results.Count; read++)
         {
             var handle = results[read];
-            if (!_entries.TryGetValue(handle, out var entry)
+            if (
+                !_entries.TryGetValue(handle, out var entry)
                 || !bounds.Contains(entry.Tile)
-                || (map is { } expectedMap && entry.Map != expectedMap))
+                || (map is { } expectedMap && entry.Map != expectedMap)
+            )
             {
                 continue;
             }
@@ -588,10 +602,12 @@ public sealed class ZoneSpatialIndex
     {
 #if DEBUG
         throw new InvalidOperationException(
-            $"The collidable entity {handle} cannot occupy {map} {tile}: the tile is already occupied.");
+            $"The collidable entity {handle} cannot occupy {map} {tile}: the tile is already occupied."
+        );
 #else
         System.Diagnostics.Trace.TraceWarning(
-            $"Duplicate tile occupancy at map {map.Value} tile {tile.X},{tile.Y}; the existing occupant is kept and {handle} is indexed as non-blocking.");
+            $"Duplicate tile occupancy at map {map.Value} tile {tile.X},{tile.Y}; the existing occupant is kept and {handle} is indexed as non-blocking."
+        );
         return false;
 #endif
     }
@@ -606,61 +622,58 @@ public sealed class ZoneSpatialIndex
     private sealed class Bucket
     {
         private EntityHandle[] _handles = [];
-        private int _count;
 
         /// <summary>Gets the sorted handles of this bucket.</summary>
-        public ReadOnlySpan<EntityHandle> Handles => _handles.AsSpan(0, _count);
+        public ReadOnlySpan<EntityHandle> Handles => _handles.AsSpan(0, Count);
 
         /// <summary>Gets the number of handles in this bucket.</summary>
-        public int Count => _count;
+        public int Count { get; private set; }
 
         /// <summary>Inserts a handle while keeping ascending order.</summary>
         /// <exception cref="InvalidOperationException">The handle is already present.</exception>
         public void Add(EntityHandle handle)
         {
-            var index = Array.BinarySearch(_handles, 0, _count, handle);
+            var index = Array.BinarySearch(_handles, 0, Count, handle);
             if (index >= 0)
             {
                 throw new InvalidOperationException($"The handle {handle} is already in the chunk bucket.");
             }
 
             var insert = ~index;
-            if (_count == _handles.Length)
+            if (Count == _handles.Length)
             {
-                var capacity = _handles.Length == 0
-                    ? 4
-                    : (int)Math.Min((long)_handles.Length * 2, Array.MaxLength);
+                var capacity = _handles.Length == 0 ? 4 : (int)Math.Min((long)_handles.Length * 2, Array.MaxLength);
                 Array.Resize(ref _handles, capacity);
             }
 
-            if (insert < _count)
+            if (insert < Count)
             {
-                Array.Copy(_handles, insert, _handles, insert + 1, _count - insert);
+                Array.Copy(_handles, insert, _handles, insert + 1, Count - insert);
             }
 
             _handles[insert] = handle;
-            _count++;
+            Count++;
         }
 
         /// <summary>Removes a handle while keeping ascending order.</summary>
         /// <exception cref="InvalidOperationException">The handle is not present.</exception>
         public void Remove(EntityHandle handle)
         {
-            var index = Array.BinarySearch(_handles, 0, _count, handle);
+            var index = Array.BinarySearch(_handles, 0, Count, handle);
             if (index < 0)
             {
                 throw new InvalidOperationException($"The handle {handle} is not in the chunk bucket.");
             }
 
-            if (index < _count - 1)
+            if (index < Count - 1)
             {
-                Array.Copy(_handles, index + 1, _handles, index, _count - index - 1);
+                Array.Copy(_handles, index + 1, _handles, index, Count - index - 1);
             }
 
-            _handles[--_count] = default;
+            _handles[--Count] = default;
         }
 
         /// <summary>Finds the position of a handle in this bucket, or a negative value when absent.</summary>
-        public int IndexOf(EntityHandle handle) => Array.BinarySearch(_handles, 0, _count, handle);
+        public int IndexOf(EntityHandle handle) => Array.BinarySearch(_handles, 0, Count, handle);
     }
 }

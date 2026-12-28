@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Text;
 using CryBits.Client.Replication;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Determinism;
@@ -8,8 +10,6 @@ using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 using CryBits.Server.Replication;
 using CryBits.Simulation.Zones;
-using System.Buffers;
-using System.Text;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -28,31 +28,29 @@ public sealed class DeltaConvergenceTests
     public void LossAndABandwidthBudget_EndWithTheReplicaEqualToTheServer()
     {
         var harness = new ReplicationHarness(radiusChunks: 2);
-        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        var npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
 
         var client = new ReplicaClient(harness.Zone.Id);
-        SnapshotBuildResult first = harness.Tick();
+        var first = harness.Tick();
         Assert.True(client.Apply(first).Applied);
         harness.Ack(first.SnapshotSequence);
 
         // One change is carried by an update that is lost; the next snapshot is built under a starved
         // budget and defers the same change. Acknowledging the later snapshot must not apply the lost
         // snapshot's deferral decision and mark the change delivered.
-        SnapshotBuildResult lost = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 7));
+        var lost = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 7));
         Assert.Equal(1, lost.UpdateCount);
 
-        harness.Interest.SetPolicy(
-            harness.Session,
-            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(1, 1)));
+        harness.Interest.SetPolicy(harness.Session, new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(1, 1)));
 
-        SnapshotBuildResult deferred = harness.Tick();
+        var deferred = harness.Tick();
         Assert.Equal(0, deferred.UpdateCount);
         Assert.Equal(1, deferred.DeferredCount);
         Assert.True(client.Apply(deferred).Applied);
         harness.Ack(deferred.SnapshotSequence);
 
         harness.Interest.SetPolicy(harness.Session, new InterestPolicy(2));
-        SnapshotBuildResult recovered = harness.Tick();
+        var recovered = harness.Tick();
         Assert.True(client.Apply(recovered).Applied);
         harness.Ack(recovered.SnapshotSequence);
 
@@ -63,8 +61,8 @@ public sealed class DeltaConvergenceTests
     [Fact]
     public void SeededLossDelayReorderAndDuplicates_ConvergeDeterministically()
     {
-        ScenarioOutcome first = RunLossyScenario(seed: 0x5EED_2026UL, ticks: 140);
-        ScenarioOutcome second = RunLossyScenario(seed: 0x5EED_2026UL, ticks: 140);
+        var first = RunLossyScenario(seed: 0x5EED_2026UL, ticks: 140);
+        var second = RunLossyScenario(seed: 0x5EED_2026UL, ticks: 140);
 
         Assert.Equal(first.Trace, second.Trace);
         Assert.True(first.LostSnapshots > 0, "the scenario must drop snapshots");
@@ -80,17 +78,17 @@ public sealed class DeltaConvergenceTests
         var harness = new ReplicationHarness(radiusChunks: 0);
 
         var client = new ReplicaClient(harness.Zone.Id);
-        SnapshotBuildResult first = harness.Tick();
+        var first = harness.Tick();
         Assert.True(client.Apply(first).Applied);
         harness.Ack(first.SnapshotSequence);
 
         // The spawn arrives and the client applies it, but its acknowledgement is still in flight.
-        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
-        SnapshotBuildResult spawned = harness.Tick();
+        var npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        var spawned = harness.Tick();
         Assert.Equal(1, spawned.SpawnCount);
         Assert.True(client.Apply(spawned).Applied);
-        WireEntityId oldAlias = harness.AliasOf(npc);
-        EntityKey key = harness.Zone.World.Entities.Key(npc);
+        var oldAlias = harness.AliasOf(npc);
+        var key = harness.Zone.World.Entities.Key(npc);
         Assert.True(client.World.TryGet(oldAlias, out _));
 
         // The observer moves to the next chunk, so the NPC leaves interest and its alias is retired.
@@ -100,24 +98,24 @@ public sealed class DeltaConvergenceTests
 
         // The observer returns; the same entity re-enters under a fresh alias while the old spawn is
         // still unacknowledged on the server.
-        SnapshotBuildResult reentered = harness.Tick(zone => ReplicationTestKit.Move(zone, harness.LocalPlayer, 10, 10));
-        WireEntityId newAlias = harness.AliasOf(npc);
+        var reentered = harness.Tick(zone => ReplicationTestKit.Move(zone, harness.LocalPlayer, 10, 10));
+        var newAlias = harness.AliasOf(npc);
         Assert.NotEqual(oldAlias, newAlias);
 
-        SnapshotSyncResult applied = client.Apply(reentered);
+        var applied = client.Apply(reentered);
         Assert.True(applied.Applied, "the respawn snapshot must not require a keyframe");
         Assert.Null(applied.KeyframeRequest);
         Assert.Equal(0, client.KeyframeRequests);
         Assert.False(client.World.IsKnownAlias(oldAlias));
         Assert.True(client.World.IsKnownAlias(newAlias));
         Assert.Equal(harness.Observer.Aliases.Count, client.Synchronizer.AliasCount);
-        Assert.True(client.World.TryGet(key, out ReplicaEntity? entity));
+        Assert.True(client.World.TryGet(key, out var entity));
         Assert.Equal(newAlias, entity!.WireId);
 
         harness.Ack(reentered.SnapshotSequence);
-        SnapshotBuildResult next = harness.Tick();
+        var next = harness.Tick();
         Assert.True(client.Apply(next).Applied);
-        Assert.True(harness.Builder.TryGetLedger(harness.Session, out ObserverReplicationLedger ledger));
+        Assert.True(harness.Builder.TryGetLedger(harness.Session, out var ledger));
         Assert.False(ledger.Known.ContainsKey(oldAlias));
         Assert.True(ledger.Known.ContainsKey(newAlias));
         Assert.Equal(0, client.KeyframeRequests);
@@ -129,40 +127,40 @@ public sealed class DeltaConvergenceTests
     {
         var harness = new ReplicationHarness(radiusChunks: 2);
         var client = new ReplicaClient(harness.Zone.Id);
-        SnapshotBuildResult first = harness.Tick();
+        var first = harness.Tick();
         Assert.True(client.Apply(first).Applied);
         harness.Ack(first.SnapshotSequence);
 
         EntityKey key = new(Guid.Parse("51515151-5151-4515-8515-515151515151"));
-        EntityHandle original = ReplicationTestKit.NewNpc(harness.Zone, 12, 10, key: key);
-        SnapshotBuildResult spawned = harness.Tick();
+        var original = ReplicationTestKit.NewNpc(harness.Zone, 12, 10, key: key);
+        var spawned = harness.Tick();
         Assert.True(client.Apply(spawned).Applied);
-        WireEntityId oldAlias = harness.AliasOf(original);
+        var oldAlias = harness.AliasOf(original);
         Assert.True(client.World.TryGet(oldAlias, out _));
 
         // The entity is replaced by a new handle carrying the same durable key while the spawn's
         // acknowledgement is still in flight.
-        SnapshotBuildResult respawn = harness.Tick(zone =>
+        var respawn = harness.Tick(zone =>
         {
             ReplicationTestKit.Despawn(zone, original);
             _ = ReplicationTestKit.NewNpc(zone, 13, 10, key: key);
         });
-        EntityHandle replacement = FindHandle(harness.Zone, key);
-        WireEntityId newAlias = harness.AliasOf(replacement);
+        var replacement = FindHandle(harness.Zone, key);
+        var newAlias = harness.AliasOf(replacement);
         Assert.True(replacement != EntityHandle.None);
         Assert.NotEqual(oldAlias, newAlias);
-        SnapshotSyncResult applied = client.Apply(respawn);
+        var applied = client.Apply(respawn);
         Assert.True(applied.Applied);
         Assert.Null(applied.KeyframeRequest);
         Assert.Equal(0, client.KeyframeRequests);
         Assert.False(client.World.IsKnownAlias(oldAlias));
-        Assert.True(client.World.TryGet(key, out ReplicaEntity? entity));
+        Assert.True(client.World.TryGet(key, out var entity));
         Assert.Equal(newAlias, entity!.WireId);
         Assert.Equal(new TilePosition(13, 10), entity.Position.Tile);
         Assert.Equal(harness.Observer.Aliases.Count, client.Synchronizer.AliasCount);
 
         harness.Ack(respawn.SnapshotSequence);
-        SnapshotBuildResult next = harness.Tick();
+        var next = harness.Tick();
         Assert.True(client.Apply(next).Applied);
         AssertReplicaMatchesServer(harness, client);
     }
@@ -171,31 +169,32 @@ public sealed class DeltaConvergenceTests
     public void ReorderedDuplicateAndOldSnapshots_AreSafelyIgnored()
     {
         var harness = new ReplicationHarness(radiusChunks: 2);
-        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        var npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
 
         var client = new ReplicaClient(harness.Zone.Id);
-        SnapshotBuildResult keyframe = harness.Tick();
+        var keyframe = harness.Tick();
         Assert.True(client.Apply(keyframe).Applied);
         harness.Ack(keyframe.SnapshotSequence);
 
-        SnapshotBuildResult older = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 3));
-        SnapshotBuildResult newer = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 6));
+        var older = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 3));
+        var newer = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 6));
         harness.Ack(keyframe.SnapshotSequence);
 
         Assert.True(client.Apply(newer).Applied);
-        SnapshotSyncResult old = client.Apply(older);
+        var old = client.Apply(older);
         Assert.True(old.Superseded);
-        SnapshotSyncResult duplicate = client.Apply(newer);
+        var duplicate = client.Apply(newer);
         Assert.True(duplicate.Superseded);
         Assert.Null(old.KeyframeRequest);
         Assert.Null(duplicate.KeyframeRequest);
         Assert.Equal(0, client.KeyframeRequests);
-        Assert.Equal(6, client.World.TryGet(harness.Zone.World.Entities.Key(npc), out ReplicaEntity? entity)
-            ? entity!.Vitals.Hp
-            : -1);
+        Assert.Equal(
+            6,
+            client.World.TryGet(harness.Zone.World.Entities.Key(npc), out var entity) ? entity!.Vitals.Hp : -1
+        );
 
         harness.Ack(newer.SnapshotSequence);
-        SnapshotBuildResult next = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 8));
+        var next = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 8));
         Assert.True(client.Apply(next).Applied);
         harness.Ack(next.SnapshotSequence);
         Assert.Equal(0, client.KeyframeRequests);
@@ -206,33 +205,37 @@ public sealed class DeltaConvergenceTests
     public void ZoneTransferKeyframe_MovesTheReplicaToTheNewZoneAndMap()
     {
         var harness = new ReplicationHarness(radiusChunks: 2);
-        EntityHandle oldNpc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        var oldNpc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
         var client = new ReplicaClient(harness.Zone.Id);
-        SnapshotBuildResult initial = harness.Tick();
+        var initial = harness.Tick();
         Assert.True(client.Apply(initial).Applied);
         harness.Ack(initial.SnapshotSequence);
-        EntityKey oldKey = harness.Zone.World.Entities.Key(oldNpc);
+        var oldKey = harness.Zone.World.Entities.Key(oldNpc);
 
         var nextZoneId = new ZoneId(Guid.Parse("22222222-2222-4222-8222-222222222222"));
-        ZoneState nextZone = ReplicationTestKit.NewZone(zoneId: nextZoneId, content: harness.Content);
+        var nextZone = ReplicationTestKit.NewZone(zoneId: nextZoneId, content: harness.Content);
         _ = harness.Interest.RegisterZone(nextZone);
-        EntityHandle nextLocal = ReplicationTestKit.NewPlayer(nextZone, 10, 10, "Observer");
-        EntityHandle nextNpc = ReplicationTestKit.NewNpc(nextZone, 12, 10);
+        var nextLocal = ReplicationTestKit.NewPlayer(nextZone, 10, 10, "Observer");
+        var nextNpc = ReplicationTestKit.NewNpc(nextZone, 12, 10);
         var nextPosition = nextZone.World.Read<Position>(nextLocal);
 
         harness.State.EnterZone(nextZoneId);
         harness.Interest.SetZone(harness.Session, nextZoneId, nextPosition);
         harness.Interest.SetLocalPlayer(harness.Session, nextLocal);
         _ = harness.Interest.Query(harness.Session, harness.Visible);
-        var nextBuilder = new SnapshotBuilder(nextZone, ReplicationTestKit.Projection(), flowPolicy: harness.Builder.FlowPolicy);
-        SnapshotBuildResult warp = nextBuilder.Build(harness.Observer);
+        var nextBuilder = new SnapshotBuilder(
+            nextZone,
+            ReplicationTestKit.Projection(),
+            flowPolicy: harness.Builder.FlowPolicy
+        );
+        var warp = nextBuilder.Build(harness.Observer);
         Assert.Equal(SnapshotBuildStatus.Keyframe, warp.Status);
 
-        SnapshotSyncResult applied = client.Apply(warp);
+        var applied = client.Apply(warp);
         Assert.True(applied.Applied);
         Assert.Equal(nextZoneId, client.Synchronizer.Zone);
         Assert.False(client.World.TryGet(oldKey, out _));
-        Assert.True(client.World.TryGet(nextZone.World.Entities.Key(nextNpc), out ReplicaEntity? npc));
+        Assert.True(client.World.TryGet(nextZone.World.Entities.Key(nextNpc), out _));
         Assert.Equal(nextZoneId, client.ReportedZone);
         Assert.Equal(ReplicationHarness.Decode(warp).Header.Map, client.World.CurrentMap);
         Assert.Equal(0, client.KeyframeRequests);
@@ -243,9 +246,11 @@ public sealed class DeltaConvergenceTests
     {
         var harness = new ReplicationHarness(
             radiusChunks: 2,
-            budget: new CryBits.Networking.Snapshots.SnapshotBandwidthPolicy(
+            budget: new SnapshotBandwidthPolicy(
                 InterestPolicy.DefaultMaxSnapshotBytes,
-                InterestPolicy.DefaultSlowClientBytes));
+                InterestPolicy.DefaultSlowClientBytes
+            )
+        );
         const int NpcCount = 40;
         var npcs = new EntityHandle[NpcCount];
         for (var index = 0; index < NpcCount; index++)
@@ -254,11 +259,11 @@ public sealed class DeltaConvergenceTests
         }
 
         var client = new ReplicaClient(harness.Zone.Id);
-        SnapshotBuildResult first = harness.Tick();
+        var first = harness.Tick();
         Assert.True(client.Apply(first).Applied);
         harness.Ack(first.SnapshotSequence);
 
-        const int lossPercent = 50;
+        const int LossPercent = 50;
         var random = DeterministicRandom.Create(0xE05_0800UL);
         var deliveries = new List<(long Due, byte[] Payload)>();
         var acks = new List<(long Due, uint Sequence)>();
@@ -274,9 +279,9 @@ public sealed class DeltaConvergenceTests
                     continue;
                 }
 
-                byte[] deliveredPayload = deliveries[index].Payload;
+                var deliveredPayload = deliveries[index].Payload;
                 deliveries.RemoveAt(index);
-                SnapshotSyncResult applied = client.ApplyPayload(deliveredPayload);
+                var applied = client.ApplyPayload(deliveredPayload);
                 if (applied.Applied)
                 {
                     acks.Add((tick + 1, applied.SnapshotSequence));
@@ -285,8 +290,8 @@ public sealed class DeltaConvergenceTests
 
             ProcessAckList(acks, tick, harness);
 
-            int mutationTick = tick;
-            SnapshotBuildResult built = harness.Tick(zone =>
+            var mutationTick = tick;
+            var built = harness.Tick(zone =>
             {
                 for (var index = 0; index < npcs.Length; index++)
                 {
@@ -304,13 +309,13 @@ public sealed class DeltaConvergenceTests
                 continue;
             }
 
-            if (random.NextInt32(100) < lossPercent)
+            if (random.NextInt32(100) < LossPercent)
             {
                 lost++;
                 continue;
             }
 
-            byte[] payload = built.Payload.ToArray();
+            var payload = built.Payload.ToArray();
             long due = tick + 1 + random.NextInt32(3);
             deliveries.Add((due, payload));
             if (random.NextInt32(100) < 25)
@@ -321,9 +326,9 @@ public sealed class DeltaConvergenceTests
 
         // Deliver whatever is still in flight, then drain cleanly with the same packet budget.
         deliveries.Sort((left, right) => left.Due.CompareTo(right.Due));
-        foreach ((long _ , byte[] payload) in deliveries)
+        foreach ((var _, var payload) in deliveries)
         {
-            SnapshotSyncResult applied = client.ApplyPayload(payload);
+            var applied = client.ApplyPayload(payload);
             if (applied.Applied)
             {
                 acks.Add((long.MaxValue / 4, applied.SnapshotSequence));
@@ -334,13 +339,13 @@ public sealed class DeltaConvergenceTests
 
         for (var tick = 401; tick <= 600; tick++)
         {
-            SnapshotBuildResult built = harness.Tick();
+            var built = harness.Tick();
             if (!built.HasPayload)
             {
                 continue;
             }
 
-            SnapshotSyncResult applied = client.ApplyPayload(built.Payload);
+            var applied = client.ApplyPayload(built.Payload);
             if (applied.Applied)
             {
                 harness.Ack(applied.SnapshotSequence);
@@ -353,10 +358,7 @@ public sealed class DeltaConvergenceTests
         AssertReplicaMatchesServer(harness, client);
     }
 
-    private static void ProcessAckList(
-        List<(long Due, uint Sequence)> acks,
-        long tick,
-        ReplicationHarness harness)
+    private static void ProcessAckList(List<(long Due, uint Sequence)> acks, long tick, ReplicationHarness harness)
     {
         for (var index = acks.Count - 1; index >= 0; index--)
         {
@@ -372,7 +374,7 @@ public sealed class DeltaConvergenceTests
 
     private static EntityHandle FindHandle(ZoneState zone, EntityKey key)
     {
-        foreach (EntityHandle handle in zone.World.Entities.Alive())
+        foreach (var handle in zone.World.Entities.Alive())
         {
             if (zone.World.Entities.Key(handle) == key)
             {
@@ -390,25 +392,26 @@ public sealed class DeltaConvergenceTests
     public void ChangesWrittenOnce_ReachAClientThatLosesSnapshotsAndSurviveAbortedTicks(ulong seed)
     {
         var harness = new ReplicationHarness(radiusChunks: 2);
-        EntityHandle[] npcs = new EntityHandle[8];
+        var npcs = new EntityHandle[8];
         for (var index = 0; index < npcs.Length; index++)
         {
             npcs[index] = ReplicationTestKit.NewNpc(harness.Zone, 8 + index, 11);
         }
 
         // Written only by aborted ticks, so nothing later repairs what the client was not told.
-        EntityHandle quiet = ReplicationTestKit.NewNpc(harness.Zone, 16, 11);
+        var quiet = ReplicationTestKit.NewNpc(harness.Zone, 16, 11);
 
         var client = new ReplicaClient(harness.Zone.Id);
         var deliveries = new List<(long Due, byte[] Payload)>();
         var acks = new List<(long Due, uint Sequence)>();
         var random = DeterministicRandom.Create(seed);
-        SnapshotBuildResult first = harness.Tick();
+        var first = harness.Tick();
         Assert.True(client.Apply(first).Applied);
         harness.Ack(first.SnapshotSequence);
         harness.Interest.SetPolicy(
             harness.Session,
-            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(300, 300)));
+            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(300, 300))
+        );
 
         // Nothing is written twice on purpose: a change that is lost and never resent stays missing.
         for (var tick = 1; tick <= 200; tick++)
@@ -416,10 +419,10 @@ public sealed class DeltaConvergenceTests
             Deliver(deliveries, acks, tick, client, new StringBuilder());
             ProcessAcks(acks, tick, harness);
 
-            EntityHandle npc = npcs[random.NextInt32(npcs.Length)];
-            int hp = 1 + random.NextInt32(9);
-            bool move = random.NextInt32(2) == 0;
-            int x = 8 + random.NextInt32(8);
+            var npc = npcs[random.NextInt32(npcs.Length)];
+            var hp = 1 + random.NextInt32(9);
+            var move = random.NextInt32(2) == 0;
+            var x = 8 + random.NextInt32(8);
 
             void Write(ZoneState zone)
             {
@@ -441,7 +444,7 @@ public sealed class DeltaConvergenceTests
                 continue;
             }
 
-            SnapshotBuildResult built = harness.Tick(Write);
+            var built = harness.Tick(Write);
             if (built.HasPayload && random.NextInt32(100) >= 40)
             {
                 deliveries.Add((tick + 1 + random.NextInt32(3), built.Payload.ToArray()));
@@ -454,7 +457,7 @@ public sealed class DeltaConvergenceTests
             Deliver(deliveries, acks, tick, client, new StringBuilder());
             ProcessAcks(acks, tick, harness);
 
-            SnapshotBuildResult built = harness.Tick();
+            var built = harness.Tick();
             if (built.HasPayload)
             {
                 deliveries.Add((tick + 1, built.Payload.ToArray()));
@@ -467,19 +470,20 @@ public sealed class DeltaConvergenceTests
     private static ScenarioOutcome RunLossyScenario(ulong seed, int ticks)
     {
         var harness = new ReplicationHarness(radiusChunks: 2);
-        EntityHandle[] npcs = new EntityHandle[8];
+        var npcs = new EntityHandle[8];
         for (var index = 0; index < npcs.Length; index++)
         {
             npcs[index] = ReplicationTestKit.NewNpc(harness.Zone, 8 + index, 11 + (index % 2));
         }
 
         var client = new ReplicaClient(harness.Zone.Id);
-        SnapshotBuildResult keyframe = harness.Tick();
+        var keyframe = harness.Tick();
         Assert.True(client.Apply(keyframe).Applied);
         harness.Ack(keyframe.SnapshotSequence);
         harness.Interest.SetPolicy(
             harness.Session,
-            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(150, 90)));
+            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(150, 90))
+        );
 
         var random = DeterministicRandom.Create(seed);
         var deliveries = new List<(long Due, byte[] Payload)>();
@@ -493,12 +497,12 @@ public sealed class DeltaConvergenceTests
             Deliver(deliveries, acks, tick, client, trace);
             ProcessAcks(acks, tick, harness);
 
-            int mutationTick = tick;
-            SnapshotBuildResult built = harness.Tick(zone =>
+            var mutationTick = tick;
+            var built = harness.Tick(zone =>
             {
                 for (var index = 0; index < npcs.Length; index++)
                 {
-                    int x = 8 + index + ((mutationTick & 1) == 0 ? 0 : 1);
+                    var x = 8 + index + ((mutationTick & 1) == 0 ? 0 : 1);
                     ReplicationTestKit.Move(zone, npcs[index], x, 11 + (index % 2));
                     ReplicationTestKit.SetVitals(zone, npcs[index], 1 + ((mutationTick + index) % 9));
                 }
@@ -520,7 +524,7 @@ public sealed class DeltaConvergenceTests
                 continue;
             }
 
-            byte[] payload = built.Payload.ToArray();
+            var payload = built.Payload.ToArray();
             long due = tick + 1 + random.NextInt32(3);
             deliveries.Add((due, payload));
             if (random.NextInt32(100) < 15)
@@ -532,10 +536,10 @@ public sealed class DeltaConvergenceTests
         // Drain anything still in flight, then run clean ticks without loss or deferral so every
         // outstanding update is delivered.
         List<(long Due, byte[] Payload)> ordered = [.. deliveries.OrderBy(item => item.Due)];
-        foreach ((long Due, byte[] Payload) in ordered)
+        foreach ((var due, var payload) in ordered)
         {
-            _ = Due;
-            SnapshotSyncResult result = client.ApplyPayload(Payload);
+            _ = due;
+            var result = client.ApplyPayload(payload);
             if (result.Applied)
             {
                 acks.Add((long.MaxValue / 2, result.SnapshotSequence));
@@ -547,10 +551,10 @@ public sealed class DeltaConvergenceTests
 
         for (var tick = ticks + 1; tick <= ticks + 60; tick++)
         {
-            SnapshotBuildResult built = harness.Tick();
+            var built = harness.Tick();
             if (built.HasPayload)
             {
-                SnapshotSyncResult result = client.ApplyPayload(built.Payload);
+                var result = client.ApplyPayload(built.Payload);
                 if (result.Applied)
                 {
                     harness.Ack(result.SnapshotSequence);
@@ -558,7 +562,7 @@ public sealed class DeltaConvergenceTests
             }
         }
 
-        bool converged = ReplicaEqualsServer(harness, client, out string detail);
+        var converged = ReplicaEqualsServer(harness, client, out var detail);
         return new ScenarioOutcome(
             trace.ToString(),
             client.KeyframeRequests,
@@ -566,7 +570,8 @@ public sealed class DeltaConvergenceTests
             deferredSnapshots,
             client.SupersededApplications,
             converged,
-            detail);
+            detail
+        );
     }
 
     private static void Deliver(
@@ -574,7 +579,8 @@ public sealed class DeltaConvergenceTests
         List<(long Due, uint Sequence)> acks,
         long tick,
         ReplicaClient client,
-        StringBuilder trace)
+        StringBuilder trace
+    )
     {
         var due = new List<byte[]>();
         for (var index = deliveries.Count - 1; index >= 0; index--)
@@ -588,9 +594,9 @@ public sealed class DeltaConvergenceTests
 
         // Keep same-tick deliveries in a deterministic (sequence of build) order.
         due.Reverse();
-        foreach (byte[] payload in due)
+        foreach (var payload in due)
         {
-            SnapshotSyncResult result = client.ApplyPayload(payload);
+            var result = client.ApplyPayload(payload);
             _ = trace.Append(result.SnapshotSequence).Append(':').Append(result.Status).Append(';');
             if (result.Applied)
             {
@@ -599,10 +605,7 @@ public sealed class DeltaConvergenceTests
         }
     }
 
-    private static void ProcessAcks(
-        List<(long Due, uint Sequence)> acks,
-        long tick,
-        ReplicationHarness harness)
+    private static void ProcessAcks(List<(long Due, uint Sequence)> acks, long tick, ReplicationHarness harness)
     {
         for (var index = acks.Count - 1; index >= 0; index--)
         {
@@ -634,9 +637,9 @@ public sealed class DeltaConvergenceTests
     private static void AssertReplicaMatchesServer(ReplicationHarness harness, ReplicaClient client)
     {
         var serverVisible = 0;
-        foreach (WireEntityId alias in harness.Observer.AssignedAliases)
+        foreach (var alias in harness.Observer.AssignedAliases)
         {
-            if (!harness.Observer.Aliases.TryResolve(alias, out EntityHandle handle, out EntityKey key))
+            if (!harness.Observer.Aliases.TryResolve(alias, out var handle, out var key))
             {
                 continue;
             }
@@ -648,19 +651,18 @@ public sealed class DeltaConvergenceTests
 
             serverVisible++;
             Assert.True(
-                client.World.TryGet(key, out ReplicaEntity? entity),
-                $"The replica is missing entity {key} (server alias {alias}).");
-            Assert.Equal(alias, entity!.WireId);
+                client.World.TryGet(key, out var entity),
+                $"The replica is missing entity {key} (server alias {alias})."
+            );
+            Assert.Equal(alias, entity.WireId);
 
-            Position position = harness.Zone.World.Read<Position>(handle);
+            var position = harness.Zone.World.Read<Position>(handle);
             Assert.Equal(position.Tile, entity.Position.Tile);
 
             if (harness.Zone.World.Has<VitalPools>(handle))
             {
-                VitalPools vitals = harness.Zone.World.Read<VitalPools>(handle);
-                Assert.Equal(
-                    new CryBits.Gameplay.Shared.Vitals.VitalPools(vitals.Hp, vitals.Mp, vitals.MaxHp, vitals.MaxMp),
-                    entity.Vitals);
+                var vitals = harness.Zone.World.Read<VitalPools>(handle);
+                Assert.Equal(new VitalPools(vitals.Hp, vitals.Mp, vitals.MaxHp, vitals.MaxMp), entity.Vitals);
             }
         }
 
@@ -674,7 +676,8 @@ public sealed class DeltaConvergenceTests
         int DeferredSnapshots,
         int SupersededApplications,
         bool Converged,
-        string Detail);
+        string Detail
+    );
 
     /// <summary>Drives the real client synchronizer and replica from decoded server snapshots.</summary>
     private sealed class ReplicaClient
@@ -703,10 +706,10 @@ public sealed class DeltaConvergenceTests
 
         public SnapshotSyncResult ApplyPayload(ReadOnlyMemory<byte> payload)
         {
-            SnapshotReadResult decoded = SnapshotCodec.Read(new ReadOnlySequence<byte>(payload));
+            var decoded = SnapshotCodec.Read(new ReadOnlySequence<byte>(payload));
             Assert.True(decoded.Success, decoded.Error?.ToString());
 
-            SnapshotSyncResult result = Synchronizer.Apply(decoded);
+            var result = Synchronizer.Apply(decoded);
             if (result.RequiresKeyframe)
             {
                 KeyframeRequests++;

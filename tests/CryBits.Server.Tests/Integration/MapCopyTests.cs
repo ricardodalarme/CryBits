@@ -26,11 +26,11 @@ public sealed class MapCopyTests
     public async Task A_copy_waits_for_its_reset_time_and_then_closes()
     {
         await using var harness = new OnlineServerHarness(contentSnapshot: BuildContent());
-        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        var actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
         harness.Tick();
-        EntityKey key = harness.Zone.World.Entities.Key(actor.SpawnHandle);
+        var key = harness.Zone.World.Entities.Key(actor.SpawnHandle);
 
-        ZoneId copy = Travel(harness, actor, key, Door, Cave, Inside);
+        var copy = Travel(harness, actor, key, Door, Cave, Inside);
         Assert.NotEqual(TestData.Zone, copy);
         Assert.Equal(1, harness.Host.Copies.MapCopyCount);
 
@@ -59,9 +59,9 @@ public sealed class MapCopyTests
     public async Task A_warp_is_refused_while_every_copy_is_in_use()
     {
         await using var harness = new OnlineServerHarness(contentSnapshot: BuildContent(), maxMapCopies: 0);
-        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        var actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
         harness.Tick();
-        EntityKey key = harness.Zone.World.Entities.Key(actor.SpawnHandle);
+        var key = harness.Zone.World.Entities.Key(actor.SpawnHandle);
 
         Assert.Equal(TestData.Zone, Travel(harness, actor, key, Door, Cave, Inside));
         Assert.Equal(0, harness.Host.Copies.MapCopyCount);
@@ -76,12 +76,13 @@ public sealed class MapCopyTests
         EntityKey key,
         TilePosition from,
         MapId map,
-        TilePosition to)
+        TilePosition to
+    )
     {
-        ZoneState zone = harness.World.FindZone(actor.Observer.Zone)!;
-        EntityHandle handle = Find(zone, key);
-        Position previous = zone.World.Read<Position>(handle);
-        Position standing = previous with { World = from.ToWorldCenter() };
+        var zone = harness.World.FindZone(actor.Observer.Zone)!;
+        var handle = Find(zone, key);
+        var previous = zone.World.Read<Position>(handle);
+        var standing = previous with { World = from.ToWorldCenter() };
         zone.Spatial.Move(handle, previous, standing, collidable: false);
         using (var write = zone.World.Write<Position>(handle))
         {
@@ -114,13 +115,13 @@ public sealed class MapCopyTests
 
     private static ContentSnapshot BuildContent()
     {
-        ContentSnapshot basic = OnlineServerHarness.BuildContent();
-        MapContent source = basic.Maps.Get(TestData.Map);
-        MapDefinition village = source.Definition with
+        var basic = OnlineServerHarness.BuildContent();
+        var source = basic.Maps.Get(TestData.Map);
+        var village = source.Definition with
         {
             Warps = [new WarpEdge(Door, new WarpTarget(Cave, Inside, Direction.Right))],
         };
-        MapDefinition cave = source.Definition with
+        var cave = source.Definition with
         {
             Id = Cave,
             Copy = new MapCopyRule(MapCopies.Party, ResetSeconds),
@@ -134,6 +135,7 @@ public sealed class MapCopyTests
             new MapCatalog([new MapContent(village, source.Chunks), new MapContent(cave, source.Chunks)]),
             basic.Assets,
             basic.Rules,
-            basic.Localization);
+            basic.Localization
+        );
     }
 }

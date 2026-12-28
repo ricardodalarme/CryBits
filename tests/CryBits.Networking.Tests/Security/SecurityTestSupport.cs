@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Threading.Channels;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Security;
@@ -10,7 +9,10 @@ internal sealed class CountingRandomSource : ISecureRandomSource
 {
     private byte _next;
 
-    public CountingRandomSource(byte start = 1) => _next = start;
+    public CountingRandomSource(byte start = 1)
+    {
+        _next = start;
+    }
 
     public int BytesProduced { get; private set; }
 
@@ -35,9 +37,11 @@ internal sealed class DuplexChannel : ISessionChannel
 {
     private readonly Channel<TransportReceiveResult> _inbound = Channel.CreateUnbounded<TransportReceiveResult>();
     private DuplexChannel? _peer;
-    private TransportCloseReason? _closeReason;
 
-    public DuplexChannel(SessionId id) => Id = id;
+    public DuplexChannel(SessionId id)
+    {
+        Id = id;
+    }
 
     public SessionId Id { get; }
 
@@ -47,7 +51,7 @@ internal sealed class DuplexChannel : ISessionChannel
 
     public ConnectionMetrics Metrics => default;
 
-    public TransportCloseReason? CloseReason => _closeReason;
+    public TransportCloseReason? CloseReason { get; private set; }
 
     public List<(ChannelKind Channel, byte[] Payload)> Sent { get; } = [];
 
@@ -64,12 +68,12 @@ internal sealed class DuplexChannel : ISessionChannel
 
     public ValueTask SendAsync(ReadOnlyMemory<byte> payload, SendOptions options, CancellationToken ct)
     {
-        if (_closeReason is not null)
+        if (CloseReason is not null)
         {
-            throw TransportException.Closed(_closeReason.Value);
+            throw TransportException.Closed(CloseReason.Value);
         }
 
-        byte[] copy = payload.ToArray();
+        var copy = payload.ToArray();
         // Senders run concurrently in tests, and List<T> loses entries without this.
         lock (Sent)
         {
@@ -101,11 +105,11 @@ internal sealed class DuplexChannel : ISessionChannel
 
     public ValueTask CloseAsync(TransportCloseReason reason)
     {
-        _closeReason ??= reason;
+        CloseReason ??= reason;
         _inbound.Writer.TryComplete();
-        if (_peer?._closeReason is null)
+        if (_peer?.CloseReason is null)
         {
-            _peer?._closeReason = reason;
+            _peer?.CloseReason = reason;
             _peer?._inbound.Writer.TryComplete();
         }
 

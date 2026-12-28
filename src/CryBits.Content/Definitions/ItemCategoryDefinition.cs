@@ -15,14 +15,12 @@ public sealed record ItemCategoryDefinition : Definition<ItemCategoryDefinition>
     /// <summary>The highest number of item categories one game can hold.</summary>
     public const int MaxCount = 64;
 
-    private readonly string _key = string.Empty;
-
     /// <summary>The stable lowercase key used in saves and rules, such as <c>sword</c>.</summary>
     public required string Key
     {
-        get => _key;
-        init => _key = ValidateKey(value);
-    }
+        get;
+        init => field = ValidateKey(value);
+    } = string.Empty;
 
     /// <summary>The icon shown for the category, or <see langword="null"/> when it has none.</summary>
     public AssetId? Icon { get; init; }
@@ -39,7 +37,7 @@ public sealed record ItemCategoryDefinition : Definition<ItemCategoryDefinition>
     private static string ValidateKey(string value)
     {
         var key = value?.Trim() ?? string.Empty;
-        if (key.Length == 0 || key.Length > 32)
+        if (key.Length is 0 or > 32)
         {
             throw new ArgumentException("An item category key must be 1 to 32 characters long.", nameof(Key));
         }
@@ -50,7 +48,8 @@ public sealed record ItemCategoryDefinition : Definition<ItemCategoryDefinition>
             {
                 throw new ArgumentException(
                     "An item category key may contain only lowercase ASCII letters, digits and '_'.",
-                    nameof(Key));
+                    nameof(Key)
+                );
             }
         }
 

@@ -24,12 +24,17 @@ public sealed class EfCoreArchitectureTests
     [Fact]
     public void Contracts_DoNotUseAProvider()
     {
-        string root = FindRepositoryRoot();
-        string project = Path.Combine(root, "src", "CryBits.Persistence");
+        var root = FindRepositoryRoot();
+        var project = Path.Combine(root, "src", "CryBits.Persistence");
 
-        var leaked = Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories)
-            .Where(file => !Path.GetRelativePath(project, file).StartsWith("EntityFrameworkCore", StringComparison.Ordinal))
-            .Where(file => ForbiddenNamespaces.Any(ns => File.ReadAllText(file).Contains($"using {ns}", StringComparison.Ordinal)))
+        var leaked = Directory
+            .EnumerateFiles(project, "*.cs", SearchOption.AllDirectories)
+            .Where(file =>
+                !Path.GetRelativePath(project, file).StartsWith("EntityFrameworkCore", StringComparison.Ordinal)
+            )
+            .Where(file =>
+                ForbiddenNamespaces.Any(ns => File.ReadAllText(file).Contains($"using {ns}", StringComparison.Ordinal))
+            )
             .ToArray();
 
         Assert.Empty(leaked);
@@ -41,8 +46,14 @@ public sealed class EfCoreArchitectureTests
         var assembly = Assembly.Load("CryBits.Persistence");
         var leaks = new List<string>();
 
-        foreach (var type in assembly.GetExportedTypes().Where(static type =>
-            type.Namespace?.StartsWith("CryBits.Persistence.EntityFrameworkCore", StringComparison.Ordinal) != true))
+        foreach (
+            var type in assembly
+                .GetExportedTypes()
+                .Where(static type =>
+                    type.Namespace?.StartsWith("CryBits.Persistence.EntityFrameworkCore", StringComparison.Ordinal)
+                    != true
+                )
+        )
         {
             leaks.AddRange(ProviderTypesIn($"type {type.FullName}", type));
             foreach (var member in type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static))
@@ -62,7 +73,11 @@ public sealed class EfCoreArchitectureTests
         Assert.NotNull(store);
 
         var leaks = new List<string>();
-        foreach (var member in store.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+        foreach (
+            var member in store.GetMembers(
+                BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly
+            )
+        )
         {
             leaks.AddRange(MemberProviderTypes(store, member));
         }
@@ -74,9 +89,7 @@ public sealed class EfCoreArchitectureTests
     public void ProviderAssembly_IsTheOnlyEfCoreBoundary()
     {
         var provider = Assembly.Load("CryBits.Persistence");
-        var referenced = provider.GetReferencedAssemblies()
-            .Select(reference => reference.Name)
-            .ToArray();
+        var referenced = provider.GetReferencedAssemblies().Select(reference => reference.Name).ToArray();
 
         Assert.Contains("CryBits.Core", referenced);
         Assert.Contains("CryBits.Content", referenced);
@@ -96,17 +109,17 @@ public sealed class EfCoreArchitectureTests
             _ => null,
         };
 
-        return type is null
-            ? []
-            : ProviderTypesIn($"{declaringType.FullName}.{member.Name}", type);
+        return type is null ? [] : ProviderTypesIn($"{declaringType.FullName}.{member.Name}", type);
     }
 
     private static IEnumerable<string> ProviderTypesIn(string label, Type type)
     {
         foreach (var candidate in Expand(type))
         {
-            if (candidate.Namespace is not null
-                && ForbiddenNamespaces.Any(ns => candidate.Namespace.StartsWith(ns, StringComparison.Ordinal)))
+            if (
+                candidate.Namespace is not null
+                && ForbiddenNamespaces.Any(ns => candidate.Namespace.StartsWith(ns, StringComparison.Ordinal))
+            )
             {
                 yield return $"{label}: exposes {candidate.FullName}.";
             }

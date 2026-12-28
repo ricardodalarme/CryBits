@@ -1,7 +1,8 @@
+#pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
+
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
-
-#pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
+using CryBits.Persistence.Tests.Models;
 
 namespace CryBits.Persistence.Tests.EfCore;
 
@@ -18,13 +19,16 @@ public sealed class SqliteOutboxRepositoryTests
 
         var later = TestData.Outbox(
             id: Guid.Parse("dddddddd-0000-0000-0000-000000000001"),
-            occurredAt: TestData.Created.AddMinutes(1));
+            occurredAt: TestData.Created.AddMinutes(1)
+        );
         var first = TestData.Outbox(
             id: Guid.Parse("dddddddd-0000-0000-0000-000000000002"),
-            occurredAt: TestData.Created);
+            occurredAt: TestData.Created
+        );
         var second = TestData.Outbox(
             id: Guid.Parse("dddddddd-0000-0000-0000-000000000003"),
-            occurredAt: TestData.Created);
+            occurredAt: TestData.Created
+        );
 
         Assert.True((await store.Outbox.EnqueueAsync(later)).IsSuccess);
         Assert.True((await store.Outbox.EnqueueAsync(first)).IsSuccess);
@@ -46,10 +50,16 @@ public sealed class SqliteOutboxRepositoryTests
         await using var store = database.CreateStore();
         for (var index = 0; index < 5; index++)
         {
-            Assert.True((await store.Outbox.EnqueueAsync(
-                TestData.Outbox(
-                    id: Guid.Parse($"dddddddd-0000-0000-0000-00000000000{index}"),
-                    occurredAt: TestData.Created.AddSeconds(index)))).IsSuccess);
+            Assert.True(
+                (
+                    await store.Outbox.EnqueueAsync(
+                        TestData.Outbox(
+                            id: Guid.Parse($"dddddddd-0000-0000-0000-00000000000{index}"),
+                            occurredAt: TestData.Created.AddSeconds(index)
+                        )
+                    )
+                ).IsSuccess
+            );
         }
 
         var batch = await store.Outbox.DequeueBatchAsync(2);
@@ -135,11 +145,7 @@ public sealed class SqliteOutboxRepositoryTests
         Assert.True((await store.Outbox.EnqueueAsync(message)).IsSuccess);
         var retryAt = DateTimeOffset.UtcNow.AddMinutes(5);
 
-        var failed = await store.Outbox.MarkFailedAsync(
-            message.Id,
-            TestData.Updated,
-            "transport unavailable",
-            retryAt);
+        var failed = await store.Outbox.MarkFailedAsync(message.Id, TestData.Updated, "transport unavailable", retryAt);
         Assert.True(failed.IsSuccess, Failure(failed));
 
         var batch = await store.Outbox.DequeueBatchAsync(10);
@@ -164,10 +170,7 @@ public sealed class SqliteOutboxRepositoryTests
 
         for (var attempt = 0; attempt < OutboxMessage.MaxAttempts; attempt++)
         {
-            var failed = await store.Outbox.MarkFailedAsync(
-                message.Id,
-                TestData.Updated,
-                $"attempt {attempt}");
+            var failed = await store.Outbox.MarkFailedAsync(message.Id, TestData.Updated, $"attempt {attempt}");
             Assert.True(failed.IsSuccess, Failure(failed));
         }
 
@@ -193,7 +196,8 @@ public sealed class SqliteOutboxRepositoryTests
 
         var result = await store.Outbox.MarkFailedAsync(
             Guid.Parse("dddddddd-0000-0000-0000-0000000000ff"),
-            TestData.Updated);
+            TestData.Updated
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal(PersistenceErrors.NotFound, result.Error.Code);
@@ -223,9 +227,7 @@ public sealed class SqliteOutboxRepositoryTests
         Assert.Equal(message.Id, afterCommit.Value[0].Id);
     }
 
-    private static string? Failure<T>(CryBits.Core.Results.Result<T> result) =>
-        result.IsFailure ? result.Error.Message : null;
+    private static string? Failure<T>(Core.Results.Result<T> result) => result.IsFailure ? result.Error.Message : null;
 
-    private static string? Failure(CryBits.Core.Results.Result result) =>
-        result.IsFailure ? result.Error.Message : null;
+    private static string? Failure(Core.Results.Result result) => result.IsFailure ? result.Error.Message : null;
 }

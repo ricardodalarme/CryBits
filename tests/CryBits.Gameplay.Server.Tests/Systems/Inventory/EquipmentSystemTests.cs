@@ -1,11 +1,11 @@
-using CryBits.Contracts.Modules;
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Content.Definitions;
-using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Inventory;
 
@@ -22,7 +22,8 @@ public sealed class EquipmentSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -30,7 +31,8 @@ public sealed class EquipmentSystemTests
         Assert.True(zone.World.Read<InventoryState>(player).GetSlot(0).IsEmpty);
         Assert.Equal(
             new ItemStack(InventoryTestKit.Sword, 1),
-            zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon));
+            zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon)
+        );
 
         var equipped = zone.Events<ItemEquippedEvent>();
         Assert.Equal(1, equipped.Length);
@@ -46,19 +48,17 @@ public sealed class EquipmentSystemTests
             1,
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)),
-            equipment: EquipmentState.Empty.With(
-                EquipmentSlot.Weapon,
-                new ItemStack(InventoryTestKit.MageStaff, 1)));
+            equipment: EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(InventoryTestKit.MageStaff, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(
             new ItemStack(InventoryTestKit.Sword, 1),
-            zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon));
-        Assert.Equal(
-            new ItemStack(InventoryTestKit.MageStaff, 1),
-            zone.World.Read<InventoryState>(player).GetSlot(0));
+            zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon)
+        );
+        Assert.Equal(new ItemStack(InventoryTestKit.MageStaff, 1), zone.World.Read<InventoryState>(player).GetSlot(0));
     }
 
     /// <summary>A partially consumed source stack keeps its remainder and frees a slot for the swap.</summary>
@@ -70,9 +70,8 @@ public sealed class EquipmentSystemTests
             1,
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 2)),
-            equipment: EquipmentState.Empty.With(
-                EquipmentSlot.Weapon,
-                new ItemStack(InventoryTestKit.MageStaff, 1)));
+            equipment: EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(InventoryTestKit.MageStaff, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -94,9 +93,8 @@ public sealed class EquipmentSystemTests
             1,
             new TilePosition(1, 1),
             inventory: inventory,
-            equipment: EquipmentState.Empty.With(
-                EquipmentSlot.Weapon,
-                new ItemStack(InventoryTestKit.MageStaff, 1)));
+            equipment: EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(InventoryTestKit.MageStaff, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -105,7 +103,8 @@ public sealed class EquipmentSystemTests
         Assert.True(inventory.Equals(zone.World.Read<InventoryState>(player)));
         Assert.Equal(
             new ItemStack(InventoryTestKit.MageStaff, 1),
-            zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon));
+            zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon)
+        );
         Assert.Equal(0, zone.Events<ItemEquippedEvent>().Length);
     }
 
@@ -117,7 +116,8 @@ public sealed class EquipmentSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.MageStaff, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.MageStaff, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -135,7 +135,8 @@ public sealed class EquipmentSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Rock, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Rock, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -152,7 +153,8 @@ public sealed class EquipmentSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -170,7 +172,8 @@ public sealed class EquipmentSystemTests
             1,
             new TilePosition(1, 1),
             hp: 0,
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -189,7 +192,8 @@ public sealed class EquipmentSystemTests
             new TilePosition(1, 1),
             hp: 100,
             mp: 50,
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -208,7 +212,8 @@ public sealed class EquipmentSystemTests
             new TilePosition(1, 1),
             hp: 100,
             mp: 50,
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.CursedCharm, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.CursedCharm, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -227,7 +232,8 @@ public sealed class EquipmentSystemTests
             new TilePosition(1, 1),
             hp: 50,
             mp: 50,
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -244,9 +250,8 @@ public sealed class EquipmentSystemTests
             1,
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 5)),
-            equipment: EquipmentState.Empty.With(
-                EquipmentSlot.Weapon,
-                new ItemStack(InventoryTestKit.Sword, 1)));
+            equipment: EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(InventoryTestKit.Sword, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<UnequipItem>(player, 1, new UnequipItem(EquipmentSlot.Weapon, -1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -271,9 +276,8 @@ public sealed class EquipmentSystemTests
             1,
             new TilePosition(1, 1),
             inventory: inventory,
-            equipment: EquipmentState.Empty.With(
-                EquipmentSlot.Weapon,
-                new ItemStack(InventoryTestKit.Sword, 1)));
+            equipment: EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(InventoryTestKit.Sword, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<UnequipItem>(player, 1, new UnequipItem(EquipmentSlot.Weapon, -1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -282,7 +286,8 @@ public sealed class EquipmentSystemTests
         Assert.True(inventory.Equals(zone.World.Read<InventoryState>(player)));
         Assert.Equal(
             new ItemStack(InventoryTestKit.Sword, 1),
-            zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon));
+            zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon)
+        );
         Assert.Equal(0, zone.Events<ItemUnequippedEvent>().Length);
     }
 
@@ -311,9 +316,8 @@ public sealed class EquipmentSystemTests
             mp: 53,
             maxHp: 107,
             maxMp: 53,
-            equipment: EquipmentState.Empty.With(
-                EquipmentSlot.Weapon,
-                new ItemStack(InventoryTestKit.Sword, 1)));
+            equipment: EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(InventoryTestKit.Sword, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<UnequipItem>(player, 1, new UnequipItem(EquipmentSlot.Weapon, -1)));
         zone.RunPhase(SystemPhase.Simulation, 1);

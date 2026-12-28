@@ -30,9 +30,12 @@ public sealed class SecureSessionChannel : ISessionChannel
     private readonly Lock _receiveGate = new();
     private readonly SecurePayloadCipher _sendCipher;
     private readonly SecurePayloadCipher _receiveCipher;
+
     // One window per channel: a slow reliable channel must not fall out of the window of a fast one.
     private readonly ReplayWindow[] _windows =
-        [.. Enum.GetValues<ChannelKind>().Select(static _ => new ReplayWindow())];
+    [
+        .. Enum.GetValues<ChannelKind>().Select(static _ => new ReplayWindow()),
+    ];
     private readonly Queue<long> _failures = new();
 
     private ulong _nextSequence;
@@ -54,7 +57,8 @@ public sealed class SecureSessionChannel : ISessionChannel
         ReadOnlySpan<byte> sendKey,
         ReadOnlySpan<byte> receiveKey,
         SecureSessionClaims? claims = null,
-        SecureChannelOptions? options = null)
+        SecureChannelOptions? options = null
+    )
     {
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         _options = options ?? new SecureChannelOptions();
@@ -83,7 +87,7 @@ public sealed class SecureSessionChannel : ISessionChannel
     {
         get
         {
-            int reason = Volatile.Read(ref _closeReason);
+            var reason = Volatile.Read(ref _closeReason);
             return reason >= 0 ? (TransportCloseReason)reason : _inner.CloseReason;
         }
     }
@@ -116,7 +120,11 @@ public sealed class SecureSessionChannel : ISessionChannel
 
         if (!SendOptions.IsDefined(options.Delivery))
         {
-            throw new ArgumentOutOfRangeException(nameof(options), options.Delivery, "The delivery mode is not defined.");
+            throw new ArgumentOutOfRangeException(
+                nameof(options),
+                options.Delivery,
+                "The delivery mode is not defined."
+            );
         }
 
         ct.ThrowIfCancellationRequested();
@@ -125,17 +133,19 @@ public sealed class SecureSessionChannel : ISessionChannel
         lock (_sendGate)
         {
             EnsureOpen();
-            long now = _monotonic();
-            if ((long)(now - _startedMs) >= (long)_options.KeyAgeLimit.TotalMilliseconds
+            var now = _monotonic();
+            if (
+                now - _startedMs >= (long)_options.KeyAgeLimit.TotalMilliseconds
                 || _framesReserved + 1 >= _options.FrameLimit
                 || _bytesReserved + payload.Length >= _options.ByteLimit
-                || _nextSequence == ulong.MaxValue)
+                || _nextSequence == ulong.MaxValue
+            )
             {
                 CloseCore(TransportCloseReason.KeyLimit);
                 throw TransportException.Closed(TransportCloseReason.KeyLimit);
             }
 
-            ulong sequence = _nextSequence;
+            var sequence = _nextSequence;
             _nextSequence++;
             _framesReserved++;
             _bytesReserved += payload.Length;
@@ -157,15 +167,17 @@ public sealed class SecureSessionChannel : ISessionChannel
     {
         while (true)
         {
-            TransportReceiveResult received = await _inner.ReceiveAsync(ct).ConfigureAwait(false);
+            var received = await _inner.ReceiveAsync(ct).ConfigureAwait(false);
             if (!received.Success)
             {
                 return received;
             }
 
-            ReadOnlySpan<byte> envelope = received.Payload.Span;
-            if (!SecurePayloadCipher.TryReadSequence(envelope, out ulong sequence)
-                || !SendOptions.IsDefined(received.Channel))
+            var envelope = received.Payload.Span;
+            if (
+                !SecurePayloadCipher.TryReadSequence(envelope, out var sequence)
+                || !SendOptions.IsDefined(received.Channel)
+            )
             {
                 if (RecordAuthenticationFailure())
                 {
@@ -187,7 +199,7 @@ public sealed class SecureSessionChannel : ISessionChannel
                     return ClosedResult();
                 }
 
-                ReplayWindow window = _windows[(int)received.Channel];
+                var window = _windows[(int)received.Channel];
                 replay = !window.CanAccept(sequence);
                 opened = !replay && _receiveCipher.TryOpen(sequence, received.Channel, envelope, plaintext);
                 if (opened)
@@ -238,8 +250,8 @@ public sealed class SecureSessionChannel : ISessionChannel
 
     private bool RecordAuthenticationFailure()
     {
-        long now = _monotonic();
-        long window = (long)_options.AuthenticationFailureWindow.TotalMilliseconds;
+        var now = _monotonic();
+        var window = (long)_options.AuthenticationFailureWindow.TotalMilliseconds;
         lock (_receiveGate)
         {
             _failures.Enqueue(now);
@@ -259,13 +271,13 @@ public sealed class SecureSessionChannel : ISessionChannel
     }
 
     private TransportReceiveResult ClosedResult() =>
-        TransportReceiveResult.Fail(new TransportError(
-            TransportErrorCode.Closed,
-            $"The secure session closed: {CloseReason}."));
+        TransportReceiveResult.Fail(
+            new TransportError(TransportErrorCode.Closed, $"The secure session closed: {CloseReason}.")
+        );
 
     private void EnsureOpen()
     {
-        if (_disposed || Volatile.Read(ref _closeReason) >= 0 || _inner.CloseReason is { } innerReason)
+        if (_disposed || Volatile.Read(ref _closeReason) >= 0 || _inner.CloseReason is not null)
         {
             throw TransportException.Closed(CloseReason ?? TransportCloseReason.ProtocolError);
         }
@@ -281,7 +293,7 @@ public sealed class SecureSessionChannel : ISessionChannel
 
         lock (_receiveGate)
         {
-            foreach (ReplayWindow window in _windows)
+            foreach (var window in _windows)
             {
                 window.Reset();
             }
@@ -296,9 +308,10 @@ public sealed class SecureSessionChannel : ISessionChannel
 
         if (_inner.CloseReason is null && reason is not TransportCloseReason.Normal)
         {
-            _ = _inner.CloseAsync(reason).AsTask().ContinueWith(
-                static task => _ = task.Exception,
-                TaskContinuationOptions.OnlyOnFaulted);
+            _ = _inner
+                .CloseAsync(reason)
+                .AsTask()
+                .ContinueWith(static task => _ = task.Exception, TaskContinuationOptions.OnlyOnFaulted);
         }
     }
 }

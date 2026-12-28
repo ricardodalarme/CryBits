@@ -5,9 +5,7 @@ public sealed class ProjectFolderException : Exception
 {
     /// <summary>Creates the exception.</summary>
     public ProjectFolderException(string message, Exception? innerException = null)
-        : base(message, innerException)
-    {
-    }
+        : base(message, innerException) { }
 }
 
 /// <summary>Files that a save would write were changed by another program. Nothing was written.</summary>

@@ -12,7 +12,7 @@ public readonly record struct ViewContext(ZoneState Zone, EntityHandle Entity, b
 
 /// <summary>
 /// What a client is sent for a component, when that takes content or other components to work out. A view that
-/// only clears fields is <see cref="CryBits.Contracts.Modules.IClientForm{TSelf}"/> on the component.
+/// only clears fields is <see cref="Contracts.Modules.IClientForm{TSelf}"/> on the component.
 /// </summary>
 /// <returns>The value to send, or <see langword="null"/> to send nothing. An entity may lack the component.</returns>
 public delegate T? ClientView<T>(in ViewContext context)
@@ -41,9 +41,7 @@ public sealed class ClientViews : IServerRegistry
     }
 
     /// <inheritdoc />
-    public void Complete(CryBits.Contracts.Modules.GameModel model)
-    {
-    }
+    public void Complete(Contracts.Modules.GameModel game) { }
 
     /// <inheritdoc />
     public bool Handles(Type type) => false;
@@ -57,5 +55,6 @@ public sealed class ClientViews : IServerRegistry
         _resends.Add(static components =>
             components.TryGet<TChanged>(out var changed) && components.TryGet<TResent>(out var resent)
                 ? (changed.Id, resent.Id)
-                : null);
+                : null
+        );
 }

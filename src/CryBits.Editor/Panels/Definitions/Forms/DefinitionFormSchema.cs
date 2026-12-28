@@ -1,7 +1,6 @@
-using CryBits.Content.Definitions;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
-using System.Reflection;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Editor.Panels.Definitions.Forms;
 
@@ -101,7 +100,7 @@ public sealed record DefinitionListColumn
     public Type? ReferenceType { get; init; }
 
     /// <summary>The one kind of file an asset column offers, or <see langword="null"/> for any.</summary>
-    public CryBits.Content.Assets.AssetKind? AssetKind { get; init; }
+    public Content.Assets.AssetKind? AssetKind { get; init; }
 
     /// <summary>Whether the value may be empty.</summary>
     public bool Optional { get; init; } = true;
@@ -175,7 +174,7 @@ public sealed record DefinitionFieldSpec
     public Type? ReferenceType { get; init; }
 
     /// <summary>The one kind of file an asset field offers, or <see langword="null"/> for any.</summary>
-    public CryBits.Content.Assets.AssetKind? AssetKind { get; init; }
+    public Content.Assets.AssetKind? AssetKind { get; init; }
 
     /// <summary>Whether a reference field may be cleared.</summary>
     public bool OptionalReference { get; init; } = true;
@@ -228,7 +227,8 @@ public sealed class DefinitionFormSchema
             {
                 throw new ArgumentException(
                     FormattableString.Invariant($"The field '{field.Name}' is described twice."),
-                    nameof(fields));
+                    nameof(fields)
+                );
             }
 
             list.Add(field);
@@ -281,7 +281,11 @@ public sealed class DefinitionFormSchema
         for (var i = 0; i < name.Length; i++)
         {
             var letter = name[i];
-            if (i > 0 && char.IsUpper(letter) && (char.IsLower(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1]))))
+            if (
+                i > 0
+                && char.IsUpper(letter)
+                && (char.IsLower(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1])))
+            )
             {
                 builder.Append(' ');
             }

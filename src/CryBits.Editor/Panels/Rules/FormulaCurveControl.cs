@@ -41,18 +41,18 @@ public sealed class FormulaCurveControl : Control
         var gridPen = new Pen(foreground, 1.0);
         var curvePen = new Pen(foreground, 2.0, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
 
-        const double padLeft = 6;
-        const double padRight = 6;
-        const double padTop = 8;
-        const double padBottom = 8;
-        var plotW = bounds.Width - padLeft - padRight;
-        var plotH = bounds.Height - padTop - padBottom;
+        const double PadLeft = 6;
+        const double PadRight = 6;
+        const double PadTop = 8;
+        const double PadBottom = 8;
+        var plotW = bounds.Width - PadLeft - PadRight;
+        var plotH = bounds.Height - PadTop - PadBottom;
 
         using (context.PushOpacity(0.16))
         {
             context.DrawRectangle(null, gridPen, bounds.Deflate(0.5), 4, 4);
-            var midY = padTop + plotH * 0.5;
-            context.DrawLine(gridPen, new Point(padLeft, midY), new Point(padLeft + plotW, midY));
+            var midY = PadTop + plotH * 0.5;
+            context.DrawLine(gridPen, new Point(PadLeft, midY), new Point(PadLeft + plotW, midY));
         }
 
         var points = Points;
@@ -66,8 +66,15 @@ public sealed class FormulaCurveControl : Control
         for (var i = 0; i < points.Count; i++)
         {
             var v = points[i].Value;
-            if (v < minVal) minVal = v;
-            if (v > maxVal) maxVal = v;
+            if (v < minVal)
+            {
+                minVal = v;
+            }
+
+            if (v > maxVal)
+            {
+                maxVal = v;
+            }
         }
 
         if (minVal == maxVal)
@@ -81,9 +88,9 @@ public sealed class FormulaCurveControl : Control
 
         Point Map(int index)
         {
-            var x = count == 1 ? padLeft + plotW * 0.5 : padLeft + (plotW * index / (count - 1));
+            var x = count == 1 ? PadLeft + plotW * 0.5 : PadLeft + (plotW * index / (count - 1));
             var normalized = (points[index].Value - minVal) / span;
-            var y = padTop + plotH * (1.0 - normalized);
+            var y = PadTop + plotH * (1.0 - normalized);
             return new Point(x, y);
         }
 

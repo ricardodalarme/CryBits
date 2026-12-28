@@ -1,9 +1,9 @@
+using System.Globalization;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Results;
 using CryBits.Server.Sessions;
 using CryBits.Server.Zones;
-using System.Globalization;
 
 namespace CryBits.Server.Admin;
 
@@ -16,7 +16,13 @@ internal sealed class TeleportCommand : AdminCommandHandler
     private readonly ContentHost? _content;
     private readonly IWorldRuntime _world;
 
-    public TeleportCommand(ISessionManager sessions, AdminPlayers players, AdminTeleportQueue? teleports, ContentHost? content, IWorldRuntime world)
+    public TeleportCommand(
+        ISessionManager sessions,
+        AdminPlayers players,
+        AdminTeleportQueue? teleports,
+        ContentHost? content,
+        IWorldRuntime world
+    )
     {
         _sessions = sessions;
         _players = players;
@@ -34,26 +40,28 @@ internal sealed class TeleportCommand : AdminCommandHandler
 
     private async Task<Result<AdminResult>> TeleportAsync(AdminCommand command, CancellationToken cancellationToken)
     {
-        if (command.Arguments.Count != 4
+        if (
+            command.Arguments.Count != 4
             || string.IsNullOrWhiteSpace(command.Arguments[0])
             || !Guid.TryParse(command.Arguments[1], out var mapGuid)
             || mapGuid == Guid.Empty
             || !int.TryParse(command.Arguments[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var x)
             || !int.TryParse(command.Arguments[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var y)
             || x < 0
-            || y < 0)
+            || y < 0
+        )
         {
             return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError("Usage: teleport <player> <map> <x> <y>."));
+                AdminErrors.InvalidArgumentsError("Usage: teleport <player> <map> <x> <y>.")
+            );
         }
 
         if (_teleports is null)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.UnavailableError("The teleport queue is not configured."));
+            return Result<AdminResult>.Fail(AdminErrors.UnavailableError("The teleport queue is not configured."));
         }
 
-        var mapId = new CryBits.Core.Ids.MapId(mapGuid);
+        var mapId = new Core.Ids.MapId(mapGuid);
         var destinationScope = _players.CheckMapScope(command, mapId);
         if (destinationScope.IsFailure)
         {
@@ -64,30 +72,36 @@ internal sealed class TeleportCommand : AdminCommandHandler
         if (content is null || !content.Maps.TryGet(mapId, out var map))
         {
             return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError($"The map '{mapGuid:D}' is not part of the live content."));
+                AdminErrors.InvalidArgumentsError($"The map '{mapGuid:D}' is not part of the live content.")
+            );
         }
 
-        var tile = new CryBits.Core.Math.TilePosition(x, y);
+        var tile = new Core.Math.TilePosition(x, y);
         if (!map.Definition.Contains(tile))
         {
             return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError($"The tile ({x}, {y}) is outside map '{mapGuid:D}'."));
+                AdminErrors.InvalidArgumentsError($"The tile ({x}, {y}) is outside map '{mapGuid:D}'.")
+            );
         }
 
-        if (!FreeMovementKernel.Fits(
+        if (
+            !FreeMovementKernel.Fits(
                 new MapWalls(new MapCatalogCollision(content.Maps), mapId),
                 tile.ToWorldCenter(),
-                CharacterBody.Box))
+                CharacterBody.Box
+            )
+        )
         {
             return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError(
-                    $"The destination tile ({x}, {y}) on map '{mapGuid:D}' is blocked."));
+                AdminErrors.InvalidArgumentsError($"The destination tile ({x}, {y}) on map '{mapGuid:D}' is blocked.")
+            );
         }
 
         if (_world.FindZone(map.Definition.Zone) is null)
         {
             return Result<AdminResult>.Fail(
-                AdminErrors.NotFoundError($"The zone '{map.Definition.Zone}' is not simulated."));
+                AdminErrors.NotFoundError($"The zone '{map.Definition.Zone}' is not simulated.")
+            );
         }
 
         var target = command.Arguments[0].Trim();
@@ -107,7 +121,8 @@ internal sealed class TeleportCommand : AdminCommandHandler
                 return Result<AdminResult>.Fail(scoped.Error);
             }
 
-            var ranked = await _players.CheckRankAsync(command, actor.AccountId, actor.AccessLevel, cancellationToken)
+            var ranked = await _players
+                .CheckRankAsync(command, actor.AccountId, actor.AccessLevel, cancellationToken)
                 .ConfigureAwait(false);
             if (ranked.IsFailure)
             {
@@ -117,17 +132,18 @@ internal sealed class TeleportCommand : AdminCommandHandler
 
         foreach (var actor in _sessions.Sessions)
         {
-            if (!_players.MatchesPlayer(actor, target, accountId)
+            if (
+                !_players.MatchesPlayer(actor, target, accountId)
                 || actor.CharacterId == Guid.Empty
                 || actor.AccountId == Guid.Empty
                 || actor.State != SessionState.Active
-                || actor.HasDisconnected)
+                || actor.HasDisconnected
+            )
             {
                 continue;
             }
 
-            if (_teleports.TryEnqueue(
-                    new AdminTeleportRequest(actor.AccountId, actor.CharacterId, mapId, tile)))
+            if (_teleports.TryEnqueue(new AdminTeleportRequest(actor.AccountId, actor.CharacterId, mapId, tile)))
             {
                 queued++;
             }
@@ -135,8 +151,7 @@ internal sealed class TeleportCommand : AdminCommandHandler
 
         if (queued == 0)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.NotFoundError($"No active player matches '{target}'."));
+            return Result<AdminResult>.Fail(AdminErrors.NotFoundError($"No active player matches '{target}'."));
         }
 
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -150,6 +165,8 @@ internal sealed class TeleportCommand : AdminCommandHandler
         return Result<AdminResult>.Ok(
             new AdminResult(
                 $"Queued teleport of {queued} character(s) to map '{mapGuid:D}' at ({x}, {y}); it applies at the next tick.",
-                values));
+                values
+            )
+        );
     }
 }

@@ -17,12 +17,7 @@ internal static class StaffRoleProfile
     /// <param name="role">The role, or <see langword="null"/>.</param>
     /// <returns>The colour as <c>0xFFRRGGBB</c>.</returns>
     public static uint ColorOf(StaffRoleDefinition? role) =>
-        role is null
-            ? 0u
-            : (0xFFu << 24)
-                | ((uint)role.Color.R << 16)
-                | ((uint)role.Color.G << 8)
-                | role.Color.B;
+        role is null ? 0u : (0xFFu << 24) | ((uint)role.Color.R << 16) | ((uint)role.Color.G << 8) | role.Color.B;
 
     /// <summary>The staff-character flags of a role, or none for no role.</summary>
     /// <param name="role">The role, or <see langword="null"/>.</param>
@@ -30,8 +25,10 @@ internal static class StaffRoleProfile
     public static byte FlagsOf(StaffRoleDefinition? role) =>
         role is null
             ? StaffCharacterFlags.None
-            : (byte)((role.CannotTradeOrDrop ? StaffCharacterFlags.CannotTradeOrDrop : 0)
-                | (role.HiddenFromRankings ? StaffCharacterFlags.HiddenFromRankings : 0));
+            : (byte)(
+                (role.CannotTradeOrDrop ? StaffCharacterFlags.CannotTradeOrDrop : 0)
+                | (role.HiddenFromRankings ? StaffCharacterFlags.HiddenFromRankings : 0)
+            );
 
     /// <summary>Applies a role's look and flags to a profile, keeping its identity and access level.</summary>
     /// <param name="profile">The profile to update.</param>

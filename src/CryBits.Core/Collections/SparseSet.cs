@@ -38,8 +38,6 @@ public sealed class SparseSet<T>
     /// <summary>Dense value per dense index.</summary>
     private T[] _values;
 
-    private int _count;
-
     /// <summary>Initializes an empty set.</summary>
     public SparseSet()
     {
@@ -49,17 +47,17 @@ public sealed class SparseSet<T>
     }
 
     /// <summary>The number of values in the set.</summary>
-    public int Count => _count;
+    public int Count { get; private set; }
 
     /// <summary>The dense values, valid for <see cref="Count"/> entries.</summary>
     /// <remarks>
     /// The span is a view over internal storage: take it fresh after every mutation and do not keep it
     /// across a mutation.
     /// </remarks>
-    public ReadOnlySpan<T> DenseValues => _values.AsSpan(0, _count);
+    public ReadOnlySpan<T> DenseValues => _values.AsSpan(0, Count);
 
     /// <summary>The dense ids, valid for <see cref="Count"/> entries and parallel to <see cref="DenseValues"/>.</summary>
-    public ReadOnlySpan<int> DenseIds => _denseIds.AsSpan(0, _count);
+    public ReadOnlySpan<int> DenseIds => _denseIds.AsSpan(0, Count);
 
     /// <summary>Determines whether an id is present.</summary>
     /// <param name="id">The id to test. Negative ids are never present.</param>
@@ -101,12 +99,12 @@ public sealed class SparseSet<T>
             throw new InvalidOperationException($"The id {id} is already present in the set.");
         }
 
-        EnsureDenseCapacity(_count + 1);
+        EnsureDenseCapacity(Count + 1);
 
-        _denseIds[_count] = id;
-        _values[_count] = value;
-        _count++;
-        _sparseIndex[id] = _count;
+        _denseIds[Count] = id;
+        _values[Count] = value;
+        Count++;
+        _sparseIndex[id] = Count;
     }
 
     /// <summary>Stores a value for an id, adding it when it is absent.</summary>
@@ -146,7 +144,7 @@ public sealed class SparseSet<T>
         }
 
         var index = entry - 1;
-        var last = _count - 1;
+        var last = Count - 1;
 
         if (index != last)
         {
@@ -158,7 +156,7 @@ public sealed class SparseSet<T>
 
         _values[last] = default!;
         _sparseIndex[id] = 0;
-        _count--;
+        Count--;
         return true;
     }
 
@@ -168,9 +166,13 @@ public sealed class SparseSet<T>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="denseIndex"/> is outside the dense range.</exception>
     public T GetAt(int denseIndex)
     {
-        if (denseIndex < 0 || denseIndex >= _count)
+        if (denseIndex < 0 || denseIndex >= Count)
         {
-            throw new ArgumentOutOfRangeException(nameof(denseIndex), denseIndex, "The dense index is outside the set.");
+            throw new ArgumentOutOfRangeException(
+                nameof(denseIndex),
+                denseIndex,
+                "The dense index is outside the set."
+            );
         }
 
         return _values[denseIndex];
@@ -182,9 +184,13 @@ public sealed class SparseSet<T>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="denseIndex"/> is outside the dense range.</exception>
     public int IdAt(int denseIndex)
     {
-        if (denseIndex < 0 || denseIndex >= _count)
+        if (denseIndex < 0 || denseIndex >= Count)
         {
-            throw new ArgumentOutOfRangeException(nameof(denseIndex), denseIndex, "The dense index is outside the set.");
+            throw new ArgumentOutOfRangeException(
+                nameof(denseIndex),
+                denseIndex,
+                "The dense index is outside the set."
+            );
         }
 
         return _denseIds[denseIndex];
@@ -193,9 +199,9 @@ public sealed class SparseSet<T>
     /// <summary>Removes every value while keeping the allocated capacity.</summary>
     public void Clear()
     {
-        Array.Clear(_values, 0, _count);
+        Array.Clear(_values, 0, Count);
         Array.Clear(_sparseIndex);
-        _count = 0;
+        Count = 0;
     }
 
     /// <summary>Grows the dense arrays so that one more value fits.</summary>

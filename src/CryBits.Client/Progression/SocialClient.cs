@@ -8,7 +8,8 @@ namespace CryBits.Client.Progression;
 public sealed class SocialClient : IClientModule
 {
     /// <inheritdoc />
-    public void Configure(ClientBuilder client) => client
-        .HandleEvent<InspectionNotice>(static (seen, events) => events.Publish(
-            ClientEvent.PlayerInspected(events.KeyOf(seen.Viewer), seen)));
+    public void Configure(ClientBuilder client) =>
+        client.HandleEvent<InspectionNotice>(
+            static (seen, events) => events.Publish(ClientEvent.PlayerInspected(events.KeyOf(seen.Viewer), seen))
+        );
 }

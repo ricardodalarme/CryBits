@@ -1,7 +1,7 @@
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Combat;
 
@@ -36,4 +36,5 @@ public readonly partial record struct DamageDealtEvent(
     HitOutcome Outcome = HitOutcome.Normal,
     int ShieldAbsorbed = 0,
     DamageSource Source = DamageSource.Swing,
-    EntityHandle? Credit = null);
+    EntityHandle? Credit = null
+);

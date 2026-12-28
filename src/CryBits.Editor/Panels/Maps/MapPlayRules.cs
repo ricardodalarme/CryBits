@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Editing;
@@ -5,8 +7,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Text;
 using CryBits.Editor.ViewModels;
-using System.Collections.ObjectModel;
-using System.Globalization;
 
 namespace CryBits.Editor.Panels.Maps;
 
@@ -18,17 +18,22 @@ public sealed class MapPlayRules : ViewModelBase
     // One list for the life of the panel: a combo box given a new list writes a selection of its own.
     private readonly ObservableCollection<string> _returnChoices = [];
 
-    internal MapPlayRules(MapDraft draft) => _draft = draft;
+    internal MapPlayRules(MapDraft draft)
+    {
+        _draft = draft;
+    }
 
     /// <summary>A readable map bounds and zone summary.</summary>
-    public string MapSummary => _draft.Map is { } map
-        ? FormattableString.Invariant(
-            $"bounds {map.Definition.Bounds.Width}x{map.Definition.Bounds.Height} at {map.Definition.Bounds.X},{map.Definition.Bounds.Y} · zone {MapText.Short(map.Definition.Zone.Value)}")
-        : "No map open";
+    public string MapSummary =>
+        _draft.Map is { } map
+            ? FormattableString.Invariant(
+                $"bounds {map.Definition.Bounds.Width}x{map.Definition.Bounds.Height} at {map.Definition.Bounds.X},{map.Definition.Bounds.Y} · zone {MapText.Short(map.Definition.Zone.Value)}"
+            )
+            : "No map open";
 
     /// <summary>The choices of the map's player combat rule, in <see cref="MapFightRule"/> order.</summary>
     public static IReadOnlyList<string> FightRuleOptions { get; } =
-        ["Follow the game's rule", "Safe: players cannot hurt each other", "Free: everyone can attack"];
+    ["Follow the game's rule", "Safe: players cannot hurt each other", "Free: everyone can attack"];
 
     /// <summary>Whether players can hurt each other on the open map.</summary>
     public int FightRuleIndex
@@ -37,7 +42,12 @@ public sealed class MapPlayRules : ViewModelBase
         set
         {
             // The combo box reports -1 while its items reload.
-            if (_draft.Map is { } map && value >= 0 && value < FightRuleOptions.Count && value != (int)map.Definition.FightRule)
+            if (
+                _draft.Map is { } map
+                && value >= 0
+                && value < FightRuleOptions.Count
+                && value != (int)map.Definition.FightRule
+            )
             {
                 _ = _draft.Apply(new SetMapFightRuleEdit(map.Definition.Id, (MapFightRule)value), coalesce: false);
             }
@@ -46,7 +56,7 @@ public sealed class MapPlayRules : ViewModelBase
 
     /// <summary>The choices of who shares the map, in <see cref="MapCopies"/> order.</summary>
     public static IReadOnlyList<string> CopyOptions { get; } =
-        ["Everyone", "Each party gets its own copy", "Each player gets their own copy"];
+    ["Everyone", "Each party gets its own copy", "Each player gets their own copy"];
 
     /// <summary>Who shares the open map.</summary>
     public int CopyIndex
@@ -55,7 +65,12 @@ public sealed class MapPlayRules : ViewModelBase
         set
         {
             // The combo box reports -1 while its items reload.
-            if (_draft.Map is { } map && value >= 0 && value < CopyOptions.Count && value != (int)map.Definition.Copy.Kind)
+            if (
+                _draft.Map is { } map
+                && value >= 0
+                && value < CopyOptions.Count
+                && value != (int)map.Definition.Copy.Kind
+            )
             {
                 var rule = map.Definition.Copy with { Kind = (MapCopies)value };
                 _ = _draft.Apply(new SetMapCopyEdit(map.Definition.Id, rule), coalesce: false);
@@ -80,8 +95,10 @@ public sealed class MapPlayRules : ViewModelBase
             int? seconds = null;
             if (!string.IsNullOrWhiteSpace(value))
             {
-                if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var typed)
-                    || typed > MapCopyRule.MaxResetSeconds)
+                if (
+                    !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var typed)
+                    || typed > MapCopyRule.MaxResetSeconds
+                )
                 {
                     _draft.Report("Type 0 to 86400 seconds, or leave it empty for one minute.");
                     return;
@@ -94,7 +111,8 @@ public sealed class MapPlayRules : ViewModelBase
             {
                 _ = _draft.Apply(
                     new SetMapCopyEdit(map.Definition.Id, map.Definition.Copy with { ResetSeconds = seconds }),
-                    coalesce: true);
+                    coalesce: true
+                );
             }
         }
     }
@@ -141,12 +159,20 @@ public sealed class MapPlayRules : ViewModelBase
                 return;
             }
 
-            SetDeathRule(map, map.Definition.Death with
-            {
-                Respawn = value == 0
-                    ? null
-                    : new WarpTarget(_draft.MapIds[value - 1], map.Definition.Death.Respawn?.Position ?? new TilePosition(1, 1), Direction.Down),
-            });
+            SetDeathRule(
+                map,
+                map.Definition.Death with
+                {
+                    Respawn =
+                        value == 0
+                            ? null
+                            : new WarpTarget(
+                                _draft.MapIds[value - 1],
+                                map.Definition.Death.Respawn?.Position ?? new TilePosition(1, 1),
+                                Direction.Down
+                            ),
+                }
+            );
         }
     }
 
@@ -166,11 +192,19 @@ public sealed class MapPlayRules : ViewModelBase
 
     private void SetReturnTile(string text, Func<TilePosition, int, TilePosition> change)
     {
-        if (_draft.Map is { } map
+        if (
+            _draft.Map is { } map
             && map.Definition.Death.Respawn is { } respawn
-            && int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value))
+            && int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value)
+        )
         {
-            SetDeathRule(map, map.Definition.Death with { Respawn = respawn with { Position = change(respawn.Position, value) } });
+            SetDeathRule(
+                map,
+                map.Definition.Death with
+                {
+                    Respawn = respawn with { Position = change(respawn.Position, value) },
+                }
+            );
         }
     }
 
@@ -188,19 +222,20 @@ public sealed class MapPlayRules : ViewModelBase
         : "missing";
 
     /// <summary>A readable environment summary.</summary>
-    public string EnvironmentSummary => _draft.Map is { } map
-        ? FormattableString.Invariant(
-            $"darkness {map.Definition.Environment.Darkness} · weather {WeatherName(map.Definition.Environment.Weather)} · music {Asset(map.Definition.Environment.Music)} · fog {Asset(map.Definition.Environment.FogTexture)}")
-        : "No map open";
+    public string EnvironmentSummary =>
+        _draft.Map is { } map
+            ? FormattableString.Invariant(
+                $"darkness {map.Definition.Environment.Darkness} · weather {WeatherName(map.Definition.Environment.Weather)} · music {Asset(map.Definition.Environment.Music)} · fog {Asset(map.Definition.Environment.FogTexture)}"
+            )
+            : "No map open";
 
-    private static string Asset(AssetId? asset) =>
-        asset is { IsEmpty: false } value ? MapText.Short(value.Value) : "—";
+    private static string Asset(AssetId? asset) => asset is { IsEmpty: false } value ? MapText.Short(value.Value) : "—";
 
     internal void Refresh()
     {
         _returnChoices.Clear();
         _returnChoices.Add("The class start");
-        foreach (MapContent map in _draft.Maps)
+        foreach (var map in _draft.Maps)
         {
             _returnChoices.Add(_draft.Text(map.Definition.Name));
         }

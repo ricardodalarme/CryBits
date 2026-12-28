@@ -1,5 +1,4 @@
 using CryBits.Core.Time;
-using CryBits.Persistence.Models;
 using CryBits.Server.Saving;
 
 namespace CryBits.Server.Tests.Saving;
@@ -44,10 +43,38 @@ public sealed class CharacterSaveQueueTests
     {
         var queue = new CharacterSaveQueue(capacity: 8, debounceTicks: 10);
 
-        queue.TryEnqueue(PersistenceTestKit.Record() with { Id = Guid.CreateVersion7() }, CharacterSavePriority.Periodic, Tick.Zero);
-        queue.TryEnqueue(PersistenceTestKit.Record() with { Id = Guid.CreateVersion7() }, CharacterSavePriority.Dirty, Tick.Zero);
-        queue.TryEnqueue(PersistenceTestKit.Record() with { Id = Guid.CreateVersion7() }, CharacterSavePriority.Disconnect, Tick.Zero);
-        queue.TryEnqueue(PersistenceTestKit.Record() with { Id = Guid.CreateVersion7() }, CharacterSavePriority.Shutdown, Tick.Zero);
+        queue.TryEnqueue(
+            PersistenceTestKit.Record() with
+            {
+                Id = Guid.CreateVersion7(),
+            },
+            CharacterSavePriority.Periodic,
+            Tick.Zero
+        );
+        queue.TryEnqueue(
+            PersistenceTestKit.Record() with
+            {
+                Id = Guid.CreateVersion7(),
+            },
+            CharacterSavePriority.Dirty,
+            Tick.Zero
+        );
+        queue.TryEnqueue(
+            PersistenceTestKit.Record() with
+            {
+                Id = Guid.CreateVersion7(),
+            },
+            CharacterSavePriority.Disconnect,
+            Tick.Zero
+        );
+        queue.TryEnqueue(
+            PersistenceTestKit.Record() with
+            {
+                Id = Guid.CreateVersion7(),
+            },
+            CharacterSavePriority.Shutdown,
+            Tick.Zero
+        );
 
         var buffer = new CharacterSaveRequest[8];
         var collected = queue.CollectAll(buffer);
@@ -60,7 +87,8 @@ public sealed class CharacterSaveQueueTests
                 CharacterSavePriority.Dirty,
                 CharacterSavePriority.Periodic,
             ],
-            buffer[..collected].Select(request => request.Priority).ToArray());
+            buffer[..collected].Select(request => request.Priority).ToArray()
+        );
     }
 
     [Fact]
@@ -125,7 +153,10 @@ public sealed class CharacterSaveQueueTests
 
         var buffer = new CharacterSaveRequest[4];
         Assert.Equal(2, queue.CollectAll(buffer));
-        Assert.Equal(newer.Version, Assert.Single(buffer[..2], request => request.Record.Id == older.Id).Record.Version);
+        Assert.Equal(
+            newer.Version,
+            Assert.Single(buffer[..2], request => request.Record.Id == older.Id).Record.Version
+        );
     }
 
     [Fact]

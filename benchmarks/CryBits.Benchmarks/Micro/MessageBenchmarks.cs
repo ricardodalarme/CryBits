@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Collections.Immutable;
 using BenchmarkDotNet.Attributes;
-using CryBits.Contracts.Movement;
 using CryBits.Contracts.Modules.Wire;
+using CryBits.Contracts.Movement;
 using CryBits.Networking.Messages;
 
 namespace CryBits.Benchmarks.Micro;
@@ -66,7 +66,7 @@ public class MessageBenchmarks
         _legacyAuthResult = new LegacyAuthResult(_newAuthResult.AccountId, legacyCharacters, 0);
         _newAuthResultBytes = EncodeNew(in _newAuthResult);
         _legacyAuthResultBytes = EncodeLegacy(_legacyAuthResult);
-        if (!WireContract.TryRead<AuthResult>(_newAuthResultBytes, out var newAuth))
+        if (!WireContract.TryRead<AuthResult>(_newAuthResultBytes, out _))
         {
             throw new InvalidOperationException("The new AuthResult codec did not decode.");
         }
@@ -122,7 +122,7 @@ public class MessageBenchmarks
     [Benchmark]
     public int Move_Decode_Old()
     {
-        LegacyMove value = LegacyMove.ReadFrom(_legacyMoveBytes);
+        var value = LegacyMove.ReadFrom(_legacyMoveBytes);
         return (int)(value.Actor ^ value.Sequence) + value.Heading + (int)value.Mode;
     }
 
@@ -165,7 +165,7 @@ public class MessageBenchmarks
     [Benchmark]
     public int AuthResult_Decode_Old()
     {
-        LegacyAuthResult value = LegacyAuthResult.ReadFrom(_legacyAuthResultBytes);
+        var value = LegacyAuthResult.ReadFrom(_legacyAuthResultBytes);
         return value.Characters.Length * 100 + value.Characters[7].Name.Length + value.ErrorCode;
     }
 

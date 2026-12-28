@@ -8,11 +8,8 @@ namespace CryBits.Content.Definitions;
 /// <param name="Percent">Whether <paramref name="Amount"/> is a percent change in per mille rather than a flat amount.</param>
 /// <param name="PerLevel">Whether the change applies once per level above 1.</param>
 public readonly record struct AttributeModifier(
-    [property: Form("Attribute")]
-    AttributeKind Kind,
-    [property: Form("Amount")]
-    int Amount,
-    [property: Form("Percent")]
-    bool Percent = false,
-    [property: Form("Per level")]
-    bool PerLevel = false);
+    [property: Form("Attribute")] AttributeKind Kind,
+    [property: Form("Amount")] int Amount,
+    [property: Form("Percent")] bool Percent = false,
+    [property: Form("Per level")] bool PerLevel = false
+);

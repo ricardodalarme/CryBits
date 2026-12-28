@@ -23,7 +23,8 @@ public readonly record struct AppearanceView(
     byte Gender,
     byte Hair,
     byte Body,
-    ContentId<LookDefinition> Look = default)
+    ContentId<LookDefinition> Look = default
+)
 {
     /// <summary>The blank avatar used before appearance is replicated.</summary>
     public static readonly AppearanceView Blank = new(AssetId.Empty, 0, 0, 0, 0);

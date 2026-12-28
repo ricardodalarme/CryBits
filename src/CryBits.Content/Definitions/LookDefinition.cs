@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Definitions;
 
@@ -69,8 +69,6 @@ public readonly record struct LookTint(byte R, byte G, byte B, byte A = 255)
 /// </remarks>
 public sealed record LookLayer
 {
-    private readonly ImmutableArray<int> _directionOrder = [];
-
     /// <summary>The role of the layer.</summary>
     public required LookLayerRole Role { get; init; }
 
@@ -98,19 +96,20 @@ public sealed record LookLayer
     /// </exception>
     public ImmutableArray<int> DirectionOrder
     {
-        get => _directionOrder;
+        get;
         init
         {
             if (!value.IsDefaultOrEmpty && value.Length != 4)
             {
                 throw new ArgumentException(
                     "A look layer direction order must have exactly four entries: up, right, down and left.",
-                    nameof(DirectionOrder));
+                    nameof(DirectionOrder)
+                );
             }
 
-            _directionOrder = ContentArrays.Normalize(value);
+            field = ContentArrays.Normalize(value);
         }
-    }
+    } = [];
 
     /// <summary>Gets the sort order of this layer for one facing direction.</summary>
     /// <param name="direction">The facing direction; <see cref="Core.Math.Direction.None"/> uses down.</param>
@@ -144,14 +143,12 @@ public sealed record LookLayer
 /// </remarks>
 public sealed record LookDefinition : Definition<LookDefinition>
 {
-    private readonly ImmutableArray<LookLayer> _layers = [];
-
     /// <summary>The ordered layers of the look.</summary>
     public ImmutableArray<LookLayer> Layers
     {
-        get => _layers;
-        init => _layers = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 }
 
 /// <summary>
@@ -164,22 +161,19 @@ public sealed record LookDefinition : Definition<LookDefinition>
 /// </remarks>
 public sealed record ItemAppearance
 {
-    private readonly ImmutableArray<LookLayer> _addLayers = [];
-    private readonly ImmutableArray<LookLayerRole> _hideRoles = [];
-
     /// <summary>The layers the item adds while equipped.</summary>
     [Form("Added layers", "The look layers this item adds while equipped.")]
     public ImmutableArray<LookLayer> AddLayers
     {
-        get => _addLayers;
-        init => _addLayers = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The look roles the item hides while equipped.</summary>
     [Form("Hidden roles", "The look roles this item hides while equipped.", Each = "Role")]
     public ImmutableArray<LookLayerRole> HideRoles
     {
-        get => _hideRoles;
-        init => _hideRoles = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 }

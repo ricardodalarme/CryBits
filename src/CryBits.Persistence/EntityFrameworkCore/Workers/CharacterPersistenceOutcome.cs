@@ -24,7 +24,8 @@ public enum CharacterPersistenceDisposition
 public sealed record CharacterPersistenceOutcome(
     Guid CharacterId,
     CharacterPersistenceDisposition Disposition,
-    Error? Error)
+    Error? Error
+)
 {
     /// <summary>Returns <see langword="true"/> when the snapshot reached durable storage.</summary>
     public bool IsDurable => Disposition is not CharacterPersistenceDisposition.Failed;

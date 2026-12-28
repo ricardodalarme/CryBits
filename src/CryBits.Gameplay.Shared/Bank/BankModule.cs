@@ -9,8 +9,7 @@ public sealed class BankModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game
-            .AddCommand<MoveBankItem>()
+        game.AddCommand<MoveBankItem>()
             .AddCommand<MoveBankMoney>()
             .AddCommand<ViewBank>()
             .AddCommand<SortBank>()

@@ -27,7 +27,7 @@ public sealed class MusicFade
     /// <returns>Whether <see cref="Track"/> changed, so the caller has to start it.</returns>
     public bool Advance(float elapsed)
     {
-        float step = Math.Max(0, elapsed) / Seconds;
+        var step = Math.Max(0, elapsed) / Seconds;
         if (_wanted == Track)
         {
             Level = Math.Min(1, Level + step);

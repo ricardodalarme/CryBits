@@ -1,5 +1,5 @@
-using CryBits.Content.Maps;
 using CryBits.Content.Localization;
+using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Zones;
@@ -14,9 +14,9 @@ public sealed class MapCopyRoutingTests
     [Fact]
     public void A_copied_map_never_shares_a_zone_with_another_map()
     {
-        MapDefinition village = Map(MapCopies.Shared);
-        MapDefinition cave = Map(MapCopies.Party);
-        MapDefinition wilds = Map(MapCopies.Shared);
+        var village = Map(MapCopies.Shared);
+        var cave = Map(MapCopies.Party);
+        var wilds = Map(MapCopies.Shared);
 
         Assert.True(village.SharesZoneWith(wilds));
         Assert.False(village.SharesZoneWith(cave));
@@ -27,9 +27,9 @@ public sealed class MapCopyRoutingTests
     [Fact]
     public void A_shared_zone_skips_copied_maps_and_a_copy_runs_only_its_map()
     {
-        MapDefinition village = Map(MapCopies.Shared);
-        MapDefinition cave = Map(MapCopies.Party);
-        var content = CryBits.Content.Catalogs.ContentSnapshot.Empty;
+        var village = Map(MapCopies.Shared);
+        var cave = Map(MapCopies.Party);
+        var content = Content.Catalogs.ContentSnapshot.Empty;
         var shared = new ZoneState(Shared, content);
         var copy = new ZoneState(new ZoneId(Guid.NewGuid()), content) { CopyOf = cave.Id };
 
@@ -39,13 +39,14 @@ public sealed class MapCopyRoutingTests
         Assert.False(copy.Simulates(village));
     }
 
-    private static MapDefinition Map(MapCopies copies) => new()
-    {
-        Id = new MapId(Guid.NewGuid()),
-        Zone = Shared,
-        Name = new LocalizationKey("map.test"),
-        Bounds = new TileRect(0, 0, 8, 8),
-        Environment = new MapEnvironment(),
-        Copy = new MapCopyRule(copies),
-    };
+    private static MapDefinition Map(MapCopies copies) =>
+        new()
+        {
+            Id = new MapId(Guid.NewGuid()),
+            Zone = Shared,
+            Name = new LocalizationKey("map.test"),
+            Bounds = new TileRect(0, 0, 8, 8),
+            Environment = new MapEnvironment(),
+            Copy = new MapCopyRule(copies),
+        };
 }

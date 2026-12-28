@@ -8,11 +8,11 @@ namespace CryBits.Contracts.Common;
 /// This is an ingress-boundary signal, not a gameplay verdict. A command constructor raises it for values
 /// that no client is ever allowed to send, such as a zero sequence, an absent actor, or an empty chat
 /// message. A value that passes these guards can still be rejected by the simulation, which answers with
-/// <see cref="CryBits.Contracts.Common.CommandRejectedEvent"/> instead.
+/// <see cref="CommandRejectedEvent"/> instead.
 /// </para>
 /// <para>
 /// Ingress catches this exception, emits
-/// <see cref="CryBits.Contracts.Common.CommandRejectedEvent"/> carrying
+/// <see cref="CommandRejectedEvent"/> carrying
 /// <see cref="Reason"/>, and keeps the session alive: it never tears the session down and never aborts the
 /// tick. <see cref="CommandValidation.ToRejection"/> builds that event. Anything else thrown while
 /// decoding a message is a malformed-frame fault and is not this contract.
@@ -33,14 +33,20 @@ public sealed class CommandValidationException : Exception
     /// <param name="reason">The stable reason the command cannot be accepted.</param>
     /// <param name="message">A human-readable description; never parsed by a client.</param>
     public CommandValidationException(CommandRejectionReason reason, string message)
-        : base(message) => Reason = reason;
+        : base(message)
+    {
+        Reason = reason;
+    }
 
     /// <summary>Creates a validation failure that wraps an underlying decoding failure.</summary>
     /// <param name="reason">The stable reason the command cannot be accepted.</param>
     /// <param name="message">A human-readable description; never parsed by a client.</param>
     /// <param name="innerException">The failure that caused the validation to fail.</param>
     public CommandValidationException(CommandRejectionReason reason, string message, Exception innerException)
-        : base(message, innerException) => Reason = reason;
+        : base(message, innerException)
+    {
+        Reason = reason;
+    }
 
     /// <summary>Gets the stable reason the command was rejected.</summary>
     /// <remarks>

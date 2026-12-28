@@ -1,7 +1,7 @@
-using CryBits.Core.Collections;
-using CryBits.Contracts.Common;
 using System.Buffers;
 using System.Buffers.Binary;
+using CryBits.Contracts.Common;
+using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;
 
@@ -22,7 +22,8 @@ internal static class SnapshotTestData
         uint sequence = 10,
         uint baseline = 9,
         SnapshotFlags flags = SnapshotFlags.None,
-        ZoneId? zone = null)
+        ZoneId? zone = null
+    )
     {
         return new SnapshotHeader(ServerTick, sequence, baseline, AckInput, zone ?? Zone, flags);
     }
@@ -35,11 +36,11 @@ internal static class SnapshotTestData
     internal static byte[] ComponentSet(params (ushort Id, byte[] Body)[] entries)
     {
         var writer = new ArrayBufferWriter<byte>();
-        foreach ((ushort id, byte[] body) in entries)
+        foreach ((var id, var body) in entries)
         {
-            Span<byte> header = writer.GetSpan(4);
+            var header = writer.GetSpan(4);
             BinaryPrimitives.WriteUInt16LittleEndian(header, id);
-            BinaryPrimitives.WriteUInt16LittleEndian(header.Slice(2), (ushort)body.Length);
+            BinaryPrimitives.WriteUInt16LittleEndian(header[2..], (ushort)body.Length);
             writer.Advance(4);
             body.CopyTo(writer.GetSpan(body.Length));
             writer.Advance(body.Length);
@@ -60,7 +61,7 @@ internal static class SnapshotTestData
         };
 
         var entries = new (ushort Id, byte[] Body)[ids.Length];
-        for (int i = 0; i < ids.Length; i++)
+        for (var i = 0; i < ids.Length; i++)
         {
             entries[i] = (ids[i], [(byte)(ids[i] + 10), (byte)(ids[i] + 20)]);
         }
@@ -72,13 +73,10 @@ internal static class SnapshotTestData
         uint id,
         EntityKey key,
         EntityKind kind = EntityKind.Player,
-        byte[]? components = null)
+        byte[]? components = null
+    )
     {
-        return new EntitySpawnSnapshot(
-            new WireEntityId(id),
-            key,
-            kind,
-            components ?? ComponentsFor(kind));
+        return new EntitySpawnSnapshot(new WireEntityId(id), key, kind, components ?? ComponentsFor(kind));
     }
 
     internal static EntityUpdateSnapshot Update(uint id, params (ushort Id, byte[] Body)[] entries)
@@ -96,7 +94,8 @@ internal static class SnapshotTestData
         EntitySpawnSnapshot[]? spawns = null,
         EntityUpdateSnapshot[]? updates = null,
         EntityDespawnSnapshot[]? despawns = null,
-        SnapshotCodecOptions? options = null)
+        SnapshotCodecOptions? options = null
+    )
     {
         var writer = new ArrayBufferWriter<byte>();
         SnapshotCodec.Write(
@@ -105,7 +104,8 @@ internal static class SnapshotTestData
             spawns ?? [],
             updates ?? [],
             despawns ?? [],
-            options ?? SnapshotCodecOptions.Default);
+            options ?? SnapshotCodecOptions.Default
+        );
         return writer.WrittenSpan.ToArray();
     }
 
@@ -123,11 +123,15 @@ internal static class SnapshotTestData
     {
         if (splitAt <= 0 || splitAt >= payload.Length)
         {
-            throw new ArgumentOutOfRangeException(nameof(splitAt), splitAt, "The split must leave two non-empty segments.");
+            throw new ArgumentOutOfRangeException(
+                nameof(splitAt),
+                splitAt,
+                "The split must leave two non-empty segments."
+            );
         }
 
         var first = new MemorySegment(payload.AsMemory(0, splitAt));
-        MemorySegment second = first.Append(payload.AsMemory(splitAt));
+        var second = first.Append(payload.AsMemory(splitAt));
         return new ReadOnlySequence<byte>(first, 0, second, second.Memory.Length);
     }
 
@@ -140,10 +144,7 @@ internal static class SnapshotTestData
 
         internal MemorySegment Append(ReadOnlyMemory<byte> memory)
         {
-            var next = new MemorySegment(memory)
-            {
-                RunningIndex = RunningIndex + Memory.Length,
-            };
+            var next = new MemorySegment(memory) { RunningIndex = RunningIndex + Memory.Length };
             Next = next;
             return next;
         }
@@ -181,7 +182,8 @@ internal sealed class SnapshotWireBuilder
         ushort? aliases = null,
         ushort? spawns = null,
         ushort? updates = null,
-        ushort? despawns = null)
+        ushort? despawns = null
+    )
     {
         _aliasCount = aliases;
         _spawnCount = spawns;
@@ -199,10 +201,10 @@ internal sealed class SnapshotWireBuilder
     internal SnapshotWireBuilder Spawn(uint id, byte kind, byte[] components)
     {
         var writer = new ArrayBufferWriter<byte>();
-        Span<byte> prefix = writer.GetSpan(7);
+        var prefix = writer.GetSpan(7);
         BinaryPrimitives.WriteUInt32LittleEndian(prefix, id);
         prefix[4] = kind;
-        BinaryPrimitives.WriteUInt16LittleEndian(prefix.Slice(5), (ushort)components.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(prefix[5..], (ushort)components.Length);
         writer.Advance(7);
         components.CopyTo(writer.GetSpan(components.Length));
         writer.Advance(components.Length);
@@ -213,9 +215,9 @@ internal sealed class SnapshotWireBuilder
     internal SnapshotWireBuilder Update(uint id, byte[] components)
     {
         var writer = new ArrayBufferWriter<byte>();
-        Span<byte> prefix = writer.GetSpan(6);
+        var prefix = writer.GetSpan(6);
         BinaryPrimitives.WriteUInt32LittleEndian(prefix, id);
-        BinaryPrimitives.WriteUInt16LittleEndian(prefix.Slice(4), (ushort)components.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(prefix[4..], (ushort)components.Length);
         writer.Advance(6);
         components.CopyTo(writer.GetSpan(components.Length));
         writer.Advance(components.Length);
@@ -234,40 +236,40 @@ internal sealed class SnapshotWireBuilder
     internal byte[] Build(in SnapshotHeader header)
     {
         var writer = new ArrayBufferWriter<byte>();
-        Span<byte> fixedHeader = writer.GetSpan(SnapshotCodec.HeaderSize);
+        var fixedHeader = writer.GetSpan(SnapshotCodec.HeaderSize);
         BinaryPrimitives.WriteUInt64LittleEndian(fixedHeader, header.ServerTick);
-        BinaryPrimitives.WriteUInt32LittleEndian(fixedHeader.Slice(8), header.SnapshotSequence);
-        BinaryPrimitives.WriteUInt32LittleEndian(fixedHeader.Slice(12), header.BaselineSequence);
-        BinaryPrimitives.WriteUInt32LittleEndian(fixedHeader.Slice(16), header.AckInputSequence);
+        BinaryPrimitives.WriteUInt32LittleEndian(fixedHeader[8..], header.SnapshotSequence);
+        BinaryPrimitives.WriteUInt32LittleEndian(fixedHeader[12..], header.BaselineSequence);
+        BinaryPrimitives.WriteUInt32LittleEndian(fixedHeader[16..], header.AckInputSequence);
         header.Zone.Value.TryWriteBytes(fixedHeader.Slice(20, 16));
         fixedHeader[36] = (byte)header.Flags;
         writer.Advance(SnapshotCodec.HeaderSize);
 
         WriteCount(writer, _aliasCount ?? (ushort)_aliases.Count);
-        foreach ((uint id, Guid key) in _aliases)
+        foreach ((var id, var key) in _aliases)
         {
-            Span<byte> entry = writer.GetSpan(20);
+            var entry = writer.GetSpan(20);
             BinaryPrimitives.WriteUInt32LittleEndian(entry, id);
             key.TryWriteBytes(entry.Slice(4, 16));
             writer.Advance(20);
         }
 
         WriteCount(writer, _spawnCount ?? (ushort)_spawns.Count);
-        foreach (byte[] spawn in _spawns)
+        foreach (var spawn in _spawns)
         {
             spawn.CopyTo(writer.GetSpan(spawn.Length));
             writer.Advance(spawn.Length);
         }
 
         WriteCount(writer, _updateCount ?? (ushort)_updates.Count);
-        foreach (byte[] update in _updates)
+        foreach (var update in _updates)
         {
             update.CopyTo(writer.GetSpan(update.Length));
             writer.Advance(update.Length);
         }
 
         WriteCount(writer, _despawnCount ?? (ushort)_despawns.Count);
-        foreach (byte[] despawn in _despawns)
+        foreach (var despawn in _despawns)
         {
             despawn.CopyTo(writer.GetSpan(despawn.Length));
             writer.Advance(despawn.Length);
@@ -278,7 +280,7 @@ internal sealed class SnapshotWireBuilder
 
     private static void WriteCount(ArrayBufferWriter<byte> writer, ushort count)
     {
-        Span<byte> destination = writer.GetSpan(2);
+        var destination = writer.GetSpan(2);
         BinaryPrimitives.WriteUInt16LittleEndian(destination, count);
         writer.Advance(2);
     }

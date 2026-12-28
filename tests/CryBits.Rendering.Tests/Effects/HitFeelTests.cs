@@ -1,7 +1,7 @@
-using CryBits.Rendering.Effects;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Rendering.Effects;
 
 namespace CryBits.Rendering.Tests.Effects;
 

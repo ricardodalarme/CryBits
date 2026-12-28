@@ -1,7 +1,7 @@
-using CryBits.Client.Screens;
-using CryBits.Gameplay.Shared.Party;
 using CryBits.Client.Events;
+using CryBits.Client.Screens;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Party;
 
 namespace CryBits.Client.Party;
 
@@ -35,8 +35,10 @@ public sealed class PartyRoster(ScreenContext context) : ScreenPart(context)
         else if (raised is PartyRaised)
         {
             var kind = (PartyChangeKind)raised.Detail;
-            if (kind == PartyChangeKind.Disbanded
-                || (raised.Subject == self && kind is PartyChangeKind.Left or PartyChangeKind.Kicked))
+            if (
+                kind == PartyChangeKind.Disbanded
+                || (raised.Subject == self && kind is PartyChangeKind.Left or PartyChangeKind.Kicked)
+            )
             {
                 _members.Clear();
             }

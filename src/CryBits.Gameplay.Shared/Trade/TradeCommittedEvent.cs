@@ -1,6 +1,6 @@
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Trade;
 
@@ -26,4 +26,5 @@ public readonly partial record struct TradeCommittedEvent(
     EntityHandle B,
     EntityKey ParticipantA,
     EntityKey ParticipantB,
-    Tick Tick);
+    Tick Tick
+);

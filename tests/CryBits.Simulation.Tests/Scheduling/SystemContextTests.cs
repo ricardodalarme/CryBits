@@ -1,7 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
@@ -24,7 +23,8 @@ public sealed class SystemContextTests
             new Tick(11),
             new TickRate(20),
             SchedulingTestKit.Revision,
-            SchedulingTestKit.WorldSeed);
+            SchedulingTestKit.WorldSeed
+        );
 
         var context = new SystemContext(world, SchedulingTestKit.Content, tick, spatial, random);
 
@@ -45,15 +45,19 @@ public sealed class SystemContextTests
             Tick.Zero,
             new TickRate(20),
             SchedulingTestKit.Revision,
-            SchedulingTestKit.WorldSeed);
+            SchedulingTestKit.WorldSeed
+        );
         var random = new ZoneRandomStreams(SchedulingTestKit.WorldSeed, SchedulingTestKit.Zone);
 
-        Assert.Throws<ArgumentNullException>(() => new SystemContext(
-            null!, ContentSnapshot.Empty, tick, new ZoneSpatialIndex(), random));
-        Assert.Throws<ArgumentNullException>(() => new SystemContext(
-            world, null!, tick, new ZoneSpatialIndex(), random));
-        Assert.Throws<ArgumentNullException>(() => new SystemContext(
-            world, ContentSnapshot.Empty, tick, null!, random));
+        Assert.Throws<ArgumentNullException>(() =>
+            new SystemContext(null!, ContentSnapshot.Empty, tick, new ZoneSpatialIndex(), random)
+        );
+        Assert.Throws<ArgumentNullException>(() =>
+            new SystemContext(world, null!, tick, new ZoneSpatialIndex(), random)
+        );
+        Assert.Throws<ArgumentNullException>(() =>
+            new SystemContext(world, ContentSnapshot.Empty, tick, null!, random)
+        );
     }
 
     /// <summary>A default tick context cannot drive a deterministic tick, so it is rejected at construction.</summary>
@@ -63,12 +67,9 @@ public sealed class SystemContextTests
         var world = SchedulingTestKit.NewWorld();
         var random = new ZoneRandomStreams(SchedulingTestKit.WorldSeed, SchedulingTestKit.Zone);
 
-        Assert.Throws<InvalidOperationException>(() => new SystemContext(
-            world,
-            ContentSnapshot.Empty,
-            default,
-            new ZoneSpatialIndex(),
-            random));
+        Assert.Throws<InvalidOperationException>(() =>
+            new SystemContext(world, ContentSnapshot.Empty, default, new ZoneSpatialIndex(), random)
+        );
     }
 
     /// <summary>Random streams that belong to no zone cannot seed a deterministic tick.</summary>
@@ -80,15 +81,13 @@ public sealed class SystemContextTests
             new Tick(3),
             new TickRate(20),
             SchedulingTestKit.Revision,
-            SchedulingTestKit.WorldSeed);
+            SchedulingTestKit.WorldSeed
+        );
         var random = new ZoneRandomStreams(SchedulingTestKit.WorldSeed, ZoneId.Empty);
 
-        Assert.Throws<ArgumentException>(() => new SystemContext(
-            world,
-            SchedulingTestKit.Content,
-            tick,
-            new ZoneSpatialIndex(),
-            random));
+        Assert.Throws<ArgumentException>(() =>
+            new SystemContext(world, SchedulingTestKit.Content, tick, new ZoneSpatialIndex(), random)
+        );
     }
 
     /// <summary>The tick and the random streams must agree on the world seed the tick declares.</summary>
@@ -100,14 +99,18 @@ public sealed class SystemContextTests
             new Tick(3),
             new TickRate(20),
             SchedulingTestKit.Revision,
-            SchedulingTestKit.WorldSeed);
+            SchedulingTestKit.WorldSeed
+        );
 
-        Assert.Throws<ArgumentException>(() => new SystemContext(
-            world,
-            SchedulingTestKit.Content,
-            tick,
-            new ZoneSpatialIndex(),
-            new ZoneRandomStreams(SchedulingTestKit.WorldSeed + 1, SchedulingTestKit.Zone)));
+        Assert.Throws<ArgumentException>(() =>
+            new SystemContext(
+                world,
+                SchedulingTestKit.Content,
+                tick,
+                new ZoneSpatialIndex(),
+                new ZoneRandomStreams(SchedulingTestKit.WorldSeed + 1, SchedulingTestKit.Zone)
+            )
+        );
     }
 
     /// <summary>The tick and the content snapshot must agree on the revision the tick declares.</summary>
@@ -119,14 +122,18 @@ public sealed class SystemContextTests
             new Tick(3),
             new TickRate(20),
             SchedulingTestKit.Revision,
-            SchedulingTestKit.WorldSeed);
+            SchedulingTestKit.WorldSeed
+        );
 
-        Assert.Throws<ArgumentException>(() => new SystemContext(
-            world,
-            ContentSnapshot.Empty,
-            tick,
-            new ZoneSpatialIndex(),
-            new ZoneRandomStreams(SchedulingTestKit.WorldSeed, SchedulingTestKit.Zone)));
+        Assert.Throws<ArgumentException>(() =>
+            new SystemContext(
+                world,
+                ContentSnapshot.Empty,
+                tick,
+                new ZoneSpatialIndex(),
+                new ZoneRandomStreams(SchedulingTestKit.WorldSeed, SchedulingTestKit.Zone)
+            )
+        );
     }
 
     /// <summary>The context exposes the buffers of the phase boundary when it is built with them.</summary>
@@ -139,7 +146,8 @@ public sealed class SystemContextTests
             new Tick(5),
             new TickRate(20),
             SchedulingTestKit.Revision,
-            SchedulingTestKit.WorldSeed);
+            SchedulingTestKit.WorldSeed
+        );
 
         var context = new SystemContext(
             world,
@@ -149,7 +157,8 @@ public sealed class SystemContextTests
             new ZoneRandomStreams(SchedulingTestKit.WorldSeed, SchedulingTestKit.Zone),
             boundary.Commands,
             boundary.Events,
-            boundary.Structural);
+            boundary.Structural
+        );
 
         Assert.Same(boundary.Commands, context.Commands);
         Assert.Same(boundary.Events, context.Events);

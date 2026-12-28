@@ -1,9 +1,9 @@
+using System.Collections.Immutable;
+using System.Text;
 using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Assets;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
-using System.Text;
 
 namespace CryBits.Content.Pipeline.Authoring;
 
@@ -34,7 +34,8 @@ internal static class AssetManifestLoader
     internal static ImmutableArray<AssetRequest> Load(
         string authoringRoot,
         string assetRoot,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         ArgumentNullException.ThrowIfNull(authoringRoot);
         ArgumentNullException.ThrowIfNull(assetRoot);
@@ -50,7 +51,8 @@ internal static class AssetManifestLoader
             path,
             ManifestFileName,
             AuthoringJsonContext.Default.AssetManifestDocumentDto,
-            diagnostics);
+            diagnostics
+        );
         if (document?.Assets is not { } entries || entries.Count == 0)
         {
             return [];
@@ -72,9 +74,11 @@ internal static class AssetManifestLoader
                 diagnostics.Error(
                     CompileDiagnosticCodes.UnknownEnum,
                     FormattableString.Invariant(
-                        $"The asset kind '{dto.Kind ?? "<missing>"}' is not defined by the content model."),
+                        $"The asset kind '{dto.Kind ?? "<missing>"}' is not defined by the content model."
+                    ),
                     entrySource,
-                    FormattableString.Invariant($"Use one of: {string.Join(", ", Enum.GetNames<AssetKind>())}."));
+                    FormattableString.Invariant($"Use one of: {string.Join(", ", Enum.GetNames<AssetKind>())}.")
+                );
                 continue;
             }
 
@@ -85,7 +89,8 @@ internal static class AssetManifestLoader
                     CompileDiagnosticCodes.InvalidValue,
                     "The asset entry requires a source path.",
                     entrySource,
-                    "Set 'path' to a file relative to the asset root.");
+                    "Set 'path' to a file relative to the asset root."
+                );
                 continue;
             }
 
@@ -95,7 +100,8 @@ internal static class AssetManifestLoader
                     CompileDiagnosticCodes.InvalidValue,
                     pathError!,
                     entrySource,
-                    "Use a relative path such as 'textures/ui.png' that stays inside the asset root.");
+                    "Use a relative path such as 'textures/ui.png' that stays inside the asset root."
+                );
                 continue;
             }
 
@@ -114,7 +120,8 @@ internal static class AssetManifestLoader
                 CompileDiagnosticCodes.DuplicateId,
                 FormattableString.Invariant($"The asset identity '{id:D}' is declared twice."),
                 entrySource,
-                "Keep one manifest entry per asset identity.");
+                "Keep one manifest entry per asset identity."
+            );
         }
 
         var ordered = new AssetRequest[byId.Count];
@@ -136,7 +143,8 @@ internal static class AssetManifestLoader
         string sourcePath,
         string relative,
         string source,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         var frames = MapFrames(dto.Frames, source, diagnostics);
         SpriteSheetDefinition? sheet = null;
@@ -150,10 +158,10 @@ internal static class AssetManifestLoader
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.InvalidValue,
-                    FormattableString.Invariant(
-                        $"The asset kind '{kind}' cannot declare a sprite sheet definition."),
+                    FormattableString.Invariant($"The asset kind '{kind}' cannot declare a sprite sheet definition."),
                     source,
-                    "Remove 'sheet' or change 'kind' to 'spriteSheet'.");
+                    "Remove 'sheet' or change 'kind' to 'spriteSheet'."
+                );
             }
         }
 
@@ -166,11 +174,7 @@ internal static class AssetManifestLoader
             fontCodepoints = MapFontCodepoints(dto.Font, source, diagnostics);
         }
 
-        var audio = dto.Audio is { } audioDto
-            ? new AudioRequest(
-                audioDto.LoopStart,
-                audioDto.LoopEnd)
-            : null;
+        var audio = dto.Audio is { } audioDto ? new AudioRequest(audioDto.LoopStart, audioDto.LoopEnd) : null;
 
         var pivotX = dto.PivotX ?? 0;
         var pivotY = dto.PivotY ?? 0;
@@ -180,7 +184,8 @@ internal static class AssetManifestLoader
                 CompileDiagnosticCodes.InvalidValue,
                 FormattableString.Invariant($"The sprite pivot X {pivotX} is negative."),
                 source,
-                "Use a non-negative pivot offset in pixels.");
+                "Use a non-negative pivot offset in pixels."
+            );
             pivotX = 0;
         }
 
@@ -190,7 +195,8 @@ internal static class AssetManifestLoader
                 CompileDiagnosticCodes.InvalidValue,
                 FormattableString.Invariant($"The sprite pivot Y {pivotY} is negative."),
                 source,
-                "Use a non-negative pivot offset in pixels.");
+                "Use a non-negative pivot offset in pixels."
+            );
             pivotY = 0;
         }
 
@@ -205,13 +211,15 @@ internal static class AssetManifestLoader
             fontSizes,
             fontCodepoints,
             audio,
-            sheet);
+            sheet
+        );
     }
 
     private static ImmutableArray<AnimationFrame> MapFrames(
         List<FrameDto>? dtos,
         string source,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         if (dtos is null || dtos.Count == 0)
         {
@@ -236,7 +244,8 @@ internal static class AssetManifestLoader
                     CompileDiagnosticCodes.InvalidValue,
                     FormattableString.Invariant($"The frame X origin {x} is negative."),
                     frameSource,
-                    "Use a non-negative source X coordinate inside the texture.");
+                    "Use a non-negative source X coordinate inside the texture."
+                );
                 valid = false;
             }
 
@@ -246,7 +255,8 @@ internal static class AssetManifestLoader
                     CompileDiagnosticCodes.InvalidValue,
                     FormattableString.Invariant($"The frame Y origin {y} is negative."),
                     frameSource,
-                    "Use a non-negative source Y coordinate inside the texture.");
+                    "Use a non-negative source Y coordinate inside the texture."
+                );
                 valid = false;
             }
 
@@ -256,7 +266,8 @@ internal static class AssetManifestLoader
                     CompileDiagnosticCodes.InvalidValue,
                     FormattableString.Invariant($"The frame width {width} is not positive."),
                     frameSource,
-                    "Use a positive frame width in pixels.");
+                    "Use a positive frame width in pixels."
+                );
                 valid = false;
             }
 
@@ -266,7 +277,8 @@ internal static class AssetManifestLoader
                     CompileDiagnosticCodes.InvalidValue,
                     FormattableString.Invariant($"The frame height {height} is not positive."),
                     frameSource,
-                    "Use a positive frame height in pixels.");
+                    "Use a positive frame height in pixels."
+                );
                 valid = false;
             }
 
@@ -276,7 +288,8 @@ internal static class AssetManifestLoader
                     CompileDiagnosticCodes.InvalidValue,
                     FormattableString.Invariant($"The frame duration {duration} is not positive."),
                     frameSource,
-                    "Use a positive duration in ticks.");
+                    "Use a positive duration in ticks."
+                );
                 valid = false;
             }
 
@@ -293,7 +306,8 @@ internal static class AssetManifestLoader
         SpriteSheetDto? dto,
         int frameCount,
         string source,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         if (dto is null)
         {
@@ -301,14 +315,15 @@ internal static class AssetManifestLoader
         }
 
         var sheetSource = CompileSources.Entry(source, "sheet");
-        int directionsValue = AuthoringValues.Int(diagnostics, dto.Directions, sheetSource, "directions");
+        var directionsValue = AuthoringValues.Int(diagnostics, dto.Directions, sheetSource, "directions");
         if (directionsValue is not (1 or 4 or 8))
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidValue,
                 FormattableString.Invariant($"The sprite sheet direction count {directionsValue} is not 1, 4 or 8."),
                 sheetSource,
-                "Use 1, 4 or 8 directions for a sprite sheet.");
+                "Use 1, 4 or 8 directions for a sprite sheet."
+            );
             return null;
         }
 
@@ -319,7 +334,8 @@ internal static class AssetManifestLoader
                 CompileDiagnosticCodes.InvalidValue,
                 "A sprite sheet requires at least one named animation.",
                 sheetSource,
-                "Add a 'sheet.animations' array with names, frame indices and looping.");
+                "Add a 'sheet.animations' array with names, frame indices and looping."
+            );
             return null;
         }
 
@@ -343,7 +359,8 @@ internal static class AssetManifestLoader
                     CompileDiagnosticCodes.DuplicateId,
                     FormattableString.Invariant($"The animation name '{name}' is declared twice."),
                     clipSource,
-                    "Give every animation on a sheet a unique name.");
+                    "Give every animation on a sheet a unique name."
+                );
                 valid = false;
                 continue;
             }
@@ -354,7 +371,8 @@ internal static class AssetManifestLoader
                     CompileDiagnosticCodes.InvalidValue,
                     FormattableString.Invariant($"The animation '{name}' requires at least one frame index."),
                     clipSource,
-                    "Reference one or more frames declared in 'frames'.");
+                    "Reference one or more frames declared in 'frames'."
+                );
                 valid = false;
                 continue;
             }
@@ -364,9 +382,11 @@ internal static class AssetManifestLoader
                 diagnostics.Error(
                     CompileDiagnosticCodes.InvalidValue,
                     FormattableString.Invariant(
-                        $"The animation '{name}' lists {indices.Count} frames, which does not divide evenly into {directionsValue} directions."),
+                        $"The animation '{name}' lists {indices.Count} frames, which does not divide evenly into {directionsValue} directions."
+                    ),
                     clipSource,
-                    "List the same number of frames for every direction.");
+                    "List the same number of frames for every direction."
+                );
                 valid = false;
                 continue;
             }
@@ -380,9 +400,11 @@ internal static class AssetManifestLoader
                     diagnostics.Error(
                         CompileDiagnosticCodes.InvalidValue,
                         FormattableString.Invariant(
-                            $"The animation '{name}' references frame {frameIndex}, but the sheet declares {frameCount} frame(s)."),
+                            $"The animation '{name}' references frame {frameIndex}, but the sheet declares {frameCount} frame(s)."
+                        ),
                         clipSource,
-                        "Use a frame index from 0 through the sheet's frame count minus one.");
+                        "Use a frame index from 0 through the sheet's frame count minus one."
+                    );
                     clipValid = false;
                 }
             }
@@ -393,11 +415,12 @@ internal static class AssetManifestLoader
                     CompileDiagnosticCodes.InvalidValue,
                     FormattableString.Invariant($"The animation '{name}' frame duration {frameTicks} is not positive."),
                     clipSource,
-                    "Set 'frameTicks' to a positive tick count or omit it to use the frame durations.");
+                    "Set 'frameTicks' to a positive tick count or omit it to use the frame durations."
+                );
                 clipValid = false;
             }
 
-            bool loop = AuthoringValues.Bool(diagnostics, clip?.Loop, clipSource, "loop");
+            var loop = AuthoringValues.Bool(diagnostics, clip?.Loop, clipSource, "loop");
             if (!clipValid)
             {
                 valid = false;
@@ -409,17 +432,20 @@ internal static class AssetManifestLoader
             {
                 var step = mark?.Step ?? -1;
                 var reference = Guid.Empty;
-                if (step < 0
+                if (
+                    step < 0
                     || step >= indices.Count / directionsValue
                     || !Enum.TryParse<AnimationMarkKind>(mark!.Kind, ignoreCase: true, out var kind)
                     || !Enum.IsDefined(kind)
-                    || (mark.Id is { Length: > 0 } text && !Guid.TryParse(text, out reference)))
+                    || (mark.Id is { Length: > 0 } text && !Guid.TryParse(text, out reference))
+                )
                 {
                     diagnostics.Error(
                         CompileDiagnosticCodes.InvalidValue,
                         FormattableString.Invariant($"The animation '{name}' has a mark the game cannot read."),
                         clipSource,
-                        "Give each mark a step the animation has, a kind of hit, sound or effect, and a valid id.");
+                        "Give each mark a step the animation has, a kind of hit, sound or effect, and a valid id."
+                    );
                     valid = false;
                     continue;
                 }
@@ -427,8 +453,9 @@ internal static class AssetManifestLoader
                 marks.Add(new AnimationMark(step, kind, reference));
             }
 
-            animations.Add(new SpriteSheetAnimation(
-                name, [.. indices], loop, clip?.FrameTicks, clip?.Next, marks.ToImmutable()));
+            animations.Add(
+                new SpriteSheetAnimation(name, [.. indices], loop, clip?.FrameTicks, clip?.Next, marks.ToImmutable())
+            );
         }
 
         if (!valid || animations.Count == 0)
@@ -441,25 +468,30 @@ internal static class AssetManifestLoader
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidValue,
                 FormattableString.Invariant(
-                    $"A sprite sheet definition requires an animation named '{SpriteSheetDefinition.IdleAnimationName}'."),
+                    $"A sprite sheet definition requires an animation named '{SpriteSheetDefinition.IdleAnimationName}'."
+                ),
                 sheetSource,
-                "Add an 'idle' animation so a missing clip has a fallback.");
+                "Add an 'idle' animation so a missing clip has a fallback."
+            );
             return null;
         }
 
         var anchors = ImmutableArray.CreateBuilder<SheetAnchor>();
         foreach (var anchor in dto.Anchors ?? [])
         {
-            if (anchor is null
+            if (
+                anchor is null
                 || !Enum.TryParse<AnchorPoint>(anchor.Point, ignoreCase: true, out var point)
                 || point is AnchorPoint.None
-                || !Enum.IsDefined(point))
+                || !Enum.IsDefined(point)
+            )
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.InvalidValue,
                     "A sheet anchor has no place the game knows.",
                     sheetSource,
-                    "Give each anchor a 'point' of hand or head.");
+                    "Give each anchor a 'point' of hand or head."
+                );
                 return null;
             }
 
@@ -478,15 +510,13 @@ internal static class AssetManifestLoader
                 CompileDiagnosticCodes.InvalidValue,
                 exception.Message,
                 sheetSource,
-                "Correct the sprite sheet animation metadata and recompile.");
+                "Correct the sprite sheet animation metadata and recompile."
+            );
             return null;
         }
     }
 
-    private static ImmutableArray<int> MapFontSizes(
-        FontDto? font,
-        string source,
-        CompileDiagnosticBag diagnostics)
+    private static ImmutableArray<int> MapFontSizes(FontDto? font, string source, CompileDiagnosticBag diagnostics)
     {
         if (font?.Sizes is not { Count: > 0 } sizes)
         {
@@ -494,7 +524,8 @@ internal static class AssetManifestLoader
                 CompileDiagnosticCodes.FontInvalid,
                 "A font asset requires at least one pixel size.",
                 source,
-                "Add a 'font.sizes' array such as [16, 24].");
+                "Add a 'font.sizes' array such as [16, 24]."
+            );
             return [16];
         }
 
@@ -508,7 +539,8 @@ internal static class AssetManifestLoader
                     CompileDiagnosticCodes.FontInvalid,
                     FormattableString.Invariant($"The font size {size} is outside the supported range 1 through 512."),
                     source,
-                    "Use a pixel size between 1 and 512.");
+                    "Use a pixel size between 1 and 512."
+                );
                 size = 16;
             }
 
@@ -519,10 +551,7 @@ internal static class AssetManifestLoader
         return [.. ordered.Distinct()];
     }
 
-    private static ImmutableArray<int> MapFontCodepoints(
-        FontDto? font,
-        string source,
-        CompileDiagnosticBag diagnostics)
+    private static ImmutableArray<int> MapFontCodepoints(FontDto? font, string source, CompileDiagnosticBag diagnostics)
     {
         var codepoints = new HashSet<int>();
         if (font?.Codepoints is { } explicitCodepoints)
@@ -539,7 +568,8 @@ internal static class AssetManifestLoader
                         CompileDiagnosticCodes.FontInvalid,
                         FormattableString.Invariant($"The codepoint '{text}' is not a Unicode scalar value."),
                         source,
-                        "Use the U+XXXX form, for example U+00E9.");
+                        "Use the U+XXXX form, for example U+00E9."
+                    );
                 }
             }
         }
@@ -554,7 +584,8 @@ internal static class AssetManifestLoader
                         CompileDiagnosticCodes.FontInvalid,
                         FormattableString.Invariant($"The codepoint range '{range}' is not valid."),
                         source,
-                        "Use the U+XXXX-U+YYYY form with an ascending range.");
+                        "Use the U+XXXX-U+YYYY form with an ascending range."
+                    );
                     continue;
                 }
 
@@ -592,7 +623,14 @@ internal static class AssetManifestLoader
             digits = digits[2..];
         }
 
-        if (!int.TryParse(digits, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out var value))
+        if (
+            !int.TryParse(
+                digits,
+                System.Globalization.NumberStyles.HexNumber,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var value
+            )
+        )
         {
             return false;
         }

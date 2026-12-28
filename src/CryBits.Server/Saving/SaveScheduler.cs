@@ -19,8 +19,6 @@ public sealed class SaveScheduler
 
     private readonly ILogger _logger;
 
-    private readonly CharacterSaveQueue _queue;
-
     /// <summary>Held while due saves move to the worker, so none is ever in neither place.</summary>
     internal Lock HandoverGate = new();
 
@@ -44,10 +42,11 @@ public sealed class SaveScheduler
         int capacity,
         TimeProvider timeProvider,
         PersistenceMetrics? metrics,
-        ILogger logger)
+        ILogger logger
+    )
     {
         _worker = worker;
-        _queue = queue;
+        Queue = queue;
         _due = new CharacterSaveRequest[capacity];
         _flushBuffer = new CharacterSaveRequest[capacity];
         _timeProvider = timeProvider;
@@ -56,7 +55,7 @@ public sealed class SaveScheduler
     }
 
     /// <summary>The pending-save queue.</summary>
-    public CharacterSaveQueue Queue => _queue;
+    public CharacterSaveQueue Queue { get; }
 
     /// <summary>Whether a flush failed, so durable state may be behind.</summary>
     public bool IsDegraded => Volatile.Read(ref _degraded) != 0;
@@ -65,7 +64,7 @@ public sealed class SaveScheduler
     public bool IsSealed => Volatile.Read(ref _sealed) != 0;
 
     /// <summary>Whether a character has a save that is not stored yet.</summary>
-    internal bool IsAwaitingStorage(Guid characterId) => _queue.Contains(characterId) || _worker.HasPending(characterId);
+    internal bool IsAwaitingStorage(Guid characterId) => Queue.Contains(characterId) || _worker.HasPending(characterId);
 
     /// <summary>Advances the authoritative tick; never backwards.</summary>
     internal void BeginTick(Tick tick)
@@ -80,7 +79,8 @@ public sealed class SaveScheduler
             if (Volatile.Read(ref _tickStarted) != 0 && tick.Value < _tick.Value)
             {
                 throw new InvalidOperationException(
-                    $"The persistence boundary is at tick {_tick.Value} and cannot begin tick {tick.Value}; authoritative ticks never move backwards.");
+                    $"The persistence boundary is at tick {_tick.Value} and cannot begin tick {tick.Value}; authoritative ticks never move backwards."
+                );
             }
 
             // Written under the gate because a drain reads it to resolve played time on its own thread.
@@ -98,11 +98,12 @@ public sealed class SaveScheduler
             _logger.LogWarning(
                 "The character persistence boundary is sealed; the {Priority} save of character {CharacterId} was refused.",
                 priority,
-                record.Id);
+                record.Id
+            );
             return false;
         }
 
-        if (_queue.TryEnqueue(record, priority, CurrentTick()))
+        if (Queue.TryEnqueue(record, priority, CurrentTick()))
         {
             return true;
         }
@@ -111,7 +112,8 @@ public sealed class SaveScheduler
         _logger.LogWarning(
             "The character persistence queue refused the {Priority} save of character {CharacterId}.",
             priority,
-            record.Id);
+            record.Id
+        );
 
         return false;
     }
@@ -121,7 +123,7 @@ public sealed class SaveScheduler
     {
         if (Volatile.Read(ref _sealed) != 0)
         {
-            return new PersistencePumpResult(0, _queue.Count, 0, IsDegraded);
+            return new PersistencePumpResult(0, Queue.Count, 0, IsDegraded);
         }
 
         BeginTick(tick);
@@ -131,7 +133,7 @@ public sealed class SaveScheduler
 
         lock (HandoverGate)
         {
-            var collected = _queue.CollectDue(tick, _due);
+            var collected = Queue.CollectDue(tick, _due);
 
             for (var index = 0; index < collected; index++)
             {
@@ -145,13 +147,13 @@ public sealed class SaveScheduler
                 }
 
                 // Backpressure, not loss: keep the snapshot and try again on the next tick.
-                _queue.Requeue(request.Record, request.Priority);
+                Queue.Requeue(request.Record, request.Priority);
                 rejected++;
                 _metrics?.Rejected();
             }
         }
 
-        var depth = _queue.Count;
+        var depth = Queue.Count;
         _metrics?.RecordQueueDepth(depth);
 
         return new PersistencePumpResult(enqueued, depth, rejected, IsDegraded);
@@ -171,13 +173,13 @@ public sealed class SaveScheduler
         if (Interlocked.Exchange(ref _sealed, 1) != 0)
         {
             _logger.LogWarning("The character persistence boundary was already flushed; the second flush is ignored.");
-            return _queue.Count == 0 && !IsDegraded;
+            return Queue.Count == 0 && !IsDegraded;
         }
 
         DrainQueueIntoWorker();
 
         var flushed = await _worker.FlushAsync(timeout, cancellationToken).ConfigureAwait(false);
-        var complete = flushed && _queue.Count == 0;
+        var complete = flushed && Queue.Count == 0;
 
         _metrics?.Flushed(complete);
 
@@ -186,7 +188,8 @@ public sealed class SaveScheduler
             Volatile.Write(ref _degraded, 1);
             _logger.LogError(
                 "The character persistence flush did not complete; {Pending} snapshot(s) are still pending and the server is unhealthy.",
-                _queue.Count);
+                Queue.Count
+            );
         }
 
         return complete;
@@ -200,7 +203,8 @@ public sealed class SaveScheduler
         int requested,
         int rejected,
         TimeSpan timeout,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         lock (HandoverGate)
         {
@@ -215,7 +219,7 @@ public sealed class SaveScheduler
             var pending = 0;
             foreach (var id in ids)
             {
-                if (_queue.Contains(id) || _worker.HasPending(id))
+                if (Queue.Contains(id) || _worker.HasPending(id))
                 {
                     pending++;
                 }
@@ -254,7 +258,7 @@ public sealed class SaveScheduler
     {
         while (true)
         {
-            var collected = _queue.CollectAll(_flushBuffer);
+            var collected = Queue.CollectAll(_flushBuffer);
 
             if (collected == 0)
             {
@@ -274,7 +278,7 @@ public sealed class SaveScheduler
                     continue;
                 }
 
-                _queue.Requeue(request.Record, CharacterSavePriority.Shutdown);
+                Queue.Requeue(request.Record, CharacterSavePriority.Shutdown);
                 _metrics?.Rejected();
             }
 

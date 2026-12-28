@@ -1,8 +1,8 @@
+using System.Globalization;
 using CryBits.Core.Results;
 using CryBits.Server.Accounts;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
-using System.Globalization;
 
 namespace CryBits.Server.Admin;
 
@@ -31,8 +31,7 @@ internal sealed class SaveAllCommand : AdminCommandHandler
     {
         if (_tickPersistence is null)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.UnavailableError("Character persistence is not configured."));
+            return Result<AdminResult>.Fail(AdminErrors.UnavailableError("Character persistence is not configured."));
         }
 
         var snapshots = new List<SessionCharacter>();
@@ -41,10 +40,12 @@ internal sealed class SaveAllCommand : AdminCommandHandler
         foreach (var actor in _sessions.Sessions)
         {
             var character = actor.Character;
-            if (character is null
+            if (
+                character is null
                 || actor.State is SessionState.Closed or SessionState.Draining
                 || actor.HasDisconnected
-                || !seen.Add(character.Spawn.CharacterId))
+                || !seen.Add(character.Spawn.CharacterId)
+            )
             {
                 continue;
             }
@@ -57,11 +58,9 @@ internal sealed class SaveAllCommand : AdminCommandHandler
             return Result<AdminResult>.Ok(
                 new AdminResult(
                     "No active characters to save.",
-                    new Dictionary<string, string>(StringComparer.Ordinal)
-                    {
-                        ["requested"] = "0",
-                        ["rejected"] = "0",
-                    }));
+                    new Dictionary<string, string>(StringComparer.Ordinal) { ["requested"] = "0", ["rejected"] = "0" }
+                )
+            );
         }
 
         var saved = await _tickPersistence
@@ -71,7 +70,9 @@ internal sealed class SaveAllCommand : AdminCommandHandler
         {
             return Result<AdminResult>.Fail(
                 AdminErrors.SaveFailedError(
-                    $"Saved {saved.Requested - saved.Rejected} of {saved.Requested} character snapshot(s) before the deadline; {saved.Pending} still pending."));
+                    $"Saved {saved.Requested - saved.Rejected} of {saved.Requested} character snapshot(s) before the deadline; {saved.Pending} still pending."
+                )
+            );
         }
 
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -80,8 +81,7 @@ internal sealed class SaveAllCommand : AdminCommandHandler
             ["rejected"] = saved.Rejected.ToString(CultureInfo.InvariantCulture),
         };
         return Result<AdminResult>.Ok(
-            new AdminResult(
-                $"Saved {saved.Requested - saved.Rejected} character snapshot(s).",
-                values));
+            new AdminResult($"Saved {saved.Requested - saved.Rejected} character snapshot(s).", values)
+        );
     }
 }

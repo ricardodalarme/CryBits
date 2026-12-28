@@ -1,12 +1,11 @@
-using CryBits.Gameplay.Server.Bank;
-using CryBits.Gameplay.Shared.Bank;
-using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Bank;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Crafting;
 using CryBits.Gameplay.Server.Formulas;
@@ -21,6 +20,7 @@ using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Dialogues;
@@ -80,7 +80,8 @@ namespace CryBits.Gameplay.Server.Dialogues;
     ],
     RunsAfter = ["rpg.shops"],
     RunsBefore = ["rpg.chat"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class DialogueSystem : ISystem
 {
     /// <summary>The distance, in world units, at which a conversation can start.</summary>
@@ -106,7 +107,8 @@ public sealed class DialogueSystem : ISystem
         IItemHistoryJournal? history = null,
         VariableStore? variables = null,
         IPartyQuery? parties = null,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         _day = day;
         _reservations = reservations;
@@ -156,14 +158,16 @@ public sealed class DialogueSystem : ISystem
             return;
         }
 
-        if (!world.Has<DialogueSession>(actor)
+        if (
+            !world.Has<DialogueSession>(actor)
             || !world.Has<Position>(actor)
             || !world.Has<Position>(npc)
             || !world.Has<NpcState>(npc)
             || IsDead(world, actor)
             || IsDead(world, npc)
             || NpcSight.Apart(world, actor, npc)
-            || !context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(npc).Definition, out var speaker))
+            || !context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(npc).Definition, out var speaker)
+        )
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -180,8 +184,10 @@ public sealed class DialogueSystem : ISystem
         // Counted before the dialogue opens, so the talk that finishes a quest can also hand it in.
         QuestRules.CountTalk(context.World, context.Content, actor, speaker.Id);
 
-        if (speaker.Conversation is { } conversation
-            && context.Content.Definitions.Get<DialogueDefinition>().TryGet(conversation, out var dialogue))
+        if (
+            speaker.Conversation is { } conversation
+            && context.Content.Definitions.Get<DialogueDefinition>().TryGet(conversation, out var dialogue)
+        )
         {
             for (var node = 0; node < dialogue.Nodes.Length; node++)
             {
@@ -198,10 +204,13 @@ public sealed class DialogueSystem : ISystem
 
         var refusal = CommandRejectionReason.InvalidState;
         var opened = speaker.Shop is not null && OpenShop(context, actor, npc, out refusal);
-        if (speaker.Bank is { } bank && !NpcSight.Apart(context.World, actor, npc)
+        if (
+            speaker.Bank is { } bank
+            && !NpcSight.Apart(context.World, actor, npc)
             && context.World.Read<Position>(actor).Floor == context.World.Read<Position>(npc).Floor
             && context.World.Read<Position>(actor).World.DistanceSquared(context.World.Read<Position>(npc).World)
-                <= (long)InteractionRange * InteractionRange)
+                <= (long)InteractionRange * InteractionRange
+        )
         {
             opened |= BankSystem.Open(context.World, context.Content, actor, bank);
         }
@@ -230,9 +239,11 @@ public sealed class DialogueSystem : ISystem
     {
         var world = context.World;
         var actor = command.Actor;
-        if (!world.Entities.IsAlive(actor)
+        if (
+            !world.Entities.IsAlive(actor)
             || !world.Has<DialogueSession>(actor)
-            || world.Read<DialogueSession>(actor) is not { IsOpen: true } session)
+            || world.Read<DialogueSession>(actor) is not { IsOpen: true } session
+        )
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -250,21 +261,25 @@ public sealed class DialogueSystem : ISystem
             return;
         }
 
-        if (command.Command.Node != session.Node
+        if (
+            command.Command.Node != session.Node
             || (uint)session.Node >= (uint)dialogue.Nodes.Length
             || (uint)command.Command.Choice >= (uint)dialogue.Nodes[session.Node].Choices.Length
             || !ChoiceHolds(
                 context,
                 actor,
                 dialogue.Nodes[session.Node].Choices[command.Command.Choice],
-                ChoiceSeed(session.Roll, command.Command.Choice)))
+                ChoiceSeed(session.Roll, command.Command.Choice)
+            )
+        )
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
         }
 
         var choice = dialogue.Nodes[session.Node].Choices[command.Command.Choice];
-        if (!TryPrepareChoice(
+        if (
+            !TryPrepareChoice(
                 context,
                 actor,
                 in choice,
@@ -273,21 +288,30 @@ public sealed class DialogueSystem : ISystem
                 out var hasInventory,
                 out var hasLog,
                 out var experience,
-                out var reason))
+                out var reason
+            )
+        )
         {
             Reject(context, actor, command.Sequence, reason);
             return;
         }
 
         QuestHandIn.Commit(
-            context, actor, hasInventory ? nextInventory : null, hasLog ? nextLog : null, experience, _history);
+            context,
+            actor,
+            hasInventory ? nextInventory : null,
+            hasLog ? nextLog : null,
+            experience,
+            _history
+        );
 
         if (!choice.Effects.IsDefaultOrEmpty && context.Commands is { } commandBuffer)
         {
             var action = new EffectAction(
                 command.Sequence,
                 ConditionGate.Volatile(choice.Conditions),
-                ChoiceSeed(session.Roll, command.Command.Choice));
+                ChoiceSeed(session.Roll, command.Command.Choice)
+            );
             for (var effectIndex = 0; effectIndex < choice.Effects.Length; effectIndex++)
             {
                 commandBuffer.Add(new EffectRequest(actor, actor, choice.Effects[effectIndex], Action: action));
@@ -324,7 +348,8 @@ public sealed class DialogueSystem : ISystem
         EntityHandle npc,
         ContentId<NpcDefinition> speaker,
         DialogueDefinition dialogue,
-        int node)
+        int node
+    )
     {
         var world = context.World;
         var choices = dialogue.Nodes[node].Choices;
@@ -354,15 +379,30 @@ public sealed class DialogueSystem : ISystem
         in SystemContext context,
         EntityHandle actor,
         EntityHandle npc,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason
+    )
     {
-        if (!ShopSystem.TryOpen(context.World, context.Content, actor, npc, out reason, WorldTime.Hour(context), _variables, _parties, context.Tick, _day))
+        if (
+            !ShopSystem.TryOpen(
+                context.World,
+                context.Content,
+                actor,
+                npc,
+                out reason,
+                WorldTime.Hour(context),
+                _variables,
+                _parties,
+                context.Tick,
+                _day
+            )
+        )
         {
             return false;
         }
 
         context.Events?.Emit(
-            new ShopOpenedEvent(actor, context.World.Read<ShopSession>(actor).Shop, context.Tick.Tick));
+            new ShopOpenedEvent(actor, context.World.Read<ShopSession>(actor).Shop, context.Tick.Tick)
+        );
         return true;
     }
 
@@ -375,7 +415,8 @@ public sealed class DialogueSystem : ISystem
         out bool hasInventory,
         out bool hasLog,
         out long experience,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason
+    )
     {
         nextInventory = default;
         nextLog = default;
@@ -391,9 +432,21 @@ public sealed class DialogueSystem : ISystem
 
         if (choice.FinishesQuest is { } finished)
         {
-            if (!QuestHandIn.TryPrepareFinish(
-                    context, actor, finished, _reservations, _variables, _parties,
-                    out nextInventory, out nextLog, out experience, out reason, _day))
+            if (
+                !QuestHandIn.TryPrepareFinish(
+                    context,
+                    actor,
+                    finished,
+                    _reservations,
+                    _variables,
+                    _parties,
+                    out nextInventory,
+                    out nextLog,
+                    out experience,
+                    out reason,
+                    _day
+                )
+            )
             {
                 return false;
             }
@@ -405,7 +458,18 @@ public sealed class DialogueSystem : ISystem
 
         if (choice.StartsQuest is { } started)
         {
-            if (!QuestHandIn.TryPrepareStart(context, actor, started, _variables, _parties, out nextLog, out reason, _day))
+            if (
+                !QuestHandIn.TryPrepareStart(
+                    context,
+                    actor,
+                    started,
+                    _variables,
+                    _parties,
+                    out nextLog,
+                    out reason,
+                    _day
+                )
+            )
             {
                 return false;
             }
@@ -428,13 +492,15 @@ public sealed class DialogueSystem : ISystem
             }
 
             var npc = session.Speaker;
-            if (IsDead(world, actor)
+            if (
+                IsDead(world, actor)
                 || (world.Has<ZoneTransfer>(actor) && world.Read<ZoneTransfer>(actor).HasTarget)
                 || !world.Entities.IsAlive(npc)
                 || IsDead(world, npc)
                 || !world.Has<Position>(actor)
                 || !world.Has<Position>(npc)
-                || !Within(world.Read<Position>(actor), world.Read<Position>(npc), LeaveRange))
+                || !Within(world.Read<Position>(actor), world.Read<Position>(npc), LeaveRange)
+            )
             {
                 Close(context, actor);
             }
@@ -443,7 +509,18 @@ public sealed class DialogueSystem : ISystem
 
     private bool NodeHolds(in SystemContext context, EntityHandle actor, DialogueNode node)
     {
-        if (!QuestRules.Holds(context.World, context.Content, actor, node.When, _variables, _parties, context.Tick, _day))
+        if (
+            !QuestRules.Holds(
+                context.World,
+                context.Content,
+                actor,
+                node.When,
+                _variables,
+                _parties,
+                context.Tick,
+                _day
+            )
+        )
         {
             return false;
         }
@@ -461,7 +538,8 @@ public sealed class DialogueSystem : ISystem
             parties: _parties,
             random: ConditionRandom.For(context, actor, 0),
             tick: context.Tick,
-            day: _day);
+            day: _day
+        );
         return ConditionEvaluator.EvaluateAll(in condCtx, node.Conditions).Passed;
     }
 
@@ -469,7 +547,18 @@ public sealed class DialogueSystem : ISystem
 
     private bool ChoiceHolds(in SystemContext context, EntityHandle actor, DialogueChoice choice, ulong seed)
     {
-        if (!QuestRules.Holds(context.World, context.Content, actor, choice.When, _variables, _parties, context.Tick, _day))
+        if (
+            !QuestRules.Holds(
+                context.World,
+                context.Content,
+                actor,
+                choice.When,
+                _variables,
+                _parties,
+                context.Tick,
+                _day
+            )
+        )
         {
             return false;
         }
@@ -487,7 +576,8 @@ public sealed class DialogueSystem : ISystem
             parties: _parties,
             random: DeterministicRandom.Create(seed),
             tick: context.Tick,
-            day: _day);
+            day: _day
+        );
         return ConditionEvaluator.EvaluateAll(in condCtx, choice.Conditions).Passed;
     }
 
@@ -507,6 +597,10 @@ public sealed class DialogueSystem : ISystem
     private static bool IsDead(World world, EntityHandle entity) =>
         world.Has<VitalPools>(entity) && world.Read<VitalPools>(entity).IsDead;
 
-    private static void Reject(in SystemContext context, EntityHandle actor, uint sequence, CommandRejectionReason reason) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+    private static void Reject(
+        in SystemContext context,
+        EntityHandle actor,
+        uint sequence,
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 }

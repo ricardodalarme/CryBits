@@ -8,7 +8,6 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
@@ -26,9 +25,11 @@ public sealed class ZoneTravelRules(TickRate rate) : IZoneTravel
     {
         ArgumentNullException.ThrowIfNull(zone);
         request = default;
-        if (!zone.World.Entities.IsAlive(handle)
+        if (
+            !zone.World.Entities.IsAlive(handle)
             || !zone.World.Has<ZoneTransfer>(handle)
-            || !zone.World.Read<ZoneTransfer>(handle).HasTarget)
+            || !zone.World.Read<ZoneTransfer>(handle).HasTarget
+        )
         {
             return false;
         }
@@ -45,7 +46,8 @@ public sealed class ZoneTravelRules(TickRate rate) : IZoneTravel
         ContentSnapshot content,
         Tick tick,
         out Position destination,
-        out string? refusal)
+        out string? refusal
+    )
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(content);
@@ -62,12 +64,15 @@ public sealed class ZoneTravelRules(TickRate rate) : IZoneTravel
 
         if (IsRespawnPending(source.World, handle, tick))
         {
-            if (TryResolveRespawn(
+            if (
+                TryResolveRespawn(
                     content,
                     source.World.Read<PlayerProfile>(handle),
                     source.World.Read<Spawn>(handle),
                     transfer,
-                    out destination))
+                    out destination
+                )
+            )
             {
                 return true;
             }
@@ -76,7 +81,7 @@ public sealed class ZoneTravelRules(TickRate rate) : IZoneTravel
             return false;
         }
 
-        if (TryFindWarp(content, from, transfer, out Direction facing))
+        if (TryFindWarp(content, from, transfer, out var facing))
         {
             destination = new Position(transfer.TargetMap, transfer.TargetPosition.ToWorldCenter(), facing);
             return true;
@@ -117,7 +122,8 @@ public sealed class ZoneTravelRules(TickRate rate) : IZoneTravel
         ContentSnapshot content,
         in Position from,
         in ZoneTransfer transfer,
-        out Direction facing)
+        out Direction facing
+    )
     {
         facing = from.Facing;
         if (!content.Maps.TryGet(from.Map, out var sourceMap))
@@ -127,9 +133,11 @@ public sealed class ZoneTravelRules(TickRate rate) : IZoneTravel
 
         foreach (var warp in sourceMap.Definition.Warps)
         {
-            if (warp.From == from.Tile
+            if (
+                warp.From == from.Tile
                 && warp.Target.Map == transfer.TargetMap
-                && warp.Target.Position == transfer.TargetPosition)
+                && warp.Target.Position == transfer.TargetPosition
+            )
             {
                 facing = warp.Target.Facing;
                 return true;
@@ -138,11 +146,13 @@ public sealed class ZoneTravelRules(TickRate rate) : IZoneTravel
 
         foreach (var area in sourceMap.Definition.Areas)
         {
-            if (area.Warp is { } target
+            if (
+                area.Warp is { } target
                 && area.Kind == MapAreaKind.Warp
                 && area.Rect.Contains(from.World)
                 && target.Map == transfer.TargetMap
-                && target.Position == transfer.TargetPosition)
+                && target.Position == transfer.TargetPosition
+            )
             {
                 facing = target.Facing;
                 return true;
@@ -154,10 +164,12 @@ public sealed class ZoneTravelRules(TickRate rate) : IZoneTravel
 
     private static bool IsRespawnPending(World world, EntityHandle handle, Tick tick)
     {
-        if (!world.Has<PlayerProfile>(handle)
+        if (
+            !world.Has<PlayerProfile>(handle)
             || !world.Has<VitalPools>(handle)
             || !world.Read<VitalPools>(handle).IsDead
-            || !world.Has<Spawn>(handle))
+            || !world.Has<Spawn>(handle)
+        )
         {
             return false;
         }
@@ -171,7 +183,8 @@ public sealed class ZoneTravelRules(TickRate rate) : IZoneTravel
         in PlayerProfile profile,
         in Spawn ledger,
         in ZoneTransfer transfer,
-        out Position destination)
+        out Position destination
+    )
     {
         destination = default;
         if (!content.Definitions.Classes.TryGet(profile.Class, out var classDefinition))
@@ -192,8 +205,8 @@ public sealed class ZoneTravelRules(TickRate rate) : IZoneTravel
     // Respawn may resolve to the start tile or one of its four free cardinal neighbors.
     private static bool IsRespawnTile(TilePosition start, TilePosition tile)
     {
-        long dx = (long)tile.X - start.X;
-        long dy = (long)tile.Y - start.Y;
+        var dx = (long)tile.X - start.X;
+        var dy = (long)tile.Y - start.Y;
         return Math.Abs(dx) + Math.Abs(dy) <= 1;
     }
 }

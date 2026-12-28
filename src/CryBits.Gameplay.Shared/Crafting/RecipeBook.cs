@@ -1,9 +1,9 @@
-using CryBits.Content.Definitions;
-using CryBits.Contracts.Modules;
-using CryBits.Core.Ids;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Shared.Crafting;
 
@@ -15,7 +15,10 @@ public readonly struct RecipeBook : IEquatable<RecipeBook>
     [JsonPropertyName("entries")]
     private readonly Entries _entries;
 
-    private RecipeBook(Entries entries) => _entries = entries;
+    private RecipeBook(Entries entries)
+    {
+        _entries = entries;
+    }
 
     /// <summary>All entries, free ones included.</summary>
     [JsonIgnore]

@@ -60,7 +60,8 @@ public sealed class GameRulesTests
             GameRules.Default.Vitals,
             GameRules.Default.Progression,
             GameRules.Default.Loot,
-            GameRules.Default.Shops);
+            GameRules.Default.Shops
+        );
         Assert.False(withDefaultMovement.IsInitialized);
 
         var withValidZeroCosts = new GameRules(
@@ -69,7 +70,8 @@ public sealed class GameRulesTests
             new VitalsRules(0, 0, 0),
             new ProgressionRules(1, 0, 1, 0, 0),
             new LootRules(0),
-            new ShopRules(0, 0));
+            new ShopRules(0, 0)
+        );
         Assert.True(withValidZeroCosts.IsInitialized);
     }
 
@@ -115,10 +117,10 @@ public sealed class GameRulesTests
     [Fact]
     public void Progression_rejects_overflowing_curve_and_unsupported_level()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => _ = new ProgressionRules(1_000_000, 1000, 99, 3, 100));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => _ = new ProgressionRules(1, 0, ProgressionRules.MaxSupportedLevel + 1, 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new ProgressionRules(1_000_000, 1000, 99, 3, 100));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            _ = new ProgressionRules(1, 0, ProgressionRules.MaxSupportedLevel + 1, 0, 0)
+        );
     }
 
     /// <summary>The default attack cooldown is tuned for the 30 Hz authoritative tick.</summary>
@@ -130,7 +132,13 @@ public sealed class GameRulesTests
         Assert.Equal(23, rules.Combat.AttackCycleTicks);
         Assert.Equal(
             (0, 1, 22, 23),
-            (rules.Combat.AttackWindUpTicks, rules.Combat.AttackHitTicks, rules.Combat.AttackRecoveryTicks, rules.Combat.AttackCycleTicks));
+            (
+                rules.Combat.AttackWindUpTicks,
+                rules.Combat.AttackHitTicks,
+                rules.Combat.AttackRecoveryTicks,
+                rules.Combat.AttackCycleTicks
+            )
+        );
         Assert.True(rules.Movement.WalkUnitsPerTick < rules.Movement.RunUnitsPerTick);
         Assert.True(rules.Movement.RunUnitsPerTick < 2 * 1024);
     }

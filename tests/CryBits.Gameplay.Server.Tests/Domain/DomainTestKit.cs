@@ -63,7 +63,8 @@ internal static class DomainTestKit
     /// <returns>The registry.</returns>
     internal static PartyRegistry NewPartyRegistry(
         PartyRules? rules = null,
-        ulong idSeed = PartyRegistry.DefaultIdSeed) => new(rules ?? PartyRules.Default, idSeed);
+        ulong idSeed = PartyRegistry.DefaultIdSeed
+    ) => new(rules ?? PartyRules.Default, idSeed);
 
     /// <summary>Creates a trade registry with a recording journal.</summary>
     /// <param name="rules">The trade rules, or <see langword="null"/> for the defaults.</param>
@@ -75,12 +76,14 @@ internal static class DomainTestKit
         TradeRules? rules = null,
         RecordingTradeJournal? journal = null,
         ZoneId? zone = null,
-        ulong idSeed = TradeRegistry.DefaultIdSeed)
+        ulong idSeed = TradeRegistry.DefaultIdSeed
+    )
     {
         var recording = journal ?? new RecordingTradeJournal();
         return (
             new TradeRegistry(rules ?? TradeRules.Default, zone ?? CoreSystemTestKit.Zone, recording, idSeed),
-            recording);
+            recording
+        );
     }
 
     /// <summary>Creates one empty world with every published component registered.</summary>
@@ -110,7 +113,8 @@ internal static class DomainTestKit
             content,
             TickContext(tick),
             new ZoneSpatialIndex(),
-            new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, zone ?? CoreSystemTestKit.Zone));
+            new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, zone ?? CoreSystemTestKit.Zone)
+        );
 
     /// <summary>Adds a player entity with the complete character component set.</summary>
     /// <param name="world">The world to add to.</param>
@@ -124,7 +128,8 @@ internal static class DomainTestKit
         int key,
         InventoryState? inventory = null,
         EquipmentState? equipment = null,
-        HotbarState? hotbar = null)
+        HotbarState? hotbar = null
+    )
     {
         var handle = world.Create(Key(key));
         var tile = new TilePosition(1, 1);
@@ -289,7 +294,10 @@ internal sealed class FixedReservationQuery : IInventoryReservationQuery
 
     /// <summary>Creates the query.</summary>
     /// <param name="slots">The inventory slots that report as reserved.</param>
-    internal FixedReservationQuery(params int[] slots) => _slots = slots;
+    internal FixedReservationQuery(params int[] slots)
+    {
+        _slots = slots;
+    }
 
     /// <inheritdoc />
     public bool IsSlotReserved(EntityKey owner, int inventorySlot)

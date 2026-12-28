@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
 namespace CryBits.Content.Rules;
@@ -31,7 +32,8 @@ public readonly record struct GameRules(
     VitalsRules Vitals,
     ProgressionRules Progression,
     LootRules Loot,
-    ShopRules Shops)
+    ShopRules Shops
+)
 {
     /// <summary>The tile size of a game that does not choose one.</summary>
     public const int DefaultTileSize = 32;
@@ -43,7 +45,6 @@ public readonly record struct GameRules(
     public const int MaxTileSize = 256;
 
     // Zero means the default, so a default struct and one that names 32 are equal.
-    private readonly int _tileSize;
 
     /// <summary>
     /// The edge of one tile in art pixels. It only changes how the game is drawn: one tile is always
@@ -51,21 +52,20 @@ public readonly record struct GameRules(
     /// </summary>
     public int TileSize
     {
-        get => _tileSize == 0 ? DefaultTileSize : _tileSize;
+        get => field == 0 ? DefaultTileSize : field;
         init
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(value, MinTileSize);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(value, MaxTileSize);
-            _tileSize = value == DefaultTileSize ? 0 : value;
+            field = value == DefaultTileSize ? 0 : value;
         }
     }
 
-    private readonly SizeRules? _sizes;
-
     /// <summary>The size of the bag, the hotbar and the quest log.</summary>
+    [AllowNull]
     public SizeRules Sizes
     {
-        get => _sizes ?? SizeRules.Default;
+        get => field ?? SizeRules.Default;
         init
         {
             ArgumentNullException.ThrowIfNull(value);
@@ -74,16 +74,15 @@ public readonly record struct GameRules(
                 throw new ArgumentOutOfRangeException(nameof(value), value, "A size is out of range.");
             }
 
-            _sizes = value == SizeRules.Default ? null : value;
+            field = value == SizeRules.Default ? null : value;
         }
     }
 
-    private readonly DeathRules? _death;
-
     /// <summary>What dying costs and how long it keeps a player down.</summary>
+    [AllowNull]
     public DeathRules Death
     {
-        get => _death ?? DeathRules.Default;
+        get => field ?? DeathRules.Default;
         init
         {
             ArgumentNullException.ThrowIfNull(value);
@@ -92,17 +91,17 @@ public readonly record struct GameRules(
                 throw new ArgumentOutOfRangeException(nameof(value), value, "A death rule is out of range.");
             }
 
-            _death = value == DeathRules.Default ? null : value;
+            field = value == DeathRules.Default ? null : value;
         }
     }
 
     // Null means the default, so naming the default values does not make two rule sets differ.
-    private readonly FairPlayRules? _fairPlay;
 
     /// <summary>Player combat, the combat state, and loot ownership.</summary>
+    [AllowNull]
     public FairPlayRules FairPlay
     {
-        get => _fairPlay ?? FairPlayRules.Default;
+        get => field ?? FairPlayRules.Default;
         init
         {
             ArgumentNullException.ThrowIfNull(value);
@@ -111,7 +110,7 @@ public readonly record struct GameRules(
                 throw new ArgumentOutOfRangeException(nameof(value), value, "A fair play rule is out of range.");
             }
 
-            _fairPlay = value == FairPlayRules.Default ? null : value;
+            field = value == FairPlayRules.Default ? null : value;
         }
     }
 
@@ -126,13 +125,15 @@ public readonly record struct GameRules(
     /// by 150 per mille up to level 99, three attribute points per level with full party sharing,
     /// neutral loot and buy multipliers, and a half-price sell multiplier.
     /// </remarks>
-    public static GameRules Default { get; } = new(
-        new MovementRules(64, 128, 3, 2),
-        new CombatRules(10, 1, 50, 1500, 0, 1, 22, 1),
-        new VitalsRules(30, 1, 1),
-        new ProgressionRules(100, 150, 99, 3, 100),
-        new LootRules(1000),
-        new ShopRules(1000, 500));
+    public static GameRules Default { get; } =
+        new(
+            new MovementRules(64, 128, 3, 2),
+            new CombatRules(10, 1, 50, 1500, 0, 1, 22, 1),
+            new VitalsRules(30, 1, 1),
+            new ProgressionRules(100, 150, 99, 3, 100),
+            new LootRules(1000),
+            new ShopRules(1000, 500)
+        );
 
     /// <summary>What players see on the minimap and the map.</summary>
     public MapRules Map { get; init; }
@@ -140,7 +141,7 @@ public readonly record struct GameRules(
     /// <summary>Day and night. The default value has no clock.</summary>
     public ClockRules Clock
     {
-        get => _clock;
+        get;
         init
         {
             if (!value.IsValid)
@@ -148,14 +149,13 @@ public readonly record struct GameRules(
                 throw new ArgumentOutOfRangeException(
                     nameof(value),
                     value,
-                    "A clock value is out of range, or dawnHour is not earlier than duskHour.");
+                    "A clock value is out of range, or dawnHour is not earlier than duskHour."
+                );
             }
 
-            _clock = value;
+            field = value;
         }
     }
-
-    private readonly ClockRules _clock;
 
     /// <summary>
     /// Returns <see langword="true"/> when the rule set was constructed rather than defaulted.
@@ -166,12 +166,12 @@ public readonly record struct GameRules(
     /// progression configuration, which is exactly what <c>default(GameRules)</c> lacks.
     /// </remarks>
     public bool IsInitialized =>
-        Movement.WalkUnitsPerTick > 0 &&
-        Movement.RunUnitsPerTick >= Movement.WalkUnitsPerTick &&
-        Movement.DiagonalCostNumerator > 0 &&
-        Movement.DiagonalCostDenominator > 0 &&
-        Combat.CriticalMultiplierPerMille >= 1000 &&
-        Combat.AttackRangeTiles > 0 &&
-        Progression.BaseExperience > 0 &&
-        Progression.MaxLevel > 0;
+        Movement.WalkUnitsPerTick > 0
+        && Movement.RunUnitsPerTick >= Movement.WalkUnitsPerTick
+        && Movement.DiagonalCostNumerator > 0
+        && Movement.DiagonalCostDenominator > 0
+        && Combat.CriticalMultiplierPerMille >= 1000
+        && Combat.AttackRangeTiles > 0
+        && Progression.BaseExperience > 0
+        && Progression.MaxLevel > 0;
 }

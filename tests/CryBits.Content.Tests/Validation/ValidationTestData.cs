@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -7,7 +8,6 @@ using CryBits.Content.Rules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Tests.Validation;
 
@@ -18,56 +18,59 @@ internal static class ValidationTestData
     public static readonly ContentRevision Revision = new(Guid.Parse("c0c0c0c0-c0c0-c0c0-c0c0-c0c0c0c0c0c0"));
 
     /// <summary>The class identity used by the fixture.</summary>
-    public static readonly ContentId<ClassDefinition> ClassId =
-        new(Guid.Parse("11111111-0000-0000-0000-000000000001"));
+    public static readonly ContentId<ClassDefinition> ClassId = new(Guid.Parse("11111111-0000-0000-0000-000000000001"));
 
     /// <summary>The item identity used by the fixture.</summary>
-    public static readonly ContentId<ItemDefinition> ItemId =
-        new(Guid.Parse("22222222-0000-0000-0000-000000000002"));
+    public static readonly ContentId<ItemDefinition> ItemId = new(Guid.Parse("22222222-0000-0000-0000-000000000002"));
 
     /// <summary>An item identity that no catalog defines.</summary>
-    public static readonly ContentId<ItemDefinition> UnknownItemId =
-        new(Guid.Parse("22222222-0000-0000-0000-00000000ffff"));
+    public static readonly ContentId<ItemDefinition> UnknownItemId = new(
+        Guid.Parse("22222222-0000-0000-0000-00000000ffff")
+    );
 
     /// <summary>The NPC identity used by the fixture.</summary>
-    public static readonly ContentId<NpcDefinition> NpcId =
-        new(Guid.Parse("33333333-0000-0000-0000-000000000003"));
+    public static readonly ContentId<NpcDefinition> NpcId = new(Guid.Parse("33333333-0000-0000-0000-000000000003"));
 
     /// <summary>An NPC identity that no catalog defines.</summary>
-    public static readonly ContentId<NpcDefinition> UnknownNpcId =
-        new(Guid.Parse("33333333-0000-0000-0000-00000000ffff"));
+    public static readonly ContentId<NpcDefinition> UnknownNpcId = new(
+        Guid.Parse("33333333-0000-0000-0000-00000000ffff")
+    );
 
     /// <summary>The shop identity used by the fixture.</summary>
-    public static readonly ContentId<ShopDefinition> ShopId =
-        new(Guid.Parse("44444444-0000-0000-0000-000000000004"));
+    public static readonly ContentId<ShopDefinition> ShopId = new(Guid.Parse("44444444-0000-0000-0000-000000000004"));
 
     /// <summary>A shop identity that no catalog defines.</summary>
-    public static readonly ContentId<ShopDefinition> UnknownShopId =
-        new(Guid.Parse("44444444-0000-0000-0000-00000000ffff"));
+    public static readonly ContentId<ShopDefinition> UnknownShopId = new(
+        Guid.Parse("44444444-0000-0000-0000-00000000ffff")
+    );
 
     /// <summary>The dialogue identity used by the fixture.</summary>
-    public static readonly ContentId<DialogueDefinition> DialogueId =
-        new(Guid.Parse("99999999-0000-0000-0000-000000000009"));
+    public static readonly ContentId<DialogueDefinition> DialogueId = new(
+        Guid.Parse("99999999-0000-0000-0000-000000000009")
+    );
 
     /// <summary>A dialogue identity that no catalog defines.</summary>
-    public static readonly ContentId<DialogueDefinition> UnknownDialogueId =
-        new(Guid.Parse("99999999-0000-0000-0000-00000000ffff"));
+    public static readonly ContentId<DialogueDefinition> UnknownDialogueId = new(
+        Guid.Parse("99999999-0000-0000-0000-00000000ffff")
+    );
 
     /// <summary>The quest identity used by the fixture.</summary>
-    public static readonly ContentId<QuestDefinition> QuestId =
-        new(Guid.Parse("aaaaaaaa-0000-0000-0000-00000000000a"));
+    public static readonly ContentId<QuestDefinition> QuestId = new(Guid.Parse("aaaaaaaa-0000-0000-0000-00000000000a"));
 
     /// <summary>A quest identity that no catalog defines.</summary>
-    public static readonly ContentId<QuestDefinition> UnknownQuestId =
-        new(Guid.Parse("aaaaaaaa-0000-0000-0000-00000000ffff"));
+    public static readonly ContentId<QuestDefinition> UnknownQuestId = new(
+        Guid.Parse("aaaaaaaa-0000-0000-0000-00000000ffff")
+    );
 
     /// <summary>The tileset identity used by the fixture.</summary>
-    public static readonly ContentId<TilesetDefinition> TilesetId =
-        new(Guid.Parse("55555555-0000-0000-0000-000000000005"));
+    public static readonly ContentId<TilesetDefinition> TilesetId = new(
+        Guid.Parse("55555555-0000-0000-0000-000000000005")
+    );
 
     /// <summary>The class identity that no catalog defines.</summary>
-    public static readonly ContentId<ClassDefinition> UnknownClassId =
-        new(Guid.Parse("11111111-0000-0000-0000-00000000ffff"));
+    public static readonly ContentId<ClassDefinition> UnknownClassId = new(
+        Guid.Parse("11111111-0000-0000-0000-00000000ffff")
+    );
 
     /// <summary>The avatar asset identity used by the fixture.</summary>
     public static readonly AssetId SpriteAssetId = new(Guid.Parse("66666666-0000-0000-0000-000000000006"));
@@ -184,7 +187,8 @@ internal static class ValidationTestData
         IEnumerable<AreaDefinition>? areas = null,
         IEnumerable<SpellDefinition>? spells = null,
         IEnumerable<SummonDefinition>? summons = null,
-        IEnumerable<StatusDefinition>? statuses = null) =>
+        IEnumerable<StatusDefinition>? statuses = null
+    ) =>
         new(
             Revision,
             ContentSchemaVersion.Current,
@@ -193,7 +197,8 @@ internal static class ValidationTestData
                 new DefinitionCatalog<ItemDefinition>(items ?? [CreateItem()]),
                 new DefinitionCatalog<NpcDefinition>(npcs ?? [CreateNpc()]),
                 new DefinitionCatalog<ShopDefinition>(shops ?? [CreateShop()]),
-                new DefinitionCatalog<TilesetDefinition>(tilesets ?? [CreateTileset()]))
+                new DefinitionCatalog<TilesetDefinition>(tilesets ?? [CreateTileset()])
+            )
             {
                 Dialogues = new DefinitionCatalog<DialogueDefinition>(dialogues ?? [CreateDialogue()]),
                 Quests = new DefinitionCatalog<QuestDefinition>(quests ?? [CreateQuest()]),
@@ -205,13 +210,15 @@ internal static class ValidationTestData
                 Spells = new DefinitionCatalog<SpellDefinition>(spells ?? []),
                 Summons = new DefinitionCatalog<SummonDefinition>(summons ?? []),
                 Statuses = new DefinitionCatalog<StatusDefinition>(statuses ?? []),
-                Weathers = new DefinitionCatalog<WeatherDefinition>(
-                    [new WeatherDefinition { Id = WeatherId, Name = FirstMapNameKey }]),
+                Weathers = new DefinitionCatalog<WeatherDefinition>([
+                    new WeatherDefinition { Id = WeatherId, Name = FirstMapNameKey },
+                ]),
             },
             new MapCatalog(maps ?? [CreateFirstMap(), CreateSecondMap()]),
             new AssetCatalog(assets ?? CreateAssets()),
             rules ?? GameRules.Default,
-            localization ?? CreateLocalization());
+            localization ?? CreateLocalization()
+        );
 
     /// <summary>Creates a snapshot whose first map uses an overridden definition.</summary>
     /// <param name="definition">The first map definition to publish.</param>
@@ -219,25 +226,26 @@ internal static class ValidationTestData
     /// <returns>A snapshot with the fixture second map and the overridden first map.</returns>
     public static ContentSnapshot CreateSnapshotWithFirstMap(
         MapDefinition definition,
-        IEnumerable<MapChunk>? chunks = null) =>
-        CreateSnapshot(maps: [CreateFirstMap(definition, chunks), CreateSecondMap()]);
+        IEnumerable<MapChunk>? chunks = null
+    ) => CreateSnapshot(maps: [CreateFirstMap(definition, chunks), CreateSecondMap()]);
 
     /// <summary>Creates a valid class definition.</summary>
     /// <returns>A class that resolves every reference.</returns>
-    public static ClassDefinition CreateClass() => new()
-    {
-        Id = ClassId,
-        Name = ClassNameKey,
-        Description = ClassDescriptionKey,
-        Sprite = SpriteAssetId,
-        AllowedGenders = Gender.Unisex,
-        BaseStats = new StatBlock(5, 4, 3, 2, 1),
-        BaseVitals = new Vitals(100, 50, 100, 50),
-        StartingItems = [new ItemStackDefinition(ItemId, 3)],
-        StartMap = FirstMapId,
-        StartPosition = new TilePosition(10, 10),
-        StartDirection = Direction.Down,
-    };
+    public static ClassDefinition CreateClass() =>
+        new()
+        {
+            Id = ClassId,
+            Name = ClassNameKey,
+            Description = ClassDescriptionKey,
+            Sprite = SpriteAssetId,
+            AllowedGenders = Gender.Unisex,
+            BaseStats = new StatBlock(5, 4, 3, 2, 1),
+            BaseVitals = new Vitals(100, 50, 100, 50),
+            StartingItems = [new ItemStackDefinition(ItemId, 3)],
+            StartMap = FirstMapId,
+            StartPosition = new TilePosition(10, 10),
+            StartDirection = Direction.Down,
+        };
 
     /// <summary>Creates a valid item definition.</summary>
     /// <returns>An item that resolves its icon.</returns>
@@ -308,10 +316,7 @@ internal static class ValidationTestData
                             Next = "offer",
                             StartsQuest = QuestId,
                         },
-                        new DialogueChoice
-                        {
-                            Text = DialogueLeaveKey,
-                        },
+                        new DialogueChoice { Text = DialogueLeaveKey },
                     ],
                 },
                 new DialogueNode
@@ -319,14 +324,7 @@ internal static class ValidationTestData
                     Key = "offer",
                     Text = DialogueGreetingKey,
                     When = new DialogueCondition(QuestId, QuestState.Active, 0),
-                    Choices =
-                    [
-                        new DialogueChoice
-                        {
-                            Text = DialogueLeaveKey,
-                            FinishesQuest = QuestId,
-                        },
-                    ],
+                    Choices = [new DialogueChoice { Text = DialogueLeaveKey, FinishesQuest = QuestId }],
                 },
             ],
         };
@@ -365,51 +363,27 @@ internal static class ValidationTestData
     /// <summary>Creates the fixture asset catalog.</summary>
     /// <returns>Every asset the fixture content references.</returns>
     public static AssetDescriptor[] CreateAssets() =>
-    [
-        new(
-            SpriteAssetId,
-            AssetKind.Animation,
-            ContentHash.FromUtf8("sprite"),
-            64,
-            32,
-            16,
-            24,
-            0,
-            [
-                new AnimationFrame(0, 0, 32, 32, 4),
-                new AnimationFrame(32, 0, 32, 32, 6),
-            ]),
-        new(
-            IconAssetId,
-            AssetKind.Texture,
-            ContentHash.FromUtf8("icon"),
-            32,
-            32,
-            0,
-            0,
-            0),
-        new(
-            TilesetTextureAssetId,
-            AssetKind.Texture,
-            ContentHash.FromUtf8("tileset"),
-            256,
-            256,
-            0,
-            0,
-            0),
-        new(
-            MusicAssetId,
-            AssetKind.Music,
-            ContentHash.FromUtf8("music"),
-            0,
-            0,
-            0,
-            0,
-            0),
-    ];
+        [
+            new(
+                SpriteAssetId,
+                AssetKind.Animation,
+                ContentHash.FromUtf8("sprite"),
+                64,
+                32,
+                16,
+                24,
+                0,
+                [new AnimationFrame(0, 0, 32, 32, 4), new AnimationFrame(32, 0, 32, 32, 6)]
+            ),
+            new(IconAssetId, AssetKind.Texture, ContentHash.FromUtf8("icon"), 32, 32, 0, 0, 0),
+            new(TilesetTextureAssetId, AssetKind.Texture, ContentHash.FromUtf8("tileset"), 256, 256, 0, 0, 0),
+            new(MusicAssetId, AssetKind.Music, ContentHash.FromUtf8("music"), 0, 0, 0, 0, 0),
+        ];
 
     /// <summary>The weather the first map names.</summary>
-    public static readonly ContentId<WeatherDefinition> WeatherId = new(Guid.Parse("5eaa0000-0000-4000-8000-000000000001"));
+    public static readonly ContentId<WeatherDefinition> WeatherId = new(
+        Guid.Parse("5eaa0000-0000-4000-8000-000000000001")
+    );
 
     /// <summary>Creates the first fixture map definition.</summary>
     /// <returns>A definition with one spawn, one NPC placement, and one warp.</returns>
@@ -426,7 +400,10 @@ internal static class ValidationTestData
             Npcs = [new NpcPlacement(NpcId, new TilePosition(8, 8))],
             Warps =
             [
-                new WarpEdge(new TilePosition(12, 12), new WarpTarget(SecondMapId, new TilePosition(1, 1), Direction.Up)),
+                new WarpEdge(
+                    new TilePosition(12, 12),
+                    new WarpTarget(SecondMapId, new TilePosition(1, 1), Direction.Up)
+                ),
             ],
             Revision = 1,
         };
@@ -455,7 +432,8 @@ internal static class ValidationTestData
         var resolved = definition ?? CreateFirstDefinition();
         return CreateContent(
             resolved,
-            chunks ?? [CreateChunkForDefinition(resolved, new ChunkCoord(0, 0), [FirstMapBlockedTile])]);
+            chunks ?? [CreateChunkForDefinition(resolved, new ChunkCoord(0, 0), [FirstMapBlockedTile])]
+        );
     }
 
     /// <summary>Creates the second fixture map with its single blocked chunk.</summary>
@@ -467,7 +445,8 @@ internal static class ValidationTestData
         var resolved = definition ?? CreateSecondDefinition();
         return CreateContent(
             resolved,
-            chunks ?? [CreateChunkForDefinition(resolved, new ChunkCoord(0, 0), [SecondMapBlockedTile])]);
+            chunks ?? [CreateChunkForDefinition(resolved, new ChunkCoord(0, 0), [SecondMapBlockedTile])]
+        );
     }
 
     /// <summary>Publishes map content and derives the manifest from the payloads.</summary>
@@ -499,7 +478,8 @@ internal static class ValidationTestData
         ChunkCoord coord,
         IEnumerable<TilePosition>? blockedTiles = null,
         TileLayer? ground = null,
-        TileLayer? fringe = null)
+        TileLayer? fringe = null
+    )
     {
         var attributes = ImmutableDictionary.CreateBuilder<int, TileAttribute>();
 
@@ -510,14 +490,12 @@ internal static class ValidationTestData
 
         foreach (var placement in definition.Npcs)
         {
-            AddMirror(
-                attributes,
-                coord,
-                placement.Position,
-                current => current with
+            AddMirror(attributes, coord, placement.Position, current =>
+                current with
                 {
                     Spawn = new SpawnPoint(0, placement.Position, Direction.Down, SpawnKind.Npc),
-                });
+                }
+            );
         }
 
         foreach (var warp in definition.Warps)
@@ -530,7 +508,8 @@ internal static class ValidationTestData
             blockedTiles,
             attributes.Count == 0 ? null : attributes.ToImmutable(),
             ground,
-            fringe);
+            fringe
+        );
     }
 
     /// <summary>Creates a chunk payload with optional blocked tiles and attributes.</summary>
@@ -545,7 +524,8 @@ internal static class ValidationTestData
         IEnumerable<TilePosition>? blockedTiles = null,
         ImmutableDictionary<int, TileAttribute>? attributes = null,
         TileLayer? ground = null,
-        TileLayer? fringe = null)
+        TileLayer? fringe = null
+    )
     {
         var collision = CollisionMask.Empty;
         var count = 0;
@@ -553,10 +533,7 @@ internal static class ValidationTestData
         {
             foreach (var tile in blockedTiles)
             {
-                collision = collision.WithBlocked(
-                    TileGeometry.LocalX(tile),
-                    TileGeometry.LocalY(tile),
-                    blocked: true);
+                collision = collision.WithBlocked(TileGeometry.LocalX(tile), TileGeometry.LocalY(tile), blocked: true);
                 count++;
             }
         }
@@ -570,7 +547,8 @@ internal static class ValidationTestData
             ground ?? TileLayer.Empty,
             fringe ?? TileLayer.Empty,
             collision,
-            attributes);
+            attributes
+        );
     }
 
     /// <summary>Creates a complete tile layer whose every tile carries the same asset index and flags.</summary>
@@ -596,7 +574,8 @@ internal static class ValidationTestData
             indices.MoveToImmutable(),
             sourceX.MoveToImmutable(),
             sourceY.MoveToImmutable(),
-            tileFlags.MoveToImmutable());
+            tileFlags.MoveToImmutable()
+        );
     }
 
     /// <summary>Adds or merges one mirror attribute when the position belongs to the chunk.</summary>
@@ -604,7 +583,8 @@ internal static class ValidationTestData
         ImmutableDictionary<int, TileAttribute>.Builder attributes,
         ChunkCoord coord,
         TilePosition position,
-        Func<TileAttribute, TileAttribute> merge)
+        Func<TileAttribute, TileAttribute> merge
+    )
     {
         if (ChunkCoord.FromTile(position) != coord)
         {
@@ -619,8 +599,8 @@ internal static class ValidationTestData
     /// <summary>Creates the fallback locale entries every fixture key resolves from.</summary>
     /// <returns>The default <c>en</c> entries.</returns>
     public static ImmutableDictionary<LocalizationKey, string> CreateEntries() =>
-        ImmutableDictionary<LocalizationKey, string>.Empty
-            .Add(ClassNameKey, "Warrior")
+        ImmutableDictionary<LocalizationKey, string>
+            .Empty.Add(ClassNameKey, "Warrior")
             .Add(ClassDescriptionKey, "A sturdy fighter.")
             .Add(ItemNameKey, "Potion")
             .Add(NpcNameKey, "Slime")
@@ -640,7 +620,10 @@ internal static class ValidationTestData
     /// <returns>A localization set whose fallback locale is <c>en</c>.</returns>
     public static LocalizationSet CreateLocalization(ImmutableDictionary<LocalizationKey, string>? entries = null) =>
         new(
-            ImmutableDictionary<string, LocalizationCatalog>.Empty
-                .Add("en", new LocalizationCatalog("en", entries ?? CreateEntries())),
-            "en");
+            ImmutableDictionary<string, LocalizationCatalog>.Empty.Add(
+                "en",
+                new LocalizationCatalog("en", entries ?? CreateEntries())
+            ),
+            "en"
+        );
 }

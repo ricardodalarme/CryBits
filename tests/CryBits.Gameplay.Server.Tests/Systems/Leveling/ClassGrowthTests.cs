@@ -5,7 +5,6 @@ using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Gameplay.Server.Effects;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 using CryBits.Gameplay.Shared.Characters;
@@ -19,7 +18,9 @@ namespace CryBits.Gameplay.Server.Tests.Systems.Leveling;
 /// <summary>Class experience curves, level rewards, class changes and stat resets.</summary>
 public sealed class ClassGrowthTests
 {
-    private static readonly ContentId<ClassDefinition> Paladin = new(Guid.Parse("99999999-aaaa-4bbb-8ccc-dddddddddddd"));
+    private static readonly ContentId<ClassDefinition> Paladin = new(
+        Guid.Parse("99999999-aaaa-4bbb-8ccc-dddddddddddd")
+    );
 
     [Fact]
     public void Each_class_levels_on_its_own_curve()
@@ -61,7 +62,10 @@ public sealed class ClassGrowthTests
         Award(zone, 1, (hero, 60));
         zone.RunPhase(SystemPhase.Simulation, 2);
 
-        Assert.Equal(CommandRejectionReason.RewardWaiting, Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason);
+        Assert.Equal(
+            CommandRejectionReason.RewardWaiting,
+            Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason
+        );
         Assert.Equal(0, Count(zone, hero, InventoryTestKit.Rock));
         Assert.Equal(3, zone.World.Read<ProgressionState>(hero).StatPoints);
         Assert.Equal(2, zone.World.Read<PendingLevelReward>(hero).Level);
@@ -90,9 +94,8 @@ public sealed class ClassGrowthTests
         Award(zone, 1, (hero, 60));
         zone.RunPhase(SystemPhase.Simulation, 2);
 
-        var scope = new CryBits.Contracts.Modules.SaveScope(
-            CryBits.Content.Catalogs.ContentSnapshot.Empty, CryBits.Core.Time.Tick.Zero);
-        var sections = new List<CryBits.Contracts.Modules.ModuleSaveSection>();
+        var scope = new Contracts.Modules.SaveScope(ContentSnapshot.Empty, Tick.Zero);
+        var sections = new List<Contracts.Modules.ModuleSaveSection>();
         zone.World.Components.CaptureSaved(zone.World, hero, in scope, sections);
         var saved = Assert.Single(sections, static section => section.Name == "rpg.level_reward");
         var other = zone.AddPlayer(2, new TilePosition(2, 1));
@@ -160,9 +163,17 @@ public sealed class ClassGrowthTests
     public void A_paid_reset_keeps_the_price_when_nothing_was_spent()
     {
         var zone = NewZone();
-        var fresh = zone.AddPlayer(1, new TilePosition(1, 1), inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 30)));
+        var fresh = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 30))
+        );
         var spent = zone.AddPlayer(
-            2, new TilePosition(2, 1), inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 30)), endurance: 2);
+            2,
+            new TilePosition(2, 1),
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 30)),
+            endurance: 2
+        );
 
         Pay(zone, fresh);
         Pay(zone, spent);
@@ -258,8 +269,18 @@ public sealed class ClassGrowthTests
             basis.Definitions.Items,
             basis.Definitions.Npcs,
             basis.Definitions.Shops,
-            basis.Definitions.Tilesets);
-        return InventoryTestKit.NewZone(new ContentSnapshot(
-            basis.Revision, basis.SchemaVersion, definitions, basis.Maps, basis.Assets, basis.Rules, basis.Localization));
+            basis.Definitions.Tilesets
+        );
+        return InventoryTestKit.NewZone(
+            new ContentSnapshot(
+                basis.Revision,
+                basis.SchemaVersion,
+                definitions,
+                basis.Maps,
+                basis.Assets,
+                basis.Rules,
+                basis.Localization
+            )
+        );
     }
 }

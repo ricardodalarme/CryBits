@@ -1,8 +1,8 @@
-using CryBits.Core.Ids;
-using CryBits.Contracts.Modules.Wire;
-using CryBits.Gameplay.Shared.Death;
-using CryBits.Gameplay.Shared.Combat;
 using System.Buffers;
+using CryBits.Contracts.Modules.Wire;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Death;
 using CryBits.Networking.Messages;
 
 namespace CryBits.Networking.Tests;
@@ -13,7 +13,7 @@ public sealed class HostileInputTests
     [Fact]
     public void RandomBytes_NeverThrow()
     {
-        var random = new System.Random(20261222);
+        var random = new Random(20261222);
         foreach (var (id, _, _) in MessageRegistry.Messages)
         {
             for (var round = 0; round < 500; round++)
@@ -29,8 +29,13 @@ public sealed class HostileInputTests
     public void ABlockLengthTheInputCannotBack_IsRefused()
     {
         var writer = new ArrayBufferWriter<byte>();
-        Assert.True(MessageRegistry.TryWrite(
-            MessageIds.KeyframeResponse, new KeyframeResponse(Guid.Empty, 1, new byte[] { 1, 2, 3 }), writer));
+        Assert.True(
+            MessageRegistry.TryWrite(
+                MessageIds.KeyframeResponse,
+                new KeyframeResponse(Guid.Empty, 1, new byte[] { 1, 2, 3 }),
+                writer
+            )
+        );
         var bytes = writer.WrittenSpan.ToArray();
         bytes.AsSpan(bytes.Length - 7, 4).Fill(0xFF);
 
@@ -41,8 +46,9 @@ public sealed class HostileInputTests
     public void AnEnumValueNobodyNamed_IsRefused()
     {
         var writer = new ArrayBufferWriter<byte>();
-        Assert.True(MessageRegistry.TryWrite(
-            MessageIds.Move, new Move(1, 1, 0, CryBits.Contracts.Movement.MovementMode.Run), writer));
+        Assert.True(
+            MessageRegistry.TryWrite(MessageIds.Move, new Move(1, 1, 0, Contracts.Movement.MovementMode.Run), writer)
+        );
         var bytes = writer.WrittenSpan.ToArray();
         bytes[^4] = 9;
 

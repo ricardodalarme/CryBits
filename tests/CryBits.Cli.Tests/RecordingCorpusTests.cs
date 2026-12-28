@@ -12,16 +12,22 @@ public sealed class RecordingCorpusTests
     private static string Folder => Path.Combine(Repository.Find(), RecordingTools.TestsFolder);
 
     public static TheoryData<string> Names =>
-        [.. Directory.EnumerateFiles(Folder, "*.json").Select(static path => Path.GetFileName(path)).Order(StringComparer.Ordinal)];
+        [
+            .. Directory
+                .EnumerateFiles(Folder, "*.json")
+                .Select(static path => Path.GetFileName(path))
+                .Order(StringComparer.Ordinal),
+        ];
 
     [Theory]
     [MemberData(nameof(Names))]
     public async Task Recorded_bug_stays_fixed(string name)
     {
-        ReplayResult result = await Replayer.RunAsync(
+        var result = await Replayer.RunAsync(
             new Repository(Repository.Find()),
             Recording.Load(Path.Combine(Folder, name)),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(result.FailedChecks.Count == 0, string.Join('\n', result.FailedChecks));
     }

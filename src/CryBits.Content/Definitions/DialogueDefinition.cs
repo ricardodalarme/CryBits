@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Definitions;
 
@@ -15,22 +15,17 @@ public sealed record DialogueDefinition : Definition<DialogueDefinition>
     /// <summary>The most choices one node can offer.</summary>
     public const int MaxChoices = 8;
 
-    private readonly ImmutableArray<DialogueNode> _nodes = [];
-
     /// <summary>The things the NPC can say.</summary>
     public ImmutableArray<DialogueNode> Nodes
     {
-        get => _nodes;
-        init => _nodes = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 }
 
 /// <summary>One thing an NPC says, with the answers a player can give.</summary>
 public sealed record DialogueNode
 {
-    private readonly ImmutableArray<DialogueChoice> _choices = [];
-    private readonly ImmutableArray<Condition> _conditions = [];
-
     /// <summary>The name choices use to reach this node.</summary>
     public required string Key { get; init; }
 
@@ -43,24 +38,21 @@ public sealed record DialogueNode
     /// <summary>Additional shared conditions that must hold for a conversation to start here.</summary>
     public ImmutableArray<Condition> Conditions
     {
-        get => _conditions;
-        init => _conditions = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The answers. A node without choices only closes.</summary>
     public ImmutableArray<DialogueChoice> Choices
     {
-        get => _choices;
-        init => _choices = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 }
 
 /// <summary>One answer a player can give.</summary>
 public sealed record DialogueChoice
 {
-    private readonly ImmutableArray<Condition> _conditions = [];
-    private readonly ImmutableArray<Effect> _effects = [];
-
     /// <summary>The words of the answer.</summary>
     public required LocalizationKey Text { get; init; }
 
@@ -70,16 +62,16 @@ public sealed record DialogueChoice
     /// <summary>Additional shared conditions that must hold for the answer to be offered.</summary>
     public ImmutableArray<Condition> Conditions
     {
-        get => _conditions;
-        init => _conditions = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>Shared effects applied when the player chooses this answer.</summary>
     public ImmutableArray<Effect> Effects
     {
-        get => _effects;
-        init => _effects = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The key of the node said next, or <see langword="null"/> to end the conversation.</summary>
     public string? Next { get; init; }
@@ -104,7 +96,11 @@ public sealed record DialogueChoice
 /// <param name="Quest">A quest to ask about, or <see langword="null"/>.</param>
 /// <param name="Is">The state that quest must be in.</param>
 /// <param name="MinLevel">The lowest level that passes.</param>
-public readonly record struct DialogueCondition(ContentId<QuestDefinition>? Quest, QuestState Is = default, int MinLevel = 0);
+public readonly record struct DialogueCondition(
+    ContentId<QuestDefinition>? Quest,
+    QuestState Is = default,
+    int MinLevel = 0
+);
 
 /// <summary>Where a player stands with a quest.</summary>
 public enum QuestState

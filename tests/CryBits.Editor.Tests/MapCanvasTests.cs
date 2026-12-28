@@ -1,15 +1,13 @@
-using CryBits.Content.Pipeline.Session;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Rendering;
-using CryBits.Editor.Services;
+using CryBits.Editor.Skia;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
-using CryBits.Editor.Skia;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -22,11 +20,11 @@ public sealed class MapCanvasTests
     public void Scene_RequestsOnlyTheChunksTheCameraCanSee()
     {
         var scene = new MapCanvasSceneBuilder(MapTestData.Assets());
-        MapContent map = MapTestData.MapWithChunks();
+        var map = MapTestData.MapWithChunks();
 
-        MapCanvasFrame frame = scene.Build(map, EditorTestData.BaseRevision, Camera());
+        var frame = scene.Build(map, EditorTestData.BaseRevision, Camera());
 
-        Assert.Equal([MapTestData.FirstChunk], frame.RequestedChunks.ToArray());
+        Assert.Equal([MapTestData.FirstChunk], [.. frame.RequestedChunks]);
         Assert.Equal(1, frame.VisibleChunkCount);
         Assert.Equal(1, scene.Chunks.Misses);
         Assert.Equal(0, scene.Chunks.Hits);
@@ -36,10 +34,10 @@ public sealed class MapCanvasTests
     public void Scene_HitsTheCacheForAnUnchangedChunk()
     {
         var scene = new MapCanvasSceneBuilder(MapTestData.Assets());
-        MapContent map = MapTestData.MapWithChunks();
+        var map = MapTestData.MapWithChunks();
 
-        MapCanvasFrame first = scene.Build(map, EditorTestData.BaseRevision, Camera());
-        MapCanvasFrame second = scene.Build(map, EditorTestData.BaseRevision, Camera());
+        var first = scene.Build(map, EditorTestData.BaseRevision, Camera());
+        var second = scene.Build(map, EditorTestData.BaseRevision, Camera());
 
         Assert.Equal(first.CommandCount, second.CommandCount);
         Assert.Equal(1, scene.Chunks.Misses);
@@ -54,18 +52,21 @@ public sealed class MapCanvasTests
         using var session = new ProjectSession(MapTestData.ChunkedBase(), gateway);
         var scene = new MapCanvasSceneBuilder(MapTestData.Assets());
 
-        MapCanvasFrame before = scene.Build(CurrentMap(session), session.BaseRevision, Camera());
+        var before = scene.Build(CurrentMap(session), session.BaseRevision, Camera());
         Assert.Equal(1, scene.Chunks.Misses);
 
         var tile = new TilePosition(3, 3);
-        session.Apply(new CryBits.Content.Pipeline.Workspace.Editing.SetTileEdit(
-            EditorTestData.MapId,
-            TileGeometry.ChunkOf(tile),
-            CryBits.Content.Pipeline.Workspace.Documents.MapTileLayer.Ground,
-            TileGeometry.LocalIndex(tile),
-            new MapTile(0, 4, 0, TileFlags.None)));
+        session.Apply(
+            new Content.Pipeline.Workspace.Editing.SetTileEdit(
+                EditorTestData.MapId,
+                TileGeometry.ChunkOf(tile),
+                Content.Pipeline.Workspace.Documents.MapTileLayer.Ground,
+                TileGeometry.LocalIndex(tile),
+                new MapTile(0, 4, 0, TileFlags.None)
+            )
+        );
 
-        MapCanvasFrame after = scene.Build(CurrentMap(session), session.BaseRevision, Camera());
+        var after = scene.Build(CurrentMap(session), session.BaseRevision, Camera());
 
         Assert.Equal(before.Revision, after.Revision);
         Assert.Equal(2, scene.Chunks.Misses);
@@ -80,7 +81,7 @@ public sealed class MapCanvasTests
     public void Scene_DropsTheCacheOnARevisionChange()
     {
         var scene = new MapCanvasSceneBuilder(MapTestData.Assets());
-        MapContent map = MapTestData.MapWithChunks();
+        var map = MapTestData.MapWithChunks();
 
         _ = scene.Build(map, EditorTestData.BaseRevision, Camera());
         Assert.Equal(1, scene.Chunks.Misses);
@@ -98,10 +99,7 @@ public sealed class MapCanvasTests
     {
         var scene = new MapCanvasSceneBuilder(MapTestData.Assets());
 
-        MapCanvasFrame frame = scene.Build(
-            MapTestData.MapWithChunks(),
-            EditorTestData.BaseRevision,
-            Camera());
+        var frame = scene.Build(MapTestData.MapWithChunks(), EditorTestData.BaseRevision, Camera());
 
         Assert.True(frame.CommandCount > 0);
         Assert.Contains(frame.DrawList.Items, static command => command is DrawSprite);
@@ -111,8 +109,8 @@ public sealed class MapCanvasTests
     public void Scene_KeepsMapCacheIdentityWhenSwitchingMaps()
     {
         var scene = new MapCanvasSceneBuilder(MapTestData.Assets());
-        MapContent first = MapTestData.MapWithChunks();
-        MapContent second = MapTestData.SecondMap();
+        var first = MapTestData.MapWithChunks();
+        var second = MapTestData.SecondMap();
 
         _ = scene.Build(first, EditorTestData.BaseRevision, Camera());
         _ = scene.Build(second, EditorTestData.BaseRevision, Camera());
@@ -133,14 +131,14 @@ public sealed class MapCanvasTests
         var invalidations = 0;
         module.Canvas.FrameInvalidated += (_, _) => invalidations++;
 
-        MapCanvasFrame first = module.Canvas.BuildFrame(640, 480)!;
+        var first = module.Canvas.BuildFrame(640, 480)!;
         Assert.Same(first, module.Canvas.BuildFrame(640, 480));
         Assert.Equal(0, invalidations);
 
         module.Canvas.PanByScreen(1, 0);
         Assert.Equal(1, invalidations);
 
-        MapCanvasFrame second = module.Canvas.BuildFrame(640, 480)!;
+        var second = module.Canvas.BuildFrame(640, 480)!;
         Assert.NotSame(first, second);
         Assert.Same(second, module.Canvas.BuildFrame(640, 480));
     }
@@ -153,7 +151,7 @@ public sealed class MapCanvasTests
     {
         var viewport = new MapViewport(640, 480, TileRect.Zero);
         Assert.True(viewport.SetZoom(zoomIndex, 0, 0));
-        int origin = viewport.Camera.OriginX;
+        var origin = viewport.Camera.OriginX;
 
         for (var step = 0; step < steps; step++)
         {
@@ -176,36 +174,42 @@ public sealed class MapCanvasTests
     }
 
     [Fact]
-    public Task Canvas_SubscribesToTheSourceOnlyWhileAttached() => AvaloniaTestHost.Run(() =>
-    {
-        var source = new CountingCanvasSource();
-        var control = new MapCanvasControl { Source = source };
-        Assert.False(control.IsSourceSubscribed);
+    public Task Canvas_SubscribesToTheSourceOnlyWhileAttached() =>
+        AvaloniaTestHost.Run(() =>
+        {
+            var source = new CountingCanvasSource();
+            var control = new MapCanvasControl { Source = source };
+            Assert.False(control.IsSourceSubscribed);
 
-        var window = new Window { Content = control, Width = 64, Height = 64 };
-        window.Show();
-        AvaloniaTestHost.Pump();
-        Assert.True(control.IsSourceSubscribed);
-        _ = window.CaptureRenderedFrame();
-        Assert.True(source.BuildCount > 0);
+            var window = new Window
+            {
+                Content = control,
+                Width = 64,
+                Height = 64,
+            };
+            window.Show();
+            AvaloniaTestHost.Pump();
+            Assert.True(control.IsSourceSubscribed);
+            _ = window.CaptureRenderedFrame();
+            Assert.True(source.BuildCount > 0);
 
-        window.Content = null;
-        AvaloniaTestHost.Pump();
-        Assert.False(control.IsSourceSubscribed);
+            window.Content = null;
+            AvaloniaTestHost.Pump();
+            Assert.False(control.IsSourceSubscribed);
 
-        int builds = source.BuildCount;
-        source.RaiseInvalidated();
-        AvaloniaTestHost.Pump();
-        Assert.Equal(builds, source.BuildCount);
+            var builds = source.BuildCount;
+            source.RaiseInvalidated();
+            AvaloniaTestHost.Pump();
+            Assert.Equal(builds, source.BuildCount);
 
-        window.Close();
-    });
+            window.Close();
+        });
 
     [Fact]
     public void Viewport_ZoomsAroundTheAnchorWithoutMovingTheWorldUnderIt()
     {
         var viewport = new MapViewport(640, 480, TileRect.Zero);
-        TilePosition before = viewport.ScreenToTile(320, 240);
+        var before = viewport.ScreenToTile(320, 240);
 
         Assert.True(viewport.ZoomBy(1, 320, 240));
 
@@ -246,8 +250,8 @@ public sealed class MapCanvasTests
 
         viewport.PanByScreen(-20_000, -20_000);
 
-        int viewportWidthUnits = viewport.ViewportWidth * MapViewport.WorldUnitsPerPixel;
-        int viewportHeightUnits = viewport.ViewportHeight * MapViewport.WorldUnitsPerPixel;
+        var viewportWidthUnits = viewport.ViewportWidth * MapViewport.WorldUnitsPerPixel;
+        var viewportHeightUnits = viewport.ViewportHeight * MapViewport.WorldUnitsPerPixel;
         Assert.InRange(viewport.Camera.OriginX, 0, (64 * WorldUnits.PerTile) - viewportWidthUnits);
         Assert.InRange(viewport.Camera.OriginY, 0, (64 * WorldUnits.PerTile) - viewportHeightUnits);
     }
@@ -268,27 +272,21 @@ public sealed class MapCanvasTests
             return null;
         }
 
-        public void SelectTile(int screenX, int screenY)
-        {
-        }
+        public void SelectTile(int screenX, int screenY) { }
 
         public bool ApplyToolAt(int screenX, int screenY, bool beginStroke) => false;
 
-        public void PanByScreen(int deltaX, int deltaY)
-        {
-        }
+        public void PanByScreen(int deltaX, int deltaY) { }
 
-        public void ZoomAt(int screenX, int screenY, int direction)
-        {
-        }
+        public void ZoomAt(int screenX, int screenY, int direction) { }
 
         public void RaiseInvalidated() => FrameInvalidated?.Invoke(this, EventArgs.Empty);
     }
 
-    private static MapContent CurrentMap(IProjectSession session)
+    private static MapContent CurrentMap(ProjectSession session)
     {
         Assert.True(session.TryGetDraftSnapshot(out var snapshot));
-        Assert.True(snapshot.Maps.TryGet(EditorTestData.MapId, out MapContent? map));
-        return map!;
+        Assert.True(snapshot.Maps.TryGet(EditorTestData.MapId, out var map));
+        return map;
     }
 }

@@ -17,10 +17,7 @@ namespace CryBits.Editor.Services;
 public sealed class AvaloniaEditorDialogs : IEditorDialogs
 {
     /// <inheritdoc />
-    public async Task ShowBlockingErrorAsync(
-        string title,
-        string message,
-        CancellationToken ct = default)
+    public async Task ShowBlockingErrorAsync(string title, string message, CancellationToken ct = default)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var window = BuildWindow(title, message);
@@ -30,10 +27,7 @@ public sealed class AvaloniaEditorDialogs : IEditorDialogs
     }
 
     /// <inheritdoc />
-    public async Task<bool> ConfirmAsync(
-        string title,
-        string message,
-        CancellationToken ct = default)
+    public async Task<bool> ConfirmAsync(string title, string message, CancellationToken ct = default)
     {
         var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var window = BuildWindow(title, message);
@@ -50,11 +44,7 @@ public sealed class AvaloniaEditorDialogs : IEditorDialogs
             window.Close();
         };
 
-        var cancel = new Button
-        {
-            Content = "Cancel",
-            HorizontalAlignment = HorizontalAlignment.Right,
-        };
+        var cancel = new Button { Content = "Cancel", HorizontalAlignment = HorizontalAlignment.Right };
         cancel.Click += (_, _) =>
         {
             completion.TrySetResult(false);
@@ -83,14 +73,16 @@ public sealed class AvaloniaEditorDialogs : IEditorDialogs
     /// <inheritdoc />
     public async Task<string?> PickFolderAsync(string title, CancellationToken ct = default)
     {
-        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime
-            { MainWindow: { } owner })
+        if (
+            Application.Current?.ApplicationLifetime
+            is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner }
+        )
         {
             return null;
         }
 
-        var folders = await owner.StorageProvider
-            .OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false })
+        var folders = await owner
+            .StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false })
             .ConfigureAwait(true);
         return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
     }
@@ -99,7 +91,7 @@ public sealed class AvaloniaEditorDialogs : IEditorDialogs
     {
         var grid = new Grid
         {
-            RowDefinitions = new RowDefinitions("*,Auto"),
+            RowDefinitions = [with("*,Auto")],
             Margin = new Thickness(20),
             RowSpacing = 16,
         };
@@ -116,7 +108,9 @@ public sealed class AvaloniaEditorDialogs : IEditorDialogs
         return new Window
         {
             Title = title,
-            Icon = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow?.Icon,
+            Icon = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)
+                ?.MainWindow
+                ?.Icon,
             Width = 520,
             Height = 220,
             MinWidth = 400,
@@ -129,8 +123,10 @@ public sealed class AvaloniaEditorDialogs : IEditorDialogs
 
     private static Task ShowAsync(Window window)
     {
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
-            desktop.MainWindow is { } owner)
+        if (
+            Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
+            && desktop.MainWindow is { } owner
+        )
         {
             return window.ShowDialog(owner);
         }

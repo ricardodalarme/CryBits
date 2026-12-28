@@ -20,7 +20,6 @@ namespace CryBits.Testing;
 public sealed class HarnessClock
 {
     private readonly Tick _start;
-    private Tick _next;
 
     /// <summary>Initializes a clock at a start tick and frequency.</summary>
     /// <param name="start">The first tick the run simulates.</param>
@@ -28,28 +27,28 @@ public sealed class HarnessClock
     public HarnessClock(Tick start, TickRate rate)
     {
         _start = start;
-        _next = start;
+        Current = start;
         Rate = rate;
     }
 
     /// <summary>Gets the next tick the run will simulate.</summary>
-    public Tick Current => _next;
+    public Tick Current { get; private set; }
 
     /// <summary>Gets the fixed simulation frequency.</summary>
     public TickRate Rate { get; }
 
     /// <summary>Gets the number of ticks the clock has handed out.</summary>
-    public long ElapsedTicks => _next.Value - _start.Value;
+    public long ElapsedTicks => Current.Value - _start.Value;
 
     /// <summary>Gets a value indicating whether the clock has handed out at least one tick.</summary>
-    public bool HasAdvanced => _next.Value > _start.Value;
+    public bool HasAdvanced => Current.Value > _start.Value;
 
     /// <summary>Hands out the next tick and advances the clock past it.</summary>
     /// <returns>The tick that is about to be simulated.</returns>
     public Tick Advance()
     {
-        var tick = _next;
-        _next = _next.Next;
+        var tick = Current;
+        Current = Current.Next;
         return tick;
     }
 }

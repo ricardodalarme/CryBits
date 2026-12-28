@@ -18,22 +18,22 @@ public sealed class InterfaceFiles
     private readonly IReadOnlyDictionary<string, byte[]>? _memory;
     private readonly string? _diskRoot;
     private readonly string? _virtualRoot;
-    private readonly string _projectPath;
 
     private InterfaceFiles(
         IReadOnlyDictionary<string, byte[]>? memory,
         string? diskRoot,
         string? virtualRoot,
-        string projectPath)
+        string projectPath
+    )
     {
         _memory = memory;
         _diskRoot = diskRoot;
         _virtualRoot = virtualRoot;
-        _projectPath = projectPath;
+        ProjectPath = projectPath;
     }
 
     /// <summary>The path of the project file passed to Gum.</summary>
-    public string ProjectPath => _projectPath;
+    public string ProjectPath { get; }
 
     /// <summary>Whether the project lives in the compiled bundle rather than a folder on disk.</summary>
     public bool IsBundled => _memory is not null;
@@ -47,10 +47,11 @@ public sealed class InterfaceFiles
     public static InterfaceFiles FromBundle(
         ImmutableArray<ContentUiFile> files,
         ContentRevision revision,
-        string projectFile = "Game.gumj")
+        string projectFile = "Game.gumj"
+    )
     {
         var memory = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        foreach (ContentUiFile file in files)
+        foreach (var file in files)
         {
             memory[file.Path] = file.Payload.ToArray();
         }
@@ -58,10 +59,11 @@ public sealed class InterfaceFiles
         if (!memory.ContainsKey(projectFile))
         {
             throw new InvalidDataException(
-                $"The compiled interface has no {projectFile}. Rebuild the game with the ui folder.");
+                $"The compiled interface has no {projectFile}. Rebuild the game with the ui folder."
+            );
         }
 
-        string root = Path.Combine(Path.GetTempPath(), "crybits-interface", revision.Value.ToString("N"))
+        var root = Path.Combine(Path.GetTempPath(), "crybits-interface", revision.Value.ToString("N"))
             .Replace('\\', '/');
         return new InterfaceFiles(memory, diskRoot: null, root, root + "/" + projectFile);
     }
@@ -73,8 +75,8 @@ public sealed class InterfaceFiles
     /// <exception cref="InvalidDataException">The folder has no project file.</exception>
     public static InterfaceFiles FromFolder(string folder, string projectFile = "Game.gumj")
     {
-        string root = Path.GetFullPath(folder);
-        string projectPath = Path.Combine(root, projectFile);
+        var root = Path.GetFullPath(folder);
+        var projectPath = Path.Combine(root, projectFile);
         if (!File.Exists(projectPath))
         {
             throw new InvalidDataException($"The interface project was not found: {projectPath}");
@@ -92,9 +94,13 @@ public sealed class InterfaceFiles
             return [.. _memory.Keys.OrderBy(static path => path, StringComparer.Ordinal)];
         }
 
-        return [.. Directory.GetFiles(_diskRoot!, "*", SearchOption.AllDirectories)
-            .Select(path => Path.GetRelativePath(_diskRoot!, path).Replace('\\', '/'))
-            .OrderBy(static path => path, StringComparer.Ordinal)];
+        return
+        [
+            .. Directory
+                .GetFiles(_diskRoot!, "*", SearchOption.AllDirectories)
+                .Select(path => Path.GetRelativePath(_diskRoot!, path).Replace('\\', '/'))
+                .OrderBy(static path => path, StringComparer.Ordinal),
+        ];
     }
 
     /// <summary>Reads one file of the project.</summary>
@@ -103,10 +109,10 @@ public sealed class InterfaceFiles
     /// <returns>Whether the file exists.</returns>
     public bool TryRead(string relativePath, out byte[] bytes)
     {
-        string path = relativePath.Replace('\\', '/');
+        var path = relativePath.Replace('\\', '/');
         if (_memory is not null)
         {
-            if (_memory.TryGetValue(path, out byte[]? found))
+            if (_memory.TryGetValue(path, out var found))
             {
                 bytes = found;
                 return true;
@@ -116,7 +122,7 @@ public sealed class InterfaceFiles
             return false;
         }
 
-        string full = Path.Combine(_diskRoot!, path.Replace('/', Path.DirectorySeparatorChar));
+        var full = Path.Combine(_diskRoot!, path.Replace('/', Path.DirectorySeparatorChar));
         if (!File.Exists(full))
         {
             bytes = [];
@@ -136,15 +142,15 @@ public sealed class InterfaceFiles
             return;
         }
 
-        string prefix = _virtualRoot! + "/";
-        IReadOnlyDictionary<string, byte[]> memory = _memory;
+        var prefix = _virtualRoot + "/";
+        var memory = _memory;
         FileManager.CustomGetStreamFromFile = path =>
         {
-            string normalized = path.Replace('\\', '/');
-            string key = normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            var normalized = path.Replace('\\', '/');
+            var key = normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
                 ? normalized[prefix.Length..]
                 : normalized;
-            if (!memory.TryGetValue(key, out byte[]? bytes))
+            if (!memory.TryGetValue(key, out var bytes))
             {
                 throw new FileNotFoundException($"The interface file is not in the bundle: {key}", key);
             }

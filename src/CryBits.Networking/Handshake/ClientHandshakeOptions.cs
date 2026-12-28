@@ -24,4 +24,5 @@ public readonly record struct ClientHandshakeOptions(
     ulong Capabilities,
     ulong RequiredCapabilities = 0,
     long Deadline = long.MaxValue,
-    ImmutableArray<string> Contract = default);
+    ImmutableArray<string> Contract = default
+);

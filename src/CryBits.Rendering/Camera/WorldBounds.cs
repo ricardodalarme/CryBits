@@ -48,6 +48,7 @@ public readonly record struct WorldBounds(int X, int Y, int Width, int Height)
             checked(tiles.X * WorldUnits.PerTile),
             checked(tiles.Y * WorldUnits.PerTile),
             checked(tiles.Width * WorldUnits.PerTile),
-            checked(tiles.Height * WorldUnits.PerTile));
+            checked(tiles.Height * WorldUnits.PerTile)
+        );
     }
 }

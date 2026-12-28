@@ -1,10 +1,9 @@
-using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Validation;
 using CryBits.Core.Math;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Services;
@@ -49,7 +48,10 @@ public sealed class EventEditorTests : IDisposable
         var question = Assert.IsType<ChoicesCommand>(created.Pages[0].Commands[1]);
         Assert.Equal(15, Assert.IsType<WaitCommand>(Assert.Single(question.Choices[0].Commands)).Ticks);
         Assert.Equal("Climb down", Text(question.Choices[0].Text));
-        Assert.Equal("Something glitters down there.", Text(Assert.IsType<SayCommand>(created.Pages[0].Commands[0]).Text));
+        Assert.Equal(
+            "Something glitters down there.",
+            Text(Assert.IsType<SayCommand>(created.Pages[0].Commands[0]).Text)
+        );
 
         await Edit(module =>
         {
@@ -227,8 +229,8 @@ public sealed class EventEditorTests : IDisposable
         images.Open(_game);
         var folder = EditorProjects.Open(_game);
 
-        var heard = folder.Snapshot.Assets.Items
-            .Where(static asset => asset.Kind is AssetKind.Sound or AssetKind.Music)
+        var heard = folder
+            .Snapshot.Assets.Items.Where(static asset => asset.Kind is AssetKind.Sound or AssetKind.Music)
             .ToList();
 
         Assert.NotEmpty(heard);
@@ -254,8 +256,9 @@ public sealed class EventEditorTests : IDisposable
         Add(form, "Break");
 
         Assert.Equal(3, form.Lines.Count);
-        Assert.IsType<BreakCommand>(Assert.Single(
-            Assert.IsType<RepeatCommand>(Assert.Single(form.Definition!.Pages[0].Commands)).Commands));
+        Assert.IsType<BreakCommand>(
+            Assert.Single(Assert.IsType<RepeatCommand>(Assert.Single(form.Definition!.Pages[0].Commands)).Commands)
+        );
         // The rows stay the same objects, so a click that commits a text box still lands on its line.
         Assert.Same(header, form.Lines[1]);
     }
@@ -332,11 +335,17 @@ public sealed class EventEditorTests : IDisposable
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
         Assert.True(
             saved.Outcome == SaveOutcome.Saved,
-            string.Join("; ", ContentValidator.Validate(session.TryGetDraftSnapshot(out var draft) ? draft : folder.Snapshot)
-                .Diagnostics.Select(static d => d.Message)));
+            string.Join(
+                "; ",
+                ContentValidator
+                    .Validate(session.TryGetDraftSnapshot(out var draft) ? draft : folder.Snapshot)
+                    .Diagnostics.Select(static d => d.Message)
+            )
+        );
     }
 
-    private IReadOnlyList<EventDefinition> Events() => [.. EditorProjects.Open(_game).Snapshot.Definitions.Events.Items];
+    private IReadOnlyList<EventDefinition> Events() =>
+        [.. EditorProjects.Open(_game).Snapshot.Definitions.Events.Items];
 
     private string Text(Content.Localization.LocalizationKey key) =>
         EditorProjects.Open(_game).Snapshot.Localization.TryGet(key, out var value) ? value : key.Value;

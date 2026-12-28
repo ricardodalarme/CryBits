@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Core.Time;
 using CryBits.Testing.Invariants;
-using System.Collections.Immutable;
 
 namespace CryBits.Testing;
 
@@ -13,7 +13,8 @@ namespace CryBits.Testing;
 public readonly record struct HarnessTickResult(
     Tick Tick,
     ulong StateHash,
-    ImmutableArray<InvariantViolation> Violations);
+    ImmutableArray<InvariantViolation> Violations
+);
 
 /// <summary>
 /// The outcome of a harness run.
@@ -60,7 +61,7 @@ public sealed class HarnessRunResult
     }
 
     /// <summary>Gets the fingerprint of the final simulated state, or zero when no tick ran.</summary>
-    public ulong FinalHash => Ticks.Length == 0 ? 0 : Ticks[Ticks.Length - 1].StateHash;
+    public ulong FinalHash => Ticks.Length == 0 ? 0 : Ticks[^1].StateHash;
 
     /// <summary>Gets every violation observed across the run, in tick order.</summary>
     public ImmutableArray<InvariantViolation> Violations

@@ -1,8 +1,8 @@
 using CryBits.Content.Definitions;
-using CryBits.Rendering.Animation;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Rendering.Animation;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
 
@@ -15,7 +15,12 @@ namespace CryBits.Rendering.Cutscenes;
 /// <param name="Facing">Which way it faces.</param>
 /// <param name="Replaces">Whether the real ones it stands for are hidden.</param>
 public readonly record struct ActorPose(
-    string Name, ContentId<NpcDefinition> Npc, WorldPosition At, Direction Facing, bool Replaces)
+    string Name,
+    ContentId<NpcDefinition> Npc,
+    WorldPosition At,
+    Direction Facing,
+    bool Replaces
+)
 {
     /// <summary>Whether it is walking.</summary>
     public bool Walking { get; init; }
@@ -56,7 +61,11 @@ public static class CutsceneStage
     /// Finds what a step looks at, or <see langword="null"/> when it is not there; the camera then stays.
     /// </param>
     public static WorldPosition Camera(
-        CutsceneDefinition scene, double ticks, WorldPosition player, Func<CameraStep, WorldPosition?> locate)
+        CutsceneDefinition scene,
+        double ticks,
+        WorldPosition player,
+        Func<CameraStep, WorldPosition?> locate
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(locate);
@@ -70,15 +79,19 @@ public static class CutsceneStage
             {
                 CameraFocus.Player => player,
                 CameraFocus.Tile => Centre(step.Tile),
-                CameraFocus.Actor => Actors(scene, ticks).Where(actor => actor.Name == step.Actor)
-                    .Select(static actor => (WorldPosition?)actor.At).FirstOrDefault() ?? at,
+                CameraFocus.Actor => Actors(scene, ticks)
+                    .Where(actor => actor.Name == step.Actor)
+                    .Select(static actor => (WorldPosition?)actor.At)
+                    .FirstOrDefault()
+                    ?? at,
                 _ => locate(step) ?? at,
             };
             var until = index + 1 < steps.Length ? steps[index + 1].At : ticks;
             var done = Eased(Progress(step, until));
             at = new WorldPosition(
                 at.X + (int)Math.Round((target.X - at.X) * done),
-                at.Y + (int)Math.Round((target.Y - at.Y) * done));
+                at.Y + (int)Math.Round((target.Y - at.Y) * done)
+            );
         }
 
         return at;
@@ -128,8 +141,7 @@ public static class CutsceneStage
             var found = cast.FindIndex(actor => actor.Name == step.Actor);
             if (step is AppearStep appear)
             {
-                var pose = new ActorPose(
-                    appear.Actor, appear.Npc, Centre(appear.Tile), appear.Facing, appear.Replaces);
+                var pose = new ActorPose(appear.Actor, appear.Npc, Centre(appear.Tile), appear.Facing, appear.Replaces);
                 if (found < 0)
                 {
                     cast.Add(pose);
@@ -165,20 +177,27 @@ public static class CutsceneStage
                     break;
                 case ActorWalkStep walk:
                     // A later walk starts from wherever this one had got to.
-                    var next = steps.Skip(index + 1).OfType<ActorWalkStep>()
+                    var next = steps
+                        .Skip(index + 1)
+                        .OfType<ActorWalkStep>()
                         .FirstOrDefault(other => other.Actor == walk.Actor);
                     var done = Progress(walk, next?.At ?? ticks);
                     var from = actor.At;
                     var to = Centre(walk.Tile);
                     var (dx, dy) = (to.X - from.X, to.Y - from.Y);
-                    var at = new WorldPosition(from.X + (int)Math.Round(dx * done), from.Y + (int)Math.Round(dy * done));
+                    var at = new WorldPosition(
+                        from.X + (int)Math.Round(dx * done),
+                        from.Y + (int)Math.Round(dy * done)
+                    );
                     var walking = next is null && done < 1 && (dx != 0 || dy != 0);
                     actor = actor with
                     {
                         At = at,
-                        Facing = (dx, dy) == (0, 0) ? actor.Facing
+                        Facing =
+                            (dx, dy) == (0, 0) ? actor.Facing
                             : Math.Abs(dx) > Math.Abs(dy) ? (dx > 0 ? Direction.Right : Direction.Left)
-                            : dy > 0 ? Direction.Down : Direction.Up,
+                            : dy > 0 ? Direction.Down
+                            : Direction.Up,
                         Walking = walking,
                         Walked = actor.Walked + (long)(Math.Sqrt(((double)dx * dx) + ((double)dy * dy)) * done),
                     };
@@ -223,7 +242,8 @@ public static class CutsceneStage
                     ActorAnimation.Hurt => CharacterAnimation.Hurt,
                     _ => CharacterAnimation.Death,
                 },
-                Since(actor.AnimationAge))
+                Since(actor.AnimationAge)
+            )
             : null;
     }
 
@@ -238,7 +258,8 @@ public static class CutsceneStage
     public static IEnumerable<CutsceneStep> Heard(CutsceneDefinition scene, double after, double by)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        return scene.Steps.Where(step => step is SoundStep or MusicStep && step.At > after && step.At <= by)
+        return scene
+            .Steps.Where(step => step is SoundStep or MusicStep && step.At > after && step.At <= by)
             .OrderBy(step => step.At);
     }
 
@@ -257,7 +278,8 @@ public static class CutsceneStage
         int width,
         int height,
         Func<AssetId, (int Width, int Height)?>? sizeOf = null,
-        int scale = 1)
+        int scale = 1
+    )
     {
         ArgumentNullException.ThrowIfNull(into);
         ArgumentNullException.ThrowIfNull(scene);
@@ -268,7 +290,9 @@ public static class CutsceneStage
             var alpha = (byte)Math.Round(255 * (fade.Out ? done : 1 - done));
             if (alpha > 0)
             {
-                into.Add(new DrawQuad(new RectF(0, 0, width, height), new Rgba(0, 0, 0, alpha), SceneLayers.Overlays, 0));
+                into.Add(
+                    new DrawQuad(new RectF(0, 0, width, height), new Rgba(0, 0, 0, alpha), SceneLayers.Overlays, 0)
+                );
             }
         }
 
@@ -285,21 +309,24 @@ public static class CutsceneStage
             var y = picture.Y + (((picture.ToY ?? picture.Y) - picture.Y) * moved);
             var wide = size.Width * scale * picture.Percent / 100.0;
             var high = size.Height * scale * picture.Percent / 100.0;
-            var shown = picture.Fade <= 0
-                ? 1
-                : Math.Clamp(Math.Min(since, picture.Duration - since) / picture.Fade, 0, 1);
-            into.Add(new DrawSprite(
-                picture.Picture,
-                new RectF(
-                    (float)Math.Round((width * x / 1000.0) - (wide / 2)),
-                    (float)Math.Round((height * y / 1000.0) - (high / 2)),
-                    (float)Math.Round(wide),
-                    (float)Math.Round(high)),
-                null,
-                SceneLayers.Overlays,
-                1,
-                new Rgba(255, 255, 255, (byte)Math.Round(255 * shown)),
-                SpriteFlip.None));
+            var shown =
+                picture.Fade <= 0 ? 1 : Math.Clamp(Math.Min(since, picture.Duration - since) / picture.Fade, 0, 1);
+            into.Add(
+                new DrawSprite(
+                    picture.Picture,
+                    new RectF(
+                        (float)Math.Round((width * x / 1000.0) - (wide / 2)),
+                        (float)Math.Round((height * y / 1000.0) - (high / 2)),
+                        (float)Math.Round(wide),
+                        (float)Math.Round(high)
+                    ),
+                    null,
+                    SceneLayers.Overlays,
+                    1,
+                    new Rgba(255, 255, 255, (byte)Math.Round(255 * shown)),
+                    SpriteFlip.None
+                )
+            );
         }
 
         if (Last<BarsStep>(scene, ticks) is { } bars)
@@ -334,7 +361,8 @@ public static class CutsceneStage
         int height,
         AssetId font,
         int lineHeight,
-        Func<LocalizationKey, string> words)
+        Func<LocalizationKey, string> words
+    )
     {
         ArgumentNullException.ThrowIfNull(into);
         ArgumentNullException.ThrowIfNull(scene);
@@ -358,14 +386,25 @@ public static class CutsceneStage
         void Add(string text, Rgba color)
         {
             var top = (height * 2 / 3) + (row++ * (lineHeight + 4));
-            into.Add(new DrawText(font, text, new PointF((width / 2) + 1, top + 1), new Rgba(0, 0, 0, 220), SceneLayers.Overlays, 2, TextAlign.Center));
-            into.Add(new DrawText(font, text, new PointF(width / 2, top), color, SceneLayers.Overlays, 3, TextAlign.Center));
+            into.Add(
+                new DrawText(
+                    font,
+                    text,
+                    new PointF((width / 2) + 1, top + 1),
+                    new Rgba(0, 0, 0, 220),
+                    SceneLayers.Overlays,
+                    2,
+                    TextAlign.Center
+                )
+            );
+            into.Add(
+                new DrawText(font, text, new PointF(width / 2, top), color, SceneLayers.Overlays, 3, TextAlign.Center)
+            );
         }
     }
 
     private static T? Last<T>(CutsceneDefinition scene, double ticks)
-        where T : CutsceneStep =>
-        scene.Steps.OfType<T>().Where(step => step.At <= ticks).MaxBy(step => step.At);
+        where T : CutsceneStep => scene.Steps.OfType<T>().Where(step => step.At <= ticks).MaxBy(step => step.At);
 
     private static double Progress(CutsceneStep step, double ticks) =>
         step.Duration <= 0 ? 1 : Math.Clamp((ticks - step.At) / step.Duration, 0, 1);
@@ -373,7 +412,9 @@ public static class CutsceneStage
     // Starts and stops gently, as a camera does.
     private static double Eased(double done) => done * done * (3 - (2 * done));
 
-    private static WorldPosition Centre(TilePosition tile) => new(
-        (tile.X * WorldUnits.PerTile) + (WorldUnits.PerTile / 2),
-        (tile.Y * WorldUnits.PerTile) + (WorldUnits.PerTile / 2));
+    private static WorldPosition Centre(TilePosition tile) =>
+        new(
+            (tile.X * WorldUnits.PerTile) + (WorldUnits.PerTile / 2),
+            (tile.Y * WorldUnits.PerTile) + (WorldUnits.PerTile / 2)
+        );
 }

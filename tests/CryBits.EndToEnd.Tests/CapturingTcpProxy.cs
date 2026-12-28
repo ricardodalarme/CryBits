@@ -32,8 +32,8 @@ internal sealed class CapturingTcpProxy : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _stop.Cancel();
-        _listener.Stop();
-        while (_clients.TryTake(out TcpClient? client))
+        _listener.Dispose();
+        while (_clients.TryTake(out var client))
         {
             client.Dispose();
         }
@@ -42,9 +42,8 @@ internal sealed class CapturingTcpProxy : IAsyncDisposable
         {
             await _accept.ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is OperationCanceledException or SocketException or ObjectDisposedException)
-        {
-        }
+        catch (Exception exception)
+            when (exception is OperationCanceledException or SocketException or ObjectDisposedException) { }
 
         _stop.Dispose();
     }
@@ -76,7 +75,8 @@ internal sealed class CapturingTcpProxy : IAsyncDisposable
             {
                 await upstream.ConnectAsync(_upstream, _stop.Token).ConfigureAwait(false);
             }
-            catch (Exception exception) when (exception is OperationCanceledException or SocketException or ObjectDisposedException)
+            catch (Exception exception)
+                when (exception is OperationCanceledException or SocketException or ObjectDisposedException)
             {
                 downstream.Dispose();
                 upstream.Dispose();
@@ -95,11 +95,11 @@ internal sealed class CapturingTcpProxy : IAsyncDisposable
         var buffer = new byte[8192];
         try
         {
-            using NetworkStream from = source.GetStream();
-            using NetworkStream to = destination.GetStream();
+            using var from = source.GetStream();
+            using var to = destination.GetStream();
             while (!_stop.IsCancellationRequested)
             {
-                int read = await from.ReadAsync(buffer, _stop.Token).ConfigureAwait(false);
+                var read = await from.ReadAsync(buffer, _stop.Token).ConfigureAwait(false);
                 if (read == 0)
                 {
                     return;
@@ -110,8 +110,8 @@ internal sealed class CapturingTcpProxy : IAsyncDisposable
                 await to.FlushAsync(_stop.Token).ConfigureAwait(false);
             }
         }
-        catch (Exception exception) when (exception is OperationCanceledException or IOException or ObjectDisposedException or SocketException)
-        {
-        }
+        catch (Exception exception)
+            when (exception is OperationCanceledException or IOException or ObjectDisposedException or SocketException)
+        { }
     }
 }

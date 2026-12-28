@@ -1,9 +1,9 @@
+using System.Collections.Immutable;
+using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Persistence.Models;
-using System.Collections.Immutable;
-using System.Globalization;
 
 namespace CryBits.Server.Saving;
 
@@ -48,7 +48,8 @@ internal static class CharacterGoods
     /// </summary>
     public static ImmutableArray<CustomEquipmentSlotState> CustomWorn(
         ImmutableArray<CustomEquipmentSlotState> stored,
-        ImmutableArray<EquipmentSaveSlot> captured)
+        ImmutableArray<EquipmentSaveSlot> captured
+    )
     {
         if (captured.IsEmpty)
         {
@@ -69,7 +70,11 @@ internal static class CharacterGoods
             }
             else
             {
-                merged[Slot(slot.SlotKey, slot.Copy)] = new CustomEquipmentSlotState(slot.SlotKey, slot.Copy, slot.Item);
+                merged[Slot(slot.SlotKey, slot.Copy)] = new CustomEquipmentSlotState(
+                    slot.SlotKey,
+                    slot.Copy,
+                    slot.Item
+                );
             }
         }
 

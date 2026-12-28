@@ -57,9 +57,10 @@ public readonly struct ContentHash : IEquatable<ContentHash>
     }
 
     /// <summary>Rebuilds a hash from the <see cref="Size"/> bytes <see cref="WriteTo"/> wrote.</summary>
-    public static ContentHash FromBytes(ReadOnlySpan<byte> digest) => digest.Length == Size
-        ? FromDigest(digest)
-        : throw new ArgumentException($"A content hash is {Size} bytes long.", nameof(digest));
+    public static ContentHash FromBytes(ReadOnlySpan<byte> digest) =>
+        digest.Length == Size
+            ? FromDigest(digest)
+            : throw new ArgumentException($"A content hash is {Size} bytes long.", nameof(digest));
 
     /// <summary>Computes the SHA-256 identity of the UTF-8 encoding of a string.</summary>
     /// <param name="value">The text to hash. Must not be <see langword="null"/>.</param>
@@ -152,11 +153,11 @@ public readonly struct ContentHash : IEquatable<ContentHash>
         _w0 == other._w0 && _w1 == other._w1 && _w2 == other._w2 && _w3 == other._w3;
 
     /// <inheritdoc />
-    public readonly override bool Equals(object? obj) => obj is ContentHash other && Equals(other);
+    public override readonly bool Equals(object? obj) => obj is ContentHash other && Equals(other);
 
     /// <summary>Returns a stable hash code derived from the digest bytes.</summary>
     /// <returns>A hash code that is identical in every process and on every platform.</returns>
-    public readonly override int GetHashCode()
+    public override readonly int GetHashCode()
     {
         Span<byte> digest = stackalloc byte[Size];
         WriteTo(digest);
@@ -181,14 +182,16 @@ public readonly struct ContentHash : IEquatable<ContentHash>
             BinaryPrimitives.ReadUInt64LittleEndian(digest),
             BinaryPrimitives.ReadUInt64LittleEndian(digest[8..]),
             BinaryPrimitives.ReadUInt64LittleEndian(digest[16..]),
-            BinaryPrimitives.ReadUInt64LittleEndian(digest[24..]));
+            BinaryPrimitives.ReadUInt64LittleEndian(digest[24..])
+        );
 
     /// <summary>Decodes one hexadecimal character, or returns -1 when it is not a hex digit.</summary>
-    private static int HexValue(char value) => value switch
-    {
-        >= '0' and <= '9' => value - '0',
-        >= 'a' and <= 'f' => value - 'a' + 10,
-        >= 'A' and <= 'F' => value - 'A' + 10,
-        _ => -1,
-    };
+    private static int HexValue(char value) =>
+        value switch
+        {
+            >= '0' and <= '9' => value - '0',
+            >= 'a' and <= 'f' => value - 'a' + 10,
+            >= 'A' and <= 'F' => value - 'A' + 10,
+            _ => -1,
+        };
 }

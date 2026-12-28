@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
@@ -13,5 +12,4 @@
     <ProjectReference Include="../../src/CryBits.Server/CryBits.Server.csproj" />
     <ProjectReference Include="../../src/CryBits.Testing/CryBits.Testing.csproj" />
   </ItemGroup>
-
 </Project>

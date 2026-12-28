@@ -1,14 +1,13 @@
-using CryBits.Contracts.Common;
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Atmosphere;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
-using CryBits.Rendering.Views;
-using System.Collections.Immutable;
 
 namespace CryBits.Client.World;
 
@@ -40,12 +39,11 @@ internal sealed partial class WorldView
     public ulong ClockOffset { get; set; }
 
     /// <summary>The server's ticks per second.</summary>
-    public int TickRate { get; set; } = CryBits.Core.Time.TickRate.DefaultHertz;
+    public int TickRate { get; set; } = Core.Time.TickRate.DefaultHertz;
 
     /// <summary>The minute of the game day, or <see langword="null"/> for a game without a clock.</summary>
-    public int? MinuteOfDay => _content.Rules.Clock.Runs
-        ? _content.Rules.Clock.MinuteOfDay((ulong)(_sky.Seconds * TickRate), TickRate)
-        : null;
+    public int? MinuteOfDay =>
+        _content.Rules.Clock.Runs ? _content.Rules.Clock.MinuteOfDay((ulong)(_sky.Seconds * TickRate), TickRate) : null;
 
     /// <summary>Whether weather draws fewer particles.</summary>
     public bool LessWeather { get; set; }
@@ -68,7 +66,8 @@ internal sealed partial class WorldView
         // The sky follows the server, so two players see the same moment.
         _sky.Advance(seconds, serverTick + ClockOffset, TickRate);
         var environment = map.Definition.Environment;
-        WeatherDefinition? wanted = WeatherForecast.Falls(map.Definition.Id, environment, (ulong)(_sky.Seconds * TickRate))
+        var wanted =
+            WeatherForecast.Falls(map.Definition.Id, environment, (ulong)(_sky.Seconds * TickRate))
             && environment.Weather is { } id
             && _content.Definitions.Weathers.TryGet(id, out var found)
                 ? found
@@ -79,17 +78,21 @@ internal sealed partial class WorldView
 
     private bool UnderRoof(MapContent map)
     {
-        if (!_replica.TryGet(_player, out ReplicaEntity? self))
+        if (!_replica.TryGet(_player, out var self))
         {
             return false;
         }
 
-        WorldPosition at = Placement(self);
-        foreach (MapArea area in map.Definition.Areas)
+        var at = Placement(self);
+        foreach (var area in map.Definition.Areas)
         {
-            if (area.Kind == MapAreaKind.Indoors
-                && at.X >= area.Rect.X && at.X < area.Rect.X + area.Rect.Width
-                && at.Y >= area.Rect.Y && at.Y < area.Rect.Y + area.Rect.Height)
+            if (
+                area.Kind == MapAreaKind.Indoors
+                && at.X >= area.Rect.X
+                && at.X < area.Rect.X + area.Rect.Width
+                && at.Y >= area.Rect.Y
+                && at.Y < area.Rect.Y + area.Rect.Height
+            )
             {
                 return true;
             }
@@ -129,18 +132,22 @@ internal sealed partial class WorldView
         // A roof keeps out the night as well as the rain. Weather dims what is left lit, and lightning
         // opens the dark for a moment.
         var night = !_underRoof && MinuteOfDay is { } minute ? _content.Rules.Clock.Darkness(minute) : 0;
-        var clear = (1f - (Math.Max(environment.Darkness, night) / 100f)) * (1f - ((weather?.Darkness ?? 0) * amount / 100f));
+        var clear =
+            (1f - (Math.Max(environment.Darkness, night) / 100f)) * (1f - ((weather?.Darkness ?? 0) * amount / 100f));
         var darkness = (int)Math.Round((1f - clear) * 100f * (1f - (ReduceFlashing ? 0 : flash * 0.8f)));
         AddDarkness(overlays, map, view, darkness);
 
         if (flash > 0)
         {
             var alpha = (byte)((ReduceFlashing ? 0.08f : 0.45f * flash) * 255f);
-            overlays.Add(new DrawQuad(
-                new RectF(view.X, view.Y, view.Width, view.Height),
-                new Rgba(225, 232, 255, alpha),
-                SceneLayers.Flash,
-                0));
+            overlays.Add(
+                new DrawQuad(
+                    new RectF(view.X, view.Y, view.Width, view.Height),
+                    new Rgba(225, 232, 255, alpha),
+                    SceneLayers.Flash,
+                    0
+                )
+            );
         }
     }
 
@@ -149,7 +156,15 @@ internal sealed partial class WorldView
         if (_content.Assets.TryGet(picture, out var descriptor))
         {
             WeatherField.AddFog(
-                overlays, view, pixel, picture, descriptor.Width, descriptor.Height, opacity, _sky.Seconds);
+                overlays,
+                view,
+                pixel,
+                picture,
+                descriptor.Width,
+                descriptor.Height,
+                opacity,
+                _sky.Seconds
+            );
         }
     }
 
@@ -168,29 +183,23 @@ internal sealed partial class WorldView
 
         _lights.Clear();
         _lights.AddRange(_tileLights);
-        foreach (ReplicaEntity entity in _replica.Entities)
+        foreach (var entity in _replica.Entities)
         {
             if (entity.Kind == EntityKind.Player)
             {
-                WorldPosition at = Placement(entity);
+                var at = Placement(entity);
                 _lights.Add(new LightSource(at.X, at.Y, PlayerLightRadius, LightSource.Warm, Flickers: false));
             }
         }
 
         // A scene looks away from the player, so the light goes with what it looks at.
-        if (Scene is { } scene && _replica.TryGet(_player, out ReplicaEntity? self))
+        if (Scene is { } scene && _replica.TryGet(_player, out var self))
         {
-            WorldPosition focus = SceneFocus(scene, Placement(self));
+            var focus = SceneFocus(scene, Placement(self));
             _lights.Add(new LightSource(focus.X, focus.Y, SceneLightRadius, LightSource.Warm, Flickers: false));
         }
 
         _visuals.AddLights(_lights);
-        _lightField.Add(
-            overlays,
-            view,
-            WorldUnits.PerTile / 4,
-            LightField.Darkness(darkness),
-            _lights,
-            _animationTick);
+        _lightField.Add(overlays, view, WorldUnits.PerTile / 4, LightField.Darkness(darkness), _lights, _animationTick);
     }
 }

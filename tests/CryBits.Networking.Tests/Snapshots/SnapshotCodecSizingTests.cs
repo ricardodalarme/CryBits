@@ -1,5 +1,5 @@
-using CryBits.Contracts.Common;
 using System.Buffers;
+using CryBits.Contracts.Common;
 using CryBits.Networking.Snapshots;
 using static CryBits.Networking.Tests.Snapshots.SnapshotTestData;
 
@@ -12,21 +12,14 @@ namespace CryBits.Networking.Tests.Snapshots;
 /// </summary>
 public sealed class SnapshotCodecSizingTests
 {
-    private static EntitySpawnSnapshot[] MixedSpawns() =>
-    [
-        Spawn(9, KeyTwo, EntityKind.Npc),
-        Spawn(2, KeyOne),
-    ];
+    private static EntitySpawnSnapshot[] MixedSpawns() => [Spawn(9, KeyTwo, EntityKind.Npc), Spawn(2, KeyOne)];
 
-    private static EntityUpdateSnapshot[] MixedUpdates() =>
-    [
-        Update(5, (SnapshotComponentId.Position, [0x0f])),
-    ];
+    private static EntityUpdateSnapshot[] MixedUpdates() => [Update(5, (SnapshotComponentId.Position, [0x0f]))];
 
     [Fact]
     public void EmptySnapshot_EncodedSizeIsHeaderPlusFourSectionCounts()
     {
-        byte[] payload = Encode(Header());
+        var payload = Encode(Header());
 
         Assert.Equal(SnapshotCodec.HeaderSize + (4 * sizeof(ushort)), payload.Length);
     }
@@ -34,18 +27,13 @@ public sealed class SnapshotCodecSizingTests
     [Fact]
     public void Write_ReservesExactlyTheEncodedSize()
     {
-        byte[] measured = Encode(Header(sequence: 12, baseline: 11), MixedSpawns(), MixedUpdates(), [Despawn(7)]);
+        var measured = Encode(Header(sequence: 12, baseline: 11), MixedSpawns(), MixedUpdates(), [Despawn(7)]);
         var writer = new ExactSizeBufferWriter(measured.Length);
 
-        SnapshotCodec.Write(
-            writer,
-            Header(sequence: 12, baseline: 11),
-            MixedSpawns(),
-            MixedUpdates(),
-            [Despawn(7)]);
+        SnapshotCodec.Write(writer, Header(sequence: 12, baseline: 11), MixedSpawns(), MixedUpdates(), [Despawn(7)]);
 
         Assert.Equal(measured, writer.WrittenSpan.ToArray());
-        SnapshotReadResult decoded = Decode(writer.WrittenSpan);
+        var decoded = Decode(writer.WrittenSpan);
         Assert.True(decoded.Success);
         Assert.Equal(2, decoded.Spawns.Count);
         Assert.Single(decoded.Updates);
@@ -55,10 +43,10 @@ public sealed class SnapshotCodecSizingTests
     [Fact]
     public void Write_AcceptsMaxSnapshotBytesEqualToTheEncodedSize()
     {
-        byte[] measured = Encode(Header(), MixedSpawns(), MixedUpdates(), [Despawn(7)]);
-        SnapshotCodecOptions exact = Options(measured.Length);
+        var measured = Encode(Header(), MixedSpawns(), MixedUpdates(), [Despawn(7)]);
+        var exact = Options(measured.Length);
 
-        byte[] encoded = Encode(Header(), MixedSpawns(), MixedUpdates(), [Despawn(7)], exact);
+        var encoded = Encode(Header(), MixedSpawns(), MixedUpdates(), [Despawn(7)], exact);
 
         Assert.Equal(measured, encoded);
     }
@@ -66,19 +54,18 @@ public sealed class SnapshotCodecSizingTests
     [Fact]
     public void Write_RejectsMaxSnapshotBytesOneByteBelowTheEncodedSize()
     {
-        byte[] measured = Encode(Header(), MixedSpawns(), MixedUpdates(), [Despawn(7)]);
-        SnapshotCodecOptions tight = Options(measured.Length - 1);
+        var measured = Encode(Header(), MixedSpawns(), MixedUpdates(), [Despawn(7)]);
+        var tight = Options(measured.Length - 1);
 
-        Assert.Throws<ArgumentException>(() =>
-            Encode(Header(), MixedSpawns(), MixedUpdates(), [Despawn(7)], tight));
+        Assert.Throws<ArgumentException>(() => Encode(Header(), MixedSpawns(), MixedUpdates(), [Despawn(7)], tight));
     }
 
     [Fact]
     public void Write_EmptySnapshotAtTightLimitSucceedsAtTheEncodedSize()
     {
-        int size = SnapshotCodec.HeaderSize + (4 * sizeof(ushort));
+        var size = SnapshotCodec.HeaderSize + (4 * sizeof(ushort));
 
-        byte[] encoded = Encode(Header(), options: Options(size));
+        var encoded = Encode(Header(), options: Options(size));
 
         Assert.Equal(size, encoded.Length);
         Assert.True(Decode(encoded).Success);
@@ -87,7 +74,7 @@ public sealed class SnapshotCodecSizingTests
     [Fact]
     public void Write_EmptySnapshotOneByteBelowTheEncodedSizeIsRejected()
     {
-        int size = SnapshotCodec.HeaderSize + (4 * sizeof(ushort)) - 1;
+        var size = SnapshotCodec.HeaderSize + (4 * sizeof(ushort)) - 1;
 
         Assert.Throws<ArgumentException>(() => Encode(Header(), options: Options(size)));
     }
@@ -95,13 +82,13 @@ public sealed class SnapshotCodecSizingTests
     [Fact]
     public void Write_RejectsComponentSetPastTheU16LengthField()
     {
-        byte[] oversized = ComponentSet((SnapshotComponentId.Position, new byte[ushort.MaxValue - 3]));
+        var oversized = ComponentSet((SnapshotComponentId.Position, new byte[ushort.MaxValue - 3]));
         Assert.Equal(ushort.MaxValue + 1, oversized.Length);
 
+        Assert.Throws<ArgumentException>(() => Encode(Header(), [Spawn(1, KeyOne, components: oversized)]));
         Assert.Throws<ArgumentException>(() =>
-            Encode(Header(), [Spawn(1, KeyOne, components: oversized)]));
-        Assert.Throws<ArgumentException>(() =>
-            Encode(Header(), updates: [Update(1, (SnapshotComponentId.Position, new byte[ushort.MaxValue - 3]))]));
+            Encode(Header(), updates: [Update(1, (SnapshotComponentId.Position, new byte[ushort.MaxValue - 3]))])
+        );
     }
 
     private static SnapshotCodecOptions Options(int maxBytes)
@@ -110,7 +97,8 @@ public sealed class SnapshotCodecSizingTests
             maxBytes,
             SnapshotCodecOptions.MaxEntitiesPerSectionDefault,
             SnapshotCodecOptions.MaxComponentsPerEntityDefault,
-            SnapshotSpawnPolicy.Default);
+            SnapshotSpawnPolicy.Default
+        );
     }
 
     /// <summary>
@@ -136,7 +124,8 @@ public sealed class SnapshotCodecSizingTests
             if (count <= 0 || count > _lastRequest)
             {
                 throw new InvalidOperationException(
-                    "Advanced " + count + " byte(s) after requesting " + _lastRequest + ".");
+                    "Advanced " + count + " byte(s) after requesting " + _lastRequest + "."
+                );
             }
 
             if (count > _buffer.Length - _written)
@@ -154,11 +143,12 @@ public sealed class SnapshotCodecSizingTests
 
         public Span<byte> GetSpan(int sizeHint = 0)
         {
-            int request = sizeHint <= 0 ? 1 : sizeHint;
+            var request = sizeHint <= 0 ? 1 : sizeHint;
             if (request > _buffer.Length - _written)
             {
                 throw new InvalidOperationException(
-                    "Requested " + request + " byte(s) with " + (_buffer.Length - _written) + " remaining.");
+                    "Requested " + request + " byte(s) with " + (_buffer.Length - _written) + " remaining."
+                );
             }
 
             _lastRequest = request;
@@ -170,27 +160,23 @@ public sealed class SnapshotCodecSizingTests
 /// <summary>Keyframe/update coupling and encoder mask strictness.</summary>
 public sealed class SnapshotKeyframeContractTests
 {
-    private static EntityUpdateSnapshot[] OneUpdate() =>
-    [
-        Update(5, (SnapshotComponentId.Position, [0x0f])),
-    ];
+    private static EntityUpdateSnapshot[] OneUpdate() => [Update(5, (SnapshotComponentId.Position, [0x0f]))];
 
     /// <summary>A keyframe's live set is its spawn set, so it cannot carry updates.</summary>
     [Fact]
     public void Write_RejectsKeyframeWithUpdates()
     {
-        Assert.Throws<ArgumentException>(
-            () => Encode(Header(flags: SnapshotFlags.Keyframe), updates: OneUpdate()));
+        Assert.Throws<ArgumentException>(() => Encode(Header(flags: SnapshotFlags.Keyframe), updates: OneUpdate()));
     }
 
     /// <summary>A peer keyframe carrying updates is rejected structurally.</summary>
     [Fact]
     public void Read_RejectsKeyframeWithUpdates()
     {
-        byte[] payload = Encode(Header(), updates: OneUpdate());
+        var payload = Encode(Header(), updates: OneUpdate());
         payload[36] |= (byte)SnapshotFlags.Keyframe;
 
-        SnapshotReadResult result = Decode(payload);
+        var result = Decode(payload);
 
         Assert.False(result.Success);
         Assert.Equal(SnapshotErrorCode.KeyframeUpdate, result.Error?.Code);

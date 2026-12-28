@@ -1,7 +1,7 @@
-using CryBits.Contracts.Movement;
 using CryBits.Client.Commands;
 using CryBits.Client.Prediction;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -18,7 +18,8 @@ public sealed class PredictionQueueTests
         walkUnitsPerTick: 64,
         runUnitsPerTick: 128,
         diagonalCostNumerator: 3,
-        diagonalCostDenominator: 2);
+        diagonalCostDenominator: 2
+    );
 
     private static Position Start => new(Map, new WorldPosition(512, 512), Direction.Right);
 
@@ -43,7 +44,10 @@ public sealed class PredictionQueueTests
 
         Assert.True(queue.Position.World.X > 512);
         Assert.True(queue.Position.World.Y > 512);
-        Assert.True(queue.Position.World.DistanceSquared(new WorldPosition(512, 512)) <= (long)Rules.WalkUnitsPerTick * Rules.WalkUnitsPerTick);
+        Assert.True(
+            queue.Position.World.DistanceSquared(new WorldPosition(512, 512))
+                <= (long)Rules.WalkUnitsPerTick * Rules.WalkUnitsPerTick
+        );
     }
 
     [Fact]
@@ -55,8 +59,8 @@ public sealed class PredictionQueueTests
         queue.Predict(PendingCommand.Move(3, Heading.Right, MovementMode.Walk));
         Assert.Equal(new WorldPosition(704, 512), queue.Position.World);
 
-        Position authoritative = Start with { World = new WorldPosition(576, 512) };
-        PredictionReconcileResult result = queue.Reconcile(authoritative, ackInputSequence: 1);
+        var authoritative = Start with { World = new WorldPosition(576, 512) };
+        var result = queue.Reconcile(authoritative, ackInputSequence: 1);
 
         Assert.Equal(1, result.DroppedCommands);
         Assert.Equal(2, result.ReplayedCommands);
@@ -73,8 +77,8 @@ public sealed class PredictionQueueTests
         queue.Predict(PendingCommand.Move(1, Heading.Right, MovementMode.Walk));
 
         // The server is 100 units ahead (for example because of a late packet).
-        Position authoritative = Start with { World = new WorldPosition(612, 512) };
-        PredictionReconcileResult result = queue.Reconcile(authoritative, ackInputSequence: 0);
+        var authoritative = Start with { World = new WorldPosition(612, 512) };
+        var result = queue.Reconcile(authoritative, ackInputSequence: 0);
 
         Assert.Equal(0, result.DroppedCommands);
         Assert.Equal(1, result.ReplayedCommands);
@@ -89,8 +93,8 @@ public sealed class PredictionQueueTests
         Assert.Equal(new WorldPosition(576, 512), queue.RenderWorldPosition);
 
         // A 200-unit disagreement is under the 512-unit smoothing threshold, so only the picture eases.
-        Position authoritative = Start with { World = new WorldPosition(512 + 200, 512) };
-        PredictionReconcileResult result = queue.Reconcile(authoritative, ackInputSequence: 0);
+        var authoritative = Start with { World = new WorldPosition(512 + 200, 512) };
+        var result = queue.Reconcile(authoritative, ackInputSequence: 0);
 
         Assert.True(result.CorrectionStarted);
         Assert.NotNull(queue.Correction);
@@ -98,7 +102,7 @@ public sealed class PredictionQueueTests
         Assert.Equal(new WorldPosition(576, 512), queue.RenderWorldPosition);
 
         Assert.False(queue.AdvanceVisual(75));
-        WorldPosition midway = queue.RenderWorldPosition;
+        var midway = queue.RenderWorldPosition;
         Assert.NotEqual(new WorldPosition(576, 512), midway);
         Assert.NotEqual(queue.Position.World, midway);
 
@@ -113,8 +117,8 @@ public sealed class PredictionQueueTests
         var queue = new PredictionQueue(Actor, Start, new OpenFloor(), Rules);
         queue.Predict(PendingCommand.Move(1, Heading.Right, MovementMode.Walk));
 
-        Position authoritative = Start with { World = new WorldPosition(512 + WorldUnits.PerTile, 512) };
-        PredictionReconcileResult result = queue.Reconcile(authoritative, ackInputSequence: 0);
+        var authoritative = Start with { World = new WorldPosition(512 + WorldUnits.PerTile, 512) };
+        var result = queue.Reconcile(authoritative, ackInputSequence: 0);
 
         Assert.False(result.CorrectionStarted);
         Assert.Null(queue.Correction);
@@ -129,8 +133,8 @@ public sealed class PredictionQueueTests
         queue.Predict(PendingCommand.Move(1, Heading.Right, MovementMode.Walk));
 
         // The server is 36 units behind the prediction after the input is replayed on top of it.
-        Position authoritative = Start with { World = new WorldPosition(512 + 36, 512) };
-        PredictionReconcileResult result = queue.Reconcile(authoritative, ackInputSequence: 0);
+        var authoritative = Start with { World = new WorldPosition(512 + 36, 512) };
+        var result = queue.Reconcile(authoritative, ackInputSequence: 0);
         Assert.True(result.CorrectionStarted);
         Assert.Equal(new WorldPosition(512 + 36 + 64, 512), queue.Position.World);
         Assert.Equal(new WorldPosition(576, 512), queue.RenderWorldPosition);
@@ -181,7 +185,7 @@ public sealed class PredictionQueueTests
         var queue = new PredictionQueue(Actor, Start, new OpenFloor(), Rules);
         queue.Predict(PendingCommand.Move(1, Heading.Right, MovementMode.Walk));
 
-        Position reset = Start with { World = new WorldPosition(2048, 2048) };
+        var reset = Start with { World = new WorldPosition(2048, 2048) };
         queue.Reset(reset);
 
         Assert.Empty(queue.Unacked);
@@ -193,8 +197,9 @@ public sealed class PredictionQueueTests
     [Fact]
     public void Predict_WalksAtTheSpeedTheStatusesGive()
     {
-        var queue = new PredictionQueue(
-            Actor, Start, new OpenFloor(), Rules, modifiers: () => new WalkModifiers(-50, false, false));
+        var queue = new PredictionQueue(Actor, Start, new OpenFloor(), Rules, modifiers: () =>
+            new WalkModifiers(-50, false, false)
+        );
 
         queue.Predict(PendingCommand.Move(1, Heading.Right, MovementMode.Walk));
 
@@ -204,8 +209,9 @@ public sealed class PredictionQueueTests
     [Fact]
     public void Predict_StaysPutWhileAStatusHoldsTheCharacter()
     {
-        var queue = new PredictionQueue(
-            Actor, Start, new OpenFloor(), Rules, modifiers: () => new WalkModifiers(0, true, false));
+        var queue = new PredictionQueue(Actor, Start, new OpenFloor(), Rules, modifiers: () =>
+            new WalkModifiers(0, true, false)
+        );
 
         queue.Predict(PendingCommand.Move(1, Heading.Right, MovementMode.Walk));
 

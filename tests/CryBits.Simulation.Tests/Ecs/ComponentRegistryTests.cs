@@ -27,7 +27,7 @@ public sealed class ComponentRegistryTests
     {
         var registry = new ComponentRegistry();
 
-        Assert.Throws<KeyNotFoundException>(() => registry.Get<TestPosition>());
+        Assert.Throws<KeyNotFoundException>(registry.Get<TestPosition>);
         Assert.Throws<KeyNotFoundException>(() => registry.Get(7));
     }
 

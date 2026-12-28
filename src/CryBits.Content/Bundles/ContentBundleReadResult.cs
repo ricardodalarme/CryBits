@@ -1,8 +1,8 @@
 namespace CryBits.Content.Bundles;
 
 /// <summary>
-/// The outcome of reading a bundle: either a validated <see cref="Bundles.ContentBundle"/> or one
-/// structured <see cref="Bundles.ContentBundleError"/>.
+/// The outcome of reading a bundle: either a validated <see cref="ContentBundle"/> or one
+/// structured <see cref="ContentBundleError"/>.
 /// </summary>
 /// <param name="Success">Whether the bundle was accepted.</param>
 /// <param name="Bundle">The validated bundle when <paramref name="Success"/> is <see langword="true"/>.</param>
@@ -11,10 +11,7 @@ namespace CryBits.Content.Bundles;
 /// Use <see cref="Ok"/> and <see cref="Fail"/> rather than the primary constructor so the two states
 /// stay consistent.
 /// </remarks>
-public readonly record struct ContentBundleReadResult(
-    bool Success,
-    ContentBundle? Bundle,
-    ContentBundleError? Error)
+public readonly record struct ContentBundleReadResult(bool Success, ContentBundle? Bundle, ContentBundleError? Error)
 {
     /// <summary>Creates a successful result.</summary>
     /// <param name="bundle">The validated bundle.</param>

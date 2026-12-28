@@ -1,8 +1,8 @@
+using System.Collections.Concurrent;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Server.Accounts;
-using System.Collections.Concurrent;
 
 namespace CryBits.Server.Admin;
 
@@ -12,7 +12,7 @@ namespace CryBits.Server.Admin;
 /// <remarks>
 /// <para>
 /// A mute belongs to an account and is stored on it (<see cref="AccountStatusPolicy.Muted"/> and
-/// <see cref="CryBits.Persistence.Models.AccountRecord.MuteExpiresAt"/>), so it covers every character of the
+/// <see cref="Persistence.Models.AccountRecord.MuteExpiresAt"/>), so it covers every character of the
 /// account and survives a restart. The cache answers <see cref="IChatModerationQuery.IsSilenced"/> without
 /// I/O, allocation, or a wall-clock read: selecting a character records which account owns it, and
 /// <see cref="AdminService"/> mutes accounts off the tick.
@@ -60,11 +60,7 @@ public sealed class ModerationCache : IChatModerationQuery
     /// raced a new mute cannot undo it.
     /// </param>
     /// <param name="mutedUntil">When the stored mute ends, or <see langword="null"/> for a permanent mute.</param>
-    public void Track(
-        Guid characterId,
-        Guid accountId,
-        bool storedMute,
-        DateTimeOffset? mutedUntil = null)
+    public void Track(Guid characterId, Guid accountId, bool storedMute, DateTimeOffset? mutedUntil = null)
     {
         _owners[characterId] = accountId;
         if (storedMute)
@@ -97,7 +93,7 @@ public sealed class ModerationCache : IChatModerationQuery
             return;
         }
 
-        long remaining = until.Value.ToUnixTimeMilliseconds() - _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+        var remaining = until.Value.ToUnixTimeMilliseconds() - _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
         if (remaining <= 0)
         {
             _muted[accountId] = Volatile.Read(ref _currentTick);
@@ -107,7 +103,7 @@ public sealed class ModerationCache : IChatModerationQuery
         long deadline;
         try
         {
-            long ticks = checked(((remaining * _hertz) + 999) / 1000);
+            var ticks = checked(((remaining * _hertz) + 999) / 1000);
             deadline = checked(Volatile.Read(ref _currentTick) + ticks);
         }
         catch (OverflowException)
@@ -127,10 +123,10 @@ public sealed class ModerationCache : IChatModerationQuery
     /// <param name="tick">The authoritative tick that just started.</param>
     public void Advance(Tick tick)
     {
-        long current = Volatile.Read(ref _currentTick);
+        var current = Volatile.Read(ref _currentTick);
         while (tick.Value > current)
         {
-            long observed = Interlocked.CompareExchange(ref _currentTick, tick.Value, current);
+            var observed = Interlocked.CompareExchange(ref _currentTick, tick.Value, current);
             if (observed == current)
             {
                 return;

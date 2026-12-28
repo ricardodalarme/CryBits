@@ -27,7 +27,7 @@ public static class AnimationFrameResolver
         }
 
         ulong total = 0;
-        foreach (AnimationFrame frame in asset.Frames)
+        foreach (var frame in asset.Frames)
         {
             total += (ulong)frame.DurationTicks;
         }
@@ -37,8 +37,8 @@ public static class AnimationFrameResolver
             return null;
         }
 
-        ulong remaining = tick % total;
-        foreach (AnimationFrame frame in asset.Frames)
+        var remaining = tick % total;
+        foreach (var frame in asset.Frames)
         {
             if (remaining < (ulong)frame.DurationTicks)
             {
@@ -48,7 +48,7 @@ public static class AnimationFrameResolver
             remaining -= (ulong)frame.DurationTicks;
         }
 
-        AnimationFrame last = asset.Frames[^1];
+        var last = asset.Frames[^1];
         return new RectF(last.X, last.Y, last.Width, last.Height);
     }
 }

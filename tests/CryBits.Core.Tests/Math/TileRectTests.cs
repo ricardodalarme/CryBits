@@ -1,5 +1,5 @@
-using CryBits.Core.Math;
 using System.Globalization;
+using CryBits.Core.Math;
 
 namespace CryBits.Core.Tests.Math;
 
@@ -115,7 +115,8 @@ public sealed class TileRectTests
         int y2,
         int width2,
         int height2,
-        bool expected)
+        bool expected
+    )
     {
         var first = new TileRect(x1, y1, width1, height1);
         var second = new TileRect(x2, y2, width2, height2);
@@ -150,10 +151,8 @@ public sealed class TileRectTests
     [Fact]
     public void FromChunks_RejectsAnInvertedRange()
     {
-        Assert.Throws<ArgumentException>(
-            () => TileRect.FromChunks(new ChunkCoord(1, 0), new ChunkCoord(0, 0)));
-        Assert.Throws<ArgumentException>(
-            () => TileRect.FromChunks(new ChunkCoord(0, 1), new ChunkCoord(0, 0)));
+        Assert.Throws<ArgumentException>(() => TileRect.FromChunks(new ChunkCoord(1, 0), new ChunkCoord(0, 0)));
+        Assert.Throws<ArgumentException>(() => TileRect.FromChunks(new ChunkCoord(0, 1), new ChunkCoord(0, 0)));
     }
 
     [Fact]

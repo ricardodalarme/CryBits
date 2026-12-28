@@ -48,30 +48,28 @@ public static class ServerHealthPolicy
 
         if (status.FaultedSessions > 0)
         {
-            return (
-                ServerHealth.Degraded,
-                "The server is running but one or more sessions faulted and were drained.");
+            return (ServerHealth.Degraded, "The server is running but one or more sessions faulted and were drained.");
         }
 
         if (status.TickFaults > 0)
         {
-            return (
-                ServerHealth.Degraded,
-                "The server is running but one or more authoritative ticks faulted.");
+            return (ServerHealth.Degraded, "The server is running but one or more authoritative ticks faulted.");
         }
 
         if (status.FailingSaves > 0)
         {
             return (
                 ServerHealth.Degraded,
-                "The server is running but the database refuses saves; they are kept and retried.");
+                "The server is running but the database refuses saves; they are kept and retried."
+            );
         }
 
         if (!string.IsNullOrEmpty(status.LastBackupProblem))
         {
             return (
                 ServerHealth.Degraded,
-                "The server is running but the last backup failed: " + status.LastBackupProblem);
+                "The server is running but the last backup failed: " + status.LastBackupProblem
+            );
         }
 
         return status.ContentReady

@@ -1,23 +1,21 @@
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
-using CryBits.Core.Results;
-using CryBits.Persistence.EntityFrameworkCore;
-using CryBits.Persistence.EntityFrameworkCore.Mapping;
-using CryBits.Persistence.Models;
-using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using System.Collections.Immutable;
 using System.Data.Common;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
 using System.Reflection;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Core.Results;
+using CryBits.Persistence.EntityFrameworkCore.Mapping;
+using CryBits.Persistence.Models;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
-namespace CryBits.Persistence.Backup;
+namespace CryBits.Persistence.EntityFrameworkCore.Archive;
 
 /// <summary>
 /// Takes, verifies and restores durable backups of a server database and its game folder.
@@ -60,7 +58,8 @@ public sealed class BackupService
     /// <returns>The created backup, or a stable failure after which no partial backup is left behind.</returns>
     public async Task<Result<BackupResult>> CreateAsync(
         BackupRequest request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -76,7 +75,8 @@ public sealed class BackupService
         if (gameFolder is not null && !Directory.Exists(gameFolder))
         {
             return Result<BackupResult>.Fail(
-                BackupErrors.InvalidRequestError($"The game folder '{gameFolder}' does not exist."));
+                BackupErrors.InvalidRequestError($"The game folder '{gameFolder}' does not exist.")
+            );
         }
 
         var work = Directory.CreateTempSubdirectory("crybits-backup-").FullName;
@@ -103,17 +103,24 @@ public sealed class BackupService
             {
                 var gameWork = Path.Combine(work, "game");
                 Directory.CreateDirectory(gameWork);
-                var gameFiles = CollectGameFiles(gameFolder, exclusions, DatabaseFile(request.Database, request.Provider));
+                var gameFiles = CollectGameFiles(
+                    gameFolder,
+                    exclusions,
+                    DatabaseFile(request.Database, request.Provider)
+                );
                 foreach (var (relative, full) in gameFiles)
                 {
                     var destination = Path.Combine(gameWork, relative.Replace('/', Path.DirectorySeparatorChar));
                     Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                     File.Copy(full, destination, overwrite: true);
                     var info = new FileInfo(destination);
-                    gameEntries.Add(new BackupFileEntry(
-                        BackupFormat.GameFolder + relative,
-                        BackupPackage.HashFile(destination),
-                        info.Length));
+                    gameEntries.Add(
+                        new BackupFileEntry(
+                            BackupFormat.GameFolder + relative,
+                            BackupPackage.HashFile(destination),
+                            info.Length
+                        )
+                    );
                 }
             }
 
@@ -134,11 +141,15 @@ public sealed class BackupService
                 databaseEntry,
                 gameFolder is null ? string.Empty : Path.GetFileName(gameFolder),
                 Fingerprint(gameEntries),
-                [.. manifestFiles.OrderBy(file => file.Path, StringComparer.Ordinal)]);
+                [.. manifestFiles.OrderBy(file => file.Path, StringComparer.Ordinal)]
+            );
 
             var zipPath = Path.Combine(work, "payload.zip");
             WriteZip(zipPath, manifest, work);
-            var package = BackupPackage.Wrap(await File.ReadAllBytesAsync(zipPath, cancellationToken).ConfigureAwait(false), request.Password);
+            var package = BackupPackage.Wrap(
+                await File.ReadAllBytesAsync(zipPath, cancellationToken).ConfigureAwait(false),
+                request.Password
+            );
 
             Directory.CreateDirectory(outputFolder);
             var finalPath = UniqueBackupPath(outputFolder, manifest.CreatedAt);
@@ -159,15 +170,19 @@ public sealed class BackupService
                 Directory.CreateDirectory(copyTo);
                 var copyPath = Path.Combine(copyTo, Path.GetFileName(finalPath));
                 File.Copy(finalPath, copyPath, overwrite: true);
-                if (!string.Equals(
+                if (
+                    !string.Equals(
                         BackupPackage.HashFile(finalPath),
                         BackupPackage.HashFile(copyPath),
-                        StringComparison.Ordinal))
+                        StringComparison.Ordinal
+                    )
+                )
                 {
                     TryDelete(copyPath);
                     TryDelete(finalPath);
                     return Result<BackupResult>.Fail(
-                        BackupErrors.RestoreFailedError($"The copy to '{copyTo}' does not match the backup."));
+                        BackupErrors.RestoreFailedError($"The copy to '{copyTo}' does not match the backup.")
+                    );
                 }
 
                 copiedPath = copyPath;
@@ -182,12 +197,15 @@ public sealed class BackupService
                     kept,
                     removed,
                     copiedPath,
-                    verified.Value));
+                    verified.Value
+                )
+            );
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return Result<BackupResult>.Fail(
-                BackupErrors.RestoreFailedError("The backup could not be written: " + exception.Message));
+                BackupErrors.RestoreFailedError("The backup could not be written: " + exception.Message)
+            );
         }
         finally
         {
@@ -200,15 +218,18 @@ public sealed class BackupService
     /// <param name="password">The password, or <see langword="null"/> when the package is not protected.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>The verification summary, or the reason the backup is unusable.</returns>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public async Task<Result<BackupVerification>> VerifyAsync(
         string backupPath,
         string? password = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (string.IsNullOrWhiteSpace(backupPath) || !File.Exists(backupPath))
         {
             return Result<BackupVerification>.Fail(
-                BackupErrors.NotFoundError($"The backup '{backupPath}' does not exist."));
+                BackupErrors.NotFoundError($"The backup '{backupPath}' does not exist.")
+            );
         }
 
         var loaded = await LoadAndVerifyAsync(backupPath, password, cancellationToken).ConfigureAwait(false);
@@ -216,21 +237,25 @@ public sealed class BackupService
             ? Result<BackupVerification>.Fail(loaded.Error)
             : Result<BackupVerification>.Ok(loaded.Value.Verification);
     }
+#pragma warning restore CA1822
 
     /// <summary>Reads the manifest of a backup without checking every file checksum.</summary>
     /// <param name="backupPath">The backup file.</param>
     /// <param name="password">The password, or <see langword="null"/> when the package is not protected.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The manifest, or a stable failure.</returns>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public async Task<Result<BackupManifest>> ReadManifestAsync(
         string backupPath,
         string? password = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (string.IsNullOrWhiteSpace(backupPath) || !File.Exists(backupPath))
         {
             return Result<BackupManifest>.Fail(
-                BackupErrors.NotFoundError($"The backup '{backupPath}' does not exist."));
+                BackupErrors.NotFoundError($"The backup '{backupPath}' does not exist.")
+            );
         }
 
         var bytes = await File.ReadAllBytesAsync(backupPath, cancellationToken).ConfigureAwait(false);
@@ -248,9 +273,11 @@ public sealed class BackupService
         catch (InvalidDataException exception)
         {
             return Result<BackupManifest>.Fail(
-                BackupErrors.InvalidFormatError("The backup archive is damaged: " + exception.Message));
+                BackupErrors.InvalidFormatError("The backup archive is damaged: " + exception.Message)
+            );
         }
     }
+#pragma warning restore CA1822
 
     /// <summary>Reports whether a database has a CryBits schema with at least one account or character.</summary>
     /// <param name="connectionString">The database connection string.</param>
@@ -260,7 +287,8 @@ public sealed class BackupService
     public static async Task<Result<bool>> HasDataAsync(
         string connectionString,
         PersistenceProvider provider,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (provider == PersistenceProvider.Sqlite)
         {
@@ -282,7 +310,10 @@ public sealed class BackupService
             if (provider == PersistenceProvider.Sqlite)
             {
                 var tables = await ReadSqliteTablesAsync(context, cancellationToken).ConfigureAwait(false);
-                if (!tables.Contains("accounts", StringComparer.Ordinal) || !tables.Contains("characters", StringComparer.Ordinal))
+                if (
+                    !tables.Contains("accounts", StringComparer.Ordinal)
+                    || !tables.Contains("characters", StringComparer.Ordinal)
+                )
                 {
                     return Result<bool>.Ok(false);
                 }
@@ -294,13 +325,18 @@ public sealed class BackupService
                 return Result<bool>.Ok(true);
             }
 
-            var anyCharacter = await context.Characters.AsNoTracking().AnyAsync(cancellationToken).ConfigureAwait(false);
+            var anyCharacter = await context
+                .Characters.AsNoTracking()
+                .AnyAsync(cancellationToken)
+                .ConfigureAwait(false);
             return Result<bool>.Ok(anyCharacter);
         }
-        catch (Exception exception) when (exception is DbException or DbUpdateException or InvalidOperationException or ArgumentException)
+        catch (Exception exception)
+            when (exception is DbException or DbUpdateException or InvalidOperationException or ArgumentException)
         {
             return Result<bool>.Fail(
-                BackupErrors.DatabaseFailedError("The database could not be checked for data: " + exception.Message));
+                BackupErrors.DatabaseFailedError("The database could not be checked for data: " + exception.Message)
+            );
         }
     }
 
@@ -308,27 +344,29 @@ public sealed class BackupService
     /// <param name="request">The backup and target folder.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>What was restored, or a stable failure.</returns>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public async Task<Result<RestoreToFolderResult>> RestoreToFolderAsync(
         RestoreToFolderRequest request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(request);
 
         if (string.IsNullOrWhiteSpace(request.TargetFolder))
         {
-            return Result<RestoreToFolderResult>.Fail(
-                BackupErrors.InvalidRequestError("A target folder is required."));
+            return Result<RestoreToFolderResult>.Fail(BackupErrors.InvalidRequestError("A target folder is required."));
         }
 
         var target = Path.GetFullPath(request.TargetFolder);
         if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any() && !request.Force)
         {
             return Result<RestoreToFolderResult>.Fail(
-                BackupErrors.TargetExistsError(
-                    $"The folder '{target}' is not empty; pass --force to overwrite it."));
+                BackupErrors.TargetExistsError($"The folder '{target}' is not empty; pass --force to overwrite it.")
+            );
         }
 
-        var loaded = await LoadAndVerifyAsync(request.BackupPath, request.Password, cancellationToken).ConfigureAwait(false);
+        var loaded = await LoadAndVerifyAsync(request.BackupPath, request.Password, cancellationToken)
+            .ConfigureAwait(false);
         if (loaded.IsFailure)
         {
             return Result<RestoreToFolderResult>.Fail(loaded.Error);
@@ -349,8 +387,10 @@ public sealed class BackupService
             foreach (var file in Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(staging, file).Replace('\\', '/');
-                if (relative.Equals(BackupFormat.ManifestEntry, StringComparison.Ordinal)
-                    || IsDatabaseFile(relative, database: null))
+                if (
+                    relative.Equals(BackupFormat.ManifestEntry, StringComparison.Ordinal)
+                    || IsDatabaseFile(relative, database: null)
+                )
                 {
                     continue;
                 }
@@ -366,7 +406,8 @@ public sealed class BackupService
 
             var databasePath = Path.Combine(
                 target,
-                loaded.Value.Manifest.DatabaseEntry.Replace('/', Path.DirectorySeparatorChar));
+                loaded.Value.Manifest.DatabaseEntry.Replace('/', Path.DirectorySeparatorChar)
+            );
             return Result<RestoreToFolderResult>.Ok(
                 new RestoreToFolderResult(
                     target,
@@ -374,18 +415,22 @@ public sealed class BackupService
                     gameFiles,
                     loaded.Value.Verification.Accounts,
                     loaded.Value.Verification.Characters,
-                    loaded.Value.Verification));
+                    loaded.Value.Verification
+                )
+            );
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return Result<RestoreToFolderResult>.Fail(
-                BackupErrors.RestoreFailedError("The backup could not be restored: " + exception.Message));
+                BackupErrors.RestoreFailedError("The backup could not be restored: " + exception.Message)
+            );
         }
         finally
         {
             TryDeleteDirectory(staging);
         }
     }
+#pragma warning restore CA1822
 
     /// <summary>Describes or applies a restore over a live database.</summary>
     /// <param name="request">The backup, target, and whether the restore is confirmed.</param>
@@ -393,28 +438,35 @@ public sealed class BackupService
     /// <returns>The warning and, when confirmed, what was replaced.</returns>
     public async Task<Result<RestoreInPlaceResult>> RestoreInPlaceAsync(
         RestoreInPlaceRequest request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(request);
 
         if (string.IsNullOrWhiteSpace(request.TargetDatabase))
         {
             return Result<RestoreInPlaceResult>.Fail(
-                BackupErrors.InvalidRequestError("A target database connection string is required."));
+                BackupErrors.InvalidRequestError("A target database connection string is required.")
+            );
         }
 
-        var loaded = await LoadAndVerifyAsync(request.BackupPath, request.Password, cancellationToken).ConfigureAwait(false);
+        var loaded = await LoadAndVerifyAsync(request.BackupPath, request.Password, cancellationToken)
+            .ConfigureAwait(false);
         if (loaded.IsFailure)
         {
             return Result<RestoreInPlaceResult>.Fail(loaded.Error);
         }
 
-        if (loaded.Value.Manifest.Provider == "sqlite" && request.Provider != PersistenceProvider.Sqlite
-            || loaded.Value.Manifest.Provider == "postgres" && request.Provider != PersistenceProvider.Postgres)
+        if (
+            loaded.Value.Manifest.Provider == "sqlite" && request.Provider != PersistenceProvider.Sqlite
+            || loaded.Value.Manifest.Provider == "postgres" && request.Provider != PersistenceProvider.Postgres
+        )
         {
             return Result<RestoreInPlaceResult>.Fail(
                 BackupErrors.InvalidRequestError(
-                    $"The backup is from the {loaded.Value.Manifest.Provider} provider, not {request.Provider}."));
+                    $"The backup is from the {loaded.Value.Manifest.Provider} provider, not {request.Provider}."
+                )
+            );
         }
 
         var warning = await DescribeLossAsync(loaded.Value, request.TargetDatabase, request.Provider, cancellationToken)
@@ -422,7 +474,8 @@ public sealed class BackupService
         if (!request.Force)
         {
             return Result<RestoreInPlaceResult>.Ok(
-                new RestoreInPlaceResult(false, warning, null, null, 0, loaded.Value.Verification));
+                new RestoreInPlaceResult(false, warning, null, null, 0, loaded.Value.Verification)
+            );
         }
 
         using var held = ServerDatabaseLock.TryAcquire(request.TargetDatabase, request.Provider);
@@ -455,15 +508,22 @@ public sealed class BackupService
                 Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
                 if (File.Exists(targetPath))
                 {
-                    safetyCopy = targetPath + ".before-restore-" + _timeProvider.GetUtcNow().UtcTicks.ToString(CultureInfo.InvariantCulture);
+                    safetyCopy =
+                        targetPath
+                        + ".before-restore-"
+                        + _timeProvider.GetUtcNow().UtcTicks.ToString(CultureInfo.InvariantCulture);
                     await CopyBeforeRestoreAsync(targetPath, safetyCopy, cancellationToken).ConfigureAwait(false);
                 }
 
-                var sourcePath = Path.Combine(staging, loaded.Value.Manifest.DatabaseEntry.Replace('/', Path.DirectorySeparatorChar));
+                var sourcePath = Path.Combine(
+                    staging,
+                    loaded.Value.Manifest.DatabaseEntry.Replace('/', Path.DirectorySeparatorChar)
+                );
                 if (!File.Exists(sourcePath))
                 {
                     return Result<RestoreInPlaceResult>.Fail(
-                        BackupErrors.CorruptError("The backup database file is missing."));
+                        BackupErrors.CorruptError("The backup database file is missing.")
+                    );
                 }
 
                 // Pooled connections keep the file and its log open, and would write them over the restore.
@@ -477,7 +537,11 @@ public sealed class BackupService
                     DataSource = targetPath,
                     Pooling = false,
                 }.ToString();
-                var opened = await ReadLiveDatabaseAsync(targetConnection, PersistenceProvider.Sqlite, cancellationToken)
+                var opened = await ReadLiveDatabaseAsync(
+                        targetConnection,
+                        PersistenceProvider.Sqlite,
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
                 if (opened.IsFailure)
                 {
@@ -488,7 +552,10 @@ public sealed class BackupService
             }
             else
             {
-                var dumpPath = Path.Combine(staging, loaded.Value.Manifest.DatabaseEntry.Replace('/', Path.DirectorySeparatorChar));
+                var dumpPath = Path.Combine(
+                    staging,
+                    loaded.Value.Manifest.DatabaseEntry.Replace('/', Path.DirectorySeparatorChar)
+                );
                 var restored = await RestorePostgresDumpAsync(request.TargetDatabase, dumpPath, cancellationToken)
                     .ConfigureAwait(false);
                 if (restored.IsFailure)
@@ -533,12 +600,15 @@ public sealed class BackupService
                     databaseTarget,
                     safetyCopy,
                     gameFiles,
-                    loaded.Value.Verification));
+                    loaded.Value.Verification
+                )
+            );
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return Result<RestoreInPlaceResult>.Fail(
-                BackupErrors.RestoreFailedError("The backup could not be restored: " + exception.Message));
+                BackupErrors.RestoreFailedError("The backup could not be restored: " + exception.Message)
+            );
         }
         finally
         {
@@ -550,16 +620,19 @@ public sealed class BackupService
     /// <param name="request">The backup, character, target database, and whether to apply.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>The comparison, warning, and whether the row was replaced.</returns>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public async Task<Result<CharacterRestoreResult>> RestoreCharacterAsync(
         CharacterRestoreRequest request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(request);
 
         if (string.IsNullOrWhiteSpace(request.Character))
         {
             return Result<CharacterRestoreResult>.Fail(
-                BackupErrors.InvalidRequestError("A character name or identity is required."));
+                BackupErrors.InvalidRequestError("A character name or identity is required.")
+            );
         }
 
         using var held = request.Apply ? ServerDatabaseLock.TryAcquire(request.TargetDatabase, request.Provider) : null;
@@ -568,7 +641,8 @@ public sealed class BackupService
             return Result<CharacterRestoreResult>.Fail(BackupErrors.RestoreFailedError(ServerIsRunning));
         }
 
-        var loaded = await LoadAndVerifyAsync(request.BackupPath, request.Password, cancellationToken).ConfigureAwait(false);
+        var loaded = await LoadAndVerifyAsync(request.BackupPath, request.Password, cancellationToken)
+            .ConfigureAwait(false);
         if (loaded.IsFailure)
         {
             return Result<CharacterRestoreResult>.Fail(loaded.Error);
@@ -578,14 +652,16 @@ public sealed class BackupService
         {
             return Result<CharacterRestoreResult>.Fail(
                 BackupErrors.UnsupportedError(
-                    "Single-character restore is available for SQLite backups. For PostgreSQL, restore the dump to a test database or use the database's own tools."));
+                    "Single-character restore is available for SQLite backups. For PostgreSQL, restore the dump to a test database or use the database's own tools."
+                )
+            );
         }
 
         if (request.Provider != PersistenceProvider.Sqlite)
         {
             return Result<CharacterRestoreResult>.Fail(
-                BackupErrors.UnsupportedError(
-                    "Single-character restore targets a SQLite database."));
+                BackupErrors.UnsupportedError("Single-character restore targets a SQLite database.")
+            );
         }
 
         var staging = Directory.CreateTempSubdirectory("crybits-character-").FullName;
@@ -602,13 +678,15 @@ public sealed class BackupService
 
                 backupDatabase = Path.Combine(
                     staging,
-                    loaded.Value.Manifest.DatabaseEntry.Replace('/', Path.DirectorySeparatorChar));
+                    loaded.Value.Manifest.DatabaseEntry.Replace('/', Path.DirectorySeparatorChar)
+                );
             }
 
             if (!File.Exists(backupDatabase))
             {
                 return Result<CharacterRestoreResult>.Fail(
-                    BackupErrors.CorruptError("The backup database file is missing."));
+                    BackupErrors.CorruptError("The backup database file is missing.")
+                );
             }
 
             var backupRecord = await FindCharacterAsync(backupDatabase, request.Character, cancellationToken)
@@ -618,7 +696,11 @@ public sealed class BackupService
                 return Result<CharacterRestoreResult>.Fail(backupRecord.Error);
             }
 
-            var currentRecord = await FindCharacterByOutcomeAsync(request.TargetDatabase, backupRecord.Value.Id, cancellationToken)
+            var currentRecord = await FindCharacterByOutcomeAsync(
+                    request.TargetDatabase,
+                    backupRecord.Value.Id,
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             if (currentRecord.IsFailure)
             {
@@ -634,12 +716,15 @@ public sealed class BackupService
 
             // A stack that lay on the ground is still listed in the backup row and is given back on the next
             // login, whether or not somebody else has picked it up since.
-            var onGround = backupRecord.Value.State.Owed
-                .Select(owed => $"{owed.Amount.ToString(CultureInfo.InvariantCulture)} x {owed.Item.Value:D}")
+            var onGround = backupRecord
+                .Value.State.Owed.Select(owed =>
+                    $"{owed.Amount.ToString(CultureInfo.InvariantCulture)} x {owed.Item.Value:D}"
+                )
                 .ToArray();
             if (onGround.Length > 0)
             {
-                warning += $" WARNING: the backup also holds dropped stacks that were on the ground ({string.Join("; ", onGround)}); "
+                warning +=
+                    $" WARNING: the backup also holds dropped stacks that were on the ground ({string.Join("; ", onGround)}); "
                     + "they return to the character on the next login, so anyone who picked them up since keeps a copy.";
             }
 
@@ -654,36 +739,43 @@ public sealed class BackupService
                         warning,
                         false,
                         null,
-                        loaded.Value.Verification));
+                        loaded.Value.Verification
+                    )
+                );
             }
 
             await using var target = EfPersistenceStore.Create(PersistenceProvider.Sqlite, request.TargetDatabase);
-            var account = await target.Accounts.GetAsync(backupRecord.Value.AccountId, cancellationToken).ConfigureAwait(false);
+            var account = await target
+                .Accounts.GetAsync(backupRecord.Value.AccountId, cancellationToken)
+                .ConfigureAwait(false);
             if (account.IsFailure)
             {
                 return Result<CharacterRestoreResult>.Fail(
                     BackupErrors.RestoreFailedError(
-                        $"The account {backupRecord.Value.AccountId} owning the character does not exist in the target database."));
+                        $"The account {backupRecord.Value.AccountId} owning the character does not exist in the target database."
+                    )
+                );
             }
 
             Result<CharacterRecord> stored;
             if (currentRecord.Value is { } existing)
             {
                 var replacement = backupRecord.Value with { Version = existing.Version };
-                stored = await target.Characters
-                    .UpdateAsync(replacement, existing.Version, cancellationToken)
+                stored = await target
+                    .Characters.UpdateAsync(replacement, existing.Version, cancellationToken)
                     .ConfigureAwait(false);
             }
             else
             {
-                stored = await target.Characters
-                    .CreateAsync(backupRecord.Value with { Version = 0 }, cancellationToken)
+                stored = await target
+                    .Characters.CreateAsync(backupRecord.Value with { Version = 0 }, cancellationToken)
                     .ConfigureAwait(false);
             }
 
             return stored.IsFailure
                 ? Result<CharacterRestoreResult>.Fail(
-                    BackupErrors.RestoreFailedError("The character could not be restored: " + stored.Error.Message))
+                    BackupErrors.RestoreFailedError("The character could not be restored: " + stored.Error.Message)
+                )
                 : Result<CharacterRestoreResult>.Ok(
                     new CharacterRestoreResult(
                         backup.CharacterId,
@@ -693,18 +785,22 @@ public sealed class BackupService
                         warning,
                         true,
                         stored.Value.Version,
-                        loaded.Value.Verification));
+                        loaded.Value.Verification
+                    )
+                );
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return Result<CharacterRestoreResult>.Fail(
-                BackupErrors.RestoreFailedError("The character could not be restored: " + exception.Message));
+                BackupErrors.RestoreFailedError("The character could not be restored: " + exception.Message)
+            );
         }
         finally
         {
             TryDeleteDirectory(staging);
         }
     }
+#pragma warning restore CA1822
 
     /// <summary>Lists the backup files in a folder, newest first.</summary>
     /// <param name="folder">The folder to scan.</param>
@@ -718,8 +814,13 @@ public sealed class BackupService
 
         return
         [
-            .. Directory.EnumerateFiles(folder, "*" + BackupFormat.Extension)
-                .Select(path => new BackupFileInfo(path, new FileInfo(path).Length, new FileInfo(path).LastWriteTimeUtc))
+            .. Directory
+                .EnumerateFiles(folder, "*" + BackupFormat.Extension)
+                .Select(path => new BackupFileInfo(
+                    path,
+                    new FileInfo(path).Length,
+                    new FileInfo(path).LastWriteTimeUtc
+                ))
                 .OrderByDescending(file => Path.GetFileName(file.Path), StringComparer.Ordinal),
         ];
     }
@@ -732,7 +833,8 @@ public sealed class BackupService
     public static string FingerprintGameFolder(
         string folder,
         IReadOnlyCollection<string>? excludedFolders = null,
-        string? databaseFile = null)
+        string? databaseFile = null
+    )
     {
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
         {
@@ -743,7 +845,8 @@ public sealed class BackupService
         var gameFiles = CollectGameFiles(
             Path.GetFullPath(folder),
             excluded,
-            databaseFile is null ? null : Path.GetFullPath(databaseFile));
+            databaseFile is null ? null : Path.GetFullPath(databaseFile)
+        );
         if (gameFiles.Length == 0)
         {
             return string.Empty;
@@ -778,11 +881,12 @@ public sealed class BackupService
         return Result.Ok();
     }
 
-    private async Task<Result<(string FilePath, string Schema)>> DumpDatabaseAsync(
+    private static async Task<Result<(string FilePath, string Schema)>> DumpDatabaseAsync(
         PersistenceProvider provider,
         string connectionString,
         string work,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var folder = Path.Combine(work, "database");
         Directory.CreateDirectory(folder);
@@ -811,7 +915,7 @@ public sealed class BackupService
         }
     }
 
-    private static Task VacuumIntoAsync(DbContext context, string destination, CancellationToken cancellationToken)
+    private static Task<int> VacuumIntoAsync(DbContext context, string destination, CancellationToken cancellationToken)
     {
         // VACUUM INTO takes no parameter here; the path is quoted as a SQL literal.
         var statement = "VACUUM INTO '" + destination.Replace("'", "''", StringComparison.Ordinal) + "'";
@@ -821,7 +925,8 @@ public sealed class BackupService
     private static async Task<Result<(string FilePath, string Schema)>> DumpSqliteAsync(
         string connectionString,
         string folder,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var dataSource = SqliteDataSource(connectionString);
         if (dataSource.IsFailure)
@@ -832,7 +937,8 @@ public sealed class BackupService
         if (!File.Exists(dataSource.Value))
         {
             return Result<(string, string)>.Fail(
-                BackupErrors.DatabaseFailedError($"The SQLite database '{dataSource.Value}' does not exist."));
+                BackupErrors.DatabaseFailedError($"The SQLite database '{dataSource.Value}' does not exist.")
+            );
         }
 
         var destination = Path.Combine(folder, "crybits.db");
@@ -840,39 +946,47 @@ public sealed class BackupService
         {
             await using var context = new SqliteCryBitsDbContext(connectionString);
             var tables = await ReadSqliteTablesAsync(context, cancellationToken).ConfigureAwait(false);
-            if (!tables.Contains("characters", StringComparer.Ordinal) || !tables.Contains("accounts", StringComparer.Ordinal))
+            if (
+                !tables.Contains("characters", StringComparer.Ordinal)
+                || !tables.Contains("accounts", StringComparer.Ordinal)
+            )
             {
                 return Result<(string, string)>.Fail(
-                    BackupErrors.DatabaseFailedError("The SQLite database has no CryBits schema to back up."));
+                    BackupErrors.DatabaseFailedError("The SQLite database has no CryBits schema to back up.")
+                );
             }
 
             var schema = await ReadSqliteSchemaAsync(context, cancellationToken).ConfigureAwait(false);
             await VacuumIntoAsync(context, destination, cancellationToken).ConfigureAwait(false);
             return Result<(string, string)>.Ok((destination, schema));
         }
-        catch (Exception exception) when (exception is DbException or DbUpdateException or TimeoutException or InvalidOperationException)
+        catch (Exception exception)
+            when (exception is DbException or DbUpdateException or TimeoutException or InvalidOperationException)
         {
             return Result<(string, string)>.Fail(
-                BackupErrors.DatabaseFailedError("The SQLite database could not be backed up: " + exception.Message));
+                BackupErrors.DatabaseFailedError("The SQLite database could not be backed up: " + exception.Message)
+            );
         }
     }
 
     private static async Task<Result<(string FilePath, string Schema)>> DumpPostgresAsync(
         string connectionString,
         string folder,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var schema = await ReadPostgresSchemaAsync(connectionString, cancellationToken).ConfigureAwait(false);
         var destination = Path.Combine(folder, "crybits.sql");
         NpgsqlConnectionStringBuilder builder;
         try
         {
-            builder = new NpgsqlConnectionStringBuilder(connectionString);
+            builder = [with(connectionString)];
         }
         catch (ArgumentException exception)
         {
             return Result<(string, string)>.Fail(
-                BackupErrors.InvalidRequestError("The PostgreSQL connection string is invalid: " + exception.Message));
+                BackupErrors.InvalidRequestError("The PostgreSQL connection string is invalid: " + exception.Message)
+            );
         }
 
         var start = new ProcessStartInfo("pg_dump")
@@ -881,11 +995,18 @@ public sealed class BackupService
             RedirectStandardOutput = true,
             UseShellExecute = false,
         };
-        foreach (var argument in new[]
-                 {
-                     "--format=plain", "--clean", "--if-exists", "--no-owner", "--no-privileges",
-                     "--file", destination,
-                 })
+        foreach (
+            var argument in new[]
+            {
+                "--format=plain",
+                "--clean",
+                "--if-exists",
+                "--no-owner",
+                "--no-privileges",
+                "--file",
+                destination,
+            }
+        )
         {
             start.ArgumentList.Add(argument);
         }
@@ -924,8 +1045,7 @@ public sealed class BackupService
             using var process = Process.Start(start);
             if (process is null)
             {
-                return Result<(string, string)>.Fail(
-                    BackupErrors.DatabaseFailedError("pg_dump could not be started."));
+                return Result<(string, string)>.Fail(BackupErrors.DatabaseFailedError("pg_dump could not be started."));
             }
 
             var error = await process.StandardError.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
@@ -933,23 +1053,29 @@ public sealed class BackupService
             if (process.ExitCode != 0)
             {
                 return Result<(string, string)>.Fail(
-                    BackupErrors.DatabaseFailedError("pg_dump failed: " + error.Trim()));
+                    BackupErrors.DatabaseFailedError("pg_dump failed: " + error.Trim())
+                );
             }
 
             return Result<(string, string)>.Ok((destination, schema));
         }
-        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        catch (Exception exception)
+            when (exception is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
         {
             return Result<(string, string)>.Fail(
                 BackupErrors.DatabaseFailedError(
-                    "pg_dump is not available or could not run; install the PostgreSQL client tools or use the database's own tools: " + exception.Message));
+                    "pg_dump is not available or could not run; install the PostgreSQL client tools or use the database's own tools: "
+                        + exception.Message
+                )
+            );
         }
     }
 
     private static async Task<Result> RestorePostgresDumpAsync(
         string connectionString,
         string dumpPath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (!File.Exists(dumpPath))
         {
@@ -959,11 +1085,13 @@ public sealed class BackupService
         NpgsqlConnectionStringBuilder builder;
         try
         {
-            builder = new NpgsqlConnectionStringBuilder(connectionString);
+            builder = [with(connectionString)];
         }
         catch (ArgumentException exception)
         {
-            return Result.Fail(BackupErrors.InvalidRequestError("The PostgreSQL connection string is invalid: " + exception.Message));
+            return Result.Fail(
+                BackupErrors.InvalidRequestError("The PostgreSQL connection string is invalid: " + exception.Message)
+            );
         }
 
         var start = new ProcessStartInfo("psql")
@@ -1020,11 +1148,15 @@ public sealed class BackupService
                 ? Result.Ok()
                 : Result.Fail(BackupErrors.RestoreFailedError("psql failed: " + error.Trim()));
         }
-        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        catch (Exception exception)
+            when (exception is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
         {
             return Result.Fail(
                 BackupErrors.RestoreFailedError(
-                    "psql is not available or could not run; restore the dump with the PostgreSQL tools: " + exception.Message));
+                    "psql is not available or could not run; restore the dump with the PostgreSQL tools: "
+                        + exception.Message
+                )
+            );
         }
     }
 
@@ -1040,13 +1172,16 @@ public sealed class BackupService
         }
         catch (Exception exception) when (exception is DbException or DbUpdateException or InvalidOperationException)
         {
-            return Result.Fail(BackupErrors.DatabaseFailedError("The database could not be read: " + exception.Message));
+            return Result.Fail(
+                BackupErrors.DatabaseFailedError("The database could not be read: " + exception.Message)
+            );
         }
     }
 
     private static async Task<string> ReadSqliteSchemaAsync(
         CryBitsDbContext context,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -1061,7 +1196,8 @@ public sealed class BackupService
 
     private static async Task<string> ReadPostgresSchemaAsync(
         string connectionString,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -1069,21 +1205,22 @@ public sealed class BackupService
             var applied = await context.Database.GetAppliedMigrationsAsync(cancellationToken).ConfigureAwait(false);
             return applied.LastOrDefault() ?? "none";
         }
-        catch (Exception exception) when (exception is DbException or DbUpdateException or InvalidOperationException or ArgumentException)
+        catch (Exception exception)
+            when (exception is DbException or DbUpdateException or InvalidOperationException or ArgumentException)
         {
             return "unknown";
         }
     }
 
-    private async Task<Result<LoadedBackup>> LoadAndVerifyAsync(
+    private static async Task<Result<LoadedBackup>> LoadAndVerifyAsync(
         string backupPath,
         string? password,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (string.IsNullOrWhiteSpace(backupPath) || !File.Exists(backupPath))
         {
-            return Result<LoadedBackup>.Fail(
-                BackupErrors.NotFoundError($"The backup '{backupPath}' does not exist."));
+            return Result<LoadedBackup>.Fail(BackupErrors.NotFoundError($"The backup '{backupPath}' does not exist."));
         }
 
         var bytes = await File.ReadAllBytesAsync(backupPath, cancellationToken).ConfigureAwait(false);
@@ -1110,22 +1247,27 @@ public sealed class BackupService
                 if (!BackupPackage.IsSafeEntryPath(file.Path))
                 {
                     return Result<LoadedBackup>.Fail(
-                        BackupErrors.CorruptError($"The manifest names an unsafe entry '{file.Path}'."));
+                        BackupErrors.CorruptError($"The manifest names an unsafe entry '{file.Path}'.")
+                    );
                 }
 
                 var entry = archive.GetEntry(file.Path);
                 if (entry is null)
                 {
                     return Result<LoadedBackup>.Fail(
-                        BackupErrors.CorruptError($"The backup is missing the file '{file.Path}'."));
+                        BackupErrors.CorruptError($"The backup is missing the file '{file.Path}'.")
+                    );
                 }
 
-                using var stream = entry.Open();
+                using var stream = await entry.OpenAsync(cancellationToken).ConfigureAwait(false);
                 var hash = BackupPackage.HashStream(stream);
                 if (entry.Length != file.Bytes || !string.Equals(hash, file.Sha256, StringComparison.Ordinal))
                 {
                     return Result<LoadedBackup>.Fail(
-                        BackupErrors.CorruptError($"The backup file '{file.Path}' does not match its manifest checksum."));
+                        BackupErrors.CorruptError(
+                            $"The backup file '{file.Path}' does not match its manifest checksum."
+                        )
+                    );
                 }
 
                 listed.Add(file.Path);
@@ -1136,24 +1278,36 @@ public sealed class BackupService
                 if (!BackupPackage.IsSafeEntryPath(entry.FullName))
                 {
                     return Result<LoadedBackup>.Fail(
-                        BackupErrors.CorruptError($"The backup contains an unsafe entry '{entry.FullName}'."));
+                        BackupErrors.CorruptError($"The backup contains an unsafe entry '{entry.FullName}'.")
+                    );
                 }
 
-                if (!string.Equals(entry.FullName, BackupFormat.ManifestEntry, StringComparison.Ordinal)
-                    && !listed.Contains(entry.FullName))
+                if (
+                    !string.Equals(entry.FullName, BackupFormat.ManifestEntry, StringComparison.Ordinal)
+                    && !listed.Contains(entry.FullName)
+                )
                 {
                     return Result<LoadedBackup>.Fail(
-                        BackupErrors.CorruptError($"The backup contains an unlisted file '{entry.FullName}'."));
+                        BackupErrors.CorruptError($"The backup contains an unlisted file '{entry.FullName}'.")
+                    );
                 }
             }
 
             if (!listed.Contains(manifest.DatabaseEntry))
             {
                 return Result<LoadedBackup>.Fail(
-                    BackupErrors.CorruptError("The backup manifest does not list its database file."));
+                    BackupErrors.CorruptError("The backup manifest does not list its database file.")
+                );
             }
 
-            var verification = await VerifyDatabaseAsync(archive, manifest, backupPath, bytes.Length, encrypted, cancellationToken)
+            var verification = await VerifyDatabaseAsync(
+                    archive,
+                    manifest,
+                    backupPath,
+                    bytes.Length,
+                    encrypted,
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             if (verification.IsFailure)
             {
@@ -1165,7 +1319,8 @@ public sealed class BackupService
         catch (InvalidDataException exception)
         {
             return Result<LoadedBackup>.Fail(
-                BackupErrors.InvalidFormatError("The backup archive is damaged: " + exception.Message));
+                BackupErrors.InvalidFormatError("The backup archive is damaged: " + exception.Message)
+            );
         }
     }
 
@@ -1175,7 +1330,8 @@ public sealed class BackupService
         string backupPath,
         long bytes,
         bool encrypted,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (manifest.Provider == "postgres")
         {
@@ -1188,13 +1344,16 @@ public sealed class BackupService
                     0,
                     0,
                     false,
-                    $"postgres: {manifest.Files.Length} file(s) verified; schema {manifest.DatabaseSchema}; restore with the PostgreSQL tools or a target database"));
+                    $"postgres: {manifest.Files.Length} file(s) verified; schema {manifest.DatabaseSchema}; restore with the PostgreSQL tools or a target database"
+                )
+            );
         }
 
         if (manifest.Provider != "sqlite")
         {
             return Result<BackupVerification>.Fail(
-                BackupErrors.InvalidFormatError($"The backup names an unknown provider '{manifest.Provider}'."));
+                BackupErrors.InvalidFormatError($"The backup names an unknown provider '{manifest.Provider}'.")
+            );
         }
 
         var temp = Directory.CreateTempSubdirectory("crybits-verify-").FullName;
@@ -1203,11 +1362,13 @@ public sealed class BackupService
             var entry = archive.GetEntry(manifest.DatabaseEntry);
             if (entry is null)
             {
-                return Result<BackupVerification>.Fail(BackupErrors.CorruptError("The backup database file is missing."));
+                return Result<BackupVerification>.Fail(
+                    BackupErrors.CorruptError("The backup database file is missing.")
+                );
             }
 
             var databasePath = Path.Combine(temp, "crybits.db");
-            using (var input = entry.Open())
+            using (var input = await entry.OpenAsync(cancellationToken).ConfigureAwait(false))
             using (var output = File.Create(databasePath))
             {
                 await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
@@ -1216,10 +1377,14 @@ public sealed class BackupService
             var connectionString = $"Data Source={databasePath};Pooling=False";
             await using var context = new SqliteCryBitsDbContext(connectionString);
             var tables = await ReadSqliteTablesAsync(context, cancellationToken).ConfigureAwait(false);
-            if (!tables.Contains("accounts", StringComparer.Ordinal) || !tables.Contains("characters", StringComparer.Ordinal))
+            if (
+                !tables.Contains("accounts", StringComparer.Ordinal)
+                || !tables.Contains("characters", StringComparer.Ordinal)
+            )
             {
                 return Result<BackupVerification>.Fail(
-                    BackupErrors.CorruptError("The backed-up SQLite database has no CryBits tables."));
+                    BackupErrors.CorruptError("The backed-up SQLite database has no CryBits tables.")
+                );
             }
 
             var characters = await ReadCharactersAsync(context, cancellationToken).ConfigureAwait(false);
@@ -1238,12 +1403,16 @@ public sealed class BackupService
                     accounts,
                     characters.Value.Length,
                     true,
-                    $"sqlite: {manifest.Files.Length} file(s), accounts={accounts}, characters={characters.Value.Length}, schema {manifest.DatabaseSchema}"));
+                    $"sqlite: {manifest.Files.Length} file(s), accounts={accounts}, characters={characters.Value.Length}, schema {manifest.DatabaseSchema}"
+                )
+            );
         }
-        catch (Exception exception) when (exception is DbException or DbUpdateException or InvalidDataException or IOException)
+        catch (Exception exception)
+            when (exception is DbException or DbUpdateException or InvalidDataException or IOException)
         {
             return Result<BackupVerification>.Fail(
-                BackupErrors.CorruptError("The backed-up database cannot be read: " + exception.Message));
+                BackupErrors.CorruptError("The backed-up database cannot be read: " + exception.Message)
+            );
         }
         finally
         {
@@ -1253,10 +1422,11 @@ public sealed class BackupService
 
     private static async Task<Result<ImmutableArray<CharacterRecord>>> ReadCharactersAsync(
         CryBitsDbContext context,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        var entities = await context.Characters
-            .AsNoTracking()
+        var entities = await context
+            .Characters.AsNoTracking()
             .OrderBy(character => character.Id)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -1268,7 +1438,9 @@ public sealed class BackupService
             {
                 return Result<ImmutableArray<CharacterRecord>>.Fail(
                     BackupErrors.CorruptError(
-                        $"The character {entity.Id} in the database cannot be read: {mapped.Error.Message}"));
+                        $"The character {entity.Id} in the database cannot be read: {mapped.Error.Message}"
+                    )
+                );
             }
 
             records.Add(mapped.Value);
@@ -1279,10 +1451,11 @@ public sealed class BackupService
 
     private static async Task<ImmutableArray<string>> ReadSqliteTablesAsync(
         CryBitsDbContext context,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        var names = await context.Database
-            .SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'table'")
+        var names = await context
+            .Database.SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'table'")
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         return [.. names];
@@ -1291,7 +1464,8 @@ public sealed class BackupService
     private static async Task<Result<LiveDatabase>> ReadLiveDatabaseAsync(
         string connectionString,
         PersistenceProvider provider,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -1303,16 +1477,18 @@ public sealed class BackupService
             }
 
             var accounts = await context.Accounts.AsNoTracking().CountAsync(cancellationToken).ConfigureAwait(false);
-            var latest = characters.Value.Length == 0
-                ? (DateTimeOffset?)null
-                : characters.Value.Max(character => character.UpdatedAt);
-            return Result<LiveDatabase>.Ok(
-                new LiveDatabase(accounts, characters.Value, latest));
+            var latest =
+                characters.Value.Length == 0
+                    ? (DateTimeOffset?)null
+                    : characters.Value.Max(character => character.UpdatedAt);
+            return Result<LiveDatabase>.Ok(new LiveDatabase(accounts, characters.Value, latest));
         }
-        catch (Exception exception) when (exception is DbException or DbUpdateException or InvalidOperationException or ArgumentException)
+        catch (Exception exception)
+            when (exception is DbException or DbUpdateException or InvalidOperationException or ArgumentException)
         {
             return Result<LiveDatabase>.Fail(
-                BackupErrors.DatabaseFailedError("The target database could not be read: " + exception.Message));
+                BackupErrors.DatabaseFailedError("The target database could not be read: " + exception.Message)
+            );
         }
     }
 
@@ -1320,7 +1496,8 @@ public sealed class BackupService
         LoadedBackup backup,
         string targetConnection,
         PersistenceProvider provider,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var manifest = backup.Manifest;
         if (manifest.Provider == "postgres")
@@ -1355,10 +1532,14 @@ public sealed class BackupService
             }
         }
 
-        var removed = backupDatabase.Value.Characters.Count(older => live.Characters.All(current => current.Id != older.Id));
+        var removed = backupDatabase.Value.Characters.Count(older =>
+            live.Characters.All(current => current.Id != older.Id)
+        );
         if (removed > 0)
         {
-            changed.Add($"{removed.ToString(CultureInfo.InvariantCulture)} character(s) deleted since the backup will return");
+            changed.Add(
+                $"{removed.ToString(CultureInfo.InvariantCulture)} character(s) deleted since the backup will return"
+            );
         }
 
         var latest = live.LatestUpdate is { } at ? at.ToString("u", CultureInfo.InvariantCulture) : "unknown";
@@ -1368,7 +1549,8 @@ public sealed class BackupService
 
     private static async Task<Result<BackupDatabase>> ReadBackupDatabaseAsync(
         LoadedBackup backup,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var temp = Directory.CreateTempSubdirectory("crybits-compare-").FullName;
         try
@@ -1381,13 +1563,17 @@ public sealed class BackupService
             }
 
             var databasePath = Path.Combine(temp, "crybits.db");
-            using (var input = entry.Open())
+            using (var input = await entry.OpenAsync(cancellationToken).ConfigureAwait(false))
             using (var output = File.Create(databasePath))
             {
                 await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
             }
 
-            var live = await ReadLiveDatabaseAsync($"Data Source={databasePath};Pooling=False", PersistenceProvider.Sqlite, cancellationToken)
+            var live = await ReadLiveDatabaseAsync(
+                    $"Data Source={databasePath};Pooling=False",
+                    PersistenceProvider.Sqlite,
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             return live.IsFailure
                 ? Result<BackupDatabase>.Fail(live.Error)
@@ -1402,56 +1588,61 @@ public sealed class BackupService
     private static async Task<Result<CharacterRecord>> FindCharacterAsync(
         string databasePath,
         string nameOrId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
             await using var context = new SqliteCryBitsDbContext($"Data Source={databasePath};Pooling=False");
             var query = context.Characters.AsNoTracking();
-            CryBits.Persistence.EntityFrameworkCore.Entities.CharacterEntity? entity;
+            Entities.CharacterEntity? entity;
             if (Guid.TryParse(nameOrId, out var id))
             {
-                entity = await query.SingleOrDefaultAsync(character => character.Id == id, cancellationToken)
+                entity = await query
+                    .SingleOrDefaultAsync(character => character.Id == id, cancellationToken)
                     .ConfigureAwait(false);
             }
             else
             {
                 var normalized = NormalizeName(nameOrId);
-                entity = await query.SingleOrDefaultAsync(
-                        character => character.NameNormalized == normalized,
-                        cancellationToken)
+                entity = await query
+                    .SingleOrDefaultAsync(character => character.NameNormalized == normalized, cancellationToken)
                     .ConfigureAwait(false);
             }
 
             if (entity is null)
             {
                 return Result<CharacterRecord>.Fail(
-                    BackupErrors.CharacterNotFoundError($"The character '{nameOrId}' is not in the backup."));
+                    BackupErrors.CharacterNotFoundError($"The character '{nameOrId}' is not in the backup.")
+                );
             }
 
             var mapped = RecordMapping.ToRecord(entity);
             return mapped.IsFailure
                 ? Result<CharacterRecord>.Fail(
-                    BackupErrors.CorruptError($"The character in the backup cannot be read: {mapped.Error.Message}"))
+                    BackupErrors.CorruptError($"The character in the backup cannot be read: {mapped.Error.Message}")
+                )
                 : Result<CharacterRecord>.Ok(mapped.Value);
         }
         catch (Exception exception) when (exception is DbException or DbUpdateException or InvalidOperationException)
         {
             return Result<CharacterRecord>.Fail(
-                BackupErrors.DatabaseFailedError("The backup database could not be read: " + exception.Message));
+                BackupErrors.DatabaseFailedError("The backup database could not be read: " + exception.Message)
+            );
         }
     }
 
     private static async Task<Result<CharacterRecord?>> FindCharacterByOutcomeAsync(
         string connectionString,
         Guid characterId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
             await using var context = new SqliteCryBitsDbContext(connectionString);
-            var entity = await context.Characters
-                .AsNoTracking()
+            var entity = await context
+                .Characters.AsNoTracking()
                 .SingleOrDefaultAsync(character => character.Id == characterId, cancellationToken)
                 .ConfigureAwait(false);
             if (entity is null)
@@ -1463,18 +1654,20 @@ public sealed class BackupService
             return mapped.IsFailure
                 ? Result<CharacterRecord?>.Fail(
                     BackupErrors.DatabaseFailedError(
-                        $"The character {characterId} in the target database cannot be read: {mapped.Error.Message}"))
+                        $"The character {characterId} in the target database cannot be read: {mapped.Error.Message}"
+                    )
+                )
                 : Result<CharacterRecord?>.Ok(mapped.Value);
         }
         catch (Exception exception) when (exception is DbException or DbUpdateException or InvalidOperationException)
         {
             return Result<CharacterRecord?>.Fail(
-                BackupErrors.DatabaseFailedError("The target database could not be read: " + exception.Message));
+                BackupErrors.DatabaseFailedError("The target database could not be read: " + exception.Message)
+            );
         }
     }
 
-    private static string NormalizeName(string name) =>
-        name.Trim().ToUpperInvariant();
+    private static string NormalizeName(string name) => name.Trim().ToUpperInvariant();
 
     private static CharacterStateSummary ToSummary(CharacterRecord record)
     {
@@ -1482,10 +1675,11 @@ public sealed class BackupService
         var inventory = FormatSlots(state.Inventory.Select(slot => (slot.Slot, slot.Item, slot.Amount)));
         var equipment = string.Join(
             ", ",
-            state.Equipment
-                .Where(slot => !slot.Item.IsEmpty)
+            state
+                .Equipment.Where(slot => !slot.Item.IsEmpty)
                 .OrderBy(slot => (int)slot.Slot)
-                .Select(slot => $"{slot.Slot}={slot.Item.Value:D}x1"));
+                .Select(slot => $"{slot.Slot}={slot.Item.Value:D}x1")
+        );
         if (equipment.Length == 0)
         {
             equipment = "(empty)";
@@ -1502,7 +1696,12 @@ public sealed class BackupService
             record.UpdatedAt,
             state.Zone.Value.ToString("D", CultureInfo.InvariantCulture),
             state.Map.Value.ToString("D", CultureInfo.InvariantCulture),
-            state.Sections.ToImmutableDictionary(section => section.Name, section => section.Data, StringComparer.Ordinal));
+            state.Sections.ToImmutableDictionary(
+                section => section.Name,
+                section => section.Data,
+                StringComparer.Ordinal
+            )
+        );
     }
 
     private static string FormatSlots(IEnumerable<(int Slot, ContentId<ItemDefinition> Item, int Amount)> slots)
@@ -1512,14 +1711,16 @@ public sealed class BackupService
         {
             if (slot.Amount > 0 && !slot.Item.IsEmpty)
             {
-                parts.Add($"{slot.Slot.ToString(CultureInfo.InvariantCulture)}:{slot.Item.Value:D}x{slot.Amount.ToString(CultureInfo.InvariantCulture)}");
+                parts.Add(
+                    $"{slot.Slot.ToString(CultureInfo.InvariantCulture)}:{slot.Item.Value:D}x{slot.Amount.ToString(CultureInfo.InvariantCulture)}"
+                );
             }
         }
 
         return parts.Count == 0 ? "(empty)" : string.Join(", ", parts);
     }
 
-    private static string[] DescribeChanges(CharacterStateSummary? current, CharacterStateSummary backup)
+    private static ImmutableArray<string> DescribeChanges(CharacterStateSummary? current, CharacterStateSummary backup)
     {
         if (current is null)
         {
@@ -1535,10 +1736,13 @@ public sealed class BackupService
         AddChange(changes, "map", current.Map, backup.Map);
 
         // Sections are each feature's own text, so only the ones that differ are named.
-        changes.AddRange(current.Sections.Keys.Union(backup.Sections.Keys)
-            .Where(name => current.Sections.GetValueOrDefault(name) != backup.Sections.GetValueOrDefault(name))
-            .Order(StringComparer.Ordinal)
-            .Select(name => $"{name} changed"));
+        changes.AddRange(
+            current
+                .Sections.Keys.Union(backup.Sections.Keys)
+                .Where(name => current.Sections.GetValueOrDefault(name) != backup.Sections.GetValueOrDefault(name))
+                .Order(StringComparer.Ordinal)
+                .Select(name => $"{name} changed")
+        );
         return [.. changes];
     }
 
@@ -1563,7 +1767,8 @@ public sealed class BackupService
             if (string.IsNullOrWhiteSpace(builder.DataSource) || builder.DataSource == ":memory:")
             {
                 return Result<string>.Fail(
-                    BackupErrors.InvalidRequestError("The SQLite connection string must name a database file."));
+                    BackupErrors.InvalidRequestError("The SQLite connection string must name a database file.")
+                );
             }
 
             return Result<string>.Ok(Path.GetFullPath(builder.DataSource));
@@ -1571,7 +1776,8 @@ public sealed class BackupService
         catch (ArgumentException exception)
         {
             return Result<string>.Fail(
-                BackupErrors.InvalidRequestError("The SQLite connection string is invalid: " + exception.Message));
+                BackupErrors.InvalidRequestError("The SQLite connection string is invalid: " + exception.Message)
+            );
         }
     }
 
@@ -1587,16 +1793,19 @@ public sealed class BackupService
     /// </summary>
     private static bool IsDatabaseFile(string path, string? database)
     {
-        if (path.EndsWith(ServerDatabaseLock.FileSuffix, StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith(BackupFormat.Extension, StringComparison.OrdinalIgnoreCase))
+        if (
+            path.EndsWith(ServerDatabaseLock.FileSuffix, StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(BackupFormat.Extension, StringComparison.OrdinalIgnoreCase)
+        )
         {
             return true;
         }
 
         // A server holds a lock beside its database. That finds it even when the connection string names it
         // through another path; opening it here would drop SQLite's own locks and lose later saves.
-        var companion = new[] { "-wal", "-shm", "-journal" }
-            .FirstOrDefault(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+        var companion = new[] { "-wal", "-shm", "-journal" }.FirstOrDefault(suffix =>
+            path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+        );
         if (File.Exists((companion is null ? path : path[..^companion.Length]) + ServerDatabaseLock.FileSuffix))
         {
             return true;
@@ -1615,13 +1824,11 @@ public sealed class BackupService
     private static ImmutableArray<(string Relative, string Full)> CollectGameFiles(
         string root,
         IReadOnlyCollection<string> excludedFolders,
-        string? database)
+        string? database
+    )
     {
         var files = new List<(string Relative, string Full)>();
-        var excluded = excludedFolders
-            .Select(Path.GetFullPath)
-            .Select(folder => Path.TrimEndingDirectorySeparator(folder))
-            .ToArray();
+        var excluded = excludedFolders.Select(Path.GetFullPath).Select(Path.TrimEndingDirectorySeparator).ToArray();
 
         Walk(root, root, files, excluded, database);
         return [.. files.OrderBy(file => file.Relative, StringComparer.Ordinal)];
@@ -1631,7 +1838,8 @@ public sealed class BackupService
             string current,
             List<(string Relative, string Full)> files,
             string[] excluded,
-            string? database)
+            string? database
+        )
         {
             foreach (var directory in Directory.EnumerateDirectories(current))
             {
@@ -1667,8 +1875,10 @@ public sealed class BackupService
         {
             foreach (var folder in excluded)
             {
-                if (path.Equals(folder, StringComparison.Ordinal)
-                    || path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                if (
+                    path.Equals(folder, StringComparison.Ordinal)
+                    || path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                )
                 {
                     return true;
                 }
@@ -1721,7 +1931,10 @@ public sealed class BackupService
         var suffix = 1;
         while (File.Exists(path))
         {
-            path = Path.Combine(folder, $"{baseName}-{suffix.ToString(CultureInfo.InvariantCulture)}{BackupFormat.Extension}");
+            path = Path.Combine(
+                folder,
+                $"{baseName}-{suffix.ToString(CultureInfo.InvariantCulture)}{BackupFormat.Extension}"
+            );
             suffix++;
         }
 
@@ -1781,7 +1994,8 @@ public sealed class BackupService
     private sealed record LiveDatabase(
         int Accounts,
         ImmutableArray<CharacterRecord> Characters,
-        DateTimeOffset? LatestUpdate);
+        DateTimeOffset? LatestUpdate
+    );
 
     private sealed record BackupDatabase(int Accounts, ImmutableArray<CharacterRecord> Characters);
 
@@ -1789,6 +2003,8 @@ public sealed class BackupService
     /// <param name="connectionString">The SQLite connection string.</param>
     /// <param name="cancellationToken">Cancels the check.</param>
     /// <returns>Success when the database can be opened and holds the schema tables.</returns>
-    public static Task<Result> CheckSchemaAsync(string connectionString, CancellationToken cancellationToken = default) =>
-        CheckSchemaCoreAsync(connectionString, cancellationToken);
+    public static Task<Result> CheckSchemaAsync(
+        string connectionString,
+        CancellationToken cancellationToken = default
+    ) => CheckSchemaCoreAsync(connectionString, cancellationToken);
 }

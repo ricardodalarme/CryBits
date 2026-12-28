@@ -1,13 +1,13 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Spells;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Movement.Collision;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 
@@ -43,10 +43,12 @@ internal static class NpcKit
         foreach (var handle in world.Query<NpcState, Position>())
         {
             var npc = world.Read<NpcState>(handle);
-            if (npc.SpawnIndex == HelperSpawnIndex
+            if (
+                npc.SpawnIndex == HelperSpawnIndex
                 && npc.Definition == kind
                 && npc.RespawnTick == 0
-                && world.Read<Position>(handle).Map == map)
+                && world.Read<Position>(handle).Map == map
+            )
             {
                 count++;
             }
@@ -63,7 +65,8 @@ internal static class NpcKit
 
     /// <summary>Whether a kind is out at this time of day.</summary>
     internal static bool IsAbout(in SystemContext context, NpcDefinition definition, bool night) =>
-        !context.Content.Rules.Clock.Runs || definition.Appears switch
+        !context.Content.Rules.Clock.Runs
+        || definition.Appears switch
         {
             NpcPresence.ByDay => !night,
             NpcPresence.ByNight => night,
@@ -109,7 +112,8 @@ internal static class NpcKit
         NpcPlacement placement,
         bool night,
         int index,
-        out int weight)
+        out int weight
+    )
     {
         var id = index < 0 ? placement.Npc : placement.Others[index].Npc;
         weight = Math.Max(index < 0 ? placement.Weight : placement.Others[index].Weight, 1);
@@ -126,7 +130,8 @@ internal static class NpcKit
         MapId map,
         NpcPlacement placement,
         EntityHandle self,
-        ulong salt)
+        ulong salt
+    )
     {
         var random = Random(context, salt ^ 0x74696C65UL);
         var radius = Math.Min(placement.Radius, NpcPlacement.MaxRadius);
@@ -134,7 +139,8 @@ internal static class NpcKit
         {
             var tile = new TilePosition(
                 placement.Position.X + random.NextInt32((2 * radius) + 1) - radius,
-                placement.Position.Y + random.NextInt32((2 * radius) + 1) - radius);
+                placement.Position.Y + random.NextInt32((2 * radius) + 1) - radius
+            );
             if (!collision.IsBlocked(map, tile, self) && !NearPlayer(context.World, map, tile))
             {
                 return tile;
@@ -150,9 +156,11 @@ internal static class NpcKit
         foreach (var player in world.Query<PlayerProfile, Position>())
         {
             var position = world.Read<Position>(player);
-            if (position.Map == map
+            if (
+                position.Map == map
                 && Math.Abs(position.Tile.X - tile.X) <= PlayerSpaceTiles
-                && Math.Abs(position.Tile.Y - tile.Y) <= PlayerSpaceTiles)
+                && Math.Abs(position.Tile.Y - tile.Y) <= PlayerSpaceTiles
+            )
             {
                 return true;
             }
@@ -172,7 +180,8 @@ internal static class NpcKit
             return kind;
         }
 
-        var random = DeterministicRandom.Create(context.Random.Seed(context.Tick.Tick, RandomStream.Ai) ^ 0x72617265UL)
+        var random = DeterministicRandom
+            .Create(context.Random.Seed(context.Tick.Tick, RandomStream.Ai) ^ 0x72617265UL)
             .Fork(salt);
         return random.NextBool(Math.Min(kind.RareChancePerMille, 1000), 1000) ? rare : kind;
     }
@@ -189,8 +198,10 @@ internal static class NpcKit
         for (var index = -1; index < placement.Others.Length; index++)
         {
             var id = index < 0 ? placement.Npc : placement.Others[index].Npc;
-            if (context.Content.Definitions.Npcs.TryGet(id, out var kind)
-                && (Casts(kind) || (Rare(context, kind) is { } rare && Casts(rare))))
+            if (
+                context.Content.Definitions.Npcs.TryGet(id, out var kind)
+                && (Casts(kind) || (Rare(context, kind) is { } rare && Casts(rare)))
+            )
             {
                 return true;
             }

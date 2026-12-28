@@ -15,18 +15,18 @@ public sealed class MapSceneBuilderTests
     public void GetChunk_BuildsGroundAndFringeSprites()
     {
         var builder = new MapSceneBuilder(SceneFixture.Assets);
-        MapContent map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
+        var map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
 
-        MapChunkDrawList chunk = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
+        var chunk = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
 
-        DrawSprite ground = Assert.IsType<DrawSprite>(Assert.Single(chunk.Ground.Items));
+        var ground = Assert.IsType<DrawSprite>(Assert.Single(chunk.Ground.Items));
         Assert.Equal(SceneFixture.Tileset, ground.Asset);
         Assert.Equal(new RectF(0, 0, 1024, 1024), ground.Destination);
         Assert.Equal(new RectF(0, 0, 32, 32), ground.Source);
         Assert.Equal(SceneLayers.Ground, ground.Layer);
         Assert.Equal(SpriteFlip.Horizontal, ground.Flip);
 
-        DrawSprite fringe = Assert.IsType<DrawSprite>(Assert.Single(chunk.Fringe.Items));
+        var fringe = Assert.IsType<DrawSprite>(Assert.Single(chunk.Fringe.Items));
         Assert.Equal(SceneFixture.Fringe, fringe.Asset);
         Assert.Equal(new RectF(1024, 1024, 1024, 1024), fringe.Destination);
         Assert.Equal(new RectF(32, 0, 32, 32), fringe.Source);
@@ -38,11 +38,11 @@ public sealed class MapSceneBuilderTests
     public void GetChunk_OffsetsTilesByTheirChunk()
     {
         var builder = new MapSceneBuilder(SceneFixture.Assets);
-        MapContent map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(1, 2));
+        var map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(1, 2));
 
-        MapChunkDrawList chunk = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(1, 2));
+        var chunk = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(1, 2));
 
-        DrawSprite ground = Assert.IsType<DrawSprite>(Assert.Single(chunk.Ground.Items));
+        var ground = Assert.IsType<DrawSprite>(Assert.Single(chunk.Ground.Items));
         Assert.Equal(new RectF(32 * 1024, 64 * 1024, 1024, 1024), ground.Destination);
     }
 
@@ -50,10 +50,10 @@ public sealed class MapSceneBuilderTests
     public void GetChunk_ReturnsTheSameListOnACacheHit()
     {
         var builder = new MapSceneBuilder(SceneFixture.Assets);
-        MapContent map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
+        var map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
 
-        MapChunkDrawList first = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
-        MapChunkDrawList second = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
+        var first = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
+        var second = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
 
         Assert.Same(first, second);
         Assert.Equal(1, builder.Misses);
@@ -65,10 +65,10 @@ public sealed class MapSceneBuilderTests
     public void GetChunk_RebuildsAfterAContentRevisionChange()
     {
         var builder = new MapSceneBuilder(SceneFixture.Assets);
-        MapContent map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
+        var map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
 
-        MapChunkDrawList first = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
-        MapChunkDrawList second = builder.GetChunk(map, SceneFixture.RevisionB, new ChunkCoord(0, 0));
+        var first = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
+        var second = builder.GetChunk(map, SceneFixture.RevisionB, new ChunkCoord(0, 0));
 
         Assert.NotSame(first, second);
         Assert.Equal(SceneFixture.RevisionB, builder.Revision);
@@ -81,17 +81,24 @@ public sealed class MapSceneBuilderTests
     {
         var builder = new MapSceneBuilder(SceneFixture.Assets);
         var coord = new ChunkCoord(0, 0);
-        MapContent map = SceneFixture.Map(SceneFixture.MapId, coord);
-        MapChunkDrawList first = builder.GetChunk(map, SceneFixture.RevisionA, coord);
+        var map = SceneFixture.Map(SceneFixture.MapId, coord);
+        var first = builder.GetChunk(map, SceneFixture.RevisionA, coord);
 
         var editedHash = ContentHash.FromUtf8("crybits.rendering.fixture.chunk.edited");
-        MapContent edited = new MapContent(
+        var edited = new MapContent(
             map.Definition,
             map.Chunks.SetItem(
                 coord,
-                SceneFixture.Chunk(coord, editedHash, SceneFixture.Layer((0, 1, 32, 0, TileFlags.None)), SceneFixture.Layer())));
+                SceneFixture.Chunk(
+                    coord,
+                    editedHash,
+                    SceneFixture.Layer((0, 1, 32, 0, TileFlags.None)),
+                    SceneFixture.Layer()
+                )
+            )
+        );
 
-        MapChunkDrawList second = builder.GetChunk(edited, SceneFixture.RevisionA, coord);
+        var second = builder.GetChunk(edited, SceneFixture.RevisionA, coord);
 
         Assert.NotSame(first, second);
         Assert.Equal(2, builder.Misses);
@@ -104,14 +111,12 @@ public sealed class MapSceneBuilderTests
     {
         var builder = new MapSceneBuilder(SceneFixture.Assets);
         var coord = new ChunkCoord(0, 0);
-        MapContent map = SceneFixture.Map(SceneFixture.MapId, coord);
-        MapChunkDrawList first = builder.GetChunk(map, SceneFixture.RevisionA, coord);
+        var map = SceneFixture.Map(SceneFixture.MapId, coord);
+        var first = builder.GetChunk(map, SceneFixture.RevisionA, coord);
 
-        MapContent sameContent = new MapContent(
-            map.Definition,
-            map.Chunks.SetItem(coord, SceneFixture.Chunk(coord)));
+        var sameContent = new MapContent(map.Definition, map.Chunks.SetItem(coord, SceneFixture.Chunk(coord)));
 
-        MapChunkDrawList second = builder.GetChunk(sameContent, SceneFixture.RevisionA, coord);
+        var second = builder.GetChunk(sameContent, SceneFixture.RevisionA, coord);
 
         Assert.Same(first, second);
         Assert.Equal(1, builder.Hits);
@@ -121,16 +126,16 @@ public sealed class MapSceneBuilderTests
     public void Invalidate_DropsOnlyTheEditedChunk()
     {
         var builder = new MapSceneBuilder(SceneFixture.Assets);
-        MapContent map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0), new ChunkCoord(1, 0));
+        var map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0), new ChunkCoord(1, 0));
         builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
         builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(1, 0));
 
-        int dropped = builder.Invalidate(SceneFixture.MapId, new ChunkCoord(0, 0));
+        var dropped = builder.Invalidate(SceneFixture.MapId, new ChunkCoord(0, 0));
 
         Assert.Equal(1, dropped);
         Assert.Equal(1, builder.CachedChunkCount);
 
-        MapChunkDrawList rebuilt = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
+        var rebuilt = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
         Assert.Equal(3, builder.Misses);
         Assert.Equal(0, builder.Hits);
         Assert.NotNull(rebuilt);
@@ -140,11 +145,11 @@ public sealed class MapSceneBuilderTests
     public void Invalidate_WithoutACoordinateDropsTheWholeMap()
     {
         var builder = new MapSceneBuilder(SceneFixture.Assets);
-        MapContent map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0), new ChunkCoord(1, 0));
+        var map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0), new ChunkCoord(1, 0));
         builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
         builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(1, 0));
 
-        int dropped = builder.Invalidate(SceneFixture.MapId);
+        var dropped = builder.Invalidate(SceneFixture.MapId);
 
         Assert.Equal(2, dropped);
         Assert.Equal(0, builder.CachedChunkCount);
@@ -154,9 +159,9 @@ public sealed class MapSceneBuilderTests
     public void Invalidate_LeavesOtherMapsAlone()
     {
         var builder = new MapSceneBuilder(SceneFixture.Assets);
-        var otherMapId = new CryBits.Core.Ids.MapId(new Guid("00000000-0000-0000-0000-0000000000d1"));
-        MapContent map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
-        MapContent other = SceneFixture.Map(otherMapId, new ChunkCoord(0, 0));
+        var otherMapId = new Core.Ids.MapId(new Guid("00000000-0000-0000-0000-0000000000d1"));
+        var map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
+        var other = SceneFixture.Map(otherMapId, new ChunkCoord(0, 0));
         builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
         builder.GetChunk(other, SceneFixture.RevisionA, new ChunkCoord(0, 0));
 
@@ -170,9 +175,9 @@ public sealed class MapSceneBuilderTests
     {
         var paletteWithMissing = new AssetCatalog([SceneFixture.Descriptor(SceneFixture.Fringe, 64, 32)]);
         var builder = new MapSceneBuilder(paletteWithMissing);
-        MapContent map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
+        var map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
 
-        MapChunkDrawList chunk = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
+        var chunk = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
 
         Assert.Empty(chunk.Ground.Items);
         Assert.Single(chunk.Fringe.Items);
@@ -182,14 +187,16 @@ public sealed class MapSceneBuilderTests
     public void GetChunk_EmptyLayersProduceEmptyLists()
     {
         var builder = new MapSceneBuilder(SceneFixture.Assets);
-        MapContent map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
+        var map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
         map = new MapContent(
             map.Definition,
             map.Chunks.SetItem(
                 new ChunkCoord(0, 0),
-                SceneFixture.Chunk(new ChunkCoord(0, 0), TileLayer.Empty, TileLayer.Empty)));
+                SceneFixture.Chunk(new ChunkCoord(0, 0), TileLayer.Empty, TileLayer.Empty)
+            )
+        );
 
-        MapChunkDrawList chunk = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
+        var chunk = builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
 
         Assert.True(chunk.Ground.IsEmpty);
         Assert.True(chunk.Fringe.IsEmpty);
@@ -200,10 +207,10 @@ public sealed class MapSceneBuilderTests
     public void Clear_DropsEveryEntry()
     {
         var builder = new MapSceneBuilder(SceneFixture.Assets);
-        MapContent map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
+        var map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
         builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(0, 0));
 
-        int dropped = builder.Clear();
+        var dropped = builder.Clear();
 
         Assert.Equal(1, dropped);
         Assert.Equal(0, builder.CachedChunkCount);
@@ -213,7 +220,7 @@ public sealed class MapSceneBuilderTests
     public void GetChunk_ThrowsWhenThePayloadIsAbsent()
     {
         var builder = new MapSceneBuilder(SceneFixture.Assets);
-        MapContent map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
+        var map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
 
         Assert.Throws<KeyNotFoundException>(() => builder.GetChunk(map, SceneFixture.RevisionA, new ChunkCoord(4, 4)));
     }

@@ -64,7 +64,7 @@ public enum ProtocolErrorCode : ushort
 /// <remarks>
 /// <para>
 /// This is the typed domain form of the generated wire message
-/// <see cref="CryBits.Networking.Messages.ProtocolError"/>. The domain name is
+/// <see cref="ProtocolError"/>. The domain name is
 /// deliberately different from the generated message type so a file that imports
 /// both namespaces cannot silently bind to the wrong one; use
 /// <see cref="ToMessage"/> and <see cref="FromMessage"/> to cross the boundary.
@@ -112,7 +112,7 @@ public readonly record struct ProtocolRejection(ProtocolErrorCode Code, string D
     /// </exception>
     public static ProtocolRejection FromFrame(in Framing.FrameError error)
     {
-        ProtocolErrorCode code = error.Code switch
+        var code = error.Code switch
         {
             Framing.FrameErrorCode.UnknownMessage => ProtocolErrorCode.UnknownMessage,
             Framing.FrameErrorCode.UnknownChannel => ProtocolErrorCode.BadFrame,
@@ -123,7 +123,8 @@ public readonly record struct ProtocolRejection(ProtocolErrorCode Code, string D
             _ => throw new ArgumentOutOfRangeException(
                 nameof(error),
                 error.Code,
-                "Only fatal framing failures can be reported to the peer; truncated input means read more bytes."),
+                "Only fatal framing failures can be reported to the peer; truncated input means read more bytes."
+            ),
         };
 
         return new ProtocolRejection(code, error.Detail);
@@ -153,8 +154,8 @@ public readonly record struct ProtocolRejection(ProtocolErrorCode Code, string D
     /// </remarks>
     public static ProtocolRejection FromMessage(in ProtocolError message)
     {
-        ushort wire = message.Code;
-        string detail = SanitizeDetail(message.Detail);
+        var wire = message.Code;
+        var detail = SanitizeDetail(message.Detail);
 
         if (wire is >= 1 and <= (ushort)ProtocolErrorCode.Internal)
         {
@@ -163,8 +164,8 @@ public readonly record struct ProtocolRejection(ProtocolErrorCode Code, string D
 
         return new ProtocolRejection(
             ProtocolErrorCode.Internal,
-            SanitizeDetail(
-                "Unknown peer error code " + wire.ToString(CultureInfo.InvariantCulture) + ": " + detail));
+            SanitizeDetail("Unknown peer error code " + wire.ToString(CultureInfo.InvariantCulture) + ": " + detail)
+        );
     }
 
     /// <summary>Returns the code and a bounded, sanitized detail.</summary>
@@ -185,16 +186,14 @@ public readonly record struct ProtocolRejection(ProtocolErrorCode Code, string D
             return string.Empty;
         }
 
-        int length = detail.Length < MaxPeerDetailLength ? detail.Length : MaxPeerDetailLength;
+        var length = detail.Length < MaxPeerDetailLength ? detail.Length : MaxPeerDetailLength;
         var chars = new char[length];
-        for (int i = 0; i < length; i++)
+        for (var i = 0; i < length; i++)
         {
-            char value = detail[i];
+            var value = detail[i];
             chars[i] = char.IsControl(value) ? '?' : value;
         }
 
-        return detail.Length > MaxPeerDetailLength
-            ? new string(chars) + TruncationMarker
-            : new string(chars);
+        return detail.Length > MaxPeerDetailLength ? new string(chars) + TruncationMarker : new string(chars);
     }
 }

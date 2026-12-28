@@ -1,16 +1,16 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Death;
-using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Core;
 
@@ -21,7 +21,7 @@ namespace CryBits.Gameplay.Server.Tests.Systems.Core;
 public sealed class DeathSystemTests
 {
     // Every scenario dies on tick 10 of a 30 Hz zone.
-    private const long RespawnAt = 10 + (CryBits.Content.Rules.DeathRules.DefaultRespawnSeconds * 30);
+    private const long RespawnAt = 10 + (DeathRules.DefaultRespawnSeconds * 30);
 
     /// <summary>Death clears combat, aggro, path, movement, and transfer state and emits the fact once.</summary>
     [Fact]
@@ -60,7 +60,9 @@ public sealed class DeathSystemTests
                 new ZoneId(Guid.Parse("99999999-8888-4777-8666-555555555555")),
                 CoreSystemTestKit.WarpMap,
                 new TilePosition(5, 5),
-                TransferState.Requested));
+                TransferState.Requested
+            )
+        );
 
         zone.StageEvent(new DamageDealtEvent(killer, player, 10, false, new Tick(10)));
         zone.RunPhase(SystemPhase.PostSimulation, 10);
@@ -207,7 +209,8 @@ public sealed class DeathSystemTests
             || tile == new TilePosition(1, 0)
             || tile == new TilePosition(2, 1)
             || tile == new TilePosition(1, 2)
-            || tile == new TilePosition(0, 1));
+            || tile == new TilePosition(0, 1)
+        );
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
@@ -291,7 +294,7 @@ public sealed class DeathSystemTests
         zone.RunPhase(SystemPhase.PostSimulation, 10);
         zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
 
-        ulong revision = zone.World.Revision;
+        var revision = zone.World.Revision;
         var transfer = zone.World.Read<ZoneTransfer>(player);
         var spawn = zone.World.Read<Spawn>(player);
 
@@ -310,9 +313,11 @@ public sealed class DeathSystemTests
     {
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
-            vitals: new VitalsRules(0, 0, 0));
+            vitals: new VitalsRules(0, 0, 0)
+        );
         var zone = CoreSystemTestKit.NewZone(
-            CoreSystemTestKit.NewContent(rules, classStartMap: CoreSystemTestKit.WarpMap));
+            CoreSystemTestKit.NewContent(rules, classStartMap: CoreSystemTestKit.WarpMap)
+        );
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
         zone.World.Add(player, default(ZoneTransfer));
 
@@ -368,7 +373,8 @@ public sealed class DeathSystemTests
             OtherZone,
             CoreSystemTestKit.WarpMap,
             new TilePosition(2, 2),
-            TransferState.Requested);
+            TransferState.Requested
+        );
         zone.World.Add(player, warp);
 
         zone.RunPhase(SystemPhase.PostSimulation, 60);
@@ -398,7 +404,8 @@ public sealed class DeathSystemTests
             OtherZone,
             CoreSystemTestKit.WarpMap,
             new TilePosition(2, 2),
-            TransferState.Requested);
+            TransferState.Requested
+        );
         zone.World.Add(npc, warp);
 
         zone.RunPhase(SystemPhase.PostSimulation, 60);
@@ -430,7 +437,11 @@ public sealed class DeathSystemTests
 
         using (var write = zone.World.Write<Position>(player))
         {
-            write.Value = new Position(CoreSystemTestKit.Map, new WorldPosition(centre.X + 300, centre.Y), Direction.Right);
+            write.Value = new Position(
+                CoreSystemTestKit.Map,
+                new WorldPosition(centre.X + 300, centre.Y),
+                Direction.Right
+            );
         }
 
         using (var write = zone.World.Write<MovementState>(player))
@@ -476,7 +487,7 @@ public sealed class DeathSystemTests
         }
 
         zone.RunPhase(SystemPhase.PostSimulation, RespawnAt + 1);
-        long secondRespawnAt = RespawnAt + 1 + (CryBits.Content.Rules.DeathRules.DefaultRespawnSeconds * 30);
+        var secondRespawnAt = RespawnAt + 1 + (DeathRules.DefaultRespawnSeconds * 30);
         Assert.Equal(secondRespawnAt, zone.World.Read<Spawn>(player).RespawnAtTick);
         Assert.Equal(1, zone.Events<EntityDiedEvent>().Length);
         Assert.Equal(0, zone.Events<EntityRespawnedEvent>().Length);
@@ -530,7 +541,8 @@ public sealed class DeathSystemTests
     {
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
-            vitals: new VitalsRules(0, 0, 0));
+            vitals: new VitalsRules(0, 0, 0)
+        );
         return CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(rules, blocked));
     }
 
@@ -542,13 +554,16 @@ public sealed class DeathSystemTests
     {
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
-            vitals: new VitalsRules(0, 0, 0));
+            vitals: new VitalsRules(0, 0, 0)
+        );
         return CoreSystemTestKit.NewZone(
             CoreSystemTestKit.NewContent(
                 rules,
                 classStartMap: CoreSystemTestKit.WarpMap,
                 includeWarpMap: true,
-                warpMapZone: OtherZone));
+                warpMapZone: OtherZone
+            )
+        );
     }
 
     /// <summary>Runs death and the cross-zone respawn request, returning the state hash.</summary>
@@ -568,11 +583,10 @@ public sealed class DeathSystemTests
     {
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
-            vitals: new VitalsRules(0, 0, 0));
+            vitals: new VitalsRules(0, 0, 0)
+        );
         return CoreSystemTestKit.NewZone(
-            CoreSystemTestKit.NewContent(
-                rules,
-                classStartMap: CoreSystemTestKit.WarpMap,
-                includeWarpMap: true));
+            CoreSystemTestKit.NewContent(rules, classStartMap: CoreSystemTestKit.WarpMap, includeWarpMap: true)
+        );
     }
 }

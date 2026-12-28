@@ -23,7 +23,8 @@ public static class WeatherForecast
             return false;
         }
 
-        return environment.WeatherChance >= 100 || Roll(map, worldTick / PeriodTicks) % 100 < (ulong)Math.Max(0, environment.WeatherChance);
+        return environment.WeatherChance >= 100
+            || Roll(map, worldTick / PeriodTicks) % 100 < (ulong)Math.Max(0, environment.WeatherChance);
     }
 
     // FNV-1a over the map and the period, then mixed so that neighbouring periods differ.

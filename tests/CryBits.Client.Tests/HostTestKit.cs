@@ -1,9 +1,6 @@
-using CryBits.Client.Login;
-using CryBits.Core.Hashing;
-using CryBits.Networking.Abstractions;
-using CryBits.Client;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
+using CryBits.Client.Login;
 using CryBits.Client.Modules;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;
@@ -13,7 +10,9 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
+using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Networking.Abstractions;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests;
@@ -25,14 +24,10 @@ internal static class HostTestKit
 {
     internal static readonly Guid Zone = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
-    internal static ClientCompositionOptions OnlineOptions() => new()
-    {
-        Connection = new ClientConnectionOptions { ZoneId = Zone },
-    };
+    internal static ClientCompositionOptions OnlineOptions() =>
+        new() { Connection = new ClientConnectionOptions { ZoneId = Zone } };
 
-    internal static LiveClientSession Session(
-        ClientCompositionOptions options,
-        ClientModuleHost? modules = null)
+    internal static LiveClientSession Session(ClientCompositionOptions options, ClientModuleHost? modules = null)
     {
         var runtime = new ClientRuntime(new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty));
         return new LiveClientSession(
@@ -41,7 +36,8 @@ internal static class HostTestKit
             runtime,
             new ClientUiLocalPlayer(),
             options,
-            modules: modules);
+            modules: modules
+        );
     }
 
     internal static LiveClientSession Session(
@@ -50,7 +46,8 @@ internal static class HostTestKit
         IContentSnapshotLoader? loader = null,
         ContentCache? cache = null,
         ActiveContent? activeContent = null,
-        ClientModuleHost? modules = null)
+        ClientModuleHost? modules = null
+    )
     {
         var runtime = new ClientRuntime(new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty));
         return new LiveClientSession(
@@ -61,7 +58,8 @@ internal static class HostTestKit
             options,
             cache: cache,
             activeContent: activeContent,
-            modules: modules);
+            modules: modules
+        );
     }
 
     internal sealed class ThrowingConnectionFactory : IClientConnectionFactory
@@ -74,19 +72,20 @@ internal static class HostTestKit
 
     internal sealed class EmptyContentLoader : IContentSnapshotLoader
     {
-        public Task<ContentSnapshotLoadResult> LoadAsync(
-            ContentRevision revision,
-            CancellationToken ct = default) =>
+        public Task<ContentSnapshotLoadResult> LoadAsync(ContentRevision revision, CancellationToken ct = default) =>
             Task.FromResult(
                 ContentSnapshotLoadResult.Ok(
                     new ContentSnapshot(
                         revision.IsEmpty ? new ContentRevision(Zone) : revision,
                         ContentSchemaVersion.Current,
                         DefinitionSet.Empty,
-                        CryBits.Content.Maps.MapCatalog.Empty,
-                        CryBits.Content.Assets.AssetCatalog.Empty,
-                        CryBits.Content.Rules.GameRules.Default,
-                        CryBits.Content.Localization.LocalizationSet.Empty),
-                    CryBits.Core.Hashing.ContentHash.FromUtf8("test-content")));
+                        MapCatalog.Empty,
+                        AssetCatalog.Empty,
+                        GameRules.Default,
+                        LocalizationSet.Empty
+                    ),
+                    ContentHash.FromUtf8("test-content")
+                )
+            );
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Modules;
@@ -9,10 +10,8 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
-using CryBits.Networking.Versioning;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
 using CryBits.Server.Admin;
@@ -22,11 +21,8 @@ using CryBits.Server.Setup;
 using CryBits.Server.Tests.Integration;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Tests.Sessions;
-using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Zones;
 using Microsoft.Extensions.DependencyInjection;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Admin;
 
@@ -43,19 +39,36 @@ public sealed class AdminCommandsTests
 
         var authorization = new RoleAdminAuthorization();
         Assert.True(
-            authorization.Authorize(
-                new AdminCommand("ban", ["Alice"], "account:mod") { AccessLevel = 1 }, AdminPermission.Ban).IsFailure);
+            authorization
+                .Authorize(new AdminCommand("ban", ["Alice"], "account:mod") { AccessLevel = 1 }, AdminPermission.Ban)
+                .IsFailure
+        );
         Assert.True(
-            authorization.Authorize(
-                new AdminCommand("kick", ["Alice"], "account:mod") { AccessLevel = 1 }, AdminPermission.Kick).IsSuccess);
+            authorization
+                .Authorize(new AdminCommand("kick", ["Alice"], "account:mod") { AccessLevel = 1 }, AdminPermission.Kick)
+                .IsSuccess
+        );
         Assert.True(
-            authorization.Authorize(
-                new AdminCommand("ban", ["Alice"], "account:admin") { AccessLevel = 2 }, AdminPermission.Ban).IsSuccess);
+            authorization
+                .Authorize(new AdminCommand("ban", ["Alice"], "account:admin") { AccessLevel = 2 }, AdminPermission.Ban)
+                .IsSuccess
+        );
         Assert.True(
-            authorization.Authorize(
-                new AdminCommand("reload-content", [], "account:player") { AccessLevel = 0 }, AdminPermission.ReloadContent).IsFailure);
+            authorization
+                .Authorize(
+                    new AdminCommand("reload-content", [], "account:player") { AccessLevel = 0 },
+                    AdminPermission.ReloadContent
+                )
+                .IsFailure
+        );
         Assert.True(
-            authorization.Authorize(new AdminCommand("ban", ["Alice"], HostAdminAuthorization.HostRequester), AdminPermission.Ban).IsSuccess);
+            authorization
+                .Authorize(
+                    new AdminCommand("ban", ["Alice"], HostAdminAuthorization.HostRequester),
+                    AdminPermission.Ban
+                )
+                .IsSuccess
+        );
     }
 
     [Fact]
@@ -65,13 +78,14 @@ public sealed class AdminCommandsTests
         await using var harness = new OnlineServerHarness(withBans: true);
         var admin = CreateAdmin(harness);
         harness.Admin = admin;
-        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        var actor = await harness.CompleteHandshakeAsync(ct);
 
         await harness.SendHandshakeAsync(
             harness.Channel!,
             MessageIds.AdminCommandRequest,
             new AdminCommandRequest(AdminActionKind.Kick, "Alice", "no", Guid.Empty, 0, 0),
-            ct);
+            ct
+        );
 
         var reply = await harness.ReadControlAsync(ct);
         Assert.Equal(MessageIds.AdminCommandResult, reply.MessageId);
@@ -100,20 +114,19 @@ public sealed class AdminCommandsTests
         var account = harness.Accounts.Accounts[harness.Account.Id] = harness.Account with { Access = 2 };
         var admin = CreateAdmin(harness);
         harness.Admin = admin;
-        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        var actor = await harness.CompleteHandshakeAsync(ct);
 
         await harness.SendHandshakeAsync(
             harness.Channel!,
             MessageIds.AdminCommandRequest,
             new AdminCommandRequest(AdminActionKind.Ban, "Alice", "cheating", Guid.Empty, 0, 0),
-            ct);
+            ct
+        );
 
         var reply = await harness.ReadControlAsync(ct);
         var result = Assert.IsType<AdminCommandResult>(reply.Payload);
         Assert.Equal((ushort)0, result.ErrorCode);
-        await Wait.UntilAsync(
-            () => actor.State == SessionState.Closed,
-            "the banned session to drain and close");
+        await Wait.UntilAsync(() => actor.State == SessionState.Closed, "the banned session to drain and close");
         Assert.Equal(SessionCloseReason.Banned, actor.CloseReason);
 
         var ban = Assert.Single(((FakeBanRepository)harness.StoreFactory.Bans).Bans);
@@ -124,10 +137,7 @@ public sealed class AdminCommandsTests
         // A new process boundary reads the same durable store: the account stays banned.
         var restarted = new BanService(harness.StoreFactory);
         Assert.True(await restarted.IsAccountBannedAsync(account.Id, ct));
-        var authentication = new AuthenticationService(
-            harness.StoreFactory,
-            harness.PasswordHasher,
-            bans: restarted);
+        var authentication = new AuthenticationService(harness.StoreFactory, harness.PasswordHasher, bans: restarted);
         var login = await authentication.AuthenticateAsync(harness.Username, harness.Password, cancellationToken: ct);
         Assert.True(login.IsFailure);
         Assert.Equal(AuthenticationErrors.AccountBanned, login.Error.Code);
@@ -145,7 +155,7 @@ public sealed class AdminCommandsTests
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness(withBans: true);
         var admin = CreateAdmin(harness);
-        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        var actor = await harness.CompleteHandshakeAsync(ct);
 
         var banned = await admin.ExecuteAsync(new AdminCommand("ban", ["Alice", "rude"]), ct);
         Assert.True(banned.IsSuccess, banned.IsFailure ? banned.Error.Message : null);
@@ -155,10 +165,14 @@ public sealed class AdminCommandsTests
         var stillBanned = await harness.Authentication.AuthenticateAsync(
             harness.Username,
             harness.Password,
-            cancellationToken: ct);
+            cancellationToken: ct
+        );
         Assert.True(stillBanned.IsFailure);
 
-        var missing = await admin.ExecuteAsync(new AdminCommand("unban", ["account:00000000-0000-0000-0000-000000000000"]), ct);
+        var missing = await admin.ExecuteAsync(
+            new AdminCommand("unban", ["account:00000000-0000-0000-0000-000000000000"]),
+            ct
+        );
         Assert.True(missing.IsFailure);
         Assert.Equal(AdminErrors.NotFound, missing.Error.Code);
 
@@ -171,7 +185,8 @@ public sealed class AdminCommandsTests
         var login = await harness.Authentication.AuthenticateAsync(
             harness.Username,
             harness.Password,
-            cancellationToken: ct);
+            cancellationToken: ct
+        );
         Assert.True(login.IsSuccess, login.IsFailure ? login.Error.Message : null);
     }
 
@@ -181,7 +196,7 @@ public sealed class AdminCommandsTests
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness();
         var admin = CreateAdmin(harness);
-        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        var actor = await harness.CompleteHandshakeAsync(ct);
 
         var result = await admin.ExecuteAsync(new AdminCommand("kick", ["Alice", "spam", "in", "chat"]), ct);
 
@@ -202,14 +217,14 @@ public sealed class AdminCommandsTests
         await using var harness = new OnlineServerHarness();
         var moderation = harness.Moderation;
         var admin = CreateAdmin(harness, moderation);
-        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        var actor = await harness.CompleteHandshakeAsync(ct);
 
         var muted = await admin.ExecuteAsync(new AdminCommand("mute", ["Alice"]), ct);
         Assert.True(muted.IsSuccess, muted.IsFailure ? muted.Error.Message : null);
         Assert.True(moderation.IsMuted(harness.Account.Id));
         Assert.True(moderation.IsSilenced(new EntityKey(actor.CharacterId)));
 
-        (int messages, int rejections) = RunChat(harness.Content, moderation, new EntityKey(actor.CharacterId));
+        (var messages, var rejections) = RunChat(harness.Content, moderation, new EntityKey(actor.CharacterId));
         Assert.Equal(0, messages);
         Assert.Equal(1, rejections);
 
@@ -252,14 +267,22 @@ public sealed class AdminCommandsTests
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness(withBans: true);
         harness.Accounts.Accounts[harness.Account.Id] = harness.Account with { Access = 3 };
-        var admin = CreateAdmin(harness, harness.Moderation, recovery: new AccountRecoveryService(
-            harness.StoreFactory, harness.PasswordHasher, new NoSessions()));
-        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        var admin = CreateAdmin(
+            harness,
+            harness.Moderation,
+            recovery: new AccountRecoveryService(harness.StoreFactory, harness.PasswordHasher, new NoSessions())
+        );
+        var actor = await harness.CompleteHandshakeAsync(ct);
         var target = command == "reset-account" ? harness.Username : "Alice";
 
         var result = await admin.ExecuteAsync(
-            new AdminCommand(command, [target], "account:staff") { AccessLevel = requester, RequesterAccountId = Guid.CreateVersion7() },
-            ct);
+            new AdminCommand(command, [target], "account:staff")
+            {
+                AccessLevel = requester,
+                RequesterAccountId = Guid.CreateVersion7(),
+            },
+            ct
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal(AdminErrors.Unauthorized, result.Error.Code);
@@ -275,8 +298,14 @@ public sealed class AdminCommandsTests
         await using var harness = new OnlineServerHarness(withBans: true);
         var bystander = TestData.Account("bob", "unused", id: Guid.CreateVersion7());
         harness.Accounts.Accounts[bystander.Id] = bystander;
-        harness.CharactersRepository.Characters[harness.Character.Id] =
-            TestData.Character("Bob", harness.Account.Id, harness.Character.Id) with { Version = 0 };
+        harness.CharactersRepository.Characters[harness.Character.Id] = TestData.Character(
+            "Bob",
+            harness.Account.Id,
+            harness.Character.Id
+        ) with
+        {
+            Version = 0,
+        };
         var admin = CreateAdmin(harness);
         _ = await harness.CompleteHandshakeAsync(ct);
 
@@ -301,19 +330,19 @@ public sealed class AdminCommandsTests
             if (looked == kind && --remaining == 0)
             {
                 var id = kind == BanKind.Account ? harness.Account.Id : harness.Character.Id;
-                bans.Bans.Add(new BanRecord(Guid.CreateVersion7(), kind, id.ToString("D"), null, "host", DateTimeOffset.UnixEpoch));
+                bans.Bans.Add(
+                    new BanRecord(Guid.CreateVersion7(), kind, id.ToString("D"), null, "host", DateTimeOffset.UnixEpoch)
+                );
             }
         };
 
-        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(ct);
-        SessionActor actor = client.Actor;
+        var client = await harness.ConnectClientAsync(ct);
+        var actor = client.Actor;
         try
         {
             _ = await harness.CompleteHandshakeOnAsync(client, ct);
         }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-        }
+        catch (Exception exception) when (exception is not OutOfMemoryException) { }
 
         await Wait.UntilAsync(() => actor.State == SessionState.Closed, "the banned session to close");
         Assert.Equal(SessionCloseReason.Banned, actor.CloseReason);
@@ -325,18 +354,19 @@ public sealed class AdminCommandsTests
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness();
         var admin = CreateAdmin(harness);
-        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
-        Position before = harness.Zone.World.Read<Position>(actor.SpawnHandle);
+        var actor = await harness.CompleteHandshakeAsync(ct);
+        var before = harness.Zone.World.Read<Position>(actor.SpawnHandle);
 
         var result = await admin.ExecuteAsync(
             new AdminCommand("teleport", ["Alice", TestData.Map.Value.ToString("D"), "10", "12"]),
-            ct);
+            ct
+        );
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         Assert.Equal(before, harness.Zone.World.Read<Position>(actor.SpawnHandle));
 
         _ = harness.Tick();
 
-        Position after = harness.Zone.World.Read<Position>(actor.SpawnHandle);
+        var after = harness.Zone.World.Read<Position>(actor.SpawnHandle);
         Assert.Equal(TestData.Map, after.Map);
         Assert.Equal(new TilePosition(10, 12), after.Tile);
         Assert.True(harness.Zone.World.Entities.IsAlive(actor.SpawnHandle));
@@ -348,14 +378,16 @@ public sealed class AdminCommandsTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness(
-            contentSnapshot: BuildTwoZoneContent(out Guid secondMap),
-            withSecondZone: true);
+            contentSnapshot: BuildTwoZoneContent(out var secondMap),
+            withSecondZone: true
+        );
         var admin = CreateAdmin(harness);
-        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        var actor = await harness.CompleteHandshakeAsync(ct);
 
         var result = await admin.ExecuteAsync(
             new AdminCommand("teleport", ["Alice", secondMap.ToString("D"), "3", "4"]),
-            ct);
+            ct
+        );
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
 
         _ = harness.Tick();
@@ -363,7 +395,7 @@ public sealed class AdminCommandsTests
         Assert.Equal(harness.SecondZoneId, actor.Observer.Zone);
         Assert.False(harness.Zone.World.Entities.IsAlive(actor.SpawnHandle));
         Assert.Equal(1, harness.SecondZone!.World.Entities.AliveCount);
-        EntityHandle moved = EntityHandle.None;
+        var moved = EntityHandle.None;
         foreach (var candidate in harness.SecondZone.World.Entities.Alive())
         {
             moved = candidate;
@@ -382,9 +414,7 @@ public sealed class AdminCommandsTests
         var admin = CreateAdmin(harness);
         _ = await harness.CompleteHandshakeAsync(ct);
 
-        var result = await admin.ExecuteAsync(
-            new AdminCommand("announce", ["Server", "restart", "soon"]),
-            ct);
+        var result = await admin.ExecuteAsync(new AdminCommand("announce", ["Server", "restart", "soon"]), ct);
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         Assert.Equal("1", result.Value.Values["delivered"]);
 
@@ -416,7 +446,7 @@ public sealed class AdminCommandsTests
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness();
         var admin = CreateAdmin(harness);
-        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        var actor = await harness.CompleteHandshakeAsync(ct);
 
         var result = await admin.ExecuteAsync(new AdminCommand("save-all", []), ct);
 
@@ -432,15 +462,17 @@ public sealed class AdminCommandsTests
         var worker = new NeverCompletingWorker();
         var persistence = new TickCharacterPersistence(
             worker,
-            new CryBits.Core.Time.TickRate(30),
-            new TickPersistenceOptions { Capacity = 8, DebounceSeconds = 1 });
+            new TickRate(30),
+            new TickPersistenceOptions { Capacity = 8, DebounceSeconds = 1 }
+        );
         var record = TestData.Character() with { Version = 0 };
         var spawn = TestSpawns.Spawn(record, new EntityKey(record.Id));
 
         var result = await persistence.SaveAllAsync(
-            [new CryBits.Server.Accounts.SessionCharacter(spawn)],
+            [new SessionCharacter(spawn)],
             TimeSpan.FromMilliseconds(30),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.False(result.Flushed);
         Assert.Equal(1, result.Pending);
@@ -455,7 +487,7 @@ public sealed class AdminCommandsTests
         var source = new ScriptedReloadSource();
         var admin = CreateAdmin(harness, reloadSource: source);
         var original = harness.Readiness.ContentRevision;
-        var next = new CryBits.Core.Ids.ContentRevision(Guid.Parse("a3000000-0000-4000-8000-000000000001"));
+        var next = new ContentRevision(Guid.Parse("a3000000-0000-4000-8000-000000000001"));
         source.Next = Result<ContentSnapshot>.Ok(harness.Content.WithRevision(next));
 
         var reloaded = await admin.ExecuteAsync(new AdminCommand("reload-content", []), ct);
@@ -489,7 +521,8 @@ public sealed class AdminCommandsTests
 
         var denied = await admin.ExecuteAsync(
             new AdminCommand("ban", ["Alice"], "account:player") { AccessLevel = 0 },
-            ct);
+            ct
+        );
         Assert.True(denied.IsFailure);
         Assert.Equal(AdminErrors.Unauthorized, denied.Error.Code);
 
@@ -509,7 +542,6 @@ public sealed class AdminCommandsTests
         Assert.Equal(AdminErrors.NotFound, audits[2].ErrorCode);
     }
 
-
     [Fact]
     public async Task Address_ban_blocks_login_and_character_ban_blocks_selection()
     {
@@ -525,24 +557,20 @@ public sealed class AdminCommandsTests
         var allowed = await auth.AuthenticateAsync(harness.Username, harness.Password, "203.0.113.10", ct);
         Assert.True(allowed.IsSuccess, allowed.IsFailure ? allowed.Error.Message : null);
 
-        Assert.True((await bans.BanAsync(
-            BanKind.Character,
-            TestData.CharacterId.ToString("D"),
-            null,
-            "host",
-            ct)).IsSuccess);
+        Assert.True(
+            (await bans.BanAsync(BanKind.Character, TestData.CharacterId.ToString("D"), null, "host", ct)).IsSuccess
+        );
         var client = await harness.ConnectClientAsync(ct);
         Assert.Equal((ushort)0, (await harness.SignInAsync(client.Channel, ct)).ErrorCode);
         await harness.SendHandshakeAsync(
             client.Channel,
             MessageIds.SelectCharacter,
             new SelectCharacter(TestData.CharacterId),
-            ct);
+            ct
+        );
         var rejection = await harness.ReadControlAsync(client.Channel, ct);
         Assert.Equal(MessageIds.ProtocolError, rejection.MessageId);
-        Assert.Equal(
-            (ushort)ProtocolErrorCode.AuthFailed,
-            Assert.IsType<CryBits.Networking.Messages.ProtocolError>(rejection.Payload).Code);
+        Assert.Equal((ushort)ProtocolErrorCode.AuthFailed, Assert.IsType<ProtocolError>(rejection.Payload).Code);
     }
 
     [Fact]
@@ -551,7 +579,7 @@ public sealed class AdminCommandsTests
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness(withBans: true, remoteAddress: "203.0.113.5");
         var admin = CreateAdmin(harness);
-        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        var actor = await harness.CompleteHandshakeAsync(ct);
 
         var result = await admin.ExecuteAsync(new AdminCommand("ban", ["address:203.0.113.5", "flood"]), ct);
 
@@ -559,8 +587,9 @@ public sealed class AdminCommandsTests
         Assert.Equal("Address", result.Value.Values["kind"]);
         await Wait.UntilAsync(() => actor.State == SessionState.Closed, "the address-banned session to close");
         Assert.Equal(SessionCloseReason.Banned, actor.CloseReason);
-        Assert.Single(((FakeBanRepository)harness.StoreFactory.Bans).Bans,
-            ban => ban.Kind == BanKind.Address && ban.Target == "203.0.113.5");
+        Assert.Single(((FakeBanRepository)harness.StoreFactory.Bans).Bans, ban =>
+            ban.Kind == BanKind.Address && ban.Target == "203.0.113.5"
+        );
     }
 
     [Fact]
@@ -568,14 +597,16 @@ public sealed class AdminCommandsTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness(
-            contentSnapshot: OnlineServerHarness.BuildContent([new TilePosition(10, 12)]));
+            contentSnapshot: OnlineServerHarness.BuildContent([new TilePosition(10, 12)])
+        );
         var admin = CreateAdmin(harness);
-        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
-        Position before = harness.Zone.World.Read<Position>(actor.SpawnHandle);
+        var actor = await harness.CompleteHandshakeAsync(ct);
+        var before = harness.Zone.World.Read<Position>(actor.SpawnHandle);
 
         var result = await admin.ExecuteAsync(
             new AdminCommand("teleport", ["Alice", TestData.Map.Value.ToString("D"), "10", "12"]),
-            ct);
+            ct
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal(AdminErrors.InvalidArguments, result.Error.Code);
@@ -590,13 +621,14 @@ public sealed class AdminCommandsTests
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness();
         var admin = CreateAdmin(harness);
-        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
-        Position before = harness.Zone.World.Read<Position>(actor.SpawnHandle);
+        var actor = await harness.CompleteHandshakeAsync(ct);
+        var before = harness.Zone.World.Read<Position>(actor.SpawnHandle);
         Assert.True(harness.Zone.World.Remove<AttackState>(actor.SpawnHandle));
 
         var result = await admin.ExecuteAsync(
             new AdminCommand("teleport", ["Alice", TestData.Map.Value.ToString("D"), "10", "12"]),
-            ct);
+            ct
+        );
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
 
         harness.Host.Placement.ExecuteSpawnRequests(new Tick(100));
@@ -611,8 +643,8 @@ public sealed class AdminCommandsTests
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness();
         var admin = CreateAdmin(harness);
-        SessionActor active = await harness.CompleteHandshakeAsync(ct);
-        OnlineServerHarness.OnlineClient connecting = await harness.ConnectClientAsync(ct);
+        var active = await harness.CompleteHandshakeAsync(ct);
+        var connecting = await harness.ConnectClientAsync(ct);
 
         var result = await admin.ExecuteAsync(new AdminCommand("announce", ["Server", "soon"]), ct);
 
@@ -655,15 +687,11 @@ public sealed class AdminCommandsTests
     public async Task Ipv6_address_ban_disconnects_an_active_session_in_the_range()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var harness = new OnlineServerHarness(
-            withBans: true,
-            remoteAddress: "2001:db8:1:2:bbbb::2");
+        await using var harness = new OnlineServerHarness(withBans: true, remoteAddress: "2001:db8:1:2:bbbb::2");
         var admin = CreateAdmin(harness);
-        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        var actor = await harness.CompleteHandshakeAsync(ct);
 
-        var result = await admin.ExecuteAsync(
-            new AdminCommand("ban", ["address:2001:db8:1:2:aaaa::1", "flood"]),
-            ct);
+        var result = await admin.ExecuteAsync(new AdminCommand("ban", ["address:2001:db8:1:2:aaaa::1", "flood"]), ct);
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         Assert.Equal("2001:db8:1:2::/64", result.Value.Values["target"]);
@@ -679,7 +707,8 @@ public sealed class AdminCommandsTests
         var store = new FakePersistenceStoreFactory(
             new FakeAccountRepository(),
             new FakeCharacterRepository(),
-            adminAudit: audits);
+            adminAudit: audits
+        );
         var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
         var requesterAccount = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000001");
 
@@ -691,20 +720,24 @@ public sealed class AdminCommandsTests
                     AccessLevel = 0,
                     RequesterAccountId = requesterAccount,
                 },
-                ct);
+                ct
+            );
             Assert.True(denied.IsFailure);
             Assert.Equal(AdminErrors.Unauthorized, denied.Error.Code);
 
             var unknown = await admin.ExecuteAsync(
                 new AdminCommand($"unknown-{index}", ["Alice"], "account:player"),
-                ct);
+                ct
+            );
             Assert.True(unknown.IsFailure);
             Assert.Equal(AdminErrors.UnknownCommand, unknown.Error.Code);
         }
 
         Assert.Equal(2, audits.Records.Count);
         Assert.Contains(audits.Records, record => record.Command == "kick" && record.Outcome == "denied");
-        Assert.Contains(audits.Records, record => record.Command == "unknown-0" && record.ErrorCode == AdminErrors.UnknownCommand);
+        Assert.Contains(audits.Records, record =>
+            record.Command == "unknown-0" && record.ErrorCode == AdminErrors.UnknownCommand
+        );
     }
 
     [Fact]
@@ -715,7 +748,8 @@ public sealed class AdminCommandsTests
         var store = new FakePersistenceStoreFactory(
             new FakeAccountRepository(),
             new FakeCharacterRepository(),
-            adminAudit: audits);
+            adminAudit: audits
+        );
         var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
 
         var result = await admin.ExecuteAsync(new AdminCommand("kick", ["Alice", "spam", "reason"]), ct);
@@ -733,7 +767,8 @@ public sealed class AdminCommandsTests
         var store = new FakePersistenceStoreFactory(
             new FakeAccountRepository(),
             new FakeCharacterRepository(),
-            adminAudit: new FailingAdminAuditRepository());
+            adminAudit: new FailingAdminAuditRepository()
+        );
         var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
 
         var result = await admin.ExecuteAsync(new AdminCommand("status", []), ct);
@@ -742,18 +777,18 @@ public sealed class AdminCommandsTests
         Assert.Equal(AdminErrors.PersistenceFailed, result.Error.Code);
     }
 
-    private sealed class FailingAdminAuditRepository : CryBits.Persistence.Repositories.IAdminAuditRepository
+    private sealed class FailingAdminAuditRepository : Persistence.Repositories.IAdminAuditRepository
     {
-        public Task<Result> RecordAsync(
-            AdminAuditRecord record,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result.Fail(CryBits.Persistence.PersistenceErrors.InvalidStateError("audit store down")));
+        public Task<Result> RecordAsync(AdminAuditRecord record, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result.Fail(PersistenceErrors.InvalidStateError("audit store down")));
 
         public Task<Result<ImmutableArray<AdminAuditRecord>>> ListRecentAsync(
             int limit,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result<ImmutableArray<AdminAuditRecord>>.Fail(
-                CryBits.Persistence.PersistenceErrors.InvalidStateError("audit store down")));
+            CancellationToken cancellationToken = default
+        ) =>
+            Task.FromResult(
+                Result<ImmutableArray<AdminAuditRecord>>.Fail(PersistenceErrors.InvalidStateError("audit store down"))
+            );
     }
 
     private sealed class NoSessions : IAccountSessionTerminator
@@ -765,7 +800,8 @@ public sealed class AdminCommandsTests
         OnlineServerHarness harness,
         ModerationCache? moderation = null,
         IContentReloadSource? reloadSource = null,
-        AccountRecoveryService? recovery = null) =>
+        AccountRecoveryService? recovery = null
+    ) =>
         new(
             harness.Manager,
             harness.World,
@@ -778,7 +814,8 @@ public sealed class AdminCommandsTests
             tickPersistence: harness.Persistence,
             content: harness.Readiness,
             reloadSource: reloadSource,
-            timeProvider: TimeProvider.System);
+            timeProvider: TimeProvider.System
+        );
 
     private static AdminAuditRecord[] Audits(OnlineServerHarness harness) =>
         [.. ((FakeAdminAuditRepository)harness.StoreFactory.AdminAudit).Records];
@@ -786,54 +823,51 @@ public sealed class AdminCommandsTests
     private static (int Messages, int Rejections) RunChat(
         ContentSnapshot content,
         ModerationCache moderation,
-        EntityKey key)
+        EntityKey key
+    )
     {
-        using var services = new ServiceCollection()
-            .AddSingleton(moderation)
-            .BuildServiceProvider();
-        var layout = new ProductionServerZoneLayout(
-            [TestData.Zone],
-            new NullSnapshotSink(),
-            services: services);
-        ZoneState zone = layout.Zones[0].Factory!(content);
-        ChatSystem chat = Assert.IsType<ChatSystem>(
-            layout.Zones[0].ScheduledSystems.Single(system => system.SystemType == typeof(ChatSystem)).Instance);
-        EntityHandle player = ReplicationTestKit.NewPlayer(zone, 10, 10, "Alice", key);
+        using var services = new ServiceCollection().AddSingleton(moderation).BuildServiceProvider();
+        var layout = new ProductionServerZoneLayout([TestData.Zone], new NullSnapshotSink(), services: services);
+        var zone = layout.Zones[0].Factory!(content);
+        var chat = Assert.IsType<ChatSystem>(
+            layout.Zones[0].ScheduledSystems.Single(system => system.SystemType == typeof(ChatSystem)).Instance
+        );
+        var player = ReplicationTestKit.NewPlayer(zone, 10, 10, "Alice", key);
         var boundary = new BuffersPhaseBoundary(zone.World);
         boundary.Commands.Add(
-            new CryBits.Contracts.Modules.PlayerCommand<CryBits.Gameplay.Shared.Chat.SendChat>(
+            new PlayerCommand<Gameplay.Shared.Chat.SendChat>(
                 player,
                 1,
-                new CryBits.Gameplay.Shared.Chat.SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Global, "hello", string.Empty)));
-        zone.BeginTick(new CryBits.Core.Time.Tick(1), content);
+                new Gameplay.Shared.Chat.SendChat(Gameplay.Shared.Chat.ChatChannel.Global, "hello", string.Empty)
+            )
+        );
+        zone.BeginTick(new Tick(1), content);
         var context = new SystemContext(
             zone.World,
             content,
-            new TickContext(
-                new CryBits.Core.Time.Tick(1),
-                new CryBits.Core.Time.TickRate(30),
-                content.Revision,
-                zone.WorldSeed),
+            new TickContext(new Tick(1), new TickRate(30), content.Revision, zone.WorldSeed),
             zone.Spatial,
             zone.Random,
             boundary.Commands,
             boundary.Events,
-            boundary.Structural);
+            boundary.Structural
+        );
         chat.Execute(in context);
         boundary.Events.EndPhase();
         zone.EndTick();
         return (
-            boundary.Events.Read<CryBits.Gameplay.Shared.Chat.ChatMessageEvent>().Length,
-            boundary.Events.Read<CryBits.Contracts.Common.CommandRejectedEvent>().Length);
+            boundary.Events.Read<Gameplay.Shared.Chat.ChatMessageEvent>().Length,
+            boundary.Events.Read<Contracts.Common.CommandRejectedEvent>().Length
+        );
     }
 
     private static ContentSnapshot BuildTwoZoneContent(out Guid secondMapId)
     {
-        ContentSnapshot basic = OnlineServerHarness.BuildContent();
-        MapContent source = basic.Maps.Get(TestData.Map);
+        var basic = OnlineServerHarness.BuildContent();
+        var source = basic.Maps.Get(TestData.Map);
         var secondMap = Guid.Parse("a4000000-0000-4000-8000-000000000001");
         secondMapId = secondMap;
-        MapDefinition secondDefinition = source.Definition with
+        var secondDefinition = source.Definition with
         {
             Id = new MapId(secondMap),
             Zone = new ZoneId(Guid.Parse("12121212-1212-1212-1212-121212121212")),
@@ -844,19 +878,19 @@ public sealed class AdminCommandsTests
             basic.Revision,
             basic.SchemaVersion,
             basic.Definitions,
-            new MapCatalog(
-            [
+            new MapCatalog([
                 new MapContent(source.Definition, source.Chunks),
                 new MapContent(secondDefinition, source.Chunks),
             ]),
             basic.Assets,
             basic.Rules,
-            basic.Localization);
+            basic.Localization
+        );
     }
 
     private sealed class NullSnapshotSink : ICharacterSaveSink
     {
-        public bool TryEnqueue(in CryBits.Gameplay.Server.Saving.CharacterSave snapshot) => true;
+        public bool TryEnqueue(in CharacterSave snapshot) => true;
     }
 
     private sealed class ScriptedReloadSource : IContentReloadSource
@@ -888,7 +922,8 @@ public sealed class AdminCommandsTests
             string changeType,
             string changeJson,
             Guid changeId,
-        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default) => false;
+            ImmutableArray<ItemHistoryRecord> history = default
+        ) => false;
 
         public bool IsJointSavePending(Guid changeId) => false;
 

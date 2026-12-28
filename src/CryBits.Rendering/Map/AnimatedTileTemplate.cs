@@ -17,4 +17,5 @@ public readonly record struct AnimatedTileTemplate(
     RectF Destination,
     int Layer,
     int YSort,
-    SpriteFlip Flip);
+    SpriteFlip Flip
+);

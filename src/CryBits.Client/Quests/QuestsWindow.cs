@@ -1,12 +1,10 @@
 using System.Collections.Immutable;
-using CryBits.Client.Screens;
-using CryBits.Gameplay.Shared.Quests;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
-using CryBits.Content.Catalogs;
+using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Rendering.Views;
+using CryBits.Gameplay.Shared.Quests;
 
 namespace CryBits.Client.Quests;
 
@@ -33,28 +31,31 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
     public string MarkFor(ContentId<NpcDefinition> npc)
     {
         var definitions = Context.Content.Definitions;
-        if (!definitions.Npcs.TryGet(npc, out NpcDefinition? speaker)
+        if (
+            !definitions.Npcs.TryGet(npc, out var speaker)
             || speaker.Conversation is not { } conversation
-            || !definitions.Get<DialogueDefinition>().TryGet(conversation, out DialogueDefinition? dialogue))
+            || !definitions.Get<DialogueDefinition>().TryGet(conversation, out var dialogue)
+        )
         {
             return string.Empty;
         }
 
         var offered = false;
-        foreach (DialogueNode node in dialogue.Nodes)
+        foreach (var node in dialogue.Nodes)
         {
-            foreach (DialogueChoice choice in node.Choices)
+            foreach (var choice in node.Choices)
             {
                 if (choice.FinishesQuest is { } finished && StateOf(finished) == QuestState.Ready)
                 {
                     return "?";
                 }
 
-                offered |= choice.StartsQuest is { } started
+                offered |=
+                    choice.StartsQuest is { } started
                     && node.Conditions.IsEmpty
                     && choice.Conditions.IsEmpty
                     && StateOf(started) == QuestState.Available
-                    && definitions.Get<QuestDefinition>().TryGet(started, out QuestDefinition? quest)
+                    && definitions.Get<QuestDefinition>().TryGet(started, out var quest)
                     && quest.StartConditions.IsEmpty
                     && Meets(node.When)
                     && Meets(choice.When);
@@ -72,21 +73,24 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
     {
         if (Entry(id) is { } entry)
         {
-            return entry.Done ? QuestState.Done : IsReady(entry) ? QuestState.Ready : QuestState.Active;
+            return entry.Done ? QuestState.Done
+                : IsReady(entry) ? QuestState.Ready
+                : QuestState.Active;
         }
 
-        return Context.Content.Definitions.Get<QuestDefinition>().TryGet(id, out QuestDefinition? quest)
+        return
+            Context.Content.Definitions.Get<QuestDefinition>().TryGet(id, out var quest)
             && Context.Player.Level >= quest.MinLevel
             && (quest.Requires is not { } before || Entry(before) is { Done: true })
-                ? QuestState.Available
-                : QuestState.Locked;
+            ? QuestState.Available
+            : QuestState.Locked;
     }
 
     private QuestEntry? Entry(ContentId<QuestDefinition> id)
     {
         if (Context.Self?.QuestLog is { } log)
         {
-            foreach (QuestEntry entry in log)
+            foreach (var entry in log)
             {
                 if (entry.Quest == id)
                 {
@@ -108,7 +112,7 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
             return lines;
         }
 
-        foreach (QuestEntry entry in log)
+        foreach (var entry in log)
         {
             if (!entry.Quest.IsEmpty)
             {
@@ -124,7 +128,7 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
     public IReadOnlyList<QuestLine> ActiveQuests()
     {
         var lines = new List<QuestLine>();
-        foreach (QuestLine quest in Quests())
+        foreach (var quest in Quests())
         {
             if (!quest.Done)
             {
@@ -140,19 +144,22 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
     public string QuestTrackerText()
     {
         var lines = new List<string>();
-        foreach (QuestLine quest in ActiveQuests())
+        foreach (var quest in ActiveQuests())
         {
-            string status = quest.Ready
+            var status = quest.Ready
                 ? Context.Texts.Local("ui.quest.status_ready_short", "ready to hand in")
                 : Context.Texts.Local("ui.quest.status_active_short", "active");
             lines.Add(Context.Texts.Format("ui.quest.tracker_entry", "{0} ({1})", quest.Name, status));
-            foreach (QuestObjectiveLine objective in quest.Objectives)
+            foreach (var objective in quest.Objectives)
             {
-                lines.Add(Context.Texts.Format(
-                    "ui.quest.objective_line",
-                    "  {0} {1}",
-                    objective.Met ? "[x]" : "[ ]",
-                    objective.Text));
+                lines.Add(
+                    Context.Texts.Format(
+                        "ui.quest.objective_line",
+                        "  {0} {1}",
+                        objective.Met ? "[x]" : "[ ]",
+                        objective.Text
+                    )
+                );
             }
         }
 
@@ -163,33 +170,35 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
     /// <returns>The quest log text.</returns>
     public string QuestLogText()
     {
-        IReadOnlyList<QuestLine> quests = Quests();
+        var quests = Quests();
         if (quests.Count == 0)
         {
             return Context.Texts.Local("ui.quest.none", "No quests yet.");
         }
 
         var lines = new List<string>();
-        foreach (QuestLine quest in quests)
+        foreach (var quest in quests)
         {
-            string status = quest.Done
-                ? Context.Texts.Local("ui.quest.status_done", "Done")
-                : quest.Ready
-                    ? Context.Texts.Local("ui.quest.status_ready", "Ready to hand in")
-                    : Context.Texts.Local("ui.quest.status_active", "Active");
+            var status =
+                quest.Done ? Context.Texts.Local("ui.quest.status_done", "Done")
+                : quest.Ready ? Context.Texts.Local("ui.quest.status_ready", "Ready to hand in")
+                : Context.Texts.Local("ui.quest.status_active", "Active");
             lines.Add(Context.Texts.Format("ui.quest.log_entry", "[{0}] {1}", status, quest.Name));
             if (quest.Description.Length > 0)
             {
                 lines.Add("  " + quest.Description);
             }
 
-            foreach (QuestObjectiveLine objective in quest.Objectives)
+            foreach (var objective in quest.Objectives)
             {
-                lines.Add(Context.Texts.Format(
-                    "ui.quest.objective_line",
-                    "  {0} {1}",
-                    objective.Met ? "[x]" : "[ ]",
-                    objective.Text));
+                lines.Add(
+                    Context.Texts.Format(
+                        "ui.quest.objective_line",
+                        "  {0} {1}",
+                        objective.Met ? "[x]" : "[ ]",
+                        objective.Text
+                    )
+                );
             }
 
             lines.Add(Context.Texts.Format("ui.quest.log_rewards", "  Rewards: {0}", quest.Rewards));
@@ -200,8 +209,8 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
 
     private QuestLine BuildQuestLine(in QuestEntry entry)
     {
-        ContentSnapshot content = Context.Content;
-        if (!content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out QuestDefinition? quest))
+        var content = Context.Content;
+        if (!content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out var quest))
         {
             return new QuestLine(
                 entry.Quest,
@@ -210,20 +219,25 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
                 entry.Done,
                 false,
                 [],
-                Context.Texts.Local("ui.quest.reward_none", "None"));
+                Context.Texts.Local("ui.quest.reward_none", "None")
+            );
         }
 
         var objectives = new List<QuestObjectiveLine>(quest.Objectives.Length);
         var allMet = quest.Objectives.Length > 0;
-        for (var index = 0; index < quest.Objectives.Length && index < CryBits.Gameplay.Shared.Quests.QuestLog.MaxObjectives; index++)
+        for (
+            var index = 0;
+            index < quest.Objectives.Length && index < Gameplay.Shared.Quests.QuestLog.MaxObjectives;
+            index++
+        )
         {
-            QuestObjective objective = quest.Objectives[index];
+            var objective = quest.Objectives[index];
             int current;
             string target;
             if (objective.Kill is { } kill)
             {
                 current = entry.Kills(index);
-                target = content.Definitions.Npcs.TryGet(kill, out NpcDefinition? npc)
+                target = content.Definitions.Npcs.TryGet(kill, out var npc)
                     ? Context.Texts.Text(npc.Name)
                     : Context.Texts.Local("ui.quest.unknown_npc", "Unknown NPC");
             }
@@ -238,16 +252,22 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
                 target = Context.Texts.Format(
                     "ui.quest.objective_talk",
                     "Talk to {0}",
-                    content.Definitions.Npcs.TryGet(talk, out NpcDefinition? speaker)
+                    content.Definitions.Npcs.TryGet(talk, out var speaker)
                         ? Context.Texts.Text(speaker.Name)
-                        : Context.Texts.Local("ui.quest.unknown_npc", "Unknown NPC"));
+                        : Context.Texts.Local("ui.quest.unknown_npc", "Unknown NPC")
+                );
             }
             else
             {
                 current = entry.Kills(index);
-                target = objective.Reach is { } place && content.Maps.TryGet(place, out var map)
-                    ? Context.Texts.Format("ui.quest.objective_reach", "Go to {0}", Context.Texts.Text(map.Definition.Name))
-                    : Context.Texts.Local("ui.quest.unknown_objective", "Unknown objective");
+                target =
+                    objective.Reach is { } place && content.Maps.TryGet(place, out var map)
+                        ? Context.Texts.Format(
+                            "ui.quest.objective_reach",
+                            "Go to {0}",
+                            Context.Texts.Text(map.Definition.Name)
+                        )
+                        : Context.Texts.Local("ui.quest.unknown_objective", "Unknown objective");
             }
 
             if (!objective.Label.IsEmpty)
@@ -256,18 +276,22 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
             }
 
             // Two objectives for one item need their sum, as the server counts them.
-            bool met = current >= Needed(quest, objective);
+            var met = current >= Needed(quest, objective);
             allMet &= met;
-            objectives.Add(new QuestObjectiveLine(
-                Context.Texts.Format(
-                    "ui.quest.objective_progress",
-                    "{0} {1}/{2}",
-                    target,
+            objectives.Add(
+                new QuestObjectiveLine(
+                    Context.Texts.Format(
+                        "ui.quest.objective_progress",
+                        "{0} {1}/{2}",
+                        target,
+                        current,
+                        objective.Count
+                    ),
                     current,
-                    objective.Count),
-                current,
-                objective.Count,
-                met));
+                    objective.Count,
+                    met
+                )
+            );
         }
 
         return new QuestLine(
@@ -277,7 +301,8 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
             entry.Done,
             !entry.Done && allMet,
             objectives,
-            BuildRewards(quest));
+            BuildRewards(quest)
+        );
     }
 
     private string BuildRewards(QuestDefinition quest)
@@ -288,13 +313,11 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
             parts.Add(Context.Texts.Format("ui.quest.reward_experience", "{0} experience", quest.Experience));
         }
 
-        foreach (ItemStackDefinition reward in quest.Rewards)
+        foreach (var reward in quest.Rewards)
         {
-            parts.Add(Context.Texts.Format(
-                "ui.quest.reward_item",
-                "{0} x{1}",
-                Context.Names.Item(reward.Item),
-                reward.Amount));
+            parts.Add(
+                Context.Texts.Format("ui.quest.reward_item", "{0} x{1}", Context.Names.Item(reward.Item), reward.Amount)
+            );
         }
 
         return parts.Count == 0 ? Context.Texts.Local("ui.quest.reward_none", "None") : string.Join(", ", parts);
@@ -307,7 +330,7 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
         {
             for (var index = 0; index < inventory.Slots.Length; index++)
             {
-                InventorySlotView slot = inventory[index];
+                var slot = inventory[index];
                 if (!slot.IsEmpty && slot.Item == item)
                 {
                     total += slot.Amount;
@@ -325,7 +348,7 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
             return false;
         }
 
-        foreach (QuestEntry entry in log)
+        foreach (var entry in log)
         {
             if (!entry.Quest.IsEmpty && !entry.Done)
             {
@@ -339,7 +362,7 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
     /// <inheritdoc />
     public override void Update()
     {
-        ImmutableArray<QuestEntry>? current = Context.Self?.QuestLog;
+        var current = Context.Self?.QuestLog;
         if (current == _lastQuestLog)
         {
             return;
@@ -352,20 +375,24 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
             return;
         }
 
-        int slots = Math.Min(old.Length, now.Length);
+        var slots = Math.Min(old.Length, now.Length);
         for (var slot = 0; slot < slots; slot++)
         {
-            QuestEntry before = old[slot];
-            QuestEntry after = now[slot];
+            var before = old[slot];
+            var after = now[slot];
             if (before.Quest.IsEmpty && !after.Quest.IsEmpty)
             {
-                Context.Log.Add(Context.Texts.Format("ui.quest.accepted", "Quest accepted: {0}", QuestName(after.Quest)));
+                Context.Log.Add(
+                    Context.Texts.Format("ui.quest.accepted", "Quest accepted: {0}", QuestName(after.Quest))
+                );
                 continue;
             }
 
             if (!before.Quest.IsEmpty && after.Quest.IsEmpty)
             {
-                Context.Log.Add(Context.Texts.Format("ui.quest.removed", "Quest removed: {0}", QuestName(before.Quest)));
+                Context.Log.Add(
+                    Context.Texts.Format("ui.quest.removed", "Quest removed: {0}", QuestName(before.Quest))
+                );
                 continue;
             }
 
@@ -376,13 +403,21 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
 
             if (!before.Done && after.Done)
             {
-                Context.Log.Add(Context.Texts.Format("ui.quest.complete", "Quest complete: {0}", QuestName(after.Quest)));
-                Context.Log.Announce(Context.Texts.Format("ui.quest.complete", "Quest complete: {0}", QuestName(after.Quest)));
+                Context.Log.Add(
+                    Context.Texts.Format("ui.quest.complete", "Quest complete: {0}", QuestName(after.Quest))
+                );
+                Context.Log.Announce(
+                    Context.Texts.Format("ui.quest.complete", "Quest complete: {0}", QuestName(after.Quest))
+                );
             }
             else if (!before.Done && !after.Done && !IsReady(before) && IsReady(after))
             {
-                Context.Log.Add(Context.Texts.Format("ui.quest.ready", "Quest ready to hand in: {0}", QuestName(after.Quest)));
-                Context.Log.Announce(Context.Texts.Format("ui.quest.ready_notice", "Quest ready: {0}", QuestName(after.Quest)));
+                Context.Log.Add(
+                    Context.Texts.Format("ui.quest.ready", "Quest ready to hand in: {0}", QuestName(after.Quest))
+                );
+                Context.Log.Announce(
+                    Context.Texts.Format("ui.quest.ready_notice", "Quest ready: {0}", QuestName(after.Quest))
+                );
             }
         }
     }
@@ -400,17 +435,23 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
 
     private bool IsReady(in QuestEntry entry)
     {
-        if (entry.Done
-            || !Context.Content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out QuestDefinition? quest)
-            || quest.Objectives.Length == 0)
+        if (
+            entry.Done
+            || !Context.Content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out var quest)
+            || quest.Objectives.Length == 0
+        )
         {
             return false;
         }
 
-        for (var index = 0; index < quest.Objectives.Length && index < CryBits.Gameplay.Shared.Quests.QuestLog.MaxObjectives; index++)
+        for (
+            var index = 0;
+            index < quest.Objectives.Length && index < Gameplay.Shared.Quests.QuestLog.MaxObjectives;
+            index++
+        )
         {
-            QuestObjective objective = quest.Objectives[index];
-            int have = objective.Item is { } item ? Carried(item) : entry.Kills(index);
+            var objective = quest.Objectives[index];
+            var have = objective.Item is { } item ? Carried(item) : entry.Kills(index);
             if (have < Needed(quest, objective))
             {
                 return false;
@@ -421,20 +462,20 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
     }
 
     private string QuestName(ContentId<QuestDefinition> quest) =>
-        Context.Content.Definitions.Get<QuestDefinition>().TryGet(quest, out QuestDefinition? definition)
+        Context.Content.Definitions.Get<QuestDefinition>().TryGet(quest, out var definition)
             ? Context.Texts.Text(definition.Name)
             : Context.Texts.Local("ui.quest.unknown", "Unknown quest");
 
     /// <inheritdoc />
-    public override void Bind(InterfaceBindings b)
+    public override void Bind(InterfaceBindings bindings)
     {
-        b.Values["hud.quest_log_title"] = () => Context.Texts.Local("ui.hud.quest_log_title", "Quest log");
-        b.Flags["window.quest_log"] = () => IsOpen;
-        b.Flags["quest.tracker.visible"] = HasActiveQuests;
-        b.Values["quest.tracker"] = QuestTrackerText;
-        b.Values["quest.log"] = QuestLogText;
-        b.Values["quest.log.status"] = () => Context.Texts.Local("ui.quest.close_hint", "Press J to close.");
-        b.Actions["rpg.toggle_quest_log"] = () => IsOpen = !IsOpen;
-        b.Actions["rpg.close_quest_log"] = () => IsOpen = false;
+        bindings.Values["hud.quest_log_title"] = () => Context.Texts.Local("ui.hud.quest_log_title", "Quest log");
+        bindings.Flags["window.quest_log"] = () => IsOpen;
+        bindings.Flags["quest.tracker.visible"] = HasActiveQuests;
+        bindings.Values["quest.tracker"] = QuestTrackerText;
+        bindings.Values["quest.log"] = QuestLogText;
+        bindings.Values["quest.log.status"] = () => Context.Texts.Local("ui.quest.close_hint", "Press J to close.");
+        bindings.Actions["rpg.toggle_quest_log"] = () => IsOpen = !IsOpen;
+        bindings.Actions["rpg.close_quest_log"] = () => IsOpen = false;
     }
 }

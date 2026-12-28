@@ -39,10 +39,11 @@ public static class GameContent
         {
             var codes = string.Join(
                 ", ",
-                report.Diagnostics
-                    .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                report
+                    .Diagnostics.Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
                     .Take(5)
-                    .Select(static diagnostic => $"{diagnostic.Code} {diagnostic.Message}"));
+                    .Select(static diagnostic => $"{diagnostic.Code} {diagnostic.Message}")
+            );
             throw new InvalidOperationException($"The game bundle '{file}' is invalid: {codes}");
         }
 
@@ -72,6 +73,7 @@ public static class GameContent
             ? bundles[0]
             : throw new InvalidOperationException(
                 $"The game folder '{path}' must hold {BundleName} (found {bundles.Length} bundles). "
-                + $"Build it with: dotnet run --project src/CryBits.Cli -- build <game source> --output {preferred}");
+                    + $"Build it with: dotnet run --project src/CryBits.Cli -- build <game source> --output {preferred}"
+            );
     }
 }

@@ -75,7 +75,8 @@ public sealed class AdminContentReloadTests
         {
             File.WriteAllBytes(
                 Path.Combine(folder.FullName, GameContent.BundleName),
-                bytes[..Math.Max(1, bytes.Length / 2)]);
+                bytes[..Math.Max(1, bytes.Length / 2)]
+            );
             var source = new GameContentReloadSource(folder.FullName);
 
             var loaded = await source.LoadAsync(ct);

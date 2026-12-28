@@ -1,9 +1,7 @@
+using System.Text.Json.Nodes;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Editing;
-using CryBits.Core.Ids;
-using System.Text.Json.Nodes;
 
 namespace CryBits.Content.Pipeline.Tools;
 
@@ -20,7 +18,8 @@ public sealed record DefinitionSummary(
     string NameKey,
     string NameText,
     string? DescriptionKey,
-    string? DescriptionText);
+    string? DescriptionText
+);
 
 /// <summary>The identity and outcome of adding one definition.</summary>
 /// <param name="Id">The identity assigned to the definition.</param>
@@ -37,7 +36,9 @@ public sealed partial class ContentProject
         ?? throw new ContentToolException(
             "content.kind.unknown",
             FormattableString.Invariant(
-                $"'{kind}' is not a content definition kind. Use one of: {string.Join(", ", Types.Select(static type => type.Name))}."));
+                $"'{kind}' is not a content definition kind. Use one of: {string.Join(", ", Types.Select(static type => type.Name))}."
+            )
+        );
 
     /// <summary>The content types of the project: the engine's and its modules'.</summary>
     public IEnumerable<ContentType> Types => ContentType.BuiltIn.Concat(ModuleTypes);
@@ -63,14 +64,18 @@ public sealed partial class ContentProject
             foreach (var definition in catalog.Definitions)
             {
                 var name = (LocalizationKey?)definition.GetType().GetProperty("Name")!.GetValue(definition) ?? default;
-                var description = (LocalizationKey?)definition.GetType().GetProperty("Description")?.GetValue(definition);
-                rows.Add(new DefinitionSummary(
-                    found,
-                    found.IdOf(definition),
-                    name.Value,
-                    name.IsEmpty ? string.Empty : snapshot.Localization.Get(name),
-                    description?.Value,
-                    description is { } key ? snapshot.Localization.Get(key) : null));
+                var description = (LocalizationKey?)
+                    definition.GetType().GetProperty("Description")?.GetValue(definition);
+                rows.Add(
+                    new DefinitionSummary(
+                        found,
+                        found.IdOf(definition),
+                        name.Value,
+                        name.IsEmpty ? string.Empty : snapshot.Localization.Get(name),
+                        description?.Value,
+                        description is { } key ? snapshot.Localization.Get(key) : null
+                    )
+                );
             }
         }
 
@@ -111,7 +116,9 @@ public sealed partial class ContentProject
                 throw new ContentToolException(
                     "content.id.mismatch",
                     FormattableString.Invariant(
-                        $"The fields name id '{existing:D}' but the tool call requested '{requested:D}'."));
+                        $"The fields name id '{existing:D}' but the tool call requested '{requested:D}'."
+                    )
+                );
             }
 
             id = existing;
@@ -125,8 +132,11 @@ public sealed partial class ContentProject
         if (id is null)
         {
             var seedName = copy["name"]?.GetValue<string>();
-            id = ContentToolIds.Derive(FormattableString.Invariant(
-                $"{Root}:{kind}:{(string.IsNullOrWhiteSpace(seedName) ? copy.ToJsonString() : seedName)}"));
+            id = ContentToolIds.Derive(
+                FormattableString.Invariant(
+                    $"{Root}:{kind}:{(string.IsNullOrWhiteSpace(seedName) ? copy.ToJsonString() : seedName)}"
+                )
+            );
         }
 
         var assigned = id.Value;
@@ -154,7 +164,8 @@ public sealed partial class ContentProject
             {
                 throw new ContentToolException(
                     "content.definition.id-immutable",
-                    "Change definition cannot change the identity; delete and create instead.");
+                    "Change definition cannot change the identity; delete and create instead."
+                );
             }
         }
 
@@ -189,5 +200,7 @@ public sealed partial class ContentProject
         new(
             "content.definition.not-found",
             FormattableString.Invariant(
-                $"No {kind.Name} definition with id '{id:D}' exists. Use list_definitions to see the ids."));
+                $"No {kind.Name} definition with id '{id:D}' exists. Use list_definitions to see the ids."
+            )
+        );
 }

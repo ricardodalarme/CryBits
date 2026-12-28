@@ -1,8 +1,8 @@
+using System.Collections.Immutable;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Tests.Maps;
 
@@ -19,7 +19,17 @@ public sealed class MapDefinitionTests
         Assert.Equal(MapTestData.ZoneId, definition.Zone);
         Assert.Equal(new LocalizationKey("map.test.name"), definition.Name);
         Assert.Equal(MapTestData.Bounds, definition.Bounds);
-        Assert.Equal(new MapEnvironment(MapTestData.AssetId, 3, new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.WeatherDefinition>(Guid.Parse("5eaa0000-0000-4000-8000-000000000001")), null), definition.Environment);
+        Assert.Equal(
+            new MapEnvironment(
+                MapTestData.AssetId,
+                3,
+                new ContentId<Content.Definitions.WeatherDefinition>(
+                    Guid.Parse("5eaa0000-0000-4000-8000-000000000001")
+                ),
+                null
+            ),
+            definition.Environment
+        );
 
         AssetId[] palette = [MapTestData.AssetId, MapTestData.OtherAssetId];
         Assert.Equal(palette, definition.AssetPalette);
@@ -129,7 +139,8 @@ public sealed class MapDefinitionTests
     public void Palette_limit_is_enforced_at_the_boundary()
     {
         var atLimit = ImmutableArray.CreateRange(
-            Enumerable.Repeat(MapTestData.AssetId, MapDefinition.MaxAssetPaletteLength));
+            Enumerable.Repeat(MapTestData.AssetId, MapDefinition.MaxAssetPaletteLength)
+        );
         var definition = MapTestData.CreateDefinition() with { AssetPalette = atLimit };
 
         Assert.Equal(MapDefinition.MaxAssetPaletteLength, definition.AssetPaletteLength);
@@ -137,7 +148,8 @@ public sealed class MapDefinitionTests
         Assert.False(definition.IsValidAssetIndex(MapDefinition.MaxAssetPaletteLength));
 
         var beyondLimit = ImmutableArray.CreateRange(
-            Enumerable.Repeat(MapTestData.AssetId, MapDefinition.MaxAssetPaletteLength + 1));
+            Enumerable.Repeat(MapTestData.AssetId, MapDefinition.MaxAssetPaletteLength + 1)
+        );
 
         Assert.Throws<ArgumentOutOfRangeException>(() => CreateDefinitionWithPalette(beyondLimit));
     }
@@ -146,7 +158,10 @@ public sealed class MapDefinitionTests
     /// <param name="palette">The palette to assign.</param>
     /// <returns>A definition carrying the palette.</returns>
     private static MapDefinition CreateDefinitionWithPalette(ImmutableArray<AssetId> palette) =>
-        MapTestData.CreateDefinition() with { AssetPalette = palette };
+        MapTestData.CreateDefinition() with
+        {
+            AssetPalette = palette,
+        };
 
     /// <summary>A <c>with</c> expression that defaults a collection normalizes it to empty.</summary>
     [Fact]
@@ -186,14 +201,10 @@ public sealed class MapDefinitionTests
         Assert.Single(definition.Npcs);
 
         // Materializing the compiler mirror does not mutate or replace the authored collections.
-        var mirrored = new TileAttribute
-        {
-            Warp = definition.Warps[0].Target,
-            Spawn = definition.Spawns[0],
-        };
+        var mirrored = new TileAttribute { Warp = definition.Warps[0].Target, Spawn = definition.Spawns[0] };
 
         Assert.Equal(definition.Warps[0].Target, mirrored.Warp);
-        Assert.Equal<SpawnPoint?>(definition.Spawns[0], mirrored.Spawn);
+        Assert.Equal(definition.Spawns[0], mirrored.Spawn);
         Assert.Single(definition.Warps);
         Assert.Single(definition.Spawns);
     }

@@ -1,7 +1,7 @@
+using System.Collections.Immutable;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
-using System.Collections.Immutable;
 
 namespace CryBits.Persistence.Repositories;
 
@@ -43,7 +43,8 @@ public interface IContentRevisionRepository
     /// <returns>The revision, or <c>persistence.not_found</c>.</returns>
     Task<Result<ContentRevisionRecord>> GetAsync(
         ContentRevision revision,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Lists revisions, newest first.</summary>
     /// <param name="status">An optional <see cref="ContentRevisionStatus"/> filter.</param>
@@ -51,7 +52,8 @@ public interface IContentRevisionRepository
     /// <returns>The matching revisions; empty when none match.</returns>
     Task<Result<ImmutableArray<ContentRevisionRecord>>> ListAsync(
         string? status,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Moves a revision to a new status.</summary>
     /// <param name="revision">The revision to promote.</param>
@@ -72,7 +74,8 @@ public interface IContentRevisionRepository
         ContentRevision revision,
         string status,
         DateTimeOffset promotedAt,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Activates a revision as the single live revision.</summary>
     /// <param name="revisionId">The revision to activate.</param>
@@ -89,5 +92,6 @@ public interface IContentRevisionRepository
     Task<Result<ContentRevisionRecord>> ActivateAsync(
         Guid revisionId,
         DateTimeOffset activatedAt,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }

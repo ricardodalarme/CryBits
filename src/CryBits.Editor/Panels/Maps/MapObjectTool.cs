@@ -1,10 +1,10 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Text;
 using CryBits.Editor.ViewModels;
-using System.Collections.Immutable;
 
 namespace CryBits.Editor.Panels.Maps;
 
@@ -31,8 +31,7 @@ public sealed class MapObjectTool : ViewModelBase
     private ReadyObject _objectForm = new(ReadyObjectKind.Chest);
 
     /// <summary>The kinds that can be placed.</summary>
-    public IReadOnlyList<string> Kinds { get; } =
-        [.. Enum.GetValues<ReadyObjectKind>().Select(ReadyObjects.Title)];
+    public IReadOnlyList<string> Kinds { get; } = [.. Enum.GetValues<ReadyObjectKind>().Select(ReadyObjects.Title)];
 
     /// <summary>The items a chest or pickup can give, or a door can ask for.</summary>
     public IReadOnlyList<string> ItemChoices { get; private set; } = [];
@@ -101,18 +100,20 @@ public sealed class MapObjectTool : ViewModelBase
     public int EventIndex
     {
         get => _objectEventIds.IndexOf(_objectForm.Event);
-        set => SetForm(_objectForm with
-        {
-            Event = (uint)value < (uint)_objectEventIds.Length ? _objectEventIds[value] : default,
-        });
+        set =>
+            SetForm(
+                _objectForm with
+                {
+                    Event = (uint)value < (uint)_objectEventIds.Length ? _objectEventIds[value] : default,
+                }
+            );
     }
 
     /// <summary>Asks the editor to show the commands of the event on the selected tile.</summary>
     public event Action<ContentId<EventDefinition>>? EditEventRequested;
 
     /// <summary>Opens the event of the object on the selected tile in the event editor.</summary>
-    public RelayCommand EditSelectedCommand =>
-        field ??= new RelayCommand(EditSelectedObject, () => HasSelection);
+    public RelayCommand EditSelectedCommand => field ??= new RelayCommand(EditSelectedObject, () => HasSelection);
 
     /// <summary>Whether the selected kind uses a destination map and tile.</summary>
     public bool ShowsTarget => ReadyObjects.UsesTarget(_objectForm.Kind);
@@ -165,8 +166,7 @@ public sealed class MapObjectTool : ViewModelBase
             var previousItem = _objectForm.Item;
             var item = (uint)value < (uint)_objectItemIds.Length ? _objectItemIds[value] : default;
             var next = _objectForm with { Item = item };
-            if (next.Kind == ReadyObjectKind.Pickup
-                && (next.Picture.IsEmpty || next.Picture == ItemIcon(previousItem)))
+            if (next.Kind == ReadyObjectKind.Pickup && (next.Picture.IsEmpty || next.Picture == ItemIcon(previousItem)))
             {
                 next = next with { Picture = ItemIcon(item) };
             }
@@ -179,10 +179,13 @@ public sealed class MapObjectTool : ViewModelBase
     public int KeyIndex
     {
         get => _objectForm.Key.IsEmpty ? 0 : _objectItemIds.IndexOf(_objectForm.Key) + 1;
-        set => SetForm(_objectForm with
-        {
-            Key = value > 0 && value <= _objectItemIds.Length ? _objectItemIds[value - 1] : default,
-        });
+        set =>
+            SetForm(
+                _objectForm with
+                {
+                    Key = value > 0 && value <= _objectItemIds.Length ? _objectItemIds[value - 1] : default,
+                }
+            );
     }
 
     /// <summary>Items given, or damage done.</summary>
@@ -265,9 +268,13 @@ public sealed class MapObjectTool : ViewModelBase
     public bool HasSelection =>
         _inspector.HasSelection
         && _draft.Map is { } map
-        && (map.Definition.Events.Any(placed => ReadyObjects.Covers(placed, _inspector.SelectedTile))
-            || (_draft.Session?.TryGetDraftSnapshot(out var content) == true
-                && ReadyObjects.GatheringSpotAt(content, map.Definition, _inspector.SelectedTile) is not null));
+        && (
+            map.Definition.Events.Any(placed => ReadyObjects.Covers(placed, _inspector.SelectedTile))
+            || (
+                _draft.Session?.TryGetDraftSnapshot(out var content) == true
+                && ReadyObjects.GatheringSpotAt(content, map.Definition, _inspector.SelectedTile) is not null
+            )
+        );
 
     /// <summary>Removes the object on the selected tile.</summary>
     public RelayCommand RemoveSelectedCommand =>
@@ -307,7 +314,12 @@ public sealed class MapObjectTool : ViewModelBase
 
     private void EditSelectedObject()
     {
-        if (_draft.Map?.Definition.Events.FirstOrDefault(placed => ReadyObjects.Covers(placed, _inspector.SelectedTile)) is { } placed)
+        if (
+            _draft.Map?.Definition.Events.FirstOrDefault(placed =>
+                ReadyObjects.Covers(placed, _inspector.SelectedTile)
+            ) is
+            { } placed
+        )
         {
             EditEventRequested?.Invoke(placed.Event);
         }
@@ -323,8 +335,9 @@ public sealed class MapObjectTool : ViewModelBase
         {
             foreach (var name in names)
             {
-                var index = _pictureNames.FindIndex(
-                    file => Path.GetFileNameWithoutExtension(file).Equals(name, StringComparison.OrdinalIgnoreCase));
+                var index = _pictureNames.FindIndex(file =>
+                    Path.GetFileNameWithoutExtension(file).Equals(name, StringComparison.OrdinalIgnoreCase)
+                );
                 if (index >= 0)
                 {
                     return _objectPictureIds[index];
@@ -337,11 +350,7 @@ public sealed class MapObjectTool : ViewModelBase
         if (form.Kind == ReadyObjectKind.Pickup)
         {
             var found = Find("event-pickup");
-            return form with
-            {
-                Picture = !found.IsEmpty ? found : ItemIcon(form.Item),
-                PictureAfter = AssetId.Empty,
-            };
+            return form with { Picture = !found.IsEmpty ? found : ItemIcon(form.Item), PictureAfter = AssetId.Empty };
         }
 
         string[] before = form.Kind switch
@@ -349,29 +358,57 @@ public sealed class MapObjectTool : ViewModelBase
             ReadyObjectKind.DailyChest => ["event-dailychest", "event-daily-chest", "event-chest"],
             ReadyObjectKind.SharedChest => ["event-sharedchest", "event-shared-chest", "event-chest"],
             ReadyObjectKind.LockedDoor => _pictureNames.Any(static file =>
-                file.StartsWith("event-door", StringComparison.OrdinalIgnoreCase))
+                file.StartsWith("event-door", StringComparison.OrdinalIgnoreCase)
+            )
                 ? ["event-door", "event-door-off"]
                 : ["event-gate", "event-gate-off"],
             ReadyObjectKind.MonsterGate => ["event-monstergate", "event-monster-gate", "event-gate", "event-gate-off"],
-            ReadyObjectKind.PressurePlate => ["event-pressureplate", "event-pressure-plate", "event-plate", "event-lever-off"],
+            ReadyObjectKind.PressurePlate =>
+            [
+                "event-pressureplate",
+                "event-pressure-plate",
+                "event-plate",
+                "event-lever-off",
+            ],
             ReadyObjectKind.HiddenPassage => ["event-hiddenpassage", "event-hidden-passage", "event-fence"],
             ReadyObjectKind.Ladder => ["event-ladder", "event-stairs"],
             ReadyObjectKind.Rest => ["event-rest", "event-bed", "event-fire"],
             ReadyObjectKind.RespawnShrine => ["event-shrine", "event-respawnshrine", "event-respawn-shrine"],
-            _ => [$"event-{form.Kind.ToString().ToLowerInvariant()}", $"event-{form.Kind.ToString().ToLowerInvariant()}-off"],
+            _ =>
+            [
+                $"event-{form.Kind.ToString().ToLowerInvariant()}",
+                $"event-{form.Kind.ToString().ToLowerInvariant()}-off",
+            ],
         };
         string[] after = form.Kind switch
         {
             ReadyObjectKind.DailyChest => ["event-dailychest-open", "event-daily-chest-open", "event-chest-open"],
             ReadyObjectKind.SharedChest => ["event-sharedchest-open", "event-shared-chest-open", "event-chest-open"],
             ReadyObjectKind.LockedDoor => _pictureNames.Any(static file =>
-                file.StartsWith("event-door", StringComparison.OrdinalIgnoreCase))
+                file.StartsWith("event-door", StringComparison.OrdinalIgnoreCase)
+            )
                 ? ["event-door-open", "event-door-on"]
                 : ["event-gate-open", "event-gate-on"],
-            ReadyObjectKind.MonsterGate => ["event-monstergate-open", "event-monster-gate-open", "event-gate-open", "event-gate-on"],
-            ReadyObjectKind.PressurePlate => ["event-pressureplate-on", "event-pressure-plate-on", "event-plate-on", "event-lever-on"],
+            ReadyObjectKind.MonsterGate =>
+            [
+                "event-monstergate-open",
+                "event-monster-gate-open",
+                "event-gate-open",
+                "event-gate-on",
+            ],
+            ReadyObjectKind.PressurePlate =>
+            [
+                "event-pressureplate-on",
+                "event-pressure-plate-on",
+                "event-plate-on",
+                "event-lever-on",
+            ],
             ReadyObjectKind.HiddenPassage => ["event-hiddenpassage-open", "event-hidden-passage-open"],
-            _ => [$"event-{form.Kind.ToString().ToLowerInvariant()}-open", $"event-{form.Kind.ToString().ToLowerInvariant()}-on"],
+            _ =>
+            [
+                $"event-{form.Kind.ToString().ToLowerInvariant()}-open",
+                $"event-{form.Kind.ToString().ToLowerInvariant()}-on",
+            ],
         };
 
         return form with
@@ -382,9 +419,7 @@ public sealed class MapObjectTool : ViewModelBase
     }
 
     private AssetId ItemIcon(ContentId<ItemDefinition> id) =>
-        !id.IsEmpty
-        && _draft.Definitions.Items.TryGet(id, out var item)
-        && _objectPictureIds.Contains(item.Icon)
+        !id.IsEmpty && _draft.Definitions.Items.TryGet(id, out var item) && _objectPictureIds.Contains(item.Icon)
             ? item.Icon
             : AssetId.Empty;
 
@@ -402,18 +437,21 @@ public sealed class MapObjectTool : ViewModelBase
 
     internal void RefreshChoices()
     {
-        var items = _draft.Definitions.Items.Items.Select(item => (item.Id, Name: GameText.Read(_draft.Localization, item.Name)))
+        var items = _draft
+            .Definitions.Items.Items.Select(item => (item.Id, Name: GameText.Read(_draft.Localization, item.Name)))
             .OrderBy(static item => item.Name, StringComparer.OrdinalIgnoreCase)
             .ToImmutableArray();
-        var pictures = _draft.Assets.Items
-            .Where(static asset => asset.Kind == AssetKind.Texture)
+        var pictures = _draft
+            .Assets.Items.Where(static asset => asset.Kind == AssetKind.Texture)
             .Select(asset => (asset.Id, Name: _draft.AssetName?.Invoke(asset.Id) ?? asset.Id.Value.ToString("D")))
             .OrderBy(static asset => asset.Name, StringComparer.OrdinalIgnoreCase)
             .ToImmutableArray();
-        var quests = _draft.Definitions.Quests.Items.Select(quest => (quest.Id, Name: GameText.Read(_draft.Localization, quest.Name)))
+        var quests = _draft
+            .Definitions.Quests.Items.Select(quest => (quest.Id, Name: GameText.Read(_draft.Localization, quest.Name)))
             .OrderBy(static quest => quest.Name, StringComparer.OrdinalIgnoreCase)
             .ToImmutableArray();
-        var events = _draft.Definitions.Events.Items.Select(one => (one.Id, Name: GameText.Read(_draft.Localization, one.Name)))
+        var events = _draft
+            .Definitions.Events.Items.Select(one => (one.Id, Name: GameText.Read(_draft.Localization, one.Name)))
             .OrderBy(static one => one.Name, StringComparer.OrdinalIgnoreCase)
             .ToImmutableArray();
         _objectQuestIds = [.. quests.Select(static quest => quest.Id)];

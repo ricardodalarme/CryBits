@@ -1,5 +1,5 @@
-using CryBits.Contracts.Movement;
 using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 
 namespace CryBits.Networking.Messages;
 

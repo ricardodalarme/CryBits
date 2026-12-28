@@ -46,8 +46,7 @@ internal static class AdminRefusals
         "You are not allowed to run '{command}': your staff role no longer exists. Ask the owner to assign another.";
     private const string HigherRoleFallback =
         "You are not allowed to run '{command}' on a player of an equal or higher role.";
-    private const string MapFallback =
-        "You cannot run '{command}' here: your role only acts on certain maps.";
+    private const string MapFallback = "You cannot run '{command}' here: your role only acts on certain maps.";
     private const string GrantRightFallback =
         "You are not allowed to run '{command}': your role cannot grant the '{right}' right.";
     private const string BanLimitFallback = "Your role can ban for at most {hours} hours.";
@@ -69,7 +68,8 @@ internal static class AdminRefusals
         var word = LocalizeWord(content, right);
         return new Error(
             AdminErrors.Unauthorized,
-            Replace(template, "{command}", command.Name).Replace("{right}", word, StringComparison.Ordinal));
+            Replace(template, "{command}", command.Name).Replace("{right}", word, StringComparison.Ordinal)
+        );
     }
 
     /// <summary>Creates the refusal that says the assigned role no longer exists.</summary>
@@ -79,7 +79,8 @@ internal static class AdminRefusals
     public static Error MissingRole(AdminCommand command, ContentSnapshot? content) =>
         new(
             AdminErrors.Unauthorized,
-            Replace(Localize(content, MissingRoleKey, MissingRoleFallback), "{command}", command.Name));
+            Replace(Localize(content, MissingRoleKey, MissingRoleFallback), "{command}", command.Name)
+        );
 
     /// <summary>Creates the refusal that says the target has an equal or higher role.</summary>
     /// <param name="command">The refused command.</param>
@@ -88,16 +89,15 @@ internal static class AdminRefusals
     public static Error HigherRole(AdminCommand command, ContentSnapshot? content) =>
         new(
             AdminErrors.Unauthorized,
-            Replace(Localize(content, HigherRoleKey, HigherRoleFallback), "{command}", command.Name));
+            Replace(Localize(content, HigherRoleKey, HigherRoleFallback), "{command}", command.Name)
+        );
 
     /// <summary>Creates the refusal that says the target is outside the role's maps.</summary>
     /// <param name="command">The refused command.</param>
     /// <param name="content">The live content used for localization, or <see langword="null"/>.</param>
     /// <returns>An unauthorized failure with the localized words.</returns>
     public static Error Map(AdminCommand command, ContentSnapshot? content) =>
-        new(
-            AdminErrors.Unauthorized,
-            Replace(Localize(content, MapKey, MapFallback), "{command}", command.Name));
+        new(AdminErrors.Unauthorized, Replace(Localize(content, MapKey, MapFallback), "{command}", command.Name));
 
     /// <summary>Creates the refusal that says the role cannot grant a right it does not hold.</summary>
     /// <param name="command">The refused command.</param>
@@ -108,7 +108,8 @@ internal static class AdminRefusals
         new(
             AdminErrors.Unauthorized,
             Replace(Localize(content, GrantRightKey, GrantRightFallback), "{command}", command.Name)
-                .Replace("{right}", LocalizeWord(content, FirstFlag(right)), StringComparison.Ordinal));
+                .Replace("{right}", LocalizeWord(content, FirstFlag(right)), StringComparison.Ordinal)
+        );
 
     /// <summary>Creates the refusal that a ban is longer than the role allows.</summary>
     /// <param name="hours">The role's limit in hours.</param>
@@ -118,7 +119,12 @@ internal static class AdminRefusals
         new(
             AdminErrors.LimitExceeded,
             Localize(content, BanLimitKey, BanLimitFallback)
-                .Replace("{hours}", hours.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+                .Replace(
+                    "{hours}",
+                    hours.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    StringComparison.Ordinal
+                )
+        );
 
     /// <summary>Creates the refusal that the role cannot ban.</summary>
     /// <param name="content">The live content used for localization, or <see langword="null"/>.</param>
@@ -133,7 +139,8 @@ internal static class AdminRefusals
     public static Error GrantRole(AdminCommand command, ContentSnapshot? content) =>
         new(
             AdminErrors.Unauthorized,
-            Replace(Localize(content, GrantRoleKey, GrantRoleFallback), "{command}", command.Name));
+            Replace(Localize(content, GrantRoleKey, GrantRoleFallback), "{command}", command.Name)
+        );
 
     /// <summary>Creates the refusal that a mute is longer than the role allows.</summary>
     /// <param name="hours">The role's limit in hours.</param>
@@ -143,7 +150,12 @@ internal static class AdminRefusals
         new(
             AdminErrors.LimitExceeded,
             Localize(content, MuteLimitKey, MuteLimitFallback)
-                .Replace("{hours}", hours.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+                .Replace(
+                    "{hours}",
+                    hours.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    StringComparison.Ordinal
+                )
+        );
 
     /// <summary>Creates the refusal that the role cannot mute.</summary>
     /// <param name="content">The live content used for localization, or <see langword="null"/>.</param>
@@ -154,8 +166,7 @@ internal static class AdminRefusals
     /// <summary>The localization key of a right's display words.</summary>
     /// <param name="right">The right.</param>
     /// <returns>The localization key, such as <c>admin.right.mute</c>.</returns>
-    public static LocalizationKey RightNameKey(AdminPermission right) =>
-        new("admin.right." + KeyOf(FirstFlag(right)));
+    public static LocalizationKey RightNameKey(AdminPermission right) => new("admin.right." + KeyOf(FirstFlag(right)));
 
     private static AdminPermission FirstFlag(AdminPermission permission)
     {
@@ -191,22 +202,23 @@ internal static class AdminRefusals
         AdminPermission.AssignRoles,
     ];
 
-    private static string KeyOf(AdminPermission right) => right switch
-    {
-        AdminPermission.ReadStatus => "read_status",
-        AdminPermission.Kick => "kick",
-        AdminPermission.Ban => "ban",
-        AdminPermission.Mute => "mute",
-        AdminPermission.Teleport => "teleport",
-        AdminPermission.Announce => "announce",
-        AdminPermission.SaveAll => "save_all",
-        AdminPermission.ReloadContent => "reload_content",
-        AdminPermission.ResetAccount => "reset_account",
-        AdminPermission.Development => "development",
-        AdminPermission.ReadReports => "read_reports",
-        AdminPermission.AssignRoles => "assign_roles",
-        _ => "unknown",
-    };
+    private static string KeyOf(AdminPermission right) =>
+        right switch
+        {
+            AdminPermission.ReadStatus => "read_status",
+            AdminPermission.Kick => "kick",
+            AdminPermission.Ban => "ban",
+            AdminPermission.Mute => "mute",
+            AdminPermission.Teleport => "teleport",
+            AdminPermission.Announce => "announce",
+            AdminPermission.SaveAll => "save_all",
+            AdminPermission.ReloadContent => "reload_content",
+            AdminPermission.ResetAccount => "reset_account",
+            AdminPermission.Development => "development",
+            AdminPermission.ReadReports => "read_reports",
+            AdminPermission.AssignRoles => "assign_roles",
+            _ => "unknown",
+        };
 
     private static string LocalizeWord(ContentSnapshot? content, AdminPermission right)
     {

@@ -1,5 +1,4 @@
 using CryBits.Core.Ids;
-using CryBits.Rendering.Assets;
 
 namespace CryBits.Client.MonoGame;
 

@@ -57,7 +57,8 @@ public sealed record DrawSprite(
     int Layer,
     int YSort,
     Rgba Tint,
-    SpriteFlip Flip) : DrawCommand
+    SpriteFlip Flip
+) : DrawCommand
 {
     /// <summary>How far it is turned about the middle of its destination, in degrees clockwise.</summary>
     public int Rotation { get; init; }
@@ -71,11 +72,7 @@ public sealed record DrawSprite(
 /// <param name="Color">The fill color.</param>
 /// <param name="Layer">The render layer; lower layers are drawn first.</param>
 /// <param name="YSort">The Y sort value within the layer; lower values are drawn first.</param>
-public sealed record DrawQuad(
-    RectF Destination,
-    Rgba Color,
-    int Layer,
-    int YSort) : DrawCommand
+public sealed record DrawQuad(RectF Destination, Rgba Color, int Layer, int YSort) : DrawCommand
 {
     /// <summary>Whether the colour is added to what is behind instead of covering it.</summary>
     public bool Additive { get; init; }
@@ -96,7 +93,8 @@ public sealed record DrawText(
     Rgba Color,
     int Layer,
     int YSort,
-    TextAlign Align) : DrawCommand;
+    TextAlign Align
+) : DrawCommand;
 
 /// <summary>Draws an asset stretched with nine-slice borders.</summary>
 /// <param name="Asset">The asset to draw.</param>
@@ -105,13 +103,8 @@ public sealed record DrawText(
 /// <param name="Tint">The color multiplied into the asset.</param>
 /// <param name="Layer">The render layer; lower layers are drawn first.</param>
 /// <param name="YSort">The Y sort value within the layer; lower values are drawn first.</param>
-public sealed record DrawNineSlice(
-    AssetId Asset,
-    RectF Destination,
-    Thickness Border,
-    Rgba Tint,
-    int Layer,
-    int YSort) : DrawCommand;
+public sealed record DrawNineSlice(AssetId Asset, RectF Destination, Thickness Border, Rgba Tint, int Layer, int YSort)
+    : DrawCommand;
 
 /// <summary>Sets or clears the viewport-pixel scissor rectangle.</summary>
 /// <param name="Rect">The clip rectangle in viewport pixels, or <see langword="null"/> to clear it.</param>

@@ -15,8 +15,8 @@ public sealed class KeyframeProtocolTests
     {
         var request = new KeyframeRequestData(Zone, 42);
 
-        byte[] encoded = EncodeRequest(request);
-        KeyframeRequestReadResult result = KeyframeCodec.ReadRequest(new ReadOnlySequence<byte>(encoded));
+        var encoded = EncodeRequest(request);
+        var result = KeyframeCodec.ReadRequest(new ReadOnlySequence<byte>(encoded));
 
         Assert.True(result.Success);
         Assert.Equal(request, result.Request);
@@ -26,11 +26,11 @@ public sealed class KeyframeProtocolTests
     [Fact]
     public void Response_RoundTrips()
     {
-        byte[] payload = Encode(Header(sequence: 30, baseline: 0, flags: SnapshotFlags.Keyframe));
+        var payload = Encode(Header(sequence: 30, baseline: 0, flags: SnapshotFlags.Keyframe));
         var response = new KeyframeResponseData(Zone, 30, payload);
 
-        byte[] encoded = EncodeResponse(response);
-        KeyframeResponseReadResult result = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(encoded));
+        var encoded = EncodeResponse(response);
+        var result = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(encoded));
 
         Assert.True(result.Success);
         Assert.Equal(Zone, result.Response.Zone);
@@ -41,13 +41,13 @@ public sealed class KeyframeProtocolTests
     [Fact]
     public void Request_RejectsTruncatedAndTrailingBytes()
     {
-        byte[] encoded = EncodeRequest(new KeyframeRequestData(Zone, 7));
+        var encoded = EncodeRequest(new KeyframeRequestData(Zone, 7));
 
-        KeyframeRequestReadResult truncated = KeyframeCodec.ReadRequest(
-            new ReadOnlySequence<byte>(encoded.AsSpan(0, KeyframeCodec.RequestSize - 1).ToArray()));
+        var truncated = KeyframeCodec.ReadRequest(
+            new ReadOnlySequence<byte>(encoded.AsSpan(0, KeyframeCodec.RequestSize - 1).ToArray())
+        );
         byte[] trailingBytes = [.. encoded, 0];
-        KeyframeRequestReadResult trailing = KeyframeCodec.ReadRequest(
-            new ReadOnlySequence<byte>(trailingBytes));
+        var trailing = KeyframeCodec.ReadRequest(new ReadOnlySequence<byte>(trailingBytes));
 
         Assert.False(truncated.Success);
         Assert.Equal(SnapshotErrorCode.TruncatedPayload, truncated.Error?.Code);
@@ -58,13 +58,13 @@ public sealed class KeyframeProtocolTests
     [Fact]
     public void Response_RejectsTruncatedAndTrailingBytes()
     {
-        byte[] encoded = EncodeResponse(new KeyframeResponseData(Zone, 3, Encode(Header())));
+        var encoded = EncodeResponse(new KeyframeResponseData(Zone, 3, Encode(Header())));
         byte[] trailingBytes = [.. encoded, 0];
 
-        KeyframeResponseReadResult truncated = KeyframeCodec.ReadResponse(
-            new ReadOnlySequence<byte>(encoded.AsSpan(0, encoded.Length - 1).ToArray()));
-        KeyframeResponseReadResult trailing = KeyframeCodec.ReadResponse(
-            new ReadOnlySequence<byte>(trailingBytes));
+        var truncated = KeyframeCodec.ReadResponse(
+            new ReadOnlySequence<byte>(encoded.AsSpan(0, encoded.Length - 1).ToArray())
+        );
+        var trailing = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(trailingBytes));
 
         Assert.False(truncated.Success);
         Assert.Equal(SnapshotErrorCode.TruncatedPayload, truncated.Error?.Code);
@@ -76,14 +76,13 @@ public sealed class KeyframeProtocolTests
     public void Response_RejectsOversizePayloadWithoutAllocating()
     {
         var writer = new ArrayBufferWriter<byte>();
-        Span<byte> header = writer.GetSpan(KeyframeCodec.ResponseHeaderSize);
-        Zone.Value.TryWriteBytes(header.Slice(0, 16));
-        BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(16), 1);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(20), KeyframeCodec.MaxKeyframeBytes + 1u);
+        var header = writer.GetSpan(KeyframeCodec.ResponseHeaderSize);
+        Zone.Value.TryWriteBytes(header[..16]);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[16..], 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[20..], KeyframeCodec.MaxKeyframeBytes + 1u);
         writer.Advance(KeyframeCodec.ResponseHeaderSize);
 
-        KeyframeResponseReadResult result = KeyframeCodec.ReadResponse(
-            new ReadOnlySequence<byte>(writer.WrittenSpan.ToArray()));
+        var result = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(writer.WrittenSpan.ToArray()));
 
         Assert.False(result.Success);
         Assert.Equal(SnapshotErrorCode.OversizeKeyframe, result.Error?.Code);
@@ -103,7 +102,7 @@ public sealed class KeyframeProtocolTests
     {
         var tracker = new SnapshotBaselineTracker();
 
-        SnapshotApplyResult result = tracker.Apply(Header(sequence: 1, baseline: 0));
+        var result = tracker.Apply(Header(sequence: 1, baseline: 0));
 
         Assert.True(result.RequiresKeyframe);
         Assert.False(tracker.HasBaseline);
@@ -114,7 +113,7 @@ public sealed class KeyframeProtocolTests
     {
         var tracker = new SnapshotBaselineTracker(5);
 
-        SnapshotApplyResult result = tracker.Apply(Header(sequence: 6, baseline: 5));
+        var result = tracker.Apply(Header(sequence: 6, baseline: 5));
 
         Assert.Equal(SnapshotApplyStatus.Applied, result.Status);
         Assert.Equal(6u, tracker.Baseline);
@@ -125,7 +124,7 @@ public sealed class KeyframeProtocolTests
     {
         var tracker = new SnapshotBaselineTracker(5);
 
-        SnapshotApplyResult result = tracker.Apply(Header(sequence: 9, baseline: 7));
+        var result = tracker.Apply(Header(sequence: 9, baseline: 7));
 
         Assert.True(result.RequiresKeyframe);
         Assert.Equal(5u, tracker.Baseline);
@@ -136,7 +135,7 @@ public sealed class KeyframeProtocolTests
     {
         var tracker = new SnapshotBaselineTracker(5);
 
-        SnapshotApplyResult result = tracker.Apply(Header(sequence: 9, baseline: 3));
+        var result = tracker.Apply(Header(sequence: 9, baseline: 3));
 
         Assert.False(result.RequiresKeyframe);
         Assert.Equal(9u, tracker.Baseline);
@@ -147,7 +146,7 @@ public sealed class KeyframeProtocolTests
     {
         var tracker = new SnapshotBaselineTracker(5);
 
-        SnapshotApplyResult result = tracker.Apply(Header(sequence: 5, baseline: 5));
+        var result = tracker.Apply(Header(sequence: 5, baseline: 5));
 
         Assert.True(result.Superseded);
         Assert.Equal(5u, tracker.Baseline);
@@ -158,12 +157,11 @@ public sealed class KeyframeProtocolTests
     {
         var tracker = new SnapshotBaselineTracker(5);
 
-        SnapshotApplyResult keyframe = tracker.Apply(
-            Header(sequence: 20, baseline: 0, flags: SnapshotFlags.Keyframe));
+        var keyframe = tracker.Apply(Header(sequence: 20, baseline: 0, flags: SnapshotFlags.Keyframe));
         Assert.True(keyframe.Applied);
         Assert.Equal(20u, tracker.Baseline);
 
-        SnapshotApplyResult delta = tracker.Apply(Header(sequence: 21, baseline: 20));
+        var delta = tracker.Apply(Header(sequence: 21, baseline: 20));
 
         Assert.True(delta.Applied);
         Assert.Equal(21u, tracker.Baseline);
@@ -174,7 +172,7 @@ public sealed class KeyframeProtocolTests
     {
         var tracker = new SnapshotBaselineTracker(20);
 
-        SnapshotApplyResult result = tracker.ApplyKeyframe(19);
+        var result = tracker.ApplyKeyframe(19);
 
         Assert.True(result.Superseded);
         Assert.Equal(20u, tracker.Baseline);
@@ -185,7 +183,7 @@ public sealed class KeyframeProtocolTests
     {
         var tracker = new SnapshotBaselineTracker();
 
-        SnapshotApplyResult result = tracker.ApplyKeyframe(0);
+        var result = tracker.ApplyKeyframe(0);
 
         Assert.True(result.Superseded);
         Assert.False(tracker.HasBaseline);
@@ -204,10 +202,11 @@ public sealed class KeyframeProtocolTests
     [Fact]
     public void Policy_RequestsKeyframeForJoiningClient()
     {
-        KeyframeDecision decision = KeyframePolicy.Decide(
+        var decision = KeyframePolicy.Decide(
             new KeyframeRequestData(Zone, 0),
             journalFloorSequence: 10,
-            currentSnapshotSequence: 50);
+            currentSnapshotSequence: 50
+        );
 
         Assert.True(decision.SendKeyframe);
         Assert.Equal(0u, decision.BaselineSequence);
@@ -216,10 +215,11 @@ public sealed class KeyframeProtocolTests
     [Fact]
     public void Policy_RequestsKeyframeWhenBaselineLeftTheJournal()
     {
-        KeyframeDecision decision = KeyframePolicy.Decide(
+        var decision = KeyframePolicy.Decide(
             new KeyframeRequestData(Zone, 9),
             journalFloorSequence: 10,
-            currentSnapshotSequence: 50);
+            currentSnapshotSequence: 50
+        );
 
         Assert.True(decision.SendKeyframe);
     }
@@ -227,10 +227,11 @@ public sealed class KeyframeProtocolTests
     [Fact]
     public void Policy_RequestsKeyframeForFutureSequence()
     {
-        KeyframeDecision decision = KeyframePolicy.Decide(
+        var decision = KeyframePolicy.Decide(
             new KeyframeRequestData(Zone, 51),
             journalFloorSequence: 10,
-            currentSnapshotSequence: 50);
+            currentSnapshotSequence: 50
+        );
 
         Assert.True(decision.SendKeyframe);
     }
@@ -241,10 +242,7 @@ public sealed class KeyframeProtocolTests
     [InlineData(0, 50u)]
     public void Policy_SendsDeltaWhenBaselineIsCovered(uint floor, uint last)
     {
-        KeyframeDecision decision = KeyframePolicy.Decide(
-            new KeyframeRequestData(Zone, last),
-            floor,
-            currentSnapshotSequence: 50);
+        var decision = KeyframePolicy.Decide(new KeyframeRequestData(Zone, last), floor, currentSnapshotSequence: 50);
 
         Assert.False(decision.SendKeyframe);
         Assert.Equal(last, decision.BaselineSequence);
@@ -256,14 +254,13 @@ public sealed class KeyframeProtocolTests
         var tracker = new SnapshotBaselineTracker(3);
         var request = new KeyframeRequestData(Zone, tracker.Baseline);
 
-        KeyframeDecision decision = KeyframePolicy.Decide(request, journalFloorSequence: 10, currentSnapshotSequence: 40);
-        byte[] keyframePayload = Encode(Header(sequence: 41, baseline: 0, flags: SnapshotFlags.Keyframe));
+        var decision = KeyframePolicy.Decide(request, journalFloorSequence: 10, currentSnapshotSequence: 40);
+        var keyframePayload = Encode(Header(sequence: 41, baseline: 0, flags: SnapshotFlags.Keyframe));
         var response = new KeyframeResponseData(Zone, 41, keyframePayload);
 
-        KeyframeResponseReadResult decoded = KeyframeCodec.ReadResponse(
-            new ReadOnlySequence<byte>(EncodeResponse(response)));
-        SnapshotReadResult snapshot = Decode(decoded.Response.Payload.Span);
-        SnapshotApplyResult applied = tracker.Apply(snapshot.Header);
+        var decoded = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(EncodeResponse(response)));
+        var snapshot = Decode(decoded.Response.Payload.Span);
+        var applied = tracker.Apply(snapshot.Header);
 
         Assert.True(decision.SendKeyframe);
         Assert.True(decoded.Success);
@@ -278,20 +275,18 @@ public sealed class KeyframeProtocolTests
         Assert.Equal(MessageChannel.Control, SnapshotChannels.KeyframeRequest);
         Assert.Equal(MessageChannel.Bulk, SnapshotChannels.KeyframeResponse);
         Assert.Equal(MessageChannel.Control, MessageChannels.Of(MessageIds.ClientHello));
-        Assert.Equal(
-            MessageChannel.Control,
-            SnapshotChannels.Resolve(MessageIds.ClientHello, MessageChannel.Bulk));
+        Assert.Equal(MessageChannel.Control, SnapshotChannels.Resolve(MessageIds.ClientHello, MessageChannel.Bulk));
     }
 
     [Fact]
     public void Response_ReadsAMultiSegmentPayload()
     {
-        byte[] payload = Encode(Header(sequence: 30, baseline: 0, flags: SnapshotFlags.Keyframe));
-        byte[] encoded = EncodeResponse(new KeyframeResponseData(Zone, 30, payload));
+        var payload = Encode(Header(sequence: 30, baseline: 0, flags: SnapshotFlags.Keyframe));
+        var encoded = EncodeResponse(new KeyframeResponseData(Zone, 30, payload));
 
-        for (int split = 1; split < encoded.Length; split++)
+        for (var split = 1; split < encoded.Length; split++)
         {
-            KeyframeResponseReadResult result = KeyframeCodec.ReadResponse(MultiSegment(encoded, split));
+            var result = KeyframeCodec.ReadResponse(MultiSegment(encoded, split));
 
             Assert.True(result.Success, "split at " + split);
             Assert.Equal(Zone, result.Response.Zone);
@@ -303,23 +298,24 @@ public sealed class KeyframeProtocolTests
     [Fact]
     public void Response_RejectsAnOversizeEncodedPayloadBeforeCopying()
     {
-        int length = KeyframeCodec.ResponseHeaderSize + KeyframeCodec.MaxKeyframeBytes + 1;
+        var length = KeyframeCodec.ResponseHeaderSize + KeyframeCodec.MaxKeyframeBytes + 1;
         var buffer = new byte[length];
         Zone.Value.TryWriteBytes(buffer.AsSpan(0, 16));
         BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(16), 1);
-        BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(20), (uint)KeyframeCodec.MaxKeyframeBytes);
-        ReadOnlySequence<byte> encoded = MultiSegment(buffer, 16);
+        BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(20), KeyframeCodec.MaxKeyframeBytes);
+        var encoded = MultiSegment(buffer, 16);
 
         _ = KeyframeCodec.ReadResponse(encoded);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        KeyframeResponseReadResult result = KeyframeCodec.ReadResponse(encoded);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var result = KeyframeCodec.ReadResponse(encoded);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.False(result.Success);
         Assert.Equal(SnapshotErrorCode.OversizeKeyframe, result.Error?.Code);
         Assert.True(
             allocated < 256 * 1024,
-            "The decoder allocated " + allocated + " byte(s) before rejecting an oversize response.");
+            "The decoder allocated " + allocated + " byte(s) before rejecting an oversize response."
+        );
     }
 
     [Fact]
@@ -334,7 +330,7 @@ public sealed class KeyframeProtocolTests
     {
         var tracker = new SnapshotBaselineTracker(5);
 
-        SnapshotApplyResult result = tracker.Apply(Header(sequence: 4, baseline: 3));
+        var result = tracker.Apply(Header(sequence: 4, baseline: 3));
 
         Assert.True(result.Superseded);
         Assert.False(result.RequiresKeyframe);
@@ -346,7 +342,7 @@ public sealed class KeyframeProtocolTests
     {
         var tracker = new SnapshotBaselineTracker(5);
 
-        SnapshotApplyResult result = tracker.Apply(Header(sequence: 5, baseline: 99));
+        var result = tracker.Apply(Header(sequence: 5, baseline: 99));
 
         Assert.True(result.Superseded);
         Assert.Equal(5u, tracker.Baseline);
@@ -355,10 +351,11 @@ public sealed class KeyframeProtocolTests
     [Fact]
     public void Policy_WithNoJournalFloor_SendsDeltaForAnOlderBaseline()
     {
-        KeyframeDecision decision = KeyframePolicy.Decide(
+        var decision = KeyframePolicy.Decide(
             new KeyframeRequestData(Zone, 20),
             journalFloorSequence: 0,
-            currentSnapshotSequence: 50);
+            currentSnapshotSequence: 50
+        );
 
         Assert.False(decision.SendKeyframe);
         Assert.Equal(20u, decision.BaselineSequence);
@@ -374,23 +371,16 @@ public sealed class KeyframeProtocolTests
         // contract instead of hard-failing when W7-F declares the messages.
         Assert.Equal(9, SnapshotChannels.KeyframeRequestMessageId);
         Assert.Equal(10, SnapshotChannels.KeyframeResponseMessageId);
-        Assert.NotEqual(
-            SnapshotChannels.KeyframeRequestMessageId,
-            SnapshotChannels.KeyframeResponseMessageId);
+        Assert.NotEqual(SnapshotChannels.KeyframeRequestMessageId, SnapshotChannels.KeyframeResponseMessageId);
 
-        bool requestDeclared = MessageChannels.TryGet(
-            SnapshotChannels.KeyframeRequestMessageId,
-            out MessageChannel requestChannel);
-        bool responseDeclared = MessageChannels.TryGet(
+        var requestDeclared = MessageChannels.TryGet(SnapshotChannels.KeyframeRequestMessageId, out var requestChannel);
+        var responseDeclared = MessageChannels.TryGet(
             SnapshotChannels.KeyframeResponseMessageId,
-            out MessageChannel responseChannel);
+            out var responseChannel
+        );
 
-        Assert.Equal(
-            requestDeclared ? requestChannel : MessageChannel.Control,
-            SnapshotChannels.KeyframeRequest);
-        Assert.Equal(
-            responseDeclared ? responseChannel : MessageChannel.Bulk,
-            SnapshotChannels.KeyframeResponse);
+        Assert.Equal(requestDeclared ? requestChannel : MessageChannel.Control, SnapshotChannels.KeyframeRequest);
+        Assert.Equal(responseDeclared ? responseChannel : MessageChannel.Bulk, SnapshotChannels.KeyframeResponse);
     }
 
     private static byte[] EncodeRequest(in KeyframeRequestData request)

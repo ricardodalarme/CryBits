@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
 using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
 
 namespace Mining.Shared;
 
@@ -10,12 +10,14 @@ namespace Mining.Shared;
 public static class MiningContent
 {
     /// <summary>The starter game's NPC definition used for the visible ore node.</summary>
-    public static readonly ContentId<NpcDefinition> NodeDefinition =
-        new(new Guid("0198f2d4-6c1a-7b3e-9d20-0000000000a1"));
+    public static readonly ContentId<NpcDefinition> NodeDefinition = new(
+        new Guid("0198f2d4-6c1a-7b3e-9d20-0000000000a1")
+    );
 
     /// <summary>The hammer this module's content adds, when the game was built with it.</summary>
-    public static readonly ContentId<ItemDefinition> KnockbackHammer =
-        new(new Guid("b1f3a2c4-5d6e-4f70-8a91-0b2c3d4e5f60"));
+    public static readonly ContentId<ItemDefinition> KnockbackHammer = new(
+        new Guid("b1f3a2c4-5d6e-4f70-8a91-0b2c3d4e5f60")
+    );
 }
 
 /// <summary>A character's mining skill, and how many server ticks remain before they may mine again.</summary>
@@ -42,8 +44,7 @@ public sealed record OreDefinition : Definition<OreDefinition>, IValidatedDefini
     [Description("The item the ore stands for.")]
     public ContentId<ItemDefinition>? Drop { get; init; }
 
-    public IEnumerable<string> Validate() =>
-        Experience > 0 ? [] : ["field 'experience' must be above zero."];
+    public IEnumerable<string> Validate() => Experience > 0 ? [] : ["field 'experience' must be above zero."];
 }
 
 /// <summary>Something that can be mined. It also needs a <c>Position</c>.</summary>
@@ -60,19 +61,20 @@ public readonly partial record struct Mined(
     int Level,
     int Experience,
     int ExperienceGained,
-    ContentId<OreDefinition> Ore);
+    ContentId<OreDefinition> Ore
+);
 
 public sealed class MiningShared : IGameModule
 {
-    public void Configure(GameBuilder game) => game
-        .AddDefinition<OreDefinition>()
-        .AddWindowValue("mining.level")
-        .AddWindowAction("mygame.mine")
-        .AddComponent<MiningSkill>()
-        .AddComponent<OreNode>()
-        .AddCommand<Mine>()
-        .AddEvent<Mined>()
-        .AddCondition<MiningLevelCondition>("mygame.mining_level")
-        .AddEventCommand<TrainMiningCommand>("mygame.train_mining")
-        .AddEffect<KnockbackEffect>(MiningEffects.KnockbackType);
+    public void Configure(GameBuilder game) =>
+        game.AddDefinition<OreDefinition>()
+            .AddWindowValue("mining.level")
+            .AddWindowAction("mygame.mine")
+            .AddComponent<MiningSkill>()
+            .AddComponent<OreNode>()
+            .AddCommand<Mine>()
+            .AddEvent<Mined>()
+            .AddCondition<MiningLevelCondition>("mygame.mining_level")
+            .AddEventCommand<TrainMiningCommand>("mygame.train_mining")
+            .AddEffect<KnockbackEffect>(MiningEffects.KnockbackType);
 }

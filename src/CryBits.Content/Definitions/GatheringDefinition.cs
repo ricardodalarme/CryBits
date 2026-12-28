@@ -1,13 +1,15 @@
-using CryBits.Core.Ids;
 using System.Collections.Immutable;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Definitions;
 
 /// <summary>Something players take items from, such as a tree, a vein or a herb patch.</summary>
-[FormType(TextKey = "gathering",
+[FormType(
+    TextKey = "gathering",
     NameHelp = "The name players read while gathering.",
     DescriptionHelp = "A short sentence about the spot.",
-    Groups = ["General", "Gathering", "Results", "After"])]
+    Groups = ["General", "Gathering", "Results", "After"]
+)]
 [Definition("gathering-spot", List = "gatheringSpots", Title = "Gathering spots")]
 public sealed record GatheringDefinition : Definition<GatheringDefinition>
 {
@@ -25,23 +27,44 @@ public sealed record GatheringDefinition : Definition<GatheringDefinition>
     public ContentId<ItemDefinition>? Tool { get; init; }
 
     /// <summary>How long one gathering takes, in ticks.</summary>
-    [Form("Time (ticks)", "How long one gathering takes (30 ticks = 1 second).", Group = "Gathering", Min = 1, Start = 60)]
+    [Form(
+        "Time (ticks)",
+        "How long one gathering takes (30 ticks = 1 second).",
+        Group = "Gathering",
+        Min = 1,
+        Start = 60
+    )]
     public int Ticks { get; init; } = 60;
 
     /// <summary>What the player needs, besides the tool.</summary>
     [Form("Gathering requires", "What the player needs to gather here.", Group = "Gathering")]
-    public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = [];
+    public ImmutableArray<Condition> Conditions
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The profession it trains, or <see langword="null"/> for none.</summary>
     [Form("Profession", "The profession this trains and asks a level of; empty means none.", Group = "Gathering")]
     public ContentId<ProfessionDefinition>? Profession { get; init; }
 
     /// <summary>The level of the profession it needs.</summary>
-    [Form("Profession level needed", "The lowest level of the profession that can do it.", Group = "Gathering", Min = 1, Start = 1)]
+    [Form(
+        "Profession level needed",
+        "The lowest level of the profession that can do it.",
+        Group = "Gathering",
+        Min = 1,
+        Start = 1
+    )]
     public int ProfessionLevel { get; init; } = 1;
 
     /// <summary>The experience of the profession it gives.</summary>
-    [Form("Profession experience", "What doing it once teaches; less the further the character is past the level needed.", Group = "Gathering", Min = 0)]
+    [Form(
+        "Profession experience",
+        "What doing it once teaches; less the further the character is past the level needed.",
+        Group = "Gathering",
+        Min = 0
+    )]
     public int ProfessionExperience { get; init; }
 
     /// <summary>What every gathering gives.</summary>

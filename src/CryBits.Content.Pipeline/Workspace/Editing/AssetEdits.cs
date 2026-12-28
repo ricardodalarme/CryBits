@@ -1,7 +1,7 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Workspace.Editing;
 
@@ -16,7 +16,8 @@ public sealed record SetSheetAnimationsEdit(
     ImmutableArray<AnimationFrame> Frames,
     SpriteSheetDefinition Sheet,
     int PivotX,
-    int PivotY) : WorkspaceEdit
+    int PivotY
+) : WorkspaceEdit
 {
     /// <inheritdoc />
     public override DocumentPath Path => DocumentPath.Asset(Asset);
@@ -42,6 +43,7 @@ public sealed record SetSheetAnimationsEdit(
                 PivotY,
                 asset.AtlasPage,
                 Frames,
-                Sheet)
+                Sheet
+            )
             : null;
 }

@@ -1,4 +1,3 @@
-using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Core.Hashing;
 using SkiaSharp;
@@ -10,11 +9,7 @@ namespace CryBits.Content.Pipeline.Assets;
 /// <param name="Height">The pixel height.</param>
 /// <param name="Rgba">The row-major unmpremultiplied RGBA8888 bytes.</param>
 /// <param name="SourceHash">The SHA-256 digest of the source file bytes.</param>
-internal readonly record struct LoadedTexture(
-    int Width,
-    int Height,
-    byte[] Rgba,
-    ContentHash SourceHash);
+internal readonly record struct LoadedTexture(int Width, int Height, byte[] Rgba, ContentHash SourceHash);
 
 /// <summary>
 /// Decodes PNG and JPEG textures through Skia.
@@ -32,10 +27,7 @@ internal static class TextureLoader
     /// <param name="source">The diagnostic source.</param>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     /// <returns>The decoded texture, or <see langword="null"/> when it cannot be decoded.</returns>
-    internal static LoadedTexture? Load(
-        string path,
-        string source,
-        CompileDiagnosticBag diagnostics)
+    internal static LoadedTexture? Load(string path, string source, CompileDiagnosticBag diagnostics)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(source);
@@ -52,7 +44,8 @@ internal static class TextureLoader
                 CompileDiagnosticCodes.MissingAssetFile,
                 "The texture cannot be read.",
                 source,
-                "Check that the path is correct and the file is readable.");
+                "Check that the path is correct and the file is readable."
+            );
             return null;
         }
 
@@ -65,7 +58,8 @@ internal static class TextureLoader
                     CompileDiagnosticCodes.AssetDecode,
                     "The texture is not a readable PNG or JPEG image.",
                     source,
-                    "Replace the file with a valid PNG or JPEG.");
+                    "Replace the file with a valid PNG or JPEG."
+                );
                 return null;
             }
 
@@ -74,9 +68,11 @@ internal static class TextureLoader
                 diagnostics.Error(
                     CompileDiagnosticCodes.EmptyImage,
                     FormattableString.Invariant(
-                        $"The texture has unusable dimensions {decoded.Width}x{decoded.Height}."),
+                        $"The texture has unusable dimensions {decoded.Width}x{decoded.Height}."
+                    ),
                     source,
-                    "Use an image with a positive width and height.");
+                    "Use an image with a positive width and height."
+                );
                 return null;
             }
 
@@ -87,7 +83,8 @@ internal static class TextureLoader
                     CompileDiagnosticCodes.AssetDecode,
                     "The texture cannot be converted to RGBA8888.",
                     source,
-                    "Re-export the image as a standard PNG or JPEG.");
+                    "Re-export the image as a standard PNG or JPEG."
+                );
                 return null;
             }
 
@@ -111,7 +108,8 @@ internal static class TextureLoader
                 CompileDiagnosticCodes.AssetDecode,
                 "The texture cannot be decoded.",
                 source,
-                "Replace the file with a valid PNG or JPEG.");
+                "Replace the file with a valid PNG or JPEG."
+            );
             return null;
         }
     }

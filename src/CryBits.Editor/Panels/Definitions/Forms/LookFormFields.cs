@@ -1,9 +1,9 @@
+using System.Collections.Immutable;
+using System.Globalization;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
-using System.Globalization;
 
 namespace CryBits.Editor.Panels.Definitions.Forms;
 
@@ -19,110 +19,116 @@ internal static class LookFormFields
 {
     /// <summary>The columns of one class look row.</summary>
     internal static DefinitionListColumn[] LookColumns() =>
-    [
-        new DefinitionListColumn
-        {
-            Name = "Id",
-            DisplayName = "Id",
-            ValueType = typeof(string),
-            Kind = DefinitionFieldKind.Text,
-            Optional = true,
-            Getter = static row => ((LookDefinition)row).Id.Value.ToString("D"),
-            Setter = static (row, value) =>
+        [
+            new DefinitionListColumn
             {
-                var text = value as string;
-                if (string.IsNullOrWhiteSpace(text))
+                Name = "Id",
+                DisplayName = "Id",
+                ValueType = typeof(string),
+                Kind = DefinitionFieldKind.Text,
+                Optional = true,
+                Getter = static row => ((LookDefinition)row).Id.Value.ToString("D"),
+                Setter = static (row, value) =>
                 {
-                    return row;
-                }
+                    var text = value as string;
+                    if (string.IsNullOrWhiteSpace(text))
+                    {
+                        return row;
+                    }
 
-                if (!Guid.TryParse(text.Trim(), out var id) || id == Guid.Empty)
-                {
-                    throw new ArgumentException("A look id must be a non-empty UUID.");
-                }
+                    if (!Guid.TryParse(text.Trim(), out var id) || id == Guid.Empty)
+                    {
+                        throw new ArgumentException("A look id must be a non-empty UUID.");
+                    }
 
-                return ((LookDefinition)row) with { Id = new ContentId<LookDefinition>(id) };
+                    return ((LookDefinition)row) with
+                    {
+                        Id = new ContentId<LookDefinition>(id),
+                    };
+                },
             },
-        },
-        new DefinitionListColumn
-        {
-            Name = "Name",
-            DisplayName = "Name",
-            ValueType = typeof(LocalizationKey),
-            Kind = DefinitionFieldKind.LocalizationText,
-            Optional = false,
-        },
-        new DefinitionListColumn
-        {
-            Name = "Layers",
-            DisplayName = "Layers",
-            ValueType = typeof(ImmutableArray<LookLayer>),
-            Kind = DefinitionFieldKind.List,
-            ListRowType = typeof(LookLayer),
-            NestedColumns = LayerColumns(),
-        },
-    ];
+            new DefinitionListColumn
+            {
+                Name = "Name",
+                DisplayName = "Name",
+                ValueType = typeof(LocalizationKey),
+                Kind = DefinitionFieldKind.LocalizationText,
+                Optional = false,
+            },
+            new DefinitionListColumn
+            {
+                Name = "Layers",
+                DisplayName = "Layers",
+                ValueType = typeof(ImmutableArray<LookLayer>),
+                Kind = DefinitionFieldKind.List,
+                ListRowType = typeof(LookLayer),
+                NestedColumns = LayerColumns(),
+            },
+        ];
 
     /// <summary>The columns of one look layer row.</summary>
     internal static DefinitionListColumn[] LayerColumns() =>
-    [
-        new DefinitionListColumn
-        {
-            Name = "Role",
-            DisplayName = "Role",
-            ValueType = typeof(LookLayerRole),
-            Kind = DefinitionFieldKind.Enum,
-            Optional = false,
-        },
-        new DefinitionListColumn
-        {
-            Name = "Sheet",
-            DisplayName = "Sheet",
-            ValueType = typeof(AssetId),
-            Kind = DefinitionFieldKind.Reference,
-            ReferenceKind = DefinitionReferenceKind.Asset,
-            Optional = false,
-        },
-        new DefinitionListColumn
-        {
-            Name = "Order",
-            DisplayName = "Order",
-            ValueType = typeof(int),
-            Kind = DefinitionFieldKind.Integer,
-            Optional = false,
-            DefaultValue = 0,
-        },
-        new DefinitionListColumn
-        {
-            Name = "Tint",
-            DisplayName = "Tint",
-            ValueType = typeof(string),
-            Kind = DefinitionFieldKind.Text,
-            Optional = true,
-            Getter = static row => FormatTint(((LookLayer)row).Tint),
-            Setter = static (row, value) => ((LookLayer)row) with { Tint = ParseTint(value as string) },
-        },
-        new DefinitionListColumn
-        {
-            Name = "DirectionOrder",
-            DisplayName = "Direction order",
-            ValueType = typeof(string),
-            Kind = DefinitionFieldKind.Text,
-            Optional = true,
-            Getter = static row => FormatDirectionOrder(((LookLayer)row).DirectionOrder),
-            Setter = static (row, value) =>
-                ((LookLayer)row) with { DirectionOrder = ParseDirectionOrder(value as string) },
-        },
-        new DefinitionListColumn
-        {
-            Name = "HeldAt",
-            DisplayName = "Held at",
-            ValueType = typeof(AnchorPoint),
-            Kind = DefinitionFieldKind.Enum,
-            Optional = false,
-            DefaultValue = AnchorPoint.None,
-        },
-    ];
+        [
+            new DefinitionListColumn
+            {
+                Name = "Role",
+                DisplayName = "Role",
+                ValueType = typeof(LookLayerRole),
+                Kind = DefinitionFieldKind.Enum,
+                Optional = false,
+            },
+            new DefinitionListColumn
+            {
+                Name = "Sheet",
+                DisplayName = "Sheet",
+                ValueType = typeof(AssetId),
+                Kind = DefinitionFieldKind.Reference,
+                ReferenceKind = DefinitionReferenceKind.Asset,
+                Optional = false,
+            },
+            new DefinitionListColumn
+            {
+                Name = "Order",
+                DisplayName = "Order",
+                ValueType = typeof(int),
+                Kind = DefinitionFieldKind.Integer,
+                Optional = false,
+                DefaultValue = 0,
+            },
+            new DefinitionListColumn
+            {
+                Name = "Tint",
+                DisplayName = "Tint",
+                ValueType = typeof(string),
+                Kind = DefinitionFieldKind.Text,
+                Optional = true,
+                Getter = static row => FormatTint(((LookLayer)row).Tint),
+                Setter = static (row, value) => ((LookLayer)row) with { Tint = ParseTint(value as string) },
+            },
+            new DefinitionListColumn
+            {
+                Name = "DirectionOrder",
+                DisplayName = "Direction order",
+                ValueType = typeof(string),
+                Kind = DefinitionFieldKind.Text,
+                Optional = true,
+                Getter = static row => FormatDirectionOrder(((LookLayer)row).DirectionOrder),
+                Setter = static (row, value) =>
+                    ((LookLayer)row) with
+                    {
+                        DirectionOrder = ParseDirectionOrder(value as string),
+                    },
+            },
+            new DefinitionListColumn
+            {
+                Name = "HeldAt",
+                DisplayName = "Held at",
+                ValueType = typeof(AnchorPoint),
+                Kind = DefinitionFieldKind.Enum,
+                Optional = false,
+                DefaultValue = AnchorPoint.None,
+            },
+        ];
 
     /// <summary>Formats a tint as <c>#RRGGBBAA</c>, or empty when absent.</summary>
     internal static string FormatTint(LookTint? tint) =>
@@ -139,7 +145,7 @@ internal static class LookFormFields
             return null;
         }
 
-        if (trimmed.StartsWith('#'))
+        if (trimmed.StartsWith('#', StringComparison.Ordinal))
         {
             trimmed = trimmed[1..];
         }
@@ -149,17 +155,15 @@ internal static class LookFormFields
             trimmed += "ff";
         }
 
-        if (trimmed.Length != 8
-            || !uint.TryParse(trimmed, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value))
+        if (
+            trimmed.Length != 8
+            || !uint.TryParse(trimmed, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value)
+        )
         {
             throw new ArgumentException("A tint must be #RRGGBB or #RRGGBBAA.");
         }
 
-        return new LookTint(
-            (byte)(value >> 24),
-            (byte)(value >> 16),
-            (byte)(value >> 8),
-            (byte)value);
+        return new LookTint((byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value);
     }
 
     /// <summary>Formats a per-direction order list as four comma-separated integers, or empty.</summary>
@@ -177,7 +181,10 @@ internal static class LookFormFields
             return [];
         }
 
-        var parts = trimmed.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var parts = trimmed.Split(
+            [',', ' ', ';'],
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
         if (parts.Length != 4)
         {
             throw new ArgumentException("A direction order needs four numbers: up, right, down and left.");

@@ -1,8 +1,7 @@
-using CryBits.Content.Catalogs;
-using CryBits.Server.Operations;
-using CryBits.Server.Setup;
 using System.Security.Cryptography;
 using System.Text.Json;
+using CryBits.Server.Operations;
+using CryBits.Server.Setup;
 
 namespace CryBits.Cli.Replay;
 
@@ -42,7 +41,7 @@ public sealed record Recording
         while (reader.ReadLine() is { } line)
         {
             // A server that was killed, or is still writing, can leave half a line at the end.
-            if (!line.EndsWith('}'))
+            if (!line.EndsWith('}', StringComparison.Ordinal))
             {
                 break;
             }

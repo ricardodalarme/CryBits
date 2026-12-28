@@ -1,10 +1,9 @@
+using System.Globalization;
 using CryBits.Core.Results;
-using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
 using CryBits.Server.Saving;
 using CryBits.Server.Zones;
-using System.Globalization;
 
 namespace CryBits.Server.Admin;
 
@@ -24,7 +23,8 @@ internal sealed class MuteCommand : AdminCommandHandler
         IPersistenceStoreFactory? store,
         TimeProvider timeProvider,
         bool muted,
-        ContentHost? content = null)
+        ContentHost? content = null
+    )
     {
         _players = players;
         _moderation = moderation;
@@ -44,26 +44,30 @@ internal sealed class MuteCommand : AdminCommandHandler
     private async Task<Result<AdminResult>> MuteAsync(
         AdminCommand command,
         bool muted,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var content = _content?.Snapshot;
         string Localize(string key, string fallback) => AdminRefusals.Localized(content, key, fallback);
 
-        if (command.Arguments.Count < 1
+        if (
+            command.Arguments.Count < 1
             || string.IsNullOrWhiteSpace(command.Arguments[0])
-            || (!muted && command.Arguments.Count != 1))
+            || (!muted && command.Arguments.Count != 1)
+        )
         {
             return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError(
                     muted
                         ? Localize("admin.mute.usage", "Usage: mute <player> [30m|12h|3d] [reason].")
-                        : Localize("admin.unmute.usage", "Usage: unmute <player>.")));
+                        : Localize("admin.unmute.usage", "Usage: unmute <player>.")
+                )
+            );
         }
 
         if (_moderation is null)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.UnavailableError("Moderation state is not configured."));
+            return Result<AdminResult>.Fail(AdminErrors.UnavailableError("Moderation state is not configured."));
         }
 
         TimeSpan? requested = null;
@@ -74,9 +78,10 @@ internal sealed class MuteCommand : AdminCommandHandler
             reasonIndex = 2;
         }
 
-        var reason = muted && command.Arguments.Count > reasonIndex
-            ? string.Join(' ', command.Arguments.Skip(reasonIndex)).Trim()
-            : null;
+        var reason =
+            muted && command.Arguments.Count > reasonIndex
+                ? string.Join(' ', command.Arguments.Skip(reasonIndex)).Trim()
+                : null;
         if (string.IsNullOrEmpty(reason))
         {
             reason = null;
@@ -117,7 +122,9 @@ internal sealed class MuteCommand : AdminCommandHandler
             return Result<AdminResult>.Fail(
                 AdminErrors.NotFoundError(
                     Localize("admin.mute.not_found", "No online player or account matches '{target}'.")
-                        .Replace("{target}", target, StringComparison.Ordinal)));
+                        .Replace("{target}", target, StringComparison.Ordinal)
+                )
+            );
         }
 
         var scoped = await _players
@@ -128,7 +135,8 @@ internal sealed class MuteCommand : AdminCommandHandler
             return Result<AdminResult>.Fail(scoped.Error);
         }
 
-        var ranked = await _players.CheckRankAsync(command, new BanTarget(BanKind.Account, id.ToString("D")), cancellationToken)
+        var ranked = await _players
+            .CheckRankAsync(command, new BanTarget(BanKind.Account, id.ToString("D")), cancellationToken)
             .ConfigureAwait(false);
         if (ranked.IsFailure)
         {
@@ -143,20 +151,21 @@ internal sealed class MuteCommand : AdminCommandHandler
             if (account.IsFailure)
             {
                 return Result<AdminResult>.Fail(
-                    AdminErrors.PersistenceFailedError($"The account could not be read: {account.Error.Code}."));
+                    AdminErrors.PersistenceFailedError($"The account could not be read: {account.Error.Code}.")
+                );
             }
 
             var storedUntil = account.Value.MuteExpiresAt;
-            wasMuted |= (account.Value.Status & AccountStatusPolicy.Muted) != 0
-                && (storedUntil is null || storedUntil > now);
+            wasMuted |=
+                (account.Value.Status & AccountStatusPolicy.Muted) != 0 && (storedUntil is null || storedUntil > now);
             var status = muted
                 ? (short)(account.Value.Status | AccountStatusPolicy.Muted)
                 : (short)(account.Value.Status & ~AccountStatusPolicy.Muted);
             var nextUntil = muted ? expiresAt : null;
             if (status != account.Value.Status || nextUntil != account.Value.MuteExpiresAt)
             {
-                var stored = await scope.Accounts
-                    .UpdateAsync(
+                var stored = await scope
+                    .Accounts.UpdateAsync(
                         account.Value with
                         {
                             Status = status,
@@ -164,12 +173,14 @@ internal sealed class MuteCommand : AdminCommandHandler
                             UpdatedAt = now,
                         },
                         account.Value.Version,
-                        cancellationToken)
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
                 if (stored.IsFailure)
                 {
                     return Result<AdminResult>.Fail(
-                        AdminErrors.PersistenceFailedError($"The mute could not be stored: {stored.Error.Code}."));
+                        AdminErrors.PersistenceFailedError($"The mute could not be stored: {stored.Error.Code}.")
+                    );
                 }
             }
         }
@@ -186,7 +197,9 @@ internal sealed class MuteCommand : AdminCommandHandler
                 return Result<AdminResult>.Fail(
                     AdminErrors.NotFoundError(
                         Localize("admin.mute.not_muted", "'{target}' is not muted.")
-                            .Replace("{target}", target, StringComparison.Ordinal)));
+                            .Replace("{target}", target, StringComparison.Ordinal)
+                    )
+                );
             }
         }
 
@@ -202,10 +215,11 @@ internal sealed class MuteCommand : AdminCommandHandler
             values["reason"] = reason;
         }
 
-        var until = muted && expiresAt is { } ends
-            ? Localize("admin.time.until", " until {at}")
-                .Replace("{at}", ends.ToString("O", CultureInfo.InvariantCulture), StringComparison.Ordinal)
-            : string.Empty;
+        var until =
+            muted && expiresAt is { } ends
+                ? Localize("admin.time.until", " until {at}")
+                    .Replace("{at}", ends.ToString("O", CultureInfo.InvariantCulture), StringComparison.Ordinal)
+                : string.Empty;
         var reasonSuffix = reason is not null
             ? Localize("admin.mute.reason_suffix", " Reason: {reason}.")
                 .Replace("{reason}", reason, StringComparison.Ordinal)

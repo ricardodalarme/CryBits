@@ -5,7 +5,7 @@ namespace CryBits.Client.Audio;
 
 /// <summary>An Ogg Vorbis file read as the 16-bit samples the audio device takes.</summary>
 /// <remarks><see cref="SoundEffect.FromStream"/> reads only WAV, so <c>.ogg</c> files are decoded here.</remarks>
-public sealed class OggSound
+public sealed class OggSound : IDisposable
 {
     private readonly VorbisReader _reader;
     private readonly float[] _samples;
@@ -21,14 +21,18 @@ public sealed class OggSound
         _reader = new VorbisReader(new MemoryStream(bytes, writable: false), closeOnDispose: true);
         if (_reader.Channels is < 1 or > 2)
         {
-            throw new ArgumentException($"The sound has {_reader.Channels} channels; mono or stereo is required.", nameof(bytes));
+            throw new ArgumentException(
+                $"The sound has {_reader.Channels} channels; mono or stereo is required.",
+                nameof(bytes)
+            );
         }
 
         if (_reader.SampleRate is < MinSampleRate or > MaxSampleRate)
         {
             throw new ArgumentException(
                 $"The sound has {_reader.SampleRate} samples a second; {MinSampleRate} to {MaxSampleRate} are supported.",
-                nameof(bytes));
+                nameof(bytes)
+            );
         }
 
         // A quarter of a second: long enough to decode between frames, short enough to start at once.
@@ -50,7 +54,7 @@ public sealed class OggSound
     /// <returns>The samples, or an empty array at the end of a file that does not loop.</returns>
     public byte[] Read(bool loop)
     {
-        int count = _reader.ReadSamples(_samples, 0, _samples.Length);
+        var count = _reader.ReadSamples(_samples, 0, _samples.Length);
         if (count == 0 && loop)
         {
             _reader.SeekTo(0);
@@ -58,9 +62,9 @@ public sealed class OggSound
         }
 
         var pcm = new byte[count * sizeof(short)];
-        for (int index = 0; index < count; index++)
+        for (var index = 0; index < count; index++)
         {
-            short sample = (short)Math.Clamp(_samples[index] * short.MaxValue, short.MinValue, short.MaxValue);
+            var sample = (short)Math.Clamp(_samples[index] * short.MaxValue, short.MinValue, short.MaxValue);
             pcm[index * 2] = (byte)sample;
             pcm[(index * 2) + 1] = (byte)(sample >> 8);
         }
@@ -72,9 +76,9 @@ public sealed class OggSound
     /// <param name="bytes">The whole <c>.ogg</c> file.</param>
     public static SoundEffect Decode(byte[] bytes)
     {
-        var sound = new OggSound(bytes);
+        using var sound = new OggSound(bytes);
         using var pcm = new MemoryStream();
-        for (byte[] part = sound.Read(loop: false); part.Length > 0; part = sound.Read(loop: false))
+        for (var part = sound.Read(loop: false); part.Length > 0; part = sound.Read(loop: false))
         {
             pcm.Write(part);
         }
@@ -94,7 +98,8 @@ public sealed class OggSound
             {
                 sound.Fill(instance);
             }
-            catch (Exception exception) when (exception is InvalidDataException or ArgumentException or InvalidOperationException)
+            catch (Exception exception)
+                when (exception is InvalidDataException or ArgumentException or InvalidOperationException)
             {
                 // Damaged later in the file: the music stops and the game goes on.
                 Console.Error.WriteLine($"A sound stopped early: {exception.Message}");
@@ -104,6 +109,9 @@ public sealed class OggSound
         sound.Fill(instance);
         return instance;
     }
+
+    /// <inheritdoc />
+    public void Dispose() => _reader.Dispose();
 
     private void Fill(DynamicSoundEffectInstance instance)
     {

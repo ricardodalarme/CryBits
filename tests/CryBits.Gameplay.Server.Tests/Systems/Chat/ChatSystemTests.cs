@@ -1,41 +1,38 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Chat;
+using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
+using CryBits.Core.Collections;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Equipment;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Social;
+using CryBits.Gameplay.Server.Tests.Systems.Ai;
+using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Vitals;
-using CryBits.Gameplay.Shared.Spells;
-using CryBits.Content.Assets;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Core.Collections;
-using CryBits.Core.Hashing;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Core.Time;
-using CryBits.Simulation.Buffers;
+using CryBits.Gameplay.Shared.Spells;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Tests.Systems.Ai;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Chat;
 
 /// <summary>Verifies chat validation, sanitization, routing, and rate limiting.</summary>
 public sealed class ChatSystemTests
 {
-    private static readonly TilePosition Tile = new(2, 2);
-
     /// <summary>The server-only system channel cannot be selected by a client.</summary>
     [Fact]
     public void Client_cannot_send_the_system_channel()
@@ -128,9 +125,9 @@ public sealed class ChatSystemTests
         zone.Run();
 
         Assert.Equal(2, zone.Events<CommandRejectedEvent>().Length);
-        Assert.All(
-            zone.Events<CommandRejectedEvent>().ToArray(),
-            rejection => Assert.Equal(CommandRejectionReason.Custom, rejection.Reason));
+        Assert.All(zone.Events<CommandRejectedEvent>().ToArray(), rejection =>
+            Assert.Equal(CommandRejectionReason.Custom, rejection.Reason)
+        );
     }
 
     /// <summary>Without a routing seam the party and trade channels are accepted as the W4-J seam.</summary>
@@ -164,9 +161,9 @@ public sealed class ChatSystemTests
 
         Assert.Equal(3, zone.Events<ChatMessageEvent>().Length);
         Assert.Equal(3, zone.Events<CommandRejectedEvent>().Length);
-        Assert.All(
-            zone.Events<CommandRejectedEvent>().ToArray(),
-            rejection => Assert.Equal(CommandRejectionReason.Unauthorized, rejection.Reason));
+        Assert.All(zone.Events<CommandRejectedEvent>().ToArray(), rejection =>
+            Assert.Equal(CommandRejectionReason.Unauthorized, rejection.Reason)
+        );
     }
 
     /// <summary>A non-private message carries no target.</summary>
@@ -246,7 +243,7 @@ public sealed class ChatSystemTests
         Assert.Equal(2, zone.Events<CommandRejectedEvent>().Length);
 
         // The commands are gone; a swing at the same tick ends it.
-        zone.World.Add(player, new CryBits.Gameplay.Shared.Combat.AttackState(default, 0, 0, LastSwingTick: 1));
+        zone.World.Add(player, new Shared.Combat.AttackState(default, 0, 0, LastSwingTick: 1));
         zone.Run();
 
         Assert.True(zone.World.Read<Emote>(player).Name.IsEmpty);
@@ -368,9 +365,19 @@ public sealed class ChatSystemTests
     {
         var zone = new ChatZone(null, null);
         var player = zone.AddPlayer(1, "Hero");
-        zone.World.Add(player, InventoryState.Empty.WithSlot(3, new ItemStack(new ContentId<ItemDefinition>(Guid.NewGuid()), 1)));
+        zone.World.Add(
+            player,
+            InventoryState.Empty.WithSlot(3, new ItemStack(new ContentId<ItemDefinition>(Guid.NewGuid()), 1))
+        );
 
-        zone.Send(player, 1, ChatChannel.Local, new string('a', 230) + " {bag:3}");
+        zone.Send(
+            player,
+            1,
+            ChatChannel.Local,
+            new string('a', 230)
+                + /*lang=json*/
+                " {bag:3}"
+        );
         zone.Run();
 
         Assert.Empty(zone.Events<ChatMessageEvent>().ToArray());
@@ -392,7 +399,8 @@ public sealed class ChatSystemTests
 
         Assert.Equal(
             ChatText.ItemLink(item) + " {bag:4} {item " + item.ToString("N") + "}",
-            Assert.Single(zone.Events<ChatMessageEvent>().ToArray()).Message.ToString());
+            Assert.Single(zone.Events<ChatMessageEvent>().ToArray()).Message.ToString()
+        );
     }
 
     /// <summary>A staff mark is joined before the chat name without splitting a UTF-8 sequence.</summary>
@@ -420,7 +428,10 @@ public sealed class ChatSystemTests
     {
         private readonly bool _silenced;
 
-        internal StubModeration(bool silenced) => _silenced = silenced;
+        internal StubModeration(bool silenced)
+        {
+            _silenced = silenced;
+        }
 
         public bool IsSilenced(EntityKey sender) => _silenced;
     }
@@ -430,7 +441,10 @@ public sealed class ChatSystemTests
     {
         private readonly bool _allowed;
 
-        internal StubRouting(bool allowed) => _allowed = allowed;
+        internal StubRouting(bool allowed)
+        {
+            _allowed = allowed;
+        }
 
         public bool CanRoute(EntityKey sender, ChatChannel channel) => _allowed;
     }
@@ -444,11 +458,25 @@ internal sealed class ChatZone
     /// <param name="routing">The routing seam, or <see langword="null"/>.</param>
     /// <param name="emotes">Whether the picture can sit and gestures and profiles run.</param>
     /// <param name="definitions">The definitions, or <see langword="null"/> for the usual ones.</param>
-    internal ChatZone(IChatModerationQuery? moderation, IChatRoutingQuery? routing, bool emotes = false, DefinitionSet? definitions = null)
+    internal ChatZone(
+        IChatModerationQuery? moderation,
+        IChatRoutingQuery? routing,
+        bool emotes = false,
+        DefinitionSet? definitions = null
+    )
     {
         var content = emotes ? WithSitting(AiTestKit.NewContent()) : AiTestKit.NewContent();
-        Content = definitions is null ? content : new ContentSnapshot(
-            content.Revision, content.SchemaVersion, definitions, content.Maps, content.Assets, content.Rules, content.Localization);
+        Content = definitions is null
+            ? content
+            : new ContentSnapshot(
+                content.Revision,
+                content.SchemaVersion,
+                definitions,
+                content.Maps,
+                content.Assets,
+                content.Rules,
+                content.Localization
+            );
         World = AiTestKit.NewWorld();
         Spatial = new ZoneSpatialIndex();
         Boundary = new BuffersPhaseBoundary(World);
@@ -464,7 +492,11 @@ internal sealed class ChatZone
             SystemDescriptor.FromInstance(new EquipmentSystem()),
             descriptor,
             .. emotes
-                ? [SystemDescriptor.FromInstance(new EmoteSystem()), SystemDescriptor.FromInstance(new ProfileSystem(moderation))]
+                ?
+                [
+                    SystemDescriptor.FromInstance(new EmoteSystem()),
+                    SystemDescriptor.FromInstance(new ProfileSystem(moderation)),
+                ]
                 : Array.Empty<SystemDescriptor>(),
         ];
 
@@ -472,7 +504,7 @@ internal sealed class ChatZone
     }
 
     /// <summary>The pinned content snapshot.</summary>
-    internal CryBits.Content.Catalogs.ContentSnapshot Content { get; }
+    internal ContentSnapshot Content { get; }
 
     /// <summary>The world the system reads.</summary>
     internal World World { get; }
@@ -489,25 +521,35 @@ internal sealed class ChatZone
     /// <summary>The validated scheduler graph.</summary>
     internal SystemGraph Graph { get; }
 
-    private static ContentSnapshot WithSitting(ContentSnapshot content) => new(
-        content.Revision,
-        content.SchemaVersion,
-        content.Definitions,
-        content.Maps,
-        new AssetCatalog(
-        [
-            new AssetDescriptor(
-                CoreSystemTestKit.Asset, AssetKind.SpriteSheet, ContentHash.FromUtf8("sitter"), 16, 16, 0, 0, 0,
-                [new AnimationFrame(0, 0, 16, 16, 6)],
-                new SpriteSheetDefinition(
-                    SpriteSheetDirections.One,
-                    [
-                        new SpriteSheetAnimation("idle", [0], loop: true),
-                        new SpriteSheetAnimation("sit", [0], loop: true),
-                    ])),
-        ]),
-        content.Rules,
-        content.Localization);
+    private static ContentSnapshot WithSitting(ContentSnapshot content) =>
+        new(
+            content.Revision,
+            content.SchemaVersion,
+            content.Definitions,
+            content.Maps,
+            new AssetCatalog([
+                new AssetDescriptor(
+                    CoreSystemTestKit.Asset,
+                    AssetKind.SpriteSheet,
+                    ContentHash.FromUtf8("sitter"),
+                    16,
+                    16,
+                    0,
+                    0,
+                    0,
+                    [new AnimationFrame(0, 0, 16, 16, 6)],
+                    new SpriteSheetDefinition(
+                        SpriteSheetDirections.One,
+                        [
+                            new SpriteSheetAnimation("idle", [0], loop: true),
+                            new SpriteSheetAnimation("sit", [0], loop: true),
+                        ]
+                    )
+                ),
+            ]),
+            content.Rules,
+            content.Localization
+        );
 
     /// <summary>Adds a player with a durable name.</summary>
     internal EntityHandle AddPlayer(int key, string name, int hp = 100, string mark = "")
@@ -518,22 +560,19 @@ internal sealed class ChatZone
 
         World.Add(handle, position);
         World.Add(handle, new VitalPools(hp, 0, 100, 0));
-        World.Add(handle, new PlayerProfile(FixedString64.From(name), CoreSystemTestKit.ClassId, 0, FixedString64.From(mark)));
+        World.Add(
+            handle,
+            new PlayerProfile(FixedString64.From(name), CoreSystemTestKit.ClassId, 0, FixedString64.From(mark))
+        );
         World.Add(handle, AiTestKit.IdleMovement(1024));
         Spatial.Add(handle, position, collidable: false);
         return handle;
     }
 
     /// <summary>Queues one chat command.</summary>
-    internal void Send(
-        EntityHandle player,
-        uint sequence,
-        ChatChannel channel,
-        string message,
-        string target = "")
+    internal void Send(EntityHandle player, uint sequence, ChatChannel channel, string message, string target = "")
     {
-        Boundary.Commands.Add(
-            new PlayerCommand<SendChat>(player, sequence, new SendChat(channel, message, target)));
+        Boundary.Commands.Add(new PlayerCommand<SendChat>(player, sequence, new SendChat(channel, message, target)));
     }
 
     /// <summary>Runs the simulation phase at tick one.</summary>
@@ -543,16 +582,13 @@ internal sealed class ChatZone
         var context = new SystemContext(
             World,
             Content,
-            new TickContext(
-                new Tick(tick),
-                new TickRate(30),
-                CoreSystemTestKit.Revision,
-                CoreSystemTestKit.WorldSeed),
+            new TickContext(new Tick(tick), new TickRate(30), CoreSystemTestKit.Revision, CoreSystemTestKit.WorldSeed),
             Spatial,
             Random,
             Boundary.Commands,
             Boundary.Events,
-            Boundary.Structural);
+            Boundary.Structural
+        );
 
         Graph.ExecutePhase(SystemPhase.Simulation, in context);
         Boundary.Commands.Clear();

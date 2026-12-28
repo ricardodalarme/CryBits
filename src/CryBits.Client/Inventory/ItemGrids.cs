@@ -1,5 +1,5 @@
-using CryBits.Client.Screens;
 using CryBits.Client.Interface;
+using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Rendering.Views;
 
@@ -32,9 +32,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
     public bool Apply(ItemGridDrop drop)
     {
         ArgumentNullException.ThrowIfNull(drop);
-        return !IsAnyWaiting()
-            && _moves.TryGetValue((drop.SourceGrid, drop.TargetGrid), out var move)
-            && move(drop);
+        return !IsAnyWaiting() && _moves.TryGetValue((drop.SourceGrid, drop.TargetGrid), out var move) && move(drop);
     }
 
     /// <summary>Makes a list a grid: it takes drops and locks while it waits.</summary>
@@ -61,7 +59,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
     public string Status(ItemGridKind grid, Func<string> hint)
     {
         ArgumentNullException.ThrowIfNull(hint);
-        GridState state = State(grid);
+        var state = State(grid);
         return state.Waiting ? state.Pending
             : state.Message.Length > 0 ? state.Message
             : hint();
@@ -101,18 +99,18 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
     /// <returns><see langword="true"/> when the request was started.</returns>
     public bool Equip(int index)
     {
-        if (Context.Self?.Inventory is not { } inventory
-            || !TrySlot(inventory, index, out InventorySlotView slot)
+        if (
+            Context.Self?.Inventory is not { } inventory
+            || !TrySlot(inventory, index, out var slot)
             || slot.IsEmpty
             || !Context.Content.Definitions.Items.TryGet(slot.Item, out var item)
-            || item.EquipSlot is null)
+            || item.EquipSlot is null
+        )
         {
             return false;
         }
 
-        return Send(
-            [ItemGridKind.Inventory, ItemGridKind.Equipment],
-            () => Context.Session.Commands.EquipAsync(index));
+        return Send([ItemGridKind.Inventory, ItemGridKind.Equipment], () => Context.Session.Commands.EquipAsync(index));
     }
 
     /// <summary>Reads one bag slot, if the bag has it.</summary>
@@ -136,10 +134,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
     /// <param name="request">The request.</param>
     /// <param name="onSent">What to do once the server took it.</param>
     /// <returns><see langword="false"/> while an earlier request is still waiting.</returns>
-    public bool Send(
-        IReadOnlyList<ItemGridKind> grids,
-        Func<Task<ClientCommandResult>> request,
-        Action? onSent = null)
+    public bool Send(IReadOnlyList<ItemGridKind> grids, Func<Task<ClientCommandResult>> request, Action? onSent = null)
     {
         if (IsAnyWaiting())
         {
@@ -147,10 +142,10 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
         }
 
         var stamp = Stamp();
-        long now = Environment.TickCount64;
-        foreach (ItemGridKind grid in grids)
+        var now = Environment.TickCount64;
+        foreach (var grid in grids)
         {
-            GridState state = State(grid);
+            var state = State(grid);
             state.Waiting = true;
             state.Pending = Context.Texts.Local("ui.common.waiting", "Waiting for the server...");
             state.Message = string.Empty;
@@ -165,7 +160,8 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
     private async Task CompleteGridRequestAsync(
         IReadOnlyList<ItemGridKind> grids,
         Func<Task<ClientCommandResult>> request,
-        Action? onSent)
+        Action? onSent
+    )
     {
         ClientCommandResult result;
         try
@@ -195,8 +191,8 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
         }
 
         var stamp = Stamp();
-        long now = Environment.TickCount64;
-        foreach (GridState state in _gridStates.Values)
+        var now = Environment.TickCount64;
+        foreach (var state in _gridStates.Values)
         {
             if (!state.Waiting)
             {
@@ -220,10 +216,10 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
     }
 
     /// <inheritdoc />
-    public override bool OnRefused(string message)
+    public override bool OnRefused(string reason)
     {
-        bool refused = false;
-        foreach (GridState state in _gridStates.Values)
+        var refused = false;
+        foreach (var state in _gridStates.Values)
         {
             if (!state.Waiting)
             {
@@ -233,7 +229,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
             refused = true;
             state.Waiting = false;
             state.Pending = string.Empty;
-            state.Message = message;
+            state.Message = reason;
         }
 
         Settled?.Invoke();
@@ -243,9 +239,9 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
     private void RefuseGrids(IReadOnlyList<ItemGridKind> grids, string message, bool log)
     {
         Settled?.Invoke();
-        foreach (ItemGridKind grid in grids)
+        foreach (var grid in grids)
         {
-            GridState state = State(grid);
+            var state = State(grid);
             state.Waiting = false;
             state.Pending = string.Empty;
             state.Message = message;
@@ -260,7 +256,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
     /// <summary>Whether any grid waits for the server.</summary>
     public bool IsAnyWaiting()
     {
-        foreach (GridState state in _gridStates.Values)
+        foreach (var state in _gridStates.Values)
         {
             if (state.Waiting)
             {
@@ -277,7 +273,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
 
     private GridState State(ItemGridKind grid)
     {
-        if (!_gridStates.TryGetValue(grid, out GridState? state))
+        if (!_gridStates.TryGetValue(grid, out var state))
         {
             state = new GridState();
             _gridStates.Add(grid, state);
@@ -294,5 +290,4 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
         public long Since;
         public (object? Inventory, object? Equipment, object? Hotbar, object? Bank) Stamp;
     }
-
 }

@@ -3,7 +3,7 @@ using CryBits.Networking.Channels;
 using CryBits.Networking.Diagnostics;
 using CryBits.Networking.Loopback;
 
-namespace CryBits.Networking.Tests;
+namespace CryBits.Networking.Tests.Transport;
 
 public sealed class ChannelSemanticsTests
 {
@@ -18,14 +18,15 @@ public sealed class ChannelSemanticsTests
         };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
-        const int count = 20;
+        const int Count = 20;
 
-        for (var index = 0; index < count; index++)
+        for (var index = 0; index < Count; index++)
         {
             await fixture.Client.SendAsync(
                 TestSessions.Payload(index),
                 TestSessions.Send(ChannelKind.Commands, DeliveryMode.ReliableOrdered),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         for (var pump = 0; pump < 40; pump++)
@@ -36,14 +37,10 @@ public sealed class ChannelSemanticsTests
         await fixture.Client.CloseAsync(TransportCloseReason.Normal);
         var received = await TestSessions.DrainAsync(fixture.Server);
 
-        Assert.Equal(count, received.Count);
-        Assert.Equal(
-            Enumerable.Range(0, count),
-            received.Select(result => TestSessions.ReadValue(result.Payload)));
+        Assert.Equal(Count, received.Count);
+        Assert.Equal(Enumerable.Range(0, Count), received.Select(result => TestSessions.ReadValue(result.Payload)));
         Assert.True(fixture.Client.Metrics.PacketsLost > 0, "The scenario must actually lose packets.");
-        Assert.Contains(
-            fixture.Network.Trace.Entries,
-            entry => entry.Event == TransportTraceEvent.Retransmitted);
+        Assert.Contains(fixture.Network.Trace.Entries, entry => entry.Event == TransportTraceEvent.Retransmitted);
     }
 
     [Fact]
@@ -58,14 +55,15 @@ public sealed class ChannelSemanticsTests
         };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
-        const int count = 20;
+        const int Count = 20;
 
-        for (var index = 0; index < count; index++)
+        for (var index = 0; index < Count; index++)
         {
             await fixture.Client.SendAsync(
                 TestSessions.Payload(index),
                 TestSessions.Send(ChannelKind.Snapshots, DeliveryMode.ReliableUnordered),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         for (var pump = 0; pump < 40; pump++)
@@ -77,12 +75,10 @@ public sealed class ChannelSemanticsTests
         var received = await TestSessions.DrainAsync(fixture.Server);
         var values = received.Select(result => TestSessions.ReadValue(result.Payload)).ToArray();
 
-        Assert.Equal(count, values.Length);
-        Assert.Equal(count, values.Distinct().Count());
-        Assert.Equal(Enumerable.Range(0, count), values.Order());
-        Assert.Contains(
-            fixture.Network.Trace.Entries,
-            entry => entry.Event == TransportTraceEvent.Duplicated);
+        Assert.Equal(Count, values.Length);
+        Assert.Equal(Count, values.Distinct().Count());
+        Assert.Equal(Enumerable.Range(0, Count), values.Order());
+        Assert.Contains(fixture.Network.Trace.Entries, entry => entry.Event == TransportTraceEvent.Duplicated);
     }
 
     [Fact]
@@ -98,14 +94,15 @@ public sealed class ChannelSemanticsTests
         };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
-        const int count = 20;
+        const int Count = 20;
 
-        for (var index = 0; index < count; index++)
+        for (var index = 0; index < Count; index++)
         {
             await fixture.Client.SendAsync(
                 TestSessions.Payload(index),
                 TestSessions.Send(ChannelKind.Bulk, DeliveryMode.UnreliableSequenced),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         for (var pump = 0; pump < 20; pump++)
@@ -118,13 +115,14 @@ public sealed class ChannelSemanticsTests
         var values = received.Select(result => TestSessions.ReadValue(result.Payload)).ToArray();
 
         Assert.NotEmpty(values);
-        Assert.True(values.Length <= count);
+        Assert.True(values.Length <= Count);
 
         for (var index = 1; index < values.Length; index++)
         {
             Assert.True(
                 values[index] > values[index - 1],
-                $"Sequence regressed: {values[index]} followed {values[index - 1]}.");
+                $"Sequence regressed: {values[index]} followed {values[index - 1]}."
+            );
         }
 
         Assert.True(fixture.Server.Metrics.PacketsLost > 0, "Stale sequenced payloads must count as lost.");
@@ -140,7 +138,8 @@ public sealed class ChannelSemanticsTests
             await fixture.Client.SendAsync(
                 TestSessions.Payload(index),
                 TestSessions.Send(ChannelKind.Control, DeliveryMode.Unreliable),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         fixture.Network.Pump(TimeSpan.Zero);
@@ -168,17 +167,21 @@ public sealed class ChannelSemanticsTests
         await fixture.Client.SendAsync(TestSessions.Payload(1), bulkOptions, TestContext.Current.CancellationToken);
         await fixture.Client.SendAsync(TestSessions.Payload(2), bulkOptions, TestContext.Current.CancellationToken);
 
-        var blockedBulk = fixture.Client.SendAsync(TestSessions.Payload(3), bulkOptions, TestContext.Current.CancellationToken).AsTask();
+        var blockedBulk = fixture
+            .Client.SendAsync(TestSessions.Payload(3), bulkOptions, TestContext.Current.CancellationToken)
+            .AsTask();
         Assert.False(blockedBulk.IsCompleted, "The third bulk payload must wait for the saturated bulk queue.");
 
         await fixture.Client.SendAsync(
             TestSessions.Payload(10),
             TestSessions.Send(ChannelKind.Control),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         await fixture.Client.SendAsync(
             TestSessions.Payload(11),
             TestSessions.Send(ChannelKind.Commands),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         fixture.Network.Pump(TimeSpan.Zero);
 
@@ -208,18 +211,34 @@ public sealed class ChannelSemanticsTests
     {
         await using var fixture = await LoopbackFixture.CreateAsync();
 
-        await fixture.Client.SendAsync(TestSessions.Payload(1), TestSessions.Send(ChannelKind.Control), TestContext.Current.CancellationToken);
-        await fixture.Client.SendAsync(TestSessions.Payload(2), TestSessions.Send(ChannelKind.Bulk), TestContext.Current.CancellationToken);
-        await fixture.Client.SendAsync(TestSessions.Payload(3), TestSessions.Send(ChannelKind.Control), TestContext.Current.CancellationToken);
+        await fixture.Client.SendAsync(
+            TestSessions.Payload(1),
+            TestSessions.Send(ChannelKind.Control),
+            TestContext.Current.CancellationToken
+        );
+        await fixture.Client.SendAsync(
+            TestSessions.Payload(2),
+            TestSessions.Send(ChannelKind.Bulk),
+            TestContext.Current.CancellationToken
+        );
+        await fixture.Client.SendAsync(
+            TestSessions.Payload(3),
+            TestSessions.Send(ChannelKind.Control),
+            TestContext.Current.CancellationToken
+        );
 
         fixture.Network.Pump(TimeSpan.Zero);
 
-        var controlSequences = fixture.Network.Trace.Entries
-            .Where(entry => entry.Event == TransportTraceEvent.Scheduled && entry.Channel == ChannelKind.Control)
+        var controlSequences = fixture
+            .Network.Trace.Entries.Where(entry =>
+                entry.Event == TransportTraceEvent.Scheduled && entry.Channel == ChannelKind.Control
+            )
             .Select(entry => entry.Sequence)
             .ToArray();
-        var bulkSequences = fixture.Network.Trace.Entries
-            .Where(entry => entry.Event == TransportTraceEvent.Scheduled && entry.Channel == ChannelKind.Bulk)
+        var bulkSequences = fixture
+            .Network.Trace.Entries.Where(entry =>
+                entry.Event == TransportTraceEvent.Scheduled && entry.Channel == ChannelKind.Bulk
+            )
             .Select(entry => entry.Sequence)
             .ToArray();
 
@@ -236,9 +255,9 @@ public sealed class ChannelSemanticsTests
         await fixture.Client.CloseAsync(TransportCloseReason.Normal);
         await fixture.Client.CloseAsync(TransportCloseReason.NetworkError);
 
-        Assert.Single(
-            fixture.Network.Trace.Entries,
-            entry => entry.Event == TransportTraceEvent.Closed && entry.Session == fixture.Client.Id);
+        Assert.Single(fixture.Network.Trace.Entries, entry =>
+            entry.Event == TransportTraceEvent.Closed && entry.Session == fixture.Client.Id
+        );
         Assert.True(((LoopbackSession)fixture.Client).IsClosed);
         Assert.True(((LoopbackSession)fixture.Server).IsClosed);
     }
@@ -263,7 +282,8 @@ public sealed class ChannelSemanticsTests
         await fixture.Client.SendAsync(
             TestSessions.Payload(7),
             TestSessions.Send(ChannelKind.Commands),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
         fixture.Network.Pump(TimeSpan.Zero);
 
         await fixture.Client.CloseAsync(TransportCloseReason.Normal);
@@ -284,11 +304,13 @@ public sealed class ChannelSemanticsTests
 
         await fixture.Client.CloseAsync(TransportCloseReason.ProtocolError);
 
-        var error = await Assert.ThrowsAsync<TransportException>(
-            async () => await fixture.Client.SendAsync(
+        var error = await Assert.ThrowsAsync<TransportException>(async () =>
+            await fixture.Client.SendAsync(
                 TestSessions.Payload(1),
                 TestSessions.Send(ChannelKind.Control),
-                TestContext.Current.CancellationToken));
+                TestContext.Current.CancellationToken
+            )
+        );
 
         Assert.Equal(TransportErrorCode.Closed, error.TransportErrorValue.Code);
     }
@@ -296,21 +318,22 @@ public sealed class ChannelSemanticsTests
     [Fact]
     public async Task Disconnect_DuringSend_CompletesTheWaitingSendWithClosed()
     {
-        var options = new LoopbackNetworkOptions
-        {
-            Bulk = new ChannelQueueOptions(1, BackpressurePolicy.Await),
-        };
+        var options = new LoopbackNetworkOptions { Bulk = new ChannelQueueOptions(1, BackpressurePolicy.Await) };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
         var bulkOptions = TestSessions.Send(ChannelKind.Bulk);
 
         await fixture.Client.SendAsync(TestSessions.Payload(1), bulkOptions, TestContext.Current.CancellationToken);
-        var blocked = fixture.Client.SendAsync(TestSessions.Payload(2), bulkOptions, TestContext.Current.CancellationToken).AsTask();
+        var blocked = fixture
+            .Client.SendAsync(TestSessions.Payload(2), bulkOptions, TestContext.Current.CancellationToken)
+            .AsTask();
         Assert.False(blocked.IsCompleted);
 
         await fixture.Client.CloseAsync(TransportCloseReason.NetworkError);
 
-        var error = await Assert.ThrowsAsync<TransportException>(() => blocked.WaitAsync(TestSessions.Timeout, TestContext.Current.CancellationToken));
+        var error = await Assert.ThrowsAsync<TransportException>(() =>
+            blocked.WaitAsync(TestSessions.Timeout, TestContext.Current.CancellationToken)
+        );
         Assert.Equal(TransportErrorCode.Closed, error.TransportErrorValue.Code);
     }
 
@@ -323,7 +346,9 @@ public sealed class ChannelSemanticsTests
 
         cancellation.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(TestSessions.Timeout, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            pending.WaitAsync(TestSessions.Timeout, TestContext.Current.CancellationToken)
+        );
     }
 
     [Fact]
@@ -336,7 +361,9 @@ public sealed class ChannelSemanticsTests
 
         cancellation.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(TestSessions.Timeout, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            pending.WaitAsync(TestSessions.Timeout, TestContext.Current.CancellationToken)
+        );
     }
 
     [Fact]
@@ -350,11 +377,13 @@ public sealed class ChannelSemanticsTests
 
         await listener.DisposeAsync();
 
-        var error = await Assert.ThrowsAsync<TransportException>(
-            async () => await session.SendAsync(
+        var error = await Assert.ThrowsAsync<TransportException>(async () =>
+            await session.SendAsync(
                 TestSessions.Payload(1),
                 TestSessions.Send(ChannelKind.Control),
-                TestContext.Current.CancellationToken));
+                TestContext.Current.CancellationToken
+            )
+        );
 
         Assert.Equal(TransportErrorCode.Closed, error.TransportErrorValue.Code);
     }

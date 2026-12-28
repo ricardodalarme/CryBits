@@ -36,8 +36,7 @@ internal static class CompileSources
 
     /// <summary>Formats the source of a compiled asset.</summary>
     /// <param name="id">The asset identity.</param>
-    internal static string CompiledAsset(Guid id) =>
-        string.Create(CultureInfo.InvariantCulture, $"asset/{id:D}");
+    internal static string CompiledAsset(Guid id) => string.Create(CultureInfo.InvariantCulture, $"asset/{id:D}");
 
     /// <summary>Formats the source of a font glyph.</summary>
     /// <param name="id">The asset identity of the font.</param>
@@ -63,8 +62,7 @@ internal static class CompileSources
 
     /// <summary>Formats the source of a UI document.</summary>
     /// <param name="id">The UI document identity.</param>
-    internal static string UiDocument(Guid id) =>
-        string.Create(CultureInfo.InvariantCulture, $"ui/{id:D}");
+    internal static string UiDocument(Guid id) => string.Create(CultureInfo.InvariantCulture, $"ui/{id:D}");
 
     /// <summary>Formats the source of an output path.</summary>
     /// <param name="path">The output path.</param>

@@ -15,7 +15,6 @@ using CryBits.Simulation.Game;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.State;
-using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -42,8 +41,9 @@ public sealed class TickLoopLifecycleTests
 
         // The zones belong to the world runtime, which releases them during the same shutdown, so a
         // restarted host would tick an empty map. Refusing is the documented single-use contract.
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => host.StartAsync(TestContext.Current.CancellationToken));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            host.StartAsync(TestContext.Current.CancellationToken)
+        );
 
         Assert.Contains("single-use", error.Message, StringComparison.Ordinal);
         Assert.False(host.IsRunning);
@@ -54,7 +54,7 @@ public sealed class TickLoopLifecycleTests
     {
         using var harness = new RuntimeHarness();
         _ = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync();
+        var session = await harness.JoinAsync();
         harness.Tick();
 
         Assert.Equal(1, harness.Host.ObserverCount);
@@ -81,8 +81,7 @@ public sealed class TickLoopLifecycleTests
     {
         var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
 
-        var error = Assert.Throws<ArgumentException>(
-            () => ZoneDefinition.Create(default, 0, systems: null, _ => zone));
+        var error = Assert.Throws<ArgumentException>(() => ZoneDefinition.Create(default, 0, systems: null, _ => zone));
 
         Assert.Equal("zone", error.ParamName);
     }
@@ -95,7 +94,8 @@ public sealed class TickLoopLifecycleTests
             new ZoneId(Guid.CreateVersion7()),
             0,
             Array.Empty<SystemDescriptor>(),
-            null);
+            null
+        );
 
         var error = Assert.Throws<ArgumentException>(() => NewHost(new TestServerZoneLayout([definition])));
 
@@ -110,7 +110,13 @@ public sealed class TickLoopLifecycleTests
         var day = new UtcGameDay(time);
         using (var recorder = new TickRecorder(path))
         {
-            var host = NewHost(new TestServerZoneLayout([ValidDefinition(new ZoneId(Guid.Parse("10000000-0000-4000-8000-000000000001")))]), recorder, day);
+            var host = NewHost(
+                new TestServerZoneLayout([
+                    ValidDefinition(new ZoneId(Guid.Parse("10000000-0000-4000-8000-000000000001"))),
+                ]),
+                recorder,
+                day
+            );
             host.Execute(new Tick(1));
             host.Execute(new Tick(2));
             time.Advance(TimeSpan.FromSeconds(2));
@@ -118,7 +124,9 @@ public sealed class TickLoopLifecycleTests
         }
 
         var days = File.ReadAllLines(path)
-            .Select(static line => System.Text.Json.JsonSerializer.Deserialize<RecordingEvent>(line, RecordingEvent.Json))
+            .Select(static line =>
+                System.Text.Json.JsonSerializer.Deserialize<RecordingEvent>(line, RecordingEvent.Json)
+            )
             .OfType<RecordedDay>()
             .ToArray();
         File.Delete(path);
@@ -136,11 +144,12 @@ public sealed class TickLoopLifecycleTests
     {
         using var harness = new RuntimeHarness();
         _ = harness.SpawnPlayer();
-        JoinedSession session = await harness.JoinAsync();
+        var session = await harness.JoinAsync();
         harness.Tick();
         var before = harness.Readiness.ContentRevision;
-        var next = TickTestKit.NewContent().WithRevision(
-            new ContentRevision(Guid.Parse("a3000000-0000-4000-8000-000000000002")));
+        var next = TickTestKit
+            .NewContent()
+            .WithRevision(new ContentRevision(Guid.Parse("a3000000-0000-4000-8000-000000000002")));
 
         harness.Readiness.Change(next);
         Assert.Equal(before, harness.Readiness.ContentRevision);
@@ -153,8 +162,7 @@ public sealed class TickLoopLifecycleTests
     private static ZoneDefinition ValidDefinition(ZoneId zone) =>
         ZoneDefinition.Create(zone, 0, systems: null, _ => TickTestKit.NewZone(zone.Value));
 
-    private static TickLoop NewHost(
-        IZoneLayout layout, TickRecorder? recorder = null, UtcGameDay? gameDay = null)
+    private static TickLoop NewHost(IZoneLayout layout, TickRecorder? recorder = null, UtcGameDay? gameDay = null)
     {
         var interest = new InterestManager();
         var worker = new LoopbackPersistenceWorker();
@@ -168,10 +176,10 @@ public sealed class TickLoopLifecycleTests
             new SessionCommandQueue(16),
             new GameplayCommandMessageDecoder(interest),
             new TickCharacterPersistence(worker, new TickRate(30)),
-            new CryBits.Server.Replication.SnapshotService(),
+            new SnapshotService(),
             new StopwatchMonotonicClock(),
             new ServerMetrics(),
-            Microsoft.Extensions.Options.Options.Create(new ServerOptions { TickRate = 30 }),
+            Options.Create(new ServerOptions { TickRate = 30 }),
             NullLoggerFactory.Instance,
             tickMetrics: new TickMetrics(),
             presence: null,
@@ -185,6 +193,7 @@ public sealed class TickLoopLifecycleTests
             claims: null,
             variables: null,
             states: new SavedStates([]),
-            game: RpgServer.CreateDefaultGame().Server());
+            game: RpgServer.CreateDefaultGame().Server()
+        );
     }
 }

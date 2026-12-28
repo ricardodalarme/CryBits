@@ -52,13 +52,14 @@ public sealed class ZoneTickPlan
     /// </param>
     /// <returns>A plan whose boundary and graph both belong to the zone's world.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    /// <exception cref="CryBits.Simulation.Scheduling.SystemGraphException">
+    /// <exception cref="SystemGraphException">
     /// The system declarations are invalid.
     /// </exception>
     public static ZoneTickPlan Create(
         ZoneState zone,
         IEnumerable<SystemDescriptor> systems,
-        TickEventAccumulator? eventBatch = null)
+        TickEventAccumulator? eventBatch = null
+    )
     {
         ArgumentNullException.ThrowIfNull(zone);
         ArgumentNullException.ThrowIfNull(systems);
@@ -145,14 +146,15 @@ public sealed class ZoneTickRegistry : IZoneTickSource
 
         collected.Sort(static (left, right) => left.Zone.Id.CompareTo(right.Zone.Id));
 
-        _byZone = new Dictionary<ZoneId, ZoneTickPlan>(collected.Count);
+        _byZone = [with(collected.Count)];
         for (var i = 0; i < collected.Count; i++)
         {
             if (!_byZone.TryAdd(collected[i].Zone.Id, collected[i]))
             {
                 throw new ArgumentException(
                     $"The zone {collected[i].Zone.Id} is declared more than once.",
-                    nameof(plans));
+                    nameof(plans)
+                );
             }
         }
 

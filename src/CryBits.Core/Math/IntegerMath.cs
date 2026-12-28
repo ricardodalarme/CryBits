@@ -94,7 +94,11 @@ public static class IntegerMath
     {
         if (value < 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(value), value, "Cannot compute the integer square root of a negative value.");
+            throw new ArgumentOutOfRangeException(
+                nameof(value),
+                value,
+                "Cannot compute the integer square root of a negative value."
+            );
         }
 
         if (value == 0)

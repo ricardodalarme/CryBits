@@ -34,10 +34,7 @@ namespace CryBits.Server.Replication;
 /// </remarks>
 public sealed class ZoneInterest
 {
-    private readonly Simulation.Ecs.World _world;
-    private readonly ZoneSpatialIndex _spatial;
     private readonly ZoneState? _zoneState;
-    private readonly ContentRevision _fixedRevision;
     private readonly Dictionary<EntityKey, EntityHandle> _keyIndex = [];
     private bool _keyIndexBuilt;
 
@@ -53,11 +50,7 @@ public sealed class ZoneInterest
     /// revision and never changes. Use <see cref="ZoneInterest(ZoneState, InterestPolicy?)"/> when the
     /// revision trigger is required.
     /// </remarks>
-    public ZoneInterest(
-        ZoneId zone,
-        Simulation.Ecs.World world,
-        ZoneSpatialIndex spatial,
-        InterestPolicy? policy = null)
+    public ZoneInterest(ZoneId zone, World world, ZoneSpatialIndex spatial, InterestPolicy? policy = null)
     {
         if (zone.IsEmpty)
         {
@@ -68,9 +61,9 @@ public sealed class ZoneInterest
         ArgumentNullException.ThrowIfNull(spatial);
 
         Zone = zone;
-        _world = world;
-        _spatial = spatial;
-        _fixedRevision = ContentRevision.Empty;
+        World = world;
+        Spatial = spatial;
+        ContentRevision = ContentRevision.Empty;
         Policy = policy ?? InterestPolicy.Default;
     }
 
@@ -79,11 +72,7 @@ public sealed class ZoneInterest
     /// <param name="policy">The zone's interest policy; <see cref="InterestPolicy.Default"/> when omitted.</param>
     /// <exception cref="ArgumentNullException"><paramref name="zone"/> is <see langword="null"/>.</exception>
     public ZoneInterest(ZoneState zone, InterestPolicy? policy = null)
-        : this(
-            (zone ?? throw new ArgumentNullException(nameof(zone))).Id,
-            zone.World,
-            zone.Spatial,
-            policy)
+        : this((zone ?? throw new ArgumentNullException(nameof(zone))).Id, zone.World, zone.Spatial, policy)
     {
         _zoneState = zone;
     }
@@ -92,10 +81,10 @@ public sealed class ZoneInterest
     public ZoneId Zone { get; }
 
     /// <summary>The world the zone engine reads.</summary>
-    internal Simulation.Ecs.World World => _world;
+    internal World World { get; }
 
     /// <summary>The spatial index the zone engine reads.</summary>
-    internal ZoneSpatialIndex Spatial => _spatial;
+    internal ZoneSpatialIndex Spatial { get; }
 
     /// <summary>The policy applied to observers of this zone.</summary>
     public InterestPolicy Policy { get; private set; }
@@ -106,7 +95,7 @@ public sealed class ZoneInterest
     /// observed without the caller pushing it. A zone created without a <see cref="ZoneState"/> has a
     /// fixed empty revision.
     /// </remarks>
-    public ContentRevision ContentRevision => _zoneState?.Content.Revision ?? _fixedRevision;
+    public ContentRevision ContentRevision => _zoneState?.Content.Revision ?? field;
 
     /// <summary>The pinned content of the zone, or <see langword="null"/> for a zone created from loose parts.</summary>
     internal ContentSnapshot? PinnedContent => _zoneState?.Content;
@@ -140,6 +129,7 @@ public sealed class ZoneInterest
     /// <exception cref="ArgumentException"><paramref name="destination"/> is too small.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="radiusChunks"/> is negative.</exception>
     /// <exception cref="OverflowException">The square does not fit in <see cref="int"/>.</exception>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public int ComputeVisibleChunks(in Position position, int radiusChunks, Span<ChunkCoord> destination) =>
         InterestChunks.Fill(ChunkCoord.FromTile(position.Tile), radiusChunks, destination);
 
@@ -150,16 +140,19 @@ public sealed class ZoneInterest
     /// <param name="destination">The buffer that receives the ring, ascending on Y then X.</param>
     /// <returns>The number of chunks written; zero when the extension is zero.</returns>
     /// <exception cref="ArgumentException"><paramref name="destination"/> is too small.</exception>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public int ComputePartyChunks(
         in Position position,
         int radiusChunks,
         int extensionChunks,
-        Span<ChunkCoord> destination) =>
+        Span<ChunkCoord> destination
+    ) =>
         InterestChunks.FillRing(
             ChunkCoord.FromTile(position.Tile),
             radiusChunks,
             checked(radiusChunks + extensionChunks),
-            destination);
+            destination
+        );
 
     /// <summary>Collects the live entities of one map that fall in a set of chunks.</summary>
     /// <param name="map">The map to query; chunks of every other map are excluded.</param>
@@ -175,25 +168,43 @@ public sealed class ZoneInterest
     /// invariant failure reported by <see cref="ZoneSpatialIndex.Validate"/>, and replication must not
     /// encode it.
     /// </remarks>
-    public int QueryChunks(MapId map, ReadOnlySpan<ChunkCoord> chunks, List<EntityHandle> results)
+    public int QueryChunks(MapId map, ReadOnlySpan<ChunkCoord> chunks, ICollection<EntityHandle> results)
     {
         ArgumentNullException.ThrowIfNull(results);
         results.Clear();
 
         for (var i = 0; i < chunks.Length; i++)
         {
-            var handles = _spatial.QueryChunk(map, chunks[i]);
+            var handles = Spatial.QueryChunk(map, chunks[i]);
             for (var j = 0; j < handles.Length; j++)
             {
-                if (_world.Entities.IsAlive(handles[j]))
+                if (World.Entities.IsAlive(handles[j]))
                 {
                     results.Add(handles[j]);
                 }
             }
         }
 
-        results.Sort();
+        SortAscending(results);
         return results.Count;
+    }
+#pragma warning restore CA1822
+#pragma warning restore CA1822
+
+    private static void SortAscending(ICollection<EntityHandle> results)
+    {
+        if (results is List<EntityHandle> list)
+        {
+            list.Sort();
+            return;
+        }
+
+        var sorted = results.Order().ToArray();
+        results.Clear();
+        foreach (var handle in sorted)
+        {
+            results.Add(handle);
+        }
     }
 
     /// <summary>Resolves a durable entity key to the handle of this zone.</summary>
@@ -237,9 +248,11 @@ public sealed class ZoneInterest
     /// <returns><see langword="true"/> when the entity is alive and owns a position.</returns>
     public bool TryGetPosition(EntityHandle handle, out Position position)
     {
-        if (_world.Entities.IsAlive(handle)
-            && _world.Components.TryGet<Position>(out var positions)
-            && positions.Has(handle))
+        if (
+            World.Entities.IsAlive(handle)
+            && World.Components.TryGet<Position>(out var positions)
+            && positions.Has(handle)
+        )
         {
             position = positions.Read(handle);
             return true;
@@ -255,9 +268,9 @@ public sealed class ZoneInterest
     /// <returns><see langword="true"/> when the entity is alive.</returns>
     public bool TryGetKey(EntityHandle handle, out EntityKey key)
     {
-        if (_world.Entities.IsAlive(handle))
+        if (World.Entities.IsAlive(handle))
         {
-            key = _world.Entities.Key(handle);
+            key = World.Entities.Key(handle);
             return true;
         }
 
@@ -269,9 +282,9 @@ public sealed class ZoneInterest
     private void BuildKeyIndex()
     {
         _keyIndex.Clear();
-        foreach (var handle in _world.Entities.Alive())
+        foreach (var handle in World.Entities.Alive())
         {
-            _ = _keyIndex.TryAdd(_world.Entities.Key(handle), handle);
+            _ = _keyIndex.TryAdd(World.Entities.Key(handle), handle);
         }
 
         _keyIndexBuilt = true;

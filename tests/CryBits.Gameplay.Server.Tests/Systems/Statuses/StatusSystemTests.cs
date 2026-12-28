@@ -1,27 +1,27 @@
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Common;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Components;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Buffers;
 using CryBits.Gameplay.Server.Conditions;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Gameplay.Server.Effects;
-using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Zones;
-using CryBits.Simulation.Tests.Harness;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Statuses;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Tests.Harness;
+using CryBits.Simulation.Zones;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Statuses;
 
@@ -31,80 +31,106 @@ namespace CryBits.Gameplay.Server.Tests.Systems.Statuses;
 /// </summary>
 public sealed class StatusSystemTests
 {
-    private static readonly ContentId<StatusDefinition> PoisonId = new(Guid.Parse("11111111-1111-4111-8111-111111111101"));
-    private static readonly ContentId<StatusDefinition> HasteId = new(Guid.Parse("11111111-1111-4111-8111-111111111102"));
-    private static readonly ContentId<StatusDefinition> StunId = new(Guid.Parse("11111111-1111-4111-8111-111111111103"));
-    private static readonly ContentId<StatusDefinition> ShieldId = new(Guid.Parse("11111111-1111-4111-8111-111111111104"));
+    private static readonly ContentId<StatusDefinition> PoisonId = new(
+        Guid.Parse("11111111-1111-4111-8111-111111111101")
+    );
+    private static readonly ContentId<StatusDefinition> HasteId = new(
+        Guid.Parse("11111111-1111-4111-8111-111111111102")
+    );
+    private static readonly ContentId<StatusDefinition> StunId = new(
+        Guid.Parse("11111111-1111-4111-8111-111111111103")
+    );
+    private static readonly ContentId<StatusDefinition> ShieldId = new(
+        Guid.Parse("11111111-1111-4111-8111-111111111104")
+    );
 
-    private static StatusDefinition PoisonDef => new()
-    {
-        Id = PoisonId,
-        Name = new LocalizationKey("status.poison"),
-        Key = "poison",
-        Polarity = StatusPolarity.Negative,
-        Category = StatusCategory.Poison,
-        Preset = StatusPreset.Poison,
-        DurationTicks = 100,
-        Stacking = StatusStackRule.Stack,
-        MaxStacks = 5,
-        PeriodicIntervalTicks = 10,
-        PeriodicDamage = 3,
-    };
+    private static StatusDefinition PoisonDef =>
+        new()
+        {
+            Id = PoisonId,
+            Name = new LocalizationKey("status.poison"),
+            Key = "poison",
+            Polarity = StatusPolarity.Negative,
+            Category = StatusCategory.Poison,
+            Preset = StatusPreset.Poison,
+            DurationTicks = 100,
+            Stacking = StatusStackRule.Stack,
+            MaxStacks = 5,
+            PeriodicIntervalTicks = 10,
+            PeriodicDamage = 3,
+        };
 
-    private static StatusDefinition HasteDef => new()
-    {
-        Id = HasteId,
-        Name = new LocalizationKey("status.haste"),
-        Key = "haste",
-        Polarity = StatusPolarity.Positive,
-        Category = StatusCategory.Blessing,
-        Preset = StatusPreset.Haste,
-        DurationTicks = 200,
-        MoveSpeedPercent = 35,
-    };
+    private static StatusDefinition HasteDef =>
+        new()
+        {
+            Id = HasteId,
+            Name = new LocalizationKey("status.haste"),
+            Key = "haste",
+            Polarity = StatusPolarity.Positive,
+            Category = StatusCategory.Blessing,
+            Preset = StatusPreset.Haste,
+            DurationTicks = 200,
+            MoveSpeedPercent = 35,
+        };
 
-    private static StatusDefinition StunDef => new()
-    {
-        Id = StunId,
-        Name = new LocalizationKey("status.stun"),
-        Key = "stun",
-        Polarity = StatusPolarity.Negative,
-        Category = StatusCategory.Control,
-        Preset = StatusPreset.Stun,
-        DurationTicks = 40,
-        Restrictions = StatusRestriction.CannotMove | StatusRestriction.CannotAttack | StatusRestriction.CannotUseItems | StatusRestriction.CannotTalk,
-        DiminishingReturns = true,
-    };
+    private static StatusDefinition StunDef =>
+        new()
+        {
+            Id = StunId,
+            Name = new LocalizationKey("status.stun"),
+            Key = "stun",
+            Polarity = StatusPolarity.Negative,
+            Category = StatusCategory.Control,
+            Preset = StatusPreset.Stun,
+            DurationTicks = 40,
+            Restrictions =
+                StatusRestriction.CannotMove
+                | StatusRestriction.CannotAttack
+                | StatusRestriction.CannotUseItems
+                | StatusRestriction.CannotTalk,
+            DiminishingReturns = true,
+        };
 
-    private static StatusDefinition ShieldDef => new()
-    {
-        Id = ShieldId,
-        Name = new LocalizationKey("status.shield"),
-        Key = "shield",
-        Polarity = StatusPolarity.Positive,
-        Category = StatusCategory.Blessing,
-        DurationTicks = 100,
-        ShieldAmount = 25,
-    };
+    private static StatusDefinition ShieldDef =>
+        new()
+        {
+            Id = ShieldId,
+            Name = new LocalizationKey("status.shield"),
+            Key = "shield",
+            Polarity = StatusPolarity.Positive,
+            Category = StatusCategory.Blessing,
+            DurationTicks = 100,
+            ShieldAmount = 25,
+        };
 
     private static ContentSnapshot CreateContent()
     {
         var baseContent = HarnessFixtures.Content();
-        return baseContent.WithDefinitions(baseContent.Definitions with
-        {
-            Statuses = new DefinitionCatalog<StatusDefinition>([PoisonDef, HasteDef, StunDef, ShieldDef]),
-        });
+        return baseContent.WithDefinitions(
+            baseContent.Definitions with
+            {
+                Statuses = new DefinitionCatalog<StatusDefinition>([PoisonDef, HasteDef, StunDef, ShieldDef]),
+            }
+        );
     }
 
     private static World CreateWorld()
     {
         var world = new World();
-        world.Components.Register<VitalPools>(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>());
-        world.Components.Register<ActiveStatuses>(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Statuses.ActiveStatuses>());
-        world.Components.Register<StatusImmunity>(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Statuses.StatusImmunity>());
-        world.Components.Register<PlayerProfile>(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>());
+        world.Components.Register<VitalPools>(Shared.Registration.RpgShared.Model.Components.NumberOf<VitalPools>());
+        world.Components.Register<ActiveStatuses>(
+            Shared.Registration.RpgShared.Model.Components.NumberOf<ActiveStatuses>()
+        );
+        world.Components.Register<StatusImmunity>(
+            Shared.Registration.RpgShared.Model.Components.NumberOf<StatusImmunity>()
+        );
+        world.Components.Register<PlayerProfile>(
+            Shared.Registration.RpgShared.Model.Components.NumberOf<PlayerProfile>()
+        );
         world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<CryBits.Gameplay.Shared.Combat.AttackState>(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Combat.AttackState>());
+        world.Components.Register<Shared.Combat.AttackState>(
+            Shared.Registration.RpgShared.Model.Components.NumberOf<Shared.Combat.AttackState>()
+        );
         return world;
     }
 
@@ -125,10 +151,27 @@ public sealed class StatusSystemTests
         var tick = AtTick(1, content);
 
         // Apply haste + 7 poison applications (should cap at 5 stacks).
-        Assert.True(StatusRules.TryApply(content, world, tick, target, target, HasteDef, 0, null, ref random, null, null, out _));
+        Assert.True(
+            StatusRules.TryApply(content, world, tick, target, target, HasteDef, 0, null, ref random, null, null, out _)
+        );
         for (var i = 0; i < 7; i++)
         {
-            Assert.True(StatusRules.TryApply(content, world, tick, EntityHandle.None, target, PoisonDef, 0, null, ref random, null, null, out _));
+            Assert.True(
+                StatusRules.TryApply(
+                    content,
+                    world,
+                    tick,
+                    EntityHandle.None,
+                    target,
+                    PoisonDef,
+                    0,
+                    null,
+                    ref random,
+                    null,
+                    null,
+                    out _
+                )
+            );
         }
 
         var statuses = world.Read<ActiveStatuses>(target);
@@ -140,10 +183,26 @@ public sealed class StatusSystemTests
         var condCtx = new ConditionContext(world, content, target);
         Assert.True(ConditionEvaluator.Evaluate(in condCtx, new HasStatusCondition("poison", 5)).Passed);
         Assert.False(ConditionEvaluator.Evaluate(in condCtx, new HasStatusCondition("poison", 6)).Passed);
-        Assert.True(ConditionEvaluator.Evaluate(in condCtx, new HasStatusCondition(string.Empty, 1, StatusCategory.Poison)).Passed);
+        Assert.True(
+            ConditionEvaluator
+                .Evaluate(in condCtx, new HasStatusCondition(string.Empty, 1, StatusCategory.Poison))
+                .Passed
+        );
 
         // Cure by category Poison removes ONLY poison; Haste remains.
-        Assert.True(StatusRules.TryRemove(content, world, new Tick(5), target, target, string.Empty, StatusCategory.Poison, null, null));
+        Assert.True(
+            StatusRules.TryRemove(
+                content,
+                world,
+                new Tick(5),
+                target,
+                target,
+                string.Empty,
+                StatusCategory.Poison,
+                null,
+                null
+            )
+        );
         Assert.False(StatusRules.HasStatus(content, world, target, "poison"));
         Assert.True(StatusRules.HasStatus(content, world, target, "haste"));
     }
@@ -158,17 +217,77 @@ public sealed class StatusSystemTests
         world.Add(target, new VitalPools(100, 100, 50, 50));
         var random = DeterministicRandom.Create(99);
 
-        Assert.True(StatusRules.TryApply(content, world, AtTick(10, content), EntityHandle.None, target, StunDef, 40, null, ref random, null, null, out _));
+        Assert.True(
+            StatusRules.TryApply(
+                content,
+                world,
+                AtTick(10, content),
+                EntityHandle.None,
+                target,
+                StunDef,
+                40,
+                null,
+                ref random,
+                null,
+                null,
+                out _
+            )
+        );
         Assert.Equal(50L, world.Read<ActiveStatuses>(target).GetSlot(0).ExpiresAtTick); // 10 + 40 (100%)
 
-        Assert.True(StatusRules.TryApply(content, world, AtTick(60, content), EntityHandle.None, target, StunDef, 40, null, ref random, null, null, out _));
+        Assert.True(
+            StatusRules.TryApply(
+                content,
+                world,
+                AtTick(60, content),
+                EntityHandle.None,
+                target,
+                StunDef,
+                40,
+                null,
+                ref random,
+                null,
+                null,
+                out _
+            )
+        );
         Assert.Equal(80L, world.Read<ActiveStatuses>(target).GetSlot(0).ExpiresAtTick); // 60 + 20 (50%)
 
-        Assert.True(StatusRules.TryApply(content, world, AtTick(90, content), EntityHandle.None, target, StunDef, 40, null, ref random, null, null, out _));
+        Assert.True(
+            StatusRules.TryApply(
+                content,
+                world,
+                AtTick(90, content),
+                EntityHandle.None,
+                target,
+                StunDef,
+                40,
+                null,
+                ref random,
+                null,
+                null,
+                out _
+            )
+        );
         Assert.Equal(100L, world.Read<ActiveStatuses>(target).GetSlot(0).ExpiresAtTick); // 90 + 10 (25%)
 
         var events = new EventBuffer();
-        Assert.False(StatusRules.TryApply(content, world, AtTick(110, content), EntityHandle.None, target, StunDef, 40, null, ref random, null, events, out _));
+        Assert.False(
+            StatusRules.TryApply(
+                content,
+                world,
+                AtTick(110, content),
+                EntityHandle.None,
+                target,
+                StunDef,
+                40,
+                null,
+                ref random,
+                null,
+                events,
+                out _
+            )
+        );
         events.EndPhase();
         var emitted = events.Read<StatusChangedEvent>();
         Assert.Single(emitted.ToArray());
@@ -186,8 +305,25 @@ public sealed class StatusSystemTests
         var random = DeterministicRandom.Create(7);
         var tick = AtTick(1, content);
 
-        Assert.True(StatusRules.TryApply(content, world, tick, target, target, ShieldDef, 0, null, ref random, null, null, out _));
-        Assert.True(StatusRules.TryApply(content, world, tick, target, target, HasteDef, 0, null, ref random, null, null, out _));
+        Assert.True(
+            StatusRules.TryApply(
+                content,
+                world,
+                tick,
+                target,
+                target,
+                ShieldDef,
+                0,
+                null,
+                ref random,
+                null,
+                null,
+                out _
+            )
+        );
+        Assert.True(
+            StatusRules.TryApply(content, world, tick, target, target, HasteDef, 0, null, ref random, null, null, out _)
+        );
 
         // 25 shield absorbs 15 leaving 10 shield and 0 HP damage.
         Assert.Equal(0, StatusRules.AbsorbDamageWithShields(world, target, 15));
@@ -212,8 +348,12 @@ public sealed class StatusSystemTests
             baseContent.Definitions,
             baseContent.Maps,
             baseContent.Assets,
-            baseContent.Rules with { FairPlay = baseContent.Rules.FairPlay with { PlayersCanFight = false } },
-            baseContent.Localization);
+            baseContent.Rules with
+            {
+                FairPlay = baseContent.Rules.FairPlay with { PlayersCanFight = false },
+            },
+            baseContent.Localization
+        );
 
         var world = CreateWorld();
         var p1 = world.Create(EntityKey.New());
@@ -226,18 +366,35 @@ public sealed class StatusSystemTests
             world.Add(p, new PlayerProfile(FixedString64.From("Player"), classId, 0));
             world.Add(p, new Position(mapId, WorldPosition.Zero, Direction.Down));
             world.Add(p, new VitalPools(100, 100, 50, 50));
-            world.Add(p, default(CryBits.Gameplay.Shared.Combat.AttackState));
+            world.Add(p, default(Shared.Combat.AttackState));
         }
 
         var random = DeterministicRandom.Create(123);
         var tick = AtTick(1, content);
 
         // Harmful poison is blocked by Fair Play.
-        Assert.False(StatusRules.TryApply(content, world, tick, p1, p2, PoisonDef, 0, null, ref random, null, null, out var refusal));
+        Assert.False(
+            StatusRules.TryApply(
+                content,
+                world,
+                tick,
+                p1,
+                p2,
+                PoisonDef,
+                0,
+                null,
+                ref random,
+                null,
+                null,
+                out var refusal
+            )
+        );
         Assert.Equal(CommandRejectionReason.SafeArea, refusal);
 
         // Beneficial haste is allowed.
-        Assert.True(StatusRules.TryApply(content, world, tick, p1, p2, HasteDef, 0, null, ref random, null, null, out _));
+        Assert.True(
+            StatusRules.TryApply(content, world, tick, p1, p2, HasteDef, 0, null, ref random, null, null, out _)
+        );
     }
 
     /// <summary>Two fixed-seed runs with StatusSystem active produce identical final state hashes.</summary>
@@ -275,10 +432,12 @@ public sealed class StatusSystemTests
         };
 
         var baseContent = HarnessFixtures.Content();
-        var content = baseContent.WithDefinitions(baseContent.Definitions with
-        {
-            Statuses = new DefinitionCatalog<StatusDefinition>([hookStatus]),
-        });
+        var content = baseContent.WithDefinitions(
+            baseContent.Definitions with
+            {
+                Statuses = new DefinitionCatalog<StatusDefinition>([hookStatus]),
+            }
+        );
 
         var world = CreateWorld();
         var target = world.Create(EntityKey.New());
@@ -294,7 +453,16 @@ public sealed class StatusSystemTests
         {
             commands.Clear();
             commands.Add(new EffectRequest(target, target, effect));
-            var ctx = new SystemContext(world, content, AtTick(tick, content), spatial, rng, commands, new EventBuffer(), null);
+            var ctx = new SystemContext(
+                world,
+                content,
+                AtTick(tick, content),
+                spatial,
+                rng,
+                commands,
+                new EventBuffer(),
+                null
+            );
             effects.Execute(in ctx);
         }
 

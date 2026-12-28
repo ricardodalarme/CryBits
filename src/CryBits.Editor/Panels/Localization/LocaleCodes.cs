@@ -19,7 +19,7 @@ internal static partial class LocaleCodes
             return false;
         }
 
-        string[] parts = text.ToLowerInvariant().Split('-');
+        var parts = text.ToLowerInvariant().Split('-');
         for (var index = 1; index < parts.Length; index++)
         {
             parts[index] = parts[index].Length switch

@@ -1,27 +1,27 @@
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Gameplay.Shared.Areas;
-using CryBits.Gameplay.Shared.Effects;
 using CryBits.Client.Combat;
 using CryBits.Client.Dialogues;
+using CryBits.Client.Events;
 using CryBits.Client.Hotbar;
 using CryBits.Client.Inventory;
 using CryBits.Client.Maps;
+using CryBits.Client.Modules;
 using CryBits.Client.Party;
 using CryBits.Client.Progression;
 using CryBits.Client.Quests;
-using CryBits.Client.Shops;
-using CryBits.Client.Spells;
-using CryBits.Client.Statuses;
-using CryBits.Client.Trade;
-using CryBits.Client.Events;
-using CryBits.Gameplay.Shared.Spells;
-using CryBits.Client.Modules;
 using CryBits.Client.Screens.Hud;
 using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Settings;
+using CryBits.Client.Shops;
+using CryBits.Client.Spells;
+using CryBits.Client.Statuses;
+using CryBits.Client.Trade;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Shared.Areas;
+using CryBits.Gameplay.Shared.Effects;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Spells;
 
 namespace CryBits.Client.Screens;
 
@@ -39,66 +39,78 @@ public sealed class BuiltInWindows : IClientModule
     public void Configure(ClientBuilder client)
     {
         client.Game.AddClient(new Chat.ChatClient());
-        client.Game.AddClient(new Combat.CombatClient());
-        client.Game.AddClient(new Dialogues.DialoguesClient());
-        client.Game.AddClient(new Inventory.InventoryClient());
-        client.Game.AddClient(new Party.PartyClient());
-        client.Game.AddClient(new Progression.ProgressionClient());
-        client.Game.AddClient(new Shops.ShopsClient());
-        client.Game.AddClient(new Inventory.BankClient());
-        client.Game.AddClient(new Trade.TradeClient());
-        client.Game.AddClient(new Inventory.CraftingClient());
-        client.Game.AddClient(new Inventory.GatheringClient());
-        client.Game.AddClient(new Inventory.ProfessionClient());
-        client.Game.AddClient(new Progression.SocialClient());
+        client.Game.AddClient(new CombatClient());
+        client.Game.AddClient(new DialoguesClient());
+        client.Game.AddClient(new InventoryClient());
+        client.Game.AddClient(new PartyClient());
+        client.Game.AddClient(new ProgressionClient());
+        client.Game.AddClient(new ShopsClient());
+        client.Game.AddClient(new BankClient());
+        client.Game.AddClient(new TradeClient());
+        client.Game.AddClient(new CraftingClient());
+        client.Game.AddClient(new GatheringClient());
+        client.Game.AddClient(new ProfessionClient());
+        client.Game.AddClient(new SocialClient());
         client
-        // Prediction reads a refusal before any handler; the screens show nothing for it.
-        .HandleEvent<CommandRejectedEvent>(static (_, _) => { })
-        .HandleEvent<VisualCueEvent>(static (cue, events) => events.Publish(ClientEvent.VisualCue(
-            (ulong)cue.Tick.Value,
-            events.KeyOf(cue.Entity),
-            cue.Visual,
-            cue.At,
-            events.KeyOf(cue.Source),
-            cue.OnBlow,
-            cue.Swing)))
-        .HandleEvent<SpellEvent>(static (spell, events) => events.Publish(ClientEvent.Spell(
-            (ulong)spell.Tick.Value,
-            events.KeyOf(spell.Caster),
-            events.KeyOf(spell.Target),
-            spell.SpellId.Value,
-            spell.Kind)))
-        .HandleEvent<AreaSpawnedEvent>(static (_, _) => { })
-        .HandleEvent<AreaEffectEvent>(static (_, _) => { })
-        .HandleEvent<CryBits.Gameplay.Shared.Summons.SummonSpawnedEvent>(static (_, _) => { })
-        .HandleEvent<CryBits.Gameplay.Shared.Summons.SummonEndedEvent>(static (_, _) => { })
-        .AddWindow("rpg.cutscene", context => new Cutscene.CutsceneWindow(context))
-        .AddWindow("rpg.menus", context => new MenusWindow(context))
-        .AddWindow("rpg.combat_log", context => new CombatLogWindow(context))
-        .AddWindow("rpg.statuses", context => new StatusesWindow(context))
-        .AddWindow("rpg.target", context => new TargetWindow(context))
-        .AddWindow("rpg.boss", context => new BossWindow(context))
-        .AddWindow("rpg.settings", context => new SettingsWindow(context))
-        .AddWindow("rpg.dialogue", context => new DialogueWindow(context))
-        .AddWindow("rpg.key_bindings", context => new KeyBindingsWindow(context))
-        // Before the heads-up display, so Enter in the profile's box does not open the chat.
-        .AddWindow("rpg.profile", context => new ProfileWindow(context))
-        .AddWindow("rpg.emotes", context => new EmoteWindow(context))
-        // Before the heads-up display, so Enter in the map's boxes does not open the chat.
-        .AddWindow("rpg.map", context => new MapWindow(context))
-        // Before the HUD, which opens the chat on Enter: a bank's search box keeps that key.
-        .AddWindow("rpg.bank", context => new Inventory.BankWindow(context))
-        .AddWindow("rpg.crafting", context => new Inventory.CraftingWindow(context))
-        .AddWindow("rpg.hud", context => new HudWindow(context))
-        .AddWindow("rpg.quests", context => new QuestsWindow(context))
-        .AddWindow("rpg.spell_book", context => new SpellBookWindow(context))
-        .AddWindow("rpg.cast_bar", context => new CastBarWindow(context))
-        .AddWindow("rpg.party", context => new PartyWindow(context))
-        .AddWindow("rpg.trade", context => new TradeWindow(context))
-        .AddWindow("rpg.inventory", context => new InventoryWindow(context))
-        .AddWindow("rpg.character", context => new CharacterWindow(context))
-        .AddWindow("rpg.shop", context => new ShopWindow(context))
-        .AddWindow("rpg.hotbar", context => new HotbarWindow(context))
-        .AddWindow("rpg.minimap", context => new MinimapWindow(context));
+            // Prediction reads a refusal before any handler; the screens show nothing for it.
+            .HandleEvent<CommandRejectedEvent>(static (_, _) => { })
+            .HandleEvent<VisualCueEvent>(
+                static (cue, events) =>
+                    events.Publish(
+                        ClientEvent.VisualCue(
+                            (ulong)cue.Tick.Value,
+                            events.KeyOf(cue.Entity),
+                            cue.Visual,
+                            cue.At,
+                            events.KeyOf(cue.Source),
+                            cue.OnBlow,
+                            cue.Swing
+                        )
+                    )
+            )
+            .HandleEvent<SpellEvent>(
+                static (spell, events) =>
+                    events.Publish(
+                        ClientEvent.Spell(
+                            (ulong)spell.Tick.Value,
+                            events.KeyOf(spell.Caster),
+                            events.KeyOf(spell.Target),
+                            spell.SpellId.Value,
+                            spell.Kind
+                        )
+                    )
+            )
+            .HandleEvent<AreaSpawnedEvent>(static (_, _) => { })
+            .HandleEvent<AreaEffectEvent>(static (_, _) => { })
+            .HandleEvent<Gameplay.Shared.Summons.SummonSpawnedEvent>(static (_, _) => { })
+            .HandleEvent<Gameplay.Shared.Summons.SummonEndedEvent>(static (_, _) => { })
+            .AddWindow("rpg.cutscene", context => new Cutscene.CutsceneWindow(context))
+            .AddWindow("rpg.menus", context => new MenusWindow(context))
+            .AddWindow("rpg.combat_log", context => new CombatLogWindow(context))
+            .AddWindow("rpg.statuses", context => new StatusesWindow(context))
+            .AddWindow("rpg.target", context => new TargetWindow(context))
+            .AddWindow("rpg.boss", context => new BossWindow(context))
+            .AddWindow("rpg.settings", context => new SettingsWindow(context))
+            .AddWindow("rpg.dialogue", context => new DialogueWindow(context))
+            .AddWindow("rpg.key_bindings", context => new KeyBindingsWindow(context))
+            // Before the heads-up display, so Enter in the profile's box does not open the chat.
+            .AddWindow("rpg.profile", context => new ProfileWindow(context))
+            .AddWindow("rpg.emotes", context => new EmoteWindow(context))
+            // Before the heads-up display, so Enter in the map's boxes does not open the chat.
+            .AddWindow("rpg.map", context => new MapWindow(context))
+            // Before the HUD, which opens the chat on Enter: a bank's search box keeps that key.
+            .AddWindow("rpg.bank", context => new BankWindow(context))
+            .AddWindow("rpg.crafting", context => new CraftingWindow(context))
+            .AddWindow("rpg.hud", context => new HudWindow(context))
+            .AddWindow("rpg.quests", context => new QuestsWindow(context))
+            .AddWindow("rpg.spell_book", context => new SpellBookWindow(context))
+            .AddWindow("rpg.cast_bar", context => new CastBarWindow(context))
+            .AddWindow("rpg.party", context => new PartyWindow(context))
+            .AddWindow("rpg.trade", context => new TradeWindow(context))
+            .AddWindow("rpg.inventory", context => new InventoryWindow(context))
+            .AddWindow("rpg.character", context => new CharacterWindow(context))
+            .AddWindow("rpg.shop", context => new ShopWindow(context))
+            .AddWindow("rpg.hotbar", context => new HotbarWindow(context))
+            .AddWindow("rpg.minimap", context => new MinimapWindow(context));
     }
 }

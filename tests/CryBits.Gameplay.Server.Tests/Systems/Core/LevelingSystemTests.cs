@@ -1,8 +1,8 @@
-using CryBits.Gameplay.Shared.Progression;
 using CryBits.Content.Rules;
 using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Core;
 
@@ -103,12 +103,7 @@ public sealed class LevelingSystemTests
     public void Level_up_recomputes_and_clamps_derived_vitals()
     {
         var zone = Zone(new ProgressionRules(100, 1000, 10, 3, 100));
-        var player = CoreSystemTestKit.AddPlayer(
-            zone,
-            1,
-            new TilePosition(1, 1),
-            endurance: 2,
-            intelligence: 1);
+        var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1), endurance: 2, intelligence: 1);
 
         using (var write = zone.World.Write<VitalPools>(player))
         {
@@ -191,7 +186,8 @@ public sealed class LevelingSystemTests
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
             vitals: new VitalsRules(0, 0, 0),
-            progression: progression);
+            progression: progression
+        );
         return CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(rules));
     }
 }

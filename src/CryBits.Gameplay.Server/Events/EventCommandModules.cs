@@ -59,16 +59,19 @@ public static class EventCommandModules
         /// <param name="writes">The components the handler writes.</param>
         public ServerBuilder AddEventCommandHandler<TCommand>(
             IEventCommandHandler<TCommand> handler,
-            params Type[] writes)
+            params Type[] writes
+        )
             where TCommand : EventCommand
         {
             ArgumentNullException.ThrowIfNull(handler);
-            server.Registry<EventCommandRegistrations>().Add(
-                server.Game.CurrentModule?.Name ?? "(program)",
-                typeof(TCommand),
-                (in SystemContext context, EntityHandle actor, EventCommand command) =>
-                    handler.Run(in context, actor, (TCommand)command),
-                writes);
+            server
+                .Registry<EventCommandRegistrations>()
+                .Add(
+                    server.Game.CurrentModule?.Name ?? "(program)",
+                    typeof(TCommand),
+                    (in context, actor, command) => handler.Run(in context, actor, (TCommand)command),
+                    writes
+                );
             return server;
         }
     }
@@ -100,7 +103,8 @@ internal sealed class EventCommandRegistrations : IServerRegistry
                 if (!game.Components.Contains(component))
                 {
                     throw new ModuleException(
-                        $"{module}: the event command handler for {type.Name} uses {component.Name}, which no module registers with AddComponent.");
+                        $"{module}: the event command handler for {type.Name} uses {component.Name}, which no module registers with AddComponent."
+                    );
                 }
             }
 

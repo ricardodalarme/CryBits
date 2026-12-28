@@ -153,24 +153,25 @@ public struct BitSet256 : IEquatable<BitSet256>
     public readonly Enumerator GetEnumerator() => new(this);
 
     /// <summary>Returns the word that holds a bit index.</summary>
-    private readonly ulong WordAt(int wordIndex) => wordIndex switch
-    {
-        0 => _w0,
-        1 => _w1,
-        2 => _w2,
-        _ => _w3,
-    };
+    private readonly ulong WordAt(int wordIndex) =>
+        wordIndex switch
+        {
+            0 => _w0,
+            1 => _w1,
+            2 => _w2,
+            _ => _w3,
+        };
 
     /// <inheritdoc />
     public readonly bool Equals(BitSet256 other) =>
         _w0 == other._w0 && _w1 == other._w1 && _w2 == other._w2 && _w3 == other._w3;
 
     /// <inheritdoc />
-    public readonly override bool Equals(object? obj) => obj is BitSet256 other && Equals(other);
+    public override readonly bool Equals(object? obj) => obj is BitSet256 other && Equals(other);
 
     /// <summary>Returns a stable hash code for the four words.</summary>
     /// <returns>A hash code that is identical in every process and on every platform.</returns>
-    public readonly override int GetHashCode()
+    public override readonly int GetHashCode()
     {
         unchecked
         {
@@ -202,7 +203,8 @@ public struct BitSet256 : IEquatable<BitSet256>
             throw new ArgumentOutOfRangeException(
                 nameof(index),
                 index,
-                $"The bit index must be between 0 and {Capacity - 1}.");
+                $"The bit index must be between 0 and {Capacity - 1}."
+            );
         }
     }
 

@@ -102,14 +102,12 @@ public sealed record EventDefinition : Definition<EventDefinition>
     /// <summary>A variable key that starts with this belongs to one placement of the event.</summary>
     public const string SelfPrefix = "self.";
 
-    private readonly ImmutableArray<EventPage> _pages = [];
-
     /// <summary>The pages, weakest first.</summary>
     public ImmutableArray<EventPage> Pages
     {
-        get => _pages;
-        init => _pages = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>Whether only one player at a time can run it.</summary>
     public bool OneAtATime { get; init; }
@@ -118,15 +116,12 @@ public sealed record EventDefinition : Definition<EventDefinition>
 /// <summary>One state of an event.</summary>
 public sealed record EventPage
 {
-    private readonly ImmutableArray<Condition> _conditions = [];
-    private readonly ImmutableArray<EventCommand> _commands = [];
-
     /// <summary>What a player must meet to see this page; none means always.</summary>
     public ImmutableArray<Condition> Conditions
     {
-        get => _conditions;
-        init => _conditions = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>What starts the commands.</summary>
     public EventTrigger Trigger { get; init; }
@@ -137,8 +132,6 @@ public sealed record EventPage
     /// </summary>
     public string About { get; init; } = string.Empty;
 
-    private readonly ImmutableArray<string> _values = [];
-
     /// <summary>What <c>/help</c> says about a chat command; without it the command is not listed.</summary>
     public LocalizationKey Help { get; init; }
 
@@ -148,9 +141,9 @@ public sealed record EventPage
     /// </summary>
     public ImmutableArray<string> Values
     {
-        get => _values;
-        init => _values = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>How long a player waits before using the chat command again.</summary>
     public int CooldownSeconds { get; init; }
@@ -170,9 +163,9 @@ public sealed record EventPage
     /// <summary>What happens, in order.</summary>
     public ImmutableArray<EventCommand> Commands
     {
-        get => _commands;
-        init => _commands = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 }
 
 /// <summary>One step of an event page.</summary>
@@ -182,7 +175,11 @@ public abstract record EventCommand;
 public sealed record EffectsCommand(ImmutableArray<Effect> Effects) : EventCommand
 {
     /// <summary>The effects, never a default array.</summary>
-    public ImmutableArray<Effect> Effects { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Effects);
+    public ImmutableArray<Effect> Effects
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = ContentArrays.Normalize(Effects);
 }
 
 /// <summary>Shows a line and waits for the player.</summary>
@@ -192,7 +189,11 @@ public sealed record SayCommand(LocalizationKey Text) : EventCommand;
 public sealed record ChoicesCommand(LocalizationKey Text, ImmutableArray<EventChoice> Choices) : EventCommand
 {
     /// <summary>The choices, never a default array.</summary>
-    public ImmutableArray<EventChoice> Choices { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Choices);
+    public ImmutableArray<EventChoice> Choices
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = ContentArrays.Normalize(Choices);
 }
 
 /// <summary>One answer to a <see cref="ChoicesCommand"/>.</summary>
@@ -202,26 +203,51 @@ public sealed record ChoicesCommand(LocalizationKey Text, ImmutableArray<EventCh
 public sealed record EventChoice(
     LocalizationKey Text,
     ImmutableArray<Condition> Conditions,
-    ImmutableArray<EventCommand> Commands)
+    ImmutableArray<EventCommand> Commands
+)
 {
     /// <summary>The conditions, never a default array.</summary>
-    public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Conditions);
+    public ImmutableArray<Condition> Conditions
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = ContentArrays.Normalize(Conditions);
+
     /// <summary>The commands, never a default array.</summary>
-    public ImmutableArray<EventCommand> Commands { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Commands);
+    public ImmutableArray<EventCommand> Commands
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = ContentArrays.Normalize(Commands);
 }
 
 /// <summary>Runs one of two command lists.</summary>
 public sealed record IfCommand(
     ImmutableArray<Condition> Conditions,
     ImmutableArray<EventCommand> Then,
-    ImmutableArray<EventCommand> Else) : EventCommand
+    ImmutableArray<EventCommand> Else
+) : EventCommand
 {
     /// <summary>The conditions, never a default array.</summary>
-    public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Conditions);
+    public ImmutableArray<Condition> Conditions
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = ContentArrays.Normalize(Conditions);
+
     /// <summary>The then, never a default array.</summary>
-    public ImmutableArray<EventCommand> Then { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Then);
+    public ImmutableArray<EventCommand> Then
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = ContentArrays.Normalize(Then);
+
     /// <summary>The else, never a default array.</summary>
-    public ImmutableArray<EventCommand> Else { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Else);
+    public ImmutableArray<EventCommand> Else
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = ContentArrays.Normalize(Else);
 }
 
 /// <summary>Pauses the event for a number of ticks.</summary>
@@ -235,7 +261,11 @@ public sealed record EndCommand : EventCommand;
 public sealed record RepeatCommand(ImmutableArray<EventCommand> Commands) : EventCommand
 {
     /// <summary>The commands, never a default array.</summary>
-    public ImmutableArray<EventCommand> Commands { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Commands);
+    public ImmutableArray<EventCommand> Commands
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = ContentArrays.Normalize(Commands);
 }
 
 /// <summary>
@@ -356,4 +386,5 @@ public sealed record CutsceneCommand(ContentId<CutsceneDefinition> Cutscene, boo
 public sealed record VisualCommand(
     ContentId<VisualEffectDefinition> Visual,
     bool AtEvent = false,
-    ContentId<NpcDefinition> Npc = default) : EventCommand;
+    ContentId<NpcDefinition> Npc = default
+) : EventCommand;

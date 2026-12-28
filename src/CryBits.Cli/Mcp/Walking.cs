@@ -1,14 +1,13 @@
-using CryBits.Content.Maps;
-using CryBits.Contracts.Movement;
-using CryBits.Contracts.Common;
 using System.Diagnostics;
 using System.Globalization;
 using CryBits.Content.Catalogs;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Rendering.Views;
+using CryBits.Content.Maps;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 
 namespace CryBits.Cli.Mcp;
 
@@ -59,7 +58,8 @@ public static class Walking
         TilePosition goal,
         IReadOnlySet<TilePosition>? occupied = null,
         IReadOnlySet<TilePosition>? shut = null,
-        int floor = Floors.Ground)
+        int floor = Floors.Ground
+    )
     {
         ArgumentNullException.ThrowIfNull(content);
         if (from == goal)
@@ -108,7 +108,8 @@ public static class Walking
         int floor,
         TilePosition goal,
         IReadOnlySet<TilePosition>? avoided,
-        IReadOnlySet<TilePosition>? shut)
+        IReadOnlySet<TilePosition>? shut
+    )
     {
         var walls = new MapWalls(new MapCatalogCollision(content.Maps), map);
         var seen = new HashSet<(TilePosition, int)> { (from, floor) };
@@ -116,21 +117,28 @@ public static class Walking
         queue.Enqueue((from, floor, null));
         while (queue.Count > 0 && seen.Count < 20_000)
         {
-            (TilePosition tile, int level, TilePosition? first) = queue.Dequeue();
+            (var tile, var level, var first) = queue.Dequeue();
             var standing = walls.FloorsAt(tile);
             var around = new FloorWalls<MapWalls>(walls, level, standing);
-            foreach ((int x, int y) in Steps)
+            foreach ((var x, var y) in Steps)
             {
                 var next = new TilePosition(tile.X + x, tile.Y + y);
                 // The goal may be solid, as with someone to walk up to, but stairs stay closed from under a bridge.
-                bool isGoal = next == goal && (level == Floors.Ground
-                    ? standing != FloorTiles.Bridge || (walls.FloorsAt(next) & FloorTiles.Stairs) == 0
-                    : walls.FloorsAt(next) != FloorTiles.None);
-                bool open = isGoal
-                    || (walls.Collision.IsInBounds(map, next)
+                var isGoal =
+                    next == goal
+                    && (
+                        level == Floors.Ground
+                            ? standing != FloorTiles.Bridge || (walls.FloorsAt(next) & FloorTiles.Stairs) == 0
+                            : walls.FloorsAt(next) != FloorTiles.None
+                    );
+                var open =
+                    isGoal
+                    || (
+                        walls.Collision.IsInBounds(map, next)
                         && !around.IsSolid(next)
                         && (shut is null || !shut.Contains(next))
-                        && (avoided is null || !avoided.Contains(next)));
+                        && (avoided is null || !avoided.Contains(next))
+                    );
                 var onto = Floors.After(level, standing, walls.FloorsAt(next));
                 if (!open || !seen.Add((next, onto)))
                 {
@@ -161,9 +169,11 @@ public static class Walking
         foreach (var seen in self.Events.Seen)
         {
             var placement = map.Definition.Events[seen.Placement];
-            if (!game.Snapshot.Definitions.Events.TryGet(placement.Event, out var definition)
+            if (
+                !game.Snapshot.Definitions.Events.TryGet(placement.Event, out var definition)
                 || seen.Page >= definition.Pages.Length
-                || !definition.Pages[seen.Page].Blocks)
+                || !definition.Pages[seen.Page].Blocks
+            )
             {
                 continue;
             }
@@ -186,7 +196,11 @@ public static class Walking
     /// <param name="goal">The spot to face, read while the game is paused.</param>
     /// <param name="cancellationToken">Cancels the turn.</param>
     public static async Task FaceAsync(
-        PlaySession game, Player player, Func<WorldPosition> goal, CancellationToken cancellationToken)
+        PlaySession game,
+        Player player,
+        Func<WorldPosition> goal,
+        CancellationToken cancellationToken
+    )
     {
         var heading = game.With(() =>
         {
@@ -203,10 +217,13 @@ public static class Walking
             return;
         }
 
-        await game.SendAsync(() => player.Session.Commands.SendMoveAsync(heading, run: false, cancellationToken)).ConfigureAwait(false);
-        await PlaySession.UntilAsync(
-            () => game.With(() => player.Self!.Position.Facing == heading.Facing), 1, cancellationToken).ConfigureAwait(false);
-        await game.SendAsync(() => player.Session.Commands.SendMoveAsync(Heading.None, run: false, cancellationToken)).ConfigureAwait(false);
+        await game.SendAsync(() => player.Session.Commands.SendMoveAsync(heading, run: false, cancellationToken))
+            .ConfigureAwait(false);
+        await PlaySession
+            .UntilAsync(() => game.With(() => player.Self!.Position.Facing == heading.Facing), 1, cancellationToken)
+            .ConfigureAwait(false);
+        await game.SendAsync(() => player.Session.Commands.SendMoveAsync(Heading.None, run: false, cancellationToken))
+            .ConfigureAwait(false);
     }
 
     /// <summary>Walks until the player is within <paramref name="reach"/> world units of the goal.</summary>
@@ -225,27 +242,33 @@ public static class Walking
         int reach,
         bool run,
         double seconds,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var waited = Stopwatch.StartNew();
         var still = Stopwatch.StartNew();
         var occupiedBlocked = new Stopwatch();
         WorldPosition last = default;
         MapId? started = null;
-        int deaths = game.With(() => player.Deaths);
+        var deaths = game.With(() => player.Deaths);
         try
         {
             while (true)
             {
                 var (here, target, map, occupied, died) = game.With(() =>
                 {
-                    ReplicaEntity self = player.Self ?? throw new InvalidOperationException($"{player.Name} is not in the world.");
-                    HashSet<TilePosition> others = player.World.Entities
-                        .Where(entity => entity.Key != self.Key
-                            && entity.Kind is EntityKind.Player or EntityKind.Npc
-                            && (entity.Vitals.MaxHp <= 0 || entity.Vitals.Hp > 0))
-                        .Select(static entity => entity.Position.World.ToTile())
-                        .ToHashSet();
+                    var self = player.Self
+                        ?? throw new InvalidOperationException($"{player.Name} is not in the world.");
+                    HashSet<TilePosition> others =
+                    [
+                        .. player
+                            .World.Entities.Where(entity =>
+                                entity.Key != self.Key
+                                && entity.Kind is EntityKind.Player or EntityKind.Npc
+                                && (entity.Vitals.MaxHp <= 0 || entity.Vitals.Hp > 0)
+                            )
+                            .Select(static entity => entity.Position.World.ToTile()),
+                    ];
                     return (self.Position.World, goal(), player.World.CurrentMap, others, player.Deaths != deaths);
                 });
                 if (died)
@@ -283,8 +306,11 @@ public static class Walking
                     still.Restart();
                 }
 
-                TilePosition tile = here.ToTile();
-                string where = string.Create(CultureInfo.InvariantCulture, $"({tile.X},{tile.Y}) on the way to ({target.ToTile().X},{target.ToTile().Y})");
+                var tile = here.ToTile();
+                var where = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"({tile.X},{tile.Y}) on the way to ({target.ToTile().X},{target.ToTile().Y})"
+                );
                 if (still.Elapsed.TotalSeconds > 3)
                 {
                     return $"stuck at {where}";
@@ -295,13 +321,13 @@ public static class Walking
                     return $"gave up after {seconds}s at {where}";
                 }
 
-                TilePosition goalTile = target.ToTile();
-                WorldPosition aim = target;
+                var goalTile = target.ToTile();
+                var aim = target;
                 if (tile != goalTile)
                 {
                     var shut = game.With(() => Shut(game, player));
                     var floor = game.With(() => player.Self!.Position.Floor);
-                    TilePosition? next = NextStep(game.Snapshot, map, tile, goalTile, occupied, shut, floor);
+                    var next = NextStep(game.Snapshot, map, tile, goalTile, occupied, shut, floor);
                     if (next is null)
                     {
                         next = NextStep(game.Snapshot, map, tile, goalTile, shut: shut, floor: floor);
@@ -328,12 +354,13 @@ public static class Walking
                         occupiedBlocked.Reset();
                     }
 
-                    TilePosition step = next.Value;
+                    var step = next.Value;
                     aim = step == goalTile ? target : step.ToWorldCenter();
                 }
 
                 var heading = Heading.FromVector(aim.X - here.X, aim.Y - here.Y);
-                await game.SendAsync(() => player.Session.Commands.SendMoveAsync(heading, run, cancellationToken)).ConfigureAwait(false);
+                await game.SendAsync(() => player.Session.Commands.SendMoveAsync(heading, run, cancellationToken))
+                    .ConfigureAwait(false);
                 await Task.Delay(33, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -342,11 +369,17 @@ public static class Walking
             // The server keeps walking until told to stand.
             if (game.With(() => player.Self is not null))
             {
-                await game.SendAsync(() => player.Session.Commands.SendMoveAsync(Heading.None, run: false, CancellationToken.None)).ConfigureAwait(false);
-                await PlaySession.UntilAsync(
-                    () => game.With(() => player.Self is not { Movement: { Moving: true } }),
-                    0.5,
-                    CancellationToken.None).ConfigureAwait(false);
+                await game.SendAsync(() =>
+                        player.Session.Commands.SendMoveAsync(Heading.None, run: false, CancellationToken.None)
+                    )
+                    .ConfigureAwait(false);
+                await PlaySession
+                    .UntilAsync(
+                        () => game.With(() => player.Self is not { Movement.Moving: true }),
+                        0.5,
+                        CancellationToken.None
+                    )
+                    .ConfigureAwait(false);
             }
         }
     }

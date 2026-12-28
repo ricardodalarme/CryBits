@@ -12,7 +12,8 @@ internal sealed class PortraitRenderer(
     GraphicsDevice device,
     MonoGameRenderer renderer,
     ContentSnapshot content,
-    int worldUnitsPerPixel) : IDisposable
+    int worldUnitsPerPixel
+) : IDisposable
 {
     private readonly Dictionary<string, RenderTarget2D?> _pictures = [];
 
@@ -20,20 +21,24 @@ internal sealed class PortraitRenderer(
     public Texture2D? Picture(Portrait portrait)
     {
         var key = portrait.Key;
-        if (_pictures.TryGetValue(key, out RenderTarget2D? known))
+        if (_pictures.TryGetValue(key, out var known))
         {
             return known;
         }
 
         RenderTarget2D? target = null;
-        if (PortraitBuilder.Build(
-            content.Assets,
-            content.Definitions,
-            portrait.ClassId,
-            portrait.LookId,
-            portrait.Equipment.IsDefault ? [] : portrait.Equipment,
-            portrait.Size,
-            worldUnitsPerPixel) is { } frame)
+        if (
+            PortraitBuilder.Build(
+                content.Assets,
+                content.Definitions,
+                portrait.ClassId,
+                portrait.LookId,
+                portrait.Equipment.IsDefault ? [] : portrait.Equipment,
+                portrait.Size,
+                worldUnitsPerPixel
+            ) is
+            { } frame
+        )
         {
             target = new RenderTarget2D(device, portrait.Size, portrait.Size);
             renderer.BeginFrame();
@@ -50,7 +55,7 @@ internal sealed class PortraitRenderer(
     /// <inheritdoc />
     public void Dispose()
     {
-        foreach (RenderTarget2D? picture in _pictures.Values)
+        foreach (var picture in _pictures.Values)
         {
             picture?.Dispose();
         }

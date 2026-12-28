@@ -1,6 +1,4 @@
-using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -13,7 +11,8 @@ public sealed class EditorArchitectureTests
     public void EditorsAssembly_ReferencesNoForbiddenAssembly()
     {
         var assembly = typeof(ShellViewModel).Assembly;
-        var references = assembly.GetReferencedAssemblies()
+        var references = assembly
+            .GetReferencedAssemblies()
             .Select(static name => name.Name)
             .Where(static name => name is not null)
             .Select(static name => name!)

@@ -1,10 +1,9 @@
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
-using CryBits.Core.Ids;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using CryBits.Content.Localization;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Pipeline.Folders;
 
@@ -46,11 +45,7 @@ internal static class ModuleDefinitionJson
     };
 
     /// <summary>Reads one module definition file.</summary>
-    internal static object? Read(
-        string path,
-        string relative,
-        Type definitionType,
-        List<string> errors)
+    internal static object? Read(string path, string relative, Type definitionType, List<string> errors)
     {
         byte[] bytes;
         try
@@ -91,13 +86,17 @@ internal static class ModuleDefinitionJson
         ArgumentNullException.ThrowIfNull(definition);
         return JsonSerializer.SerializeToNode(definition, definition.GetType(), WriteOptions) as JsonObject
             ?? throw new InvalidOperationException(
-                FormattableString.Invariant($"'{definition.GetType().Name}' did not serialize to a JSON object."));
+                FormattableString.Invariant($"'{definition.GetType().Name}' did not serialize to a JSON object.")
+            );
     }
 
     private sealed class LocalizationKeyConverter : JsonConverter<LocalizationKey>
     {
-        public override LocalizationKey Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-            new(reader.GetString());
+        public override LocalizationKey Read(
+            ref Utf8JsonReader reader,
+            Type typeToConvert,
+            JsonSerializerOptions options
+        ) => new(reader.GetString());
 
         public override void Write(Utf8JsonWriter writer, LocalizationKey value, JsonSerializerOptions options) =>
             writer.WriteStringValue(value.Value);
@@ -109,12 +108,18 @@ internal static class ModuleDefinitionJson
             typeToConvert.IsGenericType && typeToConvert.GetGenericTypeDefinition() == typeof(ContentId<>);
 
         public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options) =>
-            (JsonConverter)Activator.CreateInstance(
-                typeof(ContentIdConverter<>).MakeGenericType(typeToConvert.GetGenericArguments()))!;
+            (JsonConverter)
+                Activator.CreateInstance(
+                    typeof(ContentIdConverter<>).MakeGenericType(typeToConvert.GetGenericArguments())
+                )!;
 
         private sealed class ContentIdConverter<T> : JsonConverter<ContentId<T>>
         {
-            public override ContentId<T> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            public override ContentId<T> Read(
+                ref Utf8JsonReader reader,
+                Type typeToConvert,
+                JsonSerializerOptions options
+            ) =>
                 reader.TryGetGuid(out var id)
                     ? new ContentId<T>(id)
                     : throw new JsonException("An id must be a UUID, such as 0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b.");
@@ -125,7 +130,8 @@ internal static class ModuleDefinitionJson
             public override ContentId<T> ReadAsPropertyName(
                 ref Utf8JsonReader reader,
                 Type typeToConvert,
-                JsonSerializerOptions options) =>
+                JsonSerializerOptions options
+            ) =>
                 Guid.TryParse(reader.GetString(), out var id)
                     ? new ContentId<T>(id)
                     : throw new JsonException("A key must be a UUID.");
@@ -133,7 +139,8 @@ internal static class ModuleDefinitionJson
             public override void WriteAsPropertyName(
                 Utf8JsonWriter writer,
                 ContentId<T> value,
-                JsonSerializerOptions options) => writer.WritePropertyName(value.Value.ToString());
+                JsonSerializerOptions options
+            ) => writer.WritePropertyName(value.Value.ToString());
         }
     }
 }

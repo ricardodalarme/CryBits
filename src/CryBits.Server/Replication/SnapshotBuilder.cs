@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Runtime.InteropServices;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
@@ -5,12 +7,9 @@ using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Networking.Abstractions;
-using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Simulation.Zones;
-using System.Buffers;
-using System.Runtime.InteropServices;
 
 namespace CryBits.Server.Replication;
 
@@ -71,11 +70,8 @@ public sealed class SnapshotBuilder
     private const int DespawnRecordBytes = 4;
 
     private readonly ZoneState _zone;
-    private readonly SnapshotProjection _projection;
-    private readonly SnapshotCodecOptions _options;
-    private readonly SnapshotClientFlowPolicy _flowPolicy;
-    private readonly int _maxKeyframeResponseBytes;
     private readonly Dictionary<SessionId, ObserverReplicationLedger> _ledgers = [];
+
     // What a player sees of another entity is the same for every player, so it is projected once. The owner's
     // view carries private components and is projected for the owner alone.
     private readonly Dictionary<EntityHandle, ProjectionResult> _sharedSpawns = [];
@@ -115,34 +111,36 @@ public sealed class SnapshotBuilder
         SnapshotProjection projection,
         SnapshotCodecOptions? codecOptions = null,
         SnapshotClientFlowPolicy? flowPolicy = null,
-        int maxKeyframeResponseBytes = 0)
+        int maxKeyframeResponseBytes = 0
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxKeyframeResponseBytes);
 
         _zone = zone ?? throw new ArgumentNullException(nameof(zone));
-        _projection = projection ?? throw new ArgumentNullException(nameof(projection));
-        _options = codecOptions ?? SnapshotCodecOptions.Default;
-        _flowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
-        _flowPolicy.Validate();
-        _maxKeyframeResponseBytes = maxKeyframeResponseBytes > 0
-            ? Math.Min(maxKeyframeResponseBytes, KeyframeCodec.MaxKeyframeBytes)
-            : KeyframeCodec.MaxKeyframeBytes;
+        Projection = projection ?? throw new ArgumentNullException(nameof(projection));
+        CodecOptions = codecOptions ?? SnapshotCodecOptions.Default;
+        FlowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
+        FlowPolicy.Validate();
+        MaxKeyframeResponseBytes =
+            maxKeyframeResponseBytes > 0
+                ? Math.Min(maxKeyframeResponseBytes, KeyframeCodec.MaxKeyframeBytes)
+                : KeyframeCodec.MaxKeyframeBytes;
     }
 
     /// <summary>The zone this builder replicates.</summary>
     public ZoneId Zone => _zone.Id;
 
     /// <summary>The component projection this builder encodes with.</summary>
-    public SnapshotProjection Projection => _projection;
+    public SnapshotProjection Projection { get; }
 
     /// <summary>The codec limits this builder encodes with.</summary>
-    public SnapshotCodecOptions CodecOptions => _options;
+    public SnapshotCodecOptions CodecOptions { get; }
 
     /// <summary>The client-flow policy this builder applies.</summary>
-    public SnapshotClientFlowPolicy FlowPolicy => _flowPolicy;
+    public SnapshotClientFlowPolicy FlowPolicy { get; }
 
     /// <summary>The largest keyframe payload a response may carry, in bytes.</summary>
-    public int MaxKeyframeResponseBytes => _maxKeyframeResponseBytes;
+    public int MaxKeyframeResponseBytes { get; }
 
     /// <summary>The number of observers with replication state.</summary>
     public int ObserverCount => _ledgers.Count;
@@ -196,32 +194,31 @@ public sealed class SnapshotBuilder
         ThrowIfForeignObserver(observer);
         ThrowIfTickOpen();
 
-        if (!MessageRegistry.TryRead(
-                MessageIds.KeyframeRequest,
-                requestPayload,
-                out object? decoded,
-                out ProtocolDecodeError decodeError))
+        if (!MessageRegistry.TryRead(MessageIds.KeyframeRequest, requestPayload, out var decoded, out var decodeError))
         {
             return KeyframeResponseResult.Fail(
                 KeyframeResponseErrorCode.MalformedRequest,
-                decodeError.Detail ?? "The keyframe request payload is malformed.");
+                decodeError.Detail ?? "The keyframe request payload is malformed."
+            );
         }
 
         if (decoded is not KeyframeRequest request)
         {
             return KeyframeResponseResult.Fail(
                 KeyframeResponseErrorCode.MalformedRequest,
-                "The payload is not a generated keyframe request.");
+                "The payload is not a generated keyframe request."
+            );
         }
 
         if (request.ZoneId != _zone.Id.Value)
         {
             return KeyframeResponseResult.Fail(
                 KeyframeResponseErrorCode.ZoneMismatch,
-                "The keyframe request names a zone the observer is not observing.");
+                "The keyframe request names a zone the observer is not observing."
+            );
         }
 
-        ObserverReplicationLedger ledger = GetLedger(observer.Session);
+        var ledger = GetLedger(observer.Session);
         _ = ledger.Reconcile(observer);
 
         // A zone change or an alias reset invalidates every binding the cached payload carries.
@@ -230,10 +227,12 @@ public sealed class SnapshotBuilder
             ledger.InvalidateKeyframeCache();
         }
 
-        if (ledger.AwaitsReliableKeyframe(observer, _zone.Tick.Value, _flowPolicy.KeyframeResendTicks)
-            || ledger.IsWithinKeyframeInterval(_zone.Id, _zone.Tick.Value, _flowPolicy.KeyframeMinIntervalTicks))
+        if (
+            ledger.AwaitsReliableKeyframe(observer, _zone.Tick.Value, FlowPolicy.KeyframeResendTicks)
+            || ledger.IsWithinKeyframeInterval(_zone.Id, _zone.Tick.Value, FlowPolicy.KeyframeMinIntervalTicks)
+        )
         {
-            CachedKeyframe cached = ledger.CachedKeyframeFor(_zone.Id);
+            var cached = ledger.CachedKeyframeFor(_zone.Id);
             return new KeyframeResponseResult(
                 true,
                 cached.Sequence,
@@ -242,7 +241,8 @@ public sealed class SnapshotBuilder
                 default,
                 string.Empty,
                 Replayed: true,
-                AlreadySentThisTick: true);
+                AlreadySentThisTick: true
+            );
         }
 
         // A request is answered between ticks, where entities can be added or removed without the revision
@@ -250,37 +250,36 @@ public sealed class SnapshotBuilder
         _sharedAt = (-1, 0);
 
         _hint = ComputeHint(observer);
-        SnapshotDraft draft = Compose(
-            observer,
-            ledger,
-            keyframe: true,
-            slow: _hint.SuggestedSlowClient,
-            reliableKeyframe: true);
+        var draft = Compose(observer, ledger, keyframe: true, slow: _hint.SuggestedSlowClient, reliableKeyframe: true);
 
         if (draft.Status == SnapshotBuildStatus.Invariant)
         {
             return KeyframeResponseResult.Fail(
                 KeyframeResponseErrorCode.Invariant,
                 draft.Result.Error.ToString(),
-                draft.Result.Error);
+                draft.Result.Error
+            );
         }
 
-        if (draft.Result.Payload.Length > _maxKeyframeResponseBytes)
+        if (draft.Result.Payload.Length > MaxKeyframeResponseBytes)
         {
             return KeyframeResponseResult.Fail(
                 KeyframeResponseErrorCode.OversizeKeyframe,
-                "The keyframe needs " + draft.Result.Payload.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                "The keyframe needs "
+                    + draft.Result.Payload.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
                     + " byte(s), exceeding the "
-                    + _maxKeyframeResponseBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    + "-byte response limit.");
+                    + MaxKeyframeResponseBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + "-byte response limit."
+            );
         }
 
         var response = new KeyframeResponse(request.ZoneId, draft.Sequence, draft.Result.Payload);
-        if (!KeyframeFrame.TryEncode(response, out ReadOnlyMemory<byte> payload))
+        if (!KeyframeFrame.TryEncode(response, out var payload))
         {
             return KeyframeResponseResult.Fail(
                 KeyframeResponseErrorCode.Invariant,
-                "The keyframe response could not be written.");
+                "The keyframe response could not be written."
+            );
         }
 
         Commit(observer, ledger, in draft);
@@ -295,7 +294,8 @@ public sealed class SnapshotBuilder
             payload,
             KeyframeResponseErrorCode.None,
             default,
-            string.Empty);
+            string.Empty
+        );
     }
 
     /// <summary>Returns the diagnostic state of one observer's ledger.</summary>
@@ -339,27 +339,32 @@ public sealed class SnapshotBuilder
         ThrowIfForeignObserver(observer);
         ThrowIfTickOpen();
 
-        ObserverReplicationLedger ledger = GetLedger(observer.Session);
-        bool keyframe = ledger.Reconcile(observer) || forceKeyframe;
+        var ledger = GetLedger(observer.Session);
+        var keyframe = ledger.Reconcile(observer) || forceKeyframe;
 
         // An aborted tick left the world with changes the change table never heard of.
         keyframe |= ledger.BaselineEpoch != _zone.Changes.Epoch;
 
-        if (keyframe && reliableKeyframe && !forceKeyframe && ledger.AwaitsKeyframe(observer, _zone.Tick.Value, _flowPolicy.KeyframeResendTicks))
+        if (
+            keyframe
+            && reliableKeyframe
+            && !forceKeyframe
+            && ledger.AwaitsKeyframe(observer, _zone.Tick.Value, FlowPolicy.KeyframeResendTicks)
+        )
         {
             _hint = ComputeHint(observer);
             return Skipped(observer);
         }
 
         _hint = ComputeHint(observer);
-        bool slow = _hint.SuggestedSlowClient;
+        var slow = _hint.SuggestedSlowClient;
 
-        if (!keyframe && slow && _zone.Tick.Value % _flowPolicy.SlowClientIntervalTicks != 0)
+        if (!keyframe && slow && _zone.Tick.Value % FlowPolicy.SlowClientIntervalTicks != 0)
         {
             return Skipped(observer);
         }
 
-        SnapshotDraft draft = Compose(observer, ledger, keyframe, slow, reliableKeyframe);
+        var draft = Compose(observer, ledger, keyframe, slow, reliableKeyframe);
         if (draft.Status == SnapshotBuildStatus.Invariant)
         {
             return draft.Result;
@@ -382,7 +387,8 @@ public sealed class SnapshotBuilder
             0,
             ReadOnlyMemory<byte>.Empty,
             default,
-            _hint)
+            _hint
+        )
         {
             Zone = _zone.Id,
         };
@@ -401,7 +407,8 @@ public sealed class SnapshotBuilder
         ObserverReplicationLedger ledger,
         bool keyframe,
         bool slow,
-        bool reliableKeyframe)
+        bool reliableKeyframe
+    )
     {
         if (_sharedAt != (_zone.Tick.Value, _zone.World.Revision))
         {
@@ -419,19 +426,18 @@ public sealed class SnapshotBuilder
         _deferredAliases.Clear();
         _spawned.Clear();
 
-        foreach (WireEntityId alias in observer.AssignedAliases)
+        foreach (var alias in observer.AssignedAliases)
         {
-            if (ledger.IsQuarantined(alias)
-                || !observer.Aliases.TryResolve(alias, out EntityHandle handle, out EntityKey key))
+            if (ledger.IsQuarantined(alias) || !observer.Aliases.TryResolve(alias, out var handle, out var key))
             {
                 continue;
             }
 
-            bool isOwner = alias == observer.LocalPlayer;
+            var isOwner = alias == observer.LocalPlayer;
 
             if (!keyframe && ledger.KnownBinding.ContainsKey(alias))
             {
-                BitSet256 changed = _zone.Changes.ChangedSince(handle, ledger.FreshnessOf(alias));
+                var changed = _zone.Changes.ChangedSince(handle, ledger.FreshnessOf(alias));
                 if (changed.IsEmpty || !_zone.World.Entities.IsAlive(handle))
                 {
                     continue;
@@ -442,7 +448,7 @@ public sealed class SnapshotBuilder
                 continue;
             }
 
-            if (!TryAddSpawnRecord(alias, handle, key, isOwner, out SnapshotError spawnError))
+            if (!TryAddSpawnRecord(alias, handle, key, isOwner, out var spawnError))
             {
                 if (!TryQuarantine(ledger, alias))
                 {
@@ -463,7 +469,7 @@ public sealed class SnapshotBuilder
             // received the spawn ignores the despawn, and one that did is never left with a ghost.
             foreach (var pair in ledger.PossibleBinding)
             {
-                if (observer.Aliases.TryResolve(pair.Key, out EntityHandle resolved) && resolved == pair.Value)
+                if (observer.Aliases.TryResolve(pair.Key, out var resolved) && resolved == pair.Value)
                 {
                     continue;
                 }
@@ -493,32 +499,38 @@ public sealed class SnapshotBuilder
     /// reached from the spawn path and a quarantined alias is always one the client never received.
     /// </remarks>
     private bool TryQuarantine(ObserverReplicationLedger ledger, WireEntityId alias) =>
-        ledger.RegisterInvariantFailure(alias, _flowPolicy.QuarantineAfterFailures);
+        ledger.RegisterInvariantFailure(alias, FlowPolicy.QuarantineAfterFailures);
 
     private SnapshotDraft Encode(
         ObserverInterest observer,
         ObserverReplicationLedger ledger,
         bool keyframe,
         bool slow,
-        bool reliableKeyframe)
+        bool reliableKeyframe
+    )
     {
-        int requestedBudget = slow ? observer.Budget.SlowClientBytes : observer.Budget.MaxSnapshotBytes;
-        int fixedBytes = SnapshotPrefixBytes + (_despawnPairs.Count * DespawnRecordBytes);
+        var requestedBudget = slow ? observer.Budget.SlowClientBytes : observer.Budget.MaxSnapshotBytes;
+        var fixedBytes = SnapshotPrefixBytes + (_despawnPairs.Count * DespawnRecordBytes);
         // A keyframe replaces the client's whole view, so one with a reliable lane of its own is never cut to a packet.
-        int budgetBytes = Math.Max(
+        var budgetBytes = Math.Max(
             0,
-            (keyframe && reliableKeyframe ? _options.MaxSnapshotBytes : Math.Min(requestedBudget, _options.MaxSnapshotBytes)) - fixedBytes);
+            (
+                keyframe && reliableKeyframe
+                    ? CodecOptions.MaxSnapshotBytes
+                    : Math.Min(requestedBudget, CodecOptions.MaxSnapshotBytes)
+            ) - fixedBytes
+        );
 
-        SelectByBudget(observer, ledger, budgetBytes, out int deferred, out int bytesUsed);
+        SelectByBudget(observer, ledger, budgetBytes, out var deferred, out var bytesUsed);
 
-        int spawnCount = 0;
-        int updateCount = 0;
-        int despawnCount = 0;
+        var spawnCount = 0;
+        var updateCount = 0;
+        var despawnCount = 0;
         SentValue[] sent = [];
 
         for (var index = 0; index < _records.Count; index++)
         {
-            RecordCandidate record = _records[index];
+            var record = _records[index];
             if (!_selected[index])
             {
                 _deferredAliases.Add(record.Alias);
@@ -540,11 +552,7 @@ public sealed class SnapshotBuilder
             if (record.IsSpawn)
             {
                 EnsureSpawnCapacity(spawnCount + 1);
-                _spawns[spawnCount++] = new EntitySpawnSnapshot(
-                    record.Alias,
-                    record.Key,
-                    record.Kind,
-                    record.Body);
+                _spawns[spawnCount++] = new EntitySpawnSnapshot(record.Alias, record.Key, record.Kind, record.Body);
                 _spawnPairs.Add((record.Handle, record.Alias));
                 _spawned.Add(record.Handle);
             }
@@ -559,14 +567,14 @@ public sealed class SnapshotBuilder
         for (var index = 0; index < _despawnPairs.Count; index++)
         {
             EnsureDespawnCapacity(despawnCount + 1);
-            WireEntityId alias = _despawnPairs[index].Alias;
+            var alias = _despawnPairs[index].Alias;
             _despawns[despawnCount++] = new EntityDespawnSnapshot(alias);
             _despawnAliases.Add(alias);
             _encodedAliases.Add(alias);
         }
 
-        uint sequence = ledger.AllocateSequence();
-        uint baseline = observer.LastAckedSnapshot;
+        var sequence = ledger.AllocateSequence();
+        var baseline = observer.LastAckedSnapshot;
         var header = new SnapshotHeader(
             (ulong)_zone.Tick.Value,
             sequence,
@@ -574,7 +582,8 @@ public sealed class SnapshotBuilder
             LastProcessedMove(observer),
             _zone.Id,
             keyframe ? SnapshotFlags.Keyframe : SnapshotFlags.None,
-            observer.Position.Map);
+            observer.Position.Map
+        );
 
         _payload.ResetWrittenCount();
 
@@ -586,7 +595,8 @@ public sealed class SnapshotBuilder
                 _spawns.AsSpan(0, spawnCount),
                 _updates.AsSpan(0, updateCount),
                 _despawns.AsSpan(0, despawnCount),
-                _options);
+                CodecOptions
+            );
         }
         catch (ArgumentException exception)
         {
@@ -603,10 +613,12 @@ public sealed class SnapshotBuilder
                     bytesUsed,
                     ReadOnlyMemory<byte>.Empty,
                     new SnapshotError(SnapshotErrorCode.OversizeSnapshot, exception.Message),
-                    _hint)
+                    _hint
+                )
                 {
                     Zone = _zone.Id,
-                });
+                }
+            );
         }
 
         var result = new SnapshotBuildResult(
@@ -621,7 +633,8 @@ public sealed class SnapshotBuilder
             bytesUsed,
             _payload.WrittenMemory.ToArray(),
             default,
-            _hint)
+            _hint
+        )
         {
             Zone = _zone.Id,
         };
@@ -632,35 +645,34 @@ public sealed class SnapshotBuilder
             _zone.Tick.Value,
             keyframe,
             reliableKeyframe,
-            _spawnPairs.Count == 0 ? [] : _spawnPairs.ToArray(),
-            _pendingAliases.Count == 0 ? [] : _pendingAliases.ToArray(),
-            _despawnAliases.Count == 0 ? [] : _despawnAliases.ToArray(),
-            _spawned.Count == 0 ? [] : _spawned.ToArray(),
-            _encodedAliases.Count == 0 ? [] : _encodedAliases.ToArray(),
-            _deferredAliases.Count == 0 ? [] : _deferredAliases.ToArray(),
-            sent);
+            _spawnPairs.Count == 0 ? [] : [.. _spawnPairs],
+            _pendingAliases.Count == 0 ? [] : [.. _pendingAliases],
+            _despawnAliases.Count == 0 ? [] : [.. _despawnAliases],
+            _spawned.Count == 0 ? [] : [.. _spawned],
+            _encodedAliases.Count == 0 ? [] : [.. _encodedAliases],
+            _deferredAliases.Count == 0 ? [] : [.. _deferredAliases],
+            sent
+        );
     }
 
     /// <summary>Gets the last move input the simulation processed for the observer's character.</summary>
     private uint LastProcessedMove(ObserverInterest observer)
     {
         var self = observer.LocalPlayerHandle;
-        return !self.IsNone
+        return
+            !self.IsNone
             && _zone.World.Entities.IsAlive(self)
             && _zone.World.Components.TryGet<MovementState>(out var movements)
             && movements.Has(self)
-                ? movements.Read(self).Sequence
-                : observer.LastAckedInput;
+            ? movements.Read(self).Sequence
+            : observer.LastAckedInput;
     }
 
     /// <summary>Advances the per-observer state of one successfully produced snapshot.</summary>
     /// <param name="observer">The observer the snapshot was built for.</param>
     /// <param name="ledger">The observer's ledger.</param>
     /// <param name="draft">The produced draft.</param>
-    private void Commit(
-        ObserverInterest observer,
-        ObserverReplicationLedger ledger,
-        in SnapshotDraft draft)
+    private void Commit(ObserverInterest observer, ObserverReplicationLedger ledger, in SnapshotDraft draft)
     {
         ledger.Record(
             draft.Sequence,
@@ -671,7 +683,8 @@ public sealed class SnapshotBuilder
             draft.Pending,
             draft.Despawns,
             draft.ReliableKeyframe,
-            draft.Sent);
+            draft.Sent
+        );
         ledger.UpdateWaiting(draft.Encoded, draft.Deferred);
 
         // The interest layer owns the pending-spawn queue; encoding the spawn is the only report that
@@ -693,16 +706,17 @@ public sealed class SnapshotBuilder
         EntityHandle handle,
         EntityKey key,
         bool isOwner,
-        out SnapshotError error)
+        out SnapshotError error
+    )
     {
         ProjectionResult projection;
         if (isOwner)
         {
-            projection = _projection.ProjectSpawn(_zone, handle, isOwner: true);
+            projection = Projection.ProjectSpawn(_zone, handle, isOwner: true);
         }
         else if (!_sharedSpawns.TryGetValue(handle, out projection))
         {
-            projection = _projection.ProjectSpawn(_zone, handle, isOwner: false);
+            projection = Projection.ProjectSpawn(_zone, handle, isOwner: false);
             _sharedSpawns.Add(handle, projection);
         }
 
@@ -718,18 +732,21 @@ public sealed class SnapshotBuilder
             return true;
         }
 
-        _records.Add(new RecordCandidate(
-            alias,
-            handle,
-            key,
-            projection.Kind,
-            projection.Components,
-            projection.Written,
-            IsSpawn: true,
-            Cost: 7 + projection.Components.Length + 20)
-        {
-            Sent = projection.Sent,
-        });
+        _records.Add(
+            new RecordCandidate(
+                alias,
+                handle,
+                key,
+                projection.Kind,
+                projection.Components,
+                projection.Written,
+                IsSpawn: true,
+                Cost: 7 + projection.Components.Length + 20
+            )
+            {
+                Sent = projection.Sent,
+            }
+        );
         return true;
     }
 
@@ -738,7 +755,8 @@ public sealed class SnapshotBuilder
         EntityHandle handle,
         BitSet256 changed,
         bool isOwner,
-        ISentBaselines? baselines)
+        ISentBaselines? baselines
+    )
     {
         ProjectionResult projection;
         if (isOwner)
@@ -756,23 +774,31 @@ public sealed class SnapshotBuilder
             return;
         }
 
-        _records.Add(new RecordCandidate(
-            alias,
-            handle,
-            default,
-            projection.Kind,
-            projection.Components,
-            projection.Written,
-            IsSpawn: false,
-            Cost: 6 + projection.Components.Length)
-        {
-            Sent = projection.Sent,
-        });
+        _records.Add(
+            new RecordCandidate(
+                alias,
+                handle,
+                default,
+                projection.Kind,
+                projection.Components,
+                projection.Written,
+                IsSpawn: false,
+                Cost: 6 + projection.Components.Length
+            )
+            {
+                Sent = projection.Sent,
+            }
+        );
     }
 
-    private ProjectionResult ProjectUpdate(EntityHandle handle, BitSet256 changed, bool isOwner, ISentBaselines? baselines) =>
-        _projection.TryClassify(_zone, handle, out EntityKind kind)
-            ? _projection.ProjectUpdate(_zone, handle, kind, changed, isOwner, baselines)
+    private ProjectionResult ProjectUpdate(
+        EntityHandle handle,
+        BitSet256 changed,
+        bool isOwner,
+        ISentBaselines? baselines
+    ) =>
+        Projection.TryClassify(_zone, handle, out var kind)
+            ? Projection.ProjectUpdate(_zone, handle, kind, changed, isOwner, baselines)
             : default;
 
     /// <summary>Applies the bandwidth budget and marks the selected records.</summary>
@@ -781,7 +807,8 @@ public sealed class SnapshotBuilder
         ObserverReplicationLedger ledger,
         int budgetBytes,
         out int deferred,
-        out int bytesUsed)
+        out int bytesUsed
+    )
     {
         deferred = 0;
         bytesUsed = 0;
@@ -794,19 +821,22 @@ public sealed class SnapshotBuilder
             return;
         }
 
-        (EntityHandle combatTarget, EntityHandle npcTarget) = TargetsOf(observer);
+        (var combatTarget, var npcTarget) = TargetsOf(observer);
         for (var index = 0; index < _records.Count; index++)
         {
-            RecordCandidate record = _records[index];
-            int distance = observer.DistanceChunks(record.Alias);
-            int waited = ledger.DeferredCount(record.Alias);
-            bool isTarget = !record.Handle.IsNone && (record.Handle == combatTarget || record.Handle == npcTarget);
-            _candidates.Add(new SnapshotCandidate(
-                record.Alias,
-                PriorityOf(observer, record, isTarget, distance, waited),
-                record.Cost,
-                waited,
-                distance));
+            var record = _records[index];
+            var distance = observer.DistanceChunks(record.Alias);
+            var waited = ledger.DeferredCount(record.Alias);
+            var isTarget = !record.Handle.IsNone && (record.Handle == combatTarget || record.Handle == npcTarget);
+            _candidates.Add(
+                new SnapshotCandidate(
+                    record.Alias,
+                    PriorityOf(observer, record, isTarget, distance, waited),
+                    record.Cost,
+                    waited,
+                    distance
+                )
+            );
         }
 
         bytesUsed = SnapshotBandwidthPlanner.Select(
@@ -814,7 +844,8 @@ public sealed class SnapshotBuilder
             budgetBytes,
             _keys,
             _order,
-            _selected);
+            _selected
+        );
 
         for (var index = 0; index < _records.Count; index++)
         {
@@ -836,7 +867,8 @@ public sealed class SnapshotBuilder
         in RecordCandidate record,
         bool isTarget,
         int distance,
-        int waited)
+        int waited
+    )
     {
         if (record.Alias == observer.LocalPlayer)
         {
@@ -857,14 +889,14 @@ public sealed class SnapshotBuilder
             priority = distance <= 1 ? SnapshotPriority.Nearby : SnapshotPriority.Normal;
         }
 
-        int wait = Math.Min(waited, Math.Max(0, (int)priority - (int)SnapshotPriority.Target));
+        var wait = Math.Min(waited, Math.Max(0, (int)priority - (int)SnapshotPriority.Target));
         return (SnapshotPriority)((int)priority - wait);
     }
 
     private (EntityHandle Combat, EntityHandle Npc) TargetsOf(ObserverInterest observer)
     {
         (EntityHandle Combat, EntityHandle Npc) targets = (EntityHandle.None, EntityHandle.None);
-        EntityHandle local = observer.LocalPlayerHandle;
+        var local = observer.LocalPlayerHandle;
         if (local.IsNone || !_zone.World.Entities.IsAlive(local))
         {
             return targets;
@@ -897,7 +929,8 @@ public sealed class SnapshotBuilder
             0,
             ReadOnlyMemory<byte>.Empty,
             error,
-            _hint)
+            _hint
+        )
         {
             Zone = _zone.Id,
         };
@@ -905,26 +938,27 @@ public sealed class SnapshotBuilder
 
     private SnapshotFlowHint ComputeHint(ObserverInterest observer)
     {
-        int backlog = 0;
+        var backlog = 0;
         if (_ledgers.TryGetValue(observer.Session, out var ledger))
         {
             backlog = ledger.Backlog;
         }
 
-        bool slow = observer.IsSlowClient || backlog >= _flowPolicy.SlowClientBacklogSnapshots;
-        int unaliased = observer.UnaliasedCount;
-        bool aliasExhausted = unaliased > 0;
-        bool reconnectRequired = aliasExhausted && observer.LocalPlayer.IsNone;
+        var slow = observer.IsSlowClient || backlog >= FlowPolicy.SlowClientBacklogSnapshots;
+        var unaliased = observer.UnaliasedCount;
+        var aliasExhausted = unaliased > 0;
+        var reconnectRequired = aliasExhausted && observer.LocalPlayer.IsNone;
 
         return new SnapshotFlowHint(
             backlog,
             ReducedBudget: slow,
             SuggestedSlowClient: slow,
-            _flowPolicy.SuggestRadius(observer.Policy.RadiusChunks, slow),
+            FlowPolicy.SuggestRadius(observer.Policy.RadiusChunks, slow),
             unaliased,
             aliasExhausted,
             reconnectRequired,
-            ledger?.QuarantinedCount ?? 0);
+            ledger?.QuarantinedCount ?? 0
+        );
     }
 
     private ObserverReplicationLedger GetLedger(SessionId session)
@@ -945,7 +979,8 @@ public sealed class SnapshotBuilder
         {
             throw new ArgumentException(
                 "The observer observes zone " + observer.Zone + ", not " + _zone.Id + ".",
-                nameof(observer));
+                nameof(observer)
+            );
         }
     }
 
@@ -954,7 +989,8 @@ public sealed class SnapshotBuilder
         if (_zone.IsTickOpen)
         {
             throw new InvalidOperationException(
-                "Snapshots are built after the tick's replication frame is committed; call ZoneState.EndTick first.");
+                "Snapshots are built after the tick's replication frame is committed; call ZoneState.EndTick first."
+            );
         }
     }
 
@@ -962,7 +998,7 @@ public sealed class SnapshotBuilder
     {
         if (needed > _selected.Length)
         {
-            int length = Math.Max(needed, _selected.Length * 2);
+            var length = Math.Max(needed, _selected.Length * 2);
             _selected = new bool[length];
             _keys = new ulong[length];
             _order = new int[length];
@@ -1021,7 +1057,8 @@ public sealed class SnapshotBuilder
         ReadOnlyMemory<byte> Body,
         BitSet256 Written,
         bool IsSpawn,
-        int Cost)
+        int Cost
+    )
     {
         /// <summary>The owner's values the body carries that may travel in parts.</summary>
         public SentValue[] Sent { get; init; } = [];
@@ -1054,7 +1091,8 @@ public sealed class SnapshotBuilder
         EntityHandle[] Spawned,
         WireEntityId[] Encoded,
         WireEntityId[] Deferred,
-        SentValue[] Sent)
+        SentValue[] Sent
+    )
     {
         /// <summary>Gets the build status of the draft.</summary>
         public SnapshotBuildStatus Status => Result.Status;

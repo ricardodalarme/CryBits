@@ -60,11 +60,17 @@ public static class EventTriggers
 
     /// <summary>Whether a page is about what happened.</summary>
     internal static bool Matches(this EventPage page, EventTrigger trigger, string about) =>
-        page.Trigger == trigger && (page.About.Length == 0 || string.Equals(page.About, about, StringComparison.OrdinalIgnoreCase));
+        page.Trigger == trigger
+        && (page.About.Length == 0 || string.Equals(page.About, about, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Puts every event that waits for this on the player's list.</summary>
     internal static void Happened(
-        VariableStore variables, ContentSnapshot content, EntityKey character, EventTrigger trigger, string about)
+        VariableStore variables,
+        ContentSnapshot content,
+        EntityKey character,
+        EventTrigger trigger,
+        string about
+    )
     {
         foreach (var definition in content.Definitions.Events.All)
         {
@@ -72,8 +78,11 @@ public static class EventTriggers
             {
                 if (page.Matches(trigger, about))
                 {
-                    Add(variables, character, string.Create(
-                        CultureInfo.InvariantCulture, $"t:{definition.Id.Value:N}:{(int)trigger}:{about}"));
+                    Add(
+                        variables,
+                        character,
+                        string.Create(CultureInfo.InvariantCulture, $"t:{definition.Id.Value:N}:{(int)trigger}:{about}")
+                    );
                     break;
                 }
             }
@@ -86,10 +95,12 @@ public static class EventTriggers
         trigger = default;
         about = string.Empty;
         var parts = text.Split(':', 4);
-        if (parts.Length != 4
+        if (
+            parts.Length != 4
             || parts[0] != "t"
             || !Guid.TryParse(parts[1], out definition)
-            || !byte.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var kind))
+            || !byte.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var kind)
+        )
         {
             return false;
         }
@@ -152,17 +163,17 @@ public static class EventTriggers
         }
 
         var moved = 0;
-        while (moved < held
-            && variables.GetCharacterNumber(character, Count) < Capacity)
+        while (moved < held && variables.GetCharacterNumber(character, Count) < Capacity)
         {
             Add(variables, character, variables.GetText(VariableScope.Character, character.Value, Held[moved++]));
         }
 
         for (var index = 0; index < held; index++)
         {
-            var rest = index + moved < held
-                ? variables.GetText(VariableScope.Character, character.Value, Held[index + moved])
-                : string.Empty;
+            var rest =
+                index + moved < held
+                    ? variables.GetText(VariableScope.Character, character.Value, Held[index + moved])
+                    : string.Empty;
             variables.SetText(VariableScope.Character, character.Value, Held[index], rest);
         }
 
@@ -171,8 +182,9 @@ public static class EventTriggers
 
     /// <summary>Tells whoever watches the server that something a player was due will not happen.</summary>
     internal static void Dropped(EntityKey character, string entry, string reason) =>
-        Trace.TraceWarning(FormattableString.Invariant(
-            $"The event '{entry}' of character {character.Value} was dropped: {reason}."));
+        Trace.TraceWarning(
+            FormattableString.Invariant($"The event '{entry}' of character {character.Value} was dropped: {reason}.")
+        );
 
     private static void Add(VariableStore variables, EntityKey character, string entry)
     {

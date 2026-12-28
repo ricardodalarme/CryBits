@@ -1,5 +1,5 @@
-using CryBits.Rendering.Assets;
 using CryBits.Client.MonoGame;
+using CryBits.Rendering.Assets;
 
 namespace CryBits.Client.Tests.MonoGame;
 
@@ -11,7 +11,7 @@ public sealed class MonoGameTextureFactoryTests
     {
         var image = new AssetImage(1, 1, AssetImageFormat.Rgba8888, [128, 255, 255, 128]);
 
-        byte[] bytes = MonoGameTextureFactory.ToColorBytes(image);
+        var bytes = MonoGameTextureFactory.ToColorBytes(image);
 
         Assert.Equal(new byte[] { 64, 128, 128, 128 }, bytes);
     }
@@ -29,7 +29,7 @@ public sealed class MonoGameTextureFactoryTests
     {
         var image = new AssetImage(2, 1, AssetImageFormat.Alpha8, [255, 128]);
 
-        byte[] bytes = MonoGameTextureFactory.ToColorBytes(image);
+        var bytes = MonoGameTextureFactory.ToColorBytes(image);
 
         Assert.Equal(new byte[] { 255, 255, 255, 255, 128, 128, 128, 128 }, bytes);
     }

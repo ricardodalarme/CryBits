@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -45,7 +46,7 @@ using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Trade;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence.EntityFrameworkCore;
-using CryBits.Persistence.History;
+using CryBits.Persistence.EntityFrameworkCore.History;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
 using CryBits.Server.Saving;
@@ -53,7 +54,6 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Setup;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Tests.Setup;
-using CryBits.Server.Ticking;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Modules;
@@ -61,7 +61,6 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -75,8 +74,9 @@ public sealed class ProductionZoneLayoutTests
     private static TickEventAccumulator Captured()
     {
         var batch = new TickEventAccumulator();
-        new CryBits.Server.Replication.ModuleEventDispatcher(CryBits.Gameplay.Server.Registration.RpgServer.CreateDefaultGame())
-            .RegisterCaptures(batch);
+        new Server.Replication.ModuleEventDispatcher(
+            Gameplay.Server.Registration.RpgServer.CreateDefaultGame()
+        ).RegisterCaptures(batch);
         return batch;
     }
 
@@ -88,15 +88,15 @@ public sealed class ProductionZoneLayoutTests
     [Fact]
     public void The_layout_registers_every_component_and_builds_a_validated_graph()
     {
-        ProductionServerZoneLayout layout = NewLayout();
-        ZoneDefinition definition = Assert.Single(layout.Zones);
+        var layout = NewLayout();
+        var definition = Assert.Single(layout.Zones);
 
-        ZoneState zone = definition.Factory!(ReplicationTestKit.NewContent());
+        var zone = definition.Factory!(ReplicationTestKit.NewContent());
 
         ushort[] registered = [.. zone.World.Components.All.Select(column => column.Id)];
         Assert.Equal(PublishedComponentIds().Order(), registered.Order());
 
-        ZoneTickPlan plan = ZoneTickPlan.Create(zone, definition.ScheduledSystems);
+        var plan = ZoneTickPlan.Create(zone, definition.ScheduledSystems);
         Type[] scheduled = [.. plan.Graph.Systems.Select(system => system.SystemType)];
 
         Assert.Contains(typeof(MovementSystem), scheduled);
@@ -111,7 +111,7 @@ public sealed class ProductionZoneLayoutTests
         Assert.Contains(typeof(PartySystem), scheduled);
         Assert.Contains(typeof(TradeSystem), scheduled);
         Assert.Contains(typeof(CharacterSaveSystem), scheduled);
-        Assert.Contains(typeof(CryBits.Gameplay.Server.Summons.SummonSystem), scheduled);
+        Assert.Contains(typeof(Gameplay.Server.Summons.SummonSystem), scheduled);
 
         // The shared writers are ordered, not left to the phase plan's incidental order.
         Assert.True(IndexOf(plan, typeof(MovementSystem)) < IndexOf(plan, typeof(CombatSystem)));
@@ -122,9 +122,7 @@ public sealed class ProductionZoneLayoutTests
         Assert.True(IndexOf(plan, typeof(TradeSystem)) > IndexOf(plan, typeof(NpcSpawnSystem)));
         Assert.True(IndexOf(plan, typeof(AreaSystem)) < IndexOf(plan, typeof(EffectSystem)));
 
-        Assert.All(
-            plan.Graph.Systems,
-            system => Assert.Equal(1, system.Cadence));
+        Assert.All(plan.Graph.Systems, system => Assert.Equal(1, system.Cadence));
 
         Assert.Empty(plan.Graph.ReadWriteHazards);
     }
@@ -133,19 +131,19 @@ public sealed class ProductionZoneLayoutTests
     [Fact]
     public async Task A_real_zone_admits_a_player_and_a_session_becomes_active()
     {
-        ProductionServerZoneLayout layout = NewLayout();
+        var layout = NewLayout();
         using var harness = new RuntimeHarness(layout: layout);
 
         // The first tick creates the zone from the layout's factory and marks its baseline.
         harness.Tick();
 
-        ZoneState zone = harness.LiveZone;
+        var zone = harness.LiveZone;
         Assert.Equal(TestData.Zone, zone.Id);
 
-        EntityHandle player = harness.SpawnPlayer(10, 10);
-        JoinedSession session = await harness.JoinAsync();
+        var player = harness.SpawnPlayer(10, 10);
+        var session = await harness.JoinAsync();
 
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(1, result.ZonesTicked);
         Assert.Equal(0, result.ZonesFaulted);
@@ -162,19 +160,16 @@ public sealed class ProductionZoneLayoutTests
     {
         var sink = new RecordingSnapshotSink();
         var layout = new ProductionServerZoneLayout([TestData.Zone], sink);
-        ContentSnapshot content = WalkableContent();
-        ZoneState zone = layout.Zones[0].Factory!(content);
-        ZoneTickPlan plan = ZoneTickPlan.Create(
-            zone,
-            layout.Zones[0].ScheduledSystems,
-            Captured());
+        var content = WalkableContent();
+        var zone = layout.Zones[0].Factory!(content);
+        var plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems, Captured());
 
-        EntityHandle mover = AddPlayer(zone, content, 10, 10, MoverKey, hp: 40);
-        EntityHandle attacker = AddPlayer(zone, content, 20, 20, AttackerKey);
-        EntityHandle victim = AddPlayer(zone, content, 21, 20, VictimKey);
+        var mover = AddPlayer(zone, content, 10, 10, MoverKey, hp: 40);
+        var attacker = AddPlayer(zone, content, 20, 20, AttackerKey);
+        var victim = AddPlayer(zone, content, 21, 20, VictimKey);
 
         // Held for enough ticks for the 64-unit step to cross a 1024-unit tile.
-        plan.Boundary.Commands.Add(new MoveCommand(mover, 1, (byte)1, MovementMode.Walk));
+        plan.Boundary.Commands.Add(new MoveCommand(mover, 1, 1, MovementMode.Walk));
 
         var clock = new TestClock(content);
         clock.Run(plan, zone, 1);
@@ -184,25 +179,25 @@ public sealed class ProductionZoneLayoutTests
 
         for (uint sequence = 2; sequence <= 21; sequence++)
         {
-            plan.Boundary.Commands.Add(new MoveCommand(mover, sequence, (byte)1, MovementMode.Walk));
+            plan.Boundary.Commands.Add(new MoveCommand(mover, sequence, 1, MovementMode.Walk));
             clock.Run(plan, zone, 1);
         }
 
         Assert.Equal(new TilePosition(11, 10), zone.World.Read<Position>(mover).Tile);
 
         // The attack lands in one tick; both players are adjacent, so the range check accepts it.
-        int before = zone.World.Read<VitalPools>(victim).Hp;
+        var before = zone.World.Read<VitalPools>(victim).Hp;
         plan.Boundary.Commands.Add(new PlayerCommand<Attack>(attacker, 2, new Attack(victim)));
         var damage = new List<int>();
         clock.Run(plan, zone, 1, plan.EventBatch!, damage);
 
-        int after = zone.World.Read<VitalPools>(victim).Hp;
+        var after = zone.World.Read<VitalPools>(victim).Hp;
 
         Assert.True(after < before);
         Assert.Equal(before - after, Assert.Single(damage));
 
         // Regeneration is due on tick 30 (the default interval), so the wounded mover heals.
-        int wounded = zone.World.Read<VitalPools>(mover).Hp;
+        var wounded = zone.World.Read<VitalPools>(mover).Hp;
         clock.Run(plan, zone, 40);
 
         Assert.True(zone.World.Read<VitalPools>(mover).Hp > wounded);
@@ -233,7 +228,8 @@ public sealed class ProductionZoneLayoutTests
         var layout = new ProductionServerZoneLayout(
             [second, TestData.Zone],
             new RecordingSnapshotSink(),
-            worldSeed: 42);
+            worldSeed: 42
+        );
 
         Assert.Equal(2, layout.Zones.Count);
         Assert.Equal(2, layout.ValidatedZoneCount);
@@ -246,15 +242,16 @@ public sealed class ProductionZoneLayoutTests
 
         // The identity seed is a function of the zone and the world seed, so journal identities cannot
         // collide just because both zones started at the default seed.
-        ulong firstSeed = ProductionServerZoneLayout.TradeIdentitySeed(layout.Zones[0].Zone, layout.WorldSeed);
-        ulong secondSeed = ProductionServerZoneLayout.TradeIdentitySeed(layout.Zones[1].Zone, layout.WorldSeed);
+        var firstSeed = ProductionServerZoneLayout.TradeIdentitySeed(layout.Zones[0].Zone, layout.WorldSeed);
+        var secondSeed = ProductionServerZoneLayout.TradeIdentitySeed(layout.Zones[1].Zone, layout.WorldSeed);
 
         Assert.NotEqual(0UL, firstSeed);
         Assert.NotEqual(0UL, secondSeed);
         Assert.NotEqual(firstSeed, secondSeed);
         Assert.NotEqual(
             firstSeed,
-            ProductionServerZoneLayout.TradeIdentitySeed(layout.Zones[0].Zone, layout.WorldSeed + 1));
+            ProductionServerZoneLayout.TradeIdentitySeed(layout.Zones[0].Zone, layout.WorldSeed + 1)
+        );
 
         // The registries must actually mint those identities, not merely be constructed with the seeds: the
         // first trade of each registry takes its zone's derived seed.
@@ -265,44 +262,55 @@ public sealed class ProductionZoneLayoutTests
         var secondCounterpart = new EntityKey(Guid.Parse("7a000000-0000-4000-8000-000000000004"));
 
         Assert.True(
-            layout.Trades[0].TryInvite(
-                tick,
-                firstParticipant,
-                new EntityHandle(1, 1),
-                firstCounterpart,
-                new EntityHandle(2, 1),
-                out var firstFailure),
-            firstFailure.ToString());
+            layout
+                .Trades[0]
+                .TryInvite(
+                    tick,
+                    firstParticipant,
+                    new EntityHandle(1, 1),
+                    firstCounterpart,
+                    new EntityHandle(2, 1),
+                    out var firstFailure
+                ),
+            firstFailure.ToString()
+        );
 
         Assert.True(
-            layout.Trades[1].TryInvite(
-                tick,
-                secondParticipant,
-                new EntityHandle(1, 1),
-                secondCounterpart,
-                new EntityHandle(2, 1),
-                out var secondFailure),
-            secondFailure.ToString());
+            layout
+                .Trades[1]
+                .TryInvite(
+                    tick,
+                    secondParticipant,
+                    new EntityHandle(1, 1),
+                    secondCounterpart,
+                    new EntityHandle(2, 1),
+                    out var secondFailure
+                ),
+            secondFailure.ToString()
+        );
 
-        Assert.True(layout.Trades[0].TryGetSession(firstParticipant, out TradeSessionView firstTrade));
-        Assert.True(layout.Trades[1].TryGetSession(secondParticipant, out TradeSessionView secondTrade));
+        Assert.True(layout.Trades[0].TryGetSession(firstParticipant, out var firstTrade));
+        Assert.True(layout.Trades[1].TryGetSession(secondParticipant, out var secondTrade));
 
         Assert.Equal(firstSeed, firstTrade.Id.Value);
         Assert.Equal(secondSeed, secondTrade.Id.Value);
         Assert.NotEqual(firstTrade.Id, secondTrade.Id);
 
         // Party membership is world-scoped: both zones' party systems drive the one shared registry.
-        foreach (ZoneDefinition definition in layout.Zones)
+        foreach (var definition in layout.Zones)
         {
             var party = Assert.IsType<PartySystem>(
-                definition.ScheduledSystems.Single(system => system.SystemType == typeof(PartySystem)).Instance);
+                definition.ScheduledSystems.Single(system => system.SystemType == typeof(PartySystem)).Instance
+            );
 
             Assert.Same(layout.Parties, party.Registry);
         }
 
         // The tick registry orders the zones by identity, never by declaration order.
-        var plans = layout.Zones
-            .Select(definition => ZoneTickPlan.Create(definition.Factory!(ReplicationTestKit.NewContent()), definition.ScheduledSystems))
+        var plans = layout
+            .Zones.Select(definition =>
+                ZoneTickPlan.Create(definition.Factory!(ReplicationTestKit.NewContent()), definition.ScheduledSystems)
+            )
             .ToList();
         var registry = new ZoneTickRegistry(plans);
 
@@ -319,15 +327,17 @@ public sealed class ProductionZoneLayoutTests
         var layout = new ProductionServerZoneLayout(
             [TestData.Zone, second],
             new RecordingSnapshotSink(),
-            worldSeed: 42);
+            worldSeed: 42
+        );
 
-        ZoneDefinition original = layout.Zones[0];
-        TradeRegistry originalTrades = layout.Trades[0];
-        TradeSystem originalTradeSystem = Assert.IsType<TradeSystem>(
-            original.ScheduledSystems.Single(system => system.SystemType == typeof(TradeSystem)).Instance);
-        TradeRegistry secondTrades = layout.Trades[1];
+        var original = layout.Zones[0];
+        var originalTrades = layout.Trades[0];
+        var originalTradeSystem = Assert.IsType<TradeSystem>(
+            original.ScheduledSystems.Single(system => system.SystemType == typeof(TradeSystem)).Instance
+        );
+        var secondTrades = layout.Trades[1];
 
-        ZoneDefinition rebuilt = layout.Rebuild(original, 1);
+        var rebuilt = layout.Rebuild(original, 1);
 
         Assert.Equal(TestData.Zone, rebuilt.Zone);
         Assert.Equal(layout.WorldSeed, rebuilt.WorldSeed);
@@ -335,8 +345,9 @@ public sealed class ProductionZoneLayoutTests
         Assert.NotSame(original.ScheduledSystems, rebuilt.ScheduledSystems);
         Assert.NotSame(originalTrades, layout.Trades[0]);
 
-        TradeSystem rebuiltTradeSystem = Assert.IsType<TradeSystem>(
-            rebuilt.ScheduledSystems.Single(system => system.SystemType == typeof(TradeSystem)).Instance);
+        var rebuiltTradeSystem = Assert.IsType<TradeSystem>(
+            rebuilt.ScheduledSystems.Single(system => system.SystemType == typeof(TradeSystem)).Instance
+        );
         Assert.NotSame(originalTradeSystem, rebuiltTradeSystem);
 
         // The other zone's registry is untouched.
@@ -347,12 +358,16 @@ public sealed class ProductionZoneLayoutTests
         var first = new EntityKey(Guid.Parse("7b000000-0000-4000-8000-000000000001"));
         var counterpart = new EntityKey(Guid.Parse("7b000000-0000-4000-8000-000000000002"));
         Assert.True(
-            layout.Trades[0].TryInvite(tick, first, new EntityHandle(1, 1), counterpart, new EntityHandle(2, 1), out var failure),
-            failure.ToString());
-        Assert.True(layout.Trades[0].TryGetSession(first, out TradeSessionView session));
+            layout
+                .Trades[0]
+                .TryInvite(tick, first, new EntityHandle(1, 1), counterpart, new EntityHandle(2, 1), out var failure),
+            failure.ToString()
+        );
+        Assert.True(layout.Trades[0].TryGetSession(first, out var session));
         Assert.Equal(
             ProductionServerZoneLayout.TradeIdentitySeed(TestData.Zone, layout.WorldSeed + (1UL << 32)),
-            session.Id.Value);
+            session.Id.Value
+        );
     }
 
     /// <summary>A rebuild of a zone the layout does not declare leaves the layout unchanged.</summary>
@@ -360,13 +375,11 @@ public sealed class ProductionZoneLayoutTests
     public void Rebuild_of_an_unknown_zone_is_refused_without_mutating_the_layout()
     {
         var layout = new ProductionServerZoneLayout([TestData.Zone], new RecordingSnapshotSink());
-        ZoneDefinition original = layout.Zones[0];
-        TradeRegistry trades = layout.Trades[0];
-        ZoneDefinition unknown = ZoneDefinition.Create(
-            new ZoneId(Guid.CreateVersion7()),
-            1,
-            systems: null,
-            _ => ReplicationTestKit.NewZone(ReplicationTestKit.NewContent()));
+        var original = layout.Zones[0];
+        var trades = layout.Trades[0];
+        var unknown = ZoneDefinition.Create(new ZoneId(Guid.CreateVersion7()), 1, systems: null, _ =>
+            ReplicationTestKit.NewZone(ReplicationTestKit.NewContent())
+        );
 
         _ = Assert.Throws<ArgumentException>(() => layout.Rebuild(unknown, 1));
 
@@ -392,10 +405,13 @@ public sealed class ProductionZoneLayoutTests
     [Fact]
     public void A_layout_with_a_trade_journal_requires_an_explicit_item_custody_port()
     {
-        var exception = Assert.Throws<InvalidOperationException>(() => new ProductionServerZoneLayout(
-            [TestData.Zone],
-            new RecordingSnapshotSink(),
-            tradeJournal: new BoundedTradeJournal()));
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            new ProductionServerZoneLayout(
+                [TestData.Zone],
+                new RecordingSnapshotSink(),
+                tradeJournal: new BoundedTradeJournal()
+            )
+        );
 
         Assert.Contains("custody", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -406,14 +422,11 @@ public sealed class ProductionZoneLayoutTests
     {
         var loggerFactory = new ListLoggerFactory();
 
-        _ = new ProductionServerZoneLayout(
-            [TestData.Zone],
-            new RecordingSnapshotSink(),
-            loggerFactory: loggerFactory);
+        _ = new ProductionServerZoneLayout([TestData.Zone], new RecordingSnapshotSink(), loggerFactory: loggerFactory);
 
-        Assert.Contains(
-            loggerFactory.Messages,
-            message => message.Contains("item custody", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(loggerFactory.Messages, message =>
+            message.Contains("item custody", StringComparison.OrdinalIgnoreCase)
+        );
     }
 
     /// <summary>The explicit custody port reaches the ground-item system.</summary>
@@ -421,20 +434,16 @@ public sealed class ProductionZoneLayoutTests
     public void An_explicit_item_custody_port_is_wired_into_the_ground_item_system()
     {
         var custody = new RecordingCustody();
-        var layout = new ProductionServerZoneLayout(
-            [TestData.Zone],
-            new RecordingSnapshotSink(),
-            itemCustody: custody);
-        ContentSnapshot content = ReplicationTestKit.NewContent();
-        ZoneState zone = layout.Zones[0].Factory!(content);
+        var layout = new ProductionServerZoneLayout([TestData.Zone], new RecordingSnapshotSink(), itemCustody: custody);
+        var content = ReplicationTestKit.NewContent();
+        var zone = layout.Zones[0].Factory!(content);
         var ground = Assert.IsType<GroundItemSystem>(
-            layout.Zones[0].ScheduledSystems.Single(system => system.SystemType == typeof(GroundItemSystem)).Instance);
-        EntityHandle player = AddPlayer(zone, content, 5, 5, MoverKey);
+            layout.Zones[0].ScheduledSystems.Single(system => system.SystemType == typeof(GroundItemSystem)).Instance
+        );
+        var player = AddPlayer(zone, content, 5, 5, MoverKey);
         using (var write = zone.World.Write<InventoryState>(player))
         {
-            write.Value = InventoryState.Empty.WithSlot(
-                0,
-                new ItemStack(ReplicationTestKit.ItemId, 2));
+            write.Value = InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 2));
         }
 
         var boundary = new BuffersPhaseBoundary(zone.World);
@@ -448,7 +457,8 @@ public sealed class ProductionZoneLayoutTests
             zone.Random,
             boundary.Commands,
             boundary.Events,
-            boundary.Structural);
+            boundary.Structural
+        );
         ground.Execute(in context);
         boundary.Commands.Clear();
         boundary.Events.EndPhase();
@@ -463,33 +473,78 @@ public sealed class ProductionZoneLayoutTests
     public void The_composed_chat_system_routes_party_and_trade_audiences()
     {
         var layout = new ProductionServerZoneLayout([TestData.Zone], new RecordingSnapshotSink());
-        ContentSnapshot content = ReplicationTestKit.NewContent();
-        ZoneState zone = layout.Zones[0].Factory!(content);
+        var content = ReplicationTestKit.NewContent();
+        var zone = layout.Zones[0].Factory!(content);
         var chat = Assert.IsType<ChatSystem>(
-            layout.Zones[0].ScheduledSystems.Single(system => system.SystemType == typeof(ChatSystem)).Instance);
+            layout.Zones[0].ScheduledSystems.Single(system => system.SystemType == typeof(ChatSystem)).Instance
+        );
 
-        EntityHandle leader = AddPlayer(zone, content, 10, 10, MoverKey);
-        EntityHandle member = AddPlayer(zone, content, 11, 10, AttackerKey);
-        EntityHandle outsider = AddPlayer(zone, content, 12, 10, VictimKey);
+        var leader = AddPlayer(zone, content, 10, 10, MoverKey);
+        var member = AddPlayer(zone, content, 11, 10, AttackerKey);
+        var outsider = AddPlayer(zone, content, 12, 10, VictimKey);
 
-        EntityKey leaderKey = zone.World.Entities.Key(leader);
-        EntityKey memberKey = zone.World.Entities.Key(member);
-        EntityKey outsiderKey = zone.World.Entities.Key(outsider);
+        var leaderKey = zone.World.Entities.Key(leader);
+        var memberKey = zone.World.Entities.Key(member);
+        var outsiderKey = zone.World.Entities.Key(outsider);
 
         var tick = new Tick(1);
-        Assert.True(layout.Parties.TryInvite(tick, leaderKey, memberKey, out var inviteFailure), inviteFailure.ToString());
-        Assert.True(layout.Parties.TryAccept(tick, leaderKey, memberKey, out var acceptFailure), acceptFailure.ToString());
-        Assert.True(layout.Trades[0].TryInvite(tick, leaderKey, leader, memberKey, member, out var tradeFailure), tradeFailure.ToString());
+        Assert.True(
+            layout.Parties.TryInvite(tick, leaderKey, memberKey, out var inviteFailure),
+            inviteFailure.ToString()
+        );
+        Assert.True(
+            layout.Parties.TryAccept(tick, leaderKey, memberKey, out var acceptFailure),
+            acceptFailure.ToString()
+        );
+        Assert.True(
+            layout.Trades[0].TryInvite(tick, leaderKey, leader, memberKey, member, out var tradeFailure),
+            tradeFailure.ToString()
+        );
 
         // A party line is one fact for each member; a trade line one for each of the two.
-        Assert.Equal(2, ExecuteChat(zone, content, chat, new PlayerCommand<SendChat>(leader, 1, new SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Party, CryBits.Core.Collections.FixedString256.From("party up").ToString(), string.Empty))).Length);
+        Assert.Equal(
+            2,
+            ExecuteChat(
+                zone,
+                content,
+                chat,
+                new PlayerCommand<SendChat>(
+                    leader,
+                    1,
+                    new SendChat(ChatChannel.Party, FixedString256.From("party up").ToString(), string.Empty)
+                )
+            ).Length
+        );
 
-        Assert.Equal(2, ExecuteChat(zone, content, chat, new PlayerCommand<SendChat>(leader, 2, new SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Trade, CryBits.Core.Collections.FixedString256.From("deal?").ToString(), string.Empty))).Length);
+        Assert.Equal(
+            2,
+            ExecuteChat(
+                zone,
+                content,
+                chat,
+                new PlayerCommand<SendChat>(
+                    leader,
+                    2,
+                    new SendChat(ChatChannel.Trade, FixedString256.From("deal?").ToString(), string.Empty)
+                )
+            ).Length
+        );
 
         // An outsider addresses neither audience: the command is rejected, not emitted.
-        Assert.Empty(ExecuteChat(zone, content, chat, new PlayerCommand<SendChat>(outsider, 3, new SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Party, CryBits.Core.Collections.FixedString256.From("let me in").ToString(), string.Empty))));
+        Assert.Empty(
+            ExecuteChat(
+                zone,
+                content,
+                chat,
+                new PlayerCommand<SendChat>(
+                    outsider,
+                    3,
+                    new SendChat(ChatChannel.Party, FixedString256.From("let me in").ToString(), string.Empty)
+                )
+            )
+        );
 
-        Assert.True(outsiderKey.IsEmpty == false);
+        Assert.True(!outsiderKey.IsEmpty);
     }
 
     /// <summary>Every zone declaration is validated at construction, not only the first.</summary>
@@ -501,24 +556,22 @@ public sealed class ProductionZoneLayoutTests
 
         // A later declaration that repeats an earlier zone fails construction: validation does not stop after
         // the first, valid entry.
-        var duplicate = Assert.Throws<ArgumentException>(() => new ProductionServerZoneLayout(
-            [TestData.Zone, second, TestData.Zone],
-            new RecordingSnapshotSink()));
+        var duplicate = Assert.Throws<ArgumentException>(() =>
+            new ProductionServerZoneLayout([TestData.Zone, second, TestData.Zone], new RecordingSnapshotSink())
+        );
 
         Assert.Contains("declared more than once", duplicate.Message, StringComparison.Ordinal);
         Assert.Contains(TestData.Zone.ToString(), duplicate.Message, StringComparison.Ordinal);
 
         // An empty identity in a later position is refused for the same reason, not only when it is first.
-        var empty = Assert.Throws<ArgumentException>(() => new ProductionServerZoneLayout(
-            [TestData.Zone, second, ZoneId.Empty],
-            new RecordingSnapshotSink()));
+        var empty = Assert.Throws<ArgumentException>(() =>
+            new ProductionServerZoneLayout([TestData.Zone, second, ZoneId.Empty], new RecordingSnapshotSink())
+        );
 
         Assert.Contains("name a zone identity", empty.Message, StringComparison.Ordinal);
 
         // The valid multi-zone case reports that every definition passed construction validation.
-        var layout = new ProductionServerZoneLayout(
-            [TestData.Zone, second, third],
-            new RecordingSnapshotSink());
+        var layout = new ProductionServerZoneLayout([TestData.Zone, second, third], new RecordingSnapshotSink());
 
         Assert.Equal(3, layout.Zones.Count);
         Assert.Equal(layout.Zones.Count, layout.ValidatedZoneCount);
@@ -528,7 +581,7 @@ public sealed class ProductionZoneLayoutTests
     [Fact]
     public async Task A_released_character_leaves_the_party_registry_online()
     {
-        ProductionServerZoneLayout layout = NewLayout();
+        var layout = NewLayout();
         var presence = new PartySessionPresence(layout.Parties);
         using var harness = new RuntimeHarness(layout: layout, presence: presence);
 
@@ -538,10 +591,16 @@ public sealed class ProductionZoneLayoutTests
         _ = harness.SpawnPlayer(11, 10, AttackerKey, "Member");
 
         var tick = new Tick(1);
-        Assert.True(layout.Parties.TryInvite(tick, MoverKey, AttackerKey, out var inviteFailure), inviteFailure.ToString());
-        Assert.True(layout.Parties.TryAccept(tick, MoverKey, AttackerKey, out var acceptFailure), acceptFailure.ToString());
+        Assert.True(
+            layout.Parties.TryInvite(tick, MoverKey, AttackerKey, out var inviteFailure),
+            inviteFailure.ToString()
+        );
+        Assert.True(
+            layout.Parties.TryAccept(tick, MoverKey, AttackerKey, out var acceptFailure),
+            acceptFailure.ToString()
+        );
 
-        JoinedSession leaderSession = await harness.JoinAsync(key: MoverKey);
+        var leaderSession = await harness.JoinAsync(key: MoverKey);
         _ = await harness.JoinAsync(key: AttackerKey);
         harness.Tick();
 
@@ -550,7 +609,8 @@ public sealed class ProductionZoneLayoutTests
         // While the leader is connected, the grace timer never dissolves the party.
         Assert.Equal(
             0,
-            layout.Parties.Advance(new Tick(harness.CurrentTick.Value + PartyRules.DefaultLeaderOfflineGraceTicks)));
+            layout.Parties.Advance(new Tick(harness.CurrentTick.Value + PartyRules.DefaultLeaderOfflineGraceTicks))
+        );
         Assert.Equal(1, layout.Parties.ActivePartyCount);
 
         // The leader disconnects: the release path reports it, so the grace timer starts and the party is
@@ -561,7 +621,8 @@ public sealed class ProductionZoneLayoutTests
 
         Assert.Equal(
             1,
-            layout.Parties.Advance(new Tick(harness.CurrentTick.Value + PartyRules.DefaultLeaderOfflineGraceTicks)));
+            layout.Parties.Advance(new Tick(harness.CurrentTick.Value + PartyRules.DefaultLeaderOfflineGraceTicks))
+        );
         Assert.Equal(0, layout.Parties.ActivePartyCount);
     }
 
@@ -580,13 +641,13 @@ public sealed class ProductionZoneLayoutTests
         harness.Tick();
         sink.Armed = true;
 
-        EntityHandle player = harness.SpawnPlayer(10, 10, MoverKey);
-        ZoneState broken = harness.LiveZone;
-        TradeRegistry tradesBefore = layout.Trades[0];
-        MovementState before = broken.World.Read<MovementState>(player);
+        var player = harness.SpawnPlayer(10, 10, MoverKey);
+        var broken = harness.LiveZone;
+        var tradesBefore = layout.Trades[0];
+        var before = broken.World.Read<MovementState>(player);
         harness.Host.Directory.Zones[0].Boundary.Commands.Add(new MoveCommand(player, 1, 16, MovementMode.Walk));
 
-        TickResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(1, result.ZonesFaulted);
         Assert.NotSame(broken, harness.LiveZone);
@@ -617,12 +678,16 @@ public sealed class ProductionZoneLayoutTests
 
             var item = ReplicationTestKit.ItemId;
             var journal = new ServerItemHistoryJournal();
-            var layout = new ProductionServerZoneLayout([TestData.Zone], new RecordingSnapshotSink(), itemHistory: journal);
-            ContentSnapshot content = WalkableContent();
-            ZoneState zone = layout.Zones[0].Factory!(content);
-            ZoneTickPlan plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems, Captured());
-            EntityHandle a = AddPlayer(zone, content, 20, 20, AttackerKey);
-            EntityHandle b = AddPlayer(zone, content, 21, 20, VictimKey);
+            var layout = new ProductionServerZoneLayout(
+                [TestData.Zone],
+                new RecordingSnapshotSink(),
+                itemHistory: journal
+            );
+            var content = WalkableContent();
+            var zone = layout.Zones[0].Factory!(content);
+            var plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems, Captured());
+            var a = AddPlayer(zone, content, 20, 20, AttackerKey);
+            var b = AddPlayer(zone, content, 21, 20, VictimKey);
             SetInventory(zone, a, item, 8);
             SetInventory(zone, b, item, 8);
 
@@ -655,12 +720,24 @@ public sealed class ProductionZoneLayoutTests
 
             var service = new HistoryService();
             var undone = await service.UndoTradeAsync(
-                options.ConnectionString, PersistenceProvider.Sqlite, reference, apply: true, "reviewer", TestContext.Current.CancellationToken);
+                options.ConnectionString,
+                PersistenceProvider.Sqlite,
+                reference,
+                apply: true,
+                "reviewer",
+                TestContext.Current.CancellationToken
+            );
             Assert.True(undone.IsSuccess, undone.IsFailure ? undone.Error.Message : null);
 
             // Both still hold enough to move again, so only the recorded repair can stop a second run.
             var again = await service.UndoTradeAsync(
-                options.ConnectionString, PersistenceProvider.Sqlite, reference, apply: true, "reviewer", TestContext.Current.CancellationToken);
+                options.ConnectionString,
+                PersistenceProvider.Sqlite,
+                reference,
+                apply: true,
+                "reviewer",
+                TestContext.Current.CancellationToken
+            );
             Assert.Equal(HistoryErrors.Conflict, again.Error.Code);
 
             await using (var store = EfPersistenceStore.CreateSqlite(options.ConnectionString))
@@ -690,17 +767,22 @@ public sealed class ProductionZoneLayoutTests
         Guid id,
         string name,
         ContentId<ItemDefinition> item,
-        int amount)
+        int amount
+    )
     {
         var accountId = Guid.NewGuid();
         var account = TestData.Account(name.ToLowerInvariant(), id: accountId);
         Assert.True((await store.Accounts.CreateAsync(account, TestContext.Current.CancellationToken)).IsSuccess);
         var character = TestData.Character(name, accountId, id);
         character = character.WithState(
-            character.State with { Inventory = [new InventorySlotState(0, item, amount)] },
+            character.State with
+            {
+                Inventory = [new InventorySlotState(0, item, amount)],
+            },
             character.ContentRevision,
             character.UpdatedAt,
-            character.LastSeenAt);
+            character.LastSeenAt
+        );
         var created = await store.Characters.CreateAsync(character, TestContext.Current.CancellationToken);
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
     }
@@ -712,11 +794,10 @@ public sealed class ProductionZoneLayoutTests
         var slotId = new ContentId<EquipmentSlotDefinition>(Guid.Parse("90000000-0000-4000-8000-000000000001"));
         var categoryId = new ContentId<ItemCategoryDefinition>(Guid.Parse("90000000-0000-4000-8000-000000000002"));
         var ring = new ContentId<ItemDefinition>(Guid.Parse("90000000-0000-4000-8000-000000000003"));
-        ContentSnapshot walkable = WalkableContent();
+        var walkable = WalkableContent();
         var custom = new DefinitionSet(
             walkable.Definitions.Classes,
-            new DefinitionCatalog<ItemDefinition>(
-            [
+            new DefinitionCatalog<ItemDefinition>([
                 walkable.Definitions.Items.Items[0] with
                 {
                     Id = ring,
@@ -729,11 +810,11 @@ public sealed class ProductionZoneLayoutTests
             ]),
             walkable.Definitions.Npcs,
             walkable.Definitions.Shops,
-            walkable.Definitions.Tilesets);
+            walkable.Definitions.Tilesets
+        );
         var definitions = custom with
         {
-            EquipmentSlots = new DefinitionCatalog<EquipmentSlotDefinition>(
-            [
+            EquipmentSlots = new DefinitionCatalog<EquipmentSlotDefinition>([
                 new EquipmentSlotDefinition
                 {
                     Id = slotId,
@@ -744,8 +825,14 @@ public sealed class ProductionZoneLayoutTests
                     Position = 60,
                 },
             ]),
-            ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>(
-                [new ItemCategoryDefinition { Id = categoryId, Key = "ring", Name = new LocalizationKey("category.ring.name") }]),
+            ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>([
+                new ItemCategoryDefinition
+                {
+                    Id = categoryId,
+                    Key = "ring",
+                    Name = new LocalizationKey("category.ring.name"),
+                },
+            ]),
         };
         var content = new ContentSnapshot(
             walkable.Revision,
@@ -754,15 +841,16 @@ public sealed class ProductionZoneLayoutTests
             walkable.Maps,
             walkable.Assets,
             walkable.Rules,
-            walkable.Localization);
+            walkable.Localization
+        );
         var sink = new LastSnapshotSink();
         var layout = new ProductionServerZoneLayout([TestData.Zone], sink);
-        ZoneState zone = layout.Zones[0].Factory!(content);
-        ZoneTickPlan plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems, Captured());
-        EntityHandle player = AddPlayer(zone, content, 20, 20, AttackerKey);
+        var zone = layout.Zones[0].Factory!(content);
+        var plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems, Captured());
+        var player = AddPlayer(zone, content, 20, 20, AttackerKey);
         SetInventory(zone, player, ring, 1);
         var clock = new TestClock(content);
-        CharacterRecord loaded = TestData.Character("Aria", Guid.NewGuid(), AttackerKey.Value);
+        var loaded = TestData.Character("Aria", Guid.NewGuid(), AttackerKey.Value);
         using (var profile = zone.World.Write<PlayerProfile>(player))
         {
             profile.Value = new PlayerProfile(FixedString64.From("Aria"), loaded.State.ClassId, 0);
@@ -770,30 +858,44 @@ public sealed class ProductionZoneLayoutTests
 
         plan.Boundary.Commands.Add(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         clock.Run(plan, zone, 1);
-        CharacterRecord worn = Project(loaded, sink.Last);
+        var worn = Project(loaded, sink.Last);
         Assert.Equal(ring, Assert.Single(worn.State.CustomEquipment).Item);
 
-        plan.Boundary.Commands.Add(new PlayerCommand<UnequipItem>(player, 2, new UnequipItem(EquipmentSlot.Weapon, EquipmentSlotCatalog.BuiltInCapacity)));
+        plan.Boundary.Commands.Add(
+            new PlayerCommand<UnequipItem>(
+                player,
+                2,
+                new UnequipItem(EquipmentSlot.Weapon, EquipmentSlotCatalog.BuiltInCapacity)
+            )
+        );
         clock.Run(plan, zone, 1);
-        CharacterRecord removed = Project(worn, sink.Last);
+        var removed = Project(worn, sink.Last);
 
         Assert.Empty(removed.State.CustomEquipment);
         Assert.Equal(ring, Assert.Single(removed.State.Inventory).Item);
 
-        static CharacterRecord Project(CharacterRecord baseline, in CryBits.Gameplay.Server.Saving.CharacterSave snapshot)
+        static CharacterRecord Project(CharacterRecord baseline, in CharacterSave snapshot)
         {
             Assert.True(
-                CharacterSaves.TryApply(baseline, in snapshot, DateTimeOffset.UnixEpoch.AddDays(2), baseline.State.PlayedTicks, out var record, out var error),
-                error);
+                CharacterSaves.TryApply(
+                    baseline,
+                    in snapshot,
+                    DateTimeOffset.UnixEpoch.AddDays(2),
+                    baseline.State.PlayedTicks,
+                    out var record,
+                    out var error
+                ),
+                error
+            );
             return record;
         }
     }
 
     private sealed class LastSnapshotSink : ICharacterSaveSink
     {
-        public CryBits.Gameplay.Server.Saving.CharacterSave Last { get; private set; }
+        public CharacterSave Last { get; private set; }
 
-        public bool TryEnqueue(in CryBits.Gameplay.Server.Saving.CharacterSave snapshot)
+        public bool TryEnqueue(in CharacterSave snapshot)
         {
             Last = snapshot;
             return true;
@@ -805,7 +907,8 @@ public sealed class ProductionZoneLayoutTests
         ZoneState zone,
         ContentSnapshot content,
         ChatSystem chat,
-        PlayerCommand<SendChat> command)
+        PlayerCommand<SendChat> command
+    )
     {
         var boundary = new BuffersPhaseBoundary(zone.World);
         boundary.Commands.Add(command);
@@ -820,7 +923,8 @@ public sealed class ProductionZoneLayoutTests
             zone.Random,
             boundary.Commands,
             boundary.Events,
-            boundary.Structural);
+            boundary.Structural
+        );
 
         chat.Execute(in context);
         boundary.Events.EndPhase();
@@ -832,25 +936,24 @@ public sealed class ProductionZoneLayoutTests
     [Fact]
     public void Layout_uses_supplied_effect_handlers_and_registers_module_components()
     {
-        var handlers = EffectHandlerRegistry.BuiltIn.Register<PulseEffect>(
-            new PulseHandler(),
-            writes: [typeof(Pulse)]);
+        var handlers = EffectHandlerRegistry.BuiltIn.Register(new PulseHandler(), writes: [typeof(Pulse)]);
         var layout = new ProductionServerZoneLayout(
             [TestData.Zone],
             new RecordingSnapshotSink(),
             effectHandlers: handlers,
-            registerComponents: world => world.Components.Register<Pulse>(200));
-        ZoneDefinition definition = Assert.Single(layout.Zones);
-        SystemDescriptor effectDescriptor = Assert.Single(
-            definition.ScheduledSystems,
-            system => system.SystemType == typeof(EffectSystem));
+            registerComponents: world => world.Components.Register<Pulse>(200)
+        );
+        var definition = Assert.Single(layout.Zones);
+        var effectDescriptor = Assert.Single(definition.ScheduledSystems, system =>
+            system.SystemType == typeof(EffectSystem)
+        );
 
         Assert.Contains(typeof(Pulse), effectDescriptor.Writes);
 
-        ContentSnapshot content = ReplicationTestKit.NewContent();
-        ZoneState zone = definition.Factory!(content);
+        var content = ReplicationTestKit.NewContent();
+        var zone = definition.Factory!(content);
         Assert.True(zone.World.Components.TryGet<Pulse>(out _));
-        EntityHandle target = zone.World.Create(new EntityKey(Guid.Parse("a2000000-0000-4000-8000-000000000001")));
+        var target = zone.World.Create(new EntityKey(Guid.Parse("a2000000-0000-4000-8000-000000000001")));
         zone.World.Add(target, new Position(default, new TilePosition(0, 0).ToWorldCenter(), Direction.Down));
         zone.World.Add(target, new Pulse(0));
         var boundary = new BuffersPhaseBoundary(zone.World);
@@ -863,7 +966,8 @@ public sealed class ProductionZoneLayoutTests
             new ZoneRandomStreams(7, TestData.Zone),
             boundary.Commands,
             boundary.Events,
-            boundary.Structural);
+            boundary.Structural
+        );
         var effectSystem = Assert.IsType<EffectSystem>(effectDescriptor.Instance);
 
         effectSystem.Execute(in context);
@@ -889,8 +993,7 @@ public sealed class ProductionZoneLayoutTests
     }
 
     /// <summary>Creates the production layout over the shared test zone.</summary>
-    private static ProductionServerZoneLayout NewLayout() =>
-        new([TestData.Zone], new RecordingSnapshotSink());
+    private static ProductionServerZoneLayout NewLayout() => new([TestData.Zone], new RecordingSnapshotSink());
 
     private sealed class ZoneService(int value)
     {
@@ -902,39 +1005,36 @@ public sealed class ProductionZoneLayoutTests
     {
         public int Value => service.Value;
 
-        public void Execute(in SystemContext context)
-        {
-        }
+        public void Execute(in SystemContext context) { }
     }
 
     private sealed class ServiceModule : IServerModule
     {
         public void Configure(ServerBuilder server) =>
-            server.AddSystem<ServiceSystem>(
-                services => new ServiceSystem((ZoneService)services.GetService(typeof(ZoneService))!));
+            server.AddSystem(services => new ServiceSystem((ZoneService)services.GetService(typeof(ZoneService))!));
     }
 
     private sealed class ServiceProvider(ZoneService service) : IServiceProvider
     {
-        public object? GetService(Type serviceType) =>
-            serviceType == typeof(ZoneService) ? service : null;
+        public object? GetService(Type serviceType) => serviceType == typeof(ZoneService) ? service : null;
     }
 
     [Fact]
     public void A_module_system_receives_the_zone_service_provider()
     {
-        GameModel model = new GameBuilder().Add<RpgShared>().AddServer<ServiceModule>().Build();
+        var model = new GameBuilder().Add<RpgShared>().AddServer<ServiceModule>().Build();
 
         var layout = new ProductionServerZoneLayout(
             [TestData.Zone],
             new RecordingSnapshotSink(),
             modules: model.Server(),
-            services: new ServiceProvider(new ZoneService(4)));
+            services: new ServiceProvider(new ZoneService(4))
+        );
 
-        ZoneDefinition definition = Assert.Single(layout.Zones);
-        SystemDescriptor descriptor = Assert.Single(
-            definition.ScheduledSystems,
-            candidate => candidate.SystemType == typeof(ServiceSystem));
+        var definition = Assert.Single(layout.Zones);
+        var descriptor = Assert.Single(definition.ScheduledSystems, candidate =>
+            candidate.SystemType == typeof(ServiceSystem)
+        );
         Assert.Equal(4, Assert.IsType<ServiceSystem>(descriptor.Instance).Value);
     }
 
@@ -954,54 +1054,54 @@ public sealed class ProductionZoneLayoutTests
 
     /// <summary>Lists the nineteen published component ids.</summary>
     private static ushort[] PublishedComponentIds() =>
-    [
-        ComponentId.Position,
-        ComponentId.Movement,
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(),
-        ComponentId.Appearance,
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Ai.NpcState>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Ai.PathFollow>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Ai.Aggro>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Combat.AttackState>(),
-        ComponentId.Progression,
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spawning.Spawn>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Maps.ZoneTransfer>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Cutscenes.CutsceneWatch>(),
-        ComponentId.Inventory,
-        ComponentId.Equipment,
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Hotbar.HotbarState>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Shops.ShopSession>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Bank.BankSession>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Crafting.CraftingSession>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Crafting.CraftingJob>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Crafting.RecipeBook>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Gathering.GatheringJob>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Gathering.GatheringNode>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Professions.ProfessionBook>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.GroundItems.GroundItem>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Dialogues.DialogueSession>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Quests.QuestLog>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Social.ProfileCard>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.CustomVitals>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Maps.MapAreaContact>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Statuses.ActiveStatuses>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Statuses.StatusImmunity>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Progression.PendingLevelReward>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spells.Spellbook>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spells.Casting>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Events.EventViews>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Ai.NpcMind>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Chat.Emote>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spawning.HiddenNpcs>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.NameStyle>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.TextValues>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Areas.AreaState>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Areas.AreaContact>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Areas.AreaView>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Areas.AreaFriends>(),
-        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Summons.SummonState>(),
-    ];
+        [
+            ComponentId.Position,
+            ComponentId.Movement,
+            RpgShared.Model.Components.NumberOf<VitalPools>(),
+            ComponentId.Appearance,
+            RpgShared.Model.Components.NumberOf<PlayerProfile>(),
+            RpgShared.Model.Components.NumberOf<NpcState>(),
+            RpgShared.Model.Components.NumberOf<PathFollow>(),
+            RpgShared.Model.Components.NumberOf<Aggro>(),
+            RpgShared.Model.Components.NumberOf<AttackState>(),
+            ComponentId.Progression,
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Spawning.Spawn>(),
+            RpgShared.Model.Components.NumberOf<ZoneTransfer>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Cutscenes.CutsceneWatch>(),
+            ComponentId.Inventory,
+            ComponentId.Equipment,
+            RpgShared.Model.Components.NumberOf<HotbarState>(),
+            RpgShared.Model.Components.NumberOf<ShopSession>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Bank.BankSession>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Crafting.CraftingSession>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Crafting.CraftingJob>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Crafting.RecipeBook>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Gathering.GatheringJob>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Gathering.GatheringNode>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Professions.ProfessionBook>(),
+            RpgShared.Model.Components.NumberOf<GroundItem>(),
+            RpgShared.Model.Components.NumberOf<DialogueSession>(),
+            RpgShared.Model.Components.NumberOf<QuestLog>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Social.ProfileCard>(),
+            RpgShared.Model.Components.NumberOf<CustomVitals>(),
+            RpgShared.Model.Components.NumberOf<MapAreaContact>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Statuses.ActiveStatuses>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Statuses.StatusImmunity>(),
+            RpgShared.Model.Components.NumberOf<PendingLevelReward>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Spells.Spellbook>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Spells.Casting>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Events.EventViews>(),
+            RpgShared.Model.Components.NumberOf<NpcMind>(),
+            RpgShared.Model.Components.NumberOf<Emote>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Spawning.HiddenNpcs>(),
+            RpgShared.Model.Components.NumberOf<NameStyle>(),
+            RpgShared.Model.Components.NumberOf<TextValues>(),
+            RpgShared.Model.Components.NumberOf<AreaState>(),
+            RpgShared.Model.Components.NumberOf<AreaContact>(),
+            RpgShared.Model.Components.NumberOf<AreaView>(),
+            RpgShared.Model.Components.NumberOf<AreaFriends>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Summons.SummonState>(),
+        ];
 
     /// <summary>Creates a player with every component the production systems read.</summary>
     private static EntityHandle AddPlayer(
@@ -1010,17 +1110,19 @@ public sealed class ProductionZoneLayoutTests
         int x,
         int y,
         EntityKey key,
-        int hp = 100)
+        int hp = 100
+    )
     {
         var tile = new TilePosition(x, y);
         var center = tile.ToWorldCenter();
         var position = new Position(ReplicationTestKit.Map, center, Direction.Down);
 
-        EntityHandle handle = zone.World.Create(key);
+        var handle = zone.World.Create(key);
         _ = zone.World.Add(handle, position);
         _ = zone.World.Add(
             handle,
-            new MovementState(0, MovementMode.Walk, content.Rules.Movement.WalkUnitsPerTick, false));
+            new MovementState(0, MovementMode.Walk, content.Rules.Movement.WalkUnitsPerTick, false)
+        );
         _ = zone.World.Add(handle, new VitalPools(hp, 50, 100, 50));
         _ = zone.World.Add(handle, new Appearance(default, 0, 0, 0, 0));
         _ = zone.World.Add(handle, new PlayerProfile(FixedString64.From("Hero"), default, 0));
@@ -1049,7 +1151,8 @@ public sealed class ProductionZoneLayoutTests
             ContentHash.FromUtf8("w7j.chunk.0.0"),
             TileLayer.Empty,
             TileLayer.Empty,
-            CollisionMask.Empty);
+            CollisionMask.Empty
+        );
 
         var definition = new MapDefinition
         {
@@ -1063,9 +1166,10 @@ public sealed class ProductionZoneLayoutTests
 
         var map = new MapContent(
             definition,
-            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(new ChunkCoord(0, 0), chunk));
+            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(new ChunkCoord(0, 0), chunk)
+        );
 
-        ContentSnapshot content = ReplicationTestKit.NewContent();
+        var content = ReplicationTestKit.NewContent();
 
         return new ContentSnapshot(
             content.Revision,
@@ -1074,7 +1178,8 @@ public sealed class ProductionZoneLayoutTests
             new MapCatalog([map]),
             content.Assets,
             content.Rules,
-            content.Localization);
+            content.Localization
+        );
     }
 
     /// <summary>Drives the production graph one tick at a time with an explicit clock.</summary>
@@ -1093,7 +1198,8 @@ public sealed class ProductionZoneLayoutTests
             ZoneState zone,
             int ticks,
             TickEventAccumulator? batch = null,
-            List<int>? damage = null)
+            List<int>? damage = null
+        )
         {
             var rate = new TickRate(30);
 
@@ -1112,7 +1218,8 @@ public sealed class ProductionZoneLayoutTests
                     zone.Random,
                     plan.Boundary.Commands,
                     plan.Boundary.Events,
-                    plan.Boundary.Structural);
+                    plan.Boundary.Structural
+                );
 
                 plan.Graph.Execute(in context);
                 plan.Boundary.Commands.Clear();
@@ -1120,7 +1227,7 @@ public sealed class ProductionZoneLayoutTests
 
                 if (batch is not null && damage is not null)
                 {
-                    foreach (var fact in batch.Read<CryBits.Gameplay.Shared.Combat.DamageDealtEvent>())
+                    foreach (var fact in batch.Read<DamageDealtEvent>())
                     {
                         damage.Add(fact.Amount);
                     }
@@ -1132,19 +1239,17 @@ public sealed class ProductionZoneLayoutTests
     /// <summary>Records the item custody events the ground-item system reports.</summary>
     private sealed class RecordingCustody : IItemCustodyJournal
     {
-        public List<CryBits.Gameplay.Server.GroundItems.ItemDropCustody> Drops { get; } = [];
+        public List<ItemDropCustody> Drops { get; } = [];
 
-        public bool TryRecordDrop(in CryBits.Gameplay.Server.GroundItems.ItemDropCustody drop)
+        public bool TryRecordDrop(in ItemDropCustody drop)
         {
             Drops.Add(drop);
             return true;
         }
 
-        public bool TryRecordPickup(in CryBits.Gameplay.Server.GroundItems.ItemPickupCustody pickup) => true;
+        public bool TryRecordPickup(in ItemPickupCustody pickup) => true;
 
-        public void DiscardGround(ZoneId zone, EntityKey groundItem)
-        {
-        }
+        public void DiscardGround(ZoneId zone, EntityKey groundItem) { }
     }
 
     /// <summary>Captures every formatted log line from any logger created by the factory.</summary>
@@ -1152,15 +1257,11 @@ public sealed class ProductionZoneLayoutTests
     {
         public List<string> Messages { get; } = [];
 
-        public void AddProvider(ILoggerProvider provider)
-        {
-        }
+        public void AddProvider(ILoggerProvider provider) { }
 
         public ILogger CreateLogger(string categoryName) => new ListLogger(Messages);
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
 
         private sealed class ListLogger(List<string> messages) : ILogger
         {
@@ -1174,7 +1275,8 @@ public sealed class ProductionZoneLayoutTests
                 EventId eventId,
                 TState state,
                 Exception? exception,
-                Func<TState, Exception?, string> formatter) => messages.Add(formatter(state, exception));
+                Func<TState, Exception?, string> formatter
+            ) => messages.Add(formatter(state, exception));
         }
     }
 
@@ -1185,7 +1287,7 @@ public sealed class ProductionZoneLayoutTests
         public int Accepted { get; private set; }
 
         /// <inheritdoc />
-        public bool TryEnqueue(in CryBits.Gameplay.Server.Saving.CharacterSave snapshot)
+        public bool TryEnqueue(in CharacterSave snapshot)
         {
             Accepted++;
             return true;
@@ -1199,7 +1301,7 @@ public sealed class ProductionZoneLayoutTests
         public bool Armed { get; set; }
 
         /// <inheritdoc />
-        public bool TryEnqueue(in CryBits.Gameplay.Server.Saving.CharacterSave snapshot)
+        public bool TryEnqueue(in CharacterSave snapshot)
         {
             if (Armed)
             {

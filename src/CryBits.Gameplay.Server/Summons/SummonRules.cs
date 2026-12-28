@@ -1,7 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Summons;
@@ -21,13 +20,15 @@ internal static class SummonRules
     /// <returns><see langword="true"/> when the summon may act.</returns>
     public static bool IsActive(World world, EntityHandle summon, in SummonState state, long tick)
     {
-        if (!world.Entities.IsAlive(summon)
+        if (
+            !world.Entities.IsAlive(summon)
             || !world.Has<NpcState>(summon)
             || world.Read<NpcState>(summon).RespawnTick != 0
             || tick >= state.ExpiresAtTick
             || !world.Has<Position>(summon)
             || !world.Has<VitalPools>(summon)
-            || world.Read<VitalPools>(summon).IsDead)
+            || world.Read<VitalPools>(summon).IsDead
+        )
         {
             return false;
         }
@@ -42,10 +43,12 @@ internal static class SummonRules
     /// <returns><see langword="true"/> when the owner still keeps the summon.</returns>
     public static bool OwnerValid(World world, in SummonState state, in Position summonPosition)
     {
-        if (!state.HasOwner
+        if (
+            !state.HasOwner
             || !world.Entities.IsAlive(state.Owner)
             || (!state.OwnerKey.IsEmpty && !world.Entities.Key(state.Owner).Equals(state.OwnerKey))
-            || !world.Has<Position>(state.Owner))
+            || !world.Has<Position>(state.Owner)
+        )
         {
             return false;
         }
@@ -75,7 +78,8 @@ internal static class SummonRules
         ContentId<SummonDefinition> definition,
         EntityHandle owner,
         long tick,
-        List<EntityHandle>? skipped = null)
+        List<EntityHandle>? skipped = null
+    )
     {
         var count = 0;
         foreach (var handle in world.Query<SummonState>())
@@ -86,9 +90,7 @@ internal static class SummonRules
             }
 
             var state = world.Read<SummonState>(handle);
-            if (state.Definition.Equals(definition)
-                && state.Owner == owner
-                && IsActive(world, handle, in state, tick))
+            if (state.Definition.Equals(definition) && state.Owner == owner && IsActive(world, handle, in state, tick))
             {
                 count++;
             }
@@ -119,7 +121,8 @@ internal static class SummonRules
         long tick,
         List<EntityHandle>? skipped = null,
         int pendingEffects = 0,
-        ReadOnlySpan<SummonRequest> pendingRequests = default)
+        ReadOnlySpan<SummonRequest> pendingRequests = default
+    )
     {
         var count = ActiveCount(world, definition, owner, tick, skipped) + Math.Max(0, pendingEffects);
         for (var index = 0; index < pendingRequests.Length; index++)

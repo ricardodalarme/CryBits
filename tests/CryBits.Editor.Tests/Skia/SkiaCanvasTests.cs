@@ -1,5 +1,5 @@
-using CryBits.Rendering.DrawLists;
 using CryBits.Editor.Skia;
+using CryBits.Rendering.DrawLists;
 using SkiaSharp;
 
 namespace CryBits.Editor.Tests.Skia;
@@ -10,13 +10,13 @@ public sealed class SkiaCanvasTests
     [Fact]
     public void DrawRect_FillsTheDestinationWithTheColor()
     {
-        using SKSurface surface = Surface(4, 4);
+        using var surface = Surface(4, 4);
         var canvas = new SkiaCanvas(surface.Canvas);
 
         canvas.DrawRect(new RectF(0, 0, 2, 2), Rgba.FromRgb(255, 0, 0));
 
-        SKColor inside = Pixel(surface, 0, 0);
-        SKColor outside = Pixel(surface, 3, 3);
+        var inside = Pixel(surface, 0, 0);
+        var outside = Pixel(surface, 3, 3);
         Assert.Equal(new SKColor(255, 0, 0, 255), inside);
         Assert.Equal(0, outside.Alpha);
     }
@@ -24,9 +24,9 @@ public sealed class SkiaCanvasTests
     [Fact]
     public void DrawImage_ScalesAndAppliesTheTint()
     {
-        using SKImage image = Image(1, 1, [255, 255, 255, 255]);
+        using var image = Image(1, 1, [255, 255, 255, 255]);
         var handle = new SkiaImageHandle(image);
-        using SKSurface surface = Surface(4, 4);
+        using var surface = Surface(4, 4);
         var canvas = new SkiaCanvas(surface.Canvas);
 
         canvas.DrawImage(handle, new RectF(0, 0, 4, 4), null, Rgba.FromRgb(0, 0, 255), SpriteFlip.None);
@@ -37,9 +37,9 @@ public sealed class SkiaCanvasTests
     [Fact]
     public void DrawImage_HonoursAFlip()
     {
-        using SKImage image = Image(2, 1, [255, 0, 0, 255, 0, 0, 255, 255]);
+        using var image = Image(2, 1, [255, 0, 0, 255, 0, 0, 255, 255]);
         var handle = new SkiaImageHandle(image);
-        using SKSurface surface = Surface(4, 2);
+        using var surface = Surface(4, 2);
         var canvas = new SkiaCanvas(surface.Canvas);
 
         canvas.DrawImage(handle, new RectF(0, 0, 4, 2), null, Rgba.White, SpriteFlip.Horizontal);
@@ -51,9 +51,9 @@ public sealed class SkiaCanvasTests
     [Fact]
     public void DrawImage_TurnsAboutTheMiddle()
     {
-        using SKImage image = Image(2, 1, [255, 0, 0, 255, 0, 0, 255, 255]);
+        using var image = Image(2, 1, [255, 0, 0, 255, 0, 0, 255, 255]);
         var handle = new SkiaImageHandle(image);
-        using SKSurface surface = Surface(4, 4);
+        using var surface = Surface(4, 4);
         var canvas = new SkiaCanvas(surface.Canvas);
 
         // Lying across the middle, then turned a quarter clockwise: left goes to the top.
@@ -67,9 +67,9 @@ public sealed class SkiaCanvasTests
     [Fact]
     public void DrawImage_UsesTheSourceRectangle()
     {
-        using SKImage image = Image(2, 1, [255, 0, 0, 255, 0, 0, 255, 255]);
+        using var image = Image(2, 1, [255, 0, 0, 255, 0, 0, 255, 255]);
         var handle = new SkiaImageHandle(image);
-        using SKSurface surface = Surface(2, 2);
+        using var surface = Surface(2, 2);
         var canvas = new SkiaCanvas(surface.Canvas);
 
         canvas.DrawImage(handle, new RectF(0, 0, 2, 2), new RectF(1, 0, 1, 1), Rgba.White, SpriteFlip.None);
@@ -80,7 +80,7 @@ public sealed class SkiaCanvasTests
     [Fact]
     public void ClipRect_ConstrainsFollowingDraws()
     {
-        using SKSurface surface = Surface(4, 4);
+        using var surface = Surface(4, 4);
         var canvas = new SkiaCanvas(surface.Canvas);
 
         canvas.Save();
@@ -95,7 +95,7 @@ public sealed class SkiaCanvasTests
     [Fact]
     public void SaveAndRestore_RestoreTheClip()
     {
-        using SKSurface surface = Surface(4, 4);
+        using var surface = Surface(4, 4);
         var canvas = new SkiaCanvas(surface.Canvas);
 
         canvas.Save();
@@ -114,7 +114,8 @@ public sealed class SkiaCanvasTests
         SKImage.FromPixelCopy(
             new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul),
             pixels,
-            width * 4);
+            width * 4
+        );
 
     private static SKColor Pixel(SKSurface surface, int x, int y) => surface.PeekPixels().GetPixelColor(x, y);
 }

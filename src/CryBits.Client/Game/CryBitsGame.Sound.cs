@@ -1,19 +1,24 @@
-using CryBits.Client.Screens;
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Client.Audio;
 using CryBits.Client.Events;
+using CryBits.Client.Screens;
 using CryBits.Client.World;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Spells;
-using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Game;
 
 /// <summary>What the player hears.</summary>
 internal sealed partial class CryBitsGame
 {
+    [SuppressMessage(
+        "Usage",
+        "CA2213:Disposable fields should be disposed",
+        Justification = "Disposed in CryBitsGame.UnloadContent."
+    )]
     private SoundBoard _sound = null!;
     private ClientEventReader _heard = null!;
     private readonly StepTracker _steps = new();
@@ -44,7 +49,8 @@ internal sealed partial class CryBitsGame
         _sound = new SoundBoard(
             Directory.Exists(own) ? own : Path.Combine(AppContext.BaseDirectory, "audio"),
             _options.Volume,
-            id => _graph.Game.TryGetAudio(id, out var bytes) ? bytes : null);
+            id => _graph.Game.TryGetAudio(id, out var bytes) ? bytes : null
+        );
         _heard = _graph.Runtime.Events.Subscribe();
     }
 
@@ -52,10 +58,10 @@ internal sealed partial class CryBitsGame
     {
         _sound.SetActive(IsActive);
 
-        EntityKey self = _graph.Player.Key;
-        WorldPosition? listener = TryLocalPlayerPosition(self);
+        var self = _graph.Player.Key;
+        var listener = TryLocalPlayerPosition(self);
 
-        while (_heard.TryRead(out ClientEvent raised))
+        while (_heard.TryRead(out var raised))
         {
             if (raised is EventCueRaised)
             {
@@ -88,8 +94,10 @@ internal sealed partial class CryBitsGame
                     continue;
                 }
 
-                if (_graph.Game.Snapshot.Definitions.VisualEffects.TryGet(raised.Visual, out var effect)
-                    && effect.Sound is { } effectSound)
+                if (
+                    _graph.Game.Snapshot.Definitions.VisualEffects.TryGet(raised.Visual, out var effect)
+                    && effect.Sound is { } effectSound
+                )
                 {
                     var due = (effect.SoundDelayMs / 1000f) + (float)_world.HitDelaySeconds(raised);
                     _effectSounds.Add((due, effectSound, raised.Subject, raised.At));
@@ -111,7 +119,7 @@ internal sealed partial class CryBitsGame
                 continue;
             }
 
-            string? cue = SoundBoard.Cue(raised, self);
+            var cue = SoundBoard.Cue(raised, self);
             if (cue is null)
             {
                 continue;
@@ -153,9 +161,12 @@ internal sealed partial class CryBitsGame
 
         if (_screens.Screen == ClientScreen.Hud && map is not null)
         {
-            if (listener is { } at && _steps.Advance(map.Definition.Id, at.X, at.Y)
+            if (
+                listener is { } at
+                && _steps.Advance(map.Definition.Id, at.X, at.Y)
                 && map.Definition.Environment.StepSound is { } stepSound
-                && !_world.HasOwnSteps(self))
+                && !_world.HasOwnSteps(self)
+            )
             {
                 _sound.PlayAsset(stepSound, volume: 0.55f, varyPitch: true);
             }
@@ -169,7 +180,8 @@ internal sealed partial class CryBitsGame
                 map.Definition.Environment.AmbientSound,
                 _world.Weather?.Sound,
                 _world.WeatherAmount,
-                elapsed);
+                elapsed
+            );
         }
         else
         {
@@ -183,18 +195,29 @@ internal sealed partial class CryBitsGame
             _input.ReadSoundKeys(
                 (cue, varyPitch) => _sound.Play(cue, varyPitch: varyPitch),
                 asset => _sound.PlayAsset(asset, varyPitch: true),
-                visual => _world.ShowSwing(_graph.Player.Key, visual));
+                visual => _world.ShowSwing(_graph.Player.Key, visual)
+            );
         }
     }
 
     private void PlayCue(in ClientEvent raised, string cue, EntityKey self, WorldPosition? listener)
     {
-        bool varyPitch = cue is "hit" or "hurt" or "kill";
-        if (raised.Subject != self && raised.Target != self
+        var varyPitch = cue is "hit" or "hurt" or "kill";
+        if (
+            raised.Subject != self
+            && raised.Target != self
             && listener is { } ears
-            && _graph.World.TryGet(raised.Subject, out ReplicaEntity? source))
+            && _graph.World.TryGet(raised.Subject, out var source)
+        )
         {
-            SpatialAudio.Attenuate(source.Position.World.X, source.Position.World.Y, ears.X, ears.Y, out float volume, out float pan);
+            SpatialAudio.Attenuate(
+                source.Position.World.X,
+                source.Position.World.Y,
+                ears.X,
+                ears.Y,
+                out var volume,
+                out var pan
+            );
             _sound.Play(cue, volume, pan, varyPitch);
         }
         else
@@ -220,10 +243,10 @@ internal sealed partial class CryBitsGame
                 continue;
             }
 
-            float volume = step ? 0.55f : 1f;
+            var volume = step ? 0.55f : 1f;
             if (mark.Subject != self && listener is { } ears)
             {
-                SpatialAudio.Attenuate(mark.At.X, mark.At.Y, ears.X, ears.Y, out float far, out float pan);
+                SpatialAudio.Attenuate(mark.At.X, mark.At.Y, ears.X, ears.Y, out var far, out var pan);
                 _sound.PlayAsset(sound, volume * far, pan, varyPitch: true);
             }
             else
@@ -237,17 +260,26 @@ internal sealed partial class CryBitsGame
 
     private void HearSpell(in ClientEvent raised, EntityKey self, WorldPosition? listener)
     {
-        if ((SpellEventKind)raised.Detail != SpellEventKind.Cast
+        if (
+            (SpellEventKind)raised.Detail != SpellEventKind.Cast
             || !Guid.TryParse(raised.Message, out var id)
             || !_graph.Game.Snapshot.Definitions.Spells.TryGet(new ContentId<SpellDefinition>(id), out var spell)
-            || spell.CastSound.IsEmpty)
+            || spell.CastSound.IsEmpty
+        )
         {
             return;
         }
 
-        if (raised.Subject != self && listener is { } ears && _graph.World.TryGet(raised.Subject, out ReplicaEntity? source))
+        if (raised.Subject != self && listener is { } ears && _graph.World.TryGet(raised.Subject, out var source))
         {
-            SpatialAudio.Attenuate(source.Position.World.X, source.Position.World.Y, ears.X, ears.Y, out float volume, out float pan);
+            SpatialAudio.Attenuate(
+                source.Position.World.X,
+                source.Position.World.Y,
+                ears.X,
+                ears.Y,
+                out var volume,
+                out var pan
+            );
             _sound.PlayAsset(spell.CastSound, volume, pan, varyPitch: true);
         }
         else
@@ -270,7 +302,7 @@ internal sealed partial class CryBitsGame
             _effectSounds.RemoveAt(index);
             if (subject != self && listener is { } ears)
             {
-                SpatialAudio.Attenuate(at.X, at.Y, ears.X, ears.Y, out float volume, out float pan);
+                SpatialAudio.Attenuate(at.X, at.Y, ears.X, ears.Y, out var volume, out var pan);
                 _sound.PlayAsset(asset, volume, pan, varyPitch: true);
             }
             else
@@ -287,9 +319,7 @@ internal sealed partial class CryBitsGame
             return prediction.RenderWorldPosition;
         }
 
-        return _graph.World.TryGet(self, out ReplicaEntity? entity)
-            ? entity.Position.World
-            : null;
+        return _graph.World.TryGet(self, out var entity) ? entity.Position.World : null;
     }
 
     private void TrackGroundItemSounds(WorldPosition? listener)
@@ -309,12 +339,21 @@ internal sealed partial class CryBitsGame
                 continue;
             }
 
-            if (definitions.Items.TryGet(ground.Item, out var item)
-                && RarityFeedback.DropSound(definitions, item) is { } sound)
+            if (
+                definitions.Items.TryGet(ground.Item, out var item)
+                && RarityFeedback.DropSound(definitions, item) is { } sound
+            )
             {
                 if (listener is { } ears)
                 {
-                    SpatialAudio.Attenuate(entity.Position.World.X, entity.Position.World.Y, ears.X, ears.Y, out float volume, out float pan);
+                    SpatialAudio.Attenuate(
+                        entity.Position.World.X,
+                        entity.Position.World.Y,
+                        ears.X,
+                        ears.Y,
+                        out var volume,
+                        out var pan
+                    );
                     _sound.PlayAsset(sound, volume, pan, varyPitch: true);
                 }
                 else

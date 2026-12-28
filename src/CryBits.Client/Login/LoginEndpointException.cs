@@ -41,7 +41,10 @@ public sealed class LoginEndpointException : Exception
     /// <param name="message">The player-safe explanation.</param>
     /// <param name="inner">The underlying failure, when any.</param>
     public LoginEndpointException(LoginEndpointErrorCode code, string message, Exception? inner = null)
-        : base(message, inner) => Code = code;
+        : base(message, inner)
+    {
+        Code = code;
+    }
 
     /// <summary>The failure class.</summary>
     public LoginEndpointErrorCode Code { get; }

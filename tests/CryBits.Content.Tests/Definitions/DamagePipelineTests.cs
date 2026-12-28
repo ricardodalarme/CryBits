@@ -27,12 +27,20 @@ public sealed class DamagePipelineTests
     [Fact]
     public void Dodge_can_be_toggled_on_and_off()
     {
-        var input = new DamageInput { BaseAmount = 20, AttackStat = 10, DefenseStat = 4, TargetAgility = 50 };
+        var input = new DamageInput
+        {
+            BaseAmount = 20,
+            AttackStat = 10,
+            DefenseStat = 4,
+            TargetAgility = 50,
+        };
 
         var offRules = DefaultCombat with { EnableDodge = false };
         var offResult = DamagePipeline.Resolve(in input, in offRules, _ => true, _ => 0, recordSteps: true);
         Assert.Equal(HitOutcome.Normal, offResult.Outcome);
-        Assert.Contains(offResult.Steps, s => s.Step == "Dodge" && s.Summary.Contains("Turned off", StringComparison.Ordinal));
+        Assert.Contains(offResult.Steps, s =>
+            s.Step == "Dodge" && s.Summary.Contains("Turned off", StringComparison.Ordinal)
+        );
 
         var onRules = DefaultCombat with { EnableDodge = true, DodgePerAgilityPerMille = 10 };
         var onResult = DamagePipeline.Resolve(in input, in onRules, _ => true, _ => 0, recordSteps: true);
@@ -44,11 +52,7 @@ public sealed class DamagePipelineTests
     [Fact]
     public void Pure_damage_back_attack_and_shield_produce_step_by_step_log()
     {
-        var rules = DefaultCombat with
-        {
-            BackAttackBonusPerMille = 250,
-            LevelDifferenceScalePerMille = 50,
-        };
+        var rules = DefaultCombat with { BackAttackBonusPerMille = 250, LevelDifferenceScalePerMille = 50 };
 
         var input = new DamageInput
         {
@@ -108,7 +112,13 @@ public sealed class DamagePipelineTests
     public void A_side_without_a_level_skips_the_level_difference()
     {
         var rules = DefaultCombat with { LevelDifferenceScalePerMille = 100 };
-        var input = new DamageInput { BaseAmount = 20, AttackerLevel = 9, TargetLevel = 0, UsePrecomputedBase = true };
+        var input = new DamageInput
+        {
+            BaseAmount = 20,
+            AttackerLevel = 9,
+            TargetLevel = 0,
+            UsePrecomputedBase = true,
+        };
 
         var result = DamagePipeline.Resolve(in input, in rules, _ => false, _ => 0);
 

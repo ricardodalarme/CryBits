@@ -25,7 +25,8 @@ public readonly record struct ContentSnapshotLoadResult(
     ContentSnapshot? Snapshot,
     ContentRevision Revision,
     ContentHash BundleHash,
-    string? Error)
+    string? Error
+)
 {
     /// <summary>Creates a successful load.</summary>
     public static ContentSnapshotLoadResult Ok(ContentSnapshot snapshot, ContentHash bundleHash) =>

@@ -1,9 +1,9 @@
-using CryBits.Gameplay.Server.Saving;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Persistence.Models;
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CryBits.Gameplay.Server.Saving;
+using CryBits.Gameplay.Server.Variables;
+using CryBits.Persistence.Models;
 
 namespace CryBits.Server.Saving;
 
@@ -28,7 +28,8 @@ public static class CharacterSaves
         DateTimeOffset updatedAt,
         long playedTicks,
         out CharacterRecord record,
-        out string errorCode)
+        out string errorCode
+    )
     {
         record = baseline;
         errorCode = string.Empty;
@@ -62,7 +63,8 @@ public static class CharacterSaves
                 Sections(stored.Sections, save.Sections),
                 CharacterGoods.CustomWorn(stored.CustomEquipment, save.CustomEquipment),
                 stored.Owed,
-                save.Position.Floor);
+                save.Position.Floor
+            );
             record = baseline.WithState(state, save.ContentRevision, updatedAt, updatedAt);
             return true;
         }
@@ -78,7 +80,8 @@ public static class CharacterSaves
         CharacterRecord applied,
         in CharacterSave save,
         DateTimeOffset updatedAt,
-        long playedTicks) =>
+        long playedTicks
+    ) =>
         applied.WithState(
             applied.State with
             {
@@ -91,22 +94,26 @@ public static class CharacterSaves
             },
             save.ContentRevision,
             updatedAt,
-            updatedAt);
+            updatedAt
+        );
 
     // A stored section nothing captured stays, so removing a module keeps its data. So does a property of a
     // stored object that the component no longer writes, such as a stat the content no longer defines.
     private static ImmutableArray<ModuleSaveSection> Sections(
         ImmutableArray<ModuleSaveSection> stored,
-        ImmutableArray<Contracts.Modules.ModuleSaveSection> captured)
+        ImmutableArray<Contracts.Modules.ModuleSaveSection> captured
+    )
     {
         var merged = stored.ToDictionary(section => section.Name, StringComparer.Ordinal);
         foreach (var section in captured)
         {
             var data = section.Data;
             // Variables keep their own unread data, and a variable that was removed must stay removed.
-            if (section.Name != VariableStore.CharacterSectionName
+            if (
+                section.Name != VariableStore.CharacterSectionName
                 && merged.TryGetValue(section.Name, out var old)
-                && !string.Equals(old.Data, data, StringComparison.Ordinal))
+                && !string.Equals(old.Data, data, StringComparison.Ordinal)
+            )
             {
                 data = Keep(old.Data, data);
             }
@@ -121,7 +128,10 @@ public static class CharacterSaves
     {
         try
         {
-            return JsonNode.Parse(stored) is JsonObject old && JsonNode.Parse(captured) is JsonObject next && Keep(old, next)
+            return
+                JsonNode.Parse(stored) is JsonObject old
+                && JsonNode.Parse(captured) is JsonObject next
+                && Keep(old, next)
                 ? next.ToJsonString()
                 : captured;
         }

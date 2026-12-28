@@ -27,7 +27,7 @@ public interface ICharacterPersistenceWorker
     /// <param name="record">The record to store.</param>
     /// <param name="disconnectPriority">Whether the write is a disconnect snapshot.</param>
     /// <returns><see langword="true"/> when the snapshot was accepted.</returns>
-    bool TryEnqueue(CryBits.Persistence.Models.CharacterRecord record, bool disconnectPriority);
+    bool TryEnqueue(Persistence.Models.CharacterRecord record, bool disconnectPriority);
 
     /// <summary>Whether a snapshot of the character is accepted and not yet stored.</summary>
     /// <param name="characterId">The durable character identity.</param>
@@ -51,12 +51,13 @@ public interface ICharacterPersistenceWorker
     /// <param name="history">Ledger rows written in the same transaction as the pair, or empty.</param>
     /// <returns><see langword="true"/> when the pair was accepted.</returns>
     bool TryEnqueueJointSave(
-        CryBits.Persistence.Models.CharacterRecord first,
-        CryBits.Persistence.Models.CharacterRecord second,
+        Persistence.Models.CharacterRecord first,
+        Persistence.Models.CharacterRecord second,
         string changeType,
         string changeJson,
         Guid changeId,
-        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default);
+        System.Collections.Immutable.ImmutableArray<Persistence.Models.ItemHistoryRecord> history = default
+    );
 
     /// <summary>Whether the joint save with this exact change identity is still pending.</summary>
     /// <param name="changeId">The identity supplied when the pair was enqueued.</param>
@@ -69,9 +70,7 @@ public interface ICharacterPersistenceWorker
 
     /// <summary>Writes one character together with what its change carries, such as a bank.</summary>
     /// <remarks>A worker without transactions refuses, so the move never happens.</remarks>
-    bool TryEnqueueChange(
-        CryBits.Persistence.Models.CharacterRecord record,
-        CryBits.Persistence.Outbox.OutboxMessage change) => false;
+    bool TryEnqueueChange(Persistence.Models.CharacterRecord record, Persistence.Outbox.OutboxMessage change) => false;
 
     /// <summary>Stops accepting snapshots and flushes everything already queued.</summary>
     /// <param name="timeout">The flush deadline, or <see langword="null"/> for the configured default.</param>

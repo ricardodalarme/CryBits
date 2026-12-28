@@ -73,12 +73,12 @@ internal static class MessageLimits
 
     public static string? LoginResultViolation(LoginResult value)
     {
-        if (value.ClientToServerRootKey.Length != 0 && value.ClientToServerRootKey.Length != 32)
+        if (value.ClientToServerRootKey.Length is not 0 and not 32)
         {
             return "A client-to-server root key is 0 or 32 bytes.";
         }
 
-        if (value.ServerToClientRootKey.Length != 0 && value.ServerToClientRootKey.Length != 32)
+        if (value.ServerToClientRootKey.Length is not 0 and not 32)
         {
             return "A server-to-client root key is 0 or 32 bytes.";
         }
@@ -95,12 +95,14 @@ internal static class MessageLimits
 
         if (value.ErrorCode != 0)
         {
-            if (value.AccountId != Guid.Empty
+            if (
+                value.AccountId != Guid.Empty
                 || value.ConnectToken.Length != 0
                 || value.ClientToServerRootKey.Length != 0
                 || value.ServerToClientRootKey.Length != 0
                 || value.GameHost.Length != 0
-                || value.GamePort != 0)
+                || value.GamePort != 0
+            )
             {
                 return "A failed login result carries no account, token, root key or game endpoint.";
             }
@@ -108,12 +110,14 @@ internal static class MessageLimits
             return null;
         }
 
-        if (value.AccountId == Guid.Empty
+        if (
+            value.AccountId == Guid.Empty
             || value.ConnectToken.Length is not (147 or 151)
             || value.ClientToServerRootKey.Length != 32
             || value.ServerToClientRootKey.Length != 32
             || string.IsNullOrEmpty(value.GameHost)
-            || value.GamePort == 0)
+            || value.GamePort == 0
+        )
         {
             return "A successful login result carries an account, token, both root keys and a game endpoint.";
         }

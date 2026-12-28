@@ -1,4 +1,3 @@
-using CryBits.Content.Maps;
 using CryBits.Core.Math;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
@@ -42,30 +41,23 @@ public sealed class MapViewport
     public const int WorldUnitsPerPixel = WorldUnits.PerTile / TilePixels;
 
     private static readonly int[] ZoomSteps = [1, 2, 3, 4, 6, 8, 12];
-
-    private CameraView _camera;
-    private TileRect _bounds;
-    private int _zoomIndex;
-    private bool _fitted;
     private long _panCarryX;
     private long _panCarryY;
 
-    private int _tileSize = TilePixels;
-
     /// <summary>The edge of one tile in art pixels at zoom one.</summary>
-    public int TileSize => _tileSize;
+    public int TileSize { get; private set; } = TilePixels;
 
     /// <summary>Uses the tile size of the open game, keeping the top-left corner in place.</summary>
     public void SetTileSize(int tileSize)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tileSize);
-        if (tileSize == _tileSize)
+        if (tileSize == TileSize)
         {
             return;
         }
 
-        _tileSize = tileSize;
-        _camera = CreateCamera(_camera.OriginX, _camera.OriginY, _zoomIndex, _camera.ViewportWidth, _camera.ViewportHeight);
+        TileSize = tileSize;
+        Camera = CreateCamera(Camera.OriginX, Camera.OriginY, ZoomIndex, Camera.ViewportWidth, Camera.ViewportHeight);
         ResetPanCarry();
         SnapAndClamp();
     }
@@ -76,8 +68,8 @@ public sealed class MapViewport
     /// <param name="bounds">The map bounds used to clamp panning. An empty rectangle disables clamping.</param>
     public MapViewport(int viewportWidth, int viewportHeight, TileRect bounds)
     {
-        _camera = CreateCamera(0, 0, 0, Math.Max(1, viewportWidth), Math.Max(1, viewportHeight));
-        _bounds = bounds;
+        Camera = CreateCamera(0, 0, 0, Math.Max(1, viewportWidth), Math.Max(1, viewportHeight));
+        Bounds = bounds;
         Clamp();
     }
 
@@ -85,22 +77,22 @@ public sealed class MapViewport
     public static int ZoomStepCount => ZoomSteps.Length;
 
     /// <summary>The camera view the canvas renders with.</summary>
-    public CameraView Camera => _camera;
+    public CameraView Camera { get; private set; }
 
     /// <summary>The current zoom step index.</summary>
-    public int ZoomIndex => _zoomIndex;
+    public int ZoomIndex { get; private set; }
 
     /// <summary>The number of screen pixels one authored art pixel covers at the current step.</summary>
-    public int Zoom => ZoomSteps[_zoomIndex];
+    public int Zoom => ZoomSteps[ZoomIndex];
 
     /// <summary>The viewport width in screen pixels.</summary>
-    public int ViewportWidth => _camera.ViewportWidth;
+    public int ViewportWidth => Camera.ViewportWidth;
 
     /// <summary>The viewport height in screen pixels.</summary>
-    public int ViewportHeight => _camera.ViewportHeight;
+    public int ViewportHeight => Camera.ViewportHeight;
 
     /// <summary>The map bounds panning is clamped to.</summary>
-    public TileRect Bounds => _bounds;
+    public TileRect Bounds { get; private set; }
 
     /// <summary>The tile under a viewport pixel.</summary>
     /// <param name="screenX">The horizontal viewport pixel.</param>
@@ -112,11 +104,12 @@ public sealed class MapViewport
     /// </remarks>
     public TilePosition ScreenToTile(int screenX, int screenY)
     {
-        int worldX = ScreenToWorldX(screenX);
-        int worldY = ScreenToWorldY(screenY);
+        var worldX = ScreenToWorldX(screenX);
+        var worldY = ScreenToWorldY(screenY);
         return new TilePosition(
             checked((int)FloorDiv(worldX, WorldUnits.PerTile)),
-            checked((int)FloorDiv(worldY, WorldUnits.PerTile)));
+            checked((int)FloorDiv(worldY, WorldUnits.PerTile))
+        );
     }
 
     /// <summary>The exact world position under a viewport pixel.</summary>
@@ -133,28 +126,29 @@ public sealed class MapViewport
     public CanvasPixel TileToScreenPixel(TilePosition tile) =>
         WorldToPixel(
             checked((int)((long)tile.X * WorldUnits.PerTile)),
-            checked((int)((long)tile.Y * WorldUnits.PerTile)));
+            checked((int)((long)tile.Y * WorldUnits.PerTile))
+        );
 
     /// <summary>Maps a tile's top-left corner to fractional screen pixels.</summary>
     /// <param name="tile">The tile to project.</param>
     /// <returns>The screen position in pixels.</returns>
     public PointF TileToScreen(TilePosition tile)
     {
-        long worldX = (long)tile.X * WorldUnits.PerTile;
-        long worldY = (long)tile.Y * WorldUnits.PerTile;
-        return _camera.WorldToScreen(checked((int)worldX), checked((int)worldY));
+        var worldX = (long)tile.X * WorldUnits.PerTile;
+        var worldY = (long)tile.Y * WorldUnits.PerTile;
+        return Camera.WorldToScreen(checked((int)worldX), checked((int)worldY));
     }
 
     /// <summary>Returns whether a tile lies inside the map bounds.</summary>
     /// <param name="tile">The tile to test.</param>
     /// <returns><see langword="true"/> when the tile is inside the authored bounds.</returns>
-    public bool Contains(TilePosition tile) => _bounds.Contains(tile);
+    public bool Contains(TilePosition tile) => Bounds.Contains(tile);
 
     /// <summary>Replaces the map bounds the viewport clamps to.</summary>
     /// <param name="bounds">The new bounds. An empty rectangle disables clamping.</param>
     public void SetBounds(TileRect bounds)
     {
-        _bounds = bounds;
+        Bounds = bounds;
         Clamp();
     }
 
@@ -165,13 +159,13 @@ public sealed class MapViewport
     {
         width = Math.Max(1, width);
         height = Math.Max(1, height);
-        if (width == _camera.ViewportWidth && height == _camera.ViewportHeight)
+        if (width == Camera.ViewportWidth && height == Camera.ViewportHeight)
         {
             return;
         }
 
-        _camera = _camera.WithViewport(width, height);
-        if (_fitted)
+        Camera = Camera.WithViewport(width, height);
+        if (IsFitted)
         {
             Fit();
         }
@@ -185,14 +179,17 @@ public sealed class MapViewport
     /// <param name="tile">The tile to centre.</param>
     public void CenterOn(TilePosition tile)
     {
-        long centreX = ((long)tile.X * WorldUnits.PerTile) + (WorldUnits.PerTile / 2);
-        long centreY = ((long)tile.Y * WorldUnits.PerTile) + (WorldUnits.PerTile / 2);
-        long viewportWidthUnits = (long)_camera.ViewportWidth * _camera.ZoomDenominator / _camera.ZoomNumerator;
-        long viewportHeightUnits = (long)_camera.ViewportHeight * _camera.ZoomDenominator / _camera.ZoomNumerator;
+        var centreX = ((long)tile.X * WorldUnits.PerTile) + (WorldUnits.PerTile / 2);
+        var centreY = ((long)tile.Y * WorldUnits.PerTile) + (WorldUnits.PerTile / 2);
+        var viewportWidthUnits = (long)Camera.ViewportWidth * Camera.ZoomDenominator / Camera.ZoomNumerator;
+        var viewportHeightUnits = (long)Camera.ViewportHeight * Camera.ZoomDenominator / Camera.ZoomNumerator;
 
-        _camera = _camera.WithOrigin(new WorldPosition(
-            checked((int)(centreX - (viewportWidthUnits / 2))),
-            checked((int)(centreY - (viewportHeightUnits / 2)))));
+        Camera = Camera.WithOrigin(
+            new WorldPosition(
+                checked((int)(centreX - (viewportWidthUnits / 2))),
+                checked((int)(centreY - (viewportHeightUnits / 2)))
+            )
+        );
         ResetPanCarry();
         SnapAndClamp();
     }
@@ -205,34 +202,35 @@ public sealed class MapViewport
     public bool SetZoom(int zoomIndex, int anchorX, int anchorY)
     {
         zoomIndex = Math.Clamp(zoomIndex, 0, ZoomSteps.Length - 1);
-        if (zoomIndex == _zoomIndex && !_fitted)
+        if (zoomIndex == ZoomIndex && !IsFitted)
         {
             return false;
         }
 
         // The world position under the anchor must not move. The new origin follows from solving
         // screen = (world - origin) * zoom / 32 for origin.
-        int anchorWorldX = ScreenToWorldX(anchorX);
-        int anchorWorldY = ScreenToWorldY(anchorY);
+        var anchorWorldX = ScreenToWorldX(anchorX);
+        var anchorWorldY = ScreenToWorldY(anchorY);
         long numerator = ZoomSteps[zoomIndex];
-        long originX = (long)anchorWorldX - FloorDiv((long)anchorX * WorldUnits.PerTile, numerator * _tileSize);
-        long originY = (long)anchorWorldY - FloorDiv((long)anchorY * WorldUnits.PerTile, numerator * _tileSize);
+        var originX = anchorWorldX - FloorDiv((long)anchorX * WorldUnits.PerTile, numerator * TileSize);
+        var originY = anchorWorldY - FloorDiv((long)anchorY * WorldUnits.PerTile, numerator * TileSize);
 
-        _zoomIndex = zoomIndex;
-        _fitted = false;
-        _camera = CreateCamera(
+        ZoomIndex = zoomIndex;
+        IsFitted = false;
+        Camera = CreateCamera(
             checked((int)originX),
             checked((int)originY),
-            _zoomIndex,
-            _camera.ViewportWidth,
-            _camera.ViewportHeight);
+            ZoomIndex,
+            Camera.ViewportWidth,
+            Camera.ViewportHeight
+        );
         ResetPanCarry();
         SnapAndClamp();
         return true;
     }
 
     /// <summary>Whether the whole map is shown, below the smallest zoom step.</summary>
-    public bool IsFitted => _fitted;
+    public bool IsFitted { get; private set; }
 
     /// <summary>
     /// Zooms one step about a screen point. Zooming out past the smallest step shows the whole map.
@@ -244,48 +242,49 @@ public sealed class MapViewport
             return false;
         }
 
-        if (_fitted)
+        if (IsFitted)
         {
             return direction > 0 && SetZoom(0, anchorX, anchorY);
         }
 
-        if (direction < 0 && _zoomIndex == 0)
+        if (direction < 0 && ZoomIndex == 0)
         {
-            return !_bounds.IsEmpty &&
-                   ((long)_bounds.Width * _tileSize > ViewportWidth || (long)_bounds.Height * _tileSize > ViewportHeight) &&
-                   Fit();
+            return !Bounds.IsEmpty
+                && ((long)Bounds.Width * TileSize > ViewportWidth || (long)Bounds.Height * TileSize > ViewportHeight)
+                && Fit();
         }
 
-        return SetZoom(_zoomIndex + Math.Sign(direction), anchorX, anchorY);
+        return SetZoom(ZoomIndex + Math.Sign(direction), anchorX, anchorY);
     }
 
     /// <summary>Scales the view so that the whole map is visible.</summary>
     public bool Fit()
     {
-        if (_bounds.IsEmpty)
+        if (Bounds.IsEmpty)
         {
             return false;
         }
 
-        long width = (long)_bounds.Width * WorldUnits.PerTile;
-        long height = (long)_bounds.Height * WorldUnits.PerTile;
+        var width = (long)Bounds.Width * WorldUnits.PerTile;
+        var height = (long)Bounds.Height * WorldUnits.PerTile;
         long numerator = ViewportWidth;
-        long denominator = width;
-        if ((long)ViewportHeight * width < (long)ViewportWidth * height)
+        var denominator = width;
+        if (ViewportHeight * width < ViewportWidth * height)
         {
             (numerator, denominator) = (ViewportHeight, height);
         }
 
         var divisor = Gcd(numerator, denominator);
-        _fitted = true;
-        _zoomIndex = 0;
-        _camera = new CameraView(
-            _bounds.X * WorldUnits.PerTile,
-            _bounds.Y * WorldUnits.PerTile,
+        IsFitted = true;
+        ZoomIndex = 0;
+        Camera = new CameraView(
+            Bounds.X * WorldUnits.PerTile,
+            Bounds.Y * WorldUnits.PerTile,
             checked((int)(numerator / divisor)),
             checked((int)(denominator / divisor)),
             ViewportWidth,
-            ViewportHeight);
+            ViewportHeight
+        );
         ResetPanCarry();
         return true;
     }
@@ -313,17 +312,20 @@ public sealed class MapViewport
             return;
         }
 
-        _panCarryX += (long)deltaX * _camera.ZoomDenominator;
-        _panCarryY += (long)deltaY * _camera.ZoomDenominator;
+        _panCarryX += (long)deltaX * Camera.ZoomDenominator;
+        _panCarryY += (long)deltaY * Camera.ZoomDenominator;
 
-        long worldDeltaX = _panCarryX / _camera.ZoomNumerator;
-        long worldDeltaY = _panCarryY / _camera.ZoomNumerator;
-        _panCarryX -= worldDeltaX * _camera.ZoomNumerator;
-        _panCarryY -= worldDeltaY * _camera.ZoomNumerator;
+        var worldDeltaX = _panCarryX / Camera.ZoomNumerator;
+        var worldDeltaY = _panCarryY / Camera.ZoomNumerator;
+        _panCarryX -= worldDeltaX * Camera.ZoomNumerator;
+        _panCarryY -= worldDeltaY * Camera.ZoomNumerator;
 
-        _camera = _camera.WithOrigin(new WorldPosition(
-            checked((int)(_camera.OriginX - worldDeltaX)),
-            checked((int)(_camera.OriginY - worldDeltaY))));
+        Camera = Camera.WithOrigin(
+            new WorldPosition(
+                checked((int)(Camera.OriginX - worldDeltaX)),
+                checked((int)(Camera.OriginY - worldDeltaY))
+            )
+        );
         Clamp();
     }
 
@@ -337,53 +339,48 @@ public sealed class MapViewport
     /// <summary>Constrains the viewport to the map bounds without changing the zoom.</summary>
     public void Clamp()
     {
-        if (_fitted || _bounds.IsEmpty)
+        if (IsFitted || Bounds.IsEmpty)
         {
             return;
         }
 
-        int step = PixelStep();
-        long viewportWidthUnits = CeilDiv(
-            (long)_camera.ViewportWidth * _camera.ZoomDenominator,
-            _camera.ZoomNumerator);
-        long viewportHeightUnits = CeilDiv(
-            (long)_camera.ViewportHeight * _camera.ZoomDenominator,
-            _camera.ZoomNumerator);
+        var step = PixelStep();
+        var viewportWidthUnits = CeilDiv((long)Camera.ViewportWidth * Camera.ZoomDenominator, Camera.ZoomNumerator);
+        var viewportHeightUnits = CeilDiv((long)Camera.ViewportHeight * Camera.ZoomDenominator, Camera.ZoomNumerator);
 
-        long minX = FloorDiv((long)_bounds.X * WorldUnits.PerTile, step) * step;
-        long minY = FloorDiv((long)_bounds.Y * WorldUnits.PerTile, step) * step;
-        long maxX = (FloorDiv(((long)_bounds.X + _bounds.Width) * WorldUnits.PerTile, step) * step) - viewportWidthUnits;
-        long maxY = (FloorDiv(((long)_bounds.Y + _bounds.Height) * WorldUnits.PerTile, step) * step) - viewportHeightUnits;
+        var minX = FloorDiv((long)Bounds.X * WorldUnits.PerTile, step) * step;
+        var minY = FloorDiv((long)Bounds.Y * WorldUnits.PerTile, step) * step;
+        var maxX = (FloorDiv(((long)Bounds.X + Bounds.Width) * WorldUnits.PerTile, step) * step) - viewportWidthUnits;
+        var maxY = (FloorDiv(((long)Bounds.Y + Bounds.Height) * WorldUnits.PerTile, step) * step) - viewportHeightUnits;
 
-        _camera = _camera.WithOrigin(new WorldPosition(
-            checked((int)ClampAxis(_camera.OriginX, minX, maxX)),
-            checked((int)ClampAxis(_camera.OriginY, minY, maxY))));
+        Camera = Camera.WithOrigin(
+            new WorldPosition(
+                checked((int)ClampAxis(Camera.OriginX, minX, maxX)),
+                checked((int)ClampAxis(Camera.OriginY, minY, maxY))
+            )
+        );
     }
 
     /// <summary>Maps a screen pixel to the world X of its top-left corner.</summary>
     private int ScreenToWorldX(int screenX) =>
-        checked(_camera.OriginX + (int)FloorDiv(
-            (long)screenX * _camera.ZoomDenominator,
-            _camera.ZoomNumerator));
+        checked(Camera.OriginX + (int)FloorDiv((long)screenX * Camera.ZoomDenominator, Camera.ZoomNumerator));
 
     /// <summary>Maps a screen pixel to the world Y of its top-left corner.</summary>
     private int ScreenToWorldY(int screenY) =>
-        checked(_camera.OriginY + (int)FloorDiv(
-            (long)screenY * _camera.ZoomDenominator,
-            _camera.ZoomNumerator));
+        checked(Camera.OriginY + (int)FloorDiv((long)screenY * Camera.ZoomDenominator, Camera.ZoomNumerator));
 
     /// <summary>Maps integer world coordinates to the screen pixel that contains them.</summary>
     private CanvasPixel WorldToPixel(int worldX, int worldY) =>
         new(
-            checked((int)FloorDiv((long)(worldX - _camera.OriginX) * _camera.ZoomNumerator, _camera.ZoomDenominator)),
-            checked((int)FloorDiv((long)(worldY - _camera.OriginY) * _camera.ZoomNumerator, _camera.ZoomDenominator)));
+            checked((int)FloorDiv((long)(worldX - Camera.OriginX) * Camera.ZoomNumerator, Camera.ZoomDenominator)),
+            checked((int)FloorDiv((long)(worldY - Camera.OriginY) * Camera.ZoomNumerator, Camera.ZoomDenominator))
+        );
 
-    private static long ClampAxis(int value, long min, long max) =>
-        max < min ? min : Math.Clamp(value, min, max);
+    private static long ClampAxis(int value, long min, long max) => max < min ? min : Math.Clamp(value, min, max);
 
     private static long CeilDiv(long value, long divisor)
     {
-        long quotient = value / divisor;
+        var quotient = value / divisor;
         if (value % divisor > 0)
         {
             quotient++;
@@ -395,31 +392,28 @@ public sealed class MapViewport
     /// <summary>Snaps the origin to the camera pixel grid and then clamps it to the map bounds.</summary>
     private void SnapAndClamp()
     {
-        int step = PixelStep();
-        _camera = _camera.WithOrigin(new WorldPosition(
-            checked((int)(FloorDiv(_camera.OriginX, step) * step)),
-            checked((int)(FloorDiv(_camera.OriginY, step) * step))));
+        var step = PixelStep();
+        Camera = Camera.WithOrigin(
+            new WorldPosition(
+                checked((int)(FloorDiv(Camera.OriginX, step) * step)),
+                checked((int)(FloorDiv(Camera.OriginY, step) * step))
+            )
+        );
         Clamp();
     }
 
     /// <summary>The largest world-unit step that still maps to a whole screen pixel.</summary>
-    private int PixelStep() =>
-        _camera.ZoomDenominator / (int)Gcd(_camera.ZoomNumerator, _camera.ZoomDenominator);
+    private int PixelStep() => Camera.ZoomDenominator / (int)Gcd(Camera.ZoomNumerator, Camera.ZoomDenominator);
 
     // A tile size that does not divide the world units of a tile, such as 48, keeps the exact ratio.
-    private CameraView CreateCamera(
-        int originX,
-        int originY,
-        int zoomIndex,
-        int viewportWidth,
-        int viewportHeight) =>
-        WorldUnits.PerTile % _tileSize == 0
-            ? new(originX, originY, ZoomSteps[zoomIndex], WorldUnits.PerTile / _tileSize, viewportWidth, viewportHeight)
-            : new(originX, originY, ZoomSteps[zoomIndex] * _tileSize, WorldUnits.PerTile, viewportWidth, viewportHeight);
+    private CameraView CreateCamera(int originX, int originY, int zoomIndex, int viewportWidth, int viewportHeight) =>
+        WorldUnits.PerTile % TileSize == 0
+            ? new(originX, originY, ZoomSteps[zoomIndex], WorldUnits.PerTile / TileSize, viewportWidth, viewportHeight)
+            : new(originX, originY, ZoomSteps[zoomIndex] * TileSize, WorldUnits.PerTile, viewportWidth, viewportHeight);
 
     private static long FloorDiv(long value, long divisor)
     {
-        long quotient = value / divisor;
+        var quotient = value / divisor;
         if (value % divisor < 0)
         {
             quotient--;

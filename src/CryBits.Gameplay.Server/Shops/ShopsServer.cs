@@ -11,9 +11,13 @@ public sealed class ShopsServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .SendEvent<ShopOpenedEvent>(static (in ShopOpenedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity))
-            .SendEvent<ShopClosedEvent>(static (in ShopClosedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity))
-            .SendEvent<ShopPurchaseEvent>(static (in ShopPurchaseEvent f, IEventViewer viewer) => viewer.Sees(f.Entity))
-            .SendEvent<ShopSaleEvent>(static (in ShopSaleEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
+            .SendEvent(
+                static (in ShopOpenedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity)
+            )
+            .SendEvent(
+                static (in ShopClosedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity)
+            )
+            .SendEvent(static (in ShopPurchaseEvent f, IEventViewer viewer) => viewer.Sees(f.Entity))
+            .SendEvent(static (in ShopSaleEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
     }
 }

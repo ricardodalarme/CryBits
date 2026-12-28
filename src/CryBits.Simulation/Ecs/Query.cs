@@ -76,10 +76,7 @@ public readonly struct QueryEnumerable<T1, T2>
     private readonly ComponentColumn<T1> _first;
     private readonly ComponentColumn<T2> _second;
 
-    internal QueryEnumerable(
-        EntityTable entities,
-        ComponentColumn<T1> first,
-        ComponentColumn<T2> second)
+    internal QueryEnumerable(EntityTable entities, ComponentColumn<T1> first, ComponentColumn<T2> second)
     {
         _entities = entities;
         _first = first;
@@ -97,10 +94,7 @@ public readonly struct QueryEnumerable<T1, T2>
         private readonly ComponentColumn<T1> _first;
         private readonly ComponentColumn<T2> _second;
 
-        internal Enumerator(
-            EntityTable entities,
-            ComponentColumn<T1> first,
-            ComponentColumn<T2> second)
+        internal Enumerator(EntityTable entities, ComponentColumn<T1> first, ComponentColumn<T2> second)
         {
             _alive = entities.Alive();
             _first = first;
@@ -151,7 +145,8 @@ public readonly struct QueryEnumerable<T1, T2, T3>
         EntityTable entities,
         ComponentColumn<T1> first,
         ComponentColumn<T2> second,
-        ComponentColumn<T3> third)
+        ComponentColumn<T3> third
+    )
     {
         _entities = entities;
         _first = first;
@@ -175,7 +170,8 @@ public readonly struct QueryEnumerable<T1, T2, T3>
             EntityTable entities,
             ComponentColumn<T1> first,
             ComponentColumn<T2> second,
-            ComponentColumn<T3> third)
+            ComponentColumn<T3> third
+        )
         {
             _alive = entities.Alive();
             _first = first;

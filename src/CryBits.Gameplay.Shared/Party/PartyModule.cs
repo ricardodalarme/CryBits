@@ -9,8 +9,7 @@ public sealed class PartyModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game
-            .AddCommand<InviteToParty>()
+        game.AddCommand<InviteToParty>()
             .AddCommand<AcceptParty>()
             .AddCommand<LeaveParty>()
             .AddEvent<PartyChangedEvent>()

@@ -1,11 +1,11 @@
+using System.Buffers.Binary;
+using System.Collections.Immutable;
+using System.Text;
 using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Core.Hashing;
 using HarfBuzzSharp;
 using SkiaSharp;
-using System.Buffers.Binary;
-using System.Collections.Immutable;
-using System.Text;
 
 namespace CryBits.Content.Pipeline.Assets;
 
@@ -13,10 +13,7 @@ namespace CryBits.Content.Pipeline.Assets;
 /// <param name="Descriptor">The font descriptor for the content catalog.</param>
 /// <param name="Font">The glyph and kerning metadata.</param>
 /// <param name="Pages">The glyph atlas pages, already indexed globally.</param>
-internal sealed record FontBuildResult(
-    AssetDescriptor Descriptor,
-    CompiledFont Font,
-    ImmutableArray<AtlasPage> Pages);
+internal sealed record FontBuildResult(AssetDescriptor Descriptor, CompiledFont Font, ImmutableArray<AtlasPage> Pages);
 
 /// <summary>
 /// Rasterizes a TrueType/OpenType font into deterministic glyph atlases and metrics.
@@ -66,7 +63,8 @@ internal static class FontAtlasBuilder
         AssetRequest request,
         ImmutableArray<int> textCodepoints,
         int firstPageIndex,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(diagnostics);
@@ -84,7 +82,8 @@ internal static class FontAtlasBuilder
                 CompileDiagnosticCodes.MissingAssetFile,
                 "The font cannot be read.",
                 source,
-                "Check that the path is correct and the file is readable.");
+                "Check that the path is correct and the file is readable."
+            );
             return null;
         }
 
@@ -95,7 +94,8 @@ internal static class FontAtlasBuilder
                 CompileDiagnosticCodes.AssetDecode,
                 "The font file is not a readable TrueType or OpenType font.",
                 source,
-                "Replace the file with a valid .ttf or .otf font.");
+                "Replace the file with a valid .ttf or .otf font."
+            );
             return null;
         }
 
@@ -111,7 +111,8 @@ internal static class FontAtlasBuilder
                 CompileDiagnosticCodes.FontInvalid,
                 "The font declares no usable units-per-em.",
                 source,
-                "Use a font whose head table declares a positive unitsPerEm.");
+                "Use a font whose head table declares a positive unitsPerEm."
+            );
             return null;
         }
 
@@ -133,15 +134,7 @@ internal static class FontAtlasBuilder
                 LinearMetrics = true,
             };
 
-            var metrics = BuildSize(
-                request.Id.Value,
-                size,
-                unitsPerEm,
-                hbFont,
-                font,
-                codepoints,
-                text,
-                diagnostics);
+            var metrics = BuildSize(request.Id.Value, size, unitsPerEm, hbFont, font, codepoints, text, diagnostics);
             if (metrics is null)
             {
                 continue;
@@ -163,9 +156,11 @@ internal static class FontAtlasBuilder
                 diagnostics.Error(
                     CompileDiagnosticCodes.AtlasOverflow,
                     FormattableString.Invariant(
-                        $"A glyph at size {size} does not fit inside a {PageWidth}x{PageHeight} atlas page."),
+                        $"A glyph at size {size} does not fit inside a {PageWidth}x{PageHeight} atlas page."
+                    ),
                     source,
-                    "Use a smaller font size.");
+                    "Use a smaller font size."
+                );
                 continue;
             }
 
@@ -207,19 +202,23 @@ internal static class FontAtlasBuilder
                     glyph.Height,
                     glyph.Advance,
                     glyph.BearingX,
-                    glyph.BearingY);
+                    glyph.BearingY
+                );
             }
 
             for (var i = 0; i < pageCount; i++)
             {
                 var pixels = ImmutableArray.Create(buffers[i]);
-                pages.Add(new AtlasPage(
-                    pageIndex + i,
-                    PageWidth,
-                    PageHeight,
-                    AtlasPageFormat.Alpha8,
-                    ContentHash.From(pixels.AsSpan()),
-                    pixels));
+                pages.Add(
+                    new AtlasPage(
+                        pageIndex + i,
+                        PageWidth,
+                        PageHeight,
+                        AtlasPageFormat.Alpha8,
+                        ContentHash.From(pixels.AsSpan()),
+                        pixels
+                    )
+                );
             }
 
             pageIndex += pageCount;
@@ -233,14 +232,17 @@ internal static class FontAtlasBuilder
                 ascent = ScaleToPixels(unitsPerEm, size, unitsPerEm);
             }
 
-            sizes.Add(new FontSize(
-                size,
-                unitsPerEm,
-                ascent,
-                descent,
-                ascent + descent + lineGap,
-                ImmutableArray.Create(finalGlyphs),
-                BuildKerning(hbFont, font, face, codepoints, size, unitsPerEm)));
+            sizes.Add(
+                new FontSize(
+                    size,
+                    unitsPerEm,
+                    ascent,
+                    descent,
+                    ascent + descent + lineGap,
+                    ImmutableArray.Create(finalGlyphs),
+                    BuildKerning(hbFont, font, face, codepoints, size, unitsPerEm)
+                )
+            );
         }
 
         var descriptor = new AssetDescriptor(
@@ -251,12 +253,14 @@ internal static class FontAtlasBuilder
             0,
             request.PivotX,
             request.PivotY,
-            firstPageIndex);
+            firstPageIndex
+        );
 
         return new FontBuildResult(
             descriptor,
             new CompiledFont(request.Id, typeface.FamilyName ?? "unknown", sizes.ToImmutable()),
-            pages.ToImmutable());
+            pages.ToImmutable()
+        );
     }
 
     private static List<int> CollectCodepoints(AssetRequest request, HashSet<int> text)
@@ -298,7 +302,8 @@ internal static class FontAtlasBuilder
         SKFont font,
         List<int> codepoints,
         HashSet<int> text,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         var glyphs = new List<GlyphBitmap>(codepoints.Count);
         foreach (var codepoint in codepoints)
@@ -312,18 +317,22 @@ internal static class FontAtlasBuilder
                     diagnostics.Error(
                         CompileDiagnosticCodes.MissingGlyph,
                         FormattableString.Invariant(
-                            $"The font has no glyph for the authored text codepoint {GlyphText(codepoint)}."),
+                            $"The font has no glyph for the authored text codepoint {GlyphText(codepoint)}."
+                        ),
                         glyphSource,
-                        "Use a font that covers the codepoint or change the localized text.");
+                        "Use a font that covers the codepoint or change the localized text."
+                    );
                 }
                 else
                 {
                     diagnostics.Warning(
                         CompileDiagnosticCodes.MissingGlyph,
                         FormattableString.Invariant(
-                            $"The font has no glyph for the requested codepoint {GlyphText(codepoint)}."),
+                            $"The font has no glyph for the requested codepoint {GlyphText(codepoint)}."
+                        ),
                         glyphSource,
-                        "Remove the codepoint from the font request or use a font that covers it.");
+                        "Remove the codepoint from the font request or use a font that covers it."
+                    );
                 }
 
                 continue;
@@ -386,7 +395,8 @@ internal static class FontAtlasBuilder
         Face face,
         List<int> codepoints,
         int size,
-        int unitsPerEm)
+        int unitsPerEm
+    )
     {
         var pairs = new List<FontKerning>();
         var legacyKerning = ReadLegacyKerning(face);
@@ -420,7 +430,7 @@ internal static class FontAtlasBuilder
                 // HarfBuzz reports OpenType feature kerning; the legacy kern table is read directly
                 // because not every font build exposes it through the font functions.
                 var adjustmentUnits = hbFont.GetHorizontalGlyphKerning(leftGlyph, rightGlyph);
-                if (legacyKerning.TryGetValue(((ushort)leftGlyph, (ushort)rightGlyph), out var legacyValue))
+                if (legacyKerning.TryGetValue((leftGlyph, rightGlyph), out var legacyValue))
                 {
                     adjustmentUnits += legacyValue;
                 }
@@ -433,7 +443,7 @@ internal static class FontAtlasBuilder
             }
         }
 
-        return ImmutableArray.CreateRange(pairs);
+        return [.. pairs];
     }
 
     /// <summary>Reads the legacy horizontal <c>kern</c> table (version 0, format 0 subtables).</summary>
@@ -496,15 +506,11 @@ internal static class FontAtlasBuilder
     {
         var scaled = (long)fontUnits * size;
         var half = unitsPerEm / 2;
-        var rounded = scaled >= 0
-            ? (scaled + half) / unitsPerEm
-            : -((-scaled + half) / unitsPerEm);
+        var rounded = scaled >= 0 ? (scaled + half) / unitsPerEm : -((-scaled + half) / unitsPerEm);
         return checked((int)rounded);
     }
 
-    private static AtlasPlacement<int> FindPlacement(
-        ImmutableArray<AtlasPlacement<int>> placements,
-        int key)
+    private static AtlasPlacement<int> FindPlacement(ImmutableArray<AtlasPlacement<int>> placements, int key)
     {
         foreach (var placement in placements)
         {
@@ -515,7 +521,8 @@ internal static class FontAtlasBuilder
         }
 
         throw new InvalidOperationException(
-            FormattableString.Invariant($"No atlas placement exists for glyph index {key}."));
+            FormattableString.Invariant($"No atlas placement exists for glyph index {key}.")
+        );
     }
 
     private static void Blit(byte[] source, int width, int height, byte[] destination, int x, int y)
@@ -526,8 +533,7 @@ internal static class FontAtlasBuilder
         }
     }
 
-    private static string GlyphText(int codepoint) =>
-        FormattableString.Invariant($"U+{codepoint:X4}");
+    private static string GlyphText(int codepoint) => FormattableString.Invariant($"U+{codepoint:X4}");
 
     private sealed record GlyphBitmap(
         int Codepoint,
@@ -537,5 +543,6 @@ internal static class FontAtlasBuilder
         int Height,
         int BearingX,
         int BearingY,
-        byte[]? Pixels);
+        byte[]? Pixels
+    );
 }

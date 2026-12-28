@@ -1,13 +1,11 @@
+using System.Text;
 using CryBits.Content.Assets;
+using CryBits.Content.Bundles;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Content.Pipeline;
-using CryBits.Content.Pipeline.Assets;
-using CryBits.Content.Bundles;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using SkiaSharp;
-using System.Text;
 
 namespace CryBits.Content.Pipeline.Tests.Compiler;
 
@@ -73,8 +71,7 @@ internal sealed class CompilerTestWorkspace : IDisposable
     public static readonly Guid UiDocumentId = Guid.Parse("99999999-0000-0000-0000-00000000000d");
 
     /// <summary>The publication revision used by every compile.</summary>
-    public static readonly ContentRevision Revision =
-        new(Guid.Parse("aaaaaaaa-0000-0000-0000-00000000000e"));
+    public static readonly ContentRevision Revision = new(Guid.Parse("aaaaaaaa-0000-0000-0000-00000000000e"));
 
     /// <summary>The authoring file that carries every definition.</summary>
     public const string DefinitionsPath = "definitions/core.json";
@@ -91,11 +88,9 @@ internal sealed class CompilerTestWorkspace : IDisposable
     /// <summary>The UI document path.</summary>
     public const string UiPath = "ui/hud.json";
 
-    private readonly string _root;
-
     private CompilerTestWorkspace(string root, WorkspaceFiles files)
     {
-        _root = root;
+        Root = root;
         Files = files;
         WriteFiles();
     }
@@ -104,13 +99,13 @@ internal sealed class CompilerTestWorkspace : IDisposable
     public WorkspaceFiles Files { get; }
 
     /// <summary>The temporary root directory.</summary>
-    public string Root => _root;
+    public string Root { get; }
 
     /// <summary>The authoring root directory.</summary>
-    public string AuthoringRoot => Path.Combine(_root, "content");
+    public string AuthoringRoot => Path.Combine(Root, "content");
 
     /// <summary>The asset root directory.</summary>
-    public string AssetRoot => Path.Combine(_root, "assets");
+    public string AssetRoot => Path.Combine(Root, "assets");
 
     /// <summary>The content schema version used by every compile.</summary>
     public static ContentSchemaVersion SchemaVersion => ContentSchemaVersion.Current;
@@ -120,9 +115,7 @@ internal sealed class CompilerTestWorkspace : IDisposable
     /// <returns>The workspace, which deletes itself on dispose.</returns>
     public static CompilerTestWorkspace Create(Action<WorkspaceFiles>? customize = null)
     {
-        var root = Path.Combine(
-            Path.GetTempPath(),
-            "crybits-w2f-" + Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(Path.GetTempPath(), "crybits-w2f-" + Guid.NewGuid().ToString("N"));
         var files = WorkspaceFiles.CreateDefault();
         customize?.Invoke(files);
         Directory.CreateDirectory(root);
@@ -137,16 +130,11 @@ internal sealed class CompilerTestWorkspace : IDisposable
     public ContentCompileResult Compile(
         bool strict = true,
         string? outputPath = null,
-        ContentVocabulary? effects = null) =>
+        ContentVocabulary? effects = null
+    ) =>
         ContentCompiler.Compile(
-            new ContentCompileRequest(
-                AuthoringRoot,
-                AssetRoot,
-                Revision,
-                SchemaVersion,
-                strict,
-                outputPath,
-                effects));
+            new ContentCompileRequest(AuthoringRoot, AssetRoot, Revision, SchemaVersion, strict, outputPath, effects)
+        );
 
     /// <summary>Compiles the workspace and returns the bundle bytes.</summary>
     /// <param name="strict">Whether warnings block.</param>
@@ -154,9 +142,10 @@ internal sealed class CompilerTestWorkspace : IDisposable
     /// <returns>The bundle bytes and the compile result.</returns>
     public (byte[] Bytes, ContentCompileResult Result) CompileToBytes(
         bool strict = true,
-        ContentVocabulary? effects = null)
+        ContentVocabulary? effects = null
+    )
     {
-        var output = Path.Combine(_root, "out", "content.cbz");
+        var output = Path.Combine(Root, "out", "content.cbz");
         var result = Compile(strict, output, effects);
         Assert.True(result.Success, Describe(result));
         return (File.ReadAllBytes(output), result);
@@ -170,8 +159,7 @@ internal sealed class CompilerTestWorkspace : IDisposable
     {
         var read = ContentBundleReader.Read(bytes, schemaHash);
         Assert.True(read.Success, read.Error?.Message);
-        var section = read.Bundle!.Sections.First(
-            static section => section.Id == ContentSectionId.Assets);
+        var section = read.Bundle!.Sections.First(static section => section.Id == ContentSectionId.Assets);
         return AssetSectionCodec.Read(section.Payload.Span);
     }
 
@@ -181,17 +169,19 @@ internal sealed class CompilerTestWorkspace : IDisposable
     public static string Describe(ContentCompileResult result) =>
         string.Join(
             Environment.NewLine,
-            result.Diagnostics.Select(
-                static diagnostic => $"{diagnostic.Severity} {diagnostic.Code} [{diagnostic.Source}]: {diagnostic.Message}"));
+            result.Diagnostics.Select(static diagnostic =>
+                $"{diagnostic.Severity} {diagnostic.Code} [{diagnostic.Source}]: {diagnostic.Message}"
+            )
+        );
 
     /// <inheritdoc />
     public void Dispose()
     {
         try
         {
-            if (Directory.Exists(_root))
+            if (Directory.Exists(Root))
             {
-                Directory.Delete(_root, recursive: true);
+                Directory.Delete(Root, recursive: true);
             }
         }
         catch (IOException)
@@ -222,10 +212,10 @@ internal sealed class CompilerTestWorkspace : IDisposable
 internal sealed class WorkspaceFiles
 {
     /// <summary>The authoring documents keyed by forward-slash relative path.</summary>
-    public SortedDictionary<string, string> Authoring { get; } = new(StringComparer.Ordinal);
+    public SortedDictionary<string, string> Authoring { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>The binary assets keyed by forward-slash relative path.</summary>
-    public SortedDictionary<string, byte[]> Assets { get; } = new(StringComparer.Ordinal);
+    public SortedDictionary<string, byte[]> Assets { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>Builds the default fixture files.</summary>
     /// <returns>The populated file set.</returns>
@@ -270,7 +260,9 @@ internal sealed class WorkspaceFiles
                         (byte)((red + x) % 256),
                         (byte)((green + y) % 256),
                         blue,
-                        (byte)(x == 0 && y == 0 ? 128 : 255)));
+                        (byte)(x == 0 && y == 0 ? 128 : 255)
+                    )
+                );
             }
         }
 
@@ -299,10 +291,9 @@ internal sealed class WorkspaceFiles
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(span[24..], (uint)sampleRate);
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
             span[28..],
-            (uint)(sampleRate * channels * sizeof(short)));
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(
-            span[32..],
-            (ushort)(channels * sizeof(short)));
+            (uint)(sampleRate * channels * sizeof(short))
+        );
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(span[32..], (ushort)(channels * sizeof(short)));
         System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(span[34..], 16);
         "data"u8.CopyTo(span[36..]);
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(span[40..], (uint)dataLength);
@@ -314,7 +305,8 @@ internal sealed class WorkspaceFiles
                 var sample = (short)((frame * 97 + channel * 11) % 2000 - 1000);
                 System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(
                     span[(44 + ((frame * channels) + channel) * sizeof(short))..],
-                    sample);
+                    sample
+                );
             }
         }
 
@@ -366,10 +358,9 @@ internal sealed class WorkspaceFiles
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(span[24..], (uint)sampleRate);
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
             span[28..],
-            (uint)(sampleRate * channels * bytesPerSample));
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(
-            span[32..],
-            (ushort)(channels * bytesPerSample));
+            (uint)(sampleRate * channels * bytesPerSample)
+        );
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(span[32..], (ushort)(channels * bytesPerSample));
         System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(span[34..], (ushort)bitsPerSample);
         "data"u8.CopyTo(span[36..]);
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(span[40..], (uint)dataLength);
@@ -392,7 +383,7 @@ internal sealed class WorkspaceFiles
         return bytes;
     }
 
-    private static string DefaultRules() =>
+    private static string DefaultRules() => /*lang=json,strict*/
         """
         {
           "fallbackLocale": "en",
@@ -434,8 +425,7 @@ internal sealed class WorkspaceFiles
         }
         """;
 
-    private static string DefaultDefinitions() =>
-        $$"""
+    private static string DefaultDefinitions() => $$"""
         {
           "classes": [
             {
@@ -566,8 +556,7 @@ internal sealed class WorkspaceFiles
         }
         """;
 
-    private static string FirstMap() =>
-        $$"""
+    private static string FirstMap() => $$"""
         {
           "id": "{{CompilerTestWorkspace.FirstMapId}}",
           "zone": "{{CompilerTestWorkspace.ZoneId}}",
@@ -619,8 +608,7 @@ internal sealed class WorkspaceFiles
         }
         """;
 
-    private static string SecondMap() =>
-        $$"""
+    private static string SecondMap() => $$"""
         {
           "id": "{{CompilerTestWorkspace.SecondMapId}}",
           "zone": "{{CompilerTestWorkspace.ZoneId}}",
@@ -652,7 +640,7 @@ internal sealed class WorkspaceFiles
         }
         """;
 
-    private static string DefaultLocalization() =>
+    private static string DefaultLocalization() => /*lang=json,strict*/
         """
         {
           "locale": "en",
@@ -674,8 +662,7 @@ internal sealed class WorkspaceFiles
         }
         """;
 
-    private static string DefaultUi() =>
-        $$"""
+    private static string DefaultUi() => $$"""
         {
           "id": "{{CompilerTestWorkspace.UiDocumentId}}",
           "screens": [
@@ -688,8 +675,7 @@ internal sealed class WorkspaceFiles
         }
         """;
 
-    private static string DefaultAssetManifest() =>
-        $$"""
+    private static string DefaultAssetManifest() => $$"""
         {
           "assets": [
             {

@@ -11,13 +11,29 @@ public sealed class ClientStateTests
     private const string Client = "CryBits.Client";
 
     private static readonly string[] StateFolders =
-        ["Session", "Prediction", "Replication", "Connection", "Events", "Commands", "Login", "Content"];
+    [
+        "Session",
+        "Prediction",
+        "Replication",
+        "Connection",
+        "Events",
+        "Commands",
+        "Login",
+        "Content",
+    ];
 
     // MonoGame, Gum and the client's own drawing, so none of them comes in through a wrapper.
     private static readonly string[] Presentation =
     [
-        "Microsoft.Xna.", "Gum.", "MonoGameGum.", "RenderingLibrary.",
-        Client + ".Game.", Client + ".MonoGame.", Client + ".World.", Client + ".Audio.", Client + ".Interface.GumInterface",
+        "Microsoft.Xna.",
+        "Gum.",
+        "MonoGameGum.",
+        "RenderingLibrary.",
+        Client + ".Game.",
+        Client + ".MonoGame.",
+        Client + ".World.",
+        Client + ".Audio.",
+        Client + ".Interface.GumInterface",
     ];
 
     /// <summary>The state folders, the feature states and the runtime use no MonoGame or Gum.</summary>
@@ -27,15 +43,18 @@ public sealed class ClientStateTests
         IType[] types = [.. ClientTypes()];
 
         // Whatever the game session holds is state, so a new feature state is guarded without a line here.
-        IType session = types.Single(type => type.FullName == Client + ".Screens.GameSession");
+        var session = types.Single(type => type.FullName == Client + ".Screens.GameSession");
         string[] states =
         [
             session.FullName,
             Client + ".Startup.ClientRuntime",
-            .. session.Dependencies.Select(dependency => dependency.Target.FullName)
-                .Where(name => name.StartsWith(Client + ".", StringComparison.Ordinal)
+            .. session
+                .Dependencies.Select(dependency => dependency.Target.FullName)
+                .Where(name =>
+                    name.StartsWith(Client + ".", StringComparison.Ordinal)
                     && !name.StartsWith(Client + ".Screens.ScreenContext", StringComparison.Ordinal)
-                    && !name.StartsWith(Client + ".Screens.ScreenPart", StringComparison.Ordinal)),
+                    && !name.StartsWith(Client + ".Screens.ScreenPart", StringComparison.Ordinal)
+                ),
         ];
         Assert.Contains(Client + ".Trade.TradeState", states);
         Assert.Contains(Client + ".Dialogues.DialogueState", states);
@@ -43,11 +62,14 @@ public sealed class ClientStateTests
         string[] broken =
         [
             .. from type in types
-               where StateFolders.Any(folder => type.FullName.StartsWith($"{Client}.{folder}.", StringComparison.Ordinal))
-                   || states.Any(state => type.FullName == state || type.FullName.StartsWith(state + "+", StringComparison.Ordinal))
-               from dependency in type.Dependencies
-               where Presentation.Any(start => dependency.Target.FullName.StartsWith(start, StringComparison.Ordinal))
-               select $"{type.FullName} uses {dependency.Target.FullName}",
+            where
+                StateFolders.Any(folder => type.FullName.StartsWith($"{Client}.{folder}.", StringComparison.Ordinal))
+                || states.Any(state =>
+                    type.FullName == state || type.FullName.StartsWith(state + "+", StringComparison.Ordinal)
+                )
+            from dependency in type.Dependencies
+            where Presentation.Any(start => dependency.Target.FullName.StartsWith(start, StringComparison.Ordinal))
+            select $"{type.FullName} uses {dependency.Target.FullName}",
         ];
 
         Assert.True(broken.Length == 0, string.Join(Environment.NewLine, broken.Distinct()));
@@ -56,16 +78,18 @@ public sealed class ClientStateTests
     /// <summary>Starting the local server is the desktop program's work.</summary>
     [Fact]
     public void The_client_starts_no_program() =>
-        Assert.DoesNotContain(
-            ClientTypes().SelectMany(type => type.Dependencies),
-            dependency => dependency.Target.FullName == "System.Diagnostics.Process");
+        Assert.DoesNotContain(ClientTypes().SelectMany(type => type.Dependencies), dependency =>
+            dependency.Target.FullName == "System.Diagnostics.Process"
+        );
 
     private static IEnumerable<IType> ClientTypes()
     {
-        string root = ArchitectureRules.FindRepositoryRoot();
-        string project = ArchitectureRules.TargetProjects(root)
+        var root = ArchitectureRules.FindRepositoryRoot();
+        var project = ArchitectureRules
+            .TargetProjects(root)
             .Single(path => Path.GetFileNameWithoutExtension(path) == Client);
-        return FolderCircleTests.Load(ArchitectureRules.CompiledPath(root, project)).Types
-            .Where(type => type.FullName.StartsWith(Client + ".", StringComparison.Ordinal));
+        return FolderCircleTests
+            .Load(ArchitectureRules.CompiledPath(root, project))
+            .Types.Where(type => type.FullName.StartsWith(Client + ".", StringComparison.Ordinal));
     }
 }

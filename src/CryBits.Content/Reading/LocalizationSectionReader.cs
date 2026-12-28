@@ -53,7 +53,8 @@ internal static class LocalizationSectionReader
                 {
                     throw new SectionDecodeException(
                         FormattableString.Invariant($"The localization locale '{locale}' repeats a key."),
-                        reader.Offset);
+                        reader.Offset
+                    );
                 }
             }
 

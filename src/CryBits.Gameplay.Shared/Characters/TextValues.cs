@@ -1,6 +1,6 @@
-using CryBits.Contracts.Modules;
 using System.Runtime.CompilerServices;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Collections;
 
 namespace CryBits.Gameplay.Shared.Characters;
@@ -23,7 +23,7 @@ public struct TextValues : IEquatable<TextValues>
     {
         get
         {
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)_count, nameof(index));
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, _count, nameof(index));
             return _entries[index];
         }
     }

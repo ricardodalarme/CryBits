@@ -1,15 +1,14 @@
-using CryBits.Client.Inventory;
-using CryBits.Contracts.Common;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
+using CryBits.Client.Inventory;
 using CryBits.Client.Modules;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
 using CryBits.Client.Startup;
 using CryBits.Content.Catalogs;
-using CryBits.Core.Ids;
+using CryBits.Contracts.Common;
 using CryBits.Rendering.Views;
 using Microsoft.Xna.Framework.Input;
 
@@ -21,12 +20,10 @@ namespace CryBits.Client.Screens;
 /// </summary>
 public sealed class ScreenList
 {
-    private readonly ScreenContext _context;
     private readonly List<ScreenPart> _windowParts = [];
 
     // The parts of the current game, then the windows: what is fed each frame.
     private ScreenPart[] _parts = [];
-    private readonly InterfaceBindings _bindings = new();
     private readonly ClientEventReader _events;
     private readonly HudWatch _hud;
     private readonly LiveClientSession _session;
@@ -46,41 +43,42 @@ public sealed class ScreenList
         ClientUiLocalPlayer player,
         Func<ContentSnapshot> content,
         ClientOptionsStore? options = null,
-        ClientModel? modules = null)
+        ClientModel? modules = null
+    )
     {
         ArgumentNullException.ThrowIfNull(runtime);
         _session = session;
         _events = runtime.Events.Subscribe();
-        _context = new ScreenContext(session, world, player, content, options, _bindings, Add);
-        _context.GameChanged += StartOver;
-        _hud = new HudWatch(_context);
-        foreach (ModuleWindow window in (modules ?? BuiltInWindows.Alone()).Windows)
+        Context = new ScreenContext(session, world, player, content, options, Bindings, Add);
+        Context.GameChanged += StartOver;
+        _hud = new HudWatch(Context);
+        foreach (var window in (modules ?? BuiltInWindows.Alone()).Windows)
         {
-            Add(window.Create(_context));
+            Add(window.Create(Context));
         }
 
         Gather();
-        Bind(_bindings);
-        Bind(_bindings, modules);
+        Bind(Bindings);
+        Bind(Bindings, modules);
     }
 
     /// <summary>What every window can see.</summary>
-    public ScreenContext Context => _context;
+    public ScreenContext Context { get; }
 
     /// <summary>The names screen files can use.</summary>
-    public InterfaceBindings Bindings => _bindings;
+    public InterfaceBindings Bindings { get; } = new();
 
     /// <summary>The player's options.</summary>
-    public ClientPreferences Preferences => _context.Options;
+    public ClientPreferences Preferences => Context.Options;
 
     /// <summary>The player's replicated entity, once in the world.</summary>
-    public ReplicaEntity? Player => _context.Self;
+    public ReplicaEntity? Player => Context.Self;
 
     /// <summary>Where the player is.</summary>
-    public ClientScreen Screen => _context.Screen;
+    public ClientScreen Screen => Context.Screen;
 
     /// <summary>What is known about the world the player is in. Read it again after entering or leaving.</summary>
-    public GameSession Game => _context.Game;
+    public GameSession Game => Context.Game;
 
     /// <summary>One window, or one of the small classes windows share.</summary>
     /// <typeparam name="T">Its class.</typeparam>
@@ -93,13 +91,13 @@ public sealed class ScreenList
         Gather();
     }
 
-    private void Gather() => _parts = [.. _context.Game.Parts, .. _windowParts];
+    private void Gather() => _parts = [.. Context.Game.Parts, .. _windowParts];
 
     // The windows outlive the game they showed, so another character must not find what they kept.
     private void StartOver()
     {
         Gather();
-        foreach (ClientWindow window in _windowParts.OfType<ClientWindow>())
+        foreach (var window in _windowParts.OfType<ClientWindow>())
         {
             window.Reset();
         }
@@ -110,7 +108,7 @@ public sealed class ScreenList
     /// <param name="ui">The interface showing it.</param>
     public void Shown(string screen, GumInterface ui)
     {
-        foreach (ClientWindow window in _parts.OfType<ClientWindow>())
+        foreach (var window in _parts.OfType<ClientWindow>())
         {
             window.Shown(screen, ui);
         }
@@ -119,15 +117,15 @@ public sealed class ScreenList
     /// <summary>Applies completed requests on this thread and collects what happened since the last frame.</summary>
     public void Update()
     {
-        long snapshots = _session.Replication.SnapshotCount;
+        var snapshots = _session.Replication.SnapshotCount;
         var eventsRead = false;
-        _context.Requests.Apply();
-        foreach (ScreenPart part in _parts)
+        Context.Requests.Apply();
+        foreach (var part in _parts)
         {
             part.BeginFrame();
         }
 
-        while (_events.TryRead(out ClientEvent raised))
+        while (_events.TryRead(out var raised))
         {
             eventsRead = true;
             if (raised is CommandRejectedRaised)
@@ -136,25 +134,25 @@ public sealed class ScreenList
                 continue;
             }
 
-            foreach (ScreenPart part in _parts)
+            foreach (var part in _parts)
             {
                 part.OnEvent(raised);
             }
         }
 
-        foreach (ScreenPart part in _parts)
+        foreach (var part in _parts)
         {
             part.Update();
         }
 
-        bool modalOpen = HasModalOpen();
-        bool modalChanged = modalOpen != _context.IsModalOpen;
-        _context.IsModalOpen = modalOpen;
-        bool noticeExpired = _context.Log.Expire();
-        bool snapshotChanged = _hud.Changed(snapshots, ShowsNearbyPlayers());
+        var modalOpen = HasModalOpen();
+        var modalChanged = modalOpen != Context.IsModalOpen;
+        Context.IsModalOpen = modalOpen;
+        var noticeExpired = Context.Log.Expire();
+        var snapshotChanged = _hud.Changed(snapshots, ShowsNearbyPlayers());
         if (eventsRead || snapshotChanged || noticeExpired || modalChanged)
         {
-            _context.Changed();
+            Context.Changed();
         }
     }
 
@@ -164,7 +162,7 @@ public sealed class ScreenList
     {
         ArgumentNullException.ThrowIfNull(keys);
         ClientWindow[] windows = [.. _parts.OfType<ClientWindow>()];
-        foreach (ClientWindow window in windows)
+        foreach (var window in windows)
         {
             if (window.ReadCapturedKeys(keys))
             {
@@ -172,7 +170,7 @@ public sealed class ScreenList
             }
         }
 
-        foreach (ClientWindow window in windows)
+        foreach (var window in windows)
         {
             if (window.ToggleAction != InputAction.None && keys.WasPressed(window.ToggleAction))
             {
@@ -180,19 +178,19 @@ public sealed class ScreenList
             }
         }
 
-        bool itemWindows = windows.Any(static window => window is { IsOpen: true, Kind: WindowKind.Items });
-        bool modal = itemWindows || windows.Any(static window => window is { IsOpen: true, Kind: WindowKind.Modal });
+        var itemWindows = windows.Any(static window => window is { IsOpen: true, Kind: WindowKind.Items });
+        var modal = itemWindows || windows.Any(static window => window is { IsOpen: true, Kind: WindowKind.Modal });
         if (itemWindows)
         {
-            GridKeys.Read(keys, ItemGrids.Of(_context));
-            foreach (ClientWindow window in windows)
+            GridKeys.Read(keys, ItemGrids.Of(Context));
+            foreach (var window in windows)
             {
                 window.ReadItemKeys(keys);
             }
         }
         else
         {
-            foreach (ClientWindow window in windows.Where(static window => window.IsOpen))
+            foreach (var window in windows.Where(static window => window.IsOpen))
             {
                 window.ReadOpenKeys(keys);
             }
@@ -214,7 +212,7 @@ public sealed class ScreenList
             return KeyReach.Modal;
         }
 
-        foreach (ClientWindow window in windows)
+        foreach (var window in windows)
         {
             window.ReadWorldKeys(keys);
         }
@@ -226,7 +224,7 @@ public sealed class ScreenList
     /// <param name="keys">This frame's keys.</param>
     public void ReadAlwaysKeys(ScreenKeys keys)
     {
-        foreach (ClientWindow window in _parts.OfType<ClientWindow>())
+        foreach (var window in _parts.OfType<ClientWindow>())
         {
             window.ReadAlwaysKeys(keys);
         }
@@ -235,7 +233,7 @@ public sealed class ScreenList
     /// <summary>Closes every window that can be closed, as Escape does.</summary>
     public void CloseAll()
     {
-        foreach (ClientWindow window in _parts.OfType<ClientWindow>())
+        foreach (var window in _parts.OfType<ClientWindow>())
         {
             if (window.Kind != WindowKind.Fixed)
             {
@@ -247,23 +245,23 @@ public sealed class ScreenList
     // A reason the player knows is always told; an unknown one only when a window was waiting for an answer.
     private void Refused(CommandRejectionReason reason, string? textKey)
     {
-        string? why = textKey is null ? Refusals.Text(_context.Texts, reason) : _context.Texts.Local(textKey, textKey);
-        string told = why ?? _context.Texts.Local("ui.refusal.default", "The server refused that.");
+        var why = textKey is null ? Refusals.Text(Context.Texts, reason) : Context.Texts.Local(textKey, textKey);
+        var told = why ?? Context.Texts.Local("ui.refusal.default", "The server refused that.");
         var waiting = false;
-        foreach (ScreenPart part in _parts)
+        foreach (var part in _parts)
         {
             waiting |= part.OnRefused(told);
         }
 
         if (waiting || why is not null)
         {
-            _context.Log.Tell(told);
+            Context.Log.Tell(told);
         }
     }
 
     private bool ShowsNearbyPlayers()
     {
-        foreach (ScreenPart part in _parts)
+        foreach (var part in _parts)
         {
             if (part is ClientWindow { IsOpen: true, ShowsNearbyPlayers: true })
             {
@@ -276,7 +274,7 @@ public sealed class ScreenList
 
     private bool HasModalOpen()
     {
-        foreach (ScreenPart part in _parts)
+        foreach (var part in _parts)
         {
             if (part is ClientWindow { IsOpen: true, Kind: WindowKind.Modal or WindowKind.Items })
             {
@@ -289,7 +287,7 @@ public sealed class ScreenList
 
     private void Bind(InterfaceBindings bindings)
     {
-        foreach (ScreenPart part in _parts)
+        foreach (var part in _parts)
         {
             var own = new InterfaceBindings();
             part.Bind(own);
@@ -305,12 +303,14 @@ public sealed class ScreenList
     // A module's values read the local player; its actions run as if their key was pressed with no target.
     private void Bind(InterfaceBindings bindings, ClientModel? modules)
     {
-        foreach (NamedValue value in modules?.Values ?? [])
+        foreach (var value in modules?.Values ?? [])
         {
-            bindings.Values.TryAdd(value.Name, () => _context.Self is { } self ? value.Text(new Components(self)) ?? "" : "");
+            bindings.Values.TryAdd(value.Name, () =>
+                Context.Self is { } self ? value.Text(new Components(self)) ?? "" : ""
+            );
         }
 
-        foreach (CommandBinding binding in modules?.Bindings ?? [])
+        foreach (var binding in modules?.Bindings ?? [])
         {
             bindings.Actions.TryAdd(binding.Name, () => binding.TryRun(new InputContext(default), _session.Commands));
         }
@@ -325,7 +325,7 @@ public sealed class ScreenList
     private T? First<T>(Func<ScreenPart, T?> resolve)
         where T : class
     {
-        foreach (ScreenPart part in _parts)
+        foreach (var part in _parts)
         {
             if (resolve(part) is { } found)
             {

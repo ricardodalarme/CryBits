@@ -69,7 +69,11 @@ public sealed class PendingReturnTests
         _ = _persistence.Roster.UnbindCharacter(_key);
         _persistence.Roster.BindCharacter(
             _key,
-            _owner with { State = _owner.State with { CustomEquipment = [new CustomEquipmentSlotState("ring", 0, ring)] } });
+            _owner with
+            {
+                State = _owner.State with { CustomEquipment = [new CustomEquipmentSlotState("ring", 0, ring)] },
+            }
+        );
         _persistence.Roster.BindCharacter(dropperKey, dropper);
         var afterDrop = InventoryState.Empty;
         var drop = new ItemDropCustody(_owner.State.Zone, _ground, dropperKey, 0, ring, 1, new Tick(_tick), afterDrop);
@@ -82,7 +86,8 @@ public sealed class PendingReturnTests
         var snapshot = PersistenceTestKit.Snapshot(
             tick: _tick,
             inventoryOverride: bag,
-            customEquipment: [new CryBits.Gameplay.Shared.Equipment.EquipmentSaveSlot("ring", 0, default)]);
+            customEquipment: [new Gameplay.Shared.Equipment.EquipmentSaveSlot("ring", 0, default)]
+        );
         Assert.True(_persistence.TryEnqueue(in snapshot));
         _persistence.PrepareZoneEffects();
         _persistence.CommitZoneEffects();
@@ -105,7 +110,14 @@ public sealed class PendingReturnTests
         _persistence.BeginZoneEffects(_owner.State.Zone);
         var pickup = new ItemPickupCustody(_owner.State.Zone, _ground, pickerKey, new Tick(++_tick), afterDrop);
         Assert.True(_persistence.Ledger.TryRecordPickup(in pickup));
-        var trade = new TradeJournalEntry(new TradeId(1), new Tick(_tick), _key, partnerKey, afterDrop, InventoryState.Empty);
+        var trade = new TradeJournalEntry(
+            new TradeId(1),
+            new Tick(_tick),
+            _key,
+            partnerKey,
+            afterDrop,
+            InventoryState.Empty
+        );
         Assert.True(_persistence.Trades.TryRecord(in trade));
         _persistence.PrepareZoneEffects();
         _persistence.CommitZoneEffects();
@@ -125,7 +137,14 @@ public sealed class PendingReturnTests
 
         _persistence.BeginZoneEffects(_owner.State.Zone);
         var afterDrop = Drop();
-        var trade = new TradeJournalEntry(new TradeId(1), new Tick(_tick), _key, partnerKey, afterDrop, InventoryState.Empty);
+        var trade = new TradeJournalEntry(
+            new TradeId(1),
+            new Tick(_tick),
+            _key,
+            partnerKey,
+            afterDrop,
+            InventoryState.Empty
+        );
         Assert.True(_persistence.Trades.TryRecord(in trade));
         _persistence.PrepareZoneEffects();
         _persistence.CommitZoneEffects();
@@ -145,17 +164,29 @@ public sealed class PendingReturnTests
         _ = _persistence.Roster.UnbindCharacter(_key);
         _persistence.Roster.BindCharacter(
             _key,
-            _owner with { State = _owner.State with { CustomEquipment = [new CustomEquipmentSlotState("ring", 0, ring)] } });
+            _owner with
+            {
+                State = _owner.State with { CustomEquipment = [new CustomEquipmentSlotState("ring", 0, ring)] },
+            }
+        );
         _persistence.Roster.BindCharacter(partnerKey, partner);
 
         _persistence.BeginZoneEffects(_owner.State.Zone);
         var bag = InventoryState.Empty.WithSlot(0, new ItemStack(ring, 2));
-        var trade = new TradeJournalEntry(new TradeId(1), new Tick(++_tick), _key, partnerKey, bag, InventoryState.Empty);
+        var trade = new TradeJournalEntry(
+            new TradeId(1),
+            new Tick(++_tick),
+            _key,
+            partnerKey,
+            bag,
+            InventoryState.Empty
+        );
         Assert.True(_persistence.Trades.TryRecord(in trade));
         var snapshot = PersistenceTestKit.Snapshot(
             tick: _tick,
             inventoryOverride: bag,
-            customEquipment: [new CryBits.Gameplay.Shared.Equipment.EquipmentSaveSlot("ring", 0, default)]);
+            customEquipment: [new Gameplay.Shared.Equipment.EquipmentSaveSlot("ring", 0, default)]
+        );
         Assert.True(_persistence.TryEnqueue(in snapshot));
         _persistence.PrepareZoneEffects();
         _persistence.CommitZoneEffects();
@@ -199,12 +230,17 @@ public sealed class PendingReturnTests
     {
         Drop();
         var saved = Save(_owner);
-        var filler = new ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
+        var filler = new ContentId<Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
         var full = saved with
         {
             State = saved.State with
             {
-                Inventory = [.. Enumerable.Range(0, InventorySlotState.Capacity).Select(slot => new InventorySlotState(slot, filler, 1))],
+                Inventory =
+                [
+                    .. Enumerable
+                        .Range(0, InventorySlotState.Capacity)
+                        .Select(slot => new InventorySlotState(slot, filler, 1)),
+                ],
             },
         };
 
@@ -236,7 +272,12 @@ public sealed class PendingReturnTests
         {
             State = saved.State with
             {
-                Inventory = [.. Enumerable.Range(0, InventorySlotState.Capacity).Select(slot => new InventorySlotState(slot, item, maxStack))],
+                Inventory =
+                [
+                    .. Enumerable
+                        .Range(0, InventorySlotState.Capacity)
+                        .Select(slot => new InventorySlotState(slot, item, maxStack)),
+                ],
             },
         };
 
@@ -329,7 +370,7 @@ public sealed class PendingReturnTests
     private CharacterRecord Save(CharacterRecord loaded)
     {
         var spawn = TestSpawns.Spawn(loaded, _key);
-        Assert.True(_persistence.RequestSave(new CryBits.Server.Accounts.SessionCharacter(spawn), CharacterSavePriority.Disconnect));
+        Assert.True(_persistence.RequestSave(new SessionCharacter(spawn), CharacterSavePriority.Disconnect));
         _ = _persistence.Pump(new Tick(++_tick));
         return _worker.Saved[^1];
     }
@@ -362,7 +403,8 @@ public sealed class PendingReturnTests
             string changeType,
             string changeJson,
             Guid changeId,
-        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default)
+            System.Collections.Immutable.ImmutableArray<ItemHistoryRecord> history = default
+        )
         {
             Joint.Add(first);
             Joint.Add(second);

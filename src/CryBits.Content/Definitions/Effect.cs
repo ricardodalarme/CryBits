@@ -40,8 +40,6 @@ public enum EffectTarget
 /// </remarks>
 public abstract record Effect
 {
-    private readonly ImmutableArray<Condition> _conditions = [];
-
     /// <summary>The stable JSON discriminator and registry name of the effect kind.</summary>
     public abstract string Type { get; }
 
@@ -62,9 +60,9 @@ public abstract record Effect
     /// <summary>Optional shared conditions that must hold before this effect applies.</summary>
     public ImmutableArray<Condition> Conditions
     {
-        get => _conditions;
-        init => _conditions = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>Optional delay in simulation ticks before this effect first triggers (0 = immediate).</summary>
     public int DelayTicks { get; init; }

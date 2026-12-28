@@ -12,8 +12,8 @@ public sealed class ContentHashTests
     [Fact]
     public void Empty_IsTheDefaultValue()
     {
-        Assert.Equal(default(ContentHash), ContentHash.Empty);
-        Assert.Equal(ContentHash.Empty, default(ContentHash));
+        Assert.Equal(default, ContentHash.Empty);
+        Assert.Equal(ContentHash.Empty, default);
         Assert.True(ContentHash.Empty == default);
         Assert.Equal(new string('0', 64), ContentHash.Empty.ToHex());
     }
@@ -162,9 +162,7 @@ public sealed class ContentHashTests
 
         var combined = ContentHash.Combine(left, right);
 
-        Assert.Equal(
-            "6f1290896ee81a0349174d19f4473d267a10289c40480861d5c42affffbd79f9",
-            combined.ToHex());
+        Assert.Equal("6f1290896ee81a0349174d19f4473d267a10289c40480861d5c42affffbd79f9", combined.ToHex());
     }
 
     [Fact]
@@ -191,9 +189,7 @@ public sealed class ContentHashTests
         // rather than short-circuiting to Empty.
         var combined = ContentHash.Combine(ContentHash.Empty, ContentHash.Empty);
 
-        Assert.Equal(
-            "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b",
-            combined.ToHex());
+        Assert.Equal("f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b", combined.ToHex());
         Assert.NotEqual(ContentHash.Empty, combined);
     }
 

@@ -42,13 +42,15 @@ public sealed class AssetImage
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
 
-        int expected = checked(width * height * BytesPerPixel(format));
+        var expected = checked(width * height * BytesPerPixel(format));
         if (pixels.Length != expected)
         {
             throw new ArgumentException(
                 FormattableString.Invariant(
-                    $"A {width}x{height} {format} image needs {expected} bytes, but {pixels.Length} were supplied."),
-                nameof(pixels));
+                    $"A {width}x{height} {format} image needs {expected} bytes, but {pixels.Length} were supplied."
+                ),
+                nameof(pixels)
+            );
         }
 
         Width = width;
@@ -76,10 +78,11 @@ public sealed class AssetImage
     /// <param name="format">The layout.</param>
     /// <returns>The bytes per pixel.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="format"/> is unknown.</exception>
-    public static int BytesPerPixel(AssetImageFormat format) => format switch
-    {
-        AssetImageFormat.Rgba8888 => 4,
-        AssetImageFormat.Alpha8 => 1,
-        _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Unknown asset image format."),
-    };
+    public static int BytesPerPixel(AssetImageFormat format) =>
+        format switch
+        {
+            AssetImageFormat.Rgba8888 => 4,
+            AssetImageFormat.Alpha8 => 1,
+            _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Unknown asset image format."),
+        };
 }

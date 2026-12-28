@@ -1,6 +1,4 @@
 using CryBits.Client.Events;
-using CryBits.Client.Session;
-using CryBits.Content.Definitions;
 using CryBits.Networking.Messages;
 using CryBits.Server.Admin;
 
@@ -12,33 +10,38 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task A_helper_assigned_by_content_mutes_reports_and_refuses_a_disallowed_command()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await Server.StartAsync(ct);
-        await using LiveClientSession helper = server.Client();
-        await using LiveClientSession target = server.Client();
+        await using var helper = server.Client();
+        await using var target = server.Client();
 
         await JoinAsync(helper, "helper_account", "Selene", ct);
         await JoinAsync(target, "target_account", "Bram", ct);
-        await WaitUntilAsync(() => Sees(helper, target) && Sees(target, helper), () => helper.Pump() + target.Pump(), ct);
+        await WaitUntilAsync(
+            () => Sees(helper, target) && Sees(target, helper),
+            () => helper.Pump() + target.Pump(),
+            ct
+        );
 
-        StaffRoleDefinition helperRole = server.Content.Definitions.StaffRoles.All
-            .ToArray()
+        var helperRole = server
+            .Content.Definitions.StaffRoles.All.ToArray()
             .Single(role => string.Equals(role.Mark, "[Helper]", StringComparison.Ordinal));
         var assigned = await server.Admin.ExecuteAsync(
             new AdminCommand("assign-role", ["helper_account", helperRole.Id.Value.ToString("D")]),
-            ct);
+            ct
+        );
         Assert.True(assigned.IsSuccess, assigned.IsFailure ? assigned.Error.Message : null);
 
-        ClientEventReader helperEvents = helper.Runtime.Events.Subscribe();
-        ClientEventReader targetEvents = target.Runtime.Events.Subscribe();
+        var helperEvents = helper.Runtime.Events.Subscribe();
+        var targetEvents = target.Runtime.Events.Subscribe();
         var helperLines = new List<string>();
         var targetLines = new List<string>();
         var targetRaised = new List<ClientEvent>();
 
         int PumpBoth()
         {
-            int pumped = helper.Pump() + target.Pump();
-            while (helperEvents.TryRead(out ClientEvent helperEvent))
+            var pumped = helper.Pump() + target.Pump();
+            while (helperEvents.TryRead(out var helperEvent))
             {
                 if (helperEvent is ChatRaised)
                 {
@@ -46,7 +49,7 @@ public sealed partial class OnlineTwoPlayerTests
                 }
             }
 
-            while (targetEvents.TryRead(out ClientEvent targetEvent))
+            while (targetEvents.TryRead(out var targetEvent))
             {
                 targetRaised.Add(targetEvent);
                 if (targetEvent is ChatRaised)
@@ -58,64 +61,74 @@ public sealed partial class OnlineTwoPlayerTests
             return pumped;
         }
 
-        await WaitUntilAsync(
-            () => Self(helper).Profile is { Mark: "[Helper]" },
-            PumpBoth,
-            ct);
+        await WaitUntilAsync(() => Self(helper).Profile is { Mark: "[Helper]" }, PumpBoth, ct);
 
-        AssertOk(await helper.Commands.SendModerationCommandAsync(
-            AdminActionKind.Mute,
-            "Bram",
-            "spam chat",
-            "1h",
-            ct));
+        AssertOk(await helper.Commands.SendModerationCommandAsync(AdminActionKind.Mute, "Bram", "spam chat", "1h", ct));
         await WaitUntilAsync(
-            () => helperLines.Any(line => line.Contains("Muted", StringComparison.OrdinalIgnoreCase)
-                && line.Contains("spam chat", StringComparison.OrdinalIgnoreCase)),
+            () =>
+                helperLines.Any(line =>
+                    line.Contains("Muted", StringComparison.OrdinalIgnoreCase)
+                    && line.Contains("spam chat", StringComparison.OrdinalIgnoreCase)
+                ),
             PumpBoth,
-            ct);
+            ct
+        );
 
         AssertOk(await target.Commands.SendChatAsync("hello there", ct));
         await WaitUntilAsync(
-            () => targetRaised.Any(raised => raised is CommandRejectedRaised
-                && raised.Detail == (int)CryBits.Contracts.Common.CommandRejectionReason.Muted),
+            () =>
+                targetRaised.Any(raised =>
+                    raised is CommandRejectedRaised
+                    && raised.Detail == (int)Contracts.Common.CommandRejectionReason.Muted
+                ),
             PumpBoth,
-            ct);
+            ct
+        );
 
-        AssertOk(await target.Commands.SendAdminCommandAsync(
-            AdminActionKind.Report,
-            "Selene",
-            "rude in chat",
-            cancellationToken: ct));
+        AssertOk(
+            await target.Commands.SendAdminCommandAsync(
+                AdminActionKind.Report,
+                "Selene",
+                "rude in chat",
+                cancellationToken: ct
+            )
+        );
         await WaitUntilAsync(
             () => targetLines.Any(line => line.Contains("report was sent", StringComparison.OrdinalIgnoreCase)),
             PumpBoth,
-            ct);
+            ct
+        );
 
-        AssertOk(await helper.Commands.SendAdminCommandAsync(
-            AdminActionKind.Reports,
-            string.Empty,
-            string.Empty,
-            Guid.Empty,
-            1,
-            10,
-            ct));
+        AssertOk(
+            await helper.Commands.SendAdminCommandAsync(
+                AdminActionKind.Reports,
+                string.Empty,
+                string.Empty,
+                Guid.Empty,
+                1,
+                10,
+                ct
+            )
+        );
         await WaitUntilAsync(
-            () => helperLines.Any(line => line.Contains("Selene", StringComparison.Ordinal)
-                && line.Contains("rude in chat", StringComparison.Ordinal)),
+            () =>
+                helperLines.Any(line =>
+                    line.Contains("Selene", StringComparison.Ordinal)
+                    && line.Contains("rude in chat", StringComparison.Ordinal)
+                ),
             PumpBoth,
-            ct);
+            ct
+        );
 
-        AssertOk(await helper.Commands.SendModerationCommandAsync(
-            AdminActionKind.Ban,
-            "Bram",
-            "rude",
-            "1h",
-            ct));
+        AssertOk(await helper.Commands.SendModerationCommandAsync(AdminActionKind.Ban, "Bram", "rude", "1h", ct));
         await WaitUntilAsync(
-            () => helperLines.Any(line => line.Contains("not allowed", StringComparison.OrdinalIgnoreCase)
-                && line.Contains("ban", StringComparison.OrdinalIgnoreCase)),
+            () =>
+                helperLines.Any(line =>
+                    line.Contains("not allowed", StringComparison.OrdinalIgnoreCase)
+                    && line.Contains("ban", StringComparison.OrdinalIgnoreCase)
+                ),
             PumpBoth,
-            ct);
+            ct
+        );
     }
 }

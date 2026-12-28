@@ -1,8 +1,8 @@
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
 using CryBits.Testing;
 using CryBits.Testing.Scenarios;
 
@@ -40,28 +40,32 @@ public sealed class HarnessCorpusCoverageTests
         Assert.Equal(6 * world.Content.Rules.Progression.StatPointsPerLevel, progression.StatPoints);
         Assert.True(
             world.World.Read<InventoryState>(alice).GetSlot(3).IsEmpty,
-            "Using the consumable must consume it from its slot.");
+            "Using the consumable must consume it from its slot."
+        );
     }
 
     /// <summary>A dropped stack expires on its authored inclusive despawn tick and not one tick earlier.</summary>
     [Fact]
     public void Ground_item_window_expires_a_dropped_stack()
     {
-        const int window = 20;
+        const int Window = 20;
         var scenario = new HarnessScenarioBuilder(
-                HarnessFixtures.Content(),
-                HarnessFixtures.WorldSeed,
-                HarnessFixtures.Zone,
-                HarnessFixtures.Map)
+            HarnessFixtures.Content(),
+            HarnessFixtures.WorldSeed,
+            HarnessFixtures.Zone,
+            HarnessFixtures.Map
+        )
             .WithTicks(40)
-            .WithGroundItemDespawnTicks(window)
+            .WithGroundItemDespawnTicks(Window)
             .Player(
                 HarnessFixtures.Alice,
                 new TilePosition(1, 1),
                 "Alice",
                 HarnessFixtures.HeroClass,
-                inventory: HarnessFixtures.Inventory((HarnessFixtures.Rock, 2)))
-            .At(5).Drop(HarnessFixtures.Alice, 0, 2)
+                inventory: HarnessFixtures.Inventory((HarnessFixtures.Rock, 2))
+            )
+            .At(5)
+            .Drop(HarnessFixtures.Alice, 0, 2)
             .Build();
 
         var world = scenario.CreateWorld();
@@ -84,7 +88,8 @@ public sealed class HarnessCorpusCoverageTests
     {
         Assert.True(
             HarnessFixtures.DefaultGroundItemDespawnTicks > 0,
-            "The fixture corpus must use a non-zero ground-item window so expiry is exercised.");
+            "The fixture corpus must use a non-zero ground-item window so expiry is exercised."
+        );
 
         var world = HarnessFixtures.Scenario().CreateWorld();
         world.Run(36);
@@ -105,14 +110,16 @@ public sealed class HarnessCorpusCoverageTests
         Assert.True(ground.DespawnTick > 0, "A looted stack must carry the fixture window.");
         Assert.True(
             ground.DespawnTick <= world.Tick.Value + HarnessFixtures.DefaultGroundItemDespawnTicks,
-            "The fixture window must be the lifetime the system applied.");
+            "The fixture window must be the lifetime the system applied."
+        );
 
         // No pickup of this stack is scheduled, so it must be gone once its inclusive expiry tick arrives.
         world.Run((int)(ground.DespawnTick - world.Tick.Value));
 
         Assert.False(
             world.World.Entities.IsAlive(handle),
-            "The looted stack must expire at its authored despawn tick.");
+            "The looted stack must expire at its authored despawn tick."
+        );
     }
 
     /// <summary>Two profiles that differ only in their name produce different state hashes.</summary>

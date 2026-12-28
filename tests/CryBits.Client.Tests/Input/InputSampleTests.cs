@@ -68,7 +68,8 @@ public sealed class InputSampleTests
             leftStickY: float.NaN,
             rightStickX: -4f,
             rightTrigger: -0.5f,
-            leftTrigger: float.PositiveInfinity);
+            leftTrigger: float.PositiveInfinity
+        );
 
         Assert.Equal(1f, sample.LeftStickX);
         Assert.Equal(0f, sample.LeftStickY);
@@ -92,7 +93,7 @@ public sealed class InputSampleTests
     [Fact]
     public void Empty_HasNoInput()
     {
-        InputSample sample = InputSample.Empty;
+        var sample = InputSample.Empty;
 
         Assert.Equal(0, sample.MouseX);
         Assert.Equal(0, sample.WheelDelta);

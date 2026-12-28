@@ -1,5 +1,5 @@
-using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
@@ -29,4 +29,5 @@ public readonly record struct Spawn(
     TilePosition SpawnTile,
     int RespawnSeconds,
     long RespawnAtTick,
-    MapId SpawnMap = default);
+    MapId SpawnMap = default
+);

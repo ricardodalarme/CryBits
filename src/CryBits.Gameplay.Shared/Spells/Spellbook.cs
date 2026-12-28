@@ -1,12 +1,12 @@
+using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text.Json.Serialization;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Components;
-using System.Collections.Immutable;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using System.Text.Json.Serialization;
 
 namespace CryBits.Gameplay.Shared.Spells;
 
@@ -30,7 +30,10 @@ public readonly struct Spellbook : IEquatable<Spellbook>
     [JsonPropertyName("slots")]
     private readonly SlotBuffer _slots;
 
-    private Spellbook(SlotBuffer slots) => _slots = slots;
+    private Spellbook(SlotBuffer slots)
+    {
+        _slots = slots;
+    }
 
     /// <summary>A book with no spells.</summary>
     public static Spellbook Empty => default;

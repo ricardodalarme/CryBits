@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
-using System.Collections.Immutable;
 
 namespace CryBits.Rendering.Sprites;
 
@@ -41,7 +41,8 @@ public static class NineSlice
         int layer,
         int ySort,
         int sourceWidth,
-        int sourceHeight)
+        int sourceHeight
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sourceWidth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sourceHeight);
@@ -51,20 +52,20 @@ public static class NineSlice
             return [];
         }
 
-        float left = Math.Clamp(border.Left, 0f, MathF.Min(destination.Width, sourceWidth));
-        float top = Math.Clamp(border.Top, 0f, MathF.Min(destination.Height, sourceHeight));
-        float right = Math.Clamp(border.Right, 0f, MathF.Max(0f, destination.Width - left));
-        float bottom = Math.Clamp(border.Bottom, 0f, MathF.Max(0f, destination.Height - top));
+        var left = Math.Clamp(border.Left, 0f, MathF.Min(destination.Width, sourceWidth));
+        var top = Math.Clamp(border.Top, 0f, MathF.Min(destination.Height, sourceHeight));
+        var right = Math.Clamp(border.Right, 0f, MathF.Max(0f, destination.Width - left));
+        var bottom = Math.Clamp(border.Bottom, 0f, MathF.Max(0f, destination.Height - top));
 
-        float sourceLeft = Math.Clamp(border.Left, 0f, sourceWidth);
-        float sourceTop = Math.Clamp(border.Top, 0f, sourceHeight);
-        float sourceRight = Math.Clamp(border.Right, 0f, sourceWidth - sourceLeft);
-        float sourceBottom = Math.Clamp(border.Bottom, 0f, sourceHeight - sourceTop);
+        var sourceLeft = Math.Clamp(border.Left, 0f, sourceWidth);
+        var sourceTop = Math.Clamp(border.Top, 0f, sourceHeight);
+        var sourceRight = Math.Clamp(border.Right, 0f, sourceWidth - sourceLeft);
+        var sourceBottom = Math.Clamp(border.Bottom, 0f, sourceHeight - sourceTop);
 
-        float centerWidth = MathF.Max(0f, destination.Width - left - right);
-        float centerHeight = MathF.Max(0f, destination.Height - top - bottom);
-        float sourceCenterWidth = MathF.Max(0f, sourceWidth - sourceLeft - sourceRight);
-        float sourceCenterHeight = MathF.Max(0f, sourceHeight - sourceTop - sourceBottom);
+        var centerWidth = MathF.Max(0f, destination.Width - left - right);
+        var centerHeight = MathF.Max(0f, destination.Height - top - bottom);
+        var sourceCenterWidth = MathF.Max(0f, sourceWidth - sourceLeft - sourceRight);
+        var sourceCenterHeight = MathF.Max(0f, sourceHeight - sourceTop - sourceBottom);
 
         float[] columns = [0f, left, left + centerWidth];
         float[] columnWidths = [left, centerWidth, right];
@@ -91,22 +92,27 @@ public static class NineSlice
                     continue;
                 }
 
-                builder.Add(new DrawSprite(
-                    asset,
-                    new RectF(
-                        destination.X + columns[column],
-                        destination.Y + rows[row],
-                        columnWidths[column],
-                        rowHeights[row]),
-                    new RectF(
-                        sourceColumns[column],
-                        sourceRows[row],
-                        sourceColumnWidths[column],
-                        sourceRowHeights[row]),
-                    layer,
-                    ySort,
-                    tint,
-                    SpriteFlip.None));
+                builder.Add(
+                    new DrawSprite(
+                        asset,
+                        new RectF(
+                            destination.X + columns[column],
+                            destination.Y + rows[row],
+                            columnWidths[column],
+                            rowHeights[row]
+                        ),
+                        new RectF(
+                            sourceColumns[column],
+                            sourceRows[row],
+                            sourceColumnWidths[column],
+                            sourceRowHeights[row]
+                        ),
+                        layer,
+                        ySort,
+                        tint,
+                        SpriteFlip.None
+                    )
+                );
             }
         }
 

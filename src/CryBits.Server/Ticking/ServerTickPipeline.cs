@@ -4,10 +4,9 @@ using CryBits.Core.Time;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Zones;
-using CryBits.Simulation.State;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Zones;
+using CryBits.Simulation.State;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Ticking;
@@ -26,7 +25,7 @@ namespace CryBits.Server.Ticking;
 /// </description></item>
 /// <item><description>
 /// Run every zone sequentially, in ascending zone order: open the zone's effect scope, begin the tick,
-/// execute the zone graph through its <see cref="CryBits.Simulation.Scheduling.BuffersPhaseBoundary"/>, preflight
+/// execute the zone graph through its <see cref="BuffersPhaseBoundary"/>, preflight
 /// the staged persistence effects while the tick is still open, and end the tick. The replication
 /// baseline is marked only after the tick committed its change frame and its staged effects were applied,
 /// outside the abort path.
@@ -137,7 +136,8 @@ public sealed class ServerTickPipeline : ITickStep
         IReplicationTickStep? replication = null,
         IEventFanOutStep? fanOut = null,
         ICharacterSpawnTickStep? spawnStep = null,
-        IReadOnlyList<ITickUndo>? shared = null)
+        IReadOnlyList<ITickUndo>? shared = null
+    )
     {
         _shared = shared;
         _ingress = ingress ?? throw new ArgumentNullException(nameof(ingress));
@@ -155,7 +155,8 @@ public sealed class ServerTickPipeline : ITickStep
             throw new ArgumentOutOfRangeException(
                 nameof(rate),
                 rate,
-                "The tick rate is not initialized; construct it with a positive hertz value.");
+                "The tick rate is not initialized; construct it with a positive hertz value."
+            );
         }
 
         _rate = rate;
@@ -202,7 +203,8 @@ public sealed class ServerTickPipeline : ITickStep
                 continue;
             }
 
-            if (ExecuteZone(
+            if (
+                ExecuteZone(
                     plan,
                     tick,
                     content,
@@ -210,7 +212,9 @@ public sealed class ServerTickPipeline : ITickStep
                     ref replicationFaulted,
                     ref fanOutFaulted,
                     ref eventsConsumed,
-                    ref eventsDropped))
+                    ref eventsDropped
+                )
+            )
             {
                 zonesTicked++;
             }
@@ -235,7 +239,8 @@ public sealed class ServerTickPipeline : ITickStep
             zonesFaulted,
             pump.Enqueued,
             pump.Rejected,
-            stateHash)
+            stateHash
+        )
         {
             BaselineFaulted = baselineFaulted,
             ReplicationFaulted = replicationFaulted,
@@ -256,7 +261,8 @@ public sealed class ServerTickPipeline : ITickStep
         ref bool replicationFaulted,
         ref bool fanOutFaulted,
         ref int eventsConsumed,
-        ref int eventsDropped)
+        ref int eventsDropped
+    )
     {
         var zone = plan.Zone;
         var context = TickContext.Create(tick, _rate, content.Revision, zone.WorldSeed) with
@@ -264,7 +270,7 @@ public sealed class ServerTickPipeline : ITickStep
             ClockOffset = ClockOffset,
         };
 
-        if (!ZoneTick.TryRun(plan, in context, content, _staging, out ZoneFault fault, _shared))
+        if (!ZoneTick.TryRun(plan, in context, content, _staging, out var fault, _shared))
         {
             if (fault.Committed)
             {
@@ -273,7 +279,8 @@ public sealed class ServerTickPipeline : ITickStep
                     "Committing the staged effects of zone {ZoneId} failed at tick {Tick} in system {System} after its tick committed; the zone is discarded and the tick is not replicated.",
                     zone.Id,
                     tick.Value,
-                    fault.System);
+                    fault.System
+                );
             }
             else
             {
@@ -282,7 +289,8 @@ public sealed class ServerTickPipeline : ITickStep
                     "Zone {ZoneId} faulted at tick {Tick} in system {System}; the tick was aborted and the zone is discarded.",
                     zone.Id,
                     tick.Value,
-                    fault.System);
+                    fault.System
+                );
             }
 
             return false;
@@ -303,7 +311,8 @@ public sealed class ServerTickPipeline : ITickStep
                 exception,
                 "Marking the baseline of zone {ZoneId} failed at tick {Tick}; the completed tick is kept and the zone stays unavailable for entry.",
                 zone.Id,
-                tick.Value);
+                tick.Value
+            );
         }
 
         // Replication is the next phase of a committed zone. It runs outside the abort path because the
@@ -319,7 +328,8 @@ public sealed class ServerTickPipeline : ITickStep
                 exception,
                 "Replicating zone {ZoneId} failed at tick {Tick}; the zone keeps running and the tick is reported as faulted.",
                 zone.Id,
-                tick.Value);
+                tick.Value
+            );
         }
 
         // The fan-out runs after replication because that pass refreshes the observer alias tables: a fact
@@ -340,7 +350,8 @@ public sealed class ServerTickPipeline : ITickStep
                 exception,
                 "Fanning the events of zone {ZoneId} out at tick {Tick} failed; the zone keeps running and the tick is reported as faulted.",
                 zone.Id,
-                tick.Value);
+                tick.Value
+            );
         }
 
         return true;

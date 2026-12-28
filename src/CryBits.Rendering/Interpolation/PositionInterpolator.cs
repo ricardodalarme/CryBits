@@ -33,7 +33,7 @@ public static class PositionInterpolator
     public const int FractionScale = UnitsPerTick;
 
     /// <summary>The largest tick that converts to render-time units without overflowing.</summary>
-    public static ulong MaxTick { get; } = (ulong)(long.MaxValue / UnitsPerTick);
+    public static ulong MaxTick { get; } = long.MaxValue / UnitsPerTick;
 
     /// <summary>Converts a tick count to render-time units, saturating at the representable maximum.</summary>
     /// <param name="tick">The tick to convert.</param>
@@ -44,7 +44,7 @@ public static class PositionInterpolator
     /// </remarks>
     public static long TickToUnits(ulong tick)
     {
-        ulong clamped = Math.Min(tick, MaxTick);
+        var clamped = Math.Min(tick, MaxTick);
         return (long)clamped * UnitsPerTick;
     }
 
@@ -54,9 +54,7 @@ public static class PositionInterpolator
     /// <returns>The interpolated placement.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="samples"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="samples"/> is empty.</exception>
-    public static PositionView Interpolate(
-        IReadOnlyList<SnapshotSample<PositionView>> samples,
-        long renderTimeUnits)
+    public static PositionView Interpolate(IReadOnlyList<SnapshotSample<PositionView>> samples, long renderTimeUnits)
     {
         ArgumentNullException.ThrowIfNull(samples);
 
@@ -84,7 +82,8 @@ public static class PositionInterpolator
     public static PositionView Interpolate(
         IReadOnlyList<SnapshotSample<PositionView>> samples,
         long renderTimeUnits,
-        out int fraction)
+        out int fraction
+    )
     {
         ArgumentNullException.ThrowIfNull(samples);
 
@@ -93,11 +92,11 @@ public static class PositionInterpolator
             throw new ArgumentException("Interpolation needs at least one sample.", nameof(samples));
         }
 
-        SnapshotSample<PositionView> oldest = samples[0];
-        SnapshotSample<PositionView> newest = samples[^1];
+        var oldest = samples[0];
+        var newest = samples[^1];
 
-        long oldestUnits = TickToUnits(oldest.Tick);
-        long newestUnits = TickToUnits(newest.Tick);
+        var oldestUnits = TickToUnits(oldest.Tick);
+        var newestUnits = TickToUnits(newest.Tick);
 
         if (renderTimeUnits <= oldestUnits)
         {
@@ -113,21 +112,22 @@ public static class PositionInterpolator
 
         for (var index = 1; index < samples.Count; index++)
         {
-            long upperUnits = TickToUnits(samples[index].Tick);
+            var upperUnits = TickToUnits(samples[index].Tick);
             if (renderTimeUnits >= upperUnits)
             {
                 continue;
             }
 
-            SnapshotSample<PositionView> lower = samples[index - 1];
-            long lowerUnits = TickToUnits(lower.Tick);
-            long span = upperUnits - lowerUnits;
+            var lower = samples[index - 1];
+            var lowerUnits = TickToUnits(lower.Tick);
+            var span = upperUnits - lowerUnits;
 
             // span is positive because samples are tick-ordered and renderTimeUnits is strictly
             // inside the window; the history never stores two samples with the same tick.
-            fraction = span <= 0
-                ? FractionScale
-                : (int)Math.Clamp((renderTimeUnits - lowerUnits) * FractionScale / span, 0L, FractionScale);
+            fraction =
+                span <= 0
+                    ? FractionScale
+                    : (int)Math.Clamp((renderTimeUnits - lowerUnits) * FractionScale / span, 0L, FractionScale);
 
             return Blend(lower.Value, samples[index].Value, fraction);
         }
@@ -153,7 +153,7 @@ public static class PositionInterpolator
             return newer;
         }
 
-        WorldPosition world = WorldPosition.Lerp(older.World, newer.World, fraction, FractionScale);
+        var world = WorldPosition.Lerp(older.World, newer.World, fraction, FractionScale);
         return older with { World = world };
     }
 }

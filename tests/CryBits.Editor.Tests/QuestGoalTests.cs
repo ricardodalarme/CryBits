@@ -1,9 +1,7 @@
-using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Content.Pipeline.Folders;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Editor.Panels.Definitions;
-using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
 
@@ -50,8 +48,10 @@ public sealed class QuestGoalTests : IDisposable
         Assert.Equal(SaveOutcome.Saved, saved.Outcome);
 
         var reopened = EditorProjects.Open(_game);
-        var goal = reopened.Snapshot.Definitions.Get<QuestDefinition>().Items
-            .Single(one => one.Id == quest.Id).Objectives[^1];
+        var goal = reopened
+            .Snapshot.Definitions.Get<QuestDefinition>()
+            .Items.Single(one => one.Id == quest.Id)
+            .Objectives[^1];
         Assert.Equal("bridge.planks", goal.Variable);
         Assert.Null(goal.Kill);
         Assert.Null(goal.Reach);

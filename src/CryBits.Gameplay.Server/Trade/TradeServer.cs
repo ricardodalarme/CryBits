@@ -12,25 +12,29 @@ public sealed class TradeServer : IServerModule
         ArgumentNullException.ThrowIfNull(server);
         server
             .SendEvent<TradeUpdatedEvent, TradeUpdatedEvent>(ShowTrade)
-            .SendEvent<TradeCommittedEvent>(static (in TradeCommittedEvent f, IEventViewer viewer) =>
-                (viewer.Is(f.ParticipantA) || viewer.Is(f.ParticipantB)) && viewer.Sees(f.A) && viewer.Sees(f.B));
+            .SendEvent(
+                static (in TradeCommittedEvent f, IEventViewer viewer) =>
+                    (viewer.Is(f.ParticipantA) || viewer.Is(f.ParticipantB)) && viewer.Sees(f.A) && viewer.Sees(f.B)
+            );
     }
 
     // Each participant receives their own side as the first one.
     private static bool ShowTrade(in TradeUpdatedEvent fact, IEventViewer viewer, out TradeUpdatedEvent shown)
     {
         var first = viewer.Is(fact.ParticipantA);
-        shown = first ? fact : fact with
-        {
-            ParticipantA = fact.ParticipantB,
-            ParticipantB = fact.ParticipantA,
-            ConfirmedA = fact.ConfirmedB,
-            ConfirmedB = fact.ConfirmedA,
-            OffersA = fact.OffersB,
-            OffersB = fact.OffersA,
-            OfferCountA = fact.OfferCountB,
-            OfferCountB = fact.OfferCountA,
-        };
+        shown = first
+            ? fact
+            : fact with
+            {
+                ParticipantA = fact.ParticipantB,
+                ParticipantB = fact.ParticipantA,
+                ConfirmedA = fact.ConfirmedB,
+                ConfirmedB = fact.ConfirmedA,
+                OffersA = fact.OffersB,
+                OffersB = fact.OffersA,
+                OfferCountA = fact.OfferCountB,
+                OfferCountB = fact.OfferCountA,
+            };
         return first || viewer.Is(fact.ParticipantB);
     }
 }

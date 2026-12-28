@@ -1,5 +1,4 @@
 using CryBits.Networking.Messages;
-using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Server.Admin;
 using CryBits.Server.Saving;
@@ -27,9 +26,10 @@ public readonly record struct RegistrationResult(AccountError Error, string? Rec
     public static RegistrationResult Failed(AccountError error) => new(error, null);
 
     /// <inheritdoc />
-    public override string ToString() => Succeeded
-        ? $"{nameof(RegistrationResult)}(Succeeded, {nameof(RecoveryCode)}=***)"
-        : $"{nameof(RegistrationResult)}({Error})";
+    public override string ToString() =>
+        Succeeded
+            ? $"{nameof(RegistrationResult)}(Succeeded, {nameof(RecoveryCode)}=***)"
+            : $"{nameof(RegistrationResult)}({Error})";
 }
 
 /// <summary>Creates accounts. It runs off the tick.</summary>
@@ -45,7 +45,8 @@ public interface IRegistrationService
         string username,
         string password,
         string? address = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }
 
 /// <summary>
@@ -85,7 +86,8 @@ public sealed class RegistrationService : IRegistrationService
         bool open = true,
         TimeProvider? timeProvider = null,
         ILogger<RegistrationService>? logger = null,
-        IBanService? bans = null)
+        IBanService? bans = null
+    )
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
@@ -102,7 +104,8 @@ public sealed class RegistrationService : IRegistrationService
         string username,
         string password,
         string? address = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (!_open)
         {
@@ -113,8 +116,7 @@ public sealed class RegistrationService : IRegistrationService
         // is checked first, so a refused request does not consume the address's budget. A banned address
         // still spends its budget, so it cannot issue unbounded ban lookups either.
         var addressKey = address is null ? null : AttemptLimiter.AddressKey(address);
-        if (!_limiter.TryTake(string.Empty)
-            || (addressKey is not null && !_addressLimiter.TryTake(addressKey)))
+        if (!_limiter.TryTake(string.Empty) || (addressKey is not null && !_addressLimiter.TryTake(addressKey)))
         {
             return RegistrationResult.Failed(AccountError.TooManyAttempts);
         }
@@ -151,7 +153,8 @@ public sealed class RegistrationService : IRegistrationService
             now,
             now,
             await _passwordHasher.HashAsync(canonicalRecoveryCode, cancellationToken).ConfigureAwait(false),
-            _passwordHasher.Scheme);
+            _passwordHasher.Scheme
+        );
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
         var stored = await scope.Accounts.CreateAsync(account, cancellationToken).ConfigureAwait(false);

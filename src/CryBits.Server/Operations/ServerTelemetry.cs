@@ -1,6 +1,6 @@
-using CryBits.Server.Setup;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using CryBits.Server.Setup;
 
 namespace CryBits.Server.Operations;
 
@@ -111,7 +111,8 @@ public sealed class ServerTelemetry : IDisposable
         _adminCommands?.Add(
             1,
             new KeyValuePair<string, object?>("command", command),
-            new KeyValuePair<string, object?>("outcome", outcome));
+            new KeyValuePair<string, object?>("outcome", outcome)
+        );
     }
 
     /// <summary>Records one runtime start.</summary>

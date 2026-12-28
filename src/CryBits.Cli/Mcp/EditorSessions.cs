@@ -16,13 +16,13 @@ internal sealed class EditorSession(Repository repository, string project) : IAs
 
     public async Task<JsonNode> OpenAsync(CancellationToken ct)
     {
-        EditorProcess process = await EditorProcess.StartAsync(repository, ct).ConfigureAwait(false);
+        var process = await EditorProcess.StartAsync(repository, ct).ConfigureAwait(false);
         _transport = process;
         try
         {
-            return await process.RequestAsync(
-                new JsonObject { ["command"] = "open", ["path"] = Project },
-                ct).ConfigureAwait(false);
+            return await process
+                .RequestAsync(new JsonObject { ["command"] = "open", ["path"] = Project }, ct)
+                .ConfigureAwait(false);
         }
         catch
         {
@@ -34,8 +34,9 @@ internal sealed class EditorSession(Repository repository, string project) : IAs
 
     public async Task<JsonNode> AttachAsync(string client, CancellationToken ct)
     {
-        (LiveEditorConnection connection, JsonNode snapshot) =
-            await LiveEditorConnection.AttachAsync(Project, client, ct).ConfigureAwait(false);
+        (var connection, var snapshot) = await LiveEditorConnection
+            .AttachAsync(Project, client, ct)
+            .ConfigureAwait(false);
         _transport = connection;
         return snapshot;
     }
@@ -45,8 +46,10 @@ internal sealed class EditorSession(Repository repository, string project) : IAs
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            IEditorTransport transport = _transport
-                ?? throw new InvalidOperationException($"No editor is open for project '{Project}'. Call editor_open_project or editor_attach first.");
+            var transport = _transport
+                ?? throw new InvalidOperationException(
+                    $"No editor is open for project '{Project}'. Call editor_open_project or editor_attach first."
+                );
             return await transport.RequestAsync(request, ct).ConfigureAwait(false);
         }
         finally
@@ -60,7 +63,7 @@ internal sealed class EditorSession(Repository repository, string project) : IAs
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            IEditorTransport? transport = _transport;
+            var transport = _transport;
             _transport = null;
             if (transport is not null)
             {
@@ -73,7 +76,11 @@ internal sealed class EditorSession(Repository repository, string project) : IAs
         }
     }
 
-    public ValueTask DisposeAsync() => new(CloseAsync());
+    public async ValueTask DisposeAsync()
+    {
+        await CloseAsync().ConfigureAwait(false);
+        _gate.Dispose();
+    }
 }
 
 /// <summary>
@@ -89,7 +96,7 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
 {
     private readonly Lock _sync = new();
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
-    private readonly Dictionary<string, EditorSession> _sessions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, EditorSession> _sessions = [with(StringComparer.Ordinal)];
     private string? _current;
     private int _pictures;
     private bool _disposed;
@@ -104,7 +111,7 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
     /// <returns>The snapshot after the editor opens.</returns>
     public async Task<JsonNode> OpenAsync(string path, CancellationToken cancellationToken, bool discardChanges = false)
     {
-        string full = ResolvePath(path);
+        var full = ResolvePath(path);
         await _lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -116,20 +123,21 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
 
             if (previous is { IsRunning: true } && !discardChanges)
             {
-                JsonNode state = await previous.RequestAsync(
-                    new JsonObject { ["command"] = "snapshot" },
-                    cancellationToken).ConfigureAwait(false);
+                var state = await previous
+                    .RequestAsync(new JsonObject { ["command"] = "snapshot" }, cancellationToken)
+                    .ConfigureAwait(false);
                 if (state["state"]?["dirty"]?.GetValue<bool>() == true)
                 {
                     throw new InvalidOperationException(
-                        $"The editor already open on '{full}' has unsaved changes. Save them first, or repeat with discardChanges=true to lose them.");
+                        $"The editor already open on '{full}' has unsaved changes. Save them first, or repeat with discardChanges=true to lose them."
+                    );
                 }
             }
 
             var session = new EditorSession(repository, full);
             try
             {
-                JsonNode snapshot = await session.OpenAsync(cancellationToken).ConfigureAwait(false);
+                var snapshot = await session.OpenAsync(cancellationToken).ConfigureAwait(false);
                 lock (_sync)
                 {
                     _sessions[full] = session;
@@ -163,7 +171,7 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
     /// <returns>The snapshot after attaching.</returns>
     public async Task<JsonNode> AttachAsync(string path, string client, CancellationToken cancellationToken)
     {
-        string full = ResolvePath(path);
+        var full = ResolvePath(path);
         await _lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -176,7 +184,7 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
             var session = new EditorSession(repository, full);
             try
             {
-                JsonNode snapshot = await session.AttachAsync(client, cancellationToken).ConfigureAwait(false);
+                var snapshot = await session.AttachAsync(client, cancellationToken).ConfigureAwait(false);
                 lock (_sync)
                 {
                     _sessions[full] = session;
@@ -209,7 +217,7 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
     /// <returns>The editor result node.</returns>
     public Task<JsonNode> RequestAsync(string? project, JsonObject request, CancellationToken cancellationToken)
     {
-        EditorSession session = ResolveSession(project);
+        var session = ResolveSession(project);
         return session.RequestAsync(request, cancellationToken);
     }
 
@@ -223,11 +231,9 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
             number = ++_pictures;
         }
 
-        string folder = Path.Combine(repository.Root, "artifacts", "play");
+        var folder = Path.Combine(repository.Root, "artifacts", "play");
         Directory.CreateDirectory(folder);
-        return Path.Combine(
-            folder,
-            FormattableString.Invariant($"editor-{Environment.ProcessId}-{number}.png"));
+        return Path.Combine(folder, FormattableString.Invariant($"editor-{Environment.ProcessId}-{number}.png"));
     }
 
     /// <summary>Closes one open editor, or every editor when no project is given.</summary>
@@ -250,8 +256,8 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
                 }
                 else
                 {
-                    string full = ResolvePath(project);
-                    if (_sessions.Remove(full, out EditorSession? session))
+                    var full = ResolvePath(project);
+                    if (_sessions.Remove(full, out var session))
                     {
                         closing.Add(session);
                     }
@@ -263,9 +269,9 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
                 }
             }
 
-            foreach (EditorSession session in closing)
+            foreach (var session in closing)
             {
-                await session.CloseAsync().ConfigureAwait(false);
+                await session.DisposeAsync().ConfigureAwait(false);
             }
         }
         finally
@@ -283,11 +289,11 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
         {
             if (string.IsNullOrWhiteSpace(project))
             {
-                return _current is not null && _sessions.TryGetValue(_current, out EditorSession? current) && current.IsRunning;
+                return _current is not null && _sessions.TryGetValue(_current, out var current) && current.IsRunning;
             }
 
-            string full = ResolvePath(project);
-            return _sessions.TryGetValue(full, out EditorSession? session) && session.IsRunning;
+            var full = ResolvePath(project);
+            return _sessions.TryGetValue(full, out var session) && session.IsRunning;
         }
     }
 
@@ -311,9 +317,9 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
                 _current = null;
             }
 
-            foreach (EditorSession session in sessions)
+            foreach (var session in sessions)
             {
-                await session.CloseAsync().ConfigureAwait(false);
+                await session.DisposeAsync().ConfigureAwait(false);
             }
         }
         finally
@@ -330,26 +336,30 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
         {
             if (string.IsNullOrWhiteSpace(project))
             {
-                if (_current is null || !_sessions.TryGetValue(_current, out EditorSession? current))
+                if (_current is null || !_sessions.TryGetValue(_current, out var current))
                 {
-                    throw new InvalidOperationException("No project is open in the editor. Call editor_open_project first.");
+                    throw new InvalidOperationException(
+                        "No project is open in the editor. Call editor_open_project first."
+                    );
                 }
 
                 return current;
             }
 
-            string full = ResolvePath(project);
-            if (_sessions.TryGetValue(full, out EditorSession? session))
+            var full = ResolvePath(project);
+            if (_sessions.TryGetValue(full, out var session))
             {
                 _current = full;
                 return session;
             }
 
-            string open = _sessions.Count == 0
-                ? "No projects are open."
-                : "Open projects: " + string.Join(", ", _sessions.Keys.Order(StringComparer.Ordinal)) + ".";
+            var open =
+                _sessions.Count == 0
+                    ? "No projects are open."
+                    : "Open projects: " + string.Join(", ", _sessions.Keys.Order(StringComparer.Ordinal)) + ".";
             throw new InvalidOperationException(
-                $"No editor is open for project '{full}'. Call editor_open_project first. {open}");
+                $"No editor is open for project '{full}'. Call editor_open_project first. {open}"
+            );
         }
     }
 
@@ -360,7 +370,7 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
             throw new InvalidOperationException("A project folder path is required.");
         }
 
-        string full = Path.IsPathRooted(path)
+        var full = Path.IsPathRooted(path)
             ? Path.GetFullPath(path)
             : Path.GetFullPath(Path.Combine(repository.Root, path));
         full = Path.TrimEndingDirectorySeparator(full);

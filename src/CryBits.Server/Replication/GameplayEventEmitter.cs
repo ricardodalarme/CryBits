@@ -15,8 +15,10 @@ public sealed class GameplayEventEmitter
     /// <summary>Creates the emitter for one observer.</summary>
     /// <param name="frames">The session seam that frames the payload and owns the sequences.</param>
     /// <exception cref="ArgumentNullException"><paramref name="frames"/> is <see langword="null"/>.</exception>
-    public GameplayEventEmitter(ISessionFrames frames) =>
+    public GameplayEventEmitter(ISessionFrames frames)
+    {
         _frames = frames ?? throw new ArgumentNullException(nameof(frames));
+    }
 
     /// <summary>Emits one module event envelope for this observer.</summary>
     /// <param name="message">The module event payload.</param>
@@ -39,13 +41,19 @@ public sealed class GameplayEventEmitter
     public ValueTask<bool> EmitMapExploredAsync(MapExplored message, CancellationToken cancellationToken = default) =>
         EmitMessageAsync(MessageIds.MapExplored, message, cancellationToken);
 
-    private async ValueTask<bool> EmitMessageAsync(ushort messageId, object message, CancellationToken cancellationToken)
+    private async ValueTask<bool> EmitMessageAsync(
+        ushort messageId,
+        object message,
+        CancellationToken cancellationToken
+    )
     {
         var payload = new System.Buffers.ArrayBufferWriter<byte>(64);
         try
         {
-            if (!MessageRegistry.TryWrite(messageId, message, payload)
-                || payload.WrittenCount > FrameCodec.GetMaxPayloadLength(MessageChannel.Control))
+            if (
+                !MessageRegistry.TryWrite(messageId, message, payload)
+                || payload.WrittenCount > FrameCodec.GetMaxPayloadLength(MessageChannel.Control)
+            )
             {
                 SkippedEventCount++;
                 return false;
@@ -57,11 +65,8 @@ public sealed class GameplayEventEmitter
             return false;
         }
 
-        await _frames.SendAsync(
-                messageId,
-                MessageChannel.Control,
-                payload.WrittenMemory,
-                cancellationToken)
+        await _frames
+            .SendAsync(messageId, MessageChannel.Control, payload.WrittenMemory, cancellationToken)
             .ConfigureAwait(false);
 
         EmittedEventCount++;

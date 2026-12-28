@@ -1,29 +1,21 @@
+using System.Collections.Immutable;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Definitions;
 
 /// <summary>
 /// A playable archetype with base attributes, starting equipment, and a spawn point.
 /// </summary>
-[FormType(TextKey = "class",
+[FormType(
+    TextKey = "class",
     NameHelp = "The class name players read when choosing a class.",
     DescriptionHelp = "A short sentence that explains the class.",
-    Groups = ["General", "Appearance", "Base stats", "Base vitals", "Spawn", "Growth", "Class change"])]
+    Groups = ["General", "Appearance", "Base stats", "Base vitals", "Spawn", "Growth", "Class change"]
+)]
 [Definition("class", List = "classes", Title = "Classes")]
 public sealed record ClassDefinition : Definition<ClassDefinition>
 {
-    private readonly AssetId? _femaleSprite;
-    private readonly ContentId<ClassDefinition>? _parentClass;
-    private readonly ImmutableArray<ItemStackDefinition> _startingItems = [];
-    private readonly ImmutableArray<LookDefinition> _looks = [];
-    private readonly ImmutableArray<DamageResistance> _resistances = [];
-    private readonly ImmutableArray<AttributeModifier> _modifiers = [];
-    private readonly ImmutableArray<StatModifier> _statModifiers = [];
-    private readonly ImmutableArray<long> _experienceTable = [];
-    private readonly ImmutableArray<LevelRewardDefinition> _levelRewards = [];
-
     /// <summary>The asset used to render the male avatar, and the default avatar for both genders.</summary>
     [Form("Sprite", "The sheet drawn for the default avatar.", Group = "Appearance")]
     public required AssetId Sprite { get; init; }
@@ -31,7 +23,11 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
     /// <summary>
     /// Whether this class is locked at character creation and can only be reached by class promotion or effect.
     /// </summary>
-    [Form("Locked", "A locked class cannot be chosen for a new character; it is reached by changing class.", Group = "Class change")]
+    [Form(
+        "Locked",
+        "A locked class cannot be chosen for a new character; it is reached by changing class.",
+        Group = "Class change"
+    )]
     public bool Locked { get; init; }
 
     /// <summary>
@@ -39,41 +35,68 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
     /// When set, only characters of this parent class may promote into this class.
     /// </summary>
     /// <exception cref="ArgumentException">The value is an empty <see cref="ContentId{T}"/>.</exception>
-    [Form("Promoted from", "Only characters of this class may change into it; empty allows every class.", Group = "Class change")]
+    [Form(
+        "Promoted from",
+        "Only characters of this class may change into it; empty allows every class.",
+        Group = "Class change"
+    )]
     public ContentId<ClassDefinition>? ParentClass
     {
-        get => _parentClass;
+        get;
         init
         {
             if (value is { IsEmpty: true })
             {
                 throw new ArgumentException(
                     "An optional parent class reference must be null or a non-empty content identity.",
-                    nameof(ParentClass));
+                    nameof(ParentClass)
+                );
             }
 
-            _parentClass = value;
+            field = value;
         }
     }
 
     /// <summary>Minimum level required to promote into this class. Zero means no level requirement.</summary>
-    [Form("Required level", "The lowest level that may change into this class. 0 means any level.", Group = "Class change", Min = 0)]
+    [Form(
+        "Required level",
+        "The lowest level that may change into this class. 0 means any level.",
+        Group = "Class change",
+        Min = 0
+    )]
     public int RequiredLevel { get; init; }
 
     /// <summary>Whether changing into this class keeps the character's current level. Defaults to <see langword="true"/>.</summary>
-    [Form("Keep level", "Whether changing into this class keeps the level. Otherwise the character starts again at level 1.", Group = "Class change")]
+    [Form(
+        "Keep level",
+        "Whether changing into this class keeps the level. Otherwise the character starts again at level 1.",
+        Group = "Class change"
+    )]
     public bool KeepLevelOnChange { get; init; } = true;
 
     /// <summary>Whether changing into this class refunds allocated stat points back to unspent points.</summary>
-    [Form("Return stat points", "Whether changing into this class returns the spent stat points.", Group = "Class change")]
+    [Form(
+        "Return stat points",
+        "Whether changing into this class returns the spent stat points.",
+        Group = "Class change"
+    )]
     public bool ResetStatsOnChange { get; init; }
 
     /// <summary>Optional per-class override for stat points granted per level; <see langword="null"/> uses global rules.</summary>
-    [Form("Stat points per level", "Points to spend for each level. -1 uses the number in the game rules.", Group = "Growth", Min = -1)]
+    [Form(
+        "Stat points per level",
+        "Points to spend for each level. -1 uses the number in the game rules.",
+        Group = "Growth",
+        Min = -1
+    )]
     public int? StatPointsPerLevel { get; init; }
 
     /// <summary>Optional per-class experience formula (variables: <c>level</c>, <c>base</c>); empty uses global curve.</summary>
-    [Form("Experience formula", "Total experience needed for a level, from 'level' and 'base'. Empty uses the game rules.", Group = "Growth")]
+    [Form(
+        "Experience formula",
+        "Total experience needed for a level, from 'level' and 'base'. Empty uses the game rules.",
+        Group = "Growth"
+    )]
     public string? ExperienceFormula { get; init; }
 
     /// <summary>
@@ -83,17 +106,17 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
     [Form(Group = "Growth")]
     public ImmutableArray<long> ExperienceTable
     {
-        get => _experienceTable;
-        init => _experienceTable = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>Rewards granted automatically when a character of this class reaches chosen levels.</summary>
     [Form(Group = "Growth")]
     public ImmutableArray<LevelRewardDefinition> LevelRewards
     {
-        get => _levelRewards;
-        init => _levelRewards = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>
     /// The asset used to render the female avatar, or <see langword="null"/> to reuse
@@ -103,17 +126,18 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
     [Form("Female sprite", "The sheet drawn for a female avatar; empty reuses the sprite.", Group = "Appearance")]
     public AssetId? FemaleSprite
     {
-        get => _femaleSprite;
+        get;
         init
         {
             if (value is { IsEmpty: true })
             {
                 throw new ArgumentException(
                     "An optional female sprite reference must be null or a non-empty asset identity.",
-                    nameof(FemaleSprite));
+                    nameof(FemaleSprite)
+                );
             }
 
-            _femaleSprite = value;
+            field = value;
         }
     }
 
@@ -132,33 +156,37 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
     [Form(Hidden = true)]
     public ImmutableArray<DamageResistance> Resistances
     {
-        get => _resistances;
-        init => _resistances = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The class's own flat and percent changes to the primary attributes.</summary>
-    [Form("Attribute growth", "Attribute changes of the class. Tick 'Per level' to add the amount for every level.", Group = "Growth")]
+    [Form(
+        "Attribute growth",
+        "Attribute changes of the class. Tick 'Per level' to add the amount for every level.",
+        Group = "Growth"
+    )]
     public ImmutableArray<AttributeModifier> Modifiers
     {
-        get => _modifiers;
-        init => _modifiers = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The class's own flat and percent changes to content-defined stats.</summary>
     [Form(Hidden = true)]
     public ImmutableArray<StatModifier> StatModifiers
     {
-        get => _statModifiers;
-        init => _statModifiers = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The items a new character of this class receives.</summary>
     [Form("Starting items", "The items a new character receives.", Group = "Spawn")]
     public ImmutableArray<ItemStackDefinition> StartingItems
     {
-        get => _startingItems;
-        init => _startingItems = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The map a new character of this class spawns on.</summary>
     [Form("Start map", "The map a new character of this class appears on.", Group = "Spawn")]
@@ -182,9 +210,9 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
     [Form("Looks", "The looks this class offers when creating a character.", Group = "Appearance")]
     public ImmutableArray<LookDefinition> Looks
     {
-        get => _looks;
-        init => _looks = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>Finds an offered look by identity.</summary>
     /// <param name="id">The look identity.</param>

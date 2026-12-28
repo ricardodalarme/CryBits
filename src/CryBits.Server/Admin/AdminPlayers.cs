@@ -1,12 +1,11 @@
+using System.Net;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
-using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
 using CryBits.Server.Zones;
-using System.Net;
 
 namespace CryBits.Server.Admin;
 
@@ -18,10 +17,7 @@ internal sealed class AdminPlayers
     private readonly ContentHost? _content;
     private readonly StaffRoleResolver _roles;
 
-    public AdminPlayers(
-        ISessionManager sessions,
-        IPersistenceStoreFactory? store,
-        ContentHost? content = null)
+    public AdminPlayers(ISessionManager sessions, IPersistenceStoreFactory? store, ContentHost? content = null)
     {
         _sessions = sessions;
         _store = store;
@@ -34,21 +30,18 @@ internal sealed class AdminPlayers
     /// Administrative commands run off the tick. The zone world is tick-thread state, so this reads the
     /// session snapshot the replication step updates at the tick boundary instead of the live world.
     /// </remarks>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public MapId MapOf(SessionActor actor)
     {
-        MapId snapshot = actor.CurrentMap;
-        return snapshot.IsEmpty
-            ? actor.Character?.State.Map ?? MapId.Empty
-            : snapshot;
+        var snapshot = actor.CurrentMap;
+        return snapshot.IsEmpty ? actor.Character?.State.Map ?? MapId.Empty : snapshot;
     }
+#pragma warning restore CA1822
 
     /// <summary>Refuses a command whose target is outside the requester's allowed maps.</summary>
     public Result CheckMapScope(AdminCommand command, MapId map)
     {
-        if (IsHost(command)
-            || command.AllowedMaps.IsDefaultOrEmpty
-            || map.IsEmpty
-            || command.AllowedMaps.Contains(map))
+        if (IsHost(command) || command.AllowedMaps.IsDefaultOrEmpty || map.IsEmpty || command.AllowedMaps.Contains(map))
         {
             return Result.Ok();
         }
@@ -60,7 +53,8 @@ internal sealed class AdminPlayers
     public async Task<Result> CheckMapScopeAsync(
         AdminCommand command,
         BanTarget target,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (IsHost(command) || command.AllowedMaps.IsDefaultOrEmpty)
         {
@@ -124,33 +118,34 @@ internal sealed class AdminPlayers
         AdminCommand command,
         Guid targetAccountId,
         byte targetAccessLevel,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (IsHost(command) || command.IsOwner || targetAccountId == command.RequesterAccountId)
         {
             return Result.Ok();
         }
 
-        var resolved = await _roles.ResolveAsync(targetAccountId, targetAccessLevel, cancellationToken)
+        var resolved = await _roles
+            .ResolveAsync(targetAccountId, targetAccessLevel, cancellationToken)
             .ConfigureAwait(false);
         if (resolved.IsFailure)
         {
             return Result.Fail(resolved.Error);
         }
 
-        AdminPermission requesterRights = AdminPermissions.RightsOf(command);
-        AdminPermission targetRights = resolved.Value.Rights;
+        var requesterRights = AdminPermissions.RightsOf(command);
+        var targetRights = resolved.Value.Rights;
         var outranks = (requesterRights & targetRights) == targetRights && requesterRights != targetRights;
-        return outranks
-            ? Result.Ok()
-            : Result.Fail(AdminRefusals.HigherRole(command, _content?.Snapshot));
+        return outranks ? Result.Ok() : Result.Fail(AdminRefusals.HigherRole(command, _content?.Snapshot));
     }
 
     /// <summary>Checks rank against everyone a ban or mute target covers, online or stored.</summary>
     public async Task<Result> CheckRankAsync(
         AdminCommand command,
         BanTarget target,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (IsHost(command))
         {
@@ -200,21 +195,24 @@ internal sealed class AdminPlayers
                 command,
                 accountId,
                 (byte)Math.Clamp((int)account.Value.Access, 0, byte.MaxValue),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
     }
 
     private static bool IsHost(AdminCommand command) =>
         string.Equals(command.RequestedBy, HostAdminAuthorization.HostRequester, StringComparison.Ordinal);
 
-    private static bool Covers(BanTarget target, SessionActor actor) => target.Kind switch
-    {
-        BanKind.Account => actor.AccountId == ParseTargetId(target.Key),
-        BanKind.Character => actor.CharacterId == ParseTargetId(target.Key),
-        BanKind.Address => string.Equals(actor.RemoteAddress, target.Key, StringComparison.OrdinalIgnoreCase),
-        _ => false,
-    };
+    private static bool Covers(BanTarget target, SessionActor actor) =>
+        target.Kind switch
+        {
+            BanKind.Account => actor.AccountId == ParseTargetId(target.Key),
+            BanKind.Character => actor.CharacterId == ParseTargetId(target.Key),
+            BanKind.Address => string.Equals(actor.RemoteAddress, target.Key, StringComparison.OrdinalIgnoreCase),
+            _ => false,
+        };
 
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public bool MatchesPlayer(SessionActor actor, string target, Guid? accountId)
     {
         var name = actor.Character?.Record.NameDisplay;
@@ -225,15 +223,18 @@ internal sealed class AdminPlayers
 
         return accountId is { } id && actor.AccountId == id;
     }
+#pragma warning restore CA1822
 
     public bool TryFindOnlineCharacter(string target, out Guid characterId)
     {
         foreach (var actor in _sessions.Sessions)
         {
             var name = actor.Character?.Record.NameDisplay;
-            if (!string.IsNullOrEmpty(name)
+            if (
+                !string.IsNullOrEmpty(name)
                 && string.Equals(name, target, StringComparison.OrdinalIgnoreCase)
-                && actor.CharacterId != Guid.Empty)
+                && actor.CharacterId != Guid.Empty
+            )
             {
                 characterId = actor.CharacterId;
                 return true;
@@ -272,15 +273,13 @@ internal sealed class AdminPlayers
 
         var normalized = NameRules.Normalize(username);
         await using var scope = await _store.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
-        var found = await scope.Accounts
-            .FindByNormalizedUsernameAsync(normalized, cancellationToken)
+        var found = await scope
+            .Accounts.FindByNormalizedUsernameAsync(normalized, cancellationToken)
             .ConfigureAwait(false);
         return found.IsSuccess ? found.Value : null;
     }
 
-    public async Task<Result<BanTarget>> ResolveBanTargetAsync(
-        string raw,
-        CancellationToken cancellationToken)
+    public async Task<Result<BanTarget>> ResolveBanTargetAsync(string raw, CancellationToken cancellationToken)
     {
         var (forcedKind, value) = SplitKind(raw);
         if (value.Length == 0)
@@ -305,8 +304,7 @@ internal sealed class AdminPlayers
                 return Result<BanTarget>.Ok(new BanTarget(BanKind.Character, parsedCharacter.ToString("D")));
             }
 
-            return Result<BanTarget>.Fail(
-                AdminErrors.NotFoundError($"No character matches '{value}'."));
+            return Result<BanTarget>.Fail(AdminErrors.NotFoundError($"No character matches '{value}'."));
         }
 
         // Unprefixed, an online character name wins, as for kick: it is the name players see. "account:"
@@ -336,12 +334,11 @@ internal sealed class AdminPlayers
         }
 
         return Result<BanTarget>.Fail(
-            AdminErrors.NotFoundError($"No account, character or address matches '{value}'."));
+            AdminErrors.NotFoundError($"No account, character or address matches '{value}'.")
+        );
     }
 
-    public async Task<Result<BanTarget>> ResolveBanTargetForUnbanAsync(
-        string raw,
-        CancellationToken cancellationToken)
+    public async Task<Result<BanTarget>> ResolveBanTargetForUnbanAsync(string raw, CancellationToken cancellationToken)
     {
         var (forcedKind, value) = SplitKind(raw);
         if (value.Length == 0)
@@ -388,8 +385,7 @@ internal sealed class AdminPlayers
             return Result<BanTarget>.Ok(new BanTarget(BanKind.Account, guid.ToString("D")));
         }
 
-        return Result<BanTarget>.Fail(
-            AdminErrors.NotFoundError($"No account or address matches '{value}'."));
+        return Result<BanTarget>.Fail(AdminErrors.NotFoundError($"No account or address matches '{value}'."));
     }
 
     private static (BanKind? Kind, string Value) SplitKind(string raw)
@@ -420,8 +416,7 @@ internal sealed class AdminPlayers
         return (null, raw.Trim());
     }
 
-    public static Guid ParseTargetId(string value) =>
-        Guid.TryParse(value, out var parsed) ? parsed : Guid.Empty;
+    public static Guid ParseTargetId(string value) => Guid.TryParse(value, out var parsed) ? parsed : Guid.Empty;
 }
 
 internal readonly record struct BanTarget(BanKind Kind, string Key);

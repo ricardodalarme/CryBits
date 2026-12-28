@@ -1,10 +1,10 @@
+using System.Collections.Immutable;
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore.Entities;
 using CryBits.Persistence.EntityFrameworkCore.Infrastructure;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
-using System.Collections.Immutable;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Repositories;
 
@@ -25,17 +25,19 @@ public sealed class EfStaffRoleRepository : IStaffRoleRepository
     /// <inheritdoc />
     public async Task<Result<StaffRoleAssignmentRecord>> GetAsync(
         Guid accountId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
-            var entity = await _context.StaffRoleAssignments
-                .AsNoTracking()
+            var entity = await _context
+                .StaffRoleAssignments.AsNoTracking()
                 .SingleOrDefaultAsync(assignment => assignment.AccountId == accountId, cancellationToken)
                 .ConfigureAwait(false);
             return entity is null
                 ? Result<StaffRoleAssignmentRecord>.Fail(
-                    PersistenceErrors.NotFoundError($"Account {accountId} holds no staff role."))
+                    PersistenceErrors.NotFoundError($"Account {accountId} holds no staff role.")
+                )
                 : Map(entity);
         }
         catch (OperationCanceledException)
@@ -45,18 +47,20 @@ public sealed class EfStaffRoleRepository : IStaffRoleRepository
         catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
         {
             return Result<StaffRoleAssignmentRecord>.Fail(
-                StorageErrors.Map(exception, "Reading a staff role assignment"));
+                StorageErrors.Map(exception, "Reading a staff role assignment")
+            );
         }
     }
 
     /// <inheritdoc />
     public async Task<Result<ImmutableArray<StaffRoleAssignmentRecord>>> ListAsync(
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
-            var entities = await _context.StaffRoleAssignments
-                .AsNoTracking()
+            var entities = await _context
+                .StaffRoleAssignments.AsNoTracking()
                 .OrderBy(assignment => assignment.AccountId)
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
@@ -81,26 +85,30 @@ public sealed class EfStaffRoleRepository : IStaffRoleRepository
         catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
         {
             return Result<ImmutableArray<StaffRoleAssignmentRecord>>.Fail(
-                StorageErrors.Map(exception, "Listing staff role assignments"));
+                StorageErrors.Map(exception, "Listing staff role assignments")
+            );
         }
     }
 
     /// <inheritdoc />
     public async Task<Result<StaffRoleAssignmentRecord>> AssignAsync(
         StaffRoleAssignmentRecord assignment,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(assignment);
         try
         {
-            var affected = await _context.StaffRoleAssignments
-                .Where(stored => stored.AccountId == assignment.AccountId)
+            var affected = await _context
+                .StaffRoleAssignments.Where(stored => stored.AccountId == assignment.AccountId)
                 .ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(stored => stored.RoleId, assignment.RoleId)
-                        .SetProperty(stored => stored.AssignedBy, assignment.AssignedBy)
-                        .SetProperty(stored => stored.AssignedAt, assignment.AssignedAt.ToUniversalTime()),
-                    cancellationToken)
+                    setters =>
+                        setters
+                            .SetProperty(stored => stored.RoleId, assignment.RoleId)
+                            .SetProperty(stored => stored.AssignedBy, assignment.AssignedBy)
+                            .SetProperty(stored => stored.AssignedAt, assignment.AssignedAt.ToUniversalTime()),
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             if (affected == 0)
             {
@@ -118,26 +126,22 @@ public sealed class EfStaffRoleRepository : IStaffRoleRepository
         }
         catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
         {
-            return Result<StaffRoleAssignmentRecord>.Fail(
-                StorageErrors.Map(exception, "Assigning a staff role"));
+            return Result<StaffRoleAssignmentRecord>.Fail(StorageErrors.Map(exception, "Assigning a staff role"));
         }
     }
 
     /// <inheritdoc />
-    public async Task<Result> RevokeAsync(
-        Guid accountId,
-        CancellationToken cancellationToken = default)
+    public async Task<Result> RevokeAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
         try
         {
-            var affected = await _context.StaffRoleAssignments
-                .Where(stored => stored.AccountId == accountId)
+            var affected = await _context
+                .StaffRoleAssignments.Where(stored => stored.AccountId == accountId)
                 .ExecuteDeleteAsync(cancellationToken)
                 .ConfigureAwait(false);
             return affected > 0
                 ? Result.Ok()
-                : Result.Fail(
-                    PersistenceErrors.NotFoundError($"Account {accountId} holds no staff role."));
+                : Result.Fail(PersistenceErrors.NotFoundError($"Account {accountId} holds no staff role."));
         }
         catch (OperationCanceledException)
         {
@@ -154,17 +158,16 @@ public sealed class EfStaffRoleRepository : IStaffRoleRepository
         try
         {
             return Result<StaffRoleAssignmentRecord>.Ok(
-                new StaffRoleAssignmentRecord(
-                    entity.AccountId,
-                    entity.RoleId,
-                    entity.AssignedBy,
-                    entity.AssignedAt));
+                new StaffRoleAssignmentRecord(entity.AccountId, entity.RoleId, entity.AssignedBy, entity.AssignedAt)
+            );
         }
         catch (ArgumentException exception)
         {
             return Result<StaffRoleAssignmentRecord>.Fail(
                 PersistenceErrors.InvalidStateError(
-                    $"Staff role assignment for account {entity.AccountId} violates a durable invariant: {exception.Message}"));
+                    $"Staff role assignment for account {entity.AccountId} violates a durable invariant: {exception.Message}"
+                )
+            );
         }
     }
 

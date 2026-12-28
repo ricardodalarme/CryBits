@@ -1,10 +1,9 @@
-using CryBits.Contracts.Modules;
-using CryBits.Core.Ids;
-using CryBits.Core.Time;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
 
 namespace CryBits.Simulation.Ecs;
 
@@ -55,7 +54,9 @@ internal sealed class SavedComponentColumn<T> : ISavedComponentColumn
         _upgrade = typeof(T)
             .GetMethod(nameof(ISaveUpgrade<>.Upgrade), [typeof(int), typeof(string)])
             ?.CreateDelegate<Func<int, string, string>>();
-        _format = typeof(T).GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ISavedForm<>))
+        _format = typeof(T)
+            .GetInterfaces()
+            .Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ISavedForm<>))
             ? (SaveFormat<T>)Activator.CreateInstance(typeof(FormFormat<>).MakeGenericType(typeof(T)))!
             : new JsonFormat<T>();
     }
@@ -78,11 +79,13 @@ internal sealed class SavedComponentColumn<T> : ISavedComponentColumn
             _written.Add(handle.Index, written = new Written());
         }
 
-        if (written.Section is not null
+        if (
+            written.Section is not null
             && !written.ChangesWithTime
             && written.Handle == handle
             && written.Revision == scope.Content.Revision
-            && Bytes(in written.Value).SequenceEqual(Bytes(in value)))
+            && Bytes(in written.Value).SequenceEqual(Bytes(in value))
+        )
         {
             return written.Section;
         }
@@ -119,9 +122,15 @@ internal sealed class SavedComponentColumn<T> : ISavedComponentColumn
 
             value = _format.Read(data, _column.Has(handle) ? _column.Read(handle) : default, in scope);
         }
-        catch (Exception exception) when (
-            exception is JsonException or ArgumentException or NotSupportedException or InvalidOperationException
-                or FormatException or KeyNotFoundException)
+        catch (Exception exception)
+            when (exception
+                    is JsonException
+                        or ArgumentException
+                        or NotSupportedException
+                        or InvalidOperationException
+                        or FormatException
+                        or KeyNotFoundException
+            )
         {
             return false;
         }

@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Hashing;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Workspace.Diffs;
 
@@ -19,7 +19,8 @@ public readonly record struct DocumentChange(
     DocumentPath Path,
     ChangeKind Kind,
     ContentHash? Before,
-    ContentHash? After);
+    ContentHash? After
+);
 
 /// <summary>
 /// The document-level difference between a workspace base snapshot and its draft.

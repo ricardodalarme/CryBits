@@ -1,6 +1,6 @@
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Services;
 
@@ -9,8 +9,6 @@ namespace CryBits.Editor.ViewModels;
 public sealed partial class ShellViewModel
 {
     private ProjectFolderStore? _folder;
-    private IReadOnlyList<string> _recentProjects = [];
-    private string? _selectedRecentProject;
 
     /// <summary>The command that picks an empty folder and writes a starter game into it.</summary>
     public AsyncRelayCommand NewProjectCommand { get; private set; } = null!;
@@ -24,17 +22,17 @@ public sealed partial class ShellViewModel
     /// <summary>The folders opened last, newest first.</summary>
     public IReadOnlyList<string> RecentProjects
     {
-        get => _recentProjects;
-        private set => SetProperty(ref _recentProjects, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = [];
 
     /// <summary>Choosing a recent folder opens it. The picker then shows nothing again.</summary>
     public string? SelectedRecentProject
     {
-        get => _selectedRecentProject;
+        get;
         set
         {
-            if (SetProperty(ref _selectedRecentProject, value) && value is not null)
+            if (SetProperty(ref field, value) && value is not null)
             {
                 _ = OpenRecentProjectAsync(value);
             }
@@ -74,14 +72,17 @@ public sealed partial class ShellViewModel
         try
         {
             var result = await session.SaveAsync(ct).ConfigureAwait(true);
-            if (result.Outcome == SaveOutcome.Conflict &&
-                folder.ChangedFiles.Count > 0 &&
-                await _dialogs
+            if (
+                result.Outcome == SaveOutcome.Conflict
+                && folder.ChangedFiles.Count > 0
+                && await _dialogs
                     .ConfirmAsync(
                         "Files changed outside the editor",
                         $"{string.Join(Environment.NewLine, folder.ChangedFiles)}{Environment.NewLine}{Environment.NewLine}Save your changes into them anyway? Their other values are kept, except in maps, which are replaced whole.",
-                        ct)
-                    .ConfigureAwait(true))
+                        ct
+                    )
+                    .ConfigureAwait(true)
+            )
             {
                 folder.OverwriteExternalChanges = true;
                 result = await session.SaveAsync(ct).ConfigureAwait(true);
@@ -144,26 +145,29 @@ public sealed partial class ShellViewModel
 
             IsBusy = true;
             var folder = new ProjectFolderStore(
-                await Task.Run(() => EditorProjects.Open(store.Folder.Path, store.Folder.Effects), ct).ConfigureAwait(true));
+                await Task.Run(() => EditorProjects.Open(store.Folder.Path, store.Folder.Effects), ct)
+                    .ConfigureAwait(true)
+            );
             // The author stays on the document they were looking at.
             var kind = _definitionModule.SelectedKind;
             var definition = _definitionModule.SelectedDefinition?.Id;
-            var map = _mapModule.Explorer.SelectedEntry?.Id;
+            var map = MapModule.Explorer.SelectedEntry?.Id;
 
             _folder = folder;
             _images.Open(folder.Folder.Path);
             Attach(new ProjectSession(folder.Folder.Snapshot, folder, folder.Folder.Effects));
             _definitionModule.SelectedKind = kind;
-            _definitionModule.SelectedDefinition =
-                _definitionModule.Definitions.FirstOrDefault(entry => entry.Id == definition)
-                ?? _definitionModule.SelectedDefinition;
-            _mapModule.Explorer.SelectedEntry =
-                _mapModule.Explorer.FilteredMaps.FirstOrDefault(entry => entry.Id == map) ?? _mapModule.Explorer.SelectedEntry;
+            _definitionModule.SelectedDefinition = _definitionModule.Definitions.FirstOrDefault(entry =>
+                entry.Id == definition
+            ) ?? _definitionModule.SelectedDefinition;
+            MapModule.Explorer.SelectedEntry = MapModule.Explorer.FilteredMaps.FirstOrDefault(entry => entry.Id == map)
+                ?? MapModule.Explorer.SelectedEntry;
             WorkspaceTitle = folder.Folder.Path;
             StatusMessage = "Read the project again: its files changed outside the editor.";
             await ValidateAsync(ct).ConfigureAwait(true);
         }
-        catch (Exception exception) when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
+        catch (Exception exception)
+            when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
         {
             StatusMessage = $"Files changed outside the editor and cannot be read: {exception.Message}";
         }
@@ -176,14 +180,14 @@ public sealed partial class ShellViewModel
 
     /// <summary>Whether the window may close: there is nothing unsaved, or the author gives it up.</summary>
     public async Task<bool> ConfirmCloseAsync(CancellationToken ct = default) =>
-        _session?.HasChanges != true ||
-        await _dialogs
+        _session?.HasChanges != true
+        || await _dialogs
             .ConfirmAsync("Unsaved changes", "Close the editor and lose the unsaved changes?", ct)
             .ConfigureAwait(true);
 
     /// <summary>Copies an image or sound into the open folder and lists it in the game.</summary>
-    public Task ImportAssetAsync(string file, Content.Pipeline.Folders.AssetUse use) => ImportAsync(
-        folder => (folder.Import(file, use), Path.GetFileName(file)));
+    public Task ImportAssetAsync(string file, AssetUse use) =>
+        ImportAsync(folder => (folder.Import(file, use), Path.GetFileName(file)));
 
     /// <summary>Puts single pictures together into one character sheet and adds it to the game.</summary>
     public async Task ImportPicturesAsync(IReadOnlyList<string> files)
@@ -191,18 +195,19 @@ public sealed partial class ShellViewModel
         var made = default(AssetId);
         IReadOnlyList<string> notes = [];
         await ImportAsync(folder =>
-        {
-            var result = folder.ImportPictures(files);
-            (made, notes) = (result.Sheet, result.Notes);
-            return (result.Assets, FormattableString.Invariant($"{files.Count} pictures as one sheet"));
-        }).ConfigureAwait(true);
+            {
+                var result = folder.ImportPictures(files);
+                (made, notes) = (result.Sheet, result.Notes);
+                return (result.Assets, FormattableString.Invariant($"{files.Count} pictures as one sheet"));
+            })
+            .ConfigureAwait(true);
         if (!made.IsEmpty)
         {
             _animationsModule.Choose(made, notes);
         }
     }
 
-    private async Task ImportAsync(Func<ProjectFolder, (CryBits.Content.Assets.AssetCatalog Assets, string What)> import)
+    private async Task ImportAsync(Func<ProjectFolder, (Content.Assets.AssetCatalog Assets, string What)> import)
     {
         var session = _session;
         var store = _folder;
@@ -228,7 +233,8 @@ public sealed partial class ShellViewModel
             StatusMessage = $"Imported {what}.";
             _ = ValidateAfterEditAsync();
         }
-        catch (Exception exception) when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
+        catch (Exception exception)
+            when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
         {
             StatusMessage = "Not imported.";
             await _dialogs.ShowBlockingErrorAsync("Cannot import", exception.Message).ConfigureAwait(true);
@@ -261,9 +267,11 @@ public sealed partial class ShellViewModel
         }
 
         var name = Path.GetFileName(_images.FileOf(id)) ?? "this file";
-        if (!await _dialogs
+        if (
+            !await _dialogs
                 .ConfirmAsync("Remove file", $"Delete {name} from the game folder? This cannot be undone.")
-                .ConfigureAwait(true))
+                .ConfigureAwait(true)
+        )
         {
             return;
         }
@@ -277,7 +285,8 @@ public sealed partial class ShellViewModel
             StatusMessage = $"Removed {name}.";
             _ = ValidateAfterEditAsync();
         }
-        catch (Exception exception) when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
+        catch (Exception exception)
+            when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
         {
             await _dialogs.ShowBlockingErrorAsync("Cannot remove", exception.Message).ConfigureAwait(true);
         }
@@ -302,7 +311,8 @@ public sealed partial class ShellViewModel
 
             return BlankTileAsset.Id;
         }
-        catch (Exception exception) when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
+        catch (Exception exception)
+            when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
         {
             StatusMessage = exception.Message;
             return null;
@@ -315,15 +325,18 @@ public sealed partial class ShellViewModel
         NewProjectCommand = new AsyncRelayCommand(
             () => PickAsync("New project: choose an empty folder", NewProjectAsync),
             () => !IsBusy,
-            Fault("New project"));
+            Fault("New project")
+        );
         OpenProjectCommand = new AsyncRelayCommand(
             () => PickAsync("Open project folder", OpenProjectAsync),
             () => !IsBusy,
-            Fault("Open project"));
+            Fault("Open project")
+        );
         SaveCommand = new AsyncRelayCommand(
             () => SaveAsync(),
             () => _folder is not null && _session?.HasChanges == true && !IsBusy,
-            Fault("Save"));
+            Fault("Save")
+        );
     }
 
     private async Task OpenRecentProjectAsync(string path)
@@ -347,10 +360,12 @@ public sealed partial class ShellViewModel
     private async Task LoadProjectAsync(string path, Func<string, ProjectFolder> load, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_session?.HasChanges == true &&
-            !await _dialogs
+        if (
+            _session?.HasChanges == true
+            && !await _dialogs
                 .ConfirmAsync("Unsaved changes", "Discard the unsaved changes and open another project?", ct)
-                .ConfigureAwait(true))
+                .ConfigureAwait(true)
+        )
         {
             return;
         }
@@ -365,11 +380,16 @@ public sealed partial class ShellViewModel
             _images.Open(folder.Folder.Path);
             Attach(new ProjectSession(folder.Folder.Snapshot, folder, folder.Folder.Effects));
             WorkspaceTitle = folder.Folder.Path;
-            RecentProjects = Services.RecentProjects.Add(_options.RecentProjectsFile, RecentProjects, folder.Folder.Path);
+            RecentProjects = Services.RecentProjects.Add(
+                _options.RecentProjectsFile,
+                RecentProjects,
+                folder.Folder.Path
+            );
             StatusMessage = "Project opened.";
             await ValidateAsync(ct).ConfigureAwait(true);
         }
-        catch (Exception exception) when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
+        catch (Exception exception)
+            when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
         {
             StatusMessage = "Could not open the project.";
             await _dialogs.ShowBlockingErrorAsync("Cannot open project", exception.Message, ct).ConfigureAwait(true);

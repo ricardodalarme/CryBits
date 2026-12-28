@@ -1,10 +1,10 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Validation;
 
@@ -43,21 +43,27 @@ internal static class AssetRules
         {
             foreach (var mark in animation.Marks)
             {
-                var missing = mark.Reference != Guid.Empty && mark.Kind switch
-                {
-                    AnimationMarkKind.Sound =>
-                        !context.Assets.TryGet(new AssetId(mark.Reference), out var sound) || sound.Kind != AssetKind.Sound,
-                    AnimationMarkKind.Effect =>
-                        !context.Definitions.VisualEffects.TryGet(new ContentId<VisualEffectDefinition>(mark.Reference), out _),
-                    _ => false,
-                };
+                var missing =
+                    mark.Reference != Guid.Empty
+                    && mark.Kind switch
+                    {
+                        AnimationMarkKind.Sound => !context.Assets.TryGet(new AssetId(mark.Reference), out var sound)
+                            || sound.Kind != AssetKind.Sound,
+                        AnimationMarkKind.Effect => !context.Definitions.VisualEffects.TryGet(
+                            new ContentId<VisualEffectDefinition>(mark.Reference),
+                            out _
+                        ),
+                        _ => false,
+                    };
                 if (missing)
                 {
                     context.Error(
                         ValidationCodes.MissingAsset,
                         FormattableString.Invariant(
-                            $"Step {mark.Step + 1} of the animation '{animation.Name}' uses a {mark.Kind.ToString().ToLowerInvariant()} that is gone."),
-                        ValidationSources.Asset(asset.Id));
+                            $"Step {mark.Step + 1} of the animation '{animation.Name}' uses a {mark.Kind.ToString().ToLowerInvariant()} that is gone."
+                        ),
+                        ValidationSources.Asset(asset.Id)
+                    );
                 }
             }
         }
@@ -72,7 +78,8 @@ internal static class AssetRules
             context.Error(
                 ValidationCodes.UndefinedEnum,
                 FormattableString.Invariant($"The asset kind value '{asset.Kind}' is not defined by its enum."),
-                source);
+                source
+            );
         }
 
         if (asset.ContentHash == ContentHash.Empty)
@@ -80,7 +87,8 @@ internal static class AssetRules
             context.Error(
                 ValidationCodes.InvalidDescriptor,
                 "The asset descriptor requires a non-empty content hash.",
-                source);
+                source
+            );
         }
 
         if (asset.Width < 0 || asset.Height < 0)
@@ -88,16 +96,20 @@ internal static class AssetRules
             context.Error(
                 ValidationCodes.InvalidDescriptor,
                 FormattableString.Invariant(
-                    $"The asset dimensions must not be negative, but they are {asset.Width}x{asset.Height}."),
-                source);
+                    $"The asset dimensions must not be negative, but they are {asset.Width}x{asset.Height}."
+                ),
+                source
+            );
         }
         else if (IsVisual(asset.Kind) && (asset.Width == 0 || asset.Height == 0))
         {
             context.Error(
                 ValidationCodes.InvalidDescriptor,
                 FormattableString.Invariant(
-                    $"A {asset.Kind} asset requires a positive width and height, but they are {asset.Width}x{asset.Height}."),
-                source);
+                    $"A {asset.Kind} asset requires a positive width and height, but they are {asset.Width}x{asset.Height}."
+                ),
+                source
+            );
         }
 
         if (asset.PivotX < 0 || asset.PivotY < 0)
@@ -105,8 +117,10 @@ internal static class AssetRules
             context.Error(
                 ValidationCodes.InvalidDescriptor,
                 FormattableString.Invariant(
-                    $"The asset pivot must not be negative, but it is {asset.PivotX},{asset.PivotY}."),
-                source);
+                    $"The asset pivot must not be negative, but it is {asset.PivotX},{asset.PivotY}."
+                ),
+                source
+            );
         }
 
         if (asset.AtlasPage < 0)
@@ -114,7 +128,8 @@ internal static class AssetRules
             context.Error(
                 ValidationCodes.InvalidDescriptor,
                 FormattableString.Invariant($"The atlas page must not be negative, but it is {asset.AtlasPage}."),
-                source);
+                source
+            );
         }
     }
 
@@ -127,7 +142,8 @@ internal static class AssetRules
             context.Error(
                 ValidationCodes.AnimatedWithoutFrames,
                 "An Animation asset must declare at least one animation frame.",
-                source);
+                source
+            );
         }
 
         if (asset.Frames.Length == 0)
@@ -140,7 +156,8 @@ internal static class AssetRules
             context.Error(
                 ValidationCodes.InvalidFrame,
                 "An animated asset must declare the positive sheet dimensions its frames are placed inside.",
-                source);
+                source
+            );
             return;
         }
 
@@ -151,8 +168,10 @@ internal static class AssetRules
                 context.Error(
                     ValidationCodes.InvalidFrame,
                     FormattableString.Invariant(
-                        $"The animation frame size must be positive, but it is {frame.Width}x{frame.Height}."),
-                    source);
+                        $"The animation frame size must be positive, but it is {frame.Width}x{frame.Height}."
+                    ),
+                    source
+                );
                 continue;
             }
 
@@ -161,8 +180,10 @@ internal static class AssetRules
                 context.Error(
                     ValidationCodes.InvalidFrame,
                     FormattableString.Invariant(
-                        $"The animation frame must last at least one tick, but it lasts {frame.DurationTicks}."),
-                    source);
+                        $"The animation frame must last at least one tick, but it lasts {frame.DurationTicks}."
+                    ),
+                    source
+                );
                 continue;
             }
 
@@ -171,8 +192,10 @@ internal static class AssetRules
                 context.Error(
                     ValidationCodes.InvalidFrame,
                     FormattableString.Invariant(
-                        $"The animation frame must start at a non-negative coordinate, but it starts at {frame.X},{frame.Y}."),
-                    source);
+                        $"The animation frame must start at a non-negative coordinate, but it starts at {frame.X},{frame.Y}."
+                    ),
+                    source
+                );
                 continue;
             }
 
@@ -181,8 +204,10 @@ internal static class AssetRules
                 context.Error(
                     ValidationCodes.InvalidFrame,
                     FormattableString.Invariant(
-                        $"The animation frame {frame.X},{frame.Y},{frame.Width}x{frame.Height} does not fit inside the {asset.Width}x{asset.Height} sheet."),
-                    source);
+                        $"The animation frame {frame.X},{frame.Y},{frame.Width}x{frame.Height} does not fit inside the {asset.Width}x{asset.Height} sheet."
+                    ),
+                    source
+                );
             }
         }
     }
@@ -210,7 +235,8 @@ internal static class AssetRules
         MapContent map,
         ChunkCoord coord,
         TileLayer layer,
-        ImmutableArray<AssetId> palette)
+        ImmutableArray<AssetId> palette
+    )
     {
         if (layer.IsEmpty)
         {
@@ -226,10 +252,12 @@ internal static class AssetRules
             }
 
             var index = layer.AssetIndex[i];
-            if (!map.Definition.IsValidAssetIndex(index)
+            if (
+                !map.Definition.IsValidAssetIndex(index)
                 || !context.Assets.TryGet(palette[index], out var asset)
                 || asset.Frames.Length > 0
-                || !reported.Add(index))
+                || !reported.Add(index)
+            )
             {
                 continue;
             }
@@ -237,8 +265,10 @@ internal static class AssetRules
             context.Error(
                 ValidationCodes.AnimatedWithoutFrames,
                 FormattableString.Invariant(
-                    $"The animated tile references the asset '{palette[index].Value:D}', which declares no animation frames."),
-                ValidationSources.Chunk(map.Definition.Id, coord));
+                    $"The animated tile references the asset '{palette[index].Value:D}', which declares no animation frames."
+                ),
+                ValidationSources.Chunk(map.Definition.Id, coord)
+            );
         }
     }
 

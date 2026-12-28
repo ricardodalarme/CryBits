@@ -1,7 +1,3 @@
-using CryBits.Gameplay.Shared.Spells;
-using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
@@ -11,8 +7,10 @@ using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Tests.Domain;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Simulation.Ecs;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Zones;
 
@@ -32,20 +30,28 @@ public sealed class ZoneTravelTests
         MapCopyDirectory Copies,
         ZoneTransit Transit,
         ZoneState Source,
-        EntityHandle Player);
+        EntityHandle Player
+    );
 
     private static Setup Create()
     {
         var content = CoreSystemTestKit.NewContent(
             includeWarpMap: true,
             warps: [new WarpEdge(Door, new WarpTarget(CoreSystemTestKit.WarpMap, Arrival, Direction.Up))],
-            warpMapZone: Second);
+            warpMapZone: Second
+        );
         var layout = new TestLayout(content, new TestLedger(), First, Second);
         var game = new GameWorld(layout, GameWorldTestKit.Rate);
         Assert.True(game.Build(content));
         ZoneState? Find(ZoneId id) => game.TryGet(id, out var found) ? found.Zone : null;
         var copies = new MapCopyDirectory(
-            game, layout, Find, new PartyMapCopyGroups(layout.Parties), GameWorldTestKit.Rate, maxCopies: 2);
+            game,
+            layout,
+            Find,
+            new PartyMapCopyGroups(layout.Parties),
+            GameWorldTestKit.Rate,
+            maxCopies: 2
+        );
         var transit = new ZoneTransit(new ZoneTravelRules(GameWorldTestKit.Rate), copies, Find);
         var source = Find(First)!;
         var player = GameWorldTestKit.AddPlayer(source, 1, CoreSystemTestKit.Map, Door);
@@ -78,9 +84,12 @@ public sealed class ZoneTravelTests
         Assert.Equal(DomainTestKit.Key(1), target.World.Entities.Key(result.Handle));
         Assert.Equal(
             (CoreSystemTestKit.WarpMap, Arrival, Direction.Up),
-            (target.World.Read<Position>(result.Handle).Map,
+            (
+                target.World.Read<Position>(result.Handle).Map,
                 target.World.Read<Position>(result.Handle).Tile,
-                target.World.Read<Position>(result.Handle).Facing));
+                target.World.Read<Position>(result.Handle).Facing
+            )
+        );
         Assert.False(target.World.Read<ZoneTransfer>(result.Handle).HasTarget);
     }
 
@@ -90,9 +99,12 @@ public sealed class ZoneTravelTests
         var setup = Create();
         Ask(setup, Arrival);
         var source = setup.Source.World;
-        var casting = Casting.Empty
-            .Begin(new(Guid.NewGuid()), setup.Player, 1, 90, 0, 0)
-            .WithProjectile(0, new Projectile(Guid.NewGuid(), setup.Player, 1, 1, 1, 0, 10, 1, 0, setup.Player, CoreSystemTestKit.Map));
+        var casting = Casting
+            .Empty.Begin(new(Guid.NewGuid()), setup.Player, 1, 90, 0, 0)
+            .WithProjectile(
+                0,
+                new Projectile(Guid.NewGuid(), setup.Player, 1, 1, 1, 0, 10, 1, 0, setup.Player, CoreSystemTestKit.Map)
+            );
         source.Add(setup.Player, casting);
         source.Add(setup.Player, new DialogueSession(setup.Player, new(Guid.NewGuid()), 2));
         source.Add(setup.Player, new MapAreaContact(7));

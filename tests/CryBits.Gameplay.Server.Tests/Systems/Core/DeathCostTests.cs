@@ -1,10 +1,10 @@
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
 using CryBits.Contracts.Movement;
+using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Core;
 
@@ -15,7 +15,11 @@ public sealed class DeathCostTests
     [InlineData(10, 60, 50)]
     [InlineData(50, 3, 0)]
     [InlineData(0, 60, 60)]
-    public void Death_takes_a_share_of_the_level_and_never_drops_below_its_start(int percent, long experience, long left)
+    public void Death_takes_a_share_of_the_level_and_never_drops_below_its_start(
+        int percent,
+        long experience,
+        long left
+    )
     {
         var zone = Zone(new DeathRules { ExperiencePercent = percent });
 
@@ -30,7 +34,8 @@ public sealed class DeathCostTests
     {
         var zone = Zone(
             new DeathRules { ExperiencePercent = 10, ProtectedBelowLevel = protectedBelowLevel },
-            new MapDeathRule(mapPercent));
+            new MapDeathRule(mapPercent)
+        );
 
         Assert.Equal(left, DieWith(zone, 60));
     }
@@ -69,8 +74,11 @@ public sealed class DeathCostTests
     {
         var rules = CoreSystemTestKit.Rules(
             vitals: new VitalsRules(0, 0, 0),
-            progression: new ProgressionRules(100, 0, 10, 0, 0)) with
-        { Death = death };
+            progression: new ProgressionRules(100, 0, 10, 0, 0)
+        ) with
+        {
+            Death = death,
+        };
         return CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(rules, includeWarpMap: true, death: map));
     }
 }

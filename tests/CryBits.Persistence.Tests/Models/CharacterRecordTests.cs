@@ -57,10 +57,14 @@ public sealed class CharacterRecordTests
         for (var expected = 0; expected < 3; expected++)
         {
             character = character.WithState(
-                character.State with { Level = character.State.Level + 1 },
+                character.State with
+                {
+                    Level = character.State.Level + 1,
+                },
                 TestData.Revision,
                 TestData.Updated,
-                null);
+                null
+            );
 
             Assert.Equal(0, character.Version);
         }
@@ -93,7 +97,9 @@ public sealed class CharacterRecordTests
                 0,
                 TestData.Created,
                 TestData.Created,
-                null));
+                null
+            )
+        );
     }
 
     /// <summary>WithState derives the row identity fields from the replacement document.</summary>
@@ -134,7 +140,12 @@ public sealed class CharacterRecordTests
         Assert.Throws<ArgumentException>(() => TestData.Character(nameNormalized: " "));
         Assert.Throws<ArgumentException>(() => TestData.Character(nameDisplay: ""));
         Assert.Throws<ArgumentNullException>(() => TestData.Character() with { State = null! });
-        Assert.Throws<ArgumentException>(() => TestData.Character() with { ClassId = ContentId<ClassDefinition>.Empty });
+        Assert.Throws<ArgumentException>(() =>
+            TestData.Character() with
+            {
+                ClassId = ContentId<ClassDefinition>.Empty,
+            }
+        );
         Assert.Throws<ArgumentException>(() => TestData.Character() with { ContentRevision = ContentRevision.Empty });
         Assert.Throws<ArgumentOutOfRangeException>(() => TestData.Character(version: -1));
     }

@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Formulas;
@@ -15,9 +18,6 @@ using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
-using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
-using System.Runtime.CompilerServices;
 
 namespace CryBits.Gameplay.Server.Conditions;
 
@@ -36,7 +36,10 @@ public readonly record struct ConditionResult(bool Passed, string? FailureReason
     public static ConditionResult Fail(Condition condition) =>
         condition.Hidden
             ? new(false, null)
-            : new(false, string.IsNullOrWhiteSpace(condition.FailureMessage) ? condition.Describe() : condition.FailureMessage);
+            : new(
+                false,
+                string.IsNullOrWhiteSpace(condition.FailureMessage) ? condition.Describe() : condition.FailureMessage
+            );
 }
 
 /// <summary>
@@ -54,7 +57,8 @@ public readonly ref struct ConditionContext
         IPartyQuery? parties = null,
         DeterministicRandom? random = null,
         TickContext? tick = null,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         World = world;
         Content = content;
@@ -112,8 +116,7 @@ public interface IConditionHandler<in TCondition>
 /// </summary>
 public sealed class ConditionHandlerRegistry
 {
-    private static readonly ConditionHandlerRegistry BuiltInRegistry = CreateBuiltIn();
-    private static readonly ConditionalWeakTable<Condition, CachedFormula> FormulaCache = new();
+    private static readonly ConditionalWeakTable<Condition, CachedFormula> FormulaCache = [];
 
     private sealed class CachedFormula(Formula? value)
     {
@@ -128,7 +131,7 @@ public sealed class ConditionHandlerRegistry
     }
 
     /// <summary>The registry holding handlers for every built-in condition.</summary>
-    public static ConditionHandlerRegistry BuiltIn => BuiltInRegistry;
+    public static ConditionHandlerRegistry BuiltIn { get; } = CreateBuiltIn();
 
     /// <summary>Returns a new registry that also handles <typeparamref name="TCondition"/>.</summary>
     public ConditionHandlerRegistry Register<TCondition>(IConditionHandler<TCondition> handler)
@@ -143,8 +146,10 @@ public sealed class ConditionHandlerRegistry
     }
 
     /// <summary>Attempts to resolve a handler for <paramref name="conditionType"/>.</summary>
-    internal bool TryGet(Type conditionType, [MaybeNullWhen(false)] out Func<ConditionContext, Condition, bool> handler) =>
-        _handlers.TryGetValue(conditionType, out handler!);
+    internal bool TryGet(
+        Type conditionType,
+        [MaybeNullWhen(false)] out Func<ConditionContext, Condition, bool> handler
+    ) => _handlers.TryGetValue(conditionType, out handler);
 
     private static ConditionHandlerRegistry CreateBuiltIn()
     {
@@ -170,9 +175,7 @@ public sealed class ConditionHandlerRegistry
 
     private static bool EvaluateLevel(in ConditionContext ctx, LevelCondition c)
     {
-        var level = ctx.World.Has<ProgressionState>(ctx.Actor)
-            ? ctx.World.Read<ProgressionState>(ctx.Actor).Level
-            : 1;
+        var level = ctx.World.Has<ProgressionState>(ctx.Actor) ? ctx.World.Read<ProgressionState>(ctx.Actor).Level : 1;
         return Condition.Compare(level, c.Operator, c.Value);
     }
 
@@ -183,7 +186,11 @@ public sealed class ConditionHandlerRegistry
         StatusRules.HasStatus(ctx.Content, ctx.World, ctx.Actor, c.Status, c.MinStacks, c.Category);
 
     private static Formula? GetCachedFormula(Condition condition, string expression) =>
-        FormulaCache.GetValue(condition, c => new CachedFormula(Formula.TryParse(expression, out var parsed, out _) ? parsed : null)).Value;
+        FormulaCache
+            .GetValue(condition, c => new CachedFormula(
+                Formula.TryParse(expression, out var parsed, out _) ? parsed : null
+            ))
+            .Value;
 
     private static bool EvaluateStat(in ConditionContext ctx, StatCondition c)
     {
@@ -192,9 +199,10 @@ public sealed class ConditionHandlerRegistry
             return false;
         }
 
-        var extra = ctx.Variables is not null && ctx.World.Entities.IsAlive(ctx.Actor)
-            ? ctx.Variables.CreateFormulaResolver(ctx.World.Entities.Key(ctx.Actor))
-            : null;
+        var extra =
+            ctx.Variables is not null && ctx.World.Entities.IsAlive(ctx.Actor)
+                ? ctx.Variables.CreateFormulaResolver(ctx.World.Entities.Key(ctx.Actor))
+                : null;
         var val = Evaluate(in ctx, formula, extra);
         return Condition.Compare(val, c.Operator, c.Value);
     }
@@ -208,7 +216,7 @@ public sealed class ConditionHandlerRegistry
 
         var vitals = ctx.World.Read<VitalPools>(ctx.Actor);
         var (current, max) = c.Vital == VitalKind.Hp ? (vitals.Hp, vitals.MaxHp) : (vitals.Mp, vitals.MaxMp);
-        var percent = max <= 0 ? 0L : (long)current * 100L / max;
+        var percent = max <= 0 ? 0L : current * 100L / max;
         return Condition.Compare(percent, c.Operator, c.Percent);
     }
 
@@ -274,8 +282,8 @@ public sealed class ConditionHandlerRegistry
     }
 
     private static bool EvaluateQuestState(in ConditionContext ctx, QuestStateCondition c) =>
-        QuestRules.State(
-            ctx.World, ctx.Content, ctx.Actor, c.Quest, ctx.Variables, ctx.Parties, ctx.Tick, ctx.Day) == c.State;
+        QuestRules.State(ctx.World, ctx.Content, ctx.Actor, c.Quest, ctx.Variables, ctx.Parties, ctx.Tick, ctx.Day)
+        == c.State;
 
     private static bool EvaluateVariable(in ConditionContext ctx, VariableCondition c)
     {
@@ -303,9 +311,11 @@ public sealed class ConditionHandlerRegistry
     private static bool EvaluatePartySize(in ConditionContext ctx, PartySizeCondition c)
     {
         var size = 1;
-        if (ctx.Parties is not null
+        if (
+            ctx.Parties is not null
             && ctx.World.Entities.IsAlive(ctx.Actor)
-            && ctx.Parties.TryGetParty(ctx.World.Entities.Key(ctx.Actor), out var party))
+            && ctx.Parties.TryGetParty(ctx.World.Entities.Key(ctx.Actor), out var party)
+        )
         {
             size = Math.Max(1, party.MemberCount);
         }
@@ -335,18 +345,43 @@ public sealed class ConditionHandlerRegistry
             return false;
         }
 
-        var extra = ctx.Variables is not null && ctx.World.Entities.IsAlive(ctx.Actor)
-            ? ctx.Variables.CreateFormulaResolver(ctx.World.Entities.Key(ctx.Actor))
-            : null;
+        var extra =
+            ctx.Variables is not null && ctx.World.Entities.IsAlive(ctx.Actor)
+                ? ctx.Variables.CreateFormulaResolver(ctx.World.Entities.Key(ctx.Actor))
+                : null;
         return Evaluate(in ctx, formula, extra) != 0L;
     }
 
     private static long Evaluate(in ConditionContext ctx, Formula formula, FormulaValueResolver? extra) =>
         ctx.Random is { } random
-            ? SimulationFormulaContext.Evaluate(
-                formula, ctx.World, ctx.Content, ctx.Actor, ctx.Target, ref random.Value, ctx.Parties, extra, ctx.Tick, ctx.Day).Value
-            : SimulationFormulaContext.Evaluate(
-                formula, ctx.World, ctx.Content, ctx.Actor, ctx.Target, ctx.Parties, null, extra, ctx.Tick, ctx.Day).Value;
+            ? SimulationFormulaContext
+                .Evaluate(
+                    formula,
+                    ctx.World,
+                    ctx.Content,
+                    ctx.Actor,
+                    ctx.Target,
+                    ref random.Value,
+                    ctx.Parties,
+                    extra,
+                    ctx.Tick,
+                    ctx.Day
+                )
+                .Value
+            : SimulationFormulaContext
+                .Evaluate(
+                    formula,
+                    ctx.World,
+                    ctx.Content,
+                    ctx.Actor,
+                    ctx.Target,
+                    ctx.Parties,
+                    null,
+                    extra,
+                    ctx.Tick,
+                    ctx.Day
+                )
+                .Value;
 }
 
 /// <summary>
@@ -358,7 +393,8 @@ public static class ConditionEvaluator
     public static ConditionResult EvaluateAll(
         in ConditionContext context,
         ImmutableArray<Condition> conditions,
-        ConditionHandlerRegistry? handlers = null)
+        ConditionHandlerRegistry? handlers = null
+    )
     {
         if (conditions.IsDefaultOrEmpty)
         {
@@ -382,8 +418,14 @@ public static class ConditionEvaluator
     public static ConditionResult Evaluate(
         in ConditionContext context,
         Condition condition,
-        ConditionHandlerRegistry? handlers = null) =>
-        Evaluate(in context, condition, handlers ?? context.World.Shared<ConditionHandlerRegistry>() ?? ConditionHandlerRegistry.BuiltIn, depth: 0);
+        ConditionHandlerRegistry? handlers = null
+    ) =>
+        Evaluate(
+            in context,
+            condition,
+            handlers ?? context.World.Shared<ConditionHandlerRegistry>() ?? ConditionHandlerRegistry.BuiltIn,
+            depth: 0
+        );
 
     // Descriptions carry content ids; players read the names instead.
     private static string? WithNames(ContentSnapshot content, Condition condition, string? reason)
@@ -397,15 +439,35 @@ public static class ConditionEvaluator
         switch (condition)
         {
             case HasItemCondition c when definitions.Items.TryGet(c.Item, out var item):
-                return reason.Replace("item " + c.Item.Value, content.Localization.Get(item.Name), StringComparison.Ordinal);
+                return reason.Replace(
+                    "item " + c.Item.Value,
+                    content.Localization.Get(item.Name),
+                    StringComparison.Ordinal
+                );
             case ItemEquippedCondition c when definitions.Items.TryGet(c.Item, out var item):
-                return reason.Replace("Item " + c.Item.Value, content.Localization.Get(item.Name), StringComparison.Ordinal);
+                return reason.Replace(
+                    "Item " + c.Item.Value,
+                    content.Localization.Get(item.Name),
+                    StringComparison.Ordinal
+                );
             case ClassCondition c when definitions.Classes.TryGet(c.ClassId, out var character):
-                return reason.Replace(c.ClassId.Value.ToString(), content.Localization.Get(character.Name), StringComparison.Ordinal);
+                return reason.Replace(
+                    c.ClassId.Value.ToString(),
+                    content.Localization.Get(character.Name),
+                    StringComparison.Ordinal
+                );
             case MapCondition c when content.Maps.TryGet(c.Map, out var map):
-                return reason.Replace(c.Map.Value.ToString(), content.Localization.Get(map.Definition.Name), StringComparison.Ordinal);
+                return reason.Replace(
+                    c.Map.Value.ToString(),
+                    content.Localization.Get(map.Definition.Name),
+                    StringComparison.Ordinal
+                );
             case QuestStateCondition c when definitions.Get<QuestDefinition>().TryGet(c.Quest, out var quest):
-                return reason.Replace(c.Quest.Value.ToString(), content.Localization.Get(quest.Name), StringComparison.Ordinal);
+                return reason.Replace(
+                    c.Quest.Value.ToString(),
+                    content.Localization.Get(quest.Name),
+                    StringComparison.Ordinal
+                );
             default:
                 return reason;
         }
@@ -415,7 +477,8 @@ public static class ConditionEvaluator
         in ConditionContext context,
         Condition condition,
         ConditionHandlerRegistry registry,
-        int depth)
+        int depth
+    )
     {
         ArgumentNullException.ThrowIfNull(condition);
         if (depth > ConditionLimits.MaxDepth || context.Actor.IsNone || !context.World.Entities.IsAlive(context.Actor))

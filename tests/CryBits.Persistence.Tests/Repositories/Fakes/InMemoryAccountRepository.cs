@@ -9,12 +9,13 @@ internal sealed class InMemoryAccountRepository : IAccountRepository
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, AccountRecord> _accounts = [];
-    private readonly Dictionary<string, Guid> _usernames = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Guid> _usernames = [with(StringComparer.Ordinal)];
 
     /// <inheritdoc />
     public Task<Result<AccountRecord>> FindByNormalizedUsernameAsync(
         string usernameNormalized,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -24,14 +25,14 @@ internal sealed class InMemoryAccountRepository : IAccountRepository
                 _usernames.TryGetValue(usernameNormalized, out var id)
                     ? Result<AccountRecord>.Ok(_accounts[id])
                     : Result<AccountRecord>.Fail(
-                        PersistenceErrors.NotFoundError($"No account has username '{usernameNormalized}'.")));
+                        PersistenceErrors.NotFoundError($"No account has username '{usernameNormalized}'.")
+                    )
+            );
         }
     }
 
     /// <inheritdoc />
-    public Task<Result<AccountRecord>> GetAsync(
-        Guid accountId,
-        CancellationToken cancellationToken = default)
+    public Task<Result<AccountRecord>> GetAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -41,14 +42,14 @@ internal sealed class InMemoryAccountRepository : IAccountRepository
                 _accounts.TryGetValue(accountId, out var account)
                     ? Result<AccountRecord>.Ok(account)
                     : Result<AccountRecord>.Fail(
-                        PersistenceErrors.NotFoundError($"No account has identity '{accountId}'.")));
+                        PersistenceErrors.NotFoundError($"No account has identity '{accountId}'.")
+                    )
+            );
         }
     }
 
     /// <inheritdoc />
-    public Task<Result<AccountRecord>> CreateAsync(
-        AccountRecord account,
-        CancellationToken cancellationToken = default)
+    public Task<Result<AccountRecord>> CreateAsync(AccountRecord account, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(account);
         cancellationToken.ThrowIfCancellationRequested();
@@ -59,8 +60,9 @@ internal sealed class InMemoryAccountRepository : IAccountRepository
             {
                 return Task.FromResult(
                     Result<AccountRecord>.Fail(
-                        PersistenceErrors.DuplicateError(
-                            $"Username '{account.UsernameNormalized}' is already taken.")));
+                        PersistenceErrors.DuplicateError($"Username '{account.UsernameNormalized}' is already taken.")
+                    )
+                );
             }
 
             _accounts.Add(account.Id, account);
@@ -73,7 +75,8 @@ internal sealed class InMemoryAccountRepository : IAccountRepository
     public Task<Result<AccountRecord>> UpdateAsync(
         AccountRecord account,
         long expectedVersion,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(account);
         cancellationToken.ThrowIfCancellationRequested();
@@ -84,23 +87,27 @@ internal sealed class InMemoryAccountRepository : IAccountRepository
             {
                 return Task.FromResult(
                     Result<AccountRecord>.Fail(
-                        PersistenceErrors.InvalidStateError(
-                            "The account version must equal the expected version.")));
+                        PersistenceErrors.InvalidStateError("The account version must equal the expected version.")
+                    )
+                );
             }
 
             if (!_accounts.TryGetValue(account.Id, out var current))
             {
                 return Task.FromResult(
                     Result<AccountRecord>.Fail(
-                        PersistenceErrors.NotFoundError($"No account has identity '{account.Id}'.")));
+                        PersistenceErrors.NotFoundError($"No account has identity '{account.Id}'.")
+                    )
+                );
             }
 
             if (_usernames.TryGetValue(account.UsernameNormalized, out var holder) && holder != account.Id)
             {
                 return Task.FromResult(
                     Result<AccountRecord>.Fail(
-                        PersistenceErrors.DuplicateError(
-                            $"Username '{account.UsernameNormalized}' is already taken.")));
+                        PersistenceErrors.DuplicateError($"Username '{account.UsernameNormalized}' is already taken.")
+                    )
+                );
             }
 
             if (current.Version != expectedVersion)
@@ -108,7 +115,10 @@ internal sealed class InMemoryAccountRepository : IAccountRepository
                 return Task.FromResult(
                     Result<AccountRecord>.Fail(
                         PersistenceErrors.ConflictError(
-                            $"Account '{account.Id}' is at version {current.Version}, not {expectedVersion}.")));
+                            $"Account '{account.Id}' is at version {current.Version}, not {expectedVersion}."
+                        )
+                    )
+                );
             }
 
             var updated = account with { Version = checked(expectedVersion + 1) };
@@ -120,10 +130,7 @@ internal sealed class InMemoryAccountRepository : IAccountRepository
     }
 
     /// <inheritdoc />
-    public Task<Result> DeleteAsync(
-        Guid accountId,
-        long expectedVersion,
-        CancellationToken cancellationToken = default)
+    public Task<Result> DeleteAsync(Guid accountId, long expectedVersion, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -132,7 +139,10 @@ internal sealed class InMemoryAccountRepository : IAccountRepository
             return Task.FromResult(
                 Result.Fail(
                     PersistenceErrors.InvalidStateError(
-                        $"Account '{accountId}' cannot be deleted at negative version {expectedVersion}.")));
+                        $"Account '{accountId}' cannot be deleted at negative version {expectedVersion}."
+                    )
+                )
+            );
         }
 
         lock (_gate)
@@ -140,7 +150,8 @@ internal sealed class InMemoryAccountRepository : IAccountRepository
             if (!_accounts.TryGetValue(accountId, out var stored))
             {
                 return Task.FromResult(
-                    Result.Fail(PersistenceErrors.NotFoundError($"No account has identity '{accountId}'.")));
+                    Result.Fail(PersistenceErrors.NotFoundError($"No account has identity '{accountId}'."))
+                );
             }
 
             if (stored.Version != expectedVersion)
@@ -148,7 +159,10 @@ internal sealed class InMemoryAccountRepository : IAccountRepository
                 return Task.FromResult(
                     Result.Fail(
                         PersistenceErrors.ConflictError(
-                            $"Account '{accountId}' is at version {stored.Version}, not {expectedVersion}.")));
+                            $"Account '{accountId}' is at version {stored.Version}, not {expectedVersion}."
+                        )
+                    )
+                );
             }
 
             _accounts.Remove(accountId);

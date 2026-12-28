@@ -6,10 +6,7 @@ namespace CryBits.Content.Pipeline.Tools;
 /// <param name="Saved">Whether the folder was saved with the draft.</param>
 /// <param name="Files">The files written or deleted, relative to the project folder.</param>
 /// <param name="Validation">The validation pass over the draft after the operation.</param>
-public sealed record ContentEditResult(
-    bool Saved,
-    IReadOnlyList<string> Files,
-    WorkspaceValidationResult Validation)
+public sealed record ContentEditResult(bool Saved, IReadOnlyList<string> Files, WorkspaceValidationResult Validation)
 {
     /// <summary>Whether the draft has no blocking validation errors.</summary>
     public bool IsValid => !Validation.HasErrors;

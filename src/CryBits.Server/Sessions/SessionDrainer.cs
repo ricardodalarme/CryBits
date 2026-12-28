@@ -1,4 +1,3 @@
-using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Accounts;
 using Microsoft.Extensions.Logging;
@@ -18,7 +17,8 @@ public sealed record SessionDrainContext(
     SessionCloseReason Reason,
     Guid AccountId,
     SessionCharacter? Character,
-    ObserverState Observer)
+    ObserverState Observer
+)
 {
     /// <summary>The character identity, or <see cref="Guid.Empty"/> when none was selected.</summary>
     public Guid CharacterId => Character?.CharacterId ?? Guid.Empty;
@@ -72,8 +72,8 @@ public interface ISessionDrainSteps
 public sealed class SessionDrainer : ISessionDrainSteps
 {
     private readonly ICharacterSessionPersistence _characters;
-    private readonly CryBits.Server.Operations.ServerMetrics? _metrics;
-    private readonly Microsoft.Extensions.Logging.ILogger<SessionDrainer> _logger;
+    private readonly Operations.ServerMetrics? _metrics;
+    private readonly ILogger<SessionDrainer> _logger;
 
     /// <summary>Creates the drainer.</summary>
     /// <param name="characters">The character snapshot sink.</param>
@@ -82,8 +82,9 @@ public sealed class SessionDrainer : ISessionDrainSteps
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public SessionDrainer(
         ICharacterSessionPersistence characters,
-        Microsoft.Extensions.Logging.ILogger<SessionDrainer> logger,
-        CryBits.Server.Operations.ServerMetrics? metrics = null)
+        ILogger<SessionDrainer> logger,
+        Operations.ServerMetrics? metrics = null
+    )
     {
         _characters = characters ?? throw new ArgumentNullException(nameof(characters));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -100,7 +101,8 @@ public sealed class SessionDrainer : ISessionDrainSteps
     /// <inheritdoc />
     public async ValueTask EnqueueCharacterSnapshotAsync(
         SessionDrainContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -116,7 +118,8 @@ public sealed class SessionDrainer : ISessionDrainSteps
             _logger.LogError(
                 "Enqueueing character {CharacterId} during drain failed with {ErrorCode}.",
                 context.CharacterId,
-                result.Error.Code);
+                result.Error.Code
+            );
         }
     }
 

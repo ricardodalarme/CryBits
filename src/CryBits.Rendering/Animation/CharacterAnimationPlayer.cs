@@ -25,12 +25,13 @@ public static class CharacterAnimationSelector
         ReplicaEntity entity,
         AssetDescriptor asset,
         CharacterAnimationCue? cue = null,
-        ulong tick = 0)
+        ulong tick = 0
+    )
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(asset);
 
-        CharacterAnimation state = BaseState(entity);
+        var state = BaseState(entity);
         if (state == CharacterAnimation.Death)
         {
             return CharacterAnimation.Death;
@@ -41,9 +42,7 @@ public static class CharacterAnimationSelector
             cue = Playable(sheet, cue);
         }
 
-        if (cue is { } active
-            && active.Animation != CharacterAnimation.Idle
-            && IsCueActive(asset, active, tick))
+        if (cue is { } active && active.Animation != CharacterAnimation.Idle && IsCueActive(asset, active, tick))
         {
             return active.Animation;
         }
@@ -68,9 +67,14 @@ public static class CharacterAnimationSelector
 
         return wanted is { Animation: CharacterAnimation.Hurt, AttackStartTick: { } start }
             && sheet.TryGetAnimation(CharacterAnimationNames.Attack, out _)
-                ? wanted with { Animation = CharacterAnimation.Attack, StartTick = start, AttackStartTick = null }
-                : wanted.Emote is null ? null
-                : wanted with { Animation = CharacterAnimation.Idle, AttackStartTick = null };
+                ? wanted with
+                {
+                    Animation = CharacterAnimation.Attack,
+                    StartTick = start,
+                    AttackStartTick = null,
+                }
+            : wanted.Emote is null ? null
+            : wanted with { Animation = CharacterAnimation.Idle, AttackStartTick = null };
     }
 
     /// <summary>Chooses the animation implied by replicated movement and vitals.</summary>
@@ -107,7 +111,7 @@ public static class CharacterAnimationSelector
             return false;
         }
 
-        if (!TryResolveClip(sheet, cue.Animation, out SpriteSheetAnimation? clip))
+        if (!TryResolveClip(sheet, cue.Animation, out var clip))
         {
             return false;
         }
@@ -119,9 +123,7 @@ public static class CharacterAnimationSelector
 
         // An animation that stays after another one lasts until the entity walks away.
         var (last, elapsed, followed) = Follow(asset, sheet, clip!, tick - cue.StartTick);
-        return followed && last.Loop
-            ? !cue.Moved
-            : elapsed < (ulong)TotalDurationTicks(asset, last, sheet.Directions);
+        return followed && last.Loop ? !cue.Moved : elapsed < (ulong)TotalDurationTicks(asset, last, sheet.Directions);
     }
 
     /// <summary>Gets what shows after a time: an animation that ended goes on to its next one.</summary>
@@ -134,7 +136,8 @@ public static class CharacterAnimationSelector
         AssetDescriptor asset,
         SpriteSheetDefinition sheet,
         SpriteSheetAnimation clip,
-        ulong elapsed)
+        ulong elapsed
+    )
     {
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(sheet);
@@ -166,7 +169,8 @@ public static class CharacterAnimationSelector
         ReplicaEntity entity,
         AssetDescriptor asset,
         CharacterAnimationCue? cue,
-        ulong tick)
+        ulong tick
+    )
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(asset);
@@ -176,17 +180,24 @@ public static class CharacterAnimationSelector
         }
 
         cue = Playable(sheet, cue);
-        CharacterAnimation animation = Select(entity, asset, cue, tick);
-        if (!TryResolveClip(sheet, animation, out SpriteSheetAnimation? clip))
+        var animation = Select(entity, asset, cue, tick);
+        if (!TryResolveClip(sheet, animation, out var clip))
         {
             return null;
         }
 
-        var ofEvent = cue is { } active && active.Animation == animation && animation != CharacterAnimation.Idle
+        var ofEvent =
+            cue is { } active
+            && active.Animation == animation
+            && animation != CharacterAnimation.Idle
             && IsCueActive(asset, active, tick);
-        if (!ofEvent && animation == CharacterAnimation.Idle
-            && cue is { Emote: { } emote } wanted && unchecked((long)(tick - wanted.EmoteStartTick)) >= 0
-            && sheet.TryGetAnimation(emote, out var own))
+        if (
+            !ofEvent
+            && animation == CharacterAnimation.Idle
+            && cue is { Emote: { } emote } wanted
+            && unchecked((long)(tick - wanted.EmoteStartTick)) >= 0
+            && sheet.TryGetAnimation(emote, out var own)
+        )
         {
             var (last, since, _) = Follow(asset, sheet, own!, tick - wanted.EmoteStartTick);
             if (last.Loop || since < (ulong)TotalDurationTicks(asset, last, sheet.Directions))
@@ -217,7 +228,8 @@ public static class CharacterAnimationSelector
     public static bool TryResolveClip(
         SpriteSheetDefinition sheet,
         CharacterAnimation animation,
-        out SpriteSheetAnimation? clip)
+        out SpriteSheetAnimation? clip
+    )
     {
         ArgumentNullException.ThrowIfNull(sheet);
 
@@ -240,21 +252,22 @@ public static class CharacterAnimationSelector
     public static int TotalDurationTicks(
         AssetDescriptor asset,
         SpriteSheetAnimation clip,
-        SpriteSheetDirections directions)
+        SpriteSheetDirections directions
+    )
     {
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(clip);
 
-        int directionCount = (int)directions;
-        int perDirection = clip.FramesPerDirection(directions);
+        var directionCount = (int)directions;
+        var perDirection = clip.FramesPerDirection(directions);
         var longest = 0;
         for (var direction = 0; direction < directionCount; direction++)
         {
             var total = 0;
             for (var frame = 0; frame < perDirection; frame++)
             {
-                int index = clip.FrameIndices[(direction * perDirection) + frame];
-                int duration = clip.FrameTicks ?? asset.Frames[index].DurationTicks;
+                var index = clip.FrameIndices[(direction * perDirection) + frame];
+                var duration = clip.FrameTicks ?? asset.Frames[index].DurationTicks;
                 total = total > int.MaxValue - duration ? int.MaxValue : total + duration;
             }
 
@@ -299,8 +312,8 @@ public static class CharacterAnimationPlayer
         CharacterAnimationCue? cue,
         ulong tick,
         WorldPosition shown,
-        int worldUnitsPerPixel) =>
-        ResolveFrame(entity, asset, cue, tick, shown, worldUnitsPerPixel, out _);
+        int worldUnitsPerPixel
+    ) => ResolveFrame(entity, asset, cue, tick, shown, worldUnitsPerPixel, out _);
 
     /// <summary>Resolves the source rectangle of an entity's current animation frame, and its flip.</summary>
     /// <param name="entity">The entity to animate.</param>
@@ -320,7 +333,8 @@ public static class CharacterAnimationPlayer
         ulong tick,
         WorldPosition shown,
         int worldUnitsPerPixel,
-        out bool mirrored)
+        out bool mirrored
+    )
     {
         mirrored = false;
         ArgumentNullException.ThrowIfNull(entity);
@@ -338,11 +352,11 @@ public static class CharacterAnimationPlayer
         }
 
         var clip = playing.Clip;
-        int direction = DirectionIndex(sheet.Directions, entity);
-        int framesPerDirection = clip.FramesPerDirection(sheet.Directions);
-        int frame = Picture(entity, asset, playing, shown, worldUnitsPerPixel);
-        int frameIndex = clip.FrameIndices[(direction * framesPerDirection) + frame];
-        AnimationFrame source = asset.Frames[frameIndex];
+        var direction = DirectionIndex(sheet.Directions, entity);
+        var framesPerDirection = clip.FramesPerDirection(sheet.Directions);
+        var frame = Picture(entity, asset, playing, shown, worldUnitsPerPixel);
+        var frameIndex = clip.FrameIndices[(direction * framesPerDirection) + frame];
+        var source = asset.Frames[frameIndex];
         mirrored = source.Mirrored;
         return new RectF(source.X, source.Y, source.Width, source.Height);
     }
@@ -370,7 +384,7 @@ public static class CharacterAnimationPlayer
         {
             // Headings are 1..64 clockwise from right; round to the nearest 90-degree row, ties
             // advancing clockwise, then map right/down/left/up onto the sheet's row order.
-            int sector = ((movement.Heading - 1) + 8) / 16 % 4;
+            var sector = (movement.Heading - 1 + 8) / 16 % 4;
             return (sector + 1) % 4;
         }
 
@@ -390,7 +404,7 @@ public static class CharacterAnimationPlayer
         {
             // Headings are 1..64 clockwise from right; the wheel is clockwise from up. Add half a
             // sector before dividing so a heading picks the nearest 45-degree row, not the one below.
-            int sector = ((movement.Heading - 1) + 4) / 8 % 8;
+            var sector = (movement.Heading - 1 + 4) / 8 % 8;
             return (sector + 2) % 8;
         }
 
@@ -416,17 +430,24 @@ public static class CharacterAnimationPlayer
         AssetDescriptor asset,
         PlayingAnimation playing,
         WorldPosition shown,
-        int worldUnitsPerPixel)
+        int worldUnitsPerPixel
+    )
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(asset.SpriteSheet);
         var clip = playing.Clip;
-        int direction = DirectionIndex(asset.SpriteSheet.Directions, entity);
+        var direction = DirectionIndex(asset.SpriteSheet.Directions, entity);
         return playing.Walking
             ? MovementFrame(
-                asset, clip, direction, clip.FramesPerDirection(asset.SpriteSheet.Directions), entity, shown,
-                worldUnitsPerPixel)
+                asset,
+                clip,
+                direction,
+                clip.FramesPerDirection(asset.SpriteSheet.Directions),
+                entity,
+                shown,
+                worldUnitsPerPixel
+            )
             : PictureAt(asset, clip, direction, playing.Elapsed);
     }
 
@@ -437,13 +458,14 @@ public static class CharacterAnimationPlayer
         int framesPerDirection,
         ReplicaEntity entity,
         WorldPosition shown,
-        int worldUnitsPerPixel)
+        int worldUnitsPerPixel
+    )
     {
-        int firstFrame = clip.FrameIndices[direction * framesPerDirection];
-        AnimationFrame source = asset.Frames[firstFrame];
-        int stepUnits = Math.Max(1, source.Width * worldUnitsPerPixel / 2);
-        long distance = entity.TravelDistanceAt(shown);
-        return (int)((distance / stepUnits) % framesPerDirection);
+        var firstFrame = clip.FrameIndices[direction * framesPerDirection];
+        var source = asset.Frames[firstFrame];
+        var stepUnits = Math.Max(1, source.Width * worldUnitsPerPixel / 2);
+        var distance = entity.TravelDistanceAt(shown);
+        return (int)(distance / stepUnits % framesPerDirection);
     }
 
     /// <summary>Gets which picture of one direction of a clip shows after a time on the shared clock.</summary>
@@ -460,12 +482,12 @@ public static class CharacterAnimationPlayer
         ArgumentNullException.ThrowIfNull(clip);
         ArgumentNullException.ThrowIfNull(asset.SpriteSheet);
 
-        int framesPerDirection = clip.FramesPerDirection(asset.SpriteSheet.Directions);
-        int total = 0;
+        var framesPerDirection = clip.FramesPerDirection(asset.SpriteSheet.Directions);
+        var total = 0;
         for (var frame = 0; frame < framesPerDirection; frame++)
         {
-            int index = clip.FrameIndices[(direction * framesPerDirection) + frame];
-            int duration = clip.FrameTicks ?? asset.Frames[index].DurationTicks;
+            var index = clip.FrameIndices[(direction * framesPerDirection) + frame];
+            var duration = clip.FrameTicks ?? asset.Frames[index].DurationTicks;
             total = total > int.MaxValue - duration ? int.MaxValue : total + duration;
         }
 
@@ -486,8 +508,8 @@ public static class CharacterAnimationPlayer
         var remaining = (long)elapsed;
         for (var frame = 0; frame < framesPerDirection; frame++)
         {
-            int index = clip.FrameIndices[(direction * framesPerDirection) + frame];
-            int duration = clip.FrameTicks ?? asset.Frames[index].DurationTicks;
+            var index = clip.FrameIndices[(direction * framesPerDirection) + frame];
+            var duration = clip.FrameTicks ?? asset.Frames[index].DurationTicks;
             if (remaining < duration)
             {
                 return frame;
@@ -503,25 +525,24 @@ public static class CharacterAnimationPlayer
         ReplicaEntity entity,
         AssetDescriptor asset,
         WorldPosition shown,
-        int worldUnitsPerPixel)
+        int worldUnitsPerPixel
+    )
     {
-        if (asset.Kind != AssetKind.SpriteSheet
-            || asset.Width % LegacyColumns != 0
-            || asset.Height % LegacyRows != 0)
+        if (asset.Kind != AssetKind.SpriteSheet || asset.Width % LegacyColumns != 0 || asset.Height % LegacyRows != 0)
         {
             return null;
         }
 
-        int width = asset.Width / LegacyColumns;
-        int height = asset.Height / LegacyRows;
-        int row = DirectionIndex(SpriteSheetDirections.Four, entity);
-        CharacterAnimation animation = CharacterAnimationSelector.BaseState(entity);
-        int column = 0;
+        var width = asset.Width / LegacyColumns;
+        var height = asset.Height / LegacyRows;
+        var row = DirectionIndex(SpriteSheetDirections.Four, entity);
+        var animation = CharacterAnimationSelector.BaseState(entity);
+        var column = 0;
         if (animation is CharacterAnimation.Walk or CharacterAnimation.Run)
         {
             // Keep the original two-step legacy cycle while new sheets use named clips.
             var stepUnits = Math.Max(1, width * worldUnitsPerPixel / 2);
-            long distance = entity.TravelDistanceAt(shown);
+            var distance = entity.TravelDistanceAt(shown);
             column = 1 + (int)((distance / stepUnits) & 1);
         }
 

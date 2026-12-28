@@ -9,10 +9,6 @@ public sealed class SocialModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game
-            .AddCommand<UseEmote>()
-            .AddCommand<InspectPlayer>()
-            .AddCommand<SetProfile>()
-            .AddEvent<InspectionNotice>();
+        game.AddCommand<UseEmote>().AddCommand<InspectPlayer>().AddCommand<SetProfile>().AddEvent<InspectionNotice>();
     }
 }

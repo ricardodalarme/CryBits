@@ -35,7 +35,8 @@ internal sealed class SessionDrain : IDisposable
         SessionEntry entry,
         ObserverState observer,
         SemaphoreSlim processGate,
-        SemaphoreSlim readGate)
+        SemaphoreSlim readGate
+    )
     {
         Id = id;
         _clock = clock;
@@ -78,14 +79,20 @@ internal sealed class SessionDrain : IDisposable
                 _drainCancellation = new CancellationTokenSource();
                 if (cancellationToken.CanBeCanceled)
                 {
-                    cancellationToken.Register(static state => CancelDrain((CancellationTokenSource)state!), _drainCancellation);
+                    cancellationToken.Register(
+                        static state => CancelDrain((CancellationTokenSource)state!),
+                        _drainCancellation
+                    );
                 }
 
                 _drainTask = DrainSerializedAsync(reason, _drainCancellation.Token);
             }
             else if (cancellationToken.CanBeCanceled)
             {
-                cancellationToken.Register(static state => CancelDrain((CancellationTokenSource)state!), _drainCancellation);
+                cancellationToken.Register(
+                    static state => CancelDrain((CancellationTokenSource)state!),
+                    _drainCancellation
+                );
             }
 
             drain = _drainTask;
@@ -159,9 +166,7 @@ internal sealed class SessionDrain : IDisposable
         await _readGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
-            while (_inbox.TryDequeue(out _))
-            {
-            }
+            while (_inbox.TryDequeue(out _)) { }
         }
         finally
         {
@@ -178,17 +183,13 @@ internal sealed class SessionDrain : IDisposable
 
         try
         {
-            await RunDrainStepAsync(
-                    "stop commands",
-                    () => _drainSteps.StopCommandsAsync(context, deadline.Token))
+            await RunDrainStepAsync("stop commands", () => _drainSteps.StopCommandsAsync(context, deadline.Token))
                 .ConfigureAwait(false);
-            await RunDrainStepAsync(
-                    "enqueue character snapshot",
-                    () => _drainSteps.EnqueueCharacterSnapshotAsync(context, deadline.Token))
+            await RunDrainStepAsync("enqueue character snapshot", () =>
+                    _drainSteps.EnqueueCharacterSnapshotAsync(context, deadline.Token)
+                )
                 .ConfigureAwait(false);
-            await RunDrainStepAsync(
-                    "release aliases",
-                    () => _drainSteps.ReleaseAliasesAsync(context, deadline.Token))
+            await RunDrainStepAsync("release aliases", () => _drainSteps.ReleaseAliasesAsync(context, deadline.Token))
                 .ConfigureAwait(false);
         }
         finally
@@ -233,11 +234,7 @@ internal sealed class SessionDrain : IDisposable
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            _logger.LogError(
-                exception,
-                "Drain step {DrainStep} failed for session {SessionId}.",
-                name,
-                Id);
+            _logger.LogError(exception, "Drain step {DrainStep} failed for session {SessionId}.", name, Id);
         }
     }
 }

@@ -18,15 +18,17 @@ public sealed record CustomEquipmentSlotState(string SlotKey, int Copy, ContentI
 {
     /// <summary>The stable slot key, never blank.</summary>
     /// <exception cref="ArgumentException">The value is empty or whitespace.</exception>
-    public string SlotKey { get; init; } = string.IsNullOrWhiteSpace(SlotKey)
-        ? throw new ArgumentException("A durable custom equipment slot needs a key.", nameof(SlotKey))
-        : SlotKey;
+    public string SlotKey { get; init; } =
+        string.IsNullOrWhiteSpace(SlotKey)
+            ? throw new ArgumentException("A durable custom equipment slot needs a key.", nameof(SlotKey))
+            : SlotKey;
 
     /// <summary>The zero-based copy index, never negative.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
-    public int Copy { get; init; } = Copy < 0
-        ? throw new ArgumentOutOfRangeException(nameof(Copy), Copy, "A slot copy index must not be negative.")
-        : Copy;
+    public int Copy { get; init; } =
+        Copy < 0
+            ? throw new ArgumentOutOfRangeException(nameof(Copy), Copy, "A slot copy index must not be negative.")
+            : Copy;
 
     /// <summary>Returns <see langword="true"/> when nothing is equipped in the slot.</summary>
     public bool IsEmpty => Item.IsEmpty;

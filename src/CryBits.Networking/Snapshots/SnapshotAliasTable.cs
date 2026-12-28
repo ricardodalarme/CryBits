@@ -36,7 +36,7 @@ namespace CryBits.Networking.Snapshots;
 /// </remarks>
 public sealed class SnapshotAliasTable
 {
-    private readonly Dictionary<uint, EntityKey> _keys = new();
+    private readonly Dictionary<uint, EntityKey> _keys = [];
 
     /// <summary>Number of aliases currently bound.</summary>
     public int Count => _keys.Count;
@@ -102,22 +102,24 @@ public sealed class SnapshotAliasTable
         {
             throw new ArgumentException(
                 "Only a successfully decoded snapshot can be applied to the alias table.",
-                nameof(snapshot));
+                nameof(snapshot)
+            );
         }
 
-        bool isKeyframe = (snapshot.Header.Flags & SnapshotFlags.Keyframe) != 0;
+        var isKeyframe = (snapshot.Header.Flags & SnapshotFlags.Keyframe) != 0;
         if (!isKeyframe)
         {
             // Validate the whole spawn set before mutating anything so a rejected
             // rebind cannot leave a half-applied despawn behind.
-            for (int i = 0; i < snapshot.Spawns.Count; i++)
+            for (var i = 0; i < snapshot.Spawns.Count; i++)
             {
-                EntitySpawnSnapshot spawn = snapshot.Spawns[i];
-                if (_keys.TryGetValue(spawn.Id.Value, out EntityKey existing) && existing != spawn.Key)
+                var spawn = snapshot.Spawns[i];
+                if (_keys.TryGetValue(spawn.Id.Value, out var existing) && existing != spawn.Key)
                 {
                     throw new ArgumentException(
                         "Alias " + spawn.Id + " rebinds a live alias to a different entity key without a despawn.",
-                        nameof(snapshot));
+                        nameof(snapshot)
+                    );
                 }
             }
         }
@@ -127,14 +129,14 @@ public sealed class SnapshotAliasTable
             _keys.Clear();
         }
 
-        for (int i = 0; i < snapshot.Despawns.Count; i++)
+        for (var i = 0; i < snapshot.Despawns.Count; i++)
         {
             _keys.Remove(snapshot.Despawns[i].Id.Value);
         }
 
-        for (int i = 0; i < snapshot.Spawns.Count; i++)
+        for (var i = 0; i < snapshot.Spawns.Count; i++)
         {
-            EntitySpawnSnapshot spawn = snapshot.Spawns[i];
+            var spawn = snapshot.Spawns[i];
             _keys[spawn.Id.Value] = spawn.Key;
         }
     }

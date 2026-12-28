@@ -1,18 +1,18 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Events;
-using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Tests.Systems.Dialogues;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Formulas;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Events;
 
@@ -22,16 +22,34 @@ public sealed class ReadyObjectEventTests
     private static readonly MapId FarZoneMap = new(Guid.Parse("a0000000-0000-4000-8000-0000000000f1"));
     private static readonly ZoneId FarZone = new(Guid.Parse("90000000-0000-4000-8000-0000000000f2"));
 
-    private static readonly ContentId<EventDefinition> DailyChestId = new(Guid.Parse("e8000000-0000-4000-8000-000000000001"));
-    private static readonly ContentId<EventDefinition> SharedChestId = new(Guid.Parse("e8000000-0000-4000-8000-000000000002"));
-    private static readonly ContentId<EventDefinition> LockedChestId = new(Guid.Parse("e8000000-0000-4000-8000-000000000003"));
-    private static readonly ContentId<EventDefinition> PickupId = new(Guid.Parse("e8000000-0000-4000-8000-000000000004"));
+    private static readonly ContentId<EventDefinition> DailyChestId = new(
+        Guid.Parse("e8000000-0000-4000-8000-000000000001")
+    );
+    private static readonly ContentId<EventDefinition> SharedChestId = new(
+        Guid.Parse("e8000000-0000-4000-8000-000000000002")
+    );
+    private static readonly ContentId<EventDefinition> LockedChestId = new(
+        Guid.Parse("e8000000-0000-4000-8000-000000000003")
+    );
+    private static readonly ContentId<EventDefinition> PickupId = new(
+        Guid.Parse("e8000000-0000-4000-8000-000000000004")
+    );
     private static readonly ContentId<EventDefinition> RestId = new(Guid.Parse("e8000000-0000-4000-8000-000000000005"));
-    private static readonly ContentId<EventDefinition> ShrineId = new(Guid.Parse("e8000000-0000-4000-8000-000000000006"));
-    private static readonly ContentId<EventDefinition> TeleporterId = new(Guid.Parse("e8000000-0000-4000-8000-000000000007"));
-    private static readonly ContentId<EventDefinition> MonsterGateId = new(Guid.Parse("e8000000-0000-4000-8000-000000000008"));
-    private static readonly ContentId<EventDefinition> LadderId = new(Guid.Parse("e8000000-0000-4000-8000-000000000009"));
-    private static readonly ContentId<EventDefinition> HiddenPassageId = new(Guid.Parse("e8000000-0000-4000-8000-00000000000a"));
+    private static readonly ContentId<EventDefinition> ShrineId = new(
+        Guid.Parse("e8000000-0000-4000-8000-000000000006")
+    );
+    private static readonly ContentId<EventDefinition> TeleporterId = new(
+        Guid.Parse("e8000000-0000-4000-8000-000000000007")
+    );
+    private static readonly ContentId<EventDefinition> MonsterGateId = new(
+        Guid.Parse("e8000000-0000-4000-8000-000000000008")
+    );
+    private static readonly ContentId<EventDefinition> LadderId = new(
+        Guid.Parse("e8000000-0000-4000-8000-000000000009")
+    );
+    private static readonly ContentId<EventDefinition> HiddenPassageId = new(
+        Guid.Parse("e8000000-0000-4000-8000-00000000000a")
+    );
 
     [Fact]
     public void A_daily_chest_pays_once_per_day_for_each_player_and_reopens_the_next_day()
@@ -75,7 +93,9 @@ public sealed class ReadyObjectEventTests
         zone.AddCommand(new PlayerCommand<UseEvent>(bob, 1, new UseEvent(1)));
         Step(zone, 10, 8);
 
-        var total = DialogueQuestTestKit.Quantity(zone, alice, DialogueQuestTestKit.Gold) + DialogueQuestTestKit.Quantity(zone, bob, DialogueQuestTestKit.Gold);
+        var total =
+            DialogueQuestTestKit.Quantity(zone, alice, DialogueQuestTestKit.Gold)
+            + DialogueQuestTestKit.Quantity(zone, bob, DialogueQuestTestKit.Gold);
         Assert.Equal(15, total);
         Assert.Equal(1, zone.World.Read<EventViews>(alice).PageOf(1));
         Assert.Equal(1, zone.World.Read<EventViews>(bob).PageOf(1));
@@ -122,7 +142,11 @@ public sealed class ReadyObjectEventTests
         zone.MoveTo(bob, new TilePosition(5, 2));
         Step(zone, 10, 8);
 
-        Assert.Equal(1, DialogueQuestTestKit.Quantity(zone, alice, DialogueQuestTestKit.Pelt) + DialogueQuestTestKit.Quantity(zone, bob, DialogueQuestTestKit.Pelt));
+        Assert.Equal(
+            1,
+            DialogueQuestTestKit.Quantity(zone, alice, DialogueQuestTestKit.Pelt)
+                + DialogueQuestTestKit.Quantity(zone, bob, DialogueQuestTestKit.Pelt)
+        );
         Assert.Equal(1, zone.World.Read<EventViews>(alice).PageOf(3));
 
         zone.MoveTo(alice, new TilePosition(5, 3));
@@ -135,7 +159,11 @@ public sealed class ReadyObjectEventTests
 
         zone.MoveTo(alice, new TilePosition(5, 2));
         Step(zone, 80, 4);
-        Assert.Equal(2, DialogueQuestTestKit.Quantity(zone, alice, DialogueQuestTestKit.Pelt) + DialogueQuestTestKit.Quantity(zone, bob, DialogueQuestTestKit.Pelt));
+        Assert.Equal(
+            2,
+            DialogueQuestTestKit.Quantity(zone, alice, DialogueQuestTestKit.Pelt)
+                + DialogueQuestTestKit.Quantity(zone, bob, DialogueQuestTestKit.Pelt)
+        );
     }
 
     [Fact]
@@ -263,7 +291,9 @@ public sealed class ReadyObjectEventTests
         for (var i = 0; i < 4 && zone.World.Read<EventViews>(player).Prompt.IsOpen; i++)
         {
             var prompt = zone.World.Read<EventViews>(player).Prompt;
-            zone.AddCommand(new PlayerCommand<AnswerEvent>(player, 1, new AnswerEvent(prompt.Step, AnswerEvent.Continue)));
+            zone.AddCommand(
+                new PlayerCommand<AnswerEvent>(player, 1, new AnswerEvent(prompt.Step, AnswerEvent.Continue))
+            );
             Step(zone, startTick + 2 + i, 2);
         }
     }
@@ -272,9 +302,7 @@ public sealed class ReadyObjectEventTests
     {
         var baseContent = DialogueQuestTestKit.NewContent();
         var map = baseContent.Maps.Items.Single(one => one.Definition.Id == CoreSystemTestKit.Map);
-        var farMap = new MapContent(
-            map.Definition with { Id = FarZoneMap, Zone = FarZone, Events = [] },
-            map.Chunks);
+        var farMap = new MapContent(map.Definition with { Id = FarZoneMap, Zone = FarZone, Events = [] }, map.Chunks);
 
         // Placement GUIDs deliberately begin with digits ('0'..'9') to exercise dotted formula binding.
         var placedMap = new MapContent(
@@ -282,22 +310,62 @@ public sealed class ReadyObjectEventTests
             {
                 Events =
                 [
-                    new EventPlacement(Guid.Parse("01000000-0000-4000-8000-000000000001"), DailyChestId, new TilePosition(2, 2)),
-                    new EventPlacement(Guid.Parse("11000000-0000-4000-8000-000000000002"), SharedChestId, new TilePosition(3, 2)),
-                    new EventPlacement(Guid.Parse("21000000-0000-4000-8000-000000000003"), LockedChestId, new TilePosition(4, 2)),
-                    new EventPlacement(Guid.Parse("31000000-0000-4000-8000-000000000004"), PickupId, new TilePosition(5, 2)),
-                    new EventPlacement(Guid.Parse("41000000-0000-4000-8000-000000000005"), RestId, new TilePosition(6, 2)),
-                    new EventPlacement(Guid.Parse("51000000-0000-4000-8000-000000000006"), ShrineId, new TilePosition(7, 2)),
-                    new EventPlacement(Guid.Parse("61000000-0000-4000-8000-000000000007"), TeleporterId, new TilePosition(8, 2)),
-                    new EventPlacement(Guid.Parse("71000000-0000-4000-8000-000000000008"), MonsterGateId, new TilePosition(9, 2)),
-                    new EventPlacement(Guid.Parse("81000000-0000-4000-8000-000000000009"), LadderId, new TilePosition(9, 4)),
-                    new EventPlacement(Guid.Parse("91000000-0000-4000-8000-00000000000a"), HiddenPassageId, new TilePosition(8, 4)),
+                    new EventPlacement(
+                        Guid.Parse("01000000-0000-4000-8000-000000000001"),
+                        DailyChestId,
+                        new TilePosition(2, 2)
+                    ),
+                    new EventPlacement(
+                        Guid.Parse("11000000-0000-4000-8000-000000000002"),
+                        SharedChestId,
+                        new TilePosition(3, 2)
+                    ),
+                    new EventPlacement(
+                        Guid.Parse("21000000-0000-4000-8000-000000000003"),
+                        LockedChestId,
+                        new TilePosition(4, 2)
+                    ),
+                    new EventPlacement(
+                        Guid.Parse("31000000-0000-4000-8000-000000000004"),
+                        PickupId,
+                        new TilePosition(5, 2)
+                    ),
+                    new EventPlacement(
+                        Guid.Parse("41000000-0000-4000-8000-000000000005"),
+                        RestId,
+                        new TilePosition(6, 2)
+                    ),
+                    new EventPlacement(
+                        Guid.Parse("51000000-0000-4000-8000-000000000006"),
+                        ShrineId,
+                        new TilePosition(7, 2)
+                    ),
+                    new EventPlacement(
+                        Guid.Parse("61000000-0000-4000-8000-000000000007"),
+                        TeleporterId,
+                        new TilePosition(8, 2)
+                    ),
+                    new EventPlacement(
+                        Guid.Parse("71000000-0000-4000-8000-000000000008"),
+                        MonsterGateId,
+                        new TilePosition(9, 2)
+                    ),
+                    new EventPlacement(
+                        Guid.Parse("81000000-0000-4000-8000-000000000009"),
+                        LadderId,
+                        new TilePosition(9, 4)
+                    ),
+                    new EventPlacement(
+                        Guid.Parse("91000000-0000-4000-8000-00000000000a"),
+                        HiddenPassageId,
+                        new TilePosition(8, 4)
+                    ),
                 ],
             },
-            map.Chunks);
+            map.Chunks
+        );
 
-        var events = new DefinitionCatalog<EventDefinition>(
-        [
+        var events = new DefinitionCatalog<EventDefinition>([
             new EventDefinition
             {
                 Id = DailyChestId,
@@ -309,8 +377,7 @@ public sealed class ReadyObjectEventTests
                         Blocks = true,
                         Commands =
                         [
-                            new EffectsCommand(
-                            [
+                            new EffectsCommand([
                                 new GiveItemEffect(DialogueQuestTestKit.Gold, 5),
                                 new SetVariableEffect("self.day", VariableScope.Character, VariableOperation.Set, 1)
                                 {
@@ -339,8 +406,7 @@ public sealed class ReadyObjectEventTests
                         Blocks = true,
                         Commands =
                         [
-                            new EffectsCommand(
-                            [
+                            new EffectsCommand([
                                 new GiveItemEffect(DialogueQuestTestKit.Gold, 15),
                                 new SetVariableEffect("self.opened", VariableScope.World, VariableOperation.Set, 1),
                             ]),
@@ -361,19 +427,14 @@ public sealed class ReadyObjectEventTests
                 Name = new("event.locked_chest.name"),
                 Pages =
                 [
-                    new EventPage
-                    {
-                        Blocks = true,
-                        Commands = [new SayCommand(new("event.locked"))],
-                    },
+                    new EventPage { Blocks = true, Commands = [new SayCommand(new("event.locked"))] },
                     new EventPage
                     {
                         Conditions = [new HasItemCondition(DialogueQuestTestKit.Pelt)],
                         Blocks = true,
                         Commands =
                         [
-                            new EffectsCommand(
-                            [
+                            new EffectsCommand([
                                 new GiveItemEffect(DialogueQuestTestKit.Blade, 1),
                                 new SetVariableEffect("self.opened", VariableScope.Character, VariableOperation.Set, 1),
                             ]),
@@ -401,8 +462,7 @@ public sealed class ReadyObjectEventTests
                         Layer = EventLayer.Below,
                         Commands =
                         [
-                            new EffectsCommand(
-                            [
+                            new EffectsCommand([
                                 new GiveItemEffect(DialogueQuestTestKit.Pelt, 1),
                                 new SetVariableEffect("self.ready", VariableScope.World, VariableOperation.Set, 1)
                                 {
@@ -413,7 +473,10 @@ public sealed class ReadyObjectEventTests
                     },
                     new EventPage
                     {
-                        Conditions = [new FormulaCondition("world.self.ready > tick && world.self.ready <= tick + 2 * hertz")],
+                        Conditions =
+                        [
+                            new FormulaCondition("world.self.ready > tick && world.self.ready <= tick + 2 * hertz"),
+                        ],
                         Blocks = false,
                         Layer = EventLayer.Below,
                     },
@@ -428,11 +491,7 @@ public sealed class ReadyObjectEventTests
                     new EventPage
                     {
                         Blocks = true,
-                        Commands =
-                        [
-                            new EffectsCommand([new FullRestoreEffect()]),
-                            new SayCommand(new("event.rested")),
-                        ],
+                        Commands = [new EffectsCommand([new FullRestoreEffect()]), new SayCommand(new("event.rested"))],
                     },
                 ],
             },
@@ -464,10 +523,7 @@ public sealed class ReadyObjectEventTests
                         Trigger = EventTrigger.Enter,
                         Blocks = false,
                         Layer = EventLayer.Below,
-                        Commands =
-                        [
-                            new EffectsCommand([new WarpEffect(FarZoneMap, new TilePosition(4, 5))]),
-                        ],
+                        Commands = [new EffectsCommand([new WarpEffect(FarZoneMap, new TilePosition(4, 5))])],
                     },
                 ],
             },
@@ -477,11 +533,7 @@ public sealed class ReadyObjectEventTests
                 Name = new("event.monster_gate.name"),
                 Pages =
                 [
-                    new EventPage
-                    {
-                        Blocks = true,
-                        Commands = [new SayCommand(new("event.monsters_guard"))],
-                    },
+                    new EventPage { Blocks = true, Commands = [new SayCommand(new("event.monsters_guard"))] },
                     new EventPage
                     {
                         Conditions = [new FormulaCondition("map.monsters == 0")],
@@ -500,7 +552,10 @@ public sealed class ReadyObjectEventTests
                     {
                         Trigger = EventTrigger.Talk,
                         Blocks = true,
-                        Commands = [new EffectsCommand([new WarpEffect(CoreSystemTestKit.Map, new TilePosition(2, 4))])],
+                        Commands =
+                        [
+                            new EffectsCommand([new WarpEffect(CoreSystemTestKit.Map, new TilePosition(2, 4))]),
+                        ],
                     },
                 ],
             },
@@ -517,8 +572,9 @@ public sealed class ReadyObjectEventTests
                         Layer = EventLayer.Above,
                         Commands =
                         [
-                            new EffectsCommand(
-                                [new SetVariableEffect("self.found", VariableScope.Character, VariableOperation.Set, 1)]),
+                            new EffectsCommand([
+                                new SetVariableEffect("self.found", VariableScope.Character, VariableOperation.Set, 1),
+                            ]),
                         ],
                     },
                     new EventPage
@@ -534,11 +590,18 @@ public sealed class ReadyObjectEventTests
         var content = new ContentSnapshot(
             baseContent.Revision,
             baseContent.SchemaVersion,
-            baseContent.Definitions with { Events = events },
+            baseContent.Definitions with
+            {
+                Events = events,
+            },
             new MapCatalog([placedMap, farMap]),
             baseContent.Assets,
-            baseContent.Rules with { Death = new DeathRules { RespawnSeconds = 1 } },
-            baseContent.Localization);
+            baseContent.Rules with
+            {
+                Death = new DeathRules { RespawnSeconds = 1 },
+            },
+            baseContent.Localization
+        );
         return new DialogueQuestZone(content, day: day);
     }
 

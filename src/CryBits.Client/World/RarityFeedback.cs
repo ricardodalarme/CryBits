@@ -18,9 +18,7 @@ public static class RarityFeedback
     {
         ArgumentNullException.ThrowIfNull(definitions);
         ArgumentNullException.ThrowIfNull(item);
-        return item.Rarity is { } id
-            && definitions.Rarities.TryGet(id, out var rarity)
-            && rarity is not null
+        return item.Rarity is { } id && definitions.Rarities.TryGet(id, out var rarity) && rarity is not null
             ? rarity.DropSound
             : null;
     }
@@ -33,9 +31,7 @@ public static class RarityFeedback
     {
         ArgumentNullException.ThrowIfNull(definitions);
         ArgumentNullException.ThrowIfNull(item);
-        return item.Rarity is { } id
-            && definitions.Rarities.TryGet(id, out var rarity)
-            && rarity is not null
+        return item.Rarity is { } id && definitions.Rarities.TryGet(id, out var rarity) && rarity is not null
             ? Math.Max(0, rarity.GroundLight)
             : 0;
     }
@@ -46,10 +42,12 @@ public static class RarityFeedback
     /// <returns>The light colour, or <see langword="null"/> when the item has no rarity light.</returns>
     public static Rgba? GroundLightColor(DefinitionSet definitions, ItemDefinition item)
     {
-        if (GroundLightRadius(definitions, item) <= 0
+        if (
+            GroundLightRadius(definitions, item) <= 0
             || item.Rarity is not { } id
             || !definitions.Rarities.TryGet(id, out var rarity)
-            || rarity is null)
+            || rarity is null
+        )
         {
             return null;
         }

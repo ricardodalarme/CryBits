@@ -1,4 +1,3 @@
-using CryBits.Content;
 using System.Text.Json;
 using CryBits.Core.Diagnostics;
 
@@ -33,26 +32,24 @@ public static class CliOutput
                     success = outcome.Success,
                     exitCode = outcome.ExitCode,
                     revision = outcome.Revision.IsEmpty ? null : outcome.Revision.Value.ToString("D"),
-                    bundleHash = outcome.BundleHash == CryBits.Core.Hashing.ContentHash.Empty
+                    bundleHash = outcome.BundleHash == Core.Hashing.ContentHash.Empty
                         ? null
                         : outcome.BundleHash.ToHex(),
                     bundlePath = outcome.BundlePath,
                     diagnostics = outcome.Diagnostics.Select(ToDiagnostic).ToArray(),
                 },
-                JsonOptions);
+                JsonOptions
+            );
         }
 
-        var lines = new List<string>
-        {
-            outcome.Success ? "content build succeeded." : "content build failed.",
-        };
+        var lines = new List<string> { outcome.Success ? "content build succeeded." : "content build failed." };
 
         if (!outcome.Revision.IsEmpty)
         {
             lines.Add("revision: " + outcome.Revision.Value.ToString("D"));
         }
 
-        if (outcome.BundleHash != CryBits.Core.Hashing.ContentHash.Empty)
+        if (outcome.BundleHash != Core.Hashing.ContentHash.Empty)
         {
             lines.Add("bundle: " + outcome.BundleHash.ToHex());
         }
@@ -75,7 +72,8 @@ public static class CliOutput
     /// <returns>One stable line.</returns>
     public static string Format(Diagnostic diagnostic) =>
         FormattableString.Invariant(
-            $"{Severity(diagnostic.Severity)} {diagnostic.Code} [{diagnostic.Source ?? "-"}]: {diagnostic.Message}");
+            $"{Severity(diagnostic.Severity)} {diagnostic.Code} [{diagnostic.Source ?? "-"}]: {diagnostic.Message}"
+        );
 
     private static object ToDiagnostic(Diagnostic diagnostic) =>
         new

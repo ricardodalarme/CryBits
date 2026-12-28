@@ -31,7 +31,8 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         if (options.InterestRadiusChunks is < 0 or > ServerOptions.MaxInterestRadiusChunks)
         {
             failures.Add(
-                $"{nameof(ServerOptions.InterestRadiusChunks)} must be between 0 and {ServerOptions.MaxInterestRadiusChunks}.");
+                $"{nameof(ServerOptions.InterestRadiusChunks)} must be between 0 and {ServerOptions.MaxInterestRadiusChunks}."
+            );
         }
 
         if (options.SessionInboxCapacity <= 0)
@@ -44,9 +45,11 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
             failures.Add($"{nameof(ServerOptions.ShutdownTimeoutSeconds)} must be greater than zero.");
         }
 
-        if (options.Persistence.Provider != ServerPersistenceProvider.Sqlite &&
-            string.IsNullOrWhiteSpace(options.ConnectionString) &&
-            string.IsNullOrWhiteSpace(options.Persistence.ConnectionString))
+        if (
+            options.Persistence.Provider != ServerPersistenceProvider.Sqlite
+            && string.IsNullOrWhiteSpace(options.ConnectionString)
+            && string.IsNullOrWhiteSpace(options.Persistence.ConnectionString)
+        )
         {
             failures.Add("A database connection string must be configured.");
         }
@@ -58,9 +61,7 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         ValidatePasswordHashing(failures, options.PasswordHashing);
         ValidateZones(failures, options.ZoneIds);
 
-        return failures.Count == 0
-            ? ValidateOptionsResult.Success
-            : ValidateOptionsResult.Fail(failures);
+        return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
 
     /// <summary>Validates the configured zone identities.</summary>
@@ -91,7 +92,9 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
 
             if (!seen.Add(parsed))
             {
-                failures.Add($"{nameof(ServerOptions.ZoneIds)}[{index}] repeats the zone {parsed}; a zone can be declared once.");
+                failures.Add(
+                    $"{nameof(ServerOptions.ZoneIds)}[{index}] repeats the zone {parsed}; a zone can be declared once."
+                );
             }
         }
     }
@@ -125,7 +128,9 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
 
         if (network.ConnectTokenLifetimeSeconds is < 5 or > 300)
         {
-            failures.Add($"{nameof(ServerNetworkOptions.ConnectTokenLifetimeSeconds)} must be between 5 and 300 seconds.");
+            failures.Add(
+                $"{nameof(ServerNetworkOptions.ConnectTokenLifetimeSeconds)} must be between 5 and 300 seconds."
+            );
         }
 
         if (network.MaxPendingSecureHandshakes <= 0)
@@ -163,9 +168,11 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
             failures.Add($"{nameof(ServerNetworkOptions.LoginRequestTimeoutSeconds)} must be positive.");
         }
 
-        if (network.MaxLoginConnectionsPerAddressPerMinute <= 0
+        if (
+            network.MaxLoginConnectionsPerAddressPerMinute <= 0
             || network.MaxTokenIssuancesPerAccountPerMinute <= 0
-            || network.MaxTokenIssuancesPerAddressPerMinute <= 0)
+            || network.MaxTokenIssuancesPerAddressPerMinute <= 0
+        )
         {
             failures.Add("Login and token issuance rate limits must be positive.");
         }
@@ -176,7 +183,7 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
 
     private static void ValidateLoginTls(List<string> failures, ServerNetworkOptions network)
     {
-        ServerLoginTlsOptions tls = network.LoginTls;
+        var tls = network.LoginTls;
         if (tls.Mode is { } mode && mode is not (LoginCertificateMode.Ca or LoginCertificateMode.Pinned))
         {
             failures.Add($"{nameof(ServerLoginTlsOptions.Mode)} must be Ca or Pinned.");
@@ -187,9 +194,9 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
             failures.Add("Login TLS mode Ca requires a configured certificate; it never generates one.");
         }
 
-        bool hasPml = !string.IsNullOrWhiteSpace(tls.PfxPath);
-        bool hasCertificate = !string.IsNullOrWhiteSpace(tls.CertificatePath);
-        bool hasKey = !string.IsNullOrWhiteSpace(tls.PrivateKeyPath);
+        var hasPml = !string.IsNullOrWhiteSpace(tls.PfxPath);
+        var hasCertificate = !string.IsNullOrWhiteSpace(tls.CertificatePath);
+        var hasKey = !string.IsNullOrWhiteSpace(tls.PrivateKeyPath);
         if (hasPml && (hasCertificate || hasKey))
         {
             failures.Add("Configure either LoginTls:PfxPath or the PEM certificate and key paths, not both.");
@@ -203,19 +210,26 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         if (LoginCertificateProvider.ResolvePublicLoginHost(network) is null)
         {
             failures.Add(
-                "PublicHost is required when the login listener binds a wildcard address: add --public-host <the name or address players type>.");
+                "PublicHost is required when the login listener binds a wildcard address: add --public-host <the name or address players type>."
+            );
         }
     }
 
     private static void ValidatePublicEndpoints(List<string> failures, ServerNetworkOptions network)
     {
-        string gameHost = network.EffectivePublicGameHost;
+        var gameHost = network.EffectivePublicGameHost;
         if (string.IsNullOrWhiteSpace(gameHost) || IsWildcardHost(gameHost))
         {
             failures.Add(
-                "PublicHost is required when the game listener binds a wildcard address: add --public-host <the name or address players type>.");
+                "PublicHost is required when the game listener binds a wildcard address: add --public-host <the name or address players type>."
+            );
         }
-        else if (!IsValidHostSyntax(gameHost) || gameHost.Contains(':', StringComparison.Ordinal) && !gameHost.Contains("::", StringComparison.Ordinal) && !gameHost.StartsWith('['))
+        else if (
+            !IsValidHostSyntax(gameHost)
+            || gameHost.Contains(':', StringComparison.Ordinal)
+                && !gameHost.Contains("::", StringComparison.Ordinal)
+                && !gameHost.StartsWith('[', StringComparison.Ordinal)
+        )
         {
             failures.Add($"{nameof(ServerNetworkOptions.PublicGameHost)} must be a DNS name or IP literal.");
         }
@@ -226,8 +240,7 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         }
     }
 
-    private static bool IsWildcardHost(string host) =>
-        host is "0.0.0.0" or "::" or "::0" or "*" or "+";
+    private static bool IsWildcardHost(string host) => host is "0.0.0.0" or "::" or "::0" or "*" or "+";
 
     private static bool IsValidHostSyntax(string host)
     {
@@ -236,12 +249,17 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
             return true;
         }
 
-        if (host.Length > 253 || host.StartsWith('-') || host.EndsWith('-') || host.Contains("..", StringComparison.Ordinal))
+        if (
+            host.Length > 253
+            || host.StartsWith('-', StringComparison.Ordinal)
+            || host.EndsWith('-', StringComparison.Ordinal)
+            || host.Contains("..", StringComparison.Ordinal)
+        )
         {
             return false;
         }
 
-        foreach (char character in host)
+        foreach (var character in host)
         {
             if (!char.IsAsciiLetterOrDigit(character) && character is not '-' and not '.')
             {
@@ -311,12 +329,36 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
     {
         ArgumentNullException.ThrowIfNull(timeouts);
 
-        ValidateTimeout(failures, nameof(SessionTimeoutOptions.ConnectingMilliseconds), timeouts.ConnectingMilliseconds);
-        ValidateTimeout(failures, nameof(SessionTimeoutOptions.AuthenticatingMilliseconds), timeouts.AuthenticatingMilliseconds);
-        ValidateTimeout(failures, nameof(SessionTimeoutOptions.SelectingCharacterMilliseconds), timeouts.SelectingCharacterMilliseconds);
-        ValidateTimeout(failures, nameof(SessionTimeoutOptions.LoadingContentMilliseconds), timeouts.LoadingContentMilliseconds);
-        ValidateTimeout(failures, nameof(SessionTimeoutOptions.EnteringZoneMilliseconds), timeouts.EnteringZoneMilliseconds);
-        ValidateTimeout(failures, nameof(SessionTimeoutOptions.ActiveIdleMilliseconds), timeouts.ActiveIdleMilliseconds);
+        ValidateTimeout(
+            failures,
+            nameof(SessionTimeoutOptions.ConnectingMilliseconds),
+            timeouts.ConnectingMilliseconds
+        );
+        ValidateTimeout(
+            failures,
+            nameof(SessionTimeoutOptions.AuthenticatingMilliseconds),
+            timeouts.AuthenticatingMilliseconds
+        );
+        ValidateTimeout(
+            failures,
+            nameof(SessionTimeoutOptions.SelectingCharacterMilliseconds),
+            timeouts.SelectingCharacterMilliseconds
+        );
+        ValidateTimeout(
+            failures,
+            nameof(SessionTimeoutOptions.LoadingContentMilliseconds),
+            timeouts.LoadingContentMilliseconds
+        );
+        ValidateTimeout(
+            failures,
+            nameof(SessionTimeoutOptions.EnteringZoneMilliseconds),
+            timeouts.EnteringZoneMilliseconds
+        );
+        ValidateTimeout(
+            failures,
+            nameof(SessionTimeoutOptions.ActiveIdleMilliseconds),
+            timeouts.ActiveIdleMilliseconds
+        );
         ValidateTimeout(failures, nameof(SessionTimeoutOptions.DrainingMilliseconds), timeouts.DrainingMilliseconds);
     }
 
@@ -336,12 +378,14 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         if (hashing.MemorySizeKb < Math.Max(8, 4L * hashing.Parallelism))
         {
             failures.Add(
-                $"{nameof(PasswordHashingOptions.MemorySizeKb)} must be at least 8 and four per unit of parallelism.");
+                $"{nameof(PasswordHashingOptions.MemorySizeKb)} must be at least 8 and four per unit of parallelism."
+            );
         }
         else if (hashing.MemorySizeKb > Argon2Parameters.MaxDecodedMemorySizeKb)
         {
             failures.Add(
-                $"{nameof(PasswordHashingOptions.MemorySizeKb)} must not exceed {Argon2Parameters.MaxDecodedMemorySizeKb}.");
+                $"{nameof(PasswordHashingOptions.MemorySizeKb)} must not exceed {Argon2Parameters.MaxDecodedMemorySizeKb}."
+            );
         }
 
         if (hashing.Iterations < 1)
@@ -351,7 +395,8 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         else if (hashing.Iterations > Argon2Parameters.MaxDecodedIterations)
         {
             failures.Add(
-                $"{nameof(PasswordHashingOptions.Iterations)} must not exceed {Argon2Parameters.MaxDecodedIterations}.");
+                $"{nameof(PasswordHashingOptions.Iterations)} must not exceed {Argon2Parameters.MaxDecodedIterations}."
+            );
         }
 
         if (hashing.Parallelism < 1)
@@ -361,7 +406,8 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         else if (hashing.Parallelism > Argon2Parameters.MaxDecodedParallelism)
         {
             failures.Add(
-                $"{nameof(PasswordHashingOptions.Parallelism)} must not exceed {Argon2Parameters.MaxDecodedParallelism}.");
+                $"{nameof(PasswordHashingOptions.Parallelism)} must not exceed {Argon2Parameters.MaxDecodedParallelism}."
+            );
         }
 
         if (hashing.HashLength is < 16 or > 512)

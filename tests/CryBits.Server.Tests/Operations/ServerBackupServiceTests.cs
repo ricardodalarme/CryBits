@@ -1,5 +1,5 @@
-using CryBits.Persistence.Backup;
 using CryBits.Persistence.EntityFrameworkCore;
+using CryBits.Persistence.EntityFrameworkCore.Archive;
 using CryBits.Server.Operations;
 using CryBits.Server.Setup;
 
@@ -46,7 +46,12 @@ public sealed class ServerBackupServiceTests
         Assert.True(trackerAfterRestart.Snapshot.LastBackupBytes > 0);
 
         // A new game build changes the game fingerprint: another backup is taken before serving.
-        await File.WriteAllTextAsync(Path.Combine(game, "rules.json"), """{"changed":true}""", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(game, "rules.json"),
+            /*lang=json,strict*/
+            """{"changed":true}""",
+            TestContext.Current.CancellationToken
+        );
         var third = await restarted.EnsureVersionBackupAsync(TestContext.Current.CancellationToken);
         Assert.True(third.IsSuccess, third.IsFailure ? third.Error.Message : null);
         Assert.NotNull(third.Value);
@@ -75,7 +80,11 @@ public sealed class ServerBackupServiceTests
         var taken = await service.BeforeMigrationAsync(TestContext.Current.CancellationToken);
         Assert.True(taken.IsSuccess, taken.IsFailure ? taken.Error.Message : null);
         Assert.NotNull(taken.Value);
-        var verified = await new BackupService().VerifyAsync(taken.Value!.Path, null, TestContext.Current.CancellationToken);
+        var verified = await new BackupService().VerifyAsync(
+            taken.Value!.Path,
+            null,
+            TestContext.Current.CancellationToken
+        );
         Assert.True(verified.IsSuccess, verified.IsFailure ? verified.Error.Message : null);
         Assert.Equal(1, verified.Value.Characters);
     }
@@ -105,22 +114,25 @@ public sealed class ServerBackupServiceTests
         Assert.False(string.IsNullOrEmpty(snapshot.LastBackupProblem));
         Assert.Equal(good.LastBackupAt, snapshot.LastBackupAt);
 
-        var verdict = ServerHealthPolicy.Evaluate(new ServerRuntimeStatus(
-            IsRunning: true,
-            IsStopping: false,
-            ActiveSessions: 0,
-            ContentReady: true,
-            SavedCharacters: 0,
-            FailedCharacters: 0,
-            ProtocolErrors: 0,
-            PersistenceFailures: 0,
-            FaultedSessions: 0,
-            Accepting: true)
-        {
-            LastBackupProblem = snapshot.LastBackupProblem,
-            LastBackupAt = snapshot.LastBackupAt,
-            LastBackupBytes = snapshot.LastBackupBytes,
-        });
+        var verdict = ServerHealthPolicy.Evaluate(
+            new ServerRuntimeStatus(
+                IsRunning: true,
+                IsStopping: false,
+                ActiveSessions: 0,
+                ContentReady: true,
+                SavedCharacters: 0,
+                FailedCharacters: 0,
+                ProtocolErrors: 0,
+                PersistenceFailures: 0,
+                FaultedSessions: 0,
+                Accepting: true
+            )
+            {
+                LastBackupProblem = snapshot.LastBackupProblem,
+                LastBackupAt = snapshot.LastBackupAt,
+                LastBackupBytes = snapshot.LastBackupBytes,
+            }
+        );
         Assert.Equal(ServerHealth.Degraded, verdict.Status);
         Assert.Contains("backup failed", verdict.Description, StringComparison.OrdinalIgnoreCase);
     }
@@ -134,14 +146,32 @@ public sealed class ServerBackupServiceTests
 
         var invalidEnabled = validator.Validate(
             null,
-            valid with { Backup = new ServerBackupOptions { Enabled = true, IntervalHours = 0, Keep = 0 } });
+            valid with
+            {
+                Backup = new ServerBackupOptions
+                {
+                    Enabled = true,
+                    IntervalHours = 0,
+                    Keep = 0,
+                },
+            }
+        );
         Assert.False(invalidEnabled.Succeeded);
         Assert.Contains("IntervalHours", invalidEnabled.FailureMessage, StringComparison.Ordinal);
         Assert.Contains("Keep", invalidEnabled.FailureMessage, StringComparison.Ordinal);
 
         var disabled = validator.Validate(
             null,
-            valid with { Backup = new ServerBackupOptions { Enabled = false, IntervalHours = 0, Keep = 0 } });
+            valid with
+            {
+                Backup = new ServerBackupOptions
+                {
+                    Enabled = false,
+                    IntervalHours = 0,
+                    Keep = 0,
+                },
+            }
+        );
         Assert.True(disabled.Succeeded, disabled.FailureMessage);
     }
 

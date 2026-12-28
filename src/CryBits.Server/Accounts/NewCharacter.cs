@@ -1,9 +1,8 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
 using CryBits.Persistence.Models;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Accounts;
 
@@ -29,7 +28,8 @@ public static class NewCharacter
         Guid classId,
         string name,
         Guid lookId,
-        out CreateCharacterRequest? request)
+        out CreateCharacterRequest? request
+    )
     {
         ArgumentNullException.ThrowIfNull(content);
         request = null;
@@ -64,8 +64,8 @@ public static class NewCharacter
             return AccountError.UnknownLook;
         }
 
-        var inventory = chosen.StartingItems
-            .Take(InventorySlotState.Capacity)
+        var inventory = chosen
+            .StartingItems.Take(InventorySlotState.Capacity)
             .Select(static (stack, slot) => new InventorySlotState(slot, stack.Item, stack.Amount))
             .ToImmutableArray();
 
@@ -82,7 +82,8 @@ public static class NewCharacter
             MaxHp: chosen.BaseVitals.MaxHp,
             MaxMp: chosen.BaseVitals.MaxMp,
             Inventory: inventory,
-            LookId: selectedLook);
+            LookId: selectedLook
+        );
         return AccountError.None;
     }
 
@@ -101,7 +102,5 @@ public static class NewCharacter
     /// <param name="lookId">The chosen look, or empty for the class's first offered look.</param>
     /// <returns>The request, or <see langword="null"/> when creation is refused.</returns>
     public static CreateCharacterRequest? For(ContentSnapshot content, Guid classId, string name, Guid lookId) =>
-        TryCreate(content, classId, name, lookId, out var request) == AccountError.None
-            ? request
-            : null;
+        TryCreate(content, classId, name, lookId, out var request) == AccountError.None ? request : null;
 }

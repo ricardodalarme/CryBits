@@ -1,10 +1,10 @@
+using System.ComponentModel;
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Graph;
-using System.ComponentModel;
-using System.Globalization;
 
 namespace CryBits.Editor.Views;
 
@@ -42,10 +42,7 @@ public sealed partial class EventEditorView : UserControl
 
     private void Watch()
     {
-        if (_form is not null)
-        {
-            _form.PropertyChanged -= OnFormChanged;
-        }
+        _form?.PropertyChanged -= OnFormChanged;
 
         _form = DataContext as EventEditorForm;
         if (_form is not null)
@@ -80,7 +77,9 @@ public sealed partial class EventEditorView : UserControl
         var nodes = form.Graph();
         // Boxes moved by hand stay until a command is added, removed or leads somewhere else.
         var shape = string.Join(
-            '|', nodes.Select(static node => node.Id + ">" + string.Join(',', node.Ports.Select(static port => port.Target))));
+            '|',
+            nodes.Select(static node => node.Id + ">" + string.Join(',', node.Ports.Select(static port => port.Target)))
+        );
         var changed = shape != _shape;
         if (changed)
         {

@@ -1,53 +1,53 @@
-using CryBits.Core.Time;
-using CryBits.Gameplay.Server.Bank;
-using CryBits.Gameplay.Shared.Bank;
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Effects;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Cutscenes;
-using CryBits.Gameplay.Server.Cutscenes;
-using CryBits.Gameplay.Shared.Chat;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Gameplay.Server.Chat;
-using CryBits.Gameplay.Server.History;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Quests;
-using CryBits.Gameplay.Server.Shops;
-using CryBits.Contracts.Movement.Free;
-using CryBits.Core.Collections;
-using CryBits.Content.Localization;
 using System.Collections.Immutable;
 using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Gameplay.Shared.Events;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Movement.Free;
+using CryBits.Core.Collections;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Bank;
+using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Crafting;
-using CryBits.Simulation.Ecs;
+using CryBits.Gameplay.Server.Cutscenes;
 using CryBits.Gameplay.Server.Effects;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Quests;
 using CryBits.Gameplay.Server.Requests;
+using CryBits.Gameplay.Server.Shops;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Bank;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Cutscenes;
+using CryBits.Gameplay.Shared.Effects;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Events;
 
@@ -85,12 +85,23 @@ namespace CryBits.Gameplay.Server.Events;
         typeof(CutsceneWatch),
     ],
     Writes = [
-        typeof(EventViews), typeof(Position), typeof(ShopSession), typeof(BankSession), typeof(CraftingSession), typeof(HiddenNpcs), typeof(QuestLog),
-        typeof(InventoryState), typeof(Appearance), typeof(NameStyle), typeof(TextValues), typeof(CutsceneWatch),
+        typeof(EventViews),
+        typeof(Position),
+        typeof(ShopSession),
+        typeof(BankSession),
+        typeof(CraftingSession),
+        typeof(HiddenNpcs),
+        typeof(QuestLog),
+        typeof(InventoryState),
+        typeof(Appearance),
+        typeof(NameStyle),
+        typeof(TextValues),
+        typeof(CutsceneWatch),
     ],
     RunsAfter = ["rpg.map_area", "rpg.dialogue", "rpg.combat", "rpg.custom_vitals", "rpg.level_rewards"],
     RunsBefore = ["rpg.effects"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed partial class EventSystem : IDescribedSystem
 {
     /// <summary>How close to an event a player must be to use it, in world units.</summary>
@@ -119,7 +130,10 @@ public sealed partial class EventSystem : IDescribedSystem
     private readonly IPartyQuery? _parties;
     private readonly EventStage _stage;
     private readonly Dictionary<EntityKey, Session> _sessions = [];
-    private readonly Dictionary<EventPage, ImmutableArray<EventStep>> _programs = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<EventPage, ImmutableArray<EventStep>> _programs =
+    [
+        with(ReferenceEqualityComparer.Instance),
+    ];
     private readonly Dictionary<(Guid Placement, EventPage Page), ImmutableArray<Condition>> _pageConditions = [];
     private readonly List<EventView> _views = [];
     private readonly List<EntityKey> _gone = [];
@@ -132,7 +146,7 @@ public sealed partial class EventSystem : IDescribedSystem
     private readonly IInventoryReservationQuery? _reservations;
     private readonly IItemHistoryJournal? _history;
     private readonly IGameDay? _day;
-    private readonly CryBits.Simulation.Zones.ZoneCopy? _copy;
+    private readonly Simulation.Zones.ZoneCopy? _copy;
 
     /// <summary>Initializes the system.</summary>
     /// <param name="variables">Where switches, variables and running events are kept.</param>
@@ -150,8 +164,9 @@ public sealed partial class EventSystem : IDescribedSystem
         IInventoryReservationQuery? reservations = null,
         IItemHistoryJournal? history = null,
         IGameDay? day = null,
-        CryBits.Simulation.Zones.ZoneCopy? copy = null,
-        EventCommandHandlers? commands = null)
+        Simulation.Zones.ZoneCopy? copy = null,
+        EventCommandHandlers? commands = null
+    )
     {
         _commands = commands ?? new EventCommandHandlers();
         _reservations = reservations;
@@ -170,8 +185,10 @@ public sealed partial class EventSystem : IDescribedSystem
         bool enforceWrites = false,
         string? name = null,
         string? stage = null,
-        IReadOnlyList<string>? afterNames = null) =>
-        SystemDescriptor.FromInstance(this, name, stage, enforceWrites, afterNames)
+        IReadOnlyList<string>? afterNames = null
+    ) =>
+        SystemDescriptor
+            .FromInstance(this, name, stage, enforceWrites, afterNames)
             .WithAdditionalAccess(alsoWrites: _commands.Writes);
 
     /// <inheritdoc />
@@ -191,7 +208,10 @@ public sealed partial class EventSystem : IDescribedSystem
         var tick = context.Tick.Tick.Value;
         foreach (var actor in world.Query<EventViews>())
         {
-            if (!world.Has<Position>(actor) || !context.Content.Maps.TryGet(world.Read<Position>(actor).Map, out var content))
+            if (
+                !world.Has<Position>(actor)
+                || !context.Content.Maps.TryGet(world.Read<Position>(actor).Map, out var content)
+            )
             {
                 continue;
             }
@@ -252,17 +272,24 @@ public sealed partial class EventSystem : IDescribedSystem
             session.Arriving |= arrived;
         }
 
-        if (map.Events.IsEmpty && views.Count == 0 && !views.Prompt.IsOpen && !HasRun(key)
+        if (
+            map.Events.IsEmpty
+            && views.Count == 0
+            && !views.Prompt.IsOpen
+            && !HasRun(key)
             && !EventTriggers.TryPeek(_variables, key, out _)
-            && (context.Commands is not { } typed || typed.Get<PlayerCommand<SendChat>>().IsEmpty))
+            && (context.Commands is not { } typed || typed.Get<PlayerCommand<SendChat>>().IsEmpty)
+        )
         {
             return;
         }
 
-        if (arrived
+        if (
+            arrived
             || views.Map != map.Id
             || session.Dirty
-            || (context.Tick.Tick.Value + actor.Index) % ViewCadence == 0)
+            || (context.Tick.Tick.Value + actor.Index) % ViewCadence == 0
+        )
         {
             session.Dirty = false;
             views = Refresh(context, actor, map, views);
@@ -309,8 +336,10 @@ public sealed partial class EventSystem : IDescribedSystem
                 if (lines[index].Actor == actor && lines[index].Command.Channel != ChatChannel.System)
                 {
                     // The chat's limit holds for commands too.
-                    if (!ChatSystem.TrySanitize(FixedString256.From(lines[index].Command.Message), out var line)
-                        || !SlashLine.IsCommand(context.Content, line.ToString() ?? string.Empty))
+                    if (
+                        !ChatSystem.TrySanitize(FixedString256.From(lines[index].Command.Message), out var line)
+                        || !SlashLine.IsCommand(context.Content, line.ToString() ?? string.Empty)
+                    )
                     {
                         continue;
                     }
@@ -359,7 +388,11 @@ public sealed partial class EventSystem : IDescribedSystem
             }
         }
 
-        var next = EventViews.Create(map.Id, current.Prompt, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_views));
+        var next = EventViews.Create(
+            map.Id,
+            current.Prompt,
+            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_views)
+        );
         Write(context.World, actor, next);
         return next;
     }
@@ -396,8 +429,10 @@ public sealed partial class EventSystem : IDescribedSystem
         {
             // For something that happens to a player, only a later page about the same thing takes over.
             var other = definition.Pages[later];
-            if (own.Trigger.IsPlaceless()
-                && (other.Trigger != own.Trigger || (other.About.Length > 0 && other.About != own.About)))
+            if (
+                own.Trigger.IsPlaceless()
+                && (other.Trigger != own.Trigger || (other.About.Length > 0 && other.About != own.About))
+            )
             {
                 continue;
             }
@@ -421,7 +456,8 @@ public sealed partial class EventSystem : IDescribedSystem
         in SystemContext context,
         EntityHandle actor,
         ImmutableArray<Condition> conditions,
-        DeterministicRandom random)
+        DeterministicRandom random
+    )
     {
         if (conditions.IsDefaultOrEmpty)
         {
@@ -436,7 +472,8 @@ public sealed partial class EventSystem : IDescribedSystem
             parties: _parties,
             random: random,
             tick: context.Tick,
-            day: _day);
+            day: _day
+        );
         return ConditionEvaluator.EvaluateAll(in condition, conditions).Passed;
     }
 
@@ -446,7 +483,8 @@ public sealed partial class EventSystem : IDescribedSystem
         EntityKey key,
         MapDefinition map,
         EventViews views,
-        Session session)
+        Session session
+    )
     {
         var actor = command.Actor;
         var page = views.PageOf(command.Command.Placement);
@@ -457,10 +495,12 @@ public sealed partial class EventSystem : IDescribedSystem
         }
 
         var placement = map.Events[command.Command.Placement];
-        if (!context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
+        if (
+            !context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
             || page >= definition.Pages.Length
             || (definition.Pages[page].Trigger != EventTrigger.Talk && !TryParked(key, placement, definition, out _))
-            || views.Prompt.IsOpen)
+            || views.Prompt.IsOpen
+        )
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -469,12 +509,14 @@ public sealed partial class EventSystem : IDescribedSystem
         var position = context.World.Read<Position>(actor);
         var from = position.World;
         var area = Area(placement);
-        long dx = Math.Max(0, Math.Max(area.X - (long)from.X, from.X - (area.Right - 1)));
-        long dy = Math.Max(0, Math.Max(area.Y - (long)from.Y, from.Y - (area.Bottom - 1)));
+        var dx = Math.Max(0, Math.Max(area.X - (long)from.X, from.X - (area.Right - 1)));
+        var dy = Math.Max(0, Math.Max(area.Y - (long)from.Y, from.Y - (area.Bottom - 1)));
         // Events stand on the ground, out of reach of whoever is on a bridge.
-        if (position.Floor != Floors.Ground
+        if (
+            position.Floor != Floors.Ground
             || (dx * dx) + (dy * dy) > (long)InteractionRange * InteractionRange
-            || !TalkFacing.Faces(from, position.Facing, area))
+            || !TalkFacing.Faces(from, position.Facing, area)
+        )
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.OutOfRangeTarget);
             return;
@@ -494,7 +536,8 @@ public sealed partial class EventSystem : IDescribedSystem
         EventDefinition definition,
         int page,
         Session session,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason
+    )
     {
         reason = CommandRejectionReason.InvalidState;
         var parked = TryParked(key, placement, definition, out var stopped);
@@ -504,12 +547,15 @@ public sealed partial class EventSystem : IDescribedSystem
         }
 
         // The page seen is up to a few ticks old: someone else may have changed the world since.
-        if (!parked
+        if (
+            !parked
             && !Holds(
                 context,
                 actor,
                 PageGate(definition, page, placement.Key),
-                DeterministicRandom.Create(PageSeed(context, actor, placement.Key))))
+                DeterministicRandom.Create(PageSeed(context, actor, placement.Key))
+            )
+        )
         {
             session.Dirty = true;
             return false;
@@ -533,10 +579,14 @@ public sealed partial class EventSystem : IDescribedSystem
 
     private static bool OnlyGives(EffectsCommand command) =>
         command.Effects.Any(static effect => effect is GiveItemEffect)
-        && !command.Effects.Any(static effect => effect
-            is TakeItemEffect or DamageEffect or DrainEffect
-            or ChangeVitalEffect { Amount: < 0 }
-            or SetVariableEffect { Operation: VariableOperation.Subtract });
+        && !command.Effects.Any(static effect =>
+            effect
+                is TakeItemEffect
+                    or DamageEffect
+                    or DrainEffect
+                    or ChangeVitalEffect { Amount: < 0 }
+                    or SetVariableEffect { Operation: VariableOperation.Subtract }
+        );
 
     // Starts the oldest thing waiting for this player that still has a page for it.
     private bool TryNext(in SystemContext context, EntityHandle actor, EntityKey key, out EventRun run)
@@ -550,15 +600,22 @@ public sealed partial class EventSystem : IDescribedSystem
             {
                 // A run that was refused earlier goes on from where it stopped, unless it had given
                 // nothing yet and its page no longer holds.
-                found = EventRun.TryRead(entry, out run)
-                    && context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(run.Event), out var held)
+                found =
+                    EventRun.TryRead(entry, out run)
+                    && context.Content.Definitions.Events.TryGet(
+                        new ContentId<EventDefinition>(run.Event),
+                        out var held
+                    )
                     && run.Page < held.Pages.Length
-                    && (run.Applied
+                    && (
+                        run.Applied
                         || Holds(
                             context,
                             actor,
                             PageGate(held, run.Page, run.Placement),
-                            DeterministicRandom.Create(PageSeed(context, actor, run.Placement))));
+                            DeterministicRandom.Create(PageSeed(context, actor, run.Placement))
+                        )
+                    );
             }
             else if (context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(id), out var definition))
             {
@@ -566,8 +623,10 @@ public sealed partial class EventSystem : IDescribedSystem
                 // event says "already taken".
                 for (var page = definition.Pages.Length - 1; page >= 0; page--)
                 {
-                    if (definition.Pages[page].Matches(trigger, about)
-                        && PageHolds(context, actor, id, definition.Pages[page]))
+                    if (
+                        definition.Pages[page].Matches(trigger, about)
+                        && PageHolds(context, actor, id, definition.Pages[page])
+                    )
                     {
                         found = !definition.Pages[page].Commands.IsEmpty;
                         run = new EventRun(id, id, page, 0, Applied: false);
@@ -600,7 +659,9 @@ public sealed partial class EventSystem : IDescribedSystem
 
     private bool TryParked(EntityKey key, EventPlacement placement, EventDefinition definition, out EventRun run) =>
         EventRun.TryRead(
-            _variables.GetText(VariableScope.Character, key.Value, EventRun.ParkedKey(placement.Key)), out run)
+            _variables.GetText(VariableScope.Character, key.Value, EventRun.ParkedKey(placement.Key)),
+            out run
+        )
         && run.Event == definition.Id.Value
         && run.Page < definition.Pages.Length;
 
@@ -623,15 +684,18 @@ public sealed partial class EventSystem : IDescribedSystem
         in PlayerCommand<AnswerEvent> command,
         EntityKey key,
         Session session,
-        ref EventViews views)
+        ref EventViews views
+    )
     {
         var actor = command.Actor;
-        if (!views.Prompt.IsOpen
+        if (
+            !views.Prompt.IsOpen
             || command.Command.Step != views.Prompt.Step
             || !TryRun(key, out var run)
             || !TryProgram(context, run, out var program)
             || run.Step != command.Command.Step
-            || run.Step >= program.Length)
+            || run.Step >= program.Length
+        )
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -644,8 +708,9 @@ public sealed partial class EventSystem : IDescribedSystem
             case SayCommand when command.Command.Choice == AnswerEvent.Continue:
                 next = run.Step + 1;
                 break;
-            case ChoicesCommand when (uint)command.Command.Choice < (uint)step.Targets.Length
-                && (views.Prompt.Choices & (1 << command.Command.Choice)) != 0:
+            case ChoicesCommand
+                when (uint)command.Command.Choice < (uint)step.Targets.Length
+                    && (views.Prompt.Choices & (1 << command.Command.Choice)) != 0:
                 next = step.Targets[command.Command.Choice];
                 break;
             default:
@@ -667,7 +732,8 @@ public sealed partial class EventSystem : IDescribedSystem
         EventViews views,
         in Position position,
         Session session,
-        bool arrived)
+        bool arrived
+    )
     {
         if (arrived)
         {
@@ -683,11 +749,13 @@ public sealed partial class EventSystem : IDescribedSystem
         for (var index = 0; index < map.Events.Length; index++)
         {
             var placement = map.Events[index];
-            if (welcoming
+            if (
+                welcoming
                 && views.PageOf(index) is >= 0 and var seen
                 && context.Content.Definitions.Events.TryGet(placement.Event, out var welcome)
                 && seen < welcome.Pages.Length
-                && welcome.Pages[seen].Trigger == EventTrigger.Arrive)
+                && welcome.Pages[seen].Trigger == EventTrigger.Arrive
+            )
             {
                 // One event runs at a time: a second one here waits for the next arrival.
                 Start(context, actor, key, placement, welcome, seen, session, out _);
@@ -716,12 +784,14 @@ public sealed partial class EventSystem : IDescribedSystem
 
             // Arriving on an event does not set it off: only walking onto or off it does. What a release
             // page does is not this player's to do: it happens when the last one is gone.
-            if ((!inside && !PlateSwitches(context.Content, placement).IsEmpty)
+            if (
+                (!inside && !PlateSwitches(context.Content, placement).IsEmpty)
                 || arrived
                 || views.PageOf(index) is not (>= 0 and var page)
                 || !context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
                 || page >= definition.Pages.Length
-                || definition.Pages[page].Trigger != (inside ? EventTrigger.Enter : EventTrigger.Leave))
+                || definition.Pages[page].Trigger != (inside ? EventTrigger.Enter : EventTrigger.Leave)
+            )
             {
                 continue;
             }
@@ -740,8 +810,10 @@ public sealed partial class EventSystem : IDescribedSystem
         }
 
         var bound = ImmutableArray<string>.Empty;
-        if (content.Definitions.Events.TryGet(placement.Event, out var definition)
-            && TryGetRawPlateSwitches(definition, out var rawKeys))
+        if (
+            content.Definitions.Events.TryGet(placement.Event, out var definition)
+            && TryGetRawPlateSwitches(definition, out var rawKeys)
+        )
         {
             var builder = ImmutableArray.CreateBuilder<string>(rawKeys.Length);
             foreach (var raw in rawKeys)
@@ -766,10 +838,12 @@ public sealed partial class EventSystem : IDescribedSystem
         for (var index = 1; index < definition.Pages.Length; index++)
         {
             var page = definition.Pages[index];
-            if (page.Trigger != EventTrigger.Leave
+            if (
+                page.Trigger != EventTrigger.Leave
                 || page.Commands.IsDefaultOrEmpty
                 || page.Conditions.IsDefaultOrEmpty
-                || !OnlyPlainWorldSets(page, zero: true))
+                || !OnlyPlainWorldSets(page, zero: true)
+            )
             {
                 continue;
             }
@@ -777,13 +851,11 @@ public sealed partial class EventSystem : IDescribedSystem
             var conditionsMatch = true;
             foreach (var condition in page.Conditions)
             {
-                if (condition is not VariableCondition
-                    {
-                        Scope: VariableScope.World,
-                        OtherKey: null,
-                    } check
+                if (
+                    condition is not VariableCondition { Scope: VariableScope.World, OtherKey: null } check
                     || !IsActiveSwitchCheck(check)
-                    || !WritesPlainWorldSet(page, check.Key, zero: true))
+                    || !WritesPlainWorldSet(page, check.Key, zero: true)
+                )
                 {
                     conditionsMatch = false;
                     break;
@@ -831,18 +903,21 @@ public sealed partial class EventSystem : IDescribedSystem
 
             foreach (var effect in effects.Effects)
             {
-                if (effect is not SetVariableEffect
-                    {
-                        Scope: VariableScope.World,
-                        Operation: VariableOperation.Set,
-                        AmountFormula: null,
-                        DelayTicks: 0,
-                        RepeatCount: 0,
-                        ChancePercent: 100,
-                        Target: EffectTarget.Target,
-                        Conditions.IsDefaultOrEmpty: true,
-                    } set
-                    || (zero ? set.Value != 0 : set.Value == 0))
+                if (
+                    effect
+                        is not SetVariableEffect
+                        {
+                            Scope: VariableScope.World,
+                            Operation: VariableOperation.Set,
+                            AmountFormula: null,
+                            DelayTicks: 0,
+                            RepeatCount: 0,
+                            ChancePercent: 100,
+                            Target: EffectTarget.Target,
+                            Conditions.IsDefaultOrEmpty: true,
+                        } set
+                    || (zero ? set.Value != 0 : set.Value == 0)
+                )
                 {
                     return false;
                 }
@@ -863,19 +938,22 @@ public sealed partial class EventSystem : IDescribedSystem
 
             foreach (var effect in effects.Effects)
             {
-                if (effect is SetVariableEffect
-                    {
-                        Scope: VariableScope.World,
-                        Operation: VariableOperation.Set,
-                        AmountFormula: null,
-                        DelayTicks: 0,
-                        RepeatCount: 0,
-                        ChancePercent: 100,
-                        Target: EffectTarget.Target,
-                        Conditions.IsDefaultOrEmpty: true,
-                    } set
+                if (
+                    effect
+                        is SetVariableEffect
+                        {
+                            Scope: VariableScope.World,
+                            Operation: VariableOperation.Set,
+                            AmountFormula: null,
+                            DelayTicks: 0,
+                            RepeatCount: 0,
+                            ChancePercent: 100,
+                            Target: EffectTarget.Target,
+                            Conditions.IsDefaultOrEmpty: true,
+                        } set
                     && set.Key == key
-                    && (zero ? set.Value == 0 : set.Value != 0))
+                    && (zero ? set.Value == 0 : set.Value != 0)
+                )
                 {
                     return true;
                 }
@@ -885,20 +963,22 @@ public sealed partial class EventSystem : IDescribedSystem
         return false;
     }
 
-    private static bool IsActiveSwitchCheck(VariableCondition check) => check.Operator switch
-    {
-        ComparisonOperator.Equal => check.Value != 0,
-        ComparisonOperator.NotEqual => check.Value == 0,
-        ComparisonOperator.Greater => check.Value >= 0,
-        ComparisonOperator.GreaterOrEqual => check.Value >= 1,
-        _ => false,
-    };
+    private static bool IsActiveSwitchCheck(VariableCondition check) =>
+        check.Operator switch
+        {
+            ComparisonOperator.Equal => check.Value != 0,
+            ComparisonOperator.NotEqual => check.Value == 0,
+            ComparisonOperator.Greater => check.Value >= 0,
+            ComparisonOperator.GreaterOrEqual => check.Value >= 1,
+            _ => false,
+        };
 
     private static bool EarlierEnterSetsAll(
         EventDefinition definition,
         int beforeIndex,
         ImmutableArray<Condition> conditions,
-        ImmutableArray<string>.Builder keys)
+        ImmutableArray<string>.Builder keys
+    )
     {
         for (var earlier = 0; earlier < beforeIndex; earlier++)
         {
@@ -919,10 +999,12 @@ public sealed partial class EventSystem : IDescribedSystem
 
                 foreach (var condition in conditions)
                 {
-                    if (condition is VariableCondition check
+                    if (
+                        condition is VariableCondition check
                         && string.Equals(check.Key, key, StringComparison.Ordinal)
                         && check.Operator == ComparisonOperator.Equal
-                        && written != check.Value)
+                        && written != check.Value
+                    )
                     {
                         all = false;
                         break;
@@ -955,18 +1037,21 @@ public sealed partial class EventSystem : IDescribedSystem
 
             foreach (var effect in effects.Effects)
             {
-                if (effect is SetVariableEffect
-                    {
-                        Scope: VariableScope.World,
-                        Operation: VariableOperation.Set,
-                        AmountFormula: null,
-                        DelayTicks: 0,
-                        RepeatCount: 0,
-                        ChancePercent: 100,
-                        Target: EffectTarget.Target,
-                        Conditions.IsDefaultOrEmpty: true,
-                    } set
-                    && string.Equals(set.Key, key, StringComparison.Ordinal))
+                if (
+                    effect
+                        is SetVariableEffect
+                        {
+                            Scope: VariableScope.World,
+                            Operation: VariableOperation.Set,
+                            AmountFormula: null,
+                            DelayTicks: 0,
+                            RepeatCount: 0,
+                            ChancePercent: 100,
+                            Target: EffectTarget.Target,
+                            Conditions.IsDefaultOrEmpty: true,
+                        } set
+                    && string.Equals(set.Key, key, StringComparison.Ordinal)
+                )
                 {
                     value = set.Value;
                     return true;
@@ -1015,9 +1100,11 @@ public sealed partial class EventSystem : IDescribedSystem
         {
             foreach (var actor in context.World.Query<EventViews>())
             {
-                if (!context.World.Has<Position>(actor)
+                if (
+                    !context.World.Has<Position>(actor)
                     || !context.Content.Maps.TryGet(context.World.Read<Position>(actor).Map, out var content)
-                    || !_looked.Add(content.Definition.Id))
+                    || !_looked.Add(content.Definition.Id)
+                )
                 {
                     continue;
                 }
@@ -1079,9 +1166,11 @@ public sealed partial class EventSystem : IDescribedSystem
     {
         foreach (var (otherPlacement, otherSwitches) in _held)
         {
-            if (otherPlacement != releasingPlacement
+            if (
+                otherPlacement != releasingPlacement
                 && IsStoodOn(otherPlacement)
-                && ContainsOrdinal(otherSwitches, boundKey))
+                && ContainsOrdinal(otherSwitches, boundKey)
+            )
             {
                 return true;
             }
@@ -1101,9 +1190,11 @@ public sealed partial class EventSystem : IDescribedSystem
 
             foreach (var other in map.Definition.Events)
             {
-                if (other.Key != releasingPlacement
+                if (
+                    other.Key != releasingPlacement
                     && ContainsOrdinal(PlateSwitches(content, other), boundKey)
-                    && _variables.GetNumber(VariableScope.World, Guid.Empty, HoldKey(other.Key)) != 0)
+                    && _variables.GetNumber(VariableScope.World, Guid.Empty, HoldKey(other.Key)) != 0
+                )
                 {
                     return true;
                 }
@@ -1122,8 +1213,10 @@ public sealed partial class EventSystem : IDescribedSystem
 
         foreach (var key in switches)
         {
-            if (_variables.GetNumber(VariableScope.World, Guid.Empty, key) != 0
-                && !NonPlateWritesWorldKey(content, key))
+            if (
+                _variables.GetNumber(VariableScope.World, Guid.Empty, key) != 0
+                && !NonPlateWritesWorldKey(content, key)
+            )
             {
                 return true;
             }
@@ -1138,8 +1231,10 @@ public sealed partial class EventSystem : IDescribedSystem
         {
             foreach (var placement in map.Definition.Events)
             {
-                if (!PlateSwitches(content, placement).IsEmpty
-                    || !content.Definitions.Events.TryGet(placement.Event, out var definition))
+                if (
+                    !PlateSwitches(content, placement).IsEmpty
+                    || !content.Definitions.Events.TryGet(placement.Event, out var definition)
+                )
                 {
                     continue;
                 }
@@ -1194,8 +1289,10 @@ public sealed partial class EventSystem : IDescribedSystem
                 case EffectsCommand effects:
                     foreach (var effect in effects.Effects)
                     {
-                        if (effect is SetVariableEffect { Scope: VariableScope.World } set
-                            && string.Equals(EventSelf.Key(set.Key, placement), boundKey, StringComparison.Ordinal))
+                        if (
+                            effect is SetVariableEffect { Scope: VariableScope.World } set
+                            && string.Equals(EventSelf.Key(set.Key, placement), boundKey, StringComparison.Ordinal)
+                        )
                         {
                             return true;
                         }
@@ -1203,8 +1300,10 @@ public sealed partial class EventSystem : IDescribedSystem
 
                     break;
                 case IfCommand branch:
-                    if (CommandsWriteWorldKey(branch.Then, placement, boundKey)
-                        || CommandsWriteWorldKey(branch.Else, placement, boundKey))
+                    if (
+                        CommandsWriteWorldKey(branch.Then, placement, boundKey)
+                        || CommandsWriteWorldKey(branch.Else, placement, boundKey)
+                    )
                     {
                         return true;
                     }
@@ -1259,15 +1358,12 @@ public sealed partial class EventSystem : IDescribedSystem
         return false;
     }
 
-    private void Advance(
-        in SystemContext context,
-        EntityHandle actor,
-        EntityKey key,
-        Session session,
-        EventViews views)
+    private void Advance(in SystemContext context, EntityHandle actor, EntityKey key, Session session, EventViews views)
     {
-        if (!TryRun(key, out var run)
-            && !(session.IsSettled(context.Tick.Tick.Value) && TryNext(context, actor, key, out run)))
+        if (
+            !TryRun(key, out var run)
+            && !(session.IsSettled(context.Tick.Tick.Value) && TryNext(context, actor, key, out run))
+        )
         {
             if (views.Prompt.IsOpen)
             {
@@ -1343,7 +1439,14 @@ public sealed partial class EventSystem : IDescribedSystem
                     for (var choice = 0; choice < question.Choices.Length; choice++)
                     {
                         var seed = ConditionRandom.For(context, actor, (uint)choice);
-                        if (Holds(context, actor, EventSelf.Bind(question.Choices[choice].Conditions, run.Placement), seed))
+                        if (
+                            Holds(
+                                context,
+                                actor,
+                                EventSelf.Bind(question.Choices[choice].Conditions, run.Placement),
+                                seed
+                            )
+                        )
                         {
                             offered |= 1 << choice;
                         }
@@ -1391,12 +1494,16 @@ public sealed partial class EventSystem : IDescribedSystem
                     run = run with { Step = run.Step + 1 };
                     break;
                 case NoticeCommand or SoundCommand or MusicCommand:
-                    context.Events?.Emit(new EventCueEvent(
-                        actor, new ContentId<EventDefinition>(run.Event),
-                        run.Page,
-                        run.Step,
-                        context.Tick.Tick,
-                        ShownValues.Of(context, actor, TextCodes.Keys(step.Command), _variables)));
+                    context.Events?.Emit(
+                        new EventCueEvent(
+                            actor,
+                            new ContentId<EventDefinition>(run.Event),
+                            run.Page,
+                            run.Step,
+                            context.Tick.Tick,
+                            ShownValues.Of(context, actor, TextCodes.Keys(step.Command), _variables)
+                        )
+                    );
                     run = run with { Step = run.Step + 1 };
                     break;
                 case LookCommand look:
@@ -1435,8 +1542,15 @@ public sealed partial class EventSystem : IDescribedSystem
                     {
                         session.SceneStep = run.Step;
                         CutsceneStarter.TryStart(
-                            context.World, context.Content, context.Tick.Tick, actor, scene.Cutscene, _parties,
-                            _variables, once: !scene.EveryTime);
+                            context.World,
+                            context.Content,
+                            context.Tick.Tick,
+                            actor,
+                            scene.Cutscene,
+                            _parties,
+                            _variables,
+                            once: !scene.EveryTime
+                        );
                     }
 
                     // The event goes on when the last one has seen or skipped it.
@@ -1488,14 +1602,15 @@ public sealed partial class EventSystem : IDescribedSystem
                     run = run with { Step = run.Step + 1 };
                     break;
                 // Nothing reaches the dead, so what a death event gives waits until they are up.
-                case EffectsCommand or QuestCommand when context.World.Has<VitalPools>(actor)
-                    && context.World.Read<VitalPools>(actor).IsDead:
+                case EffectsCommand
+                or QuestCommand
+                    when context.World.Has<VitalPools>(actor) && context.World.Read<VitalPools>(actor).IsDead:
                     Save(key, run);
                     session.Taken = 0;
                     return;
                 case EffectsCommand effects:
                     Pause(context, actor, session, run, page.HoldsPlayer, views);
-                    Apply(context, actor, key, session, run, effects, context.World.Read<EventViews>(actor));
+                    Apply(context, actor, key, session, run, effects);
                     return;
                 case { } added when _commands.TryRun(in context, actor, added):
                     run = run with { Step = run.Step + 1 };
@@ -1512,7 +1627,13 @@ public sealed partial class EventSystem : IDescribedSystem
 
     // An open prompt is what makes a player stand still; one without text shows nothing.
     private static void Pause(
-        in SystemContext context, EntityHandle actor, Session session, in EventRun run, bool hold, EventViews views)
+        in SystemContext context,
+        EntityHandle actor,
+        Session session,
+        in EventRun run,
+        bool hold,
+        EventViews views
+    )
     {
         if (!hold)
         {
@@ -1524,8 +1645,13 @@ public sealed partial class EventSystem : IDescribedSystem
             session.HeldSince = context.Tick.Tick.Value;
         }
 
-        Write(context.World, actor, views.WithPrompt(
-            hold ? new EventPrompt(new ContentId<EventDefinition>(run.Event), run.Page, run.Step, 0) : default));
+        Write(
+            context.World,
+            actor,
+            views.WithPrompt(
+                hold ? new EventPrompt(new ContentId<EventDefinition>(run.Event), run.Page, run.Step, 0) : default
+            )
+        );
     }
 
     private static string HiddenKey(ContentId<NpcDefinition> npc) =>
@@ -1558,11 +1684,13 @@ public sealed partial class EventSystem : IDescribedSystem
     private static void Dress(in SystemContext context, EntityHandle actor, LookCommand command)
     {
         var world = context.World;
-        if (world.Has<PlayerProfile>(actor)
+        if (
+            world.Has<PlayerProfile>(actor)
             && world.Has<Appearance>(actor)
             && context.Content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(actor).Class, out var owner)
             && owner.TryGetLook(command.Look.Value, out _)
-            && world.Read<Appearance>(actor).Look != command.Look)
+            && world.Read<Appearance>(actor).Look != command.Look
+        )
         {
             using var write = world.Write<Appearance>(actor);
             write.Value = write.Value with { Look = command.Look };
@@ -1571,7 +1699,12 @@ public sealed partial class EventSystem : IDescribedSystem
 
     // A null argument leaves that part as it is. Variables remember it with the character.
     private void Rename(
-        in SystemContext context, EntityHandle actor, EntityKey key, LocalizationKey? title, uint? color)
+        in SystemContext context,
+        EntityHandle actor,
+        EntityKey key,
+        LocalizationKey? title,
+        uint? color
+    )
     {
         var world = context.World;
         if (!world.Components.TryGet<NameStyle>(out _) || !world.Has<NameStyle>(actor))
@@ -1580,14 +1713,23 @@ public sealed partial class EventSystem : IDescribedSystem
         }
 
         var next = world.Read<NameStyle>(actor);
-        if (title is { } words
-            && _variables.SetText(VariableScope.Character, key.Value, NameStyle.TitleVariable, words.Value ?? string.Empty))
+        if (
+            title is { } words
+            && _variables.SetText(
+                VariableScope.Character,
+                key.Value,
+                NameStyle.TitleVariable,
+                words.Value ?? string.Empty
+            )
+        )
         {
             next = next with { Title = FixedString64.From(words.Value ?? string.Empty) };
         }
 
-        if (color is { } tint
-            && _variables.SetNumber(VariableScope.Character, key.Value, NameStyle.ColorVariable, tint))
+        if (
+            color is { } tint
+            && _variables.SetNumber(VariableScope.Character, key.Value, NameStyle.ColorVariable, tint)
+        )
         {
             next = next with { Color = tint };
         }
@@ -1601,10 +1743,20 @@ public sealed partial class EventSystem : IDescribedSystem
 
     private void Quest(in SystemContext context, EntityHandle actor, QuestCommand command)
     {
-        CommandRejectionReason reason;
         if (!command.Finish)
         {
-            if (QuestHandIn.TryPrepareStart(context, actor, command.Quest, _variables, _parties, out var started, out reason, _day))
+            if (
+                QuestHandIn.TryPrepareStart(
+                    context,
+                    actor,
+                    command.Quest,
+                    _variables,
+                    _parties,
+                    out var started,
+                    out _,
+                    _day
+                )
+            )
             {
                 QuestHandIn.Commit(context, actor, null, started, 0, _history);
             }
@@ -1612,9 +1764,21 @@ public sealed partial class EventSystem : IDescribedSystem
             return;
         }
 
-        if (QuestHandIn.TryPrepareFinish(
-                context, actor, command.Quest, _reservations, _variables, _parties,
-                out var inventory, out var log, out var experience, out reason, _day))
+        if (
+            QuestHandIn.TryPrepareFinish(
+                context,
+                actor,
+                command.Quest,
+                _reservations,
+                _variables,
+                _parties,
+                out var inventory,
+                out var log,
+                out var experience,
+                out var reason,
+                _day
+            )
+        )
         {
             QuestHandIn.Commit(context, actor, inventory, log, experience, _history);
         }
@@ -1655,8 +1819,7 @@ public sealed partial class EventSystem : IDescribedSystem
         switch (command)
         {
             case SpawnNpcCommand spawn when TryCentre(context, map, placement, out var centre):
-                _stage.Spawn(
-                    placement, spawn.Npc, spawn.Count, map, new Position(map, centre, Direction.Down).Tile);
+                _stage.Spawn(placement, spawn.Npc, spawn.Count, map, new Position(map, centre, Direction.Down).Tile);
                 break;
             case RemoveNpcCommand remove:
                 _stage.Remove(map, remove.Npc);
@@ -1666,7 +1829,8 @@ public sealed partial class EventSystem : IDescribedSystem
 
     private void OpenShop(in SystemContext context, EntityHandle actor, ShopCommand command)
     {
-        if (ShopSystem.TryOpenCounter(
+        if (
+            ShopSystem.TryOpenCounter(
                 context.World,
                 context.Content,
                 actor,
@@ -1677,7 +1841,9 @@ public sealed partial class EventSystem : IDescribedSystem
                 _variables,
                 _parties,
                 context.Tick,
-                _day))
+                _day
+            )
+        )
         {
             context.Events?.Emit(new ShopOpenedEvent(actor, command.Shop, context.Tick.Tick));
         }
@@ -1687,11 +1853,13 @@ public sealed partial class EventSystem : IDescribedSystem
         }
     }
 
-    private static void ShowVisual(
-        in SystemContext context, EntityHandle actor, Guid placement, VisualCommand command)
+    private static void ShowVisual(in SystemContext context, EntityHandle actor, Guid placement, VisualCommand command)
     {
         var world = context.World;
-        if (context.Events is not { } events || !context.Content.Definitions.VisualEffects.TryGet(command.Visual, out _))
+        if (
+            context.Events is not { } events
+            || !context.Content.Definitions.VisualEffects.TryGet(command.Visual, out _)
+        )
         {
             return;
         }
@@ -1725,8 +1893,10 @@ public sealed partial class EventSystem : IDescribedSystem
     private static bool TryCentre(in SystemContext context, MapId map, Guid placement, out WorldPosition centre)
     {
         centre = default;
-        if (!context.Content.Maps.TryGet(map, out var content)
-            || content.Definition.Events.FirstOrDefault(one => one.Key == placement) is not { } place)
+        if (
+            !context.Content.Maps.TryGet(map, out var content)
+            || content.Definition.Events.FirstOrDefault(one => one.Key == placement) is not { } place
+        )
         {
             return false;
         }
@@ -1738,7 +1908,11 @@ public sealed partial class EventSystem : IDescribedSystem
 
     // Who a command moves: the player, or the closest living NPC of the kind on their map.
     private static bool TryCast(
-        in SystemContext context, EntityHandle actor, ContentId<NpcDefinition> npc, out EntityHandle cast)
+        in SystemContext context,
+        EntityHandle actor,
+        ContentId<NpcDefinition> npc,
+        out EntityHandle cast
+    )
     {
         var world = context.World;
         cast = actor;
@@ -1752,10 +1926,12 @@ public sealed partial class EventSystem : IDescribedSystem
         var closest = long.MaxValue;
         foreach (var other in world.Query<NpcState>())
         {
-            if (world.Read<NpcState>(other).Definition != npc
+            if (
+                world.Read<NpcState>(other).Definition != npc
                 || NpcSight.Apart(world, actor, other)
                 || !world.Has<Position>(other)
-                || (world.Has<VitalPools>(other) && world.Read<VitalPools>(other).IsDead))
+                || (world.Has<VitalPools>(other) && world.Read<VitalPools>(other).IsDead)
+            )
             {
                 continue;
             }
@@ -1774,7 +1950,12 @@ public sealed partial class EventSystem : IDescribedSystem
 
     // An NPC belongs to the first scene that moves it until that scene ends.
     private bool WaitsFor(
-        in SystemContext context, EntityHandle actor, EntityKey key, Session session, ContentId<NpcDefinition> npc)
+        in SystemContext context,
+        EntityHandle actor,
+        EntityKey key,
+        Session session,
+        ContentId<NpcDefinition> npc
+    )
     {
         if (npc.IsEmpty || !TryCast(context, actor, npc, out var cast) || !_stage.IsTaken(cast, key))
         {
@@ -1792,7 +1973,13 @@ public sealed partial class EventSystem : IDescribedSystem
     }
 
     private bool Walking(
-        in SystemContext context, EntityHandle actor, EntityKey key, Session session, int step, WalkCommand command)
+        in SystemContext context,
+        EntityHandle actor,
+        EntityKey key,
+        Session session,
+        int step,
+        WalkCommand command
+    )
     {
         var world = context.World;
         var now = context.Tick.Tick.Value;
@@ -1804,9 +1991,11 @@ public sealed partial class EventSystem : IDescribedSystem
             }
 
             // Still taken after the wait: the scene goes on without this walk.
-            if (!TryCast(context, actor, command.Npc, out var cast)
+            if (
+                !TryCast(context, actor, command.Npc, out var cast)
                 || _stage.IsTaken(cast, key)
-                || !world.Has<MovementState>(cast))
+                || !world.Has<MovementState>(cast)
+            )
             {
                 return false;
             }
@@ -1829,10 +2018,12 @@ public sealed partial class EventSystem : IDescribedSystem
             return true;
         }
 
-        if (now < session.ResumeAt
+        if (
+            now < session.ResumeAt
             && _stage.TryGetWalk(session.Walker, out var walk)
             && walk.Owner == key
-            && !walk.Arrived)
+            && !walk.Arrived
+        )
         {
             return true;
         }
@@ -1847,8 +2038,7 @@ public sealed partial class EventSystem : IDescribedSystem
         return false;
     }
 
-    private void Face(
-        in SystemContext context, EntityHandle actor, EntityKey key, Guid placement, FaceCommand command)
+    private void Face(in SystemContext context, EntityHandle actor, EntityKey key, Guid placement, FaceCommand command)
     {
         var world = context.World;
         if (!TryCast(context, actor, command.Npc, out var cast) || _stage.IsTaken(cast, key))
@@ -1868,9 +2058,10 @@ public sealed partial class EventSystem : IDescribedSystem
 
             var x = other.X - position.World.X;
             var y = other.Y - position.World.Y;
-            facing = Math.Abs(x) > Math.Abs(y)
-                ? (x < 0 ? Direction.Left : Direction.Right)
-                : (y < 0 ? Direction.Up : Direction.Down);
+            facing =
+                Math.Abs(x) > Math.Abs(y)
+                    ? (x < 0 ? Direction.Left : Direction.Right)
+                    : (y < 0 ? Direction.Up : Direction.Down);
         }
 
         if (cast != actor)
@@ -1893,8 +2084,8 @@ public sealed partial class EventSystem : IDescribedSystem
         EntityKey key,
         Session session,
         EventRun run,
-        EffectsCommand command,
-        EventViews views)
+        EffectsCommand command
+    )
     {
         if (context.Commands is not { } commands)
         {
@@ -1905,9 +2096,11 @@ public sealed partial class EventSystem : IDescribedSystem
         // Until the run has given something, it only may while its page still holds: another player, in
         // this same tick or while this one was away, may have taken what the page offers.
         var gate = ImmutableArray<Condition>.Empty;
-        if (!run.Applied
+        if (
+            !run.Applied
             && context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(run.Event), out var definition)
-            && run.Page < definition.Pages.Length)
+            && run.Page < definition.Pages.Length
+        )
         {
             gate = PageGate(definition, run.Page, run.Placement);
         }
@@ -1945,7 +2138,11 @@ public sealed partial class EventSystem : IDescribedSystem
                 else if (run.Applied)
                 {
                     _variables.SetText(
-                        VariableScope.Character, key.Value, EventRun.ParkedKey(run.Placement), run.Write());
+                        VariableScope.Character,
+                        key.Value,
+                        EventRun.ParkedKey(run.Placement),
+                        run.Write()
+                    );
                 }
 
                 End(key, session);
@@ -1961,7 +2158,13 @@ public sealed partial class EventSystem : IDescribedSystem
         }
     }
 
-    private void Ask(in SystemContext context, EntityHandle actor, in EventRun run, int offered, EventViews views)
+    private static void Ask(
+        in SystemContext context,
+        EntityHandle actor,
+        in EventRun run,
+        int offered,
+        EventViews views
+    )
     {
         var prompt = new EventPrompt(new ContentId<EventDefinition>(run.Event), run.Page, run.Step, offered);
         if (views.Prompt != prompt)
@@ -1973,8 +2176,10 @@ public sealed partial class EventSystem : IDescribedSystem
     private static bool TryPage(in SystemContext context, in EventRun run, out EventPage page)
     {
         page = null!;
-        if (!context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(run.Event), out var definition)
-            || run.Page >= definition.Pages.Length)
+        if (
+            !context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(run.Event), out var definition)
+            || run.Page >= definition.Pages.Length
+        )
         {
             return false;
         }
@@ -2025,11 +2230,13 @@ public sealed partial class EventSystem : IDescribedSystem
         session.Dirty = true;
     }
 
-    private static WorldRect Area(EventPlacement placement) => new(
-        placement.Position.X * WorldUnits.PerTile,
-        placement.Position.Y * WorldUnits.PerTile,
-        placement.Width * WorldUnits.PerTile,
-        placement.Height * WorldUnits.PerTile);
+    private static WorldRect Area(EventPlacement placement) =>
+        new(
+            placement.Position.X * WorldUnits.PerTile,
+            placement.Position.Y * WorldUnits.PerTile,
+            placement.Width * WorldUnits.PerTile,
+            placement.Height * WorldUnits.PerTile
+        );
 
     private static void Write(World world, EntityHandle actor, in HiddenNpcs hidden)
     {
@@ -2046,8 +2253,12 @@ public sealed partial class EventSystem : IDescribedSystem
         }
     }
 
-    private static void Reject(in SystemContext context, EntityHandle actor, uint sequence, CommandRejectionReason reason) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+    private static void Reject(
+        in SystemContext context,
+        EntityHandle actor,
+        uint sequence,
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 
     // What is not worth saving: it is rebuilt after a relog, and the event goes on from its saved step.
     private sealed class Session

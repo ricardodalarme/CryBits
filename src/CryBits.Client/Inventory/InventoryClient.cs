@@ -10,11 +10,14 @@ namespace CryBits.Client.Inventory;
 public sealed class InventoryClient : IClientModule
 {
     /// <inheritdoc />
-    public void Configure(ClientBuilder client) => client
-        .HandleEvent<ItemUsedEvent>(static (_, _) => { })
-        .HandleEvent<ItemEquippedEvent>(static (_, _) => { })
-        .HandleEvent<ItemUnequippedEvent>(static (_, _) => { })
-        .HandleEvent<ItemDroppedEvent>(static (_, _) => { })
-        .HandleEvent<ItemPickedUpEvent>(static (picked, events) => events.Publish(
-            ClientEvent.PickUp((ulong)picked.Tick.Value, events.KeyOf(picked.Entity))));
+    public void Configure(ClientBuilder client) =>
+        client
+            .HandleEvent<ItemUsedEvent>(static (_, _) => { })
+            .HandleEvent<ItemEquippedEvent>(static (_, _) => { })
+            .HandleEvent<ItemUnequippedEvent>(static (_, _) => { })
+            .HandleEvent<ItemDroppedEvent>(static (_, _) => { })
+            .HandleEvent<ItemPickedUpEvent>(
+                static (picked, events) =>
+                    events.Publish(ClientEvent.PickUp((ulong)picked.Tick.Value, events.KeyOf(picked.Entity)))
+            );
 }

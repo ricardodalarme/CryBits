@@ -18,9 +18,7 @@ public sealed class FrameSequence
     private readonly uint[] _lanes = new uint[LaneCount];
 
     /// <summary>Initializes every channel lane at zero.</summary>
-    public FrameSequence()
-    {
-    }
+    public FrameSequence() { }
 
     /// <summary>Initializes every channel lane at an explicit starting value.</summary>
     /// <param name="initialSequence">Sequence number the next frame on each channel uses.</param>
@@ -39,12 +37,13 @@ public sealed class FrameSequence
     /// <exception cref="InvalidOperationException">The lane is exhausted and would wrap.</exception>
     public uint Next(MessageChannel channel)
     {
-        int lane = GetLane(channel);
-        uint current = _lanes[lane];
+        var lane = GetLane(channel);
+        var current = _lanes[lane];
         if (current == uint.MaxValue)
         {
             throw new InvalidOperationException(
-                "Frame sequence for channel " + channel + " is exhausted; wrapping is not allowed in protocol v1.");
+                "Frame sequence for channel " + channel + " is exhausted; wrapping is not allowed in protocol v1."
+            );
         }
 
         _lanes[lane] = current + 1;
@@ -72,8 +71,8 @@ public sealed class FrameSequence
 
     private static int GetLane(MessageChannel channel)
     {
-        int lane = (int)channel;
-        if (lane < 0 || lane >= LaneCount)
+        var lane = (int)channel;
+        if (lane is < 0 or >= LaneCount)
         {
             throw new ArgumentOutOfRangeException(nameof(channel), channel, "Unknown message channel.");
         }

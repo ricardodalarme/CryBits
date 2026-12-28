@@ -1,8 +1,8 @@
+using System.Globalization;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
 using Microsoft.Extensions.Logging;
-using System.Globalization;
 
 namespace CryBits.Server.Admin;
 
@@ -27,29 +27,27 @@ internal sealed class ResetAccountCommand : AdminCommandHandler
     public override Task<Result<AdminResult>> RunAsync(AdminCommand command, CancellationToken cancellationToken) =>
         ResetAccountAsync(command, cancellationToken);
 
-    private async Task<Result<AdminResult>> ResetAccountAsync(
-        AdminCommand command,
-        CancellationToken cancellationToken)
+    private async Task<Result<AdminResult>> ResetAccountAsync(AdminCommand command, CancellationToken cancellationToken)
     {
         if (_recovery is null)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError("Account recovery is not configured."));
+            return Result<AdminResult>.Fail(AdminErrors.InvalidArgumentsError("Account recovery is not configured."));
         }
 
         if (command.Arguments.Count != 1 || string.IsNullOrWhiteSpace(command.Arguments[0]))
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError("Usage: reset-account <username>."));
+            return Result<AdminResult>.Fail(AdminErrors.InvalidArgumentsError("Usage: reset-account <username>."));
         }
 
         var username = command.Arguments[0].Trim();
         if (await _players.FindAccountAsync(username, cancellationToken).ConfigureAwait(false) is { } account)
         {
-            var scoped = await _players.CheckMapScopeAsync(
+            var scoped = await _players
+                .CheckMapScopeAsync(
                     command,
-                    new BanTarget(CryBits.Persistence.Models.BanKind.Account, account.Id.ToString("D")),
-                    cancellationToken)
+                    new BanTarget(BanKind.Account, account.Id.ToString("D")),
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             if (scoped.IsFailure)
             {
@@ -61,7 +59,8 @@ internal sealed class ResetAccountCommand : AdminCommandHandler
                     command,
                     account.Id,
                     (byte)Math.Clamp((int)account.Access, 0, byte.MaxValue),
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             if (ranked.IsFailure)
             {
@@ -69,9 +68,7 @@ internal sealed class ResetAccountCommand : AdminCommandHandler
             }
         }
 
-        var issued = await _recovery
-            .IssueAdminResetTokenAsync(username, cancellationToken)
-            .ConfigureAwait(false);
+        var issued = await _recovery.IssueAdminResetTokenAsync(username, cancellationToken).ConfigureAwait(false);
         if (issued.IsFailure)
         {
             return Result<AdminResult>.Fail(issued.Error);
@@ -80,7 +77,8 @@ internal sealed class ResetAccountCommand : AdminCommandHandler
         _logger.LogInformation(
             "Admin command reset-account for {Username} was requested by {Requester} and issued a reset token.",
             username,
-            command.RequestedBy);
+            command.RequestedBy
+        );
 
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -90,6 +88,8 @@ internal sealed class ResetAccountCommand : AdminCommandHandler
         return Result<AdminResult>.Ok(
             new AdminResult(
                 $"Issued a single-use reset token for '{username}'. The player uses it to set a new password.",
-                values));
+                values
+            )
+        );
     }
 }

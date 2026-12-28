@@ -1,3 +1,9 @@
+using System.Collections.Immutable;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Ids;
+using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
@@ -5,17 +11,11 @@ using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Trade;
-using CryBits.Core.Ids;
-using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
-using System.Collections.Immutable;
 
 namespace CryBits.Testing.Invariants;
 
@@ -71,7 +71,8 @@ public static class HarnessInvariants
     private static void CheckHandlesAndKeys(
         HarnessWorld harness,
         Tick tick,
-        ImmutableArray<InvariantViolation>.Builder violations)
+        ImmutableArray<InvariantViolation>.Builder violations
+    )
     {
         var world = harness.World;
         var keys = new HashSet<EntityKey>();
@@ -80,31 +81,40 @@ public static class HarnessInvariants
         {
             if (handle.IsNone || handle.Generation == 0)
             {
-                violations.Add(Violation(
-                    InvariantCode.EntityHandle,
-                    tick,
-                    handle,
-                    "the live entity has a malformed handle; a live entity needs a non-zero slot and generation."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.EntityHandle,
+                        tick,
+                        handle,
+                        "the live entity has a malformed handle; a live entity needs a non-zero slot and generation."
+                    )
+                );
             }
 
             var key = world.Entities.Key(handle);
             if (key.IsEmpty)
             {
-                violations.Add(Violation(
-                    InvariantCode.EntityKey,
-                    tick,
-                    handle,
-                    "the live entity has an empty key; every authoritative entity needs a stable identity."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.EntityKey,
+                        tick,
+                        handle,
+                        "the live entity has an empty key; every authoritative entity needs a stable identity."
+                    )
+                );
                 continue;
             }
 
             if (!keys.Add(key))
             {
-                violations.Add(Violation(
-                    InvariantCode.EntityKey,
-                    tick,
-                    handle,
-                    $"the key {key} is shared by two live entities; a key must identify exactly one entity."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.EntityKey,
+                        tick,
+                        handle,
+                        $"the key {key} is shared by two live entities; a key must identify exactly one entity."
+                    )
+                );
             }
         }
     }
@@ -113,7 +123,8 @@ public static class HarnessInvariants
     private static void CheckDanglingReferences(
         HarnessWorld harness,
         Tick tick,
-        ImmutableArray<InvariantViolation>.Builder violations)
+        ImmutableArray<InvariantViolation>.Builder violations
+    )
     {
         var world = harness.World;
 
@@ -124,11 +135,14 @@ public static class HarnessInvariants
                 var combat = world.Read<AttackState>(handle);
                 if (combat.HasTarget && !world.Entities.IsAlive(combat.Target))
                 {
-                    violations.Add(Violation(
-                        InvariantCode.DanglingReference,
-                        tick,
-                        handle,
-                        $"Combat targets the dead entity {combat.Target}."));
+                    violations.Add(
+                        Violation(
+                            InvariantCode.DanglingReference,
+                            tick,
+                            handle,
+                            $"Combat targets the dead entity {combat.Target}."
+                        )
+                    );
                 }
             }
 
@@ -137,11 +151,14 @@ public static class HarnessInvariants
                 var aggro = world.Read<Aggro>(handle);
                 if (aggro.HasTarget && !world.Entities.IsAlive(aggro.Target))
                 {
-                    violations.Add(Violation(
-                        InvariantCode.DanglingReference,
-                        tick,
-                        handle,
-                        $"Aggro targets the dead entity {aggro.Target}."));
+                    violations.Add(
+                        Violation(
+                            InvariantCode.DanglingReference,
+                            tick,
+                            handle,
+                            $"Aggro targets the dead entity {aggro.Target}."
+                        )
+                    );
                 }
             }
 
@@ -150,11 +167,14 @@ public static class HarnessInvariants
                 var npc = world.Read<NpcState>(handle);
                 if (npc.HasTarget && !world.Entities.IsAlive(npc.Target))
                 {
-                    violations.Add(Violation(
-                        InvariantCode.DanglingReference,
-                        tick,
-                        handle,
-                        $"NpcState targets the dead entity {npc.Target}."));
+                    violations.Add(
+                        Violation(
+                            InvariantCode.DanglingReference,
+                            tick,
+                            handle,
+                            $"NpcState targets the dead entity {npc.Target}."
+                        )
+                    );
                 }
             }
         }
@@ -164,7 +184,8 @@ public static class HarnessInvariants
     private static void CheckSpatialIndex(
         HarnessWorld harness,
         Tick tick,
-        ImmutableArray<InvariantViolation>.Builder violations)
+        ImmutableArray<InvariantViolation>.Builder violations
+    )
     {
         try
         {
@@ -172,11 +193,7 @@ public static class HarnessInvariants
         }
         catch (InvalidOperationException exception)
         {
-            violations.Add(Violation(
-                InvariantCode.SpatialIndex,
-                tick,
-                EntityHandle.None,
-                exception.Message));
+            violations.Add(Violation(InvariantCode.SpatialIndex, tick, EntityHandle.None, exception.Message));
         }
     }
 
@@ -184,7 +201,8 @@ public static class HarnessInvariants
     private static void CheckArchetypes(
         HarnessWorld harness,
         Tick tick,
-        ImmutableArray<InvariantViolation>.Builder violations)
+        ImmutableArray<InvariantViolation>.Builder violations
+    )
     {
         var world = harness.World;
 
@@ -196,29 +214,38 @@ public static class HarnessInvariants
 
             if (isPlayer && isNpc)
             {
-                violations.Add(Violation(
-                    InvariantCode.RequiredComponent,
-                    tick,
-                    handle,
-                    "the entity carries both the player and the NPC archetypes; an entity is exactly one of them."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.RequiredComponent,
+                        tick,
+                        handle,
+                        "the entity carries both the player and the NPC archetypes; an entity is exactly one of them."
+                    )
+                );
             }
 
             if (isPlayer && isGround)
             {
-                violations.Add(Violation(
-                    InvariantCode.RequiredComponent,
-                    tick,
-                    handle,
-                    "the entity carries both the player and the ground-item archetypes."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.RequiredComponent,
+                        tick,
+                        handle,
+                        "the entity carries both the player and the ground-item archetypes."
+                    )
+                );
             }
 
             if (isNpc && isGround)
             {
-                violations.Add(Violation(
-                    InvariantCode.RequiredComponent,
-                    tick,
-                    handle,
-                    "the entity carries both the NPC and the ground-item archetypes."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.RequiredComponent,
+                        tick,
+                        handle,
+                        "the entity carries both the NPC and the ground-item archetypes."
+                    )
+                );
             }
 
             if (isPlayer)
@@ -263,7 +290,8 @@ public static class HarnessInvariants
     private static void CheckContentReferences(
         HarnessWorld harness,
         Tick tick,
-        ImmutableArray<InvariantViolation>.Builder violations)
+        ImmutableArray<InvariantViolation>.Builder violations
+    )
     {
         var world = harness.World;
         var content = harness.Content;
@@ -275,19 +303,25 @@ public static class HarnessInvariants
                 var map = world.Read<Position>(handle).Map;
                 if (!content.Maps.TryGet(map, out var mapContent))
                 {
-                    violations.Add(Violation(
-                        InvariantCode.ContentReference,
-                        tick,
-                        handle,
-                        $"Position names the map {map}, which the pinned content snapshot does not publish."));
+                    violations.Add(
+                        Violation(
+                            InvariantCode.ContentReference,
+                            tick,
+                            handle,
+                            $"Position names the map {map}, which the pinned content snapshot does not publish."
+                        )
+                    );
                 }
                 else if (!mapContent.Definition.Zone.Equals(harness.Zone))
                 {
-                    violations.Add(Violation(
-                        InvariantCode.ZoneMembership,
-                        tick,
-                        handle,
-                        $"Position names the map {map} of zone {mapContent.Definition.Zone}, but the harness simulates zone {harness.Zone}."));
+                    violations.Add(
+                        Violation(
+                            InvariantCode.ZoneMembership,
+                            tick,
+                            handle,
+                            $"Position names the map {map} of zone {mapContent.Definition.Zone}, but the harness simulates zone {harness.Zone}."
+                        )
+                    );
                 }
             }
 
@@ -296,11 +330,14 @@ public static class HarnessInvariants
                 var profile = world.Read<PlayerProfile>(handle);
                 if (!content.Definitions.Classes.TryGet(profile.Class, out _))
                 {
-                    violations.Add(Violation(
-                        InvariantCode.ContentReference,
-                        tick,
-                        handle,
-                        $"PlayerProfile names the class {profile.Class}, which the pinned content snapshot does not publish."));
+                    violations.Add(
+                        Violation(
+                            InvariantCode.ContentReference,
+                            tick,
+                            handle,
+                            $"PlayerProfile names the class {profile.Class}, which the pinned content snapshot does not publish."
+                        )
+                    );
                 }
             }
 
@@ -309,11 +346,14 @@ public static class HarnessInvariants
                 var npc = world.Read<NpcState>(handle);
                 if (!content.Definitions.Npcs.TryGet(npc.Definition, out _))
                 {
-                    violations.Add(Violation(
-                        InvariantCode.ContentReference,
-                        tick,
-                        handle,
-                        $"NpcState names the NPC definition {npc.Definition}, which the pinned content snapshot does not publish."));
+                    violations.Add(
+                        Violation(
+                            InvariantCode.ContentReference,
+                            tick,
+                            handle,
+                            $"NpcState names the NPC definition {npc.Definition}, which the pinned content snapshot does not publish."
+                        )
+                    );
                 }
             }
 
@@ -324,29 +364,38 @@ public static class HarnessInvariants
                 {
                     if (Has<NpcState>(world, handle))
                     {
-                        violations.Add(Violation(
-                            InvariantCode.ContentReference,
-                            tick,
-                            handle,
-                            "the NPC respawn binding carries no definition; only the player death ledger may omit it."));
+                        violations.Add(
+                            Violation(
+                                InvariantCode.ContentReference,
+                                tick,
+                                handle,
+                                "the NPC respawn binding carries no definition; only the player death ledger may omit it."
+                            )
+                        );
                     }
                 }
                 else if (!content.Definitions.Npcs.TryGet(spawn.Definition, out _))
                 {
-                    violations.Add(Violation(
-                        InvariantCode.ContentReference,
-                        tick,
-                        handle,
-                        $"Spawn names the NPC definition {spawn.Definition}, which the pinned content snapshot does not publish."));
+                    violations.Add(
+                        Violation(
+                            InvariantCode.ContentReference,
+                            tick,
+                            handle,
+                            $"Spawn names the NPC definition {spawn.Definition}, which the pinned content snapshot does not publish."
+                        )
+                    );
                 }
 
                 if (!spawn.SpawnMap.IsEmpty && !content.Maps.TryGet(spawn.SpawnMap, out _))
                 {
-                    violations.Add(Violation(
-                        InvariantCode.ContentReference,
-                        tick,
-                        handle,
-                        $"Spawn names the map {spawn.SpawnMap}, which the pinned content snapshot does not publish."));
+                    violations.Add(
+                        Violation(
+                            InvariantCode.ContentReference,
+                            tick,
+                            handle,
+                            $"Spawn names the map {spawn.SpawnMap}, which the pinned content snapshot does not publish."
+                        )
+                    );
                 }
             }
 
@@ -355,11 +404,14 @@ public static class HarnessInvariants
                 var ground = world.Read<GroundItem>(handle);
                 if (!content.Definitions.Items.TryGet(ground.Item, out _))
                 {
-                    violations.Add(Violation(
-                        InvariantCode.ContentReference,
-                        tick,
-                        handle,
-                        $"GroundItem names the item definition {ground.Item}, which the pinned content snapshot does not publish."));
+                    violations.Add(
+                        Violation(
+                            InvariantCode.ContentReference,
+                            tick,
+                            handle,
+                            $"GroundItem names the item definition {ground.Item}, which the pinned content snapshot does not publish."
+                        )
+                    );
                 }
             }
 
@@ -368,11 +420,14 @@ public static class HarnessInvariants
                 var shop = world.Read<ShopSession>(handle);
                 if (shop.IsOpen && !content.Definitions.Shops.TryGet(shop.Shop, out _))
                 {
-                    violations.Add(Violation(
-                        InvariantCode.ContentReference,
-                        tick,
-                        handle,
-                        $"ShopSession names the shop definition {shop.Shop}, which the pinned content snapshot does not publish."));
+                    violations.Add(
+                        Violation(
+                            InvariantCode.ContentReference,
+                            tick,
+                            handle,
+                            $"ShopSession names the shop definition {shop.Shop}, which the pinned content snapshot does not publish."
+                        )
+                    );
                 }
             }
         }
@@ -382,7 +437,8 @@ public static class HarnessInvariants
     private static void CheckInventory(
         HarnessWorld harness,
         Tick tick,
-        ImmutableArray<InvariantViolation>.Builder violations)
+        ImmutableArray<InvariantViolation>.Builder violations
+    )
     {
         var world = harness.World;
 
@@ -413,20 +469,26 @@ public static class HarnessInvariants
 
                     if (!harness.Content.Definitions.Items.TryGet(slot.Item, out _))
                     {
-                        violations.Add(Violation(
-                            InvariantCode.ContentReference,
-                            tick,
-                            handle,
-                            $"hotbar slot {index} names the item {slot.Item}, which the pinned content snapshot does not publish."));
+                        violations.Add(
+                            Violation(
+                                InvariantCode.ContentReference,
+                                tick,
+                                handle,
+                                $"hotbar slot {index} names the item {slot.Item}, which the pinned content snapshot does not publish."
+                            )
+                        );
                     }
 
                     if ((uint)slot.Type > (uint)SlotType.Hotbar)
                     {
-                        violations.Add(Violation(
-                            InvariantCode.InventoryConservation,
-                            tick,
-                            handle,
-                            $"hotbar slot {index} names the undefined slot kind {(int)slot.Type}."));
+                        violations.Add(
+                            Violation(
+                                InvariantCode.InventoryConservation,
+                                tick,
+                                handle,
+                                $"hotbar slot {index} names the undefined slot kind {(int)slot.Type}."
+                            )
+                        );
                     }
                 }
             }
@@ -440,7 +502,8 @@ public static class HarnessInvariants
         EntityHandle handle,
         ReadOnlySpan<ItemStack> slots,
         string collection,
-        ImmutableArray<InvariantViolation>.Builder violations)
+        ImmutableArray<InvariantViolation>.Builder violations
+    )
     {
         for (var index = 0; index < slots.Length; index++)
         {
@@ -453,32 +516,41 @@ public static class HarnessInvariants
 
             if (!harness.Content.Definitions.Items.TryGet(stack.Item, out var definition))
             {
-                violations.Add(Violation(
-                    InvariantCode.ContentReference,
-                    tick,
-                    handle,
-                    $"{collection} slot {index} names the item {stack.Item}, which the pinned content snapshot does not publish."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.ContentReference,
+                        tick,
+                        handle,
+                        $"{collection} slot {index} names the item {stack.Item}, which the pinned content snapshot does not publish."
+                    )
+                );
                 continue;
             }
 
             if (stack.Amount <= 0)
             {
-                violations.Add(Violation(
-                    InvariantCode.InventoryConservation,
-                    tick,
-                    handle,
-                    $"{collection} slot {index} holds a non-positive amount of {stack.Amount}."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.InventoryConservation,
+                        tick,
+                        handle,
+                        $"{collection} slot {index} holds a non-positive amount of {stack.Amount}."
+                    )
+                );
                 continue;
             }
 
             var capacity = definition.Stackable ? Math.Max(definition.MaxStack, 1) : 1;
             if (stack.Amount > capacity)
             {
-                violations.Add(Violation(
-                    InvariantCode.InventoryConservation,
-                    tick,
-                    handle,
-                    $"{collection} slot {index} holds {stack.Amount} of {stack.Item}, above the authored stack cap of {capacity}."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.InventoryConservation,
+                        tick,
+                        handle,
+                        $"{collection} slot {index} holds {stack.Amount} of {stack.Item}, above the authored stack cap of {capacity}."
+                    )
+                );
             }
         }
     }
@@ -489,7 +561,8 @@ public static class HarnessInvariants
         Tick tick,
         EntityHandle handle,
         in EquipmentState equipment,
-        ImmutableArray<InvariantViolation>.Builder violations)
+        ImmutableArray<InvariantViolation>.Builder violations
+    )
     {
         var slots = equipment.Slots;
 
@@ -504,30 +577,39 @@ public static class HarnessInvariants
 
             if (!harness.Content.Definitions.Items.TryGet(stack.Item, out var definition))
             {
-                violations.Add(Violation(
-                    InvariantCode.ContentReference,
-                    tick,
-                    handle,
-                    $"equipment slot {index} names the item {stack.Item}, which the pinned content snapshot does not publish."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.ContentReference,
+                        tick,
+                        handle,
+                        $"equipment slot {index} names the item {stack.Item}, which the pinned content snapshot does not publish."
+                    )
+                );
                 continue;
             }
 
             if (definition.EquipSlot is null)
             {
-                violations.Add(Violation(
-                    InvariantCode.InventoryConservation,
-                    tick,
-                    handle,
-                    $"equipment slot {index} holds {stack.Item}, which is not an equippable definition."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.InventoryConservation,
+                        tick,
+                        handle,
+                        $"equipment slot {index} holds {stack.Item}, which is not an equippable definition."
+                    )
+                );
             }
 
             if (stack.Amount != 1)
             {
-                violations.Add(Violation(
-                    InvariantCode.InventoryConservation,
-                    tick,
-                    handle,
-                    $"equipment slot {index} holds {stack.Amount} of {stack.Item}; an equipment slot holds exactly one item."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.InventoryConservation,
+                        tick,
+                        handle,
+                        $"equipment slot {index} holds {stack.Amount} of {stack.Item}; an equipment slot holds exactly one item."
+                    )
+                );
             }
         }
     }
@@ -536,7 +618,8 @@ public static class HarnessInvariants
     private static void CheckTrade(
         HarnessWorld harness,
         Tick tick,
-        ImmutableArray<InvariantViolation>.Builder violations)
+        ImmutableArray<InvariantViolation>.Builder violations
+    )
     {
         Span<TradeSessionView> buffer = stackalloc TradeSessionView[TradeRegistry.SessionCapacity];
         var count = harness.Trade.CollectSessions(buffer);
@@ -550,10 +633,12 @@ public static class HarnessInvariants
                 continue;
             }
 
-            var unfinished = session.State is TradeState.Inviting
-                or TradeState.Offering
-                or TradeState.Confirmed
-                or TradeState.Committing;
+            var unfinished =
+                session.State
+                is TradeState.Inviting
+                    or TradeState.Offering
+                    or TradeState.Confirmed
+                    or TradeState.Committing;
 
             if (!unfinished)
             {
@@ -581,27 +666,34 @@ public static class HarnessInvariants
         EntityHandle handle,
         EntityKey key,
         string side,
-        ImmutableArray<InvariantViolation>.Builder violations)
+        ImmutableArray<InvariantViolation>.Builder violations
+    )
     {
         var world = harness.World;
 
         if (handle.IsNone || !world.Entities.IsAlive(handle))
         {
-            violations.Add(Violation(
-                InvariantCode.TradeConservation,
-                tick,
-                handle,
-                $"the {side} participant {key} of trade {session.Id} has no live entity; an unfinished session must be cancelled instead."));
+            violations.Add(
+                Violation(
+                    InvariantCode.TradeConservation,
+                    tick,
+                    handle,
+                    $"the {side} participant {key} of trade {session.Id} has no live entity; an unfinished session must be cancelled instead."
+                )
+            );
             return;
         }
 
         if (!world.Entities.Key(handle).Equals(key))
         {
-            violations.Add(Violation(
-                InvariantCode.DanglingReference,
-                tick,
-                handle,
-                $"the {side} participant handle of trade {session.Id} resolves to a different durable identity; the session must be cancelled."));
+            violations.Add(
+                Violation(
+                    InvariantCode.DanglingReference,
+                    tick,
+                    handle,
+                    $"the {side} participant handle of trade {session.Id} resolves to a different durable identity; the session must be cancelled."
+                )
+            );
         }
     }
 
@@ -612,7 +704,8 @@ public static class HarnessInvariants
         in TradeSessionView session,
         EntityHandle handle,
         EntityKey owner,
-        ImmutableArray<InvariantViolation>.Builder violations)
+        ImmutableArray<InvariantViolation>.Builder violations
+    )
     {
         var offers = harness.Trade.OffersOf(session.Id, owner);
 
@@ -623,11 +716,14 @@ public static class HarnessInvariants
 
         if (!harness.World.Entities.IsAlive(handle) || !Has<InventoryState>(harness.World, handle))
         {
-            violations.Add(Violation(
-                InvariantCode.TradeConservation,
-                tick,
-                handle,
-                $"trade {session.Id} holds {offers.Length} offer(s) for {owner}, which has no readable inventory."));
+            violations.Add(
+                Violation(
+                    InvariantCode.TradeConservation,
+                    tick,
+                    handle,
+                    $"trade {session.Id} holds {offers.Length} offer(s) for {owner}, which has no readable inventory."
+                )
+            );
             return;
         }
 
@@ -639,31 +735,40 @@ public static class HarnessInvariants
 
             if (offer.IsEmpty || (uint)offer.Slot >= InventoryState.Capacity)
             {
-                violations.Add(Violation(
-                    InvariantCode.TradeConservation,
-                    tick,
-                    handle,
-                    $"trade {session.Id} holds an invalid offer in slot {offer.Slot}."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.TradeConservation,
+                        tick,
+                        handle,
+                        $"trade {session.Id} holds an invalid offer in slot {offer.Slot}."
+                    )
+                );
                 continue;
             }
 
             if (!harness.Trade.IsSlotReserved(owner, offer.Slot))
             {
-                violations.Add(Violation(
-                    InvariantCode.TradeConservation,
-                    tick,
-                    handle,
-                    $"trade {session.Id} offers slot {offer.Slot} of {owner} but the registry does not reserve it."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.TradeConservation,
+                        tick,
+                        handle,
+                        $"trade {session.Id} offers slot {offer.Slot} of {owner} but the registry does not reserve it."
+                    )
+                );
             }
 
             var reserved = inventory.GetSlot(offer.Slot);
             if (reserved.IsEmpty || !reserved.Item.Equals(offer.Item) || reserved.Amount < offer.Amount)
             {
-                violations.Add(Violation(
-                    InvariantCode.TradeConservation,
-                    tick,
-                    handle,
-                    $"the offered slot {offer.Slot} of {owner} no longer holds {offer.Amount} of {offer.Item}; a reservation must pin the stack."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.TradeConservation,
+                        tick,
+                        handle,
+                        $"the offered slot {offer.Slot} of {owner} no longer holds {offer.Amount} of {offer.Item}; a reservation must pin the stack."
+                    )
+                );
             }
         }
     }
@@ -672,7 +777,8 @@ public static class HarnessInvariants
     private static void CheckParty(
         HarnessWorld harness,
         Tick tick,
-        ImmutableArray<InvariantViolation>.Builder violations)
+        ImmutableArray<InvariantViolation>.Builder violations
+    )
     {
         var world = harness.World;
         var seen = new List<PartyId>(4);
@@ -692,21 +798,27 @@ public static class HarnessInvariants
 
             if (!view.Exists)
             {
-                violations.Add(Violation(
-                    InvariantCode.PartyConsistency,
-                    tick,
-                    handle,
-                    $"the party query returned a view for {key} that names no active party."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.PartyConsistency,
+                        tick,
+                        handle,
+                        $"the party query returned a view for {key} that names no active party."
+                    )
+                );
                 continue;
             }
 
             if (!view.Contains(key))
             {
-                violations.Add(Violation(
-                    InvariantCode.PartyConsistency,
-                    tick,
-                    handle,
-                    $"the roster of party {view.Id} does not contain its own member {key}."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.PartyConsistency,
+                        tick,
+                        handle,
+                        $"the roster of party {view.Id} does not contain its own member {key}."
+                    )
+                );
             }
 
             if (seen.Contains(view.Id))
@@ -718,29 +830,38 @@ public static class HarnessInvariants
 
             if (view.MemberCount < 2)
             {
-                violations.Add(Violation(
-                    InvariantCode.PartyConsistency,
-                    tick,
-                    handle,
-                    $"party {view.Id} persists with {view.MemberCount} member(s); a party below two members must be dissolved."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.PartyConsistency,
+                        tick,
+                        handle,
+                        $"party {view.Id} persists with {view.MemberCount} member(s); a party below two members must be dissolved."
+                    )
+                );
             }
 
             if (view.MemberCount > PartyRegistry.MaxMembers)
             {
-                violations.Add(Violation(
-                    InvariantCode.PartyConsistency,
-                    tick,
-                    handle,
-                    $"party {view.Id} holds {view.MemberCount} members, above the hard limit of {PartyRegistry.MaxMembers}."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.PartyConsistency,
+                        tick,
+                        handle,
+                        $"party {view.Id} holds {view.MemberCount} members, above the hard limit of {PartyRegistry.MaxMembers}."
+                    )
+                );
             }
 
             if (!view.Contains(view.Leader))
             {
-                violations.Add(Violation(
-                    InvariantCode.PartyConsistency,
-                    tick,
-                    handle,
-                    $"the leader {view.Leader} of party {view.Id} is not on its roster."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.PartyConsistency,
+                        tick,
+                        handle,
+                        $"the leader {view.Leader} of party {view.Id} is not on its roster."
+                    )
+                );
             }
 
             CheckPartyRoster(harness, tick, handle, view, violations);
@@ -753,7 +874,8 @@ public static class HarnessInvariants
         Tick tick,
         EntityHandle handle,
         in PartyView view,
-        ImmutableArray<InvariantViolation>.Builder violations)
+        ImmutableArray<InvariantViolation>.Builder violations
+    )
     {
         var members = new List<EntityKey>(view.MemberCount);
 
@@ -763,21 +885,27 @@ public static class HarnessInvariants
 
             if (member.IsEmpty)
             {
-                violations.Add(Violation(
-                    InvariantCode.PartyConsistency,
-                    tick,
-                    handle,
-                    $"party {view.Id} holds an empty member identity at roster position {index}."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.PartyConsistency,
+                        tick,
+                        handle,
+                        $"party {view.Id} holds an empty member identity at roster position {index}."
+                    )
+                );
                 continue;
             }
 
             if (members.Contains(member))
             {
-                violations.Add(Violation(
-                    InvariantCode.PartyConsistency,
-                    tick,
-                    handle,
-                    $"party {view.Id} lists the member {member} more than once."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.PartyConsistency,
+                        tick,
+                        handle,
+                        $"party {view.Id} lists the member {member} more than once."
+                    )
+                );
                 continue;
             }
 
@@ -791,19 +919,25 @@ public static class HarnessInvariants
 
             if (!harness.Party.TryGetPartyId(member, out var owner))
             {
-                violations.Add(Violation(
-                    InvariantCode.PartyConsistency,
-                    tick,
-                    handle,
-                    $"the live member {member} of party {view.Id} does not resolve back to a party."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.PartyConsistency,
+                        tick,
+                        handle,
+                        $"the live member {member} of party {view.Id} does not resolve back to a party."
+                    )
+                );
             }
             else if (!owner.Equals(view.Id))
             {
-                violations.Add(Violation(
-                    InvariantCode.PartyConsistency,
-                    tick,
-                    handle,
-                    $"the live member {member} of party {view.Id} resolves to party {owner} instead."));
+                violations.Add(
+                    Violation(
+                        InvariantCode.PartyConsistency,
+                        tick,
+                        handle,
+                        $"the live member {member} of party {view.Id} resolves to party {owner} instead."
+                    )
+                );
             }
         }
     }
@@ -812,7 +946,8 @@ public static class HarnessInvariants
     private static void CheckInjectedFailures(
         HarnessWorld harness,
         Tick tick,
-        ImmutableArray<InvariantViolation>.Builder violations)
+        ImmutableArray<InvariantViolation>.Builder violations
+    )
     {
         var hooks = harness.Options.FailureHooks;
 
@@ -831,11 +966,7 @@ public static class HarnessInvariants
     }
 
     /// <summary>Adds the name of a missing component to a report list.</summary>
-    private static void AddMissing<T>(
-        World world,
-        EntityHandle handle,
-        List<string> missing,
-        string name)
+    private static void AddMissing<T>(World world, EntityHandle handle, List<string> missing, string name)
         where T : unmanaged
     {
         if (!Has<T>(world, handle))
@@ -850,29 +981,29 @@ public static class HarnessInvariants
         Tick tick,
         EntityHandle handle,
         string archetype,
-        List<string> missing)
+        List<string> missing
+    )
     {
         if (missing.Count == 0)
         {
             return;
         }
 
-        violations.Add(Violation(
-            InvariantCode.RequiredComponent,
-            tick,
-            handle,
-            $"the {archetype} entity is missing required component(s): {string.Join(", ", missing)}."));
+        violations.Add(
+            Violation(
+                InvariantCode.RequiredComponent,
+                tick,
+                handle,
+                $"the {archetype} entity is missing required component(s): {string.Join(", ", missing)}."
+            )
+        );
     }
 
     /// <summary>Determines whether an entity owns a registered component.</summary>
     private static bool Has<T>(World world, EntityHandle handle)
-        where T : unmanaged =>
-        world.Components.TryGet<T>(out var column) && column.Has(handle);
+        where T : unmanaged => world.Components.TryGet<T>(out var column) && column.Has(handle);
 
     /// <summary>Creates one violation value.</summary>
-    private static InvariantViolation Violation(
-        InvariantCode code,
-        Tick tick,
-        EntityHandle handle,
-        string message) => new(code, tick, handle, message);
+    private static InvariantViolation Violation(InvariantCode code, Tick tick, EntityHandle handle, string message) =>
+        new(code, tick, handle, message);
 }

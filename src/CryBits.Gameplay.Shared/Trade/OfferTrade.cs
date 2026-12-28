@@ -1,7 +1,7 @@
-using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Inventory;
 
 namespace CryBits.Gameplay.Shared.Trade;
 

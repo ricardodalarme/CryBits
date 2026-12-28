@@ -77,10 +77,7 @@ public sealed class PartyVisibilityTests
         var farMember = InterestTestKit.Spawn(zone, 133, 5);
 
         var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, EntityHandle.None);
-        manager.SetParty(Session, [
-            InterestTestKit.KeyOf(zone, nearMember),
-            InterestTestKit.KeyOf(zone, farMember),
-        ]);
+        manager.SetParty(Session, [InterestTestKit.KeyOf(zone, nearMember), InterestTestKit.KeyOf(zone, farMember)]);
 
         manager.SetPolicy(new InterestPolicy(party: new PartyVisibilityPolicy(true, 1)));
         Assert.Equal([nearMember], InterestTestKit.Query(manager, Session));

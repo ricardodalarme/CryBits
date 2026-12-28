@@ -1,6 +1,6 @@
 using CryBits.Contracts.Common;
-using CryBits.Rendering.Views;
 using CryBits.Networking.Snapshots;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Replication;
 
@@ -44,24 +44,26 @@ public sealed class ReplicaSnapshotMapper
         {
             throw new ArgumentException(
                 "Only a successfully decoded snapshot can be mapped to the replica.",
-                nameof(snapshot));
+                nameof(snapshot)
+            );
         }
 
         var spawns = new ReplicaSpawn[snapshot.Spawns.Count];
         for (var index = 0; index < spawns.Length; index++)
         {
-            EntitySpawnSnapshot spawn = snapshot.Spawns[index];
+            var spawn = snapshot.Spawns[index];
             spawns[index] = new ReplicaSpawn(
                 spawn.Id,
                 spawn.Key,
                 MapKind(spawn.Kind),
-                _components.Read(spawn.Components.Span));
+                _components.Read(spawn.Components.Span)
+            );
         }
 
         var updates = new ReplicaUpdate[snapshot.Updates.Count];
         for (var index = 0; index < updates.Length; index++)
         {
-            EntityUpdateSnapshot update = snapshot.Updates[index];
+            var update = snapshot.Updates[index];
             updates[index] = new ReplicaUpdate(update.Id, _components.Read(update.Components.Span));
         }
 
@@ -71,7 +73,7 @@ public sealed class ReplicaSnapshotMapper
             despawns[index] = new ReplicaDespawn(snapshot.Despawns[index].Id);
         }
 
-        SnapshotHeader header = snapshot.Header;
+        var header = snapshot.Header;
 
         return new ReplicaSnapshot(
             header.ServerTick,
@@ -81,7 +83,8 @@ public sealed class ReplicaSnapshotMapper
             (header.Flags & SnapshotFlags.Keyframe) != 0,
             spawns,
             updates,
-            despawns);
+            despawns
+        );
     }
 
     /// <summary>Maps a wire kind onto the presentation kind.</summary>

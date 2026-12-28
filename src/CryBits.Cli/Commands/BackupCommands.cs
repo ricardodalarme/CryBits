@@ -1,9 +1,9 @@
-using CryBits.Persistence.Backup;
-using CryBits.Persistence.EntityFrameworkCore;
-using Spectre.Console;
-using Spectre.Console.Cli;
 using System.Globalization;
 using System.Text.Json;
+using CryBits.Persistence.EntityFrameworkCore;
+using CryBits.Persistence.EntityFrameworkCore.Archive;
+using Spectre.Console;
+using Spectre.Console.Cli;
 
 namespace CryBits.Cli.Commands;
 
@@ -32,7 +32,8 @@ public sealed class BackupCommand : AsyncCommand<BackupSettings>
     public override async Task<int> ExecuteAsync(
         CommandContext context,
         BackupSettings settings,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (!TryResolveProvider(settings.Provider, settings.Database, out var provider, out var providerError))
         {
@@ -41,7 +42,8 @@ public sealed class BackupCommand : AsyncCommand<BackupSettings>
         }
 
         var service = new BackupService();
-        var result = await service.CreateAsync(
+        var result = await service
+            .CreateAsync(
                 new BackupRequest
                 {
                     Database = settings.Database,
@@ -52,7 +54,8 @@ public sealed class BackupCommand : AsyncCommand<BackupSettings>
                     CopyTo = string.IsNullOrWhiteSpace(settings.CopyTo) ? null : settings.CopyTo,
                     Password = PasswordOf(settings.Password),
                 },
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
 
         if (result.IsFailure)
@@ -64,22 +67,25 @@ public sealed class BackupCommand : AsyncCommand<BackupSettings>
         var value = result.Value;
         if (settings.Json)
         {
-            _console.WriteLine(JsonSerializer.Serialize(
-                new
-                {
-                    success = true,
-                    path = value.Path,
-                    bytes = value.Bytes,
-                    encrypted = value.Encrypted,
-                    kept = value.Kept,
-                    removed = value.RemovedOld,
-                    copiedTo = value.CopiedTo,
-                    verified = value.Verification.Summary,
-                    createdAt = value.Verification.Manifest.CreatedAt,
-                    engineVersion = value.Verification.Manifest.EngineVersion,
-                    schema = value.Verification.Manifest.DatabaseSchema,
-                },
-                JsonOptions));
+            _console.WriteLine(
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        success = true,
+                        path = value.Path,
+                        bytes = value.Bytes,
+                        encrypted = value.Encrypted,
+                        kept = value.Kept,
+                        removed = value.RemovedOld,
+                        copiedTo = value.CopiedTo,
+                        verified = value.Verification.Summary,
+                        createdAt = value.Verification.Manifest.CreatedAt,
+                        engineVersion = value.Verification.Manifest.EngineVersion,
+                        schema = value.Verification.Manifest.DatabaseSchema,
+                    },
+                    JsonOptions
+                )
+            );
             return 0;
         }
 
@@ -89,8 +95,11 @@ public sealed class BackupCommand : AsyncCommand<BackupSettings>
             "size: " + value.Bytes.ToString(CultureInfo.InvariantCulture) + " bytes",
             "encrypted: " + (value.Encrypted ? "yes" : "no"),
             "verified: " + value.Verification.Summary,
-            "kept: " + value.Kept.ToString(CultureInfo.InvariantCulture)
-                + " (removed " + value.RemovedOld.ToString(CultureInfo.InvariantCulture) + " older)",
+            "kept: "
+                + value.Kept.ToString(CultureInfo.InvariantCulture)
+                + " (removed "
+                + value.RemovedOld.ToString(CultureInfo.InvariantCulture)
+                + " older)",
         };
         if (value.CopiedTo is { } copied)
         {
@@ -105,7 +114,8 @@ public sealed class BackupCommand : AsyncCommand<BackupSettings>
         string? requested,
         string database,
         out PersistenceProvider provider,
-        out string error)
+        out string error
+    )
     {
         error = string.Empty;
         if (string.IsNullOrWhiteSpace(requested))
@@ -132,9 +142,7 @@ public sealed class BackupCommand : AsyncCommand<BackupSettings>
 
     internal static string? PasswordOf(string? given)
     {
-        var value = string.IsNullOrEmpty(given)
-            ? Environment.GetEnvironmentVariable("CRYBITS_BACKUP_PASSWORD")
-            : given;
+        var value = string.IsNullOrEmpty(given) ? Environment.GetEnvironmentVariable("CRYBITS_BACKUP_PASSWORD") : given;
         return string.IsNullOrEmpty(value) ? null : value;
     }
 
@@ -170,7 +178,8 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
     public override async Task<int> ExecuteAsync(
         CommandContext context,
         RestoreSettings settings,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (string.IsNullOrWhiteSpace(settings.Backup))
         {
@@ -182,13 +191,17 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
         var hasDatabase = !string.IsNullOrWhiteSpace(settings.Database);
         if (hasTo && hasDatabase)
         {
-            _console.WriteLine("error[backup.invalid_request]: Use either --to for a new folder or --database for an in-place restore.");
+            _console.WriteLine(
+                "error[backup.invalid_request]: Use either --to for a new folder or --database for an in-place restore."
+            );
             return 1;
         }
 
         if (hasTo && !string.IsNullOrWhiteSpace(settings.Character))
         {
-            _console.WriteLine("error[backup.invalid_request]: A single character is restored into an existing database with --database.");
+            _console.WriteLine(
+                "error[backup.invalid_request]: A single character is restored into an existing database with --database."
+            );
             return 1;
         }
 
@@ -210,9 +223,17 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
         RestoreSettings settings,
         bool toFolder,
         string? password,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        if (!BackupCommand.TryResolveProvider(settings.Provider, settings.Database ?? string.Empty, out var provider, out var error))
+        if (
+            !BackupCommand.TryResolveProvider(
+                settings.Provider,
+                settings.Database ?? string.Empty,
+                out var provider,
+                out var error
+            )
+        )
         {
             _console.WriteLine("error[backup.invalid_request]: " + error);
             return 1;
@@ -220,7 +241,8 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
 
         if (toFolder)
         {
-            var restored = await service.RestoreToFolderAsync(
+            var restored = await service
+                .RestoreToFolderAsync(
                     new RestoreToFolderRequest
                     {
                         BackupPath = settings.Backup,
@@ -228,7 +250,8 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
                         TargetFolder = settings.To!,
                         Force = settings.Force,
                     },
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             if (restored.IsFailure)
             {
@@ -239,19 +262,22 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
             var value = restored.Value;
             if (settings.Json)
             {
-                _console.WriteLine(JsonSerializer.Serialize(
-                    new
-                    {
-                        success = true,
-                        applied = true,
-                        targetFolder = value.TargetFolder,
-                        databasePath = value.DatabasePath,
-                        gameFiles = value.GameFiles,
-                        accounts = value.Accounts,
-                        characters = value.Characters,
-                        verified = value.Verification.Summary,
-                    },
-                    JsonOptions));
+                _console.WriteLine(
+                    JsonSerializer.Serialize(
+                        new
+                        {
+                            success = true,
+                            applied = true,
+                            targetFolder = value.TargetFolder,
+                            databasePath = value.DatabasePath,
+                            gameFiles = value.GameFiles,
+                            accounts = value.Accounts,
+                            characters = value.Characters,
+                            verified = value.Verification.Summary,
+                        },
+                        JsonOptions
+                    )
+                );
                 return 0;
             }
 
@@ -259,16 +285,20 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
             {
                 "restored: " + value.TargetFolder,
                 "database: " + (value.DatabasePath ?? "(check the guide for the PostgreSQL dump)"),
-                "characters: " + value.Characters.ToString(CultureInfo.InvariantCulture)
-                    + ", accounts: " + value.Accounts.ToString(CultureInfo.InvariantCulture)
-                    + ", game files: " + value.GameFiles.ToString(CultureInfo.InvariantCulture),
+                "characters: "
+                    + value.Characters.ToString(CultureInfo.InvariantCulture)
+                    + ", accounts: "
+                    + value.Accounts.ToString(CultureInfo.InvariantCulture)
+                    + ", game files: "
+                    + value.GameFiles.ToString(CultureInfo.InvariantCulture),
                 "verified: " + value.Verification.Summary,
             };
             _console.WriteLine(string.Join(Environment.NewLine, lines));
             return 0;
         }
 
-        var inPlace = await service.RestoreInPlaceAsync(
+        var inPlace = await service
+            .RestoreInPlaceAsync(
                 new RestoreInPlaceRequest
                 {
                     BackupPath = settings.Backup,
@@ -278,7 +308,8 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
                     TargetGameFolder = string.IsNullOrWhiteSpace(settings.Game) ? null : settings.Game,
                     Force = settings.Force,
                 },
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         if (inPlace.IsFailure)
         {
@@ -289,18 +320,21 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
         var place = inPlace.Value;
         if (settings.Json)
         {
-            _console.WriteLine(JsonSerializer.Serialize(
-                new
-                {
-                    success = true,
-                    applied = place.Applied,
-                    warning = place.Warning,
-                    database = place.DatabaseTarget,
-                    safetyCopy = place.SafetyCopyPath,
-                    gameFiles = place.GameFilesRestored,
-                    verified = place.Verification.Summary,
-                },
-                JsonOptions));
+            _console.WriteLine(
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        success = true,
+                        applied = place.Applied,
+                        warning = place.Warning,
+                        database = place.DatabaseTarget,
+                        safetyCopy = place.SafetyCopyPath,
+                        gameFiles = place.GameFilesRestored,
+                        verified = place.Verification.Summary,
+                    },
+                    JsonOptions
+                )
+            );
         }
         else
         {
@@ -333,15 +367,24 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
         BackupService service,
         RestoreSettings settings,
         string? password,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        if (!BackupCommand.TryResolveProvider(settings.Provider, settings.Database ?? string.Empty, out var provider, out var error))
+        if (
+            !BackupCommand.TryResolveProvider(
+                settings.Provider,
+                settings.Database ?? string.Empty,
+                out var provider,
+                out var error
+            )
+        )
         {
             _console.WriteLine("error[backup.invalid_request]: " + error);
             return 1;
         }
 
-        var compared = await service.RestoreCharacterAsync(
+        var compared = await service
+            .RestoreCharacterAsync(
                 new CharacterRestoreRequest
                 {
                     BackupPath = settings.Backup,
@@ -351,7 +394,8 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
                     Character = settings.Character!,
                     Apply = settings.Force,
                 },
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         if (compared.IsFailure)
         {
@@ -362,20 +406,23 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
         var result = compared.Value;
         if (settings.Json)
         {
-            _console.WriteLine(JsonSerializer.Serialize(
-                new
-                {
-                    success = true,
-                    applied = result.Applied,
-                    characterId = result.CharacterId,
-                    backup = result.Backup,
-                    current = result.Current,
-                    changes = result.Changes,
-                    warning = result.Warning,
-                    newVersion = result.NewVersion,
-                    verified = result.Verification.Summary,
-                },
-                JsonOptions));
+            _console.WriteLine(
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        success = true,
+                        applied = result.Applied,
+                        characterId = result.CharacterId,
+                        backup = result.Backup,
+                        current = result.Current,
+                        changes = result.Changes,
+                        warning = result.Warning,
+                        newVersion = result.NewVersion,
+                        verified = result.Verification.Summary,
+                    },
+                    JsonOptions
+                )
+            );
         }
         else
         {
@@ -386,10 +433,10 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
                 "current:  " + (result.Current is { } current ? Describe(current) : "(not in the target database)"),
                 "changes:  " + (result.Changes.Length == 0 ? "none" : string.Join("; ", result.Changes)),
                 "warning:  " + result.Warning,
+                result.Applied
+                    ? "restored: version " + result.NewVersion?.ToString(CultureInfo.InvariantCulture)
+                    : "not applied: pass --force to restore.",
             };
-            lines.Add(result.Applied
-                ? "restored: version " + result.NewVersion?.ToString(CultureInfo.InvariantCulture)
-                : "not applied: pass --force to restore.");
             _console.WriteLine(string.Join(Environment.NewLine, lines));
         }
 

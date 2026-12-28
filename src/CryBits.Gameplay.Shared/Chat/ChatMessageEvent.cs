@@ -37,7 +37,8 @@ public readonly record struct ChatMessageEvent(
     FixedString64 Command = default,
     EntityKey From = default,
     FixedString64 FromName = default,
-    FixedString64 ToName = default)
+    FixedString64 ToName = default
+)
 {
     /// <summary>Returns <see langword="true"/> when the fact addresses one specific recipient.</summary>
     public bool HasTarget => !Target.IsEmpty;

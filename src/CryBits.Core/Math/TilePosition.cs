@@ -42,8 +42,7 @@ public readonly record struct TilePosition(int X, int Y)
     /// <summary>Converts this tile position to the top-left world unit of the tile.</summary>
     /// <returns>The tile origin in world units.</returns>
     /// <exception cref="OverflowException">The result is outside the <see cref="int"/> range.</exception>
-    public WorldPosition ToWorld() =>
-        new(checked(X * WorldUnits.PerTile), checked(Y * WorldUnits.PerTile));
+    public WorldPosition ToWorld() => new(checked(X * WorldUnits.PerTile), checked(Y * WorldUnits.PerTile));
 
     /// <summary>Converts this tile position to the centre of the tile in world units.</summary>
     /// <returns>The tile centre in world units.</returns>
@@ -51,7 +50,8 @@ public readonly record struct TilePosition(int X, int Y)
     public WorldPosition ToWorldCenter() =>
         new(
             checked((X * WorldUnits.PerTile) + (WorldUnits.PerTile / 2)),
-            checked((Y * WorldUnits.PerTile) + (WorldUnits.PerTile / 2)));
+            checked((Y * WorldUnits.PerTile) + (WorldUnits.PerTile / 2))
+        );
 
     /// <summary>Converts a world position to the tile that contains it, flooring negative coordinates.</summary>
     /// <param name="position">The world position to convert.</param>

@@ -1,6 +1,5 @@
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
@@ -13,13 +12,22 @@ public sealed class ContractMismatchTests
     [Fact]
     public void ADevelopmentBuild_NamesTheFirstDifference()
     {
-        var server = new ServerHandshake(HandshakeTestData.ServerOptions() with { Contract = NetworkContract.SummaryFor(RpgShared.Model) });
+        var server = new ServerHandshake(
+            HandshakeTestData.ServerOptions() with
+            {
+                Contract = NetworkContract.SummaryFor(RpgShared.Model),
+            }
+        );
         var theirs = NetworkContract.SummaryFor(RpgShared.Model).SetItem(0, "message net.client_hello 00000000");
 
         var step = server.AcceptClientHello(
-            HandshakeTestData.Hello(schemaHash: ContentHash.FromUtf8("other build")) with { Contract = theirs },
+            HandshakeTestData.Hello(schemaHash: ContentHash.FromUtf8("other build")) with
+            {
+                Contract = theirs,
+            },
             0,
-            100);
+            100
+        );
 
         Assert.Equal(ProtocolErrorCode.SchemaMismatch, step.Error!.Value.Code);
         var shown = ProtocolRejection.FromMessage(step.Error!.Value.ToMessage()).Detail;
@@ -39,10 +47,15 @@ public sealed class ContractMismatchTests
     [Fact]
     public void Summary_NamesEveryMessageOnce()
     {
-        Assert.Equal(NetworkContract.SummaryFor(RpgShared.Model).Length, NetworkContract.SummaryFor(RpgShared.Model).Distinct().Count());
-        Assert.All(MessageRegistry.Messages, message => Assert.Contains(
-            NetworkContract.SummaryFor(RpgShared.Model),
-            line => line.StartsWith($"message {message.Name} ", StringComparison.Ordinal)));
+        Assert.Equal(
+            NetworkContract.SummaryFor(RpgShared.Model).Length,
+            NetworkContract.SummaryFor(RpgShared.Model).Distinct().Count()
+        );
+        Assert.All(MessageRegistry.Messages, message =>
+            Assert.Contains(NetworkContract.SummaryFor(RpgShared.Model), line =>
+                line.StartsWith($"message {message.Name} ", StringComparison.Ordinal)
+            )
+        );
     }
 
     [Fact]
@@ -57,10 +70,11 @@ public sealed class ContractMismatchTests
     }
 
     [Fact]
-    public void EveryMessageLine_CarriesItsChannel() => Assert.All(
-        MessageRegistry.Messages,
-        message => Assert.Contains(
-            NetworkContract.LinesFor(RpgShared.Model),
-            line => line.StartsWith($"message {message.Id} {message.Name} ", StringComparison.Ordinal)
-                && line.EndsWith($" on {MessageChannels.Of(message.Id)}", StringComparison.Ordinal)));
+    public void EveryMessageLine_CarriesItsChannel() =>
+        Assert.All(MessageRegistry.Messages, message =>
+            Assert.Contains(NetworkContract.LinesFor(RpgShared.Model), line =>
+                line.StartsWith($"message {message.Id} {message.Name} ", StringComparison.Ordinal)
+                && line.EndsWith($" on {MessageChannels.Of(message.Id)}", StringComparison.Ordinal)
+            )
+        );
 }

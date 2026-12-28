@@ -121,8 +121,10 @@ public static class UiReport
     }
 
     private static bool Holds(UiNode outer, UiNode inner) =>
-        inner.X >= outer.X - Slack && inner.Y >= outer.Y - Slack
-        && inner.Right <= outer.Right + Slack && inner.Bottom <= outer.Bottom + Slack;
+        inner.X >= outer.X - Slack
+        && inner.Y >= outer.Y - Slack
+        && inner.Right <= outer.Right + Slack
+        && inner.Bottom <= outer.Bottom + Slack;
 
     private static bool Cross(UiNode a, UiNode b) =>
         Math.Min(a.Right, b.Right) - Math.Max(a.X, b.X) > Slack
@@ -143,8 +145,7 @@ public static class UiReport
             return;
         }
 
-        text.Append(' ', depth * 2)
-            .Append(node.Kind).Append(' ').Append(node.Name);
+        text.Append(' ', depth * 2).Append(node.Kind).Append(' ').Append(node.Name);
         if (node.Text.Length > 0)
         {
             text.Append(" \"").Append(node.Text.ReplaceLineEndings(" / ")).Append('"');

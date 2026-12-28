@@ -31,11 +31,7 @@ public static class SpatialIndexSync
     /// <param name="map">The map of the position to probe.</param>
     /// <param name="tile">The tile of the position to probe.</param>
     /// <returns><see langword="true"/> when the entity is indexed at that map and chunk.</returns>
-    public static bool IsIndexed(
-        ZoneSpatialIndex spatial,
-        EntityHandle handle,
-        MapId map,
-        TilePosition tile)
+    public static bool IsIndexed(ZoneSpatialIndex spatial, EntityHandle handle, MapId map, TilePosition tile)
     {
         var handles = spatial.QueryChunk(map, ChunkCoord.FromTile(tile));
         for (var i = 0; i < handles.Length; i++)
@@ -69,7 +65,8 @@ public static class SpatialIndexSync
         ZoneSpatialIndex spatial,
         EntityHandle handle,
         in Position from,
-        in Position to)
+        in Position to
+    )
     {
         if (from.Map == to.Map && from.Tile == to.Tile)
         {

@@ -46,7 +46,8 @@ public static class ModuleFolder
     public static IReadOnlyList<Assembly> Load(
         string gameFolder,
         Action<string>? skipped,
-        params string[] skipReferences)
+        params string[] skipReferences
+    )
     {
         ArgumentException.ThrowIfNullOrEmpty(gameFolder);
         ArgumentNullException.ThrowIfNull(skipReferences);
@@ -68,12 +69,11 @@ public static class ModuleFolder
                 return [];
             }
 
-            files = Directory.GetFiles(folder, "*.dll").Order(StringComparer.Ordinal).ToArray();
+            files = [.. Directory.GetFiles(folder, "*.dll").Order(StringComparer.Ordinal)];
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            throw new ModuleException(
-                $"The modules folder '{folder}' cannot be read: {exception.Message}", exception);
+            throw new ModuleException($"The modules folder '{folder}' cannot be read: {exception.Message}", exception);
         }
 
         var loaded = new List<Assembly>();
@@ -87,11 +87,18 @@ public static class ModuleFolder
                 name = AssemblyName.GetAssemblyName(file);
                 references = References(file);
             }
-            catch (Exception exception) when (
-                exception is IOException or UnauthorizedAccessException or BadImageFormatException or ArgumentException)
+            catch (Exception exception)
+                when (exception
+                        is IOException
+                            or UnauthorizedAccessException
+                            or BadImageFormatException
+                            or ArgumentException
+                )
             {
                 throw new ModuleException(
-                    $"Module '{fileName}' is not a readable assembly: {exception.Message}", exception);
+                    $"Module '{fileName}' is not a readable assembly: {exception.Message}",
+                    exception
+                );
             }
 
             if (references.Any(r => skipReferences.Contains(r, StringComparer.Ordinal)))
@@ -104,13 +111,19 @@ public static class ModuleFolder
             {
                 loaded.Add(AssemblyLoadContext.Default.LoadFromAssemblyPath(file));
             }
-            catch (Exception exception) when (
-                exception is IOException or UnauthorizedAccessException or BadImageFormatException
-                    or ArgumentException or TypeLoadException)
+            catch (Exception exception)
+                when (exception
+                        is IOException
+                            or UnauthorizedAccessException
+                            or BadImageFormatException
+                            or ArgumentException
+                            or TypeLoadException
+                )
             {
                 throw new ModuleException(
                     $"Module '{name.Name ?? fileName}' ({fileName}) could not be loaded: {exception.Message}",
-                    exception);
+                    exception
+                );
             }
         }
 
@@ -171,7 +184,8 @@ public static class ModuleFolder
             "CryBits.Simulation",
             "CryBits.Gameplay.Server",
             "CryBits.Server",
-            "CryBits.Persistence");
+            "CryBits.Persistence"
+        );
         if (assemblies.Count == 0)
         {
             return null;
@@ -201,36 +215,58 @@ public static class ModuleFolder
             {
                 types = assembly.GetExportedTypes();
             }
-            catch (Exception exception) when (
-                exception is ReflectionTypeLoadException or FileNotFoundException or FileLoadException
-                    or BadImageFormatException or TypeLoadException)
+            catch (Exception exception)
+                when (exception
+                        is ReflectionTypeLoadException
+                            or FileNotFoundException
+                            or FileLoadException
+                            or BadImageFormatException
+                            or TypeLoadException
+                )
             {
                 throw new ModuleException($"Module '{module}' could not be read: {exception.Message}", exception);
             }
 
-            foreach (var type in types
-                .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(T).IsAssignableFrom(t)
-                    && t.GetConstructor(Type.EmptyTypes) is not null)
-                .OrderBy(t => t.FullName, StringComparer.Ordinal))
+            foreach (
+                var type in types
+                    .Where(t =>
+                        t is { IsClass: true, IsAbstract: false }
+                        && typeof(T).IsAssignableFrom(t)
+                        && t.GetConstructor(Type.EmptyTypes) is not null
+                    )
+                    .OrderBy(t => t.FullName, StringComparer.Ordinal)
+            )
             {
                 try
                 {
                     created.Add((T)Activator.CreateInstance(type)!);
                 }
-                catch (Exception exception) when (
-                    exception is TargetInvocationException or TypeInitializationException or TypeLoadException
-                        or FileNotFoundException or FileLoadException or MissingMethodException
-                        or MemberAccessException or ArgumentException or InvalidCastException)
+                catch (Exception exception)
+                    when (exception
+                            is TargetInvocationException
+                                or TypeInitializationException
+                                or TypeLoadException
+                                or FileNotFoundException
+                                or FileLoadException
+                                or MissingMethodException
+                                or MemberAccessException
+                                or ArgumentException
+                                or InvalidCastException
+                    )
                 {
                     var reason = exception;
-                    while (reason is TargetInvocationException or TypeInitializationException
-                        && reason.InnerException is { } inner)
+                    while (
+                        reason is TargetInvocationException or TypeInitializationException
+                        && reason.InnerException is { } inner
+                    )
                     {
                         reason = inner;
                     }
 
                     throw new ModuleException(
-                        $"Module '{module}': {type.FullName} could not be created: {reason.Message}", exception);
+                        $"Module '{module}': {type.FullName} could not be created: {reason.Message}",
+                        exception
+                    );
                 }
             }
         }

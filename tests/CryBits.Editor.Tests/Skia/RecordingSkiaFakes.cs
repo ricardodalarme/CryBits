@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
-using CryBits.Rendering.DrawLists;
 using CryBits.Editor.Skia;
+using CryBits.Rendering.DrawLists;
 
 namespace CryBits.Editor.Tests.Skia;
 
@@ -20,7 +20,8 @@ internal sealed record RecordedImage(
     RectF Destination,
     RectF? Source,
     Rgba Tint,
-    SpriteFlip Flip) : RecordedCanvasOperation;
+    SpriteFlip Flip
+) : RecordedCanvasOperation;
 
 /// <summary>An in-memory canvas that records the command mapping.</summary>
 internal sealed class RecordingSkiaCanvas : ISkiaCanvas
@@ -33,10 +34,18 @@ internal sealed class RecordingSkiaCanvas : ISkiaCanvas
 
     public void ClipRect(RectI rect) => Operations.Add(new RecordedClip(rect));
 
-    public void DrawRect(RectF destination, Rgba color, bool additive = false) => Operations.Add(new RecordedRect(destination, color));
+    public void DrawRect(RectF destination, Rgba color, bool additive = false) =>
+        Operations.Add(new RecordedRect(destination, color));
 
-    public void DrawImage(ISkiaImageHandle image, RectF destination, RectF? source, Rgba tint, SpriteFlip flip, bool additive = false, int rotation = 0) =>
-        Operations.Add(new RecordedImage(image, destination, source, tint, flip));
+    public void DrawImage(
+        ISkiaImageHandle image,
+        RectF destination,
+        RectF? source,
+        Rgba tint,
+        SpriteFlip flip,
+        bool additive = false,
+        int rotation = 0
+    ) => Operations.Add(new RecordedImage(image, destination, source, tint, flip));
 }
 
 /// <summary>A Skia image handle that records disposal.</summary>
@@ -90,13 +99,11 @@ internal sealed class FakeSkiaImageCache : ISkiaImageCache
         return image;
     }
 
-    public ISkiaImageHandle? Get(AssetId id) => _images.TryGetValue(id, out RecordingSkiaImage? image) ? image : null;
+    public ISkiaImageHandle? Get(AssetId id) => _images.TryGetValue(id, out var image) ? image : null;
 
     public ISkiaImageHandle GetWhite() => White;
 
     public void Activate(ContentRevision revision) => ActiveRevision = revision;
 
-    public void Dispose()
-    {
-    }
+    public void Dispose() { }
 }

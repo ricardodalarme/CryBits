@@ -23,6 +23,5 @@ public readonly record struct WireEntityId(uint Value) : IComparable<WireEntityI
 
     /// <inheritdoc />
     /// <remarks>The numeric value is formatted with the invariant culture.</remarks>
-    public override string ToString() =>
-        IsNone ? "none" : string.Create(CultureInfo.InvariantCulture, $"{Value}");
+    public override string ToString() => IsNone ? "none" : string.Create(CultureInfo.InvariantCulture, $"{Value}");
 }

@@ -17,7 +17,7 @@ namespace CryBits.Persistence.Tests.EfCore;
 /// </remarks>
 internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGateway
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Dictionary<Guid, CharacterRecord> _stored = [];
     private readonly List<SaveCall> _saves = [];
     private readonly List<Guid> _loads = [];
@@ -99,7 +99,9 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
                 _stored.TryGetValue(characterId, out var stored)
                     ? Result<CharacterRecord>.Ok(stored)
                     : Result<CharacterRecord>.Fail(
-                        PersistenceErrors.NotFoundError($"Character {characterId} does not exist.")));
+                        PersistenceErrors.NotFoundError($"Character {characterId} does not exist.")
+                    )
+            );
         }
     }
 
@@ -107,7 +109,8 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
     public async Task<Result<CharacterRecord>> SaveAsync(
         CharacterRecord record,
         long expectedVersion,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         int saveNumber;
         lock (_gate)
@@ -135,20 +138,19 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
 
                 if (_conflictingSaves.Contains(saveNumber))
                 {
-                    return Result<CharacterRecord>.Fail(
-                        PersistenceErrors.ConflictError("Injected conflict."));
+                    return Result<CharacterRecord>.Fail(PersistenceErrors.ConflictError("Injected conflict."));
                 }
 
                 if (!_stored.TryGetValue(record.Id, out var current))
                 {
                     return Result<CharacterRecord>.Fail(
-                        PersistenceErrors.NotFoundError($"Character {record.Id} does not exist."));
+                        PersistenceErrors.NotFoundError($"Character {record.Id} does not exist.")
+                    );
                 }
 
                 if (current.Version != expectedVersion)
                 {
-                    return Result<CharacterRecord>.Fail(
-                        PersistenceErrors.ConflictError("Injected stale version."));
+                    return Result<CharacterRecord>.Fail(PersistenceErrors.ConflictError("Injected stale version."));
                 }
 
                 var stored = record with { Version = expectedVersion + 1 };
@@ -193,15 +195,17 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
     public Task<Result<ImmutableArray<CharacterRecord>>> SaveTogetherAsync(
         ImmutableArray<CharacterRecord> records,
         ImmutableArray<OutboxMessage> changes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         lock (_gate)
         {
             if (FailJointSaves > 0)
             {
                 FailJointSaves--;
-                return Task.FromResult(Result<ImmutableArray<CharacterRecord>>.Fail(
-                    PersistenceErrors.UnavailableError("Injected outage.")));
+                return Task.FromResult(
+                    Result<ImmutableArray<CharacterRecord>>.Fail(PersistenceErrors.UnavailableError("Injected outage."))
+                );
             }
 
             if (CancelJointSaves > 0)
@@ -212,8 +216,11 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
 
             if (AlwaysConflictJointSaves)
             {
-                return Task.FromResult(Result<ImmutableArray<CharacterRecord>>.Fail(
-                    PersistenceErrors.ConflictError("Injected permanent conflict.")));
+                return Task.FromResult(
+                    Result<ImmutableArray<CharacterRecord>>.Fail(
+                        PersistenceErrors.ConflictError("Injected permanent conflict.")
+                    )
+                );
             }
 
             // Unseeded characters are accepted, so most tests need no setup.
@@ -221,19 +228,27 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
             {
                 if (_stored.Count > 0 && !_stored.ContainsKey(record.Id))
                 {
-                    return Task.FromResult(Result<ImmutableArray<CharacterRecord>>.Fail(
-                        PersistenceErrors.NotFoundError("Injected missing character.")));
+                    return Task.FromResult(
+                        Result<ImmutableArray<CharacterRecord>>.Fail(
+                            PersistenceErrors.NotFoundError("Injected missing character.")
+                        )
+                    );
                 }
 
                 if (_stored.TryGetValue(record.Id, out var current) && current.Version != record.Version)
                 {
-                    return Task.FromResult(Result<ImmutableArray<CharacterRecord>>.Fail(
-                        PersistenceErrors.ConflictError("Injected stale version.")));
+                    return Task.FromResult(
+                        Result<ImmutableArray<CharacterRecord>>.Fail(
+                            PersistenceErrors.ConflictError("Injected stale version.")
+                        )
+                    );
                 }
             }
 
             ImmutableArray<CharacterRecord> stored =
-                [.. records.Select(record => record with { Version = record.Version + 1 })];
+            [
+                .. records.Select(record => record with { Version = record.Version + 1 }),
+            ];
             foreach (var record in stored)
             {
                 _stored[record.Id] = record;

@@ -17,11 +17,10 @@ public readonly record struct StructuralChange(
     StructuralChangeKind Kind,
     EntityHandle Entity,
     EntityKey Key,
-    ushort ComponentId)
+    ushort ComponentId
+)
 {
     /// <inheritdoc />
     public override string ToString() =>
-        ComponentId == 0
-            ? $"{Kind} {Entity} {Key}"
-            : $"{Kind} {Entity} {Key} component:{ComponentId}";
+        ComponentId == 0 ? $"{Kind} {Entity} {Key}" : $"{Kind} {Entity} {Key} component:{ComponentId}";
 }

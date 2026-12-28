@@ -60,7 +60,8 @@ public sealed record ListEntry(
     Action? Equip = null,
     ListBar? Bar = null,
     Portrait? Portrait = null,
-    string? Hint = null);
+    string? Hint = null
+);
 
 /// <summary>A character as the world would draw it, standing and facing the player.</summary>
 /// <param name="ClassId">The class definition.</param>
@@ -70,7 +71,8 @@ public sealed record ListEntry(
 public sealed record Portrait(Guid ClassId, Guid LookId, ImmutableArray<Guid> Equipment, int Size)
 {
     /// <summary>Equal for two portraits that look the same.</summary>
-    public string Key => $"{ClassId:N}{LookId:N}{Size}:{(Equipment.IsDefault ? string.Empty : string.Join(',', Equipment))}";
+    public string Key =>
+        $"{ClassId:N}{LookId:N}{Size}:{(Equipment.IsDefault ? string.Empty : string.Join(',', Equipment))}";
 }
 
 /// <summary>The fill and colour of a list row shown as a progress bar.</summary>
@@ -91,7 +93,8 @@ public sealed record ItemSlot(
     string Tooltip = "",
     ItemRarity Rarity = ItemRarity.Common,
     bool IsEmpty = false,
-    LookTint? Accent = null);
+    LookTint? Accent = null
+);
 
 /// <summary>An item dropped from one grid cell onto another grid cell.</summary>
 /// <param name="SourceGrid">The list name of the grid the drag started in.</param>
@@ -114,7 +117,8 @@ public readonly record struct ButtonListLayout(
     int Columns,
     int VisibleCount,
     Gum.Managers.ChildrenLayout Layout,
-    bool Wraps);
+    bool Wraps
+);
 
 /// <summary>
 /// The names a screen file may use. An instance picks one with its <c>ValueName</c>, <c>ActionName</c>,
@@ -125,34 +129,34 @@ public sealed class InterfaceBindings
     private long _version;
 
     /// <summary>A number that changes whenever a bound value may now show something else.</summary>
-    public long Version => System.Threading.Volatile.Read(ref _version);
+    public long Version => Volatile.Read(ref _version);
 
     /// <summary>Marks every bound widget for the next refresh.</summary>
-    public void Changed() => System.Threading.Interlocked.Increment(ref _version);
+    public void Changed() => Interlocked.Increment(ref _version);
 
     /// <summary>
     /// Text of a label or button, placeholder of a text box, or, for progress bars, percentages
     /// from 0 to 100.
     /// </summary>
-    public Dictionary<string, Func<string>> Values { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, Func<string>> Values { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>Progress bar fill, 0 to 100.</summary>
-    public Dictionary<string, Func<double>> Percents { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, Func<double>> Percents { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>Visibility conditions.</summary>
-    public Dictionary<string, Func<bool>> Flags { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, Func<bool>> Flags { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>Button actions.</summary>
-    public Dictionary<string, Action> Actions { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, Action> Actions { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>Rows of a container.</summary>
-    public Dictionary<string, Func<IReadOnlyList<ListEntry>>> Lists { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, Func<IReadOnlyList<ListEntry>>> Lists { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>What happens when an item is dropped onto a cell; keyed by the source grid's list name.</summary>
-    public Dictionary<string, Action<ItemGridDrop>> GridDrops { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, Action<ItemGridDrop>> GridDrops { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>Whether a grid is waiting for the server; keyed by the grid's list name.</summary>
-    public Dictionary<string, Func<bool>> GridWaiting { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, Func<bool>> GridWaiting { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// Resolves a value name that the content defines at runtime, such as a custom vital bar.
@@ -288,12 +292,13 @@ public sealed class InterfaceBindings
     /// <summary>Whether a name of one kind of variable exists.</summary>
     /// <param name="variable">The variable, such as <c>ValueName</c>.</param>
     /// <param name="name">The name the screen uses.</param>
-    public bool Knows(string variable, string name) => variable switch
-    {
-        "ValueName" => TryGetPercent(name, out _) || TryGetValue(name, out _),
-        "ActionName" => TryGetAction(name, out _),
-        "VisibleName" => TryGetFlag(name, out _),
-        "ListName" => Lists.ContainsKey(name),
-        _ => false,
-    };
+    public bool Knows(string variable, string name) =>
+        variable switch
+        {
+            "ValueName" => TryGetPercent(name, out _) || TryGetValue(name, out _),
+            "ActionName" => TryGetAction(name, out _),
+            "VisibleName" => TryGetFlag(name, out _),
+            "ListName" => Lists.ContainsKey(name),
+            _ => false,
+        };
 }

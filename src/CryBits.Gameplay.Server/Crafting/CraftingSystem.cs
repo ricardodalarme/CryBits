@@ -5,7 +5,6 @@ using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
-using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.History;
@@ -56,27 +55,36 @@ namespace CryBits.Gameplay.Server.Crafting;
     Writes = [typeof(InventoryState), typeof(CraftingSession), typeof(CraftingJob), typeof(ProfessionBook)],
     RunsAfter = ["rpg.shops", "rpg.dialogue", "rpg.events", "rpg.bank", "rpg.gathering"],
     RunsBefore = ["rpg.effects"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class CraftingSystem(
     IInventoryReservationQuery? reservations = null,
     IItemHistoryJournal? history = null,
     VariableStore? variables = null,
     PartyRegistry? parties = null,
-    IGameDay? day = null) : ISystem
+    IGameDay? day = null
+) : ISystem
 {
     /// <summary>How far a player may step from where they opened a crafting place before it closes.</summary>
     public const int LeaveRange = ShopSystem.LeaveRange - ShopSystem.InteractionRange;
 
     /// <summary>Asks for a crafting place to be opened where the player stands.</summary>
     /// <returns><see langword="false"/> when the player or the crafting place does not exist.</returns>
-    public static bool Open(World world, ContentSnapshot content, EntityHandle actor, ContentId<CraftingStationDefinition> station)
+    public static bool Open(
+        World world,
+        ContentSnapshot content,
+        EntityHandle actor,
+        ContentId<CraftingStationDefinition> station
+    )
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(content);
-        if (!world.Entities.IsAlive(actor)
+        if (
+            !world.Entities.IsAlive(actor)
             || !world.Has<CraftingSession>(actor)
             || !world.Has<Position>(actor)
-            || !content.Definitions.CraftingStations.Contains(station.Value))
+            || !content.Definitions.CraftingStations.Contains(station.Value)
+        )
         {
             return false;
         }
@@ -154,12 +162,15 @@ public sealed class CraftingSystem(
     private static void Keep(in SystemContext context, EntityHandle actor, CraftingSession session)
     {
         var world = context.World;
-        var gone = Away(world, actor)
+        var gone =
+            Away(world, actor)
             || !context.Content.Definitions.CraftingStations.Contains(session.Station.Value)
             || world.Read<Position>(actor) is var position
-                && (position.Map != session.Map
+                && (
+                    position.Map != session.Map
                     || position.Floor != Floors.Ground
-                    || position.World.DistanceSquared(session.At) > (long)LeaveRange * LeaveRange);
+                    || position.World.DistanceSquared(session.At) > (long)LeaveRange * LeaveRange
+                );
 
         if (gone)
         {
@@ -185,8 +196,12 @@ public sealed class CraftingSystem(
     private void Start(in SystemContext context, EntityHandle actor, uint sequence, in CraftRecipe command)
     {
         var world = context.World;
-        if (!world.Entities.IsAlive(actor) || !world.Has<CraftingJob>(actor) || Away(world, actor)
-            || !TryFind(context, actor, command.Recipe, out var recipe))
+        if (
+            !world.Entities.IsAlive(actor)
+            || !world.Has<CraftingJob>(actor)
+            || Away(world, actor)
+            || !TryFind(context, actor, command.Recipe, out var recipe)
+        )
         {
             Reject(context, actor, sequence, CommandRejectionReason.InvalidState);
             return;
@@ -219,7 +234,13 @@ public sealed class CraftingSystem(
             var tick = context.Tick.Tick.Value;
             using var write = world.Write<CraftingJob>(actor);
             write.Value = new CraftingJob(
-                command.Recipe, remaining, tick, tick + Math.Max(1, recipe.CraftTicks), position.Map, position.World);
+                command.Recipe,
+                remaining,
+                tick,
+                tick + Math.Max(1, recipe.CraftTicks),
+                position.Map,
+                position.World
+            );
         }
     }
 
@@ -233,12 +254,12 @@ public sealed class CraftingSystem(
         }
 
         var position = world.Read<Position>(actor);
-        CommandRejectionReason? interrupted = position.Map != job.Map || position.World != job.At
-            ? CommandRejectionReason.Moved
+        CommandRejectionReason? interrupted =
+            position.Map != job.Map || position.World != job.At ? CommandRejectionReason.Moved
             // Damage over time lands after this system, so a hit of the starting tick counts.
             : world.Has<AttackState>(actor) && world.Read<AttackState>(actor).LastHitTick >= job.StartTick
                 ? CommandRejectionReason.Attacked
-                : null;
+            : null;
         if (interrupted is { } why)
         {
             Reject(context, actor, 0, why);
@@ -253,8 +274,10 @@ public sealed class CraftingSystem(
         }
 
         // Swinging at something or preparing a spell ends the run.
-        if ((world.Has<AttackState>(actor) && world.Read<AttackState>(actor).LastSwingTick >= job.StartTick)
-            || (world.Has<Casting>(actor) && world.Read<Casting>(actor).IsCasting))
+        if (
+            (world.Has<AttackState>(actor) && world.Read<AttackState>(actor).LastSwingTick >= job.StartTick)
+            || (world.Has<Casting>(actor) && world.Read<Casting>(actor).IsCasting)
+        )
         {
             Reject(context, actor, 0, CommandRejectionReason.Occupied);
             Stop(world, actor);
@@ -274,22 +297,34 @@ public sealed class CraftingSystem(
         }
 
         using var write = world.Write<CraftingJob>(actor);
-        write.Value = job.Remaining > 1
-            ? job with { Remaining = job.Remaining - 1, StartTick = tick, FinishTick = tick + Math.Max(1, recipe.CraftTicks) }
-            : default;
+        write.Value =
+            job.Remaining > 1
+                ? job with
+                {
+                    Remaining = job.Remaining - 1,
+                    StartTick = tick,
+                    FinishTick = tick + Math.Max(1, recipe.CraftTicks),
+                }
+                : default;
     }
 
     // A recipe the player may work on where they are.
     private static bool TryFind(
-        in SystemContext context, EntityHandle actor, ContentId<RecipeDefinition> id, out RecipeDefinition recipe)
+        in SystemContext context,
+        EntityHandle actor,
+        ContentId<RecipeDefinition> id,
+        out RecipeDefinition recipe
+    )
     {
         var world = context.World;
         return context.Content.Definitions.Recipes.TryGet(id, out recipe!)
             && !recipe.Results.IsEmpty
             && world.Has<InventoryState>(actor)
             && RecipeRules.Knows(world, actor, recipe)
-            && (recipe.Station is not { } station
-                || (world.Has<CraftingSession>(actor) && world.Read<CraftingSession>(actor).Station == station));
+            && (
+                recipe.Station is not { } station
+                || (world.Has<CraftingSession>(actor) && world.Read<CraftingSession>(actor).Station == station)
+            );
     }
 
     private ConditionResult Meets(in SystemContext context, EntityHandle actor, uint salt, RecipeDefinition recipe)
@@ -302,7 +337,8 @@ public sealed class CraftingSystem(
             parties: parties,
             random: ConditionRandom.For(context, actor, salt),
             tick: context.Tick,
-            day: day);
+            day: day
+        );
         return ConditionEvaluator.EvaluateAll(in conditions, recipe.Conditions);
     }
 
@@ -318,8 +354,9 @@ public sealed class CraftingSystem(
         {
             if (!recipe.Conditions.IsDefaultOrEmpty && TryFind(context, actor, recipe.Id, out _))
             {
-                context.Events?.Emit(new RecipeCheckedEvent(
-                    actor, recipe.Id, Meets(context, actor, 0, recipe).Passed, context.Tick.Tick));
+                context.Events?.Emit(
+                    new RecipeCheckedEvent(actor, recipe.Id, Meets(context, actor, 0, recipe).Passed, context.Tick.Tick)
+                );
             }
         }
     }
@@ -331,7 +368,8 @@ public sealed class CraftingSystem(
         uint salt,
         RecipeDefinition recipe,
         out InventoryState made,
-        out InventoryState failed)
+        out InventoryState failed
+    )
     {
         var world = context.World;
         var owner = world.Entities.Key(actor);
@@ -373,7 +411,10 @@ public sealed class CraftingSystem(
         var bag = before;
         for (var index = 0; index < usable.Length; index++)
         {
-            if (!InventoryOperations.IsReserved(reservations, owner, index) && !before.GetSlot(index).Equals(usable[index]))
+            if (
+                !InventoryOperations.IsReserved(reservations, owner, index)
+                && !before.GetSlot(index).Equals(usable[index])
+            )
             {
                 bag = bag.WithSlot(index, usable[index]);
             }
@@ -382,9 +423,18 @@ public sealed class CraftingSystem(
         // A tool is looked for in what the materials leave, so one item is never both.
         foreach (var tool in recipe.Tools)
         {
-            if (!Wears(world, actor, tool.Item, tool.Amount)
-                && InventoryOperations.TryRemove(context.Content, bag, tool.Item, tool.Amount, reservations, owner, out _)
-                    != InventoryFailure.None)
+            if (
+                !Wears(world, actor, tool.Item, tool.Amount)
+                && InventoryOperations.TryRemove(
+                    context.Content,
+                    bag,
+                    tool.Item,
+                    tool.Amount,
+                    reservations,
+                    owner,
+                    out _
+                ) != InventoryFailure.None
+            )
             {
                 return CommandRejectionReason.MissingTool;
             }
@@ -393,7 +443,15 @@ public sealed class CraftingSystem(
         failed = recipe.KeepOnFailure ? before : bag;
         foreach (var part in recipe.Results)
         {
-            var failure = InventoryOperations.TryAdd(context.Content, bag, part.Item, part.Amount, reservations, owner, out bag);
+            var failure = InventoryOperations.TryAdd(
+                context.Content,
+                bag,
+                part.Item,
+                part.Amount,
+                reservations,
+                owner,
+                out bag
+            );
             if (failure != InventoryFailure.None)
             {
                 return failure == InventoryFailure.InventoryFull
@@ -436,7 +494,8 @@ public sealed class CraftingSystem(
 
         var world = context.World;
         // The odds are rolled only once the attempt could succeed, so a full bag cannot be used to roll again.
-        var succeeded = recipe.Chance >= 100
+        var succeeded =
+            recipe.Chance >= 100
             || ConditionRandom.For(context, actor, salt ^ 0x63726674u).NextInt32(100) < recipe.Chance;
         var before = world.Read<InventoryState>(actor);
         var after = succeeded ? made : failed;
@@ -450,7 +509,13 @@ public sealed class CraftingSystem(
         if (succeeded)
         {
             context.Events?.Emit(new ItemCraftedEvent(actor, recipe.Id, context.Tick.Tick));
-            ProfessionPractice.Practise(context, actor, recipe.Profession, recipe.ProfessionLevel, recipe.ProfessionExperience);
+            ProfessionPractice.Practise(
+                context,
+                actor,
+                recipe.Profession,
+                recipe.ProfessionLevel,
+                recipe.ProfessionExperience
+            );
         }
         else
         {
@@ -479,6 +544,10 @@ public sealed class CraftingSystem(
         context.Events?.Emit(new CraftingClosedEvent(actor, context.Tick.Tick));
     }
 
-    private static void Reject(in SystemContext context, EntityHandle actor, uint sequence, CommandRejectionReason reason) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+    private static void Reject(
+        in SystemContext context,
+        EntityHandle actor,
+        uint sequence,
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 }

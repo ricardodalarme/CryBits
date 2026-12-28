@@ -1,8 +1,8 @@
+using System.Collections.Immutable;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Workspace.Editing;
 
@@ -33,7 +33,8 @@ public sealed record AddChunkEdit(MapId MapId, MapChunk Chunk) : WorkspaceEdit
         if (context.TryGetDocument(Path, out _))
         {
             throw EditValidation.Reject(
-                FormattableString.Invariant($"The chunk '{Chunk.Coord.X},{Chunk.Coord.Y}' already exists."));
+                FormattableString.Invariant($"The chunk '{Chunk.Coord.X},{Chunk.Coord.Y}' already exists.")
+            );
         }
 
         return ChunkEditing.CanonicalizeOrAbsent(Chunk, definition.Revision);
@@ -63,7 +64,8 @@ public sealed record RemoveChunkEdit(MapId MapId, ChunkCoord ChunkCoord) : Works
         if (!context.TryGetDocument(Path, out _))
         {
             throw EditValidation.Reject(
-                FormattableString.Invariant($"The chunk '{ChunkCoord.X},{ChunkCoord.Y}' does not exist."));
+                FormattableString.Invariant($"The chunk '{ChunkCoord.X},{ChunkCoord.Y}' does not exist.")
+            );
         }
 
         return null;
@@ -104,7 +106,9 @@ public sealed record AddNpcPlacementEdit(MapId MapId, NpcPlacement Placement) : 
             {
                 throw EditValidation.Reject(
                     FormattableString.Invariant(
-                        $"An NPC placement already exists at '{Placement.Position.X},{Placement.Position.Y}'."));
+                        $"An NPC placement already exists at '{Placement.Position.X},{Placement.Position.Y}'."
+                    )
+                );
             }
         }
 
@@ -146,11 +150,14 @@ public sealed record RemoveNpcPlacementEdit(MapId MapId, TilePosition Position) 
         if (!removed)
         {
             throw EditValidation.Reject(
-                FormattableString.Invariant(
-                    $"No NPC placement exists at '{Position.X},{Position.Y}'."));
+                FormattableString.Invariant($"No NPC placement exists at '{Position.X},{Position.Y}'.")
+            );
         }
 
-        return definition with { Npcs = MapCollections.Sort(remaining.ToImmutable()) };
+        return definition with
+        {
+            Npcs = MapCollections.Sort(remaining.ToImmutable()),
+        };
     }
 }
 
@@ -179,10 +186,14 @@ public sealed record SetEventPlacementEdit(MapId MapId, EventPlacement Placement
         if (events.Length >= EventPlacement.MaxPerMap)
         {
             throw EditValidation.Reject(
-                FormattableString.Invariant($"A map holds at most {EventPlacement.MaxPerMap} events."));
+                FormattableString.Invariant($"A map holds at most {EventPlacement.MaxPerMap} events.")
+            );
         }
 
-        return definition with { Events = events.Add(Placement) };
+        return definition with
+        {
+            Events = events.Add(Placement),
+        };
     }
 }
 
@@ -201,7 +212,10 @@ public sealed record RemoveEventPlacementEdit(MapId MapId, Guid Key) : Workspace
         var events = definition.Events.RemoveAll(existing => existing.Key == Key);
         return events.Length == definition.Events.Length
             ? throw EditValidation.Reject("The map has no event with that key.")
-            : definition with { Events = events };
+            : definition with
+            {
+                Events = events,
+            };
     }
 }
 
@@ -236,7 +250,8 @@ public sealed record AddSpawnEdit(MapId MapId, SpawnPoint Spawn) : WorkspaceEdit
             if (spawn.Id == Spawn.Id)
             {
                 throw EditValidation.Reject(
-                    FormattableString.Invariant($"A spawn with identifier {Spawn.Id} already exists."));
+                    FormattableString.Invariant($"A spawn with identifier {Spawn.Id} already exists.")
+                );
             }
         }
 
@@ -290,11 +305,13 @@ public sealed record RemoveSpawnEdit(MapId MapId, int SpawnId) : WorkspaceEdit
 
         if (!removed)
         {
-            throw EditValidation.Reject(
-                FormattableString.Invariant($"No spawn with identifier {SpawnId} exists."));
+            throw EditValidation.Reject(FormattableString.Invariant($"No spawn with identifier {SpawnId} exists."));
         }
 
-        return definition with { Spawns = MapCollections.Sort(remaining.ToImmutable()) };
+        return definition with
+        {
+            Spawns = MapCollections.Sort(remaining.ToImmutable()),
+        };
     }
 }
 
@@ -323,10 +340,14 @@ public sealed record AddWarpEdit(MapId MapId, WarpEdge Warp) : WorkspaceEdit
             throw EditValidation.Reject("A warp target requires a non-empty map identity.");
         }
 
-        if (Warp.Target.Facing is not (Direction.None or Direction.Up or Direction.Right or Direction.Down or Direction.Left))
+        if (
+            Warp.Target.Facing
+            is not (Direction.None or Direction.Up or Direction.Right or Direction.Down or Direction.Left)
+        )
         {
             throw EditValidation.Reject(
-                FormattableString.Invariant($"'{Warp.Target.Facing}' is not a facing direction."));
+                FormattableString.Invariant($"'{Warp.Target.Facing}' is not a facing direction.")
+            );
         }
 
         foreach (var warp in definition.Warps)
@@ -334,8 +355,8 @@ public sealed record AddWarpEdit(MapId MapId, WarpEdge Warp) : WorkspaceEdit
             if (warp.From == Warp.From)
             {
                 throw EditValidation.Reject(
-                    FormattableString.Invariant(
-                        $"A warp already starts at '{Warp.From.X},{Warp.From.Y}'."));
+                    FormattableString.Invariant($"A warp already starts at '{Warp.From.X},{Warp.From.Y}'.")
+                );
             }
         }
 
@@ -376,11 +397,13 @@ public sealed record RemoveWarpEdit(MapId MapId, TilePosition From) : WorkspaceE
 
         if (!removed)
         {
-            throw EditValidation.Reject(
-                FormattableString.Invariant($"No warp starts at '{From.X},{From.Y}'."));
+            throw EditValidation.Reject(FormattableString.Invariant($"No warp starts at '{From.X},{From.Y}'."));
         }
 
-        return definition with { Warps = MapCollections.Sort(remaining.ToImmutable()) };
+        return definition with
+        {
+            Warps = MapCollections.Sort(remaining.ToImmutable()),
+        };
     }
 }
 
@@ -406,11 +429,15 @@ public sealed record AddMapAreaEdit(MapId MapId, MapArea Area) : WorkspaceEdit
             if (area.Id == Area.Id)
             {
                 throw EditValidation.Reject(
-                    FormattableString.Invariant($"A map area with identifier {Area.Id} already exists."));
+                    FormattableString.Invariant($"A map area with identifier {Area.Id} already exists.")
+                );
             }
         }
 
-        return definition with { Areas = MapCollections.Sort(definition.Areas.Add(Area)) };
+        return definition with
+        {
+            Areas = MapCollections.Sort(definition.Areas.Add(Area)),
+        };
     }
 }
 
@@ -424,7 +451,10 @@ public sealed record SetMapFightRuleEdit(MapId MapId, MapFightRule Rule) : Works
 
     /// <inheritdoc />
     internal override object? ApplyTo(IWorkspaceEditContext context, object? current) =>
-        EditValidation.RequireMap(context, MapId) with { FightRule = Rule };
+        EditValidation.RequireMap(context, MapId) with
+        {
+            FightRule = Rule,
+        };
 }
 
 /// <summary>Chooses whether each party or player gets their own copy of a map.</summary>
@@ -437,7 +467,10 @@ public sealed record SetMapCopyEdit(MapId MapId, MapCopyRule Rule) : WorkspaceEd
 
     /// <inheritdoc />
     internal override object? ApplyTo(IWorkspaceEditContext context, object? current) =>
-        EditValidation.RequireMap(context, MapId) with { Copy = Rule };
+        EditValidation.RequireMap(context, MapId) with
+        {
+            Copy = Rule,
+        };
 }
 
 /// <summary>Sets what dying on a map costs and where it leads.</summary>
@@ -450,7 +483,10 @@ public sealed record SetMapDeathRuleEdit(MapId MapId, MapDeathRule Rule) : Works
 
     /// <inheritdoc />
     internal override object? ApplyTo(IWorkspaceEditContext context, object? current) =>
-        EditValidation.RequireMap(context, MapId) with { Death = Rule };
+        EditValidation.RequireMap(context, MapId) with
+        {
+            Death = Rule,
+        };
 }
 
 /// <summary>
@@ -482,11 +518,13 @@ public sealed record RemoveMapAreaEdit(MapId MapId, int AreaId) : WorkspaceEdit
 
         if (!removed)
         {
-            throw EditValidation.Reject(
-                FormattableString.Invariant($"No map area with identifier {AreaId} exists."));
+            throw EditValidation.Reject(FormattableString.Invariant($"No map area with identifier {AreaId} exists."));
         }
 
-        return definition with { Areas = MapCollections.Sort(remaining.ToImmutable()) };
+        return definition with
+        {
+            Areas = MapCollections.Sort(remaining.ToImmutable()),
+        };
     }
 }
 
@@ -504,17 +542,19 @@ internal static class MapCollections
     /// <param name="placements">The placements to sort.</param>
     /// <returns>The sorted placements.</returns>
     internal static ImmutableArray<NpcPlacement> Sort(ImmutableArray<NpcPlacement> placements) =>
-        placements.Sort(static (left, right) =>
-        {
-            var result = left.Position.X.CompareTo(right.Position.X);
-            if (result != 0)
+        placements.Sort(
+            static (left, right) =>
             {
-                return result;
-            }
+                var result = left.Position.X.CompareTo(right.Position.X);
+                if (result != 0)
+                {
+                    return result;
+                }
 
-            result = left.Position.Y.CompareTo(right.Position.Y);
-            return result != 0 ? result : left.Npc.Value.CompareTo(right.Npc.Value);
-        });
+                result = left.Position.Y.CompareTo(right.Position.Y);
+                return result != 0 ? result : left.Npc.Value.CompareTo(right.Npc.Value);
+            }
+        );
 
     /// <summary>Sorts map areas by map-local identifier.</summary>
     /// <param name="areas">The areas to sort.</param>
@@ -532,9 +572,11 @@ internal static class MapCollections
     /// <param name="warps">The warps to sort.</param>
     /// <returns>The sorted warps.</returns>
     internal static ImmutableArray<WarpEdge> Sort(ImmutableArray<WarpEdge> warps) =>
-        warps.Sort(static (left, right) =>
-        {
-            var result = left.From.X.CompareTo(right.From.X);
-            return result != 0 ? result : left.From.Y.CompareTo(right.From.Y);
-        });
+        warps.Sort(
+            static (left, right) =>
+            {
+                var result = left.From.X.CompareTo(right.From.X);
+                return result != 0 ? result : left.From.Y.CompareTo(right.From.Y);
+            }
+        );
 }

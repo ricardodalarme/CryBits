@@ -1,4 +1,3 @@
-using CryBits.Core.Math;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
 
@@ -15,21 +14,109 @@ internal static class MinimapGlyphs
     private static readonly Rgba Outline = new(12, 14, 22, 240);
 
     // One string per row; '#' is a lit pixel.
-    private static readonly string[] Enemy = ["##...##", ".##.##.", "..###..", "...#...", "..###..", ".##.##.", "##...##"];
-    private static readonly string[] Boss = [".#####.", "#######", "#..#..#", "#######", "###.###", ".#####.", ".#.#.#."];
-    private static readonly string[] Friendly = [".......", "..###..", ".#####.", ".#####.", ".#####.", "..###..", "......."];
-    private static readonly string[] Shop = [".##.##.", "..###..", "..###..", ".#####.", "##...##", "#######", ".#####."];
-    private static readonly string[] QuestOffer = ["..###..", "..###..", "..###..", "..###..", ".......", "..###..", "..###.."];
-    private static readonly string[] QuestReady = [".#####.", "##...##", "....##.", "...##..", "...##..", ".......", "...##.."];
-    private static readonly string[] Death = ["..###..", "..###..", "#######", "#######", "..###..", "..###..", "..###.."];
-    private static readonly string[] Own = ["##.....", "#####..", "#######", "#####..", "##.....", "##.....", "##....."];
-    private static readonly string[] Party = ["...#...", "..###..", ".##.##.", "##...##", ".##.##.", "..###..", "...#..."];
+    private static readonly string[] Enemy =
+    [
+        "##...##",
+        ".##.##.",
+        "..###..",
+        "...#...",
+        "..###..",
+        ".##.##.",
+        "##...##",
+    ];
+    private static readonly string[] Boss =
+    [
+        ".#####.",
+        "#######",
+        "#..#..#",
+        "#######",
+        "###.###",
+        ".#####.",
+        ".#.#.#.",
+    ];
+    private static readonly string[] Friendly =
+    [
+        ".......",
+        "..###..",
+        ".#####.",
+        ".#####.",
+        ".#####.",
+        "..###..",
+        ".......",
+    ];
+    private static readonly string[] Shop =
+    [
+        ".##.##.",
+        "..###..",
+        "..###..",
+        ".#####.",
+        "##...##",
+        "#######",
+        ".#####.",
+    ];
+    private static readonly string[] QuestOffer =
+    [
+        "..###..",
+        "..###..",
+        "..###..",
+        "..###..",
+        ".......",
+        "..###..",
+        "..###..",
+    ];
+    private static readonly string[] QuestReady =
+    [
+        ".#####.",
+        "##...##",
+        "....##.",
+        "...##..",
+        "...##..",
+        ".......",
+        "...##..",
+    ];
+    private static readonly string[] Death =
+    [
+        "..###..",
+        "..###..",
+        "#######",
+        "#######",
+        "..###..",
+        "..###..",
+        "..###..",
+    ];
+    private static readonly string[] Own =
+    [
+        "##.....",
+        "#####..",
+        "#######",
+        "#####..",
+        "##.....",
+        "##.....",
+        "##.....",
+    ];
+    private static readonly string[] Party =
+    [
+        "...#...",
+        "..###..",
+        ".##.##.",
+        "##...##",
+        ".##.##.",
+        "..###..",
+        "...#...",
+    ];
 
     /// <summary>Draws a mark's shape centred on a pixel, in pixels of side unit with a dark rim.</summary>
     public static void Append(
-        DrawListBuilder builder, MinimapMarkKind kind, float cx, float cy, int unit, int rim, int sort)
+        DrawListBuilder builder,
+        MinimapMarkKind kind,
+        float cx,
+        float cy,
+        int unit,
+        int rim,
+        int sort
+    )
     {
-        (string[] rows, Rgba color) = kind switch
+        (var rows, var color) = kind switch
         {
             MinimapMarkKind.Enemy => (Enemy, new Rgba(240, 82, 70, 255)),
             MinimapMarkKind.Boss => (Boss, new Rgba(226, 100, 232, 255)),
@@ -42,8 +129,8 @@ internal static class MinimapGlyphs
             _ => (Friendly, new Rgba(244, 244, 236, 255)),
         };
 
-        float left = cx - (Size * unit / 2);
-        float top = cy - (Size * unit / 2);
+        var left = cx - (Size * unit / 2);
+        var top = cy - (Size * unit / 2);
 
         // The dark rim goes under the whole shape, then the shape on top.
         for (var pass = 0; pass < 2; pass++)
@@ -64,15 +151,19 @@ internal static class MinimapGlyphs
                     }
 
                     var grow = pass == 0 ? rim : 0;
-                    builder.Add(new DrawQuad(
-                        new RectF(
-                            left + (x * unit) - grow,
-                            top + (y * unit) - grow,
-                            (length * unit) + (grow * 2),
-                            unit + (grow * 2)),
-                        pass == 0 ? Outline : color,
-                        SceneLayers.Overlays,
-                        sort + pass));
+                    builder.Add(
+                        new DrawQuad(
+                            new RectF(
+                                left + (x * unit) - grow,
+                                top + (y * unit) - grow,
+                                (length * unit) + (grow * 2),
+                                unit + (grow * 2)
+                            ),
+                            pass == 0 ? Outline : color,
+                            SceneLayers.Overlays,
+                            sort + pass
+                        )
+                    );
                     x += length;
                 }
             }

@@ -1,7 +1,3 @@
-using CryBits.Gameplay.Shared.Chat;
-using CryBits.Contracts.Common;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Party;
 using CryBits.Client.Commands;
 using CryBits.Client.Events;
 using CryBits.Client.Prediction;
@@ -9,9 +5,13 @@ using CryBits.Client.Replication;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Party;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Events;
@@ -25,8 +25,8 @@ public sealed class ClientEventStreamTests
     public void TwoReaders_SeeEveryEventInTheSameOrder()
     {
         var stream = new ClientEventStream();
-        ClientEventReader first = stream.Subscribe();
-        ClientEventReader second = stream.Subscribe();
+        var first = stream.Subscribe();
+        var second = stream.Subscribe();
 
         stream.Publish(ClientEvent.Chat(1, Local, ChatChannel.Local, "one"));
         stream.Publish(ClientEvent.Chat(2, Local, ChatChannel.Local, "two"));
@@ -46,14 +46,14 @@ public sealed class ClientEventStreamTests
     public void Readers_AreIndependentCursors()
     {
         var stream = new ClientEventStream();
-        ClientEventReader reader = stream.Subscribe();
+        var reader = stream.Subscribe();
 
         stream.Publish(ClientEvent.EntityMoved(1, Local));
-        Assert.True(reader.TryRead(out ClientEvent first));
+        Assert.True(reader.TryRead(out var first));
         Assert.False(reader.TryRead(out _));
 
         stream.Publish(ClientEvent.EntityDied(2, Local, EntityKey.Empty));
-        Assert.True(reader.TryRead(out ClientEvent second));
+        Assert.True(reader.TryRead(out var second));
 
         Assert.IsType<EntityMovedRaised>(first);
         Assert.IsType<EntityDiedRaised>(second);
@@ -63,7 +63,7 @@ public sealed class ClientEventStreamTests
     public void ASlowReader_SkipsToTheOldestRetainedEventAndCountsTheGap()
     {
         var stream = new ClientEventStream(capacity: 2);
-        ClientEventReader reader = stream.Subscribe();
+        var reader = stream.Subscribe();
 
         for (var tick = 1; tick <= 5; tick++)
         {
@@ -71,7 +71,7 @@ public sealed class ClientEventStreamTests
         }
 
         Assert.True(reader.HasOverflowed);
-        Assert.True(reader.TryRead(out ClientEvent first));
+        Assert.True(reader.TryRead(out var first));
         Assert.Equal(4ul, first.ServerTick);
 
         var drained = new List<ClientEvent>();
@@ -89,7 +89,7 @@ public sealed class ClientEventStreamTests
             stream.Publish(ClientEvent.EntityMoved((ulong)tick, Local));
         }
 
-        ClientEventReader reader = stream.SubscribeFrom(0);
+        var reader = stream.SubscribeFrom(0);
         var drained = new List<ClientEvent>();
 
         Assert.Equal(2, reader.Drain(drained));
@@ -101,7 +101,7 @@ public sealed class ClientEventStreamTests
     public void Clear_KeepsTheSequenceMonotonicSoAnUnDrainedReaderContinues()
     {
         var stream = new ClientEventStream();
-        ClientEventReader reader = stream.Subscribe();
+        var reader = stream.Subscribe();
         stream.Publish(ClientEvent.EntityMoved(1, Local));
 
         stream.Clear();
@@ -111,7 +111,7 @@ public sealed class ClientEventStreamTests
         // counts the gap, and reads the event published after the clear instead of stalling forever.
         Assert.Equal(2, stream.PublishedEvents);
         Assert.True(reader.HasOverflowed);
-        Assert.True(reader.TryRead(out ClientEvent after));
+        Assert.True(reader.TryRead(out var after));
         Assert.Equal(9ul, after.ServerTick);
         Assert.Equal(1, reader.DroppedEvents);
     }
@@ -120,7 +120,7 @@ public sealed class ClientEventStreamTests
     public void Clear_AfterADrain_PublishesTheNextEventToTheSameReader()
     {
         var stream = new ClientEventStream();
-        ClientEventReader reader = stream.Subscribe();
+        var reader = stream.Subscribe();
         stream.Publish(ClientEvent.EntityMoved(1, Local));
 
         var first = new List<ClientEvent>();
@@ -141,10 +141,10 @@ public sealed class ClientEventStreamTests
     [Fact]
     public void ClientEvent_KeepsKindSpecificPayloads()
     {
-        Guid item = Guid.Parse("12345678-1234-4234-8234-123456789abc");
-        ClientEvent shop = ClientEvent.Shop(7, Local, new ContentId<CryBits.Content.Definitions.ItemDefinition>(item), 3, 90);
-        ClientEvent damage = ClientEvent.Damage(8, Local, SnapshotFactory.NewKey(0x02), 12, critical: true);
-        ClientEvent party = ClientEvent.Party(9, Local, PartyChangeKind.Joined);
+        var item = Guid.Parse("12345678-1234-4234-8234-123456789abc");
+        var shop = ClientEvent.Shop(7, Local, new ContentId<CryBits.Content.Definitions.ItemDefinition>(item), 3, 90);
+        var damage = ClientEvent.Damage(8, Local, SnapshotFactory.NewKey(0x02), 12, critical: true);
+        var party = ClientEvent.Party(9, Local, PartyChangeKind.Joined);
 
         Assert.Equal(3, shop.Amount);
         Assert.Equal(90, shop.Price);
@@ -160,31 +160,52 @@ public sealed class ClientEventStreamTests
         var world = new ReplicaWorld();
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync, prediction: null);
-        ClientEventReader reader = runtime.Events.Subscribe();
+        var reader = runtime.Events.Subscribe();
 
-        runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            serverTick: 100,
-            spawns: [SnapshotFactory.PlayerSpawn(7, Local, 1, 1)])));
+        runtime.ApplySnapshot(
+            SnapshotFactory.Decode(
+                SnapshotFactory.Encode(
+                    1,
+                    keyframe: true,
+                    serverTick: 100,
+                    spawns: [SnapshotFactory.PlayerSpawn(7, Local, 1, 1)]
+                )
+            )
+        );
 
-        runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            2,
-            baselineSequence: 1,
-            serverTick: 110,
-            updates: [SnapshotFactory.Update(7, ReplicaComponentMask.Position(2, 2, (2 * 1024) + 512, (2 * 1024) + 512, Direction.Down))])));
+        runtime.ApplySnapshot(
+            SnapshotFactory.Decode(
+                SnapshotFactory.Encode(
+                    2,
+                    baselineSequence: 1,
+                    serverTick: 110,
+                    updates:
+                    [
+                        SnapshotFactory.Update(
+                            7,
+                            ReplicaComponentMask.Position(2, 2, (2 * 1024) + 512, (2 * 1024) + 512, Direction.Down)
+                        ),
+                    ]
+                )
+            )
+        );
 
-        runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            3,
-            baselineSequence: 2,
-            serverTick: 120,
-            updates: [SnapshotFactory.Update(7, ReplicaComponentMask.Vitals(0, 0, 100, 50))])));
+        runtime.ApplySnapshot(
+            SnapshotFactory.Decode(
+                SnapshotFactory.Encode(
+                    3,
+                    baselineSequence: 2,
+                    serverTick: 120,
+                    updates: [SnapshotFactory.Update(7, ReplicaComponentMask.Vitals(0, 0, 100, 50))]
+                )
+            )
+        );
 
-        runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            4,
-            baselineSequence: 3,
-            serverTick: 130,
-            despawns: [SnapshotFactory.Despawn(7)])));
+        runtime.ApplySnapshot(
+            SnapshotFactory.Decode(
+                SnapshotFactory.Encode(4, baselineSequence: 3, serverTick: 130, despawns: [SnapshotFactory.Despawn(7)])
+            )
+        );
 
         var events = new List<ClientEvent>();
         Assert.Equal(3, reader.Drain(events));
@@ -192,7 +213,8 @@ public sealed class ClientEventStreamTests
         // Losing all health publishes nothing: the server's death event is the one report of it.
         Assert.Equal(
             new[] { typeof(EntitySpawnedRaised), typeof(EntityMovedRaised), typeof(EntityDespawnedRaised) },
-            events.Select(static item => item.GetType()));
+            events.Select(static item => item.GetType())
+        );
         Assert.Equal(new ulong[] { 100, 110, 130 }, events.Select(static item => item.ServerTick));
         Assert.All(events, item => Assert.Equal(Local, item.Subject));
     }
@@ -203,35 +225,48 @@ public sealed class ClientEventStreamTests
         var world = new ReplicaWorld();
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
         var runtime = new ClientRuntime(sync);
-        ClientEventReader reader = runtime.Events.Subscribe();
+        var reader = runtime.Events.Subscribe();
 
-        EntityKey oldFirst = SnapshotFactory.NewKey(0x11);
-        EntityKey oldSecond = SnapshotFactory.NewKey(0x12);
-        EntityKey newcomer = SnapshotFactory.NewKey(0x13);
+        var oldFirst = SnapshotFactory.NewKey(0x11);
+        var oldSecond = SnapshotFactory.NewKey(0x12);
+        var newcomer = SnapshotFactory.NewKey(0x13);
 
-        runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            spawns:
-            [
-                SnapshotFactory.PlayerSpawn(7, oldFirst, 1, 1),
-                SnapshotFactory.PlayerSpawn(8, oldSecond, 2, 2),
-            ])));
+        runtime.ApplySnapshot(
+            SnapshotFactory.Decode(
+                SnapshotFactory.Encode(
+                    1,
+                    keyframe: true,
+                    spawns:
+                    [
+                        SnapshotFactory.PlayerSpawn(7, oldFirst, 1, 1),
+                        SnapshotFactory.PlayerSpawn(8, oldSecond, 2, 2),
+                    ]
+                )
+            )
+        );
 
-        reader.Drain(new List<ClientEvent>());
+        reader.Drain([]);
 
         // A keyframe replaces the live set without a despawn per dropped entity. The stream must tell the
         // UI to rebuild before it sees the new spawns, or the UI keeps ghosts of the old entities.
-        runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            2,
-            keyframe: true,
-            serverTick: 200,
-            spawns: [SnapshotFactory.PlayerSpawn(9, newcomer, 5, 5)])));
+        runtime.ApplySnapshot(
+            SnapshotFactory.Decode(
+                SnapshotFactory.Encode(
+                    2,
+                    keyframe: true,
+                    serverTick: 200,
+                    spawns: [SnapshotFactory.PlayerSpawn(9, newcomer, 5, 5)]
+                )
+            )
+        );
 
         var events = new List<ClientEvent>();
         Assert.Equal(2, reader.Drain(events));
 
-        Assert.Equal(new[] { typeof(ReplicaResetRaised), typeof(EntitySpawnedRaised) }, events.Select(static item => item.GetType()));
+        Assert.Equal(
+            new[] { typeof(ReplicaResetRaised), typeof(EntitySpawnedRaised) },
+            events.Select(static item => item.GetType())
+        );
         Assert.Equal(200ul, events[0].ServerTick);
         Assert.Equal(EntityKey.Empty, events[0].Subject);
         Assert.Equal(newcomer, events[1].Subject);
@@ -249,40 +284,48 @@ public sealed class ClientEventStreamTests
         var world = new ReplicaWorld();
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
-        ClientEventReader reader = runtime.Events.Subscribe();
-        byte[] keyframe = SnapshotFactory.Encode(
-            5,
-            keyframe: true,
-            spawns: [SnapshotFactory.PlayerSpawn(7, Local, 1, 1)]);
+        var reader = runtime.Events.Subscribe();
+        var keyframe = SnapshotFactory.Encode(5, keyframe: true, spawns: [SnapshotFactory.PlayerSpawn(7, Local, 1, 1)]);
         runtime.ApplySnapshot(SnapshotFactory.Decode(keyframe));
 
         var drained = new List<ClientEvent>();
         reader.Drain(drained);
         runtime.ApplySnapshot(SnapshotFactory.Decode(keyframe));
 
-        Assert.Equal(0, reader.Drain(new List<ClientEvent>()));
+        Assert.Equal(0, reader.Drain([]));
         Assert.Single(drained);
     }
 
     [Fact]
     public void Runtime_ReconcilesTheLocalPredictionFromTheSnapshotPlacement()
     {
-        var rules = new MovementRules(walkUnitsPerTick: 256, runUnitsPerTick: 512, diagonalCostNumerator: 2, diagonalCostDenominator: 2);
+        var rules = new MovementRules(
+            walkUnitsPerTick: 256,
+            runUnitsPerTick: 512,
+            diagonalCostNumerator: 2,
+            diagonalCostDenominator: 2
+        );
         var start = new Position(
             new MapId(Guid.Parse("55555555-5555-4555-8555-555555555555")),
             new WorldPosition(512, 512),
-            Direction.Right);
+            Direction.Right
+        );
 
         var world = new ReplicaWorld();
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var prediction = new PredictionQueue(new EntityHandle(1, 1), start, new OpenFloor(), rules);
         var runtime = new ClientRuntime(sync, prediction);
 
-        SnapshotSyncResult result = runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            ackInputSequence: 3,
-            spawns: [SnapshotFactory.PlayerSpawn(7, Local, 4, 6)])));
+        var result = runtime.ApplySnapshot(
+            SnapshotFactory.Decode(
+                SnapshotFactory.Encode(
+                    1,
+                    keyframe: true,
+                    ackInputSequence: 3,
+                    spawns: [SnapshotFactory.PlayerSpawn(7, Local, 4, 6)]
+                )
+            )
+        );
 
         Assert.True(result.Applied);
         Assert.Equal(new TilePosition(4, 6), prediction.AuthoritativePosition.Tile);
@@ -292,33 +335,47 @@ public sealed class ClientEventStreamTests
     [Fact]
     public void Runtime_CommandRejectionIsPublishedAndRetiresTheCommand()
     {
-        var rules = new MovementRules(walkUnitsPerTick: 256, runUnitsPerTick: 512, diagonalCostNumerator: 2, diagonalCostDenominator: 2);
+        var rules = new MovementRules(
+            walkUnitsPerTick: 256,
+            runUnitsPerTick: 512,
+            diagonalCostNumerator: 2,
+            diagonalCostDenominator: 2
+        );
         var start = new Position(
             new MapId(Guid.Parse("55555555-5555-4555-8555-555555555555")),
             new WorldPosition(512, 512),
-            Direction.Right);
+            Direction.Right
+        );
 
         var world = new ReplicaWorld();
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var prediction = new PredictionQueue(new EntityHandle(1, 1), start, new OpenFloor(), rules);
         var runtime = new ClientRuntime(sync, prediction);
-        ClientEventReader reader = runtime.Events.Subscribe();
-        prediction.Predict(PendingCommand.Move(4, CryBits.Contracts.Movement.Free.Heading.Right, MovementMode.Walk));
+        var reader = runtime.Events.Subscribe();
+        prediction.Predict(PendingCommand.Move(4, Contracts.Movement.Free.Heading.Right, MovementMode.Walk));
 
-        bool removed = runtime.ApplyCommandRejection(
-            new CommandRejectedEvent(new EntityHandle(1, 1), 4, CommandRejectionReason.InvalidState, new Tick(42)));
+        var removed = runtime.ApplyCommandRejection(
+            new CommandRejectedEvent(new EntityHandle(1, 1), 4, CommandRejectionReason.InvalidState, new Tick(42))
+        );
 
         Assert.True(removed);
-        Assert.True(reader.TryRead(out ClientEvent rejected));
+        Assert.True(reader.TryRead(out var rejected));
         Assert.IsType<CommandRejectedRaised>(rejected);
         Assert.Equal(42ul, rejected.ServerTick);
         Assert.Equal((int)CommandRejectionReason.InvalidState, rejected.Detail);
         Assert.Empty(prediction.Unacked);
 
-        runtime.ApplyCommandRejection(new CommandRejectedEvent(
-            new EntityHandle(1, 1), 5, CommandRejectionReason.Custom, new Tick(43), RefusalText.From("mining.too_hard")));
+        runtime.ApplyCommandRejection(
+            new CommandRejectedEvent(
+                new EntityHandle(1, 1),
+                5,
+                CommandRejectionReason.Custom,
+                new Tick(43),
+                RefusalText.From("mining.too_hard")
+            )
+        );
 
-        Assert.True(reader.TryRead(out ClientEvent own));
+        Assert.True(reader.TryRead(out var own));
         Assert.Equal("mining.too_hard", own.Message);
     }
 
@@ -328,11 +385,11 @@ public sealed class ClientEventStreamTests
         var world = new ReplicaWorld();
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
         var runtime = new ClientRuntime(sync);
-        ClientEventReader reader = runtime.Events.Subscribe();
+        var reader = runtime.Events.Subscribe();
 
         runtime.Publish(ClientEvent.Chat(11, Local, ChatChannel.Global, "hello"));
 
-        Assert.True(reader.TryRead(out ClientEvent chat));
+        Assert.True(reader.TryRead(out var chat));
         Assert.IsType<ChatRaised>(chat);
         Assert.Equal("hello", chat.Message);
         Assert.Equal(ChatChannel.Global, chat.Channel);
@@ -344,16 +401,18 @@ public sealed class ClientEventStreamTests
         var world = new ReplicaWorld();
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
-        ClientEventReader reader = runtime.Events.Subscribe();
-        runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            spawns: [SnapshotFactory.PlayerSpawn(7, Local, 1, 1)])));
+        var reader = runtime.Events.Subscribe();
+        runtime.ApplySnapshot(
+            SnapshotFactory.Decode(
+                SnapshotFactory.Encode(1, keyframe: true, spawns: [SnapshotFactory.PlayerSpawn(7, Local, 1, 1)])
+            )
+        );
 
         var start = new Position(
             new MapId(Guid.Parse("55555555-5555-4555-8555-555555555555")),
             new WorldPosition(512, 512),
-            Direction.Right);
+            Direction.Right
+        );
         runtime.Reset(start);
 
         Assert.Equal(0, world.Count);
@@ -368,7 +427,7 @@ public sealed class ClientEventStreamTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new ClientEventStream(0));
     }
 
-    private sealed class OpenFloor : CryBits.Contracts.Movement.Free.IWallGrid
+    private sealed class OpenFloor : Contracts.Movement.Free.IWallGrid
     {
         public bool IsSolid(TilePosition tile) => false;
     }

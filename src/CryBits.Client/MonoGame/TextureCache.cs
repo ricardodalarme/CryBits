@@ -25,7 +25,6 @@ public sealed class TextureCache : ITextureCache
     private readonly Dictionary<AssetId, ITextureHandle> _textures = [];
 
     private ITextureHandle? _white;
-    private ContentRevision _revision = ContentRevision.Empty;
     private bool _disposed;
 
     /// <summary>Creates a cache over an image source and a texture factory.</summary>
@@ -44,7 +43,7 @@ public sealed class TextureCache : ITextureCache
     }
 
     /// <inheritdoc />
-    public ContentRevision Revision => _revision;
+    public ContentRevision Revision { get; private set; } = ContentRevision.Empty;
 
     /// <summary>The number of uploaded asset textures, excluding the white identity texture.</summary>
     public int Count => _textures.Count;
@@ -54,17 +53,17 @@ public sealed class TextureCache : ITextureCache
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (_textures.TryGetValue(id, out ITextureHandle? cached))
+        if (_textures.TryGetValue(id, out var cached))
         {
             return cached;
         }
 
-        if (!_source.TryGet(id, out AssetImage? image))
+        if (!_source.TryGet(id, out var image))
         {
             return null;
         }
 
-        ITextureHandle texture = _factory.Create(image);
+        var texture = _factory.Create(image);
         _textures.Add(id, texture);
         return texture;
     }
@@ -82,13 +81,13 @@ public sealed class TextureCache : ITextureCache
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (_revision == revision)
+        if (Revision == revision)
         {
             return;
         }
 
         DisposeUploads();
-        _revision = revision;
+        Revision = revision;
     }
 
     /// <inheritdoc />
@@ -105,7 +104,7 @@ public sealed class TextureCache : ITextureCache
 
     private void DisposeUploads()
     {
-        foreach (ITextureHandle texture in _textures.Values)
+        foreach (var texture in _textures.Values)
         {
             texture.Dispose();
         }

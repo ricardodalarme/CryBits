@@ -1,11 +1,11 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Serialization;
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 
 namespace CryBits.Content.Pipeline.Folders;
 
@@ -20,7 +20,8 @@ internal static partial class DefinitionJson
         string relativePath,
         ContentVocabulary effects,
         CompileDiagnosticBag diagnostics,
-        IReadOnlyDictionary<ContentType, List<object>> into)
+        IReadOnlyDictionary<ContentType, List<object>> into
+    )
     {
         var source = CompileSources.Document(relativePath);
         byte[] bytes;
@@ -30,7 +31,12 @@ internal static partial class DefinitionJson
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            diagnostics.Error(CompileDiagnosticCodes.ReadFailed, "The document cannot be read.", source, "Check the file permissions and recompile.");
+            diagnostics.Error(
+                CompileDiagnosticCodes.ReadFailed,
+                "The document cannot be read.",
+                source,
+                "Check the file permissions and recompile."
+            );
             return;
         }
 
@@ -43,7 +49,12 @@ internal static partial class DefinitionJson
         using var document = JsonDocument.Parse(text);
         if (document.RootElement.ValueKind != JsonValueKind.Object)
         {
-            diagnostics.Error(CompileDiagnosticCodes.InvalidDocument, "A definition file is a JSON object of lists.", source, "Write { \"items\": [ ... ] }.");
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidDocument,
+                "A definition file is a JSON object of lists.",
+                source,
+                "Write { \"items\": [ ... ] }."
+            );
             return;
         }
 
@@ -56,7 +67,8 @@ internal static partial class DefinitionJson
                     CompileDiagnosticCodes.InvalidDocument,
                     FormattableString.Invariant($"'{property.Name}' is not a list of definitions."),
                     source,
-                    "Use one of: " + string.Join(", ", ContentType.BuiltIn.Select(static found => found.ListName)) + ".");
+                    "Use one of: " + string.Join(", ", ContentType.BuiltIn.Select(static found => found.ListName)) + "."
+                );
                 continue;
             }
 
@@ -78,12 +90,18 @@ internal static partial class DefinitionJson
         ContentType list,
         string source,
         ContentVocabulary effects,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         var definition = ReadValue(entry, list.RecordType, source, effects, diagnostics);
         if (definition is not null && list.IdOf(definition) == Guid.Empty)
         {
-            diagnostics.Error(CompileDiagnosticCodes.InvalidValue, "The field 'id' is required.", source, "Give the definition its own GUID.");
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                "The field 'id' is required.",
+                source,
+                "Give the definition its own GUID."
+            );
             return null;
         }
 
@@ -96,7 +114,8 @@ internal static partial class DefinitionJson
         Type type,
         string source,
         ContentVocabulary effects,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         var options = ContentJson.Options(effects);
         try
@@ -104,17 +123,27 @@ internal static partial class DefinitionJson
             var value = entry.Deserialize(type, options);
             if (value is null)
             {
-                diagnostics.Error(CompileDiagnosticCodes.InvalidDocument, "An entry cannot be null.", source, "Remove the entry.");
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidDocument,
+                    "An entry cannot be null.",
+                    source,
+                    "Remove the entry."
+                );
             }
 
             return value;
         }
-        catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException or NotSupportedException)
+        catch (Exception exception)
+            when (exception is JsonException or ArgumentException or InvalidOperationException or NotSupportedException)
         {
             var (code, message) = Explain(exception, options, effects);
             var path = PathOf(exception);
             // The content model refuses a null entry without saying which list holds it.
-            if (exception is ArgumentException && string.IsNullOrEmpty(path) && NullEntry(entry, string.Empty) is { } at)
+            if (
+                exception is ArgumentException
+                && string.IsNullOrEmpty(path)
+                && NullEntry(entry, string.Empty) is { } at
+            )
             {
                 (message, path) = (FormattableString.Invariant($"A list cannot hold a null entry, at '{at}'."), at);
             }
@@ -130,7 +159,8 @@ internal static partial class DefinitionJson
     {
         if (element.ValueKind == JsonValueKind.Object)
         {
-            return element.EnumerateObject()
+            return element
+                .EnumerateObject()
                 .Select(field => NullEntry(field.Value, path.Length == 0 ? field.Name : $"{path}.{field.Name}"))
                 .FirstOrDefault(static found => found is not null);
         }
@@ -140,12 +170,15 @@ internal static partial class DefinitionJson
             return null;
         }
 
-        return element.EnumerateArray()
-            .Select((item, index) =>
-            {
-                var at = FormattableString.Invariant($"{path}[{index}]");
-                return item.ValueKind == JsonValueKind.Null ? at : NullEntry(item, at);
-            })
+        return element
+            .EnumerateArray()
+            .Select(
+                (item, index) =>
+                {
+                    var at = FormattableString.Invariant($"{path}[{index}]");
+                    return item.ValueKind == JsonValueKind.Null ? at : NullEntry(item, at);
+                }
+            )
             .FirstOrDefault(static found => found is not null);
     }
 
@@ -172,46 +205,66 @@ internal static partial class DefinitionJson
     private static (string Code, string Message) Explain(
         Exception exception,
         JsonSerializerOptions options,
-        ContentVocabulary effects)
+        ContentVocabulary effects
+    )
     {
         var message = exception.Message;
         var path = PathOf(exception);
         var at = string.IsNullOrEmpty(path) ? string.Empty : FormattableString.Invariant($" at '{path}'");
         if (UnknownField().Match(message) is { Success: true } unknown)
         {
-            return (CompileDiagnosticCodes.UnknownField, FormattableString.Invariant(
-                $"'{unknown.Groups[1].Value}' is not a field{at}.{FieldsOf(unknown.Groups[2].Value, options, effects)}"));
+            return (
+                CompileDiagnosticCodes.UnknownField,
+                FormattableString.Invariant(
+                    $"'{unknown.Groups[1].Value}' is not a field{at}.{FieldsOf(unknown.Groups[2].Value, options, effects)}"
+                )
+            );
         }
 
         if (UnknownKind().Match(message) is { Success: true } kind)
         {
-            var code = path?.Contains("ffects", StringComparison.Ordinal) == true
-                ? CompileDiagnosticCodes.UnknownEffectType
-                : CompileDiagnosticCodes.UnknownEnum;
-            return (code, FormattableString.Invariant(
-                $"'{kind.Groups[1].Value}' is not a known type{at}.{KindsFor(path, options)}"));
+            var code =
+                path?.Contains("ffects", StringComparison.Ordinal) == true
+                    ? CompileDiagnosticCodes.UnknownEffectType
+                    : CompileDiagnosticCodes.UnknownEnum;
+            return (
+                code,
+                FormattableString.Invariant(
+                    $"'{kind.Groups[1].Value}' is not a known type{at}.{KindsFor(path, options)}"
+                )
+            );
         }
 
         if (NoKind().Match(message) is { Success: true } none)
         {
             var (discriminator, names) = Kinds(none.Groups[1].Value, options);
-            return (CompileDiagnosticCodes.InvalidValue, FormattableString.Invariant(
-                $"'{discriminator}' is required{at}. Use one of: {names}."));
+            return (
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"'{discriminator}' is required{at}. Use one of: {names}.")
+            );
         }
 
         if (MissingFields().Match(message) is { Success: true } missing)
         {
-            return (CompileDiagnosticCodes.InvalidValue, FormattableString.Invariant(
-                $"Required fields are missing{at}: {missing.Groups[1].Value.TrimEnd('.')}."));
+            return (
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"Required fields are missing{at}: {missing.Groups[1].Value.TrimEnd('.')}.")
+            );
         }
 
         if (message.Contains("could not be converted", StringComparison.Ordinal))
         {
-            return (CompileDiagnosticCodes.InvalidDocument, FormattableString.Invariant($"The value{at} has the wrong type."));
+            return (
+                CompileDiagnosticCodes.InvalidDocument,
+                FormattableString.Invariant($"The value{at} has the wrong type.")
+            );
         }
 
-        var first = message.Split(" Path:", 2)[0] + (at.Length > 0 ? FormattableString.Invariant($" (field{at})") : string.Empty);
-        var found = message.Contains(" is not a value of ", StringComparison.Ordinal) ? CompileDiagnosticCodes.UnknownEnum
+        var first =
+            message.Split(" Path:", 2)[0]
+            + (at.Length > 0 ? FormattableString.Invariant($" (field{at})") : string.Empty);
+        var found =
+            message.Contains(" is not a value of ", StringComparison.Ordinal) ? CompileDiagnosticCodes.UnknownEnum
             : message.StartsWith("An id is written", StringComparison.Ordinal) ? CompileDiagnosticCodes.InvalidId
             : CompileDiagnosticCodes.InvalidValue;
         return (found, first);
@@ -220,13 +273,19 @@ internal static partial class DefinitionJson
     // Only a JsonException carries the path; the others write it into the message.
     private static string? PathOf(Exception exception) =>
         (exception as JsonException)?.Path?.TrimStart('$', '.')
-        ?? (PathInMessage().Match(exception.Message) is { Success: true } found ? found.Groups[1].Value.TrimStart('.') : null);
+        ?? (
+            PathInMessage().Match(exception.Message) is { Success: true } found
+                ? found.Groups[1].Value.TrimStart('.')
+                : null
+        );
 
     private static (string Discriminator, string Names) Kinds(string baseType, JsonSerializerOptions options)
     {
         var polymorphism = options.GetTypeInfo(typeof(Effect).Assembly.GetType(baseType)!).PolymorphismOptions!;
-        return (polymorphism.TypeDiscriminatorPropertyName,
-            string.Join(", ", polymorphism.DerivedTypes.Select(static derived => (string)derived.TypeDiscriminator!)));
+        return (
+            polymorphism.TypeDiscriminatorPropertyName,
+            string.Join(", ", polymorphism.DerivedTypes.Select(static derived => (string)derived.TypeDiscriminator!))
+        );
     }
 
     private static string KindsFor(string? path, JsonSerializerOptions options)
@@ -234,8 +293,10 @@ internal static partial class DefinitionJson
         var baseType = path switch
         {
             null => null,
-            _ when path.LastIndexOf("ffects[", StringComparison.Ordinal) > path.LastIndexOf("ommands[", StringComparison.Ordinal) => typeof(Effect),
-            _ when path.LastIndexOf("onditions[", StringComparison.Ordinal) > path.LastIndexOf("ommands[", StringComparison.Ordinal) => typeof(Condition),
+            _ when path.LastIndexOf("ffects[", StringComparison.Ordinal)
+                    > path.LastIndexOf("ommands[", StringComparison.Ordinal) => typeof(Effect),
+            _ when path.LastIndexOf("onditions[", StringComparison.Ordinal)
+                    > path.LastIndexOf("ommands[", StringComparison.Ordinal) => typeof(Condition),
             _ => typeof(EventCommand),
         };
         return baseType is null ? string.Empty : " Use one of: " + Kinds(baseType.FullName!, options).Names + ".";
@@ -244,11 +305,14 @@ internal static partial class DefinitionJson
     private static string FieldsOf(string typeName, JsonSerializerOptions options, ContentVocabulary effects)
     {
         var type = typeof(Effect).Assembly.GetType(typeName)
-            ?? effects.Names.Select(name => effects.TryGetType(name, out var found) ? found : null)
+            ?? effects
+                .Names.Select(name => effects.TryGetType(name, out var found) ? found : null)
                 .FirstOrDefault(found => found?.FullName == typeName);
         return type is null
             ? string.Empty
-            : " The fields are: " + string.Join(", ", options.GetTypeInfo(type).Properties.Select(static property => property.Name)) + ".";
+            : " The fields are: "
+                + string.Join(", ", options.GetTypeInfo(type).Properties.Select(static property => property.Name))
+                + ".";
     }
 
     [GeneratedRegex("Path: \\$([^ |]*)")]

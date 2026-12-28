@@ -19,8 +19,6 @@ public sealed class DiagnosticBag
 {
     private readonly List<Diagnostic> _items = [];
     private ReadOnlyCollection<Diagnostic>? _itemsView;
-    private int _errorCount;
-    private int _warningCount;
 
     /// <summary>The diagnostics in insertion order.</summary>
     /// <remarks>
@@ -33,13 +31,13 @@ public sealed class DiagnosticBag
     public int Count => _items.Count;
 
     /// <summary>The number of <see cref="DiagnosticSeverity.Error"/> diagnostics.</summary>
-    public int ErrorCount => _errorCount;
+    public int ErrorCount { get; private set; }
 
     /// <summary>The number of <see cref="DiagnosticSeverity.Warning"/> diagnostics.</summary>
-    public int WarningCount => _warningCount;
+    public int WarningCount { get; private set; }
 
     /// <summary>Returns <see langword="true"/> when the bag contains at least one error.</summary>
-    public bool HasErrors => _errorCount > 0;
+    public bool HasErrors => ErrorCount > 0;
 
     /// <summary>Adds one diagnostic.</summary>
     /// <param name="diagnostic">The diagnostic to add.</param>
@@ -50,10 +48,10 @@ public sealed class DiagnosticBag
         switch (diagnostic.Severity)
         {
             case DiagnosticSeverity.Error:
-                _errorCount++;
+                ErrorCount++;
                 break;
             case DiagnosticSeverity.Warning:
-                _warningCount++;
+                WarningCount++;
                 break;
             default:
                 break;
@@ -77,7 +75,7 @@ public sealed class DiagnosticBag
     public void Clear()
     {
         _items.Clear();
-        _errorCount = 0;
-        _warningCount = 0;
+        ErrorCount = 0;
+        WarningCount = 0;
     }
 }

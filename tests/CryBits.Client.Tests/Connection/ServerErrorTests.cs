@@ -1,5 +1,4 @@
 using CryBits.Networking.Errors;
-using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 
 namespace CryBits.Client.Tests.Connection;
@@ -16,11 +15,13 @@ public sealed class ServerErrorTests
         fixture.Connection.Enqueue(
             MessageIds.ProtocolError,
             MessageChannel.Control,
-            new ProtocolError((ushort)ProtocolErrorCode.Internal, "This area had an error and restarted."));
-        await fixture.Connection.CloseAsync(CryBits.Networking.Abstractions.TransportCloseReason.Normal);
+            new ProtocolError((ushort)ProtocolErrorCode.Internal, "This area had an error and restarted.")
+        );
+        await fixture.Connection.CloseAsync(Networking.Abstractions.TransportCloseReason.Normal);
         await fixture.PumpUntilAsync(
             () => !fixture.Session.IsActive && fixture.Session.Messages.ServerError is not null,
-            "the reason never arrived");
+            "the reason never arrived"
+        );
 
         Assert.Equal(ProtocolErrorCode.Internal, fixture.Session.Messages.ServerError);
         await fixture.Session.DisconnectAsync(TestContext.Current.CancellationToken);

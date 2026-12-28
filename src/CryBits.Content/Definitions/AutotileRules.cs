@@ -64,17 +64,14 @@ public static class AutotileRules
     /// <summary>The number of pattern slots of the 47-tile blob layout.</summary>
     public const int Blob47TileCount = 47;
 
-    private static readonly ImmutableArray<byte> BlobMasks = BuildBlobMasks();
-    private static readonly ImmutableArray<byte> BlobIndexByMask = BuildBlobIndex(BlobMasks);
-
     /// <summary>The 47 canonical blob masks in ascending order.</summary>
-    public static ImmutableArray<byte> Blob47Masks => BlobMasks;
+    public static ImmutableArray<byte> Blob47Masks { get; } = BuildBlobMasks();
+    private static readonly ImmutableArray<byte> BlobIndexByMask = BuildBlobIndex(Blob47Masks);
 
     /// <summary>Returns whether a layout value is defined by <see cref="AutotileLayout"/>.</summary>
     /// <param name="layout">The layout to test.</param>
     /// <returns><see langword="true"/> when the layout is defined.</returns>
-    public static bool IsDefined(AutotileLayout layout) =>
-        layout is AutotileLayout.Sixteen or AutotileLayout.Blob47;
+    public static bool IsDefined(AutotileLayout layout) => layout is AutotileLayout.Sixteen or AutotileLayout.Blob47;
 
     /// <summary>Returns the number of pattern slots of a layout.</summary>
     /// <param name="layout">The layout.</param>
@@ -85,10 +82,7 @@ public static class AutotileRules
         {
             AutotileLayout.Sixteen => SixteenTileCount,
             AutotileLayout.Blob47 => Blob47TileCount,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(layout),
-                layout,
-                "The autotile layout is not defined."),
+            _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, "The autotile layout is not defined."),
         };
 
     /// <summary>Folds a raw eight-neighbour mask to the canonical blob mask.</summary>
@@ -99,34 +93,43 @@ public static class AutotileRules
     /// </returns>
     public static byte Canonicalize(byte rawMask)
     {
-        const byte cardinal =
-            (byte)(AutotileNeighbors.North | AutotileNeighbors.East | AutotileNeighbors.South | AutotileNeighbors.West);
-        var mask = (byte)(rawMask & cardinal);
+        const byte Cardinal = (byte)(
+            AutotileNeighbors.North | AutotileNeighbors.East | AutotileNeighbors.South | AutotileNeighbors.West
+        );
+        var mask = (byte)(rawMask & Cardinal);
 
-        if ((rawMask & (byte)AutotileNeighbors.NorthEast) != 0 &&
-            (rawMask & (byte)AutotileNeighbors.North) != 0 &&
-            (rawMask & (byte)AutotileNeighbors.East) != 0)
+        if (
+            (rawMask & (byte)AutotileNeighbors.NorthEast) != 0
+            && (rawMask & (byte)AutotileNeighbors.North) != 0
+            && (rawMask & (byte)AutotileNeighbors.East) != 0
+        )
         {
             mask |= (byte)AutotileNeighbors.NorthEast;
         }
 
-        if ((rawMask & (byte)AutotileNeighbors.SouthEast) != 0 &&
-            (rawMask & (byte)AutotileNeighbors.South) != 0 &&
-            (rawMask & (byte)AutotileNeighbors.East) != 0)
+        if (
+            (rawMask & (byte)AutotileNeighbors.SouthEast) != 0
+            && (rawMask & (byte)AutotileNeighbors.South) != 0
+            && (rawMask & (byte)AutotileNeighbors.East) != 0
+        )
         {
             mask |= (byte)AutotileNeighbors.SouthEast;
         }
 
-        if ((rawMask & (byte)AutotileNeighbors.SouthWest) != 0 &&
-            (rawMask & (byte)AutotileNeighbors.South) != 0 &&
-            (rawMask & (byte)AutotileNeighbors.West) != 0)
+        if (
+            (rawMask & (byte)AutotileNeighbors.SouthWest) != 0
+            && (rawMask & (byte)AutotileNeighbors.South) != 0
+            && (rawMask & (byte)AutotileNeighbors.West) != 0
+        )
         {
             mask |= (byte)AutotileNeighbors.SouthWest;
         }
 
-        if ((rawMask & (byte)AutotileNeighbors.NorthWest) != 0 &&
-            (rawMask & (byte)AutotileNeighbors.North) != 0 &&
-            (rawMask & (byte)AutotileNeighbors.West) != 0)
+        if (
+            (rawMask & (byte)AutotileNeighbors.NorthWest) != 0
+            && (rawMask & (byte)AutotileNeighbors.North) != 0
+            && (rawMask & (byte)AutotileNeighbors.West) != 0
+        )
         {
             mask |= (byte)AutotileNeighbors.NorthWest;
         }
@@ -230,10 +233,7 @@ public static class AutotileRules
     {
         if (!TryPatternIndex(layout, rawMask, out var index))
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(layout),
-                layout,
-                "The autotile layout is not defined.");
+            throw new ArgumentOutOfRangeException(nameof(layout), layout, "The autotile layout is not defined.");
         }
 
         return index;

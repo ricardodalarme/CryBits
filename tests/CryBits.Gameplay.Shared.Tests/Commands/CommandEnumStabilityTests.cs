@@ -1,5 +1,5 @@
-using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
+using CryBits.Gameplay.Shared.Chat;
 
 namespace CryBits.Gameplay.Shared.Tests.Commands;
 
@@ -90,6 +90,6 @@ public sealed class CommandEnumStabilityTests
     [Fact]
     public void The_default_channel_is_the_local_audience()
     {
-        Assert.Equal(ChatChannel.Local, default(ChatChannel));
+        Assert.Equal(ChatChannel.Local, default);
     }
 }

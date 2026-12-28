@@ -14,7 +14,10 @@ public sealed class ClientWindow : IDisposable
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(75);
 
     private readonly TextWriter _commands;
+#pragma warning disable CA2213 // Dispose can run from SendAsync while UseAsync holds _turn; it is released afterwards.
     private readonly SemaphoreSlim _turn = new(1, 1);
+#pragma warning restore CA2213
+    private readonly TimeSpan _patience;
     private Process? _process;
     private readonly Channel<string> _replies = Channel.CreateUnbounded<string>();
     private readonly ConcurrentQueue<string> _log = new();
@@ -22,10 +25,12 @@ public sealed class ClientWindow : IDisposable
     /// <summary>Talks to a window over its input; <see cref="Receive(string)"/> takes what it prints.</summary>
     /// <param name="commands">The window's standard input.</param>
     /// <param name="picturePath">Where the window is asked to write pictures.</param>
-    public ClientWindow(TextWriter commands, string picturePath)
+    /// <param name="patience">The longest wait for one answer, or <see langword="null"/> for the default.</param>
+    public ClientWindow(TextWriter commands, string picturePath, TimeSpan? patience = null)
     {
         _commands = commands;
         PicturePath = picturePath;
+        _patience = patience ?? Patience;
     }
 
     /// <summary>Where <c>screenshot</c> writes for this window.</summary>
@@ -49,12 +54,12 @@ public sealed class ClientWindow : IDisposable
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (string argument in (string[])[program, "--game", folder, "--agent", "stdio", .. arguments])
+        foreach (var argument in (string[])[program, "--game", folder, "--agent", "stdio", .. arguments])
         {
             start.ArgumentList.Add(argument);
         }
 
-        Process process = Process.Start(start) ?? throw new InvalidOperationException("The client did not start.");
+        var process = Process.Start(start) ?? throw new InvalidOperationException("The client did not start.");
         var window = new ClientWindow(process.StandardInput, Path.Combine(folder, $"window-{process.Id}.png"))
         {
             Player = player,
@@ -80,7 +85,7 @@ public sealed class ClientWindow : IDisposable
         }
 
         // Pictures go where the tool says, and close_window ends a window.
-        string command = step.Trim().Split(' ')[0];
+        var command = step.Trim().Split(' ')[0];
         return command is "screenshot" or "quit" ? $"'{command}' is not a step of use_window." : null;
     }
 
@@ -95,7 +100,8 @@ public sealed class ClientWindow : IDisposable
     public async Task<(string? Error, string Text)> UseAsync(
         IReadOnlyList<string> steps,
         bool picture,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(steps);
         if (steps.Select(Refusal).FirstOrDefault(static refusal => refusal is not null) is { } refused)
@@ -107,7 +113,7 @@ public sealed class ClientWindow : IDisposable
         try
         {
             (string? Error, string Text) seen = (null, string.Empty);
-            foreach (string step in steps.Count == 0 ? ["look"] : steps)
+            foreach (var step in steps.Count == 0 ? ["look"] : steps)
             {
                 seen = await SendAsync(step, cancellationToken).ConfigureAwait(false);
                 if (seen.Error is not null)
@@ -134,18 +140,21 @@ public sealed class ClientWindow : IDisposable
     private async Task<(string? Error, string Text)> SendAsync(string command, CancellationToken cancellationToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(Patience);
+        deadline.CancelAfter(_patience);
         try
         {
             await _commands.WriteLineAsync(command.AsMemory(), deadline.Token).ConfigureAwait(false);
             await _commands.FlushAsync(deadline.Token).ConfigureAwait(false);
-            string line = await _replies.Reader.ReadAsync(deadline.Token).ConfigureAwait(false);
-            JsonNode reply = JsonNode.Parse(line)!;
+            var line = await _replies.Reader.ReadAsync(deadline.Token).ConfigureAwait(false);
+            var reply = JsonNode.Parse(line)!;
             return ((string?)reply["error"], (string)reply["text"]!);
         }
         catch (Exception exception) when (exception is ChannelClosedException or IOException)
         {
-            throw new InvalidOperationException("The client window closed.\n" + string.Join('\n', _log.TakeLast(15)), exception);
+            throw new InvalidOperationException(
+                "The client window closed.\n" + string.Join('\n', _log.TakeLast(15)),
+                exception
+            );
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -167,19 +176,23 @@ public sealed class ClientWindow : IDisposable
         {
             if (!_process.HasExited)
             {
-                _process.StandardInput.Close();
+                _commands.Dispose();
                 if (!_process.WaitForExit(5000))
                 {
                     _process.Kill(entireProcessTree: true);
                 }
             }
         }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException or ObjectDisposedException)
+        catch (Exception exception)
+            when (exception is InvalidOperationException or IOException or ObjectDisposedException)
         {
             // Already gone or already disposed.
         }
-
-        _process.Dispose();
+        finally
+        {
+            _commands.Dispose();
+            _process.Dispose();
+        }
     }
 
     /// <summary>Takes one line the window printed.</summary>
@@ -190,6 +203,7 @@ public sealed class ClientWindow : IDisposable
         {
             return;
         }
+
         if (text.StartsWith(ReplyMarker, StringComparison.Ordinal))
         {
             _replies.Writer.TryWrite(text[ReplyMarker.Length..]);

@@ -1,7 +1,5 @@
 using CryBits.Core.Results;
 using CryBits.Server.Admin;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace CryBits.Server.App;
 
@@ -32,10 +30,7 @@ public sealed class ServerConsole : BackgroundService
     /// <param name="input">The input reader, or <see langword="null"/> for the process standard input.</param>
     /// <param name="output">The output writer, or <see langword="null"/> for the process standard output.</param>
     /// <exception cref="ArgumentNullException"><paramref name="admin"/> is <see langword="null"/>.</exception>
-    public ServerConsole(
-        IAdminService admin,
-        TextReader? input = null,
-        TextWriter? output = null)
+    public ServerConsole(IAdminService admin, TextReader? input = null, TextWriter? output = null)
     {
         _admin = admin ?? throw new ArgumentNullException(nameof(admin));
         _input = input ?? Console.In;
@@ -46,10 +41,7 @@ public sealed class ServerConsole : BackgroundService
     /// <param name="admin">The administrative command service.</param>
     /// <param name="options">The console settings.</param>
     /// <param name="lifetime">The host lifetime to stop when standard input closes.</param>
-    public ServerConsole(
-        IAdminService admin,
-        ServerConsoleOptions options,
-        IHostApplicationLifetime lifetime)
+    public ServerConsole(IAdminService admin, ServerConsoleOptions options, IHostApplicationLifetime lifetime)
         : this(admin, input: null, output: null)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -63,9 +55,8 @@ public sealed class ServerConsole : BackgroundService
         while (!stoppingToken.IsCancellationRequested)
         {
             // Console.In reads synchronously even through ReadLineAsync, which would hold up start and stop.
-            Task<string?> read = Task.Run(_input.ReadLine, CancellationToken.None);
-            Task completed = await Task.WhenAny(read, Task.Delay(Timeout.Infinite, stoppingToken))
-                .ConfigureAwait(false);
+            var read = Task.Run(_input.ReadLine, CancellationToken.None);
+            var completed = await Task.WhenAny(read, Task.Delay(Timeout.Infinite, stoppingToken)).ConfigureAwait(false);
             if (completed != read)
             {
                 // A console read cannot always be cancelled by its token; stop without waiting on it so
@@ -98,8 +89,8 @@ public sealed class ServerConsole : BackgroundService
                 continue;
             }
 
-            AdminCommand command = AdminConsoleParser.Parse(line);
-            Result<AdminResult> result = await _admin.ExecuteAsync(command, stoppingToken).ConfigureAwait(false);
+            var command = AdminConsoleParser.Parse(line);
+            var result = await _admin.ExecuteAsync(command, stoppingToken).ConfigureAwait(false);
             await _output.WriteLineAsync(Format(result).AsMemory(), stoppingToken).ConfigureAwait(false);
         }
     }
@@ -114,11 +105,10 @@ public sealed class ServerConsole : BackgroundService
             return "error[" + result.Error.Code + "]: " + result.Error.Message;
         }
 
-        var values = result.Value.Values.Count == 0
-            ? string.Empty
-            : " " + string.Join(
-                ' ',
-                result.Value.Values.Select(static pair => pair.Key + "=" + pair.Value));
+        var values =
+            result.Value.Values.Count == 0
+                ? string.Empty
+                : " " + string.Join(' ', result.Value.Values.Select(static pair => pair.Key + "=" + pair.Value));
         return result.Value.Message + values;
     }
 }

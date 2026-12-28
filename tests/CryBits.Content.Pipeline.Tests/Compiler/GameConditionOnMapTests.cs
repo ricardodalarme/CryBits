@@ -1,8 +1,8 @@
+using System.Text.Json.Nodes;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Reading;
 using CryBits.Core.Ids;
-using System.Text.Json.Nodes;
 
 namespace CryBits.Content.Pipeline.Tests.Compiler;
 
@@ -12,8 +12,8 @@ public sealed class GameConditionOnMapTests
     [Fact]
     public void A_warp_with_a_game_condition_compiles_and_reads_back()
     {
-        string sample = Sample();
-        string project = Directory.CreateTempSubdirectory("crybits-map-condition-").FullName;
+        var sample = Sample();
+        var project = Directory.CreateTempSubdirectory("crybits-map-condition-").FullName;
         try
         {
             foreach (var file in Directory.EnumerateFiles(sample, "*", SearchOption.AllDirectories))
@@ -30,25 +30,29 @@ public sealed class GameConditionOnMapTests
 
             var vocabulary = ContentVocabulary.BuiltIn.Register("mygame.rested", typeof(Rested));
             var output = Path.Combine(project, "content.cbz");
-            var result = ContentCompiler.Compile(new ContentCompileRequest(
-                project,
-                Path.Combine(project, "assets"),
-                ContentRevision.New(),
-                ContentSchemaVersion.Current,
-                Strict: true,
-                output,
-                vocabulary));
+            var result = ContentCompiler.Compile(
+                new ContentCompileRequest(
+                    project,
+                    Path.Combine(project, "assets"),
+                    ContentRevision.New(),
+                    ContentSchemaVersion.Current,
+                    Strict: true,
+                    output,
+                    vocabulary
+                )
+            );
             Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
 
             var read = ContentBundleSnapshotReader.Read(
                 File.ReadAllBytes(output),
                 ContentSchemaIdentity.Compute(ContentSchemaVersion.Current),
-                effects: vocabulary);
+                effects: vocabulary
+            );
 
             Assert.NotNull(read.Snapshot);
-            Assert.Contains(
-                read.Snapshot.Maps.Items.SelectMany(static found => found.Definition.Warps),
-                static warp => warp.Conditions.Any(static condition => condition is Rested));
+            Assert.Contains(read.Snapshot.Maps.Items.SelectMany(static found => found.Definition.Warps), static warp =>
+                warp.Conditions.Any(static condition => condition is Rested)
+            );
         }
         finally
         {

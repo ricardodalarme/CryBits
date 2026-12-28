@@ -36,4 +36,5 @@ public readonly record struct ServerHandshakeOptions(
     ulong RequiredCapabilities = 0,
     long Deadline = long.MaxValue,
     ImmutableArray<string> Contract = default,
-    ulong ClockOffset = 0);
+    ulong ClockOffset = 0
+);

@@ -1,5 +1,5 @@
-using CryBits.Core.Ids;
 using System.Diagnostics.CodeAnalysis;
+using CryBits.Core.Ids;
 
 namespace CryBits.Rendering.Text;
 
@@ -7,7 +7,7 @@ namespace CryBits.Rendering.Text;
 /// An immutable lookup of baked font atlases by font asset identity.
 /// </summary>
 /// <remarks>
-/// The catalog is revision-scoped, like <see cref="CryBits.Rendering.Assets.IAssetImageSource"/>: the host rebuilds it when a
+/// The catalog is revision-scoped, like <see cref="Assets.IAssetImageSource"/>: the host rebuilds it when a
 /// new content revision activates. It holds no mutable state and performs no I/O.
 /// </remarks>
 public sealed class FontAtlasCatalog
@@ -22,7 +22,7 @@ public sealed class FontAtlasCatalog
     {
         ArgumentNullException.ThrowIfNull(atlases);
 
-        _byFont = new Dictionary<AssetId, FontAtlas>();
+        _byFont = [];
         foreach (var atlas in atlases)
         {
             if (atlas is null)
@@ -34,7 +34,8 @@ public sealed class FontAtlasCatalog
             {
                 throw new ArgumentException(
                     FormattableString.Invariant($"Duplicate font atlas for asset '{atlas.Font.Value:D}'."),
-                    nameof(atlases));
+                    nameof(atlases)
+                );
             }
         }
     }
@@ -49,6 +50,5 @@ public sealed class FontAtlasCatalog
     /// <param name="font">The font asset identity.</param>
     /// <param name="atlas">The atlas, or <see langword="null"/> when the font is absent.</param>
     /// <returns><see langword="true"/> when the font has an atlas.</returns>
-    public bool TryGet(AssetId font, [NotNullWhen(true)] out FontAtlas? atlas) =>
-        _byFont.TryGetValue(font, out atlas);
+    public bool TryGet(AssetId font, [NotNullWhen(true)] out FontAtlas? atlas) => _byFont.TryGetValue(font, out atlas);
 }

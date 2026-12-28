@@ -44,101 +44,88 @@ public sealed record ItemHistoryRecord(
     int Before,
     int After,
     long Reference,
-    Guid? GroundKey)
+    Guid? GroundKey
+)
 {
-    private readonly Guid _id = RequireId(Id, nameof(Id));
-    private readonly Guid _traceId = RequireId(TraceId, nameof(TraceId));
-    private readonly Guid _characterId = RequireId(CharacterId, nameof(CharacterId));
-    private readonly Guid _itemId = RequireId(ItemId, nameof(ItemId));
-    private readonly Guid? _otherCharacterId = OptionalId(OtherCharacterId, nameof(OtherCharacterId));
-    private readonly Guid? _groundKey = OptionalId(GroundKey, nameof(GroundKey));
-    private readonly int _amount = RequirePositive(Amount, nameof(Amount));
-    private readonly int _before = RequireNonNegative(Before, nameof(Before));
-    private readonly int _after = RequireNonNegative(After, nameof(After));
-    private readonly long _tick = RequireNonNegative(Tick, nameof(Tick));
-    private readonly long _reference = RequireNonNegative(Reference, nameof(Reference));
-
     /// <summary>The row identity.</summary>
     public Guid Id
     {
-        get => _id;
-        init => _id = RequireId(value, nameof(Id));
-    }
+        get;
+        init => field = RequireId(value, nameof(Id));
+    } = RequireId(Id, nameof(Id));
 
     /// <summary>The item lot identity followed across movements.</summary>
     public Guid TraceId
     {
-        get => _traceId;
-        init => _traceId = RequireId(value, nameof(TraceId));
-    }
+        get;
+        init => field = RequireId(value, nameof(TraceId));
+    } = RequireId(TraceId, nameof(TraceId));
 
     /// <summary>The authoritative tick of the change.</summary>
     public long Tick
     {
-        get => _tick;
-        init => _tick = RequireNonNegative(value, nameof(Tick));
-    }
+        get;
+        init => field = RequireNonNegative(value, nameof(Tick));
+    } = RequireNonNegative(Tick, nameof(Tick));
 
     /// <summary>The character whose holding changed.</summary>
     public Guid CharacterId
     {
-        get => _characterId;
-        init => _characterId = RequireId(value, nameof(CharacterId));
-    }
+        get;
+        init => field = RequireId(value, nameof(CharacterId));
+    } = RequireId(CharacterId, nameof(CharacterId));
 
     /// <summary>The other character, or <see langword="null"/> when there is none.</summary>
     public Guid? OtherCharacterId
     {
-        get => _otherCharacterId;
-        init => _otherCharacterId = OptionalId(value, nameof(OtherCharacterId));
-    }
+        get;
+        init => field = OptionalId(value, nameof(OtherCharacterId));
+    } = OptionalId(OtherCharacterId, nameof(OtherCharacterId));
 
     /// <summary>The item definition of the stack.</summary>
     public Guid ItemId
     {
-        get => _itemId;
-        init => _itemId = RequireId(value, nameof(ItemId));
-    }
+        get;
+        init => field = RequireId(value, nameof(ItemId));
+    } = RequireId(ItemId, nameof(ItemId));
 
     /// <summary>How many units changed; positive.</summary>
     public int Amount
     {
-        get => _amount;
-        init => _amount = RequirePositive(value, nameof(Amount));
-    }
+        get;
+        init => field = RequirePositive(value, nameof(Amount));
+    } = RequirePositive(Amount, nameof(Amount));
 
     /// <summary>The character's count of the item before the change.</summary>
     public int Before
     {
-        get => _before;
-        init => _before = RequireNonNegative(value, nameof(Before));
-    }
+        get;
+        init => field = RequireNonNegative(value, nameof(Before));
+    } = RequireNonNegative(Before, nameof(Before));
 
     /// <summary>The character's count of the item after the change.</summary>
     public int After
     {
-        get => _after;
-        init => _after = RequireNonNegative(value, nameof(After));
-    }
+        get;
+        init => field = RequireNonNegative(value, nameof(After));
+    } = RequireNonNegative(After, nameof(After));
 
     /// <summary>The trade identity for a trade entry, or zero.</summary>
     public long Reference
     {
-        get => _reference;
-        init => _reference = RequireNonNegative(value, nameof(Reference));
-    }
+        get;
+        init => field = RequireNonNegative(value, nameof(Reference));
+    } = RequireNonNegative(Reference, nameof(Reference));
 
     /// <summary>The ground stack identity for a drop or pickup, or <see langword="null"/>.</summary>
     public Guid? GroundKey
     {
-        get => _groundKey;
-        init => _groundKey = OptionalId(value, nameof(GroundKey));
-    }
+        get;
+        init => field = OptionalId(value, nameof(GroundKey));
+    } = OptionalId(GroundKey, nameof(GroundKey));
 
     private static Guid RequireId(Guid value, string name) =>
-        value == Guid.Empty
-            ? throw new ArgumentException("A history identity must not be empty.", name)
-            : value;
+        value == Guid.Empty ? throw new ArgumentException("A history identity must not be empty.", name) : value;
 
     private static Guid? OptionalId(Guid? value, string name) =>
         value == Guid.Empty
@@ -146,17 +133,11 @@ public sealed record ItemHistoryRecord(
             : value;
 
     private static int RequirePositive(int value, string name) =>
-        value <= 0
-            ? throw new ArgumentOutOfRangeException(name, value, "The value must be positive.")
-            : value;
+        value <= 0 ? throw new ArgumentOutOfRangeException(name, value, "The value must be positive.") : value;
 
     private static int RequireNonNegative(int value, string name) =>
-        value < 0
-            ? throw new ArgumentOutOfRangeException(name, value, "The value must not be negative.")
-            : value;
+        value < 0 ? throw new ArgumentOutOfRangeException(name, value, "The value must not be negative.") : value;
 
     private static long RequireNonNegative(long value, string name) =>
-        value < 0
-            ? throw new ArgumentOutOfRangeException(name, value, "The value must not be negative.")
-            : value;
+        value < 0 ? throw new ArgumentOutOfRangeException(name, value, "The value must not be negative.") : value;
 }

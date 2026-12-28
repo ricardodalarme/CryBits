@@ -25,7 +25,8 @@ public static class PersistenceBootstrapper
             options.ResolveConnectionString(),
             options.Persistence.Provider == ServerPersistenceProvider.Sqlite
                 ? PersistenceProvider.Sqlite
-                : PersistenceProvider.Postgres);
+                : PersistenceProvider.Postgres
+        );
     }
 
     /// <summary>Applies pending migrations.</summary>
@@ -33,9 +34,7 @@ public static class PersistenceBootstrapper
     /// <param name="cancellationToken">Cancels the migration.</param>
     /// <returns>A task that completes when the schema is current.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
-    public static async Task ApplyMigrationsAsync(
-        ServerOptions options,
-        CancellationToken cancellationToken = default)
+    public static async Task ApplyMigrationsAsync(ServerOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
         await using var context = CreateContext(options);
@@ -46,9 +45,7 @@ public static class PersistenceBootstrapper
     /// <param name="options">The server options.</param>
     /// <param name="cancellationToken">Cancels the creation.</param>
     /// <returns>A task that completes when a new database is ready.</returns>
-    public static async Task CreateIfMissingAsync(
-        ServerOptions options,
-        CancellationToken cancellationToken = default)
+    public static async Task CreateIfMissingAsync(ServerOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (options.Persistence.Provider != ServerPersistenceProvider.Sqlite)
@@ -69,9 +66,7 @@ public static class PersistenceBootstrapper
     /// <param name="cancellationToken">Cancels the check.</param>
     /// <returns>Success, or a stable persistence failure.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
-    public static async Task<Result> VerifyAsync(
-        ServerOptions options,
-        CancellationToken cancellationToken = default)
+    public static async Task<Result> VerifyAsync(ServerOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
         await using var context = CreateContext(options);

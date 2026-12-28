@@ -16,10 +16,12 @@ public enum SummonOrder : byte
 /// A temporary creature, turret or totem called by a summon effect. Its look, movement and attack come from
 /// an NPC template; its combat attributes come from its owner.
 /// </summary>
-[FormType(TextKey = "summon",
+[FormType(
+    TextKey = "summon",
     NameHelp = "The name makers see in the summon's definition.",
     DescriptionHelp = "A sentence about what the summon does.",
-    Groups = ["General", "Behavior", "Limits"])]
+    Groups = ["General", "Behavior", "Limits"]
+)]
 [Definition("summon", List = "summons", Title = "Summons")]
 public sealed record SummonDefinition : Definition<SummonDefinition>
 {
@@ -33,19 +35,41 @@ public sealed record SummonDefinition : Definition<SummonDefinition>
     /// The NPC template whose picture, speed and attack shape the summon uses. Its combat attributes come
     /// from the owner instead of this template's stats.
     /// </summary>
-    [Form("NPC template", "The NPC whose picture, movement speed and attack the summon uses. Its combat attributes come from the owner.", Group = "General", Required = true)]
+    [Form(
+        "NPC template",
+        "The NPC whose picture, movement speed and attack the summon uses. Its combat attributes come from the owner.",
+        Group = "General",
+        Required = true
+    )]
     public ContentId<NpcDefinition> Npc { get; init; }
 
     /// <summary>How long the summon stays before it disappears, in ticks.</summary>
-    [Form("Duration (ticks)", "How long the summon stays before it disappears (30 ticks = 1 second).", Group = "Limits", Min = 1, Max = MaxDurationTicks, Start = 600)]
+    [Form(
+        "Duration (ticks)",
+        "How long the summon stays before it disappears (30 ticks = 1 second).",
+        Group = "Limits",
+        Min = 1,
+        Max = MaxDurationTicks,
+        Start = 600
+    )]
     public int DurationTicks { get; init; } = 600;
 
     /// <summary>The most live summons of this definition one owner may have at once.</summary>
-    [Form("Most per owner", "The most live summons of this kind one owner may have at once.", Group = "Limits", Min = 1, Max = MaxPerOwnerLimit)]
+    [Form(
+        "Most per owner",
+        "The most live summons of this kind one owner may have at once.",
+        Group = "Limits",
+        Min = 1,
+        Max = MaxPerOwnerLimit
+    )]
     public int MaxPerOwner { get; init; } = 1;
 
     /// <summary>Whether the summon follows its owner or stays where it appeared.</summary>
-    [Form("Order", "Follow keeps the summon near its owner. Stay keeps it where it appeared, like a turret or totem.", Group = "Behavior")]
+    [Form(
+        "Order",
+        "Follow keeps the summon near its owner. Stay keeps it where it appeared, like a turret or totem.",
+        Group = "Behavior"
+    )]
     public SummonOrder Order { get; init; } = SummonOrder.Follow;
 
     /// <summary>Whether the summon attacks whoever its owner last attacked.</summary>

@@ -61,8 +61,10 @@ public sealed class SkiaMapDrawOperation : ICustomDrawOperation
         {
             throw new ArgumentException(
                 FormattableString.Invariant(
-                    $"The operation is {bounds.Width}x{bounds.Height}, but the camera viewport is {camera.ViewportWidth}x{camera.ViewportHeight}; they must match."),
-                nameof(bounds));
+                    $"The operation is {bounds.Width}x{bounds.Height}, but the camera viewport is {camera.ViewportWidth}x{camera.ViewportHeight}; they must match."
+                ),
+                nameof(bounds)
+            );
         }
 
         _renderer = renderer;
@@ -90,12 +92,12 @@ public sealed class SkiaMapDrawOperation : ICustomDrawOperation
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        if (!context.TryGetFeature<ISkiaSharpApiLeaseFeature>(out ISkiaSharpApiLeaseFeature? feature))
+        if (!context.TryGetFeature<ISkiaSharpApiLeaseFeature>(out var feature))
         {
             return;
         }
 
-        using ISkiaSharpApiLease lease = feature.Lease();
+        using var lease = feature.Lease();
         _renderer.Draw(_drawList, _camera, new SkiaCanvas(lease.SkCanvas), _localBounds);
     }
 

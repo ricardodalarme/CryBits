@@ -1,8 +1,8 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Components;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
+using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Shared.Components;
 
 namespace CryBits.Gameplay.Shared.Vitals;
 
@@ -105,8 +105,7 @@ public readonly struct CustomVitals : IEquatable<CustomVitals>, ISavedForm<Custo
     /// <param name="other">The pools to compare with.</param>
     /// <returns><see langword="true"/> when every value matches.</returns>
     public bool Equals(CustomVitals other) =>
-        CurrentValues.SequenceEqual(other.CurrentValues)
-        && MaximumValues.SequenceEqual(other.MaximumValues);
+        CurrentValues.SequenceEqual(other.CurrentValues) && MaximumValues.SequenceEqual(other.MaximumValues);
 
     /// <inheritdoc />
     public override bool Equals(object? obj) => obj is CustomVitals other && Equals(other);
@@ -132,7 +131,8 @@ public readonly struct CustomVitals : IEquatable<CustomVitals>, ISavedForm<Custo
             throw new ArgumentOutOfRangeException(
                 nameof(index),
                 index,
-                $"A vital index must be smaller than {Capacity}.");
+                $"A vital index must be smaller than {Capacity}."
+            );
         }
     }
 

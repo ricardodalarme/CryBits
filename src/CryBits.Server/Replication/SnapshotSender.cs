@@ -57,23 +57,17 @@ public sealed class SnapshotSender
     /// A skipped, invariant, or empty result sends nothing: the next snapshot supersedes it, and a
     /// failed build must not become an empty delta the client would acknowledge as a baseline.
     /// </remarks>
-    public ValueTask<bool> SendAsync(
-        in SnapshotBuildResult result,
-        CancellationToken cancellationToken = default)
+    public ValueTask<bool> SendAsync(in SnapshotBuildResult result, CancellationToken cancellationToken = default)
     {
         if (!result.HasPayload)
         {
             return ValueTask.FromResult(false);
         }
 
-        DeliveryMode delivery = _snapshots.SupportsUnreliableSnapshots
+        var delivery = _snapshots.SupportsUnreliableSnapshots
             ? DeliveryMode.UnreliableSequenced
             : DeliveryMode.ReliableOrdered;
-        var send = _snapshots.SendAsync(
-            result.Payload,
-            ChannelKind.Snapshots,
-            delivery,
-            cancellationToken);
+        var send = _snapshots.SendAsync(result.Payload, ChannelKind.Snapshots, delivery, cancellationToken);
 
         return delivery == DeliveryMode.UnreliableSequenced
             ? SendReliablyIfTooBigAsync(send, result, cancellationToken)
@@ -85,7 +79,8 @@ public sealed class SnapshotSender
     private async ValueTask<bool> SendReliablyIfTooBigAsync(
         ValueTask send,
         SnapshotBuildResult result,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -112,7 +107,8 @@ public sealed class SnapshotSender
     /// </remarks>
     public ValueTask<bool> SendKeyframeAsync(
         in SnapshotBuildResult result,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (!result.HasPayload || !result.IsKeyframe || !_snapshots.SupportsUnreliableSnapshots)
         {
@@ -130,17 +126,18 @@ public sealed class SnapshotSender
             return ValueTask.FromResult(false);
         }
 
-        var response = new CryBits.Networking.Messages.KeyframeResponse(result.Zone.Value, result.SnapshotSequence, result.Payload);
-        if (!KeyframeFrame.TryEncode(response, out ReadOnlyMemory<byte> payload))
+        var response = new KeyframeResponse(result.Zone.Value, result.SnapshotSequence, result.Payload);
+        if (!KeyframeFrame.TryEncode(response, out var payload))
         {
             return ValueTask.FromResult(false);
         }
 
-        ValueTask send = _frames.SendAsync(
+        var send = _frames.SendAsync(
             MessageIds.KeyframeResponse,
             SnapshotChannels.KeyframeResponse,
             payload,
-            cancellationToken);
+            cancellationToken
+        );
         return CompleteAsync(send);
     }
 
@@ -162,11 +159,12 @@ public sealed class SnapshotSender
     /// </remarks>
     public ValueTask SendKeyframeResponseAsync(
         in KeyframeResponseResult result,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (!result.Success)
         {
-            ProtocolErrorCode code = result.ErrorCode switch
+            var code = result.ErrorCode switch
             {
                 KeyframeResponseErrorCode.MalformedRequest => ProtocolErrorCode.BadFrame,
                 KeyframeResponseErrorCode.ZoneMismatch => ProtocolErrorCode.InvalidState,
@@ -185,7 +183,8 @@ public sealed class SnapshotSender
             MessageIds.KeyframeResponse,
             SnapshotChannels.KeyframeResponse,
             result.Payload,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     private static async ValueTask<bool> CompleteAsync(ValueTask send)

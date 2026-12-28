@@ -1,12 +1,11 @@
-using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Trade;
-using CryBits.Core.Ids;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 using CsCheck;
 
 namespace CryBits.Gameplay.Server.Tests.Domain.Trade;
@@ -20,7 +19,12 @@ public sealed class TradeConservationTests
     private const int Players = 3;
 
     private static readonly ContentId<ItemDefinition>[] Items =
-        [InventoryTestKit.Gold, InventoryTestKit.Sword, InventoryTestKit.Rock, InventoryTestKit.Elixir];
+    [
+        InventoryTestKit.Gold,
+        InventoryTestKit.Sword,
+        InventoryTestKit.Rock,
+        InventoryTestKit.Elixir,
+    ];
 
     private enum Act
     {
@@ -37,10 +41,16 @@ public sealed class TradeConservationTests
     // Offers, confirmations and the end of a tick come up more often, so that trades do finish.
     private static readonly Act[] WeightedActs =
     [
-        Act.Invite, Act.Cancel, Act.Drop,
-        Act.Offer, Act.Offer,
-        Act.Confirm, Act.Confirm, Act.Confirm,
-        Act.EndTick, Act.EndTick,
+        Act.Invite,
+        Act.Cancel,
+        Act.Drop,
+        Act.Offer,
+        Act.Offer,
+        Act.Confirm,
+        Act.Confirm,
+        Act.Confirm,
+        Act.EndTick,
+        Act.EndTick,
     ];
 
     private static readonly Gen<Step> Steps = Gen.Select(
@@ -49,7 +59,8 @@ public sealed class TradeConservationTests
         Gen.Int[1, Players - 1],
         Gen.Int[0, 4],
         Gen.Int[1, 6],
-        (act, player, step, slot, amount) => new Step(act, player, (player + step) % Players, slot, amount));
+        (act, player, step, slot, amount) => new Step(act, player, (player + step) % Players, slot, amount)
+    );
 
     /// <summary>The number of each item, in bags and on the ground, never changes.</summary>
     [Fact]
@@ -58,51 +69,77 @@ public sealed class TradeConservationTests
         var content = DomainTestKit.Content();
         var commits = 0;
 
-        Steps.Array[1, 80].Sample(
-            steps =>
-            {
-                var zone = new DomainZone(content);
-                EntityHandle[] players =
-                [
-                    zone.AddPlayer(1, DomainTestKit.Inventory((InventoryTestKit.Gold, 10), (InventoryTestKit.Rock, 3))),
-                    zone.AddPlayer(2, DomainTestKit.Inventory((InventoryTestKit.Sword, 1), (InventoryTestKit.Rock, 4))),
-                    zone.AddPlayer(3, DomainTestKit.Inventory((InventoryTestKit.Elixir, 3), (InventoryTestKit.Gold, 7))),
-                ];
-                int[] before = Count(zone, players);
-                uint sequence = 0;
-                long tick = 1;
-
-                foreach (Step step in steps.Append(new Step(Act.EndTick, 0, 0, 0, 0)))
+        Steps
+            .Array[1, 80]
+            .Sample(
+                steps =>
                 {
-                    EntityHandle player = players[step.Player];
-                    EntityHandle other = players[step.Other];
-                    sequence++;
-                    switch (step.Act)
+                    var zone = new DomainZone(content);
+                    EntityHandle[] players =
+                    [
+                        zone.AddPlayer(
+                            1,
+                            DomainTestKit.Inventory((InventoryTestKit.Gold, 10), (InventoryTestKit.Rock, 3))
+                        ),
+                        zone.AddPlayer(
+                            2,
+                            DomainTestKit.Inventory((InventoryTestKit.Sword, 1), (InventoryTestKit.Rock, 4))
+                        ),
+                        zone.AddPlayer(
+                            3,
+                            DomainTestKit.Inventory((InventoryTestKit.Elixir, 3), (InventoryTestKit.Gold, 7))
+                        ),
+                    ];
+                    var before = Count(zone, players);
+                    uint sequence = 0;
+                    long tick = 1;
+
+                    foreach (var step in steps.Append(new Step(Act.EndTick, 0, 0, 0, 0)))
                     {
-                        case Act.Invite:
-                            zone.AddCommand(new PlayerCommand<InviteToTrade>(player, sequence, new InviteToTrade(other)));
-                            break;
-                        case Act.Offer:
-                            zone.AddCommand(new PlayerCommand<OfferTrade>(player, sequence, new OfferTrade(other, step.Slot, step.Amount)));
-                            break;
-                        case Act.Confirm:
-                            zone.AddCommand(new PlayerCommand<ConfirmTrade>(player, sequence, new ConfirmTrade(other, -1)));
-                            break;
-                        case Act.Cancel:
-                            zone.AddCommand(new PlayerCommand<CancelTrade>(player, sequence, new CancelTrade(other)));
-                            break;
-                        case Act.Drop:
-                            zone.AddCommand(new PlayerCommand<DropItem>(player, sequence, new DropItem(step.Slot, step.Amount)));
-                            break;
-                        default:
-                            zone.RunPhase(SystemPhase.GlobalDomain, tick++);
-                            Interlocked.Add(ref commits, zone.Events<TradeCommittedEvent>().Length);
-                            Assert.Equal(before, Count(zone, players));
-                            break;
+                        var player = players[step.Player];
+                        var other = players[step.Other];
+                        sequence++;
+                        switch (step.Act)
+                        {
+                            case Act.Invite:
+                                zone.AddCommand(
+                                    new PlayerCommand<InviteToTrade>(player, sequence, new InviteToTrade(other))
+                                );
+                                break;
+                            case Act.Offer:
+                                zone.AddCommand(
+                                    new PlayerCommand<OfferTrade>(
+                                        player,
+                                        sequence,
+                                        new OfferTrade(other, step.Slot, step.Amount)
+                                    )
+                                );
+                                break;
+                            case Act.Confirm:
+                                zone.AddCommand(
+                                    new PlayerCommand<ConfirmTrade>(player, sequence, new ConfirmTrade(other, -1))
+                                );
+                                break;
+                            case Act.Cancel:
+                                zone.AddCommand(
+                                    new PlayerCommand<CancelTrade>(player, sequence, new CancelTrade(other))
+                                );
+                                break;
+                            case Act.Drop:
+                                zone.AddCommand(
+                                    new PlayerCommand<DropItem>(player, sequence, new DropItem(step.Slot, step.Amount))
+                                );
+                                break;
+                            default:
+                                zone.RunPhase(SystemPhase.GlobalDomain, tick++);
+                                Interlocked.Add(ref commits, zone.Events<TradeCommittedEvent>().Length);
+                                Assert.Equal(before, Count(zone, players));
+                                break;
+                        }
                     }
-                }
-            },
-            iter: 2_000);
+                },
+                iter: 2_000
+            );
 
         // Without finished trades the test would prove nothing.
         Assert.True(commits > 100, $"Only {commits} trades finished.");
@@ -111,18 +148,18 @@ public sealed class TradeConservationTests
     private static int[] Count(DomainZone zone, EntityHandle[] players)
     {
         var totals = new int[Items.Length];
-        foreach (EntityHandle player in players)
+        foreach (var player in players)
         {
-            InventoryState bag = zone.World.Read<InventoryState>(player);
+            var bag = zone.World.Read<InventoryState>(player);
             for (var slot = 0; slot < InventoryState.Capacity; slot++)
             {
                 Add(totals, bag.GetSlot(slot).Item, bag.GetSlot(slot).Amount);
             }
         }
 
-        foreach (EntityHandle handle in zone.World.Query<GroundItem>())
+        foreach (var handle in zone.World.Query<GroundItem>())
         {
-            GroundItem ground = zone.World.Read<GroundItem>(handle);
+            var ground = zone.World.Read<GroundItem>(handle);
             Add(totals, ground.Item, ground.Amount);
         }
 
@@ -131,7 +168,7 @@ public sealed class TradeConservationTests
 
     private static void Add(int[] totals, ContentId<ItemDefinition> item, int amount)
     {
-        int index = Array.IndexOf(Items, item);
+        var index = Array.IndexOf(Items, item);
         if (index >= 0)
         {
             totals[index] += amount;

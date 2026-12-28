@@ -1,5 +1,4 @@
 using CryBits.Content.Maps;
-using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
 namespace CryBits.Content.Tests.Maps;
@@ -14,7 +13,10 @@ public sealed class MapEntranceTests
     [Fact]
     public void The_way_back_decides_where_outside_is()
     {
-        Assert.Equal(Arrival, Outside(new WarpEdge(new TilePosition(1, 1), new WarpTarget(MapTestData.MapId, Arrival, Direction.Down))));
+        Assert.Equal(
+            Arrival,
+            Outside(new WarpEdge(new TilePosition(1, 1), new WarpTarget(MapTestData.MapId, Arrival, Direction.Down)))
+        );
     }
 
     /// <summary>A copy without a way back leaves the character on the door.</summary>
@@ -43,5 +45,5 @@ public sealed class MapEntranceTests
     }
 
     private static MapContent Content(MapDefinition definition) =>
-        new(definition with { Chunks = ChunkIndex.Empty }, System.Collections.Immutable.ImmutableDictionary<ChunkCoord, MapChunk>.Empty);
+        new(definition with { Chunks = ChunkIndex.Empty }, []);
 }

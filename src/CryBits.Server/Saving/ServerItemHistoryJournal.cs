@@ -1,5 +1,5 @@
-using CryBits.Gameplay.Server.History;
 using System.Collections.Concurrent;
+using CryBits.Gameplay.Server.History;
 
 namespace CryBits.Server.Saving;
 
@@ -34,7 +34,7 @@ public sealed class ServerItemHistoryJournal : IItemHistoryJournal
     /// <param name="destination">The list to append to.</param>
     /// <param name="maximum">The maximum number to take.</param>
     /// <returns>How many facts were taken.</returns>
-    public int Drain(List<ItemHistoryFact> destination, int maximum)
+    public int Drain(ICollection<ItemHistoryFact> destination, int maximum)
     {
         ArgumentNullException.ThrowIfNull(destination);
         var taken = 0;

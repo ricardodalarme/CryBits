@@ -1,10 +1,9 @@
-using CryBits.Content.Tests;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Content.Tests.Validation;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Diffs;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Content.Tests.Validation;
 using CryBits.Core.Math;
 
 namespace CryBits.Content.Pipeline.Tests.Workspace;
@@ -30,10 +29,7 @@ public sealed class WorkspaceDiffTests
     public void Definition_change_reports_hashes()
     {
         var workspace = WorkspaceTestData.Open();
-        var item = workspace.BaseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId) with
-        {
-            MaxStack = 5,
-        };
+        var item = workspace.BaseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId) with { MaxStack = 5 };
 
         workspace.Apply(new UpdateDefinitionEdit<ItemDefinition>(ValidationTestData.ItemId, item));
 
@@ -58,17 +54,17 @@ public sealed class WorkspaceDiffTests
                 WorkspaceTestData.ChunkCoord,
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.Tile()));
+                WorkspaceTestData.Tile()
+            )
+        );
 
         var change = Assert.Single(workspace.Diff().Changes);
 
-        Assert.Equal(
-            DocumentPath.Chunk(WorkspaceTestData.FirstMapId, WorkspaceTestData.ChunkCoord),
-            change.Path);
+        Assert.Equal(DocumentPath.Chunk(WorkspaceTestData.FirstMapId, WorkspaceTestData.ChunkCoord), change.Path);
         Assert.Equal(ChangeKind.Modified, change.Kind);
-        Assert.DoesNotContain(
-            workspace.Diff().Changes,
-            static candidate => candidate.Path == DocumentPath.Map(WorkspaceTestData.FirstMapId));
+        Assert.DoesNotContain(workspace.Diff().Changes, static candidate =>
+            candidate.Path == DocumentPath.Map(WorkspaceTestData.FirstMapId)
+        );
     }
 
     /// <summary>An implicitly created chunk is reported as added and a removed chunk as removed.</summary>
@@ -82,7 +78,9 @@ public sealed class WorkspaceDiffTests
                 new ChunkCoord(1, 0),
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.Tile()));
+                WorkspaceTestData.Tile()
+            )
+        );
 
         var added = Assert.Single(workspace.Diff().Changes);
         Assert.Equal(ChangeKind.Added, added.Kind);
@@ -108,26 +106,35 @@ public sealed class WorkspaceDiffTests
         workspace.Apply(new SetLocalizationEdit("en", ValidationTestData.ItemNameKey, "Renamed"));
         Assert.Equal(
             ChangeKind.Modified,
-            Assert.Single(
-                workspace.Diff().Changes,
-                change => change.Path == DocumentPath.Localization("en", ValidationTestData.ItemNameKey)).Kind);
+            Assert
+                .Single(workspace.Diff().Changes, change =>
+                    change.Path == DocumentPath.Localization("en", ValidationTestData.ItemNameKey)
+                )
+                .Kind
+        );
 
         workspace.Apply(new SetLocalizationEdit("en", ValidationTestData.ItemNameKey, Value: null));
         Assert.Equal(
             ChangeKind.Removed,
-            Assert.Single(
-                workspace.Diff().Changes,
-                change => change.Path == DocumentPath.Localization("en", ValidationTestData.ItemNameKey)).Kind);
+            Assert
+                .Single(workspace.Diff().Changes, change =>
+                    change.Path == DocumentPath.Localization("en", ValidationTestData.ItemNameKey)
+                )
+                .Kind
+        );
 
         workspace.Apply(new SetLocalizationEdit("en", newKey, "Workspace"));
         Assert.Equal(
             ChangeKind.Added,
-            Assert.Single(workspace.Diff().Changes, change => change.Path == DocumentPath.Localization("en", newKey)).Kind);
+            Assert
+                .Single(workspace.Diff().Changes, change => change.Path == DocumentPath.Localization("en", newKey))
+                .Kind
+        );
 
         workspace.Apply(new SetLocalizationEdit("en", newKey, Value: null));
-        Assert.DoesNotContain(
-            workspace.Diff().Changes,
-            change => change.Path == DocumentPath.Localization("en", newKey));
+        Assert.DoesNotContain(workspace.Diff().Changes, change =>
+            change.Path == DocumentPath.Localization("en", newKey)
+        );
     }
 
     /// <summary>Changes are ordered by document path and repeated diffs are identical.</summary>
@@ -135,10 +142,7 @@ public sealed class WorkspaceDiffTests
     public void Changes_are_stably_ordered()
     {
         var workspace = WorkspaceTestData.Open();
-        var item = workspace.BaseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId) with
-        {
-            MaxStack = 5,
-        };
+        var item = workspace.BaseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId) with { MaxStack = 5 };
         var key = new LocalizationKey("item.workspace.name");
 
         workspace.Apply(new SetRuleEdit(WorkspaceTestData.Rules(1500)));
@@ -149,7 +153,9 @@ public sealed class WorkspaceDiffTests
                 WorkspaceTestData.ChunkCoord,
                 MapTileLayer.Ground,
                 LocalIndex: 0,
-                WorkspaceTestData.Tile()));
+                WorkspaceTestData.Tile()
+            )
+        );
         workspace.Apply(new UpdateDefinitionEdit<ItemDefinition>(ValidationTestData.ItemId, item));
 
         var paths = workspace.Diff().Changes.Select(static change => change.Path).ToArray();
@@ -167,11 +173,11 @@ public sealed class WorkspaceDiffTests
     {
         var workspace = WorkspaceTestData.Open();
         workspace.Apply(new SetRuleEdit(WorkspaceTestData.Rules(1500)));
-        workspace.Apply(
-            new SetLocalizationEdit("en", new LocalizationKey("item.workspace.name"), "Workspace"));
+        workspace.Apply(new SetLocalizationEdit("en", new LocalizationKey("item.workspace.name"), "Workspace"));
 
         Assert.Equal(
             workspace.DirtyDocuments.ToArray(),
-            workspace.Diff().Changes.Select(static change => change.Path).ToArray());
+            workspace.Diff().Changes.Select(static change => change.Path).ToArray()
+        );
     }
 }

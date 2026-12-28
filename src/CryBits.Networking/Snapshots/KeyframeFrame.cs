@@ -9,14 +9,16 @@ namespace CryBits.Networking.Snapshots;
 public static class KeyframeFrame
 {
     /// <summary>The bytes of a response, when they can be written and fit the bulk channel.</summary>
-    public static bool TryEncode(Messages.KeyframeResponse response, out ReadOnlyMemory<byte> payload)
+    public static bool TryEncode(KeyframeResponse response, out ReadOnlyMemory<byte> payload)
     {
         var buffer = new ArrayBufferWriter<byte>(64);
         payload = ReadOnlyMemory<byte>.Empty;
         try
         {
-            if (!MessageRegistry.TryWrite(MessageIds.KeyframeResponse, response, buffer)
-                || buffer.WrittenCount > FrameCodec.GetMaxPayloadLength(SnapshotChannels.KeyframeResponse))
+            if (
+                !MessageRegistry.TryWrite(MessageIds.KeyframeResponse, response, buffer)
+                || buffer.WrittenCount > FrameCodec.GetMaxPayloadLength(SnapshotChannels.KeyframeResponse)
+            )
             {
                 return false;
             }

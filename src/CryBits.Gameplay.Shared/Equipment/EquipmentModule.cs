@@ -9,8 +9,7 @@ public sealed class EquipmentModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game
-            .AddCommand<EquipItem>()
+        game.AddCommand<EquipItem>()
             .AddCommand<UnequipItem>()
             .AddEvent<ItemEquippedEvent>()
             .AddEvent<ItemUnequippedEvent>();

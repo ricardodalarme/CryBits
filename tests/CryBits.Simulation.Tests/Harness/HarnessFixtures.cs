@@ -1,6 +1,4 @@
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Trade;
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -10,8 +8,10 @@ using CryBits.Content.Rules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Testing.Scenarios;
-using System.Collections.Immutable;
 
 namespace CryBits.Simulation.Tests.Harness;
 
@@ -41,24 +41,21 @@ internal static class HarnessFixtures
     internal static readonly AssetId Asset = new(Guid.Parse("2b3c4d5e-6f70-4182-93b4-c5d6e7f80910"));
 
     /// <summary>The player class of the fixture.</summary>
-    internal static readonly ContentId<ClassDefinition> HeroClass =
-        new(Guid.Parse("3c4d5e6f-7081-4293-84c5-d6e7f8091011"));
+    internal static readonly ContentId<ClassDefinition> HeroClass = new(
+        Guid.Parse("3c4d5e6f-7081-4293-84c5-d6e7f8091011")
+    );
 
     /// <summary>The currency item.</summary>
-    internal static readonly ContentId<ItemDefinition> Gold =
-        new(Guid.Parse("4d5e6f70-8192-43a4-95d6-e7f809101112"));
+    internal static readonly ContentId<ItemDefinition> Gold = new(Guid.Parse("4d5e6f70-8192-43a4-95d6-e7f809101112"));
 
     /// <summary>The weapon item.</summary>
-    internal static readonly ContentId<ItemDefinition> Sword =
-        new(Guid.Parse("5e6f7081-92a3-44b5-86e7-f80910111213"));
+    internal static readonly ContentId<ItemDefinition> Sword = new(Guid.Parse("5e6f7081-92a3-44b5-86e7-f80910111213"));
 
     /// <summary>The stackable material the NPC drops.</summary>
-    internal static readonly ContentId<ItemDefinition> Rock =
-        new(Guid.Parse("6f708192-a3b4-45c6-97f8-091011121314"));
+    internal static readonly ContentId<ItemDefinition> Rock = new(Guid.Parse("6f708192-a3b4-45c6-97f8-091011121314"));
 
     /// <summary>The consumable that awards experience.</summary>
-    internal static readonly ContentId<ItemDefinition> Potion =
-        new(Guid.Parse("92a3b4c5-d6e7-48f9-8a0b-121314151617"));
+    internal static readonly ContentId<ItemDefinition> Potion = new(Guid.Parse("92a3b4c5-d6e7-48f9-8a0b-121314151617"));
 
     /// <summary>The experience the fixture potion awards, chosen to cross two level thresholds.</summary>
     internal const long PotionExperience = 150;
@@ -70,12 +67,12 @@ internal static class HarnessFixtures
     internal const int DefaultGroundItemDespawnTicks = 60;
 
     /// <summary>The idle NPC the player attacks.</summary>
-    internal static readonly ContentId<NpcDefinition> Dummy =
-        new(Guid.Parse("708192a3-b4c5-46d7-8809-101112131415"));
+    internal static readonly ContentId<NpcDefinition> Dummy = new(Guid.Parse("708192a3-b4c5-46d7-8809-101112131415"));
 
     /// <summary>The wandering NPC the map places.</summary>
-    internal static readonly ContentId<NpcDefinition> Wanderer =
-        new(Guid.Parse("8192a3b4-c5d6-47e8-990a-111213141516"));
+    internal static readonly ContentId<NpcDefinition> Wanderer = new(
+        Guid.Parse("8192a3b4-c5d6-47e8-990a-111213141516")
+    );
 
     /// <summary>The durable identity of the first player.</summary>
     internal static readonly EntityKey Alice = Key(1);
@@ -95,10 +92,10 @@ internal static class HarnessFixtures
     /// <returns>The pinned content snapshot.</returns>
     internal static ContentSnapshot Content(
         ContentRevision? revision = null,
-        ContentSchemaVersion? schemaVersion = null)
+        ContentSchemaVersion? schemaVersion = null
+    )
     {
-        var classes = new DefinitionCatalog<ClassDefinition>(
-        [
+        var classes = new DefinitionCatalog<ClassDefinition>([
             new ClassDefinition
             {
                 Id = HeroClass,
@@ -106,15 +103,14 @@ internal static class HarnessFixtures
                 Sprite = Asset,
                 AllowedGenders = Gender.Unisex,
                 BaseStats = new StatBlock(2, 4, 3, 1, 1),
-                BaseVitals = new Content.Definitions.Vitals(100, 50, 100, 50),
+                BaseVitals = new Vitals(100, 50, 100, 50),
                 StartMap = Map,
                 StartPosition = new TilePosition(1, 1),
                 StartDirection = Direction.Down,
             },
         ]);
 
-        var items = new DefinitionCatalog<ItemDefinition>(
-        [
+        var items = new DefinitionCatalog<ItemDefinition>([
             new ItemDefinition
             {
                 Id = Gold,
@@ -159,8 +155,7 @@ internal static class HarnessFixtures
             },
         ]);
 
-        var npcs = new DefinitionCatalog<NpcDefinition>(
-        [
+        var npcs = new DefinitionCatalog<NpcDefinition>([
             new NpcDefinition
             {
                 Id = Dummy,
@@ -168,7 +163,7 @@ internal static class HarnessFixtures
                 Sprite = Asset,
                 Behavior = NpcBehavior.Idle,
                 Stats = new StatBlock(1, 0, 0, 0, 0),
-                Vitals = new Content.Definitions.Vitals(10, 0, 10, 0),
+                Vitals = new Vitals(10, 0, 10, 0),
                 AggroRangeTiles = 0,
                 MovementSpeed = 0,
                 ExperienceReward = 40,
@@ -182,7 +177,7 @@ internal static class HarnessFixtures
                 Sprite = Asset,
                 Behavior = NpcBehavior.Wander,
                 Stats = new StatBlock(1, 1, 1, 1, 1),
-                Vitals = new Content.Definitions.Vitals(20, 0, 20, 0),
+                Vitals = new Vitals(20, 0, 20, 0),
                 AggroRangeTiles = 0,
                 MovementSpeed = 64,
                 ExperienceReward = 10,
@@ -198,11 +193,13 @@ internal static class HarnessFixtures
                 items,
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
-                DefinitionCatalog<TilesetDefinition>.Empty),
+                DefinitionCatalog<TilesetDefinition>.Empty
+            ),
             new MapCatalog([NewMap()]),
             AssetCatalog.Empty,
             Rules(),
-            LocalizationSet.Empty);
+            LocalizationSet.Empty
+        );
     }
 
     /// <summary>Creates the canonical scenario used by the determinism, replay, and invariant tests.</summary>
@@ -225,7 +222,8 @@ internal static class HarnessFixtures
         int groundItemDespawnTicks = DefaultGroundItemDespawnTicks,
         ulong partyIdSeed = PartyRegistry.DefaultIdSeed,
         ulong tradeIdSeed = TradeRegistry.DefaultIdSeed,
-        string aliceName = "Alice")
+        string aliceName = "Alice"
+    )
     {
         var snapshot = content ?? Content();
 
@@ -240,13 +238,9 @@ internal static class HarnessFixtures
                 new TilePosition(1, 1),
                 aliceName,
                 HeroClass,
-                inventory: Inventory((Sword, 1), (Rock, 2), (Gold, 10), (Potion, 1)))
-            .Player(
-                Bob,
-                new TilePosition(1, 2),
-                "Bob",
-                HeroClass,
-                inventory: Inventory((Gold, bobGold)))
+                inventory: Inventory((Sword, 1), (Rock, 2), (Gold, 10), (Potion, 1))
+            )
+            .Player(Bob, new TilePosition(1, 2), "Bob", HeroClass, inventory: Inventory((Gold, bobGold)))
             .Npc(DummyKey, new TilePosition(3, 1), Dummy, hp: 10, maxHp: 10, respawnSeconds: 1);
 
         builder.At(1).Move(Alice, Direction.Right);
@@ -308,16 +302,23 @@ internal static class HarnessFixtures
     internal static EntityKey Key(byte value) => new(new Guid(value, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
 
     /// <summary>Creates the fixture game rules: fast movement and no vital regeneration.</summary>
-    private static GameRules Rules() => new(
-        new MovementRules(1024, 1024, 3, 2),
-        GameRules.Default.Combat,
-        new VitalsRules(0, 0, 0),
-        GameRules.Default.Progression,
-        new LootRules(1000),
-        GameRules.Default.Shops)
-    {
-        FairPlay = new FairPlayRules { PlayersCanFight = true, ProtectionSeconds = 0, CombatSeconds = 0 },
-    };
+    private static GameRules Rules() =>
+        new(
+            new MovementRules(1024, 1024, 3, 2),
+            GameRules.Default.Combat,
+            new VitalsRules(0, 0, 0),
+            GameRules.Default.Progression,
+            new LootRules(1000),
+            GameRules.Default.Shops
+        )
+        {
+            FairPlay = new FairPlayRules
+            {
+                PlayersCanFight = true,
+                ProtectionSeconds = 0,
+                CombatSeconds = 0,
+            },
+        };
 
     /// <summary>Creates the single-chunk eight-by-eight fixture map with one wandering placement.</summary>
     private static MapContent NewMap()
@@ -330,7 +331,8 @@ internal static class HarnessFixtures
             TileLayer.Empty,
             TileLayer.Empty,
             CollisionMask.Empty,
-            ImmutableDictionary<int, TileAttribute>.Empty);
+            []
+        );
 
         var definition = new MapDefinition
         {

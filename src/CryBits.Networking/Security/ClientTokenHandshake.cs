@@ -37,7 +37,6 @@ public sealed class ClientTokenHandshake : IDisposable
     private readonly byte[] _token;
     private readonly byte[] _clientSalt = new byte[8];
     private readonly byte[] _serverNonce = new byte[8];
-    private readonly Guid _tokenId;
     private readonly byte[] _request;
     private readonly byte[] _handshakeClientToServer = new byte[32];
     private readonly byte[] _handshakeServerToClient = new byte[32];
@@ -48,7 +47,6 @@ public sealed class ClientTokenHandshake : IDisposable
     private byte[]? _rootServerToClient;
     private byte[]? _acceptedChallenge;
     private byte[]? _response;
-    private bool _keysReady;
     private bool _disposed;
 
     /// <summary>Creates the client handshake for one login credential.</summary>
@@ -57,8 +55,10 @@ public sealed class ClientTokenHandshake : IDisposable
     /// <exception cref="ArgumentException">The credential lengths are not the exact protocol sizes.</exception>
     public ClientTokenHandshake(ConnectTokenCredential credential, ISecureRandomSource? random = null)
     {
-        if (!ConnectTokenCodec.IsExactTokenLength(credential.Token.Length)
-            || !ConnectTokenCodec.TryParseHeader(credential.Token.Span, out ConnectTokenHeader header))
+        if (
+            !ConnectTokenCodec.IsExactTokenLength(credential.Token.Length)
+            || !ConnectTokenCodec.TryParseHeader(credential.Token.Span, out var header)
+        )
         {
             throw new ArgumentException("The connect token is not a valid version 1 token.", nameof(credential));
         }
@@ -69,7 +69,7 @@ public sealed class ClientTokenHandshake : IDisposable
         }
 
         _token = credential.Token.ToArray();
-        _tokenId = header.TokenId;
+        TokenId = header.TokenId;
         _rootClientToServer = credential.ClientToServerRootKey.ToArray();
         _rootServerToClient = credential.ServerToClientRootKey.ToArray();
 
@@ -82,17 +82,17 @@ public sealed class ClientTokenHandshake : IDisposable
     }
 
     /// <summary>The token identifier the client expects the challenge to name.</summary>
-    public Guid TokenId => _tokenId;
+    public Guid TokenId { get; }
 
     /// <summary>The exact token-request payload, including the 8-byte client salt.</summary>
     public ReadOnlyMemory<byte> Request => _request;
 
     /// <summary>Whether the packet keys are derived and a response was produced.</summary>
-    public bool KeysReady => _keysReady;
+    public bool KeysReady { get; private set; }
 
     /// <summary>Creates the token-request bytes for the first transmission or a retransmission.</summary>
     /// <returns>The exact cached request bytes.</returns>
-    public byte[] CreateRequest() => _request.ToArray();
+    public byte[] CreateRequest() => [.. _request];
 
     /// <summary>Processes one token challenge and returns the exact response bytes to send.</summary>
     /// <param name="challenge">The complete server challenge record.</param>
@@ -107,24 +107,32 @@ public sealed class ClientTokenHandshake : IDisposable
         {
             if (CryptographicOperations.FixedTimeEquals(_acceptedChallenge, challenge))
             {
-                response = _response!.ToArray();
+                response = [.. _response!];
                 return ClientTokenHandshakeStatus.DuplicateChallenge;
             }
 
             return ClientTokenHandshakeStatus.Rejected;
         }
 
-        if (!TokenHandshakeRecords.TryReadHeader(challenge, out byte type, out ulong sequence, out Guid tokenId, out byte[] serverNonce)
+        if (
+            !TokenHandshakeRecords.TryReadHeader(
+                challenge,
+                out var type,
+                out var sequence,
+                out var tokenId,
+                out var serverNonce
+            )
             || type != TokenHandshakeRecords.ChallengeType
             || sequence != 0
-            || tokenId != _tokenId
-            || serverNonce.Length != 8)
+            || tokenId != TokenId
+            || serverNonce.Length != 8
+        )
         {
             return ClientTokenHandshakeStatus.Rejected;
         }
 
-        byte[] rootC2s = _rootClientToServer!;
-        byte[] rootS2c = _rootServerToClient!;
+        var rootC2s = _rootClientToServer!;
+        var rootS2c = _rootServerToClient!;
         try
         {
             TokenKeySchedule.DeriveConnectionKeys(
@@ -135,7 +143,8 @@ public sealed class ClientTokenHandshake : IDisposable
                 _handshakeClientToServer,
                 _handshakeServerToClient,
                 _packetClientToServer,
-                _packetServerToClient);
+                _packetServerToClient
+            );
         }
         finally
         {
@@ -145,12 +154,15 @@ public sealed class ClientTokenHandshake : IDisposable
             _rootServerToClient = null;
         }
 
-        if (!TokenHandshakeRecords.TryOpen(
+        if (
+            !TokenHandshakeRecords.TryOpen(
                 challenge,
                 _handshakeServerToClient,
                 TokenHandshakeRecords.ChallengeType,
                 0,
-                _tokenId))
+                TokenId
+            )
+        )
         {
             CryptographicOperations.ZeroMemory(_handshakeClientToServer);
             CryptographicOperations.ZeroMemory(_handshakeServerToClient);
@@ -160,13 +172,10 @@ public sealed class ClientTokenHandshake : IDisposable
         }
 
         serverNonce.CopyTo(_serverNonce);
-        _response = TokenHandshakeRecords.CreateResponse(
-            _handshakeClientToServer,
-            _tokenId.ToByteArray(),
-            _serverNonce);
+        _response = TokenHandshakeRecords.CreateResponse(_handshakeClientToServer, TokenId.ToByteArray(), _serverNonce);
         _acceptedChallenge = challenge.ToArray();
-        _keysReady = true;
-        response = _response.ToArray();
+        KeysReady = true;
+        response = [.. _response];
         return ClientTokenHandshakeStatus.ChallengeAccepted;
     }
 
@@ -178,7 +187,7 @@ public sealed class ClientTokenHandshake : IDisposable
     public SecureSessionChannel CreateChannel(ISessionChannel inner, SecureChannelOptions? options = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!_keysReady)
+        if (!KeysReady)
         {
             throw new InvalidOperationException("The token challenge has not been accepted yet.");
         }
@@ -188,7 +197,8 @@ public sealed class ClientTokenHandshake : IDisposable
             _packetClientToServer,
             _packetServerToClient,
             claims: null,
-            options: options);
+            options: options
+        );
     }
 
     /// <summary>Zeroes every retained key and response buffer.</summary>

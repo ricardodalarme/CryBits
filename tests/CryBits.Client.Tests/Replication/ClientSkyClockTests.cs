@@ -19,11 +19,16 @@ public sealed class ClientSkyClockTests
         var runtime = new ClientRuntime(sync);
         var sky = new SkyState();
 
-        runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            serverTick: 300,
-            spawns: [SnapshotFactory.PlayerSpawn(7, Local, 1, 1)])));
+        runtime.ApplySnapshot(
+            SnapshotFactory.Decode(
+                SnapshotFactory.Encode(
+                    1,
+                    keyframe: true,
+                    serverTick: 300,
+                    spawns: [SnapshotFactory.PlayerSpawn(7, Local, 1, 1)]
+                )
+            )
+        );
 
         Assert.Equal(300ul, runtime.ServerTick);
         sky.Advance(Frame, runtime.ServerTick, 30);
@@ -36,13 +41,14 @@ public sealed class ClientSkyClockTests
         {
             if (frame % 2 == 1)
             {
-                uint baseline = sequence;
+                var baseline = sequence;
                 sequence++;
                 tick++;
-                runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
-                    sequence,
-                    baselineSequence: baseline,
-                    serverTick: tick)));
+                runtime.ApplySnapshot(
+                    SnapshotFactory.Decode(
+                        SnapshotFactory.Encode(sequence, baselineSequence: baseline, serverTick: tick)
+                    )
+                );
             }
 
             sky.Advance(Frame, runtime.ServerTick, 30);
@@ -54,10 +60,7 @@ public sealed class ClientSkyClockTests
         Assert.Equal(start + 10, sky.Seconds, 2);
 
         // An out-of-order stale snapshot must not pull ServerTick backwards.
-        runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            2,
-            baselineSequence: 1,
-            serverTick: 301)));
+        runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(2, baselineSequence: 1, serverTick: 301)));
         Assert.Equal(600ul, runtime.ServerTick);
     }
 }

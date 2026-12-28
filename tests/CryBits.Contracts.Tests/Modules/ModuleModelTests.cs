@@ -1,7 +1,5 @@
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
-using CryBits.Core.Ids;
-using Xunit;
 
 namespace CryBits.Contracts.Tests.Modules;
 
@@ -54,9 +52,11 @@ public sealed class ModuleModelTests
             .Build();
 
         var saved = new[] { model.Components.NumberOf<BothFlags>(), model.Components.NumberOf<SavedSkill>() }
-            .Order().ToArray();
+            .Order()
+            .ToArray();
         var owned = new[] { model.Components.NumberOf<BothFlags>(), model.Components.NumberOf<OwnedFlag>() }
-            .Order().ToArray();
+            .Order()
+            .ToArray();
 
         Assert.Equal(saved, model.SavedComponents.ToArray());
         Assert.Equal(owned, model.OwnerComponents.ToArray());
@@ -97,8 +97,10 @@ public sealed class ModuleModelTests
         var events = new Recorder();
         model.VisitEvents(events);
 
-        Assert.Equal([typeof(AlphaCommand), typeof(MiddleCommand), typeof(ZetaCommand)],
-            commands.Seen.Select(s => s.Type));
+        Assert.Equal(
+            [typeof(AlphaCommand), typeof(MiddleCommand), typeof(ZetaCommand)],
+            commands.Seen.Select(s => s.Type)
+        );
         Assert.Equal(commands.Seen.Select(s => s.Number).Order(), commands.Seen.Select(s => s.Number));
         Assert.Equal([typeof(AlphaEvent), typeof(ZetaEvent)], events.Seen.Select(s => s.Type));
         Assert.Equal(events.Seen.Select(s => s.Number).Order(), events.Seen.Select(s => s.Number));

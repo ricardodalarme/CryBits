@@ -47,8 +47,8 @@ public sealed class InterpolationClock
     /// </remarks>
     public void Reset(ulong serverTick)
     {
-        long units = PositionInterpolator.TickToUnits(serverTick);
-        long delay = (long)DelayTicks * PositionInterpolator.UnitsPerTick;
+        var units = PositionInterpolator.TickToUnits(serverTick);
+        var delay = (long)DelayTicks * PositionInterpolator.UnitsPerTick;
         RenderTimeUnits = units > long.MinValue + delay ? units - delay : long.MinValue;
     }
 
@@ -59,10 +59,8 @@ public sealed class InterpolationClock
     {
         ArgumentOutOfRangeException.ThrowIfNegative(elapsedTicks);
 
-        long delta = (long)elapsedTicks * PositionInterpolator.UnitsPerTick;
-        RenderTimeUnits = RenderTimeUnits > long.MaxValue - delta
-            ? long.MaxValue
-            : RenderTimeUnits + delta;
+        var delta = (long)elapsedTicks * PositionInterpolator.UnitsPerTick;
+        RenderTimeUnits = RenderTimeUnits > long.MaxValue - delta ? long.MaxValue : RenderTimeUnits + delta;
     }
 
     /// <summary>Clamps the render time to a sample window.</summary>
@@ -79,8 +77,8 @@ public sealed class InterpolationClock
             throw new ArgumentException("Clamping needs at least one sample.", nameof(samples));
         }
 
-        long oldest = PositionInterpolator.TickToUnits(samples[0].Tick);
-        long newest = PositionInterpolator.TickToUnits(samples[^1].Tick);
+        var oldest = PositionInterpolator.TickToUnits(samples[0].Tick);
+        var newest = PositionInterpolator.TickToUnits(samples[^1].Tick);
         return Math.Clamp(RenderTimeUnits, oldest, newest);
     }
 
@@ -91,7 +89,7 @@ public sealed class InterpolationClock
     /// <exception cref="ArgumentException"><paramref name="samples"/> is empty.</exception>
     public PositionView Resolve(IReadOnlyList<SnapshotSample<PositionView>> samples)
     {
-        long clamped = Clamp(samples);
+        var clamped = Clamp(samples);
         return PositionInterpolator.Interpolate(samples, clamped);
     }
 }

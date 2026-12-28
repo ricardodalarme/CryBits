@@ -45,7 +45,7 @@ public sealed class ModuleCommandEncoder : IContractVisitor
     /// <inheritdoc />
     public void Contract<T>(string name, ushort number)
         where T : struct, IWireContract<T> =>
-        _encoders[typeof(T)] = (object value, out ushort registered, out byte[] payload) =>
+        _encoders[typeof(T)] = (value, out registered, out payload) =>
         {
             registered = number;
             if (value is not T typed)

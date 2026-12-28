@@ -1,9 +1,9 @@
+using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Variables;
-using System.Globalization;
 
 namespace CryBits.Gameplay.Server.Maps;
 
@@ -29,7 +29,8 @@ public static class Explored
         var y = ExploredCells.CellOf(tile.Y);
         return ExploredCells.IsSet(
             Chunk(variables, character, map, ExploredCells.ChunkOf(x), ExploredCells.ChunkOf(y)),
-            ExploredCells.IndexOf(x, y));
+            ExploredCells.IndexOf(x, y)
+        );
     }
 
     /// <summary>Uncovers the cells around a tile, inside the map.</summary>
@@ -58,13 +59,17 @@ public static class Explored
                 }
 
                 var changed = false;
-                for (var y = Math.Max(top, chunkY * ExploredCells.ChunkCells);
-                     y <= Math.Min(bottom, ((chunkY + 1) * ExploredCells.ChunkCells) - 1);
-                     y++)
+                for (
+                    var y = Math.Max(top, chunkY * ExploredCells.ChunkCells);
+                    y <= Math.Min(bottom, ((chunkY + 1) * ExploredCells.ChunkCells) - 1);
+                    y++
+                )
                 {
-                    for (var x = Math.Max(left, chunkX * ExploredCells.ChunkCells);
-                         x <= Math.Min(right, ((chunkX + 1) * ExploredCells.ChunkCells) - 1);
-                         x++)
+                    for (
+                        var x = Math.Max(left, chunkX * ExploredCells.ChunkCells);
+                        x <= Math.Min(right, ((chunkX + 1) * ExploredCells.ChunkCells) - 1);
+                        x++
+                    )
                     {
                         // A cell is uncovered when its middle is within reach, so the edge is round.
                         var dx = (x * ExploredCells.CellTiles) + (ExploredCells.CellTiles / 2) - at.X;
@@ -89,5 +94,7 @@ public static class Explored
 
     // A key holds no minus sign.
     private static string Part(int value) =>
-        value < 0 ? "m" + (-value).ToString(CultureInfo.InvariantCulture) : value.ToString(CultureInfo.InvariantCulture);
+        value < 0
+            ? "m" + (-value).ToString(CultureInfo.InvariantCulture)
+            : value.ToString(CultureInfo.InvariantCulture);
 }

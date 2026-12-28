@@ -1,5 +1,5 @@
-using CryBits.Content.Maps;
 using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
@@ -80,7 +80,8 @@ namespace CryBits.Gameplay.Server.Spells;
     ],
     RunsAfter = ["rpg.movement", "rpg.combat", "rpg.statuses"],
     RunsBefore = ["rpg.vitals_regen", "rpg.custom_vitals", "rpg.effects"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 [Handles(typeof(CastSpell))]
 [Handles(typeof(BindSpell))]
 public sealed class SpellSystem : ISystem
@@ -102,7 +103,12 @@ public sealed class SpellSystem : ISystem
     /// <param name="variables">The variables conditions read.</param>
     /// <param name="trades">The trades whose offered items cannot be spent.</param>
     /// <param name="day">The game day, for conditions that read it.</param>
-    public SpellSystem(IPartyQuery? parties = null, VariableStore? variables = null, TradeRegistry? trades = null, IGameDay? day = null)
+    public SpellSystem(
+        IPartyQuery? parties = null,
+        VariableStore? variables = null,
+        TradeRegistry? trades = null,
+        IGameDay? day = null
+    )
     {
         _day = day;
         _parties = parties;
@@ -152,7 +158,17 @@ public sealed class SpellSystem : ISystem
                     continue;
                 }
 
-                if (!TryStart(context, world, command.Actor, spell, command.Command.Target, command.Sequence, out var reason))
+                if (
+                    !TryStart(
+                        context,
+                        world,
+                        command.Actor,
+                        spell,
+                        command.Command.Target,
+                        command.Sequence,
+                        out var reason
+                    )
+                )
                 {
                     Reject(context, command.Actor, command.Sequence, reason);
                 }
@@ -171,8 +187,17 @@ public sealed class SpellSystem : ISystem
             {
                 if (spell.LearnAtLevel > 0 && spell.LearnAtLevel <= level && SpellRules.TryTeach(world, player, spell))
                 {
-                    context.Events?.Emit(new ToZone<SpellEvent>(new SpellEvent(
-                        player, EntityHandle.None, spell.Id, SpellEventKind.Learned, context.Tick.Tick)));
+                    context.Events?.Emit(
+                        new ToZone<SpellEvent>(
+                            new SpellEvent(
+                                player,
+                                EntityHandle.None,
+                                spell.Id,
+                                SpellEventKind.Learned,
+                                context.Tick.Tick
+                            )
+                        )
+                    );
                 }
             }
         }
@@ -187,10 +212,12 @@ public sealed class SpellSystem : ISystem
             return;
         }
 
-        if (!world.Entities.IsAlive(command.Actor)
+        if (
+            !world.Entities.IsAlive(command.Actor)
             || !world.Has<HotbarState>(command.Actor)
             || !world.Has<Spellbook>(command.Actor)
-            || world.Read<Spellbook>(command.Actor).IndexOf(spellId) < 0)
+            || world.Read<Spellbook>(command.Actor).IndexOf(spellId) < 0
+        )
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.UnknownSpell);
             return;
@@ -214,7 +241,8 @@ public sealed class SpellSystem : ISystem
         SpellDefinition spell,
         EntityHandle target,
         uint sequence,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason
+    )
     {
         if (!Check(context, world, caster, spell, ref target, sequence, out reason))
         {
@@ -232,10 +260,18 @@ public sealed class SpellSystem : ISystem
         using (var write = world.Write<Casting>(caster))
         {
             write.Value = write.Value.Begin(
-                spell.Id, target, tick, tick + spell.CastTicks, position.World.X, position.World.Y);
+                spell.Id,
+                target,
+                tick,
+                tick + spell.CastTicks,
+                position.World.X,
+                position.World.Y
+            );
         }
 
-        context.Events?.Emit(new ToZone<SpellEvent>(new SpellEvent(caster, target, spell.Id, SpellEventKind.Started, context.Tick.Tick)));
+        context.Events?.Emit(
+            new ToZone<SpellEvent>(new SpellEvent(caster, target, spell.Id, SpellEventKind.Started, context.Tick.Tick))
+        );
         return true;
     }
 
@@ -247,14 +283,17 @@ public sealed class SpellSystem : ISystem
         SpellDefinition spell,
         ref EntityHandle target,
         uint sequence,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason
+    )
     {
         reason = CommandRejectionReason.UnknownSpell;
-        if (!world.Entities.IsAlive(caster)
+        if (
+            !world.Entities.IsAlive(caster)
             || !world.Has<Position>(caster)
             || !world.Has<VitalPools>(caster)
             || !world.Has<Casting>(caster)
-            || !world.Has<Spellbook>(caster))
+            || !world.Has<Spellbook>(caster)
+        )
         {
             return false;
         }
@@ -279,8 +318,10 @@ public sealed class SpellSystem : ISystem
             return false;
         }
 
-        if (spell.CasterEffects.Any(static effect => effect is DashEffect)
-            && StatusRules.HasRestriction(context.Content, world, caster, StatusRestriction.CannotMove))
+        if (
+            spell.CasterEffects.Any(static effect => effect is DashEffect)
+            && StatusRules.HasRestriction(context.Content, world, caster, StatusRestriction.CannotMove)
+        )
         {
             reason = CommandRejectionReason.StatusPrevented;
             return false;
@@ -302,7 +343,8 @@ public sealed class SpellSystem : ISystem
                 parties: _parties,
                 random: ConditionRandom.For(context, caster, sequence),
                 tick: context.Tick,
-                day: _day);
+                day: _day
+            );
             var allowed = ConditionEvaluator.EvaluateAll(in conditions, spell.Conditions);
             if (!allowed.Passed)
             {
@@ -318,13 +360,13 @@ public sealed class SpellSystem : ISystem
             return false;
         }
 
-        if (spell.Area is { } areaId
+        if (
+            spell.Area is { } areaId
             && context.Content.Definitions.Areas.TryGet(areaId, out var areaDefinition)
-            && areaDefinition.IsTrap)
+            && areaDefinition.IsTrap
+        )
         {
-            var pending = context.Commands is { } commands
-                ? commands.Get<AreaSpawnRequest>()
-                : ReadOnlySpan<AreaSpawnRequest>.Empty;
+            var pending = context.Commands is { } commands ? commands.Get<AreaSpawnRequest>() : [];
             if (TrapRules.AtLimit(world, areaId, caster, areaDefinition.MaxPerOwner, pending))
             {
                 reason = CommandRejectionReason.TrapLimit;
@@ -350,7 +392,8 @@ public sealed class SpellSystem : ISystem
         World world,
         EntityHandle caster,
         SpellDefinition spell,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason
+    )
     {
         reason = CommandRejectionReason.SummonLimit;
         if (spell.Effects.IsDefaultOrEmpty && spell.CasterEffects.IsDefaultOrEmpty)
@@ -358,12 +401,8 @@ public sealed class SpellSystem : ISystem
             return false;
         }
 
-        var pendingRequests = context.Commands is { } commands
-            ? commands.Get<SummonRequest>()
-            : ReadOnlySpan<SummonRequest>.Empty;
-        var pendingEffects = context.Commands is { } queued
-            ? queued.Get<EffectRequest>()
-            : ReadOnlySpan<EffectRequest>.Empty;
+        var pendingRequests = context.Commands is { } commands ? commands.Get<SummonRequest>() : [];
+        var pendingEffects = context.Commands is { } queued ? queued.Get<EffectRequest>() : [];
         var tick = context.Tick.Tick.Value;
 
         return CheckSummonEffects(context, world, caster, spell.Effects, tick, pendingEffects, pendingRequests)
@@ -377,7 +416,8 @@ public sealed class SpellSystem : ISystem
         System.Collections.Immutable.ImmutableArray<Effect> effects,
         long tick,
         ReadOnlySpan<EffectRequest> pendingEffects,
-        ReadOnlySpan<SummonRequest> pendingRequests)
+        ReadOnlySpan<SummonRequest> pendingRequests
+    )
     {
         if (effects.IsDefaultOrEmpty)
         {
@@ -386,8 +426,10 @@ public sealed class SpellSystem : ISystem
 
         for (var index = 0; index < effects.Length; index++)
         {
-            if (effects[index] is not SummonEffect summon
-                || !context.Content.Definitions.Summons.TryGet(summon.Summon, out var definition))
+            if (
+                effects[index] is not SummonEffect summon
+                || !context.Content.Definitions.Summons.TryGet(summon.Summon, out var definition)
+            )
             {
                 continue;
             }
@@ -395,22 +437,27 @@ public sealed class SpellSystem : ISystem
             var queued = 0;
             for (var effect = 0; effect < pendingEffects.Length; effect++)
             {
-                if (pendingEffects[effect].Source == caster
+                if (
+                    pendingEffects[effect].Source == caster
                     && pendingEffects[effect].Effect is SummonEffect queuedSummon
-                    && queuedSummon.Summon == summon.Summon)
+                    && queuedSummon.Summon == summon.Summon
+                )
                 {
                     queued++;
                 }
             }
 
-            if (SummonRules.AtLimit(
+            if (
+                SummonRules.AtLimit(
                     world,
                     summon.Summon,
                     caster,
                     definition.MaxPerOwner,
                     tick,
                     pendingEffects: queued,
-                    pendingRequests: pendingRequests))
+                    pendingRequests: pendingRequests
+                )
+            )
             {
                 return true;
             }
@@ -424,7 +471,8 @@ public sealed class SpellSystem : ISystem
         World world,
         EntityHandle caster,
         SpellDefinition spell,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason
+    )
     {
         var vitals = world.Read<VitalPools>(caster);
         reason = CommandRejectionReason.NotEnoughMana;
@@ -437,13 +485,14 @@ public sealed class SpellSystem : ISystem
         if (spell.CostItem is { } item && world.Has<InventoryState>(caster))
         {
             return InventoryOperations.TryRemove(
-                context.Content,
-                world.Read<InventoryState>(caster),
-                item,
-                spell.CostItemCount,
-                _trades,
-                world.Entities.Key(caster),
-                out _) == InventoryFailure.None;
+                    context.Content,
+                    world.Read<InventoryState>(caster),
+                    item,
+                    spell.CostItemCount,
+                    _trades,
+                    world.Entities.Key(caster),
+                    out _
+                ) == InventoryFailure.None;
         }
 
         return true;
@@ -455,7 +504,8 @@ public sealed class SpellSystem : ISystem
         EntityHandle caster,
         SpellDefinition spell,
         ref EntityHandle target,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason
+    )
     {
         reason = CommandRejectionReason.InvalidState;
         switch (spell.Target)
@@ -466,19 +516,28 @@ public sealed class SpellSystem : ISystem
                 return true;
 
             // A spell with no range is centred on the caster and needs nobody chosen.
-            case SpellTarget.Ally or SpellTarget.Enemy when spell.RangeTiles == 0:
+            case SpellTarget.Ally
+            or SpellTarget.Enemy when spell.RangeTiles == 0:
                 target = EntityHandle.None;
                 return true;
 
             // A helping spell aimed at nobody, or at someone it cannot help, lands on the caster.
-            case SpellTarget.Ally when target.IsNone || !world.Entities.IsAlive(target) || !IsAlly(world, caster, target, wholeParty: false)
-                || target == caster:
+            case SpellTarget.Ally
+                when target.IsNone
+                    || !world.Entities.IsAlive(target)
+                    || !IsAlly(world, caster, target, wholeParty: false)
+                    || target == caster:
                 target = caster;
                 return true;
         }
 
         reason = CommandRejectionReason.UnknownTarget;
-        if (target.IsNone || !world.Entities.IsAlive(target) || !world.Has<Position>(target) || !world.Has<VitalPools>(target))
+        if (
+            target.IsNone
+            || !world.Entities.IsAlive(target)
+            || !world.Has<Position>(target)
+            || !world.Has<VitalPools>(target)
+        )
         {
             return false;
         }
@@ -491,7 +550,10 @@ public sealed class SpellSystem : ISystem
         var from = world.Read<Position>(caster);
         var to = world.Read<Position>(target);
         reason = CommandRejectionReason.NotVisible;
-        if (from.Map != to.Map || StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable))
+        if (
+            from.Map != to.Map
+            || StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable)
+        )
         {
             return false;
         }
@@ -507,7 +569,9 @@ public sealed class SpellSystem : ISystem
                     return false;
                 }
             }
-            else if (!FightRules.MayHurt(context.Content, world, context.Tick, caster, target, _parties, out var refusal))
+            else if (
+                !FightRules.MayHurt(context.Content, world, context.Tick, caster, target, _parties, out var refusal)
+            )
             {
                 reason = refusal;
                 return false;
@@ -548,18 +612,25 @@ public sealed class SpellSystem : ISystem
     }
 
     /// <summary>Whether a cast aimed at someone would be accepted for distance and sight.</summary>
-    internal static bool CanReach(MapCatalogCollision collision, in Position from, in Position to, SpellDefinition spell) =>
+    internal static bool CanReach(
+        MapCatalogCollision collision,
+        in Position from,
+        in Position to,
+        SpellDefinition spell
+    ) =>
         from.Map == to.Map
-        && (spell.Target == SpellTarget.Direction
-            ? Floors.Meet(collision.Maps, from, to)
-            : Within(from.World, to.World, spell.RangeTiles > 0 ? spell.RangeTiles : Math.Max(spell.RadiusTiles, 1))
-                && AttackGeometry.HasLineOfSight(collision, from, to));
+        && (
+            spell.Target == SpellTarget.Direction
+                ? Floors.Meet(collision.Maps, from, to)
+                : Within(from.World, to.World, spell.RangeTiles > 0 ? spell.RangeTiles : Math.Max(spell.RadiusTiles, 1))
+                    && AttackGeometry.HasLineOfSight(collision, from, to)
+        );
 
     private static bool Within(WorldPosition from, WorldPosition to, int tiles)
     {
         long dx = to.X - from.X;
         long dy = to.Y - from.Y;
-        long reach = ((long)tiles * WorldUnits.PerTile) + HitRadius;
+        var reach = ((long)tiles * WorldUnits.PerTile) + HitRadius;
         return (dx * dx) + (dy * dy) <= reach * reach;
     }
 
@@ -593,11 +664,23 @@ public sealed class SpellSystem : ISystem
                 continue;
             }
 
-            if (!context.Content.Definitions.Spells.TryGet(casting.Spell, out var spell) || Broken(context, world, caster, casting, spell))
+            if (
+                !context.Content.Definitions.Spells.TryGet(casting.Spell, out var spell)
+                || Broken(context, world, caster, casting, spell)
+            )
             {
                 Stop(world, caster);
-                context.Events?.Emit(new ToZone<SpellEvent>(new SpellEvent(
-                    caster, casting.Target, casting.Spell, SpellEventKind.Interrupted, context.Tick.Tick)));
+                context.Events?.Emit(
+                    new ToZone<SpellEvent>(
+                        new SpellEvent(
+                            caster,
+                            casting.Target,
+                            casting.Spell,
+                            SpellEventKind.Interrupted,
+                            context.Tick.Tick
+                        )
+                    )
+                );
                 continue;
             }
 
@@ -617,8 +700,17 @@ public sealed class SpellSystem : ISystem
             else
             {
                 context.Events?.Emit(new CommandRejectedEvent(caster, 0, reason, context.Tick.Tick));
-                context.Events?.Emit(new ToZone<SpellEvent>(new SpellEvent(
-                    caster, casting.Target, casting.Spell, SpellEventKind.Interrupted, context.Tick.Tick)));
+                context.Events?.Emit(
+                    new ToZone<SpellEvent>(
+                        new SpellEvent(
+                            caster,
+                            casting.Target,
+                            casting.Spell,
+                            SpellEventKind.Interrupted,
+                            context.Tick.Tick
+                        )
+                    )
+                );
             }
         }
     }
@@ -628,7 +720,8 @@ public sealed class SpellSystem : ISystem
         World world,
         EntityHandle caster,
         in Casting casting,
-        SpellDefinition spell)
+        SpellDefinition spell
+    )
     {
         if (!world.Has<VitalPools>(caster) || world.Read<VitalPools>(caster).IsDead || !world.Has<Position>(caster))
         {
@@ -642,7 +735,11 @@ public sealed class SpellSystem : ISystem
 
         var position = world.Read<Position>(caster).World;
         // A monster may still be finishing a step; its brain holds it still afterwards.
-        if (!spell.MoveWhileCasting && !world.Has<NpcState>(caster) && (position.X != casting.StartX || position.Y != casting.StartY))
+        if (
+            !spell.MoveWhileCasting
+            && !world.Has<NpcState>(caster)
+            && (position.X != casting.StartX || position.Y != casting.StartY)
+        )
         {
             return true;
         }
@@ -659,13 +756,21 @@ public sealed class SpellSystem : ISystem
     }
 
     /// <summary>Takes the cost, starts the cooldown and sends the spell out.</summary>
-    private void Finish(in SystemContext context, World world, EntityHandle caster, SpellDefinition spell, EntityHandle target)
+    private void Finish(
+        in SystemContext context,
+        World world,
+        EntityHandle caster,
+        SpellDefinition spell,
+        EntityHandle target
+    )
     {
         var tick = context.Tick.Tick.Value;
         Pay(context, world, caster, spell);
         StartCooldown(context, world, caster, spell, tick + spell.CooldownTicks);
         var position = Face(world, caster, target);
-        context.Events?.Emit(new ToZone<SpellEvent>(new SpellEvent(caster, target, spell.Id, SpellEventKind.Cast, context.Tick.Tick)));
+        context.Events?.Emit(
+            new ToZone<SpellEvent>(new SpellEvent(caster, target, spell.Id, SpellEventKind.Cast, context.Tick.Tick))
+        );
         Enqueue(context, caster, caster, spell.CasterEffects);
 
         if (spell.Area is { } areaId)
@@ -714,7 +819,8 @@ public sealed class SpellSystem : ISystem
             };
         }
 
-        if (spell.CostItem is { } item
+        if (
+            spell.CostItem is { } item
             && world.Has<InventoryState>(caster)
             && InventoryOperations.TryRemove(
                 context.Content,
@@ -723,7 +829,9 @@ public sealed class SpellSystem : ISystem
                 spell.CostItemCount,
                 _trades,
                 world.Entities.Key(caster),
-                out var updated) == InventoryFailure.None)
+                out var updated
+            ) == InventoryFailure.None
+        )
         {
             using var write = world.Write<InventoryState>(caster);
             write.Value = updated;
@@ -735,7 +843,8 @@ public sealed class SpellSystem : ISystem
         World world,
         EntityHandle caster,
         SpellDefinition spell,
-        long readyAt)
+        long readyAt
+    )
     {
         var book = world.Read<Spellbook>(caster);
         var changed = book;
@@ -748,13 +857,16 @@ public sealed class SpellSystem : ISystem
                 continue;
             }
 
-            var shares = slot.Spell == spell.Id
-                || (spell.CooldownGroup.Length > 0
+            var shares =
+                slot.Spell == spell.Id
+                || (
+                    spell.CooldownGroup.Length > 0
                     && context.Content.Definitions.Spells.TryGet(slot.Spell, out var other)
-                    && other.CooldownGroup == spell.CooldownGroup);
+                    && other.CooldownGroup == spell.CooldownGroup
+                );
             if (shares && slot.ReadyAtTick.Value < readyAt)
             {
-                changed = changed.WithSlot(index, slot with { ReadyAtTick = new CryBits.Core.Time.Tick(readyAt) });
+                changed = changed.WithSlot(index, slot with { ReadyAtTick = new Core.Time.Tick(readyAt) });
             }
         }
 
@@ -769,7 +881,8 @@ public sealed class SpellSystem : ISystem
         in SystemContext context,
         EntityHandle caster,
         EntityHandle target,
-        System.Collections.Immutable.ImmutableArray<Effect> effects)
+        System.Collections.Immutable.ImmutableArray<Effect> effects
+    )
     {
         if (context.Commands is not { } commands || effects.IsDefaultOrEmpty)
         {
@@ -789,7 +902,8 @@ public sealed class SpellSystem : ISystem
         EntityHandle caster,
         SpellDefinition spell,
         EntityHandle target,
-        in Position position)
+        in Position position
+    )
     {
         _found.Clear();
         switch (spell.Target)
@@ -800,13 +914,21 @@ public sealed class SpellSystem : ISystem
                 {
                     var point = new WorldPosition(
                         position.World.X + (stepX * tiles * WorldUnits.PerTile),
-                        position.World.Y + (stepY * tiles * WorldUnits.PerTile));
+                        position.World.Y + (stepY * tiles * WorldUnits.PerTile)
+                    );
                     if (position.Floor == Floors.Ground && _collision!.IsBlocked(position.Map, point.ToTile()))
                     {
                         break;
                     }
 
-                    Gather(context, world, caster, new Position(position.Map, point, Direction.None, position.Floor), HitRadius, hostile: true);
+                    Gather(
+                        context,
+                        world,
+                        caster,
+                        new Position(position.Map, point, Direction.None, position.Floor),
+                        HitRadius,
+                        hostile: true
+                    );
                 }
 
                 break;
@@ -835,7 +957,8 @@ public sealed class SpellSystem : ISystem
                     caster,
                     center,
                     (spell.RadiusTiles * WorldUnits.PerTile) + HitRadius,
-                    hostile: spell.Target == SpellTarget.Enemy);
+                    hostile: spell.Target == SpellTarget.Enemy
+                );
                 break;
         }
 
@@ -852,7 +975,8 @@ public sealed class SpellSystem : ISystem
         EntityHandle caster,
         Position at,
         int radius,
-        bool hostile)
+        bool hostile
+    )
     {
         var map = at.Map;
         var center = at.World;
@@ -869,12 +993,13 @@ public sealed class SpellSystem : ISystem
             long dx = position.World.X - center.X;
             long dy = position.World.Y - center.Y;
             var distance = (dx * dx) + (dy * dy);
-            if (distance > (long)radius * radius
-                || !(hostile
-                    ? IsOpponent(context, world, caster, other)
-                    : IsAlly(world, caster, other, wholeParty: true))
-                || !AttackGeometry.HasLineOfSight(
-                    _collision!, at, position))
+            if (
+                distance > (long)radius * radius
+                || !(
+                    hostile ? IsOpponent(context, world, caster, other) : IsAlly(world, caster, other, wholeParty: true)
+                )
+                || !AttackGeometry.HasLineOfSight(_collision!, at, position)
+            )
             {
                 continue;
             }
@@ -882,8 +1007,9 @@ public sealed class SpellSystem : ISystem
             distances.Add((distance, other));
         }
 
-        distances.Sort(static (a, b) =>
-            a.Distance != b.Distance ? a.Distance.CompareTo(b.Distance) : a.Handle.CompareTo(b.Handle));
+        distances.Sort(
+            static (a, b) => a.Distance != b.Distance ? a.Distance.CompareTo(b.Distance) : a.Handle.CompareTo(b.Handle)
+        );
         foreach (var (_, handle) in distances)
         {
             _found.Insert(first++, handle);
@@ -892,7 +1018,10 @@ public sealed class SpellSystem : ISystem
 
     private bool IsOpponent(in SystemContext context, World world, EntityHandle caster, EntityHandle other)
     {
-        if (other == caster || StatusRules.HasRestriction(context.Content, world, other, StatusRestriction.Untargetable))
+        if (
+            other == caster
+            || StatusRules.HasRestriction(context.Content, world, other, StatusRestriction.Untargetable)
+        )
         {
             return false;
         }
@@ -903,8 +1032,10 @@ public sealed class SpellSystem : ISystem
         }
 
         return world.Has<NpcState>(other)
-            || (world.Has<PlayerProfile>(other)
-                && FightRules.MayHurt(context.Content, world, context.Tick, caster, other, _parties, out _));
+            || (
+                world.Has<PlayerProfile>(other)
+                && FightRules.MayHurt(context.Content, world, context.Tick, caster, other, _parties, out _)
+            );
     }
 
     /// <summary>Monsters help monsters; players help any player they choose, and their party in an area.</summary>
@@ -942,13 +1073,14 @@ public sealed class SpellSystem : ISystem
         return false;
     }
 
-    private static (int X, int Y) Vector(Direction facing) => facing switch
-    {
-        Direction.Up => (0, -1),
-        Direction.Left => (-1, 0),
-        Direction.Right => (1, 0),
-        _ => (0, 1),
-    };
+    private static (int X, int Y) Vector(Direction facing) =>
+        facing switch
+        {
+            Direction.Up => (0, -1),
+            Direction.Left => (-1, 0),
+            Direction.Right => (1, 0),
+            _ => (0, 1),
+        };
 
     private static void Launch(
         World world,
@@ -956,7 +1088,8 @@ public sealed class SpellSystem : ISystem
         SpellDefinition spell,
         EntityHandle target,
         in Position position,
-        MapCatalog maps)
+        MapCatalog maps
+    )
     {
         var casting = world.Read<Casting>(caster);
         var free = casting.FreeProjectile();
@@ -967,21 +1100,35 @@ public sealed class SpellSystem : ISystem
 
         var (x, y) = target.IsNone
             ? Vector(position.Facing)
-            : (world.Read<Position>(target).World.X - position.World.X, world.Read<Position>(target).World.Y - position.World.Y);
+            : (
+                world.Read<Position>(target).World.X - position.World.X,
+                world.Read<Position>(target).World.Y - position.World.Y
+            );
         var (velocityX, velocityY) = Velocity(x, y, spell.ProjectileSpeed);
         using var write = world.Write<Casting>(caster);
-        write.Value = casting.WithProjectile(free, new Projectile(
-            spell.Id.Value,
-            spell.ProjectileHoming ? target : EntityHandle.None,
-            position.World.X,
-            position.World.Y,
-            velocityX,
-            velocityY,
-            spell.RangeTiles * WorldUnits.PerTile,
-            (short)Math.Min(1 + spell.ProjectilePierce, short.MaxValue),
-            (short)Floors.OfShot(maps, position, target.IsNone ? null : world.Read<Position>(target), velocityX, velocityY),
-            EntityHandle.None,
-            position.Map));
+        write.Value = casting.WithProjectile(
+            free,
+            new Projectile(
+                spell.Id.Value,
+                spell.ProjectileHoming ? target : EntityHandle.None,
+                position.World.X,
+                position.World.Y,
+                velocityX,
+                velocityY,
+                spell.RangeTiles * WorldUnits.PerTile,
+                (short)Math.Min(1 + spell.ProjectilePierce, short.MaxValue),
+                (short)
+                    Floors.OfShot(
+                        maps,
+                        position,
+                        target.IsNone ? null : world.Read<Position>(target),
+                        velocityX,
+                        velocityY
+                    ),
+                EntityHandle.None,
+                position.Map
+            )
+        );
     }
 
     private static (int X, int Y) Velocity(long x, long y, int speed)
@@ -1000,9 +1147,11 @@ public sealed class SpellSystem : ISystem
             {
                 var shot = casting.Projectiles[index];
                 // Weapon and NPC shots belong to the combat system.
-                if (shot.IsEmpty
+                if (
+                    shot.IsEmpty
                     || context.Content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(shot.Source), out _)
-                    || context.Content.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(shot.Source), out _))
+                    || context.Content.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(shot.Source), out _)
+                )
                 {
                     continue;
                 }
@@ -1034,35 +1183,53 @@ public sealed class SpellSystem : ISystem
             return default;
         }
 
-        if (!shot.Target.IsNone
+        if (
+            !shot.Target.IsNone
             && world.Entities.IsAlive(shot.Target)
             && world.Has<Position>(shot.Target)
             && world.Read<Position>(shot.Target) is var chased
-            && chased.Map == map)
+            && chased.Map == map
+        )
         {
             var (x, y) = Velocity(chased.World.X - shot.X, chased.World.Y - shot.Y, spell.ProjectileSpeed);
             shot = shot with { VelocityX = x, VelocityY = y };
         }
 
         var speed = spell.ProjectileSpeed;
-        for (var travelled = 0; travelled < speed && shot.Remaining > 0;)
+        for (var travelled = 0; travelled < speed && shot.Remaining > 0; )
         {
             var length = Math.Min(Step, Math.Min(speed - travelled, shot.Remaining));
             travelled += length;
             var next = new WorldPosition(
                 shot.X + (shot.VelocityX * length / speed),
-                shot.Y + (shot.VelocityY * length / speed));
-            if (shot.Floor == Floors.Ground
-                ? _collision!.IsBlocked(map, next.ToTile())
-                : !_collision!.IsInBounds(map, next.ToTile()))
+                shot.Y + (shot.VelocityY * length / speed)
+            );
+            if (
+                shot.Floor == Floors.Ground
+                    ? _collision!.IsBlocked(map, next.ToTile())
+                    : !_collision!.IsInBounds(map, next.ToTile())
+            )
             {
-                Burst(context, world, caster, spell, new Position(map, new WorldPosition(shot.X, shot.Y), Direction.None, shot.Floor));
+                Burst(
+                    context,
+                    world,
+                    caster,
+                    spell,
+                    new Position(map, new WorldPosition(shot.X, shot.Y), Direction.None, shot.Floor)
+                );
                 return default;
             }
 
             shot = shot with { X = next.X, Y = next.Y, Remaining = shot.Remaining - length };
             _found.Clear();
-            Gather(context, world, caster, new Position(map, next, Direction.None, shot.Floor), HitRadius, hostile: true);
+            Gather(
+                context,
+                world,
+                caster,
+                new Position(map, next, Direction.None, shot.Floor),
+                HitRadius,
+                hostile: true
+            );
             _found.Remove(shot.LastHit);
             if (_found.Count == 0)
             {
@@ -1090,7 +1257,13 @@ public sealed class SpellSystem : ISystem
             return shot;
         }
 
-        Burst(context, world, caster, spell, new Position(map, new WorldPosition(shot.X, shot.Y), Direction.None, shot.Floor));
+        Burst(
+            context,
+            world,
+            caster,
+            spell,
+            new Position(map, new WorldPosition(shot.X, shot.Y), Direction.None, shot.Floor)
+        );
         return default;
     }
 
@@ -1100,7 +1273,8 @@ public sealed class SpellSystem : ISystem
         World world,
         EntityHandle caster,
         SpellDefinition spell,
-        in Position at)
+        in Position at
+    )
     {
         ImpactCues.At(context, spell.ImpactVisual, at.Map, at.World, caster);
         if (spell.RadiusTiles <= 0)
@@ -1123,9 +1297,11 @@ public sealed class SpellSystem : ISystem
         foreach (var npc in world.Query<NpcState, Casting>())
         {
             var state = world.Read<NpcState>(npc);
-            if (world.Read<Casting>(npc).IsCasting
+            if (
+                world.Read<Casting>(npc).IsCasting
                 || !context.Content.Definitions.Npcs.TryGet(state.Definition, out var definition)
-                || (state.Target.IsNone && definition.Rules.IsEmpty))
+                || (state.Target.IsNone && definition.Rules.IsEmpty)
+            )
             {
                 continue;
             }
@@ -1140,9 +1316,14 @@ public sealed class SpellSystem : ISystem
             foreach (var id in definition.Spells)
             {
                 // A self or ally spell is used to recover, not the moment a fight starts.
-                if (!context.Content.Definitions.Spells.TryGet(id, out var spell)
+                if (
+                    !context.Content.Definitions.Spells.TryGet(id, out var spell)
                     || (spell.Target == SpellTarget.Ally && !IsHurt(world, npc))
-                    || (spell.Target is SpellTarget.Enemy or SpellTarget.Direction && !Reaches(world, npc, state.Target, spell)))
+                    || (
+                        spell.Target is SpellTarget.Enemy or SpellTarget.Direction
+                        && !Reaches(world, npc, state.Target, spell)
+                    )
+                )
                 {
                     continue;
                 }
@@ -1164,11 +1345,13 @@ public sealed class SpellSystem : ISystem
         }
 
         var mind = world.Read<NpcMind>(npc);
-        if (mind.Spell.IsEmpty
+        if (
+            mind.Spell.IsEmpty
             || mind.Rule < 0
             || mind.Rule >= definition.Rules.Length
             || !world.Entities.IsAlive(mind.SpellTarget)
-            || !context.Content.Definitions.Spells.TryGet(mind.Spell, out var spell))
+            || !context.Content.Definitions.Spells.TryGet(mind.Spell, out var spell)
+        )
         {
             return;
         }
@@ -1186,10 +1369,11 @@ public sealed class SpellSystem : ISystem
             return;
         }
 
-        NpcSpeech.Say(context, world, npc, definition.Rules[mind.Rule].Text);
+        NpcSpeech.Say(context, npc, definition.Rules[mind.Rule].Text);
         var rest = (long)definition.Rules[mind.Rule].CooldownSeconds * context.Tick.Rate.Hertz;
         using var write = world.Write<NpcMind>(npc);
-        write.Value = mind.Following(mind.Rule, default, EntityHandle.None).Resting(mind.Rule, context.Tick.Tick.Value + rest);
+        write.Value = mind.Following(mind.Rule, default, EntityHandle.None)
+            .Resting(mind.Rule, context.Tick.Tick.Value + rest);
     }
 
     private static bool IsHurt(World world, EntityHandle entity) =>
@@ -1224,6 +1408,6 @@ public sealed class SpellSystem : ISystem
         in SystemContext context,
         EntityHandle actor,
         uint sequence,
-        CommandRejectionReason reason) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 }

@@ -30,8 +30,13 @@ public sealed class HitFeel
     /// <param name="attackerAt">Where the attacker is.</param>
     /// <param name="pixel">The side of one art pixel in world units.</param>
     public void Strike(
-        VisualEffectDefinition effect, EntityKey victim, WorldPosition victimAt,
-        EntityKey attacker, WorldPosition attackerAt, int pixel)
+        VisualEffectDefinition effect,
+        EntityKey victim,
+        WorldPosition victimAt,
+        EntityKey attacker,
+        WorldPosition attackerAt,
+        int pixel
+    )
     {
         ArgumentNullException.ThrowIfNull(effect);
         if (effect.HitStopMs > 0)

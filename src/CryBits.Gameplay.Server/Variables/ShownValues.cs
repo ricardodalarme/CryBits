@@ -15,7 +15,8 @@ internal static class ShownValues
         in SystemContext context,
         EntityHandle actor,
         IEnumerable<LocalizationKey> keys,
-        VariableStore? variables)
+        VariableStore? variables
+    )
     {
         var values = default(TextValues);
         var character = context.World.Entities.Key(actor);
@@ -32,7 +33,8 @@ internal static class ShownValues
         in SystemContext context,
         EntityHandle actor,
         IEnumerable<LocalizationKey> keys,
-        VariableStore? variables)
+        VariableStore? variables
+    )
     {
         var world = context.World;
         if (!world.Components.TryGet<TextValues>(out _) || !world.Has<TextValues>(actor))
@@ -50,8 +52,7 @@ internal static class ShownValues
         write.Value = values;
     }
 
-    private static string Value(
-        in SystemContext context, string code, VariableStore? variables, Core.Ids.EntityKey character)
+    private static string Value(in SystemContext context, string code, VariableStore? variables, EntityKey character)
     {
         if (code == "time")
         {

@@ -1,11 +1,10 @@
-using CryBits.Client.Events;
-using CryBits.Client.Screens;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Chat;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using CryBits.Client.Events;
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Chat;
 
 namespace CryBits.Client.Screens.Shared;
 
@@ -24,16 +23,21 @@ internal static partial class ChatFormat
             {
                 // Angle brackets are what a link looks like, so typed ones are not kept.
                 var plain = TypedLink().Replace(text.Replace('[', '(').Replace(']', ')'), "($1)");
-                words.Append(filtered && !context.Options.Current.UnfilteredChat
-                    ? Masked(plain, context.Texts.Local("ui.chat.blocked_words", string.Empty))
-                    : plain);
+                words.Append(
+                    filtered && !context.Options.Current.UnfilteredChat
+                        ? Masked(plain, context.Texts.Local("ui.chat.blocked_words", string.Empty))
+                        : plain
+                );
             }
             else
             {
-                words.Append('<')
-                    .Append(context.Content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(item), out var found)
-                        ? context.Texts.Text(found.Name)
-                        : "?")
+                words
+                    .Append('<')
+                    .Append(
+                        context.Content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(item), out var found)
+                            ? context.Texts.Text(found.Name)
+                            : "?"
+                    )
                     .Append('>');
             }
         }
@@ -49,13 +53,17 @@ internal static partial class ChatFormat
     {
         foreach (var word in blocked.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
-            for (var at = text.IndexOf(word, StringComparison.OrdinalIgnoreCase);
+            for (
+                var at = text.IndexOf(word, StringComparison.OrdinalIgnoreCase);
                 at >= 0;
-                at = text.IndexOf(word, at + word.Length, StringComparison.OrdinalIgnoreCase))
+                at = text.IndexOf(word, at + word.Length, StringComparison.OrdinalIgnoreCase)
+            )
             {
                 var end = at + word.Length;
-                if ((at == 0 || !char.IsLetterOrDigit(text[at - 1]))
-                    && (end == text.Length || !char.IsLetterOrDigit(text[end])))
+                if (
+                    (at == 0 || !char.IsLetterOrDigit(text[at - 1]))
+                    && (end == text.Length || !char.IsLetterOrDigit(text[end]))
+                )
                 {
                     text = string.Concat(text.AsSpan(0, at), new string('*', word.Length), text.AsSpan(end));
                 }
@@ -74,7 +82,12 @@ internal static partial class ChatFormat
     }
 
     public static string Line(
-        ScreenContext context, in ClientEvent raised, ChatChannelDefinition? channel, string message, bool mine)
+        ScreenContext context,
+        in ClientEvent raised,
+        ChatChannelDefinition? channel,
+        string message,
+        bool mine
+    )
     {
         var name = raised.FromName.Length > 0 ? raised.FromName : context.Names.Of(raised.Subject);
         string line;

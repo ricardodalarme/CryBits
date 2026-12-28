@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CryBits.Server.Tests.Setup;
@@ -29,17 +28,16 @@ public sealed class HostEndpointTests
 
         try
         {
-            var address = app.Services
-                .GetRequiredService<IServer>()
-                .Features
-                .Get<IServerAddressesFeature>()!
-                .Addresses
-                .Single();
+            var address = app
+                .Services.GetRequiredService<IServer>()
+                .Features.Get<IServerAddressesFeature>()!
+                .Addresses.Single();
             using var client = new HttpClient { BaseAddress = new Uri(address) };
 
             using var healthResponse = await client.GetAsync(
                 new Uri("/health", UriKind.Relative),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
             var healthBody = await healthResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal(System.Net.HttpStatusCode.OK, healthResponse.StatusCode);
@@ -47,7 +45,8 @@ public sealed class HostEndpointTests
 
             using var metricsResponse = await client.GetAsync(
                 new Uri("/metrics", UriKind.Relative),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
             var metricsBody = await metricsResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal(System.Net.HttpStatusCode.OK, metricsResponse.StatusCode);
@@ -77,17 +76,16 @@ public sealed class HostEndpointTests
 
         try
         {
-            var address = app.Services
-                .GetRequiredService<IServer>()
-                .Features
-                .Get<IServerAddressesFeature>()!
-                .Addresses
-                .Single();
+            var address = app
+                .Services.GetRequiredService<IServer>()
+                .Features.Get<IServerAddressesFeature>()!
+                .Addresses.Single();
             using var client = new HttpClient { BaseAddress = new Uri(address) };
 
             using var response = await client.GetAsync(
                 new Uri("/health", UriKind.Relative),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
 
             Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, response.StatusCode);
         }
@@ -114,17 +112,16 @@ public sealed class HostEndpointTests
 
         try
         {
-            var address = app.Services
-                .GetRequiredService<IServer>()
-                .Features
-                .Get<IServerAddressesFeature>()!
-                .Addresses
-                .Single();
+            var address = app
+                .Services.GetRequiredService<IServer>()
+                .Features.Get<IServerAddressesFeature>()!
+                .Addresses.Single();
             using var client = new HttpClient { BaseAddress = new Uri(address) };
 
             using var healthResponse = await client.GetAsync(
                 new Uri("/health", UriKind.Relative),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
             var healthBody = await healthResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, healthResponse.StatusCode);
@@ -132,7 +129,8 @@ public sealed class HostEndpointTests
 
             using var metricsResponse = await client.GetAsync(
                 new Uri("/metrics", UriKind.Relative),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
             var metricsBody = await metricsResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
             Assert.Contains("crybits_server_sessions_faulted 1", metricsBody, StringComparison.Ordinal);
@@ -143,7 +141,6 @@ public sealed class HostEndpointTests
             await runtime.DisposeAsync();
         }
     }
-
 
     [Fact]
     public async Task Live_ready_and_degraded_endpoints_report_clear_states()
@@ -161,25 +158,32 @@ public sealed class HostEndpointTests
 
         try
         {
-            var address = app.Services
-                .GetRequiredService<IServer>()
-                .Features
-                .Get<IServerAddressesFeature>()!
-                .Addresses
-                .Single();
+            var address = app
+                .Services.GetRequiredService<IServer>()
+                .Features.Get<IServerAddressesFeature>()!
+                .Addresses.Single();
             using var client = new HttpClient { BaseAddress = new Uri(address) };
 
-            using var live = await client.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
+            using var live = await client.GetAsync(
+                new Uri("/health/live", UriKind.Relative),
+                TestContext.Current.CancellationToken
+            );
             var liveBody = await live.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
             Assert.Equal(System.Net.HttpStatusCode.OK, live.StatusCode);
             Assert.Contains("\"running\":true", liveBody, StringComparison.Ordinal);
 
-            using var ready = await client.GetAsync(new Uri("/health/ready", UriKind.Relative), TestContext.Current.CancellationToken);
+            using var ready = await client.GetAsync(
+                new Uri("/health/ready", UriKind.Relative),
+                TestContext.Current.CancellationToken
+            );
             var readyBody = await ready.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
             Assert.Equal(System.Net.HttpStatusCode.OK, ready.StatusCode);
             Assert.Contains("\"ready\":true", readyBody, StringComparison.Ordinal);
 
-            using var degraded = await client.GetAsync(new Uri("/health/degraded", UriKind.Relative), TestContext.Current.CancellationToken);
+            using var degraded = await client.GetAsync(
+                new Uri("/health/degraded", UriKind.Relative),
+                TestContext.Current.CancellationToken
+            );
             var degradedBody = await degraded.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
             Assert.Equal(System.Net.HttpStatusCode.OK, degraded.StatusCode);
             Assert.Contains("\"degraded\":false", degradedBody, StringComparison.Ordinal);
@@ -207,18 +211,22 @@ public sealed class HostEndpointTests
 
         try
         {
-            var address = app.Services
-                .GetRequiredService<IServer>()
-                .Features
-                .Get<IServerAddressesFeature>()!
-                .Addresses
-                .Single();
+            var address = app
+                .Services.GetRequiredService<IServer>()
+                .Features.Get<IServerAddressesFeature>()!
+                .Addresses.Single();
             using var client = new HttpClient { BaseAddress = new Uri(address) };
 
-            using var live = await client.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
+            using var live = await client.GetAsync(
+                new Uri("/health/live", UriKind.Relative),
+                TestContext.Current.CancellationToken
+            );
             Assert.Equal(System.Net.HttpStatusCode.OK, live.StatusCode);
 
-            using var degraded = await client.GetAsync(new Uri("/health/degraded", UriKind.Relative), TestContext.Current.CancellationToken);
+            using var degraded = await client.GetAsync(
+                new Uri("/health/degraded", UriKind.Relative),
+                TestContext.Current.CancellationToken
+            );
             var body = await degraded.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
             Assert.Equal(System.Net.HttpStatusCode.OK, degraded.StatusCode);
             Assert.Contains("\"degraded\":true", body, StringComparison.Ordinal);
@@ -247,18 +255,22 @@ public sealed class HostEndpointTests
 
         try
         {
-            var address = app.Services
-                .GetRequiredService<IServer>()
-                .Features
-                .Get<IServerAddressesFeature>()!
-                .Addresses
-                .Single();
+            var address = app
+                .Services.GetRequiredService<IServer>()
+                .Features.Get<IServerAddressesFeature>()!
+                .Addresses.Single();
             using var client = new HttpClient { BaseAddress = new Uri(address) };
 
-            using var live = await client.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
+            using var live = await client.GetAsync(
+                new Uri("/health/live", UriKind.Relative),
+                TestContext.Current.CancellationToken
+            );
             Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, live.StatusCode);
 
-            using var ready = await client.GetAsync(new Uri("/health/ready", UriKind.Relative), TestContext.Current.CancellationToken);
+            using var ready = await client.GetAsync(
+                new Uri("/health/ready", UriKind.Relative),
+                TestContext.Current.CancellationToken
+            );
             Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, ready.StatusCode);
             var body = await ready.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
             Assert.Contains("\"ready\":false", body, StringComparison.Ordinal);
@@ -285,15 +297,14 @@ public sealed class HostEndpointTests
             new RecordingSnapshotService(),
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
-            new CryBits.Server.Operations.ServerMetrics(),
+            new Server.Operations.ServerMetrics(),
             Microsoft.Extensions.Options.Options.Create(
-                new CryBits.Server.Setup.ServerOptions
+                new ServerOptions
                 {
                     ConnectionString = "Data Source=:memory:",
-                    Persistence = new CryBits.Server.Setup.ServerPersistenceOptions
-                    {
-                        Provider = CryBits.Server.Setup.ServerPersistenceProvider.Sqlite,
-                    },
-                }),
-            NullLogger<ServerRuntime>.Instance);
+                    Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+                }
+            ),
+            NullLogger<ServerRuntime>.Instance
+        );
 }

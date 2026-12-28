@@ -1,5 +1,4 @@
 using CryBits.Core.Results;
-using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Server.Admin;
 using CryBits.Server.Saving;
@@ -31,16 +30,13 @@ public static class AuthenticationErrors
     public const string PersistenceFailed = "auth.persistence_failed";
 
     /// <summary>Creates an invalid-credentials failure.</summary>
-    public static Error InvalidCredentialsError() =>
-        new(InvalidCredentials, "The username or password is incorrect.");
+    public static Error InvalidCredentialsError() => new(InvalidCredentials, "The username or password is incorrect.");
 
     /// <summary>Creates a disabled-account failure.</summary>
-    public static Error AccountDisabledError() =>
-        new(AccountDisabled, "The account is disabled.");
+    public static Error AccountDisabledError() => new(AccountDisabled, "The account is disabled.");
 
     /// <summary>Creates a banned-account failure.</summary>
-    public static Error AccountBannedError() =>
-        new(AccountBanned, "This account or address is banned.");
+    public static Error AccountBannedError() => new(AccountBanned, "This account or address is banned.");
 
     /// <summary>Creates an invalid-request failure.</summary>
     /// <param name="message">The human-readable detail.</param>
@@ -78,7 +74,8 @@ public interface IAuthenticationService
         string username,
         string password,
         string? address = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }
 
 /// <summary>
@@ -114,15 +111,15 @@ public sealed class AuthenticationService : IAuthenticationService
         IPersistenceStoreFactory storeFactory,
         IPasswordHasher passwordHasher,
         TimeProvider? timeProvider = null,
-        IBanService? bans = null)
+        IBanService? bans = null
+    )
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
         _timeProvider = timeProvider ?? TimeProvider.System;
         _bans = bans;
         _failures = new AttemptLimiter(MaxFailuresPerMinute, TimeSpan.FromMinutes(1), _timeProvider);
-        _addressFailures = new AttemptLimiter(
-            MaxFailuresPerAddressPerMinute, TimeSpan.FromMinutes(1), _timeProvider);
+        _addressFailures = new AttemptLimiter(MaxFailuresPerAddressPerMinute, TimeSpan.FromMinutes(1), _timeProvider);
     }
 
     /// <inheritdoc />
@@ -130,12 +127,14 @@ public sealed class AuthenticationService : IAuthenticationService
         string username,
         string password,
         string? address = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
         {
             return Result<AuthenticatedAccount>.Fail(
-                AuthenticationErrors.InvalidRequestError("A username and password are required."));
+                AuthenticationErrors.InvalidRequestError("A username and password are required.")
+            );
         }
 
         var normalized = NameRules.Normalize(username);
@@ -143,10 +142,12 @@ public sealed class AuthenticationService : IAuthenticationService
         // A locked name gets the same answer as a wrong password, whether or not it exists. Every attempt
         // is counted before it is checked and given back when it did not fail.
         var addressKey = address is null ? null : AttemptLimiter.AddressKey(address);
-        if (normalized.Length > NameRules.MaxUsernameLength
+        if (
+            normalized.Length > NameRules.MaxUsernameLength
             || password.Length > NameRules.MaxPasswordLength
             || (addressKey is not null && !_addressFailures.TryTake(addressKey))
-            || !_failures.TryTake(normalized))
+            || !_failures.TryTake(normalized)
+        )
         {
             return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError());
         }
@@ -158,8 +159,8 @@ public sealed class AuthenticationService : IAuthenticationService
         }
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
-        var found = await scope.Accounts
-            .FindByNormalizedUsernameAsync(normalized, cancellationToken)
+        var found = await scope
+            .Accounts.FindByNormalizedUsernameAsync(normalized, cancellationToken)
             .ConfigureAwait(false);
 
         if (found.IsFailure)
@@ -189,8 +190,7 @@ public sealed class AuthenticationService : IAuthenticationService
 
         // Status is only surfaced after the password is proven. A disabled account therefore cannot be
         // distinguished from a wrong password by a caller that does not know the credentials.
-        if (_bans is not null
-            && await _bans.IsAccountBannedAsync(account.Id, cancellationToken).ConfigureAwait(false))
+        if (_bans is not null && await _bans.IsAccountBannedAsync(account.Id, cancellationToken).ConfigureAwait(false))
         {
             return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.AccountBannedError());
         }
@@ -212,12 +212,13 @@ public sealed class AuthenticationService : IAuthenticationService
             UpdatedAt = _timeProvider.GetUtcNow(),
         };
 
-        var stored = await scope.Accounts
-            .UpdateAsync(upgraded, account.Version, cancellationToken)
+        var stored = await scope
+            .Accounts.UpdateAsync(upgraded, account.Version, cancellationToken)
             .ConfigureAwait(false);
 
         return Result<AuthenticatedAccount>.Ok(
-            new AuthenticatedAccount(stored.IsSuccess ? stored.Value : account, stored.IsSuccess));
+            new AuthenticatedAccount(stored.IsSuccess ? stored.Value : account, stored.IsSuccess)
+        );
     }
 
     private void Refund(string name, string? addressKey)

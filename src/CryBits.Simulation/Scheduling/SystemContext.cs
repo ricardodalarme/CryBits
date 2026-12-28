@@ -55,10 +55,9 @@ public readonly ref struct SystemContext
         ContentSnapshot content,
         TickContext tick,
         ZoneSpatialIndex spatial,
-        ZoneRandomStreams random)
-        : this(world, content, tick, spatial, random, null, null, null)
-    {
-    }
+        ZoneRandomStreams random
+    )
+        : this(world, content, tick, spatial, random, null, null, null) { }
 
     /// <summary>Initializes the context of one tick with the buffers of a phase boundary.</summary>
     /// <param name="world">The world the tick mutates.</param>
@@ -93,7 +92,8 @@ public readonly ref struct SystemContext
         ZoneRandomStreams random,
         CommandBuffer? commands,
         EventBuffer? events,
-        StructuralCommandBuffer? structural)
+        StructuralCommandBuffer? structural
+    )
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(content);
@@ -105,21 +105,24 @@ public readonly ref struct SystemContext
         {
             throw new ArgumentException(
                 "The random streams must belong to a zone; an empty zone identity cannot seed a deterministic tick.",
-                nameof(random));
+                nameof(random)
+            );
         }
 
         if (random.WorldSeed != tick.WorldSeed)
         {
             throw new ArgumentException(
                 $"The random streams are seeded with {random.WorldSeed} but the tick declares the world seed {tick.WorldSeed}; a tick must draw from the seed it declares.",
-                nameof(random));
+                nameof(random)
+            );
         }
 
         if (content.Revision != tick.ContentRevision)
         {
             throw new ArgumentException(
                 $"The content snapshot is pinned at revision {content.Revision} but the tick declares revision {tick.ContentRevision}; a tick must run against the revision it declares.",
-                nameof(content));
+                nameof(content)
+            );
         }
 
         World = world;
@@ -169,8 +172,8 @@ public readonly ref struct SystemContext
 
     /// <summary>The event buffer of the zone, or <see langword="null"/> when the graph has no boundary.</summary>
     /// <remarks>
-    /// <see cref="Buffers.EventBuffer.Emit{T}"/> stages a fact for the next phase;
-    /// <see cref="Buffers.EventBuffer.Read{T}"/> exposes the generation of the previous phase. A system
+    /// <see cref="EventBuffer.Emit{T}"/> stages a fact for the next phase;
+    /// <see cref="EventBuffer.Read{T}"/> exposes the generation of the previous phase. A system
     /// never sees an event emitted by another system of the phase it is running in.
     /// </remarks>
     public EventBuffer? Events { get; }

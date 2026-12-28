@@ -1,5 +1,5 @@
-using Avalonia;
 using System.Collections.Immutable;
+using Avalonia;
 
 namespace CryBits.Editor.Panels.Graph;
 
@@ -21,7 +21,8 @@ public sealed record GraphNode(
     string Text,
     ImmutableArray<GraphPort> Ports,
     bool Marked = false,
-    bool CanAddPort = false)
+    bool CanAddPort = false
+)
 {
     /// <summary>The width of every box.</summary>
     public const double Width = 270;
@@ -43,8 +44,12 @@ public sealed record GraphNode(
 
     /// <summary>Whether two boxes look the same, so the drawn one can stay.</summary>
     public bool SameAs(GraphNode other) =>
-        Id == other.Id && Title == other.Title && Text == other.Text && Marked == other.Marked
-        && CanAddPort == other.CanAddPort && Ports.SequenceEqual(other.Ports);
+        Id == other.Id
+        && Title == other.Title
+        && Text == other.Text
+        && Marked == other.Marked
+        && CanAddPort == other.CanAddPort
+        && Ports.SequenceEqual(other.Ports);
 }
 
 /// <summary>Places boxes in columns, each one step further from where the graph starts.</summary>
@@ -64,7 +69,8 @@ public static class GraphLayout
         var bottom = Place(roots.Where(byId.ContainsKey), 0);
 
         // What no root reaches: each remaining island starts its own block underneath.
-        var targeted = nodes.Where(node => !places.ContainsKey(node.Id))
+        var targeted = nodes
+            .Where(node => !places.ContainsKey(node.Id))
             .SelectMany(static node => node.Ports.Select(port => port.Target == node.Id ? null : port.Target))
             .ToHashSet();
         foreach (var node in nodes.OrderBy(node => targeted.Contains(node.Id) ? 1 : 0))
@@ -104,7 +110,12 @@ public static class GraphLayout
                 lowest = Math.Max(lowest, heights[next.Column]);
                 foreach (var port in node.Ports)
                 {
-                    if (port.Target is { } target && byId.ContainsKey(target) && !places.ContainsKey(target) && seen.Add(target))
+                    if (
+                        port.Target is { } target
+                        && byId.ContainsKey(target)
+                        && !places.ContainsKey(target)
+                        && seen.Add(target)
+                    )
                     {
                         queue.Enqueue((target, next.Column + 1));
                     }

@@ -3,7 +3,6 @@ using System.Text;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Pipeline.Folders;
-using CryBits.Content.Pipeline.Workspace.Documents;
 
 namespace CryBits.Content.Pipeline.Authoring;
 
@@ -19,9 +18,10 @@ internal static class ModuleDefinitionCompiler
         IReadOnlyList<string> roots,
         IReadOnlyList<Type> types,
         ContentSnapshot snapshot,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
-        var byName = types.Distinct().ToDictionary((type => ContentType.Of(type).Name), StringComparer.Ordinal);
+        var byName = types.Distinct().ToDictionary(type => ContentType.Of(type).Name, StringComparer.Ordinal);
         RefuseUnknownFolders(roots, byName.Keys, diagnostics);
         if (byName.Count == 0)
         {
@@ -97,7 +97,8 @@ internal static class ModuleDefinitionCompiler
                 Report(
                     diagnostics,
                     file,
-                    $"{file}: field '{missing.Field}' refers to {missing.Target.Name} {missing.Id}, which does not exist.");
+                    $"{file}: field '{missing.Field}' refers to {missing.Target.Name} {missing.Id}, which does not exist."
+                );
             }
         }
 
@@ -107,14 +108,17 @@ internal static class ModuleDefinitionCompiler
     private static void RefuseUnknownFolders(
         IReadOnlyList<string> roots,
         IEnumerable<string> known,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         var names = known.ToHashSet(StringComparer.Ordinal);
-        foreach (var directory in roots
-            .Select(static root => Path.Combine(root, Folder))
-            .Where(Directory.Exists)
-            .SelectMany(Directory.GetDirectories)
-            .Order(StringComparer.Ordinal))
+        foreach (
+            var directory in roots
+                .Select(static root => Path.Combine(root, Folder))
+                .Where(Directory.Exists)
+                .SelectMany(Directory.GetDirectories)
+                .Order(StringComparer.Ordinal)
+        )
         {
             var name = Path.GetFileName(directory);
             if (!names.Contains(name) && Directory.EnumerateFiles(directory, "*.json").Any())
@@ -123,7 +127,8 @@ internal static class ModuleDefinitionCompiler
                     CompileDiagnosticCodes.UnknownDefinitionFolder,
                     $"{Folder}/{name}: no module of this game defines '{name}', so its files would not be in the game.",
                     CompileSources.Document($"{Folder}/{name}"),
-                    "Add the module that defines it to the modules folder, or correct the folder name.");
+                    "Add the module that defines it to the modules folder, or correct the folder name."
+                );
             }
         }
     }
@@ -133,5 +138,6 @@ internal static class ModuleDefinitionCompiler
             CompileDiagnosticCodes.InvalidModuleDefinition,
             message,
             CompileSources.Document(file),
-            "Correct the file.");
+            "Correct the file."
+        );
 }

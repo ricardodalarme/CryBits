@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <IsAuthoritative>true</IsAuthoritative>
   </PropertyGroup>
@@ -9,5 +8,4 @@
     <ProjectReference Include="../CryBits.Contracts/CryBits.Contracts.csproj" />
     <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
   </ItemGroup>
-
 </Project>

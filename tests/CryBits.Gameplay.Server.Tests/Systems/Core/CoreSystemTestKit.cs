@@ -1,33 +1,32 @@
-using CryBits.Gameplay.Server.Registration;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Server.Combat;
-using CryBits.Gameplay.Server.Death;
-using CryBits.Gameplay.Server.Movement;
-using CryBits.Gameplay.Server.Progression;
-using CryBits.Gameplay.Server.Vitals;
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Zones;
-using System.Collections.Immutable;
+using CryBits.Gameplay.Server.Combat;
+using CryBits.Gameplay.Server.Death;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Progression;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Zones;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Core;
 
@@ -53,7 +52,9 @@ internal static class CoreSystemTestKit
     internal static readonly MapId WarpMap = new(Guid.Parse("66666666-7777-4888-9999-aaaaaaaaaaaa"));
 
     /// <summary>The class identity used by player fixtures.</summary>
-    internal static readonly ContentId<ClassDefinition> ClassId = new(Guid.Parse("22222222-3333-4444-8555-666666666666"));
+    internal static readonly ContentId<ClassDefinition> ClassId = new(
+        Guid.Parse("22222222-3333-4444-8555-666666666666")
+    );
 
     /// <summary>The NPC identity used by NPC fixtures.</summary>
     internal static readonly ContentId<NpcDefinition> NpcId = new(Guid.Parse("33333333-4444-4555-8666-777777777777"));
@@ -92,11 +93,11 @@ internal static class CoreSystemTestKit
         ImmutableArray<MapArea> areas = default,
         MapFightRule fightRule = MapFightRule.Game,
         MapDeathRule death = default,
-        bool unattackableNpc = false)
+        bool unattackableNpc = false
+    )
     {
         var start = classStart ?? ClassStart;
-        var classes = new DefinitionCatalog<ClassDefinition>(
-        [
+        var classes = new DefinitionCatalog<ClassDefinition>([
             new ClassDefinition
             {
                 Id = ClassId,
@@ -111,8 +112,7 @@ internal static class CoreSystemTestKit
             },
         ]);
 
-        var npcs = new DefinitionCatalog<NpcDefinition>(
-        [
+        var npcs = new DefinitionCatalog<NpcDefinition>([
             new NpcDefinition
             {
                 Id = NpcId,
@@ -137,11 +137,13 @@ internal static class CoreSystemTestKit
                 DefinitionCatalog<ItemDefinition>.Empty,
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
-                DefinitionCatalog<TilesetDefinition>.Empty),
+                DefinitionCatalog<TilesetDefinition>.Empty
+            ),
             NewMapCatalog(blocked, attributes, includeWarpMap, warps, warpsBack, warpMapZone, areas, fightRule, death),
             AssetCatalog.Empty,
             rules ?? GameRules.Default,
-            LocalizationSet.Empty);
+            LocalizationSet.Empty
+        );
     }
 
     /// <summary>Creates a single-chunk map catalog over an eight-by-eight map.</summary>
@@ -164,9 +166,13 @@ internal static class CoreSystemTestKit
         ZoneId? warpMapZone = null,
         ImmutableArray<MapArea> areas = default,
         MapFightRule fightRule = MapFightRule.Game,
-        MapDeathRule death = default)
+        MapDeathRule death = default
+    )
     {
-        var maps = new List<MapContent> { CreateMap(Map, "core-system-chunk", blocked, attributes, warps, areas: areas) };
+        var maps = new List<MapContent>
+        {
+            CreateMap(Map, "core-system-chunk", blocked, attributes, warps, areas: areas),
+        };
         maps[0] = new MapContent(maps[0].Definition with { FightRule = fightRule, Death = death }, maps[0].Chunks);
         if (includeWarpMap)
         {
@@ -177,7 +183,9 @@ internal static class CoreSystemTestKit
                     blocked: null,
                     attributes: null,
                     warps: warpsBack,
-                    mapZone: warpMapZone));
+                    mapZone: warpMapZone
+                )
+            );
         }
 
         return new MapCatalog(maps);
@@ -191,7 +199,8 @@ internal static class CoreSystemTestKit
         Func<TilePosition, TileAttribute?>? attributes,
         ImmutableArray<WarpEdge> warps,
         ZoneId? mapZone = null,
-        ImmutableArray<MapArea> areas = default)
+        ImmutableArray<MapArea> areas = default
+    )
     {
         var bounds = new TileRect(0, 0, 8, 8);
         var coordinate = new ChunkCoord(0, 0);
@@ -223,7 +232,8 @@ internal static class CoreSystemTestKit
             TileLayer.Empty,
             TileLayer.Empty,
             collision,
-            authored.ToImmutable());
+            authored.ToImmutable()
+        );
 
         var definition = new MapDefinition
         {
@@ -252,14 +262,16 @@ internal static class CoreSystemTestKit
         MovementRules? movement = null,
         CombatRules? combat = null,
         VitalsRules? vitals = null,
-        ProgressionRules? progression = null) =>
+        ProgressionRules? progression = null
+    ) =>
         new(
             movement ?? GameRules.Default.Movement,
             combat ?? GameRules.Default.Combat,
             vitals ?? GameRules.Default.Vitals,
             progression ?? GameRules.Default.Progression,
             GameRules.Default.Loot,
-            GameRules.Default.Shops);
+            GameRules.Default.Shops
+        );
 
     /// <summary>Creates a world with every component type the core systems touch registered.</summary>
     /// <returns>The world.</returns>
@@ -271,18 +283,15 @@ internal static class CoreSystemTestKit
     /// <summary>Creates a deterministic, non-empty entity key.</summary>
     /// <param name="value">The value that identifies the key.</param>
     /// <returns>A non-empty key.</returns>
-    internal static EntityKey Key(int value) =>
-        new(new Guid((uint)value, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+    internal static EntityKey Key(int value) => new(new Guid((uint)value, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
 
     /// <summary>Creates a zone fixture around a content snapshot.</summary>
     /// <param name="content">The pinned content snapshot.</param>
     /// <param name="withSystems">Whether to build the standard five-system graph.</param>
     /// <param name="additional">Extra systems appended to the standard graph, such as a test producer.</param>
     /// <returns>The zone fixture.</returns>
-    internal static CoreZone NewZone(
-        ContentSnapshot content,
-        bool withSystems = true,
-        ISystem[]? additional = null) => new(content, withSystems, additional);
+    internal static CoreZone NewZone(ContentSnapshot content, bool withSystems = true, ISystem[]? additional = null) =>
+        new(content, withSystems, additional);
 
     /// <summary>Adds a player entity to the world and indexes it.</summary>
     /// <param name="zone">The zone fixture that owns the world and index.</param>
@@ -306,13 +315,14 @@ internal static class CoreSystemTestKit
         long experience = 0,
         int endurance = 0,
         int intelligence = 0,
-        int strength = 0)
+        int strength = 0
+    )
     {
         var world = zone.World;
         var handle = world.Create(Key(key));
         var rules = zone.Content.Rules;
 
-        world.Add(handle, new Position(zone.Map, tile.ToWorldCenter(), Direction.Down));
+        world.Add(handle, new Position(CoreZone.Map, tile.ToWorldCenter(), Direction.Down));
         world.Add(handle, IdleMovement(rules.Movement.WalkUnitsPerTick));
         world.Add(handle, new VitalPools(hp, mp, 100, 50));
         world.Add(handle, new PlayerProfile(FixedString64.From("Hero"), ClassId, 0));
@@ -321,7 +331,7 @@ internal static class CoreSystemTestKit
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         world.Add(handle, PathFollow.Empty);
 
-        zone.Spatial.Add(handle, new Position(zone.Map, tile.ToWorldCenter(), Direction.Down), collidable: false);
+        zone.Spatial.Add(handle, new Position(CoreZone.Map, tile.ToWorldCenter(), Direction.Down), collidable: false);
         return handle;
     }
 
@@ -332,18 +342,13 @@ internal static class CoreSystemTestKit
     /// <param name="hp">The current hit points.</param>
     /// <param name="respawnSeconds">The spawn point respawn delay.</param>
     /// <returns>The NPC handle.</returns>
-    internal static EntityHandle AddNpc(
-        CoreZone zone,
-        int key,
-        TilePosition tile,
-        int hp = 20,
-        int respawnSeconds = 2)
+    internal static EntityHandle AddNpc(CoreZone zone, int key, TilePosition tile, int hp = 20, int respawnSeconds = 2)
     {
         var world = zone.World;
         var handle = world.Create(Key(key));
         var rules = zone.Content.Rules;
 
-        world.Add(handle, new Position(zone.Map, tile.ToWorldCenter(), Direction.Down));
+        world.Add(handle, new Position(CoreZone.Map, tile.ToWorldCenter(), Direction.Down));
         world.Add(handle, IdleMovement(rules.Movement.WalkUnitsPerTick));
         world.Add(handle, new VitalPools(hp, 0, 20, 0));
         world.Add(handle, new NpcState(NpcId, EntityHandle.None, -1, 0));
@@ -352,7 +357,7 @@ internal static class CoreSystemTestKit
         world.Add(handle, PathFollow.Empty);
         world.Add(handle, new Spawn(NpcId, tile, respawnSeconds, 0));
 
-        zone.Spatial.Add(handle, new Position(zone.Map, tile.ToWorldCenter(), Direction.Down), collidable: false);
+        zone.Spatial.Add(handle, new Position(CoreZone.Map, tile.ToWorldCenter(), Direction.Down), collidable: false);
         return handle;
     }
 
@@ -364,13 +369,13 @@ internal static class CoreSystemTestKit
     /// <summary>Creates the standard five-system graph descriptors.</summary>
     /// <returns>The descriptors in declaration order.</returns>
     internal static SystemDescriptor[] Descriptors() =>
-    [
-        SystemDescriptor.FromInstance(new MovementSystem()),
-        SystemDescriptor.FromInstance(new CombatSystem()),
-        SystemDescriptor.FromInstance(new VitalsRegenSystem()),
-        SystemDescriptor.FromInstance(new LevelingSystem()),
-        SystemDescriptor.FromInstance(new DeathSystem()),
-    ];
+        [
+            SystemDescriptor.FromInstance(new MovementSystem()),
+            SystemDescriptor.FromInstance(new CombatSystem()),
+            SystemDescriptor.FromInstance(new VitalsRegenSystem()),
+            SystemDescriptor.FromInstance(new LevelingSystem()),
+            SystemDescriptor.FromInstance(new DeathSystem()),
+        ];
 }
 
 /// <summary>
@@ -408,7 +413,7 @@ internal sealed class CoreZone
     }
 
     /// <summary>The primary map identity of the fixture content.</summary>
-    internal MapId Map => CoreSystemTestKit.Map;
+    internal static MapId Map => CoreSystemTestKit.Map;
 
     /// <summary>The pinned content snapshot.</summary>
     internal ContentSnapshot Content { get; }
@@ -446,7 +451,8 @@ internal sealed class CoreZone
             Random,
             Boundary.Commands,
             Boundary.Events,
-            Boundary.Structural);
+            Boundary.Structural
+        );
 
     /// <summary>Runs one phase and clears the commands the phase consumed.</summary>
     /// <param name="phase">The phase to run.</param>

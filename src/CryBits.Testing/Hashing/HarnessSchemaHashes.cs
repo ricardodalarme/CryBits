@@ -1,7 +1,7 @@
+using System.Text;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Hashing;
 using CryBits.Gameplay.Shared.Registration;
-using System.Text;
 
 namespace CryBits.Testing.Hashing;
 
@@ -36,9 +36,7 @@ public readonly record struct HarnessSchemaHashes(ContentHash ContentSchema, Con
     {
         ArgumentNullException.ThrowIfNull(content);
 
-        return new HarnessSchemaHashes(
-            ContentSchemaIdentity.Compute(content.SchemaVersion),
-            ComponentSchemaHash());
+        return new HarnessSchemaHashes(ContentSchemaIdentity.Compute(content.SchemaVersion), ComponentSchemaHash());
     }
 
     /// <summary>Computes the identity of the engine's components.</summary>

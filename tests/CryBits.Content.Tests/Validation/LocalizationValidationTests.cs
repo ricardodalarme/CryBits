@@ -16,13 +16,15 @@ public sealed class LocalizationValidationTests
         var entries = ValidationTestData.CreateEntries().Remove(ValidationTestData.ItemNameKey);
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshot(localization: ValidationTestData.CreateLocalization(entries)));
+            ValidationTestData.CreateSnapshot(localization: ValidationTestData.CreateLocalization(entries))
+        );
 
         var diagnostic = ValidationAssertions.AssertContains(
             report,
             ValidationCodes.MissingKey,
             DiagnosticSeverity.Error,
-            ValidationTestData.ItemNameKey.Value);
+            ValidationTestData.ItemNameKey.Value
+        );
 
         Assert.Contains("item.potion.name", diagnostic.Message, StringComparison.Ordinal);
     }
@@ -34,13 +36,15 @@ public sealed class LocalizationValidationTests
         var entries = ValidationTestData.CreateEntries().Remove(ValidationTestData.SecondMapNameKey);
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshot(localization: ValidationTestData.CreateLocalization(entries)));
+            ValidationTestData.CreateSnapshot(localization: ValidationTestData.CreateLocalization(entries))
+        );
 
         ValidationAssertions.AssertContains(
             report,
             ValidationCodes.MissingKey,
             DiagnosticSeverity.Error,
-            ValidationTestData.SecondMapNameKey.Value);
+            ValidationTestData.SecondMapNameKey.Value
+        );
     }
 
     /// <summary>A class look's name and description keys must exist too.</summary>
@@ -56,12 +60,21 @@ public sealed class LocalizationValidationTests
         };
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshot(classes: [ValidationTestData.CreateClass() with { Looks = [look] }]));
+            ValidationTestData.CreateSnapshot(classes: [ValidationTestData.CreateClass() with { Looks = [look] }])
+        );
 
         ValidationAssertions.AssertContains(
-            report, ValidationCodes.MissingKey, DiagnosticSeverity.Error, "look.missing.name");
+            report,
+            ValidationCodes.MissingKey,
+            DiagnosticSeverity.Error,
+            "look.missing.name"
+        );
         ValidationAssertions.AssertContains(
-            report, ValidationCodes.MissingKey, DiagnosticSeverity.Error, "look.missing.description");
+            report,
+            ValidationCodes.MissingKey,
+            DiagnosticSeverity.Error,
+            "look.missing.description"
+        );
     }
 
     /// <summary>An empty translation is a warning, not a blocking error.</summary>
@@ -71,13 +84,15 @@ public sealed class LocalizationValidationTests
         var entries = ValidationTestData.CreateEntries().SetItem(ValidationTestData.ItemNameKey, string.Empty);
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshot(localization: ValidationTestData.CreateLocalization(entries)));
+            ValidationTestData.CreateSnapshot(localization: ValidationTestData.CreateLocalization(entries))
+        );
 
         var diagnostic = ValidationAssertions.AssertContains(
             report,
             ValidationCodes.EmptyTranslation,
             DiagnosticSeverity.Warning,
-            ValidationTestData.ItemNameKey.Value);
+            ValidationTestData.ItemNameKey.Value
+        );
 
         Assert.Contains("en", diagnostic.Message, StringComparison.Ordinal);
         Assert.True(report.IsValid);
@@ -91,13 +106,15 @@ public sealed class LocalizationValidationTests
         var entries = ValidationTestData.CreateEntries().SetItem(ValidationTestData.NpcNameKey, "   ");
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshot(localization: ValidationTestData.CreateLocalization(entries)));
+            ValidationTestData.CreateSnapshot(localization: ValidationTestData.CreateLocalization(entries))
+        );
 
         ValidationAssertions.AssertContains(
             report,
             ValidationCodes.EmptyTranslation,
             DiagnosticSeverity.Warning,
-            ValidationTestData.NpcNameKey.Value);
+            ValidationTestData.NpcNameKey.Value
+        );
     }
 
     /// <summary>A null translation value is a warning and never throws.</summary>
@@ -107,7 +124,8 @@ public sealed class LocalizationValidationTests
         var entries = ValidationTestData.CreateEntries().SetItem(ValidationTestData.NpcNameKey, null!);
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshot(localization: ValidationTestData.CreateLocalization(entries)));
+            ValidationTestData.CreateSnapshot(localization: ValidationTestData.CreateLocalization(entries))
+        );
 
         ValidationAssertions.AssertContains(report, ValidationCodes.EmptyTranslation, DiagnosticSeverity.Warning);
     }
@@ -116,8 +134,7 @@ public sealed class LocalizationValidationTests
     [Fact]
     public void Empty_localization_set_reports_every_referenced_key()
     {
-        var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshot(localization: LocalizationSet.Empty));
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(localization: LocalizationSet.Empty));
 
         Assert.Equal(ValidationTestData.CreateEntries().Count, report.ErrorCount);
         ValidationAssertions.AssertCanonicalOrder(report.Diagnostics);

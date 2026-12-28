@@ -1,6 +1,5 @@
-using CryBits.Content.Serialization;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Bundles;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -60,7 +59,8 @@ public static class ContentBundleSnapshotReader
         ReadOnlySpan<byte> bundle,
         ContentHash expectedSchemaHash,
         ContentRevision expectedRevision = default,
-        ContentVocabulary? effects = null)
+        ContentVocabulary? effects = null
+    )
     {
         var bundleHash = ContentHash.From(bundle);
 
@@ -73,7 +73,9 @@ public static class ContentBundleSnapshotReader
                     ContentSnapshotReadErrorCode.BundleInvalid,
                     containerError.Message,
                     null,
-                    containerError.Offset is { } offset && offset <= int.MaxValue ? (int)offset : null));
+                    containerError.Offset is { } offset && offset <= int.MaxValue ? (int)offset : null
+                )
+            );
         }
 
         var parsed = container.Bundle!;
@@ -83,7 +85,10 @@ public static class ContentBundleSnapshotReader
                 new ContentSnapshotReadError(
                     ContentSnapshotReadErrorCode.RevisionMismatch,
                     FormattableString.Invariant(
-                        $"The bundle revision '{parsed.Revision.Value:D}' is not the expected revision '{expectedRevision.Value:D}'.")));
+                        $"The bundle revision '{parsed.Revision.Value:D}' is not the expected revision '{expectedRevision.Value:D}'."
+                    )
+                )
+            );
         }
 
         var sections = new Dictionary<ContentSectionId, ContentSection>(RequiredSections.Length);
@@ -100,7 +105,9 @@ public static class ContentBundleSnapshotReader
                     new ContentSnapshotReadError(
                         ContentSnapshotReadErrorCode.MissingSection,
                         FormattableString.Invariant($"The bundle carries no '{required}' section."),
-                        required));
+                        required
+                    )
+                );
             }
         }
 
@@ -108,15 +115,20 @@ public static class ContentBundleSnapshotReader
         try
         {
             var metadata = MetadataSectionReader.Read(Payload(sections, ContentSectionId.Metadata));
-            if (metadata.SchemaVersion <= 0 ||
-                ContentSchemaIdentity.Compute(new ContentSchemaVersion(metadata.SchemaVersion)) != expectedSchemaHash)
+            if (
+                metadata.SchemaVersion <= 0
+                || ContentSchemaIdentity.Compute(new ContentSchemaVersion(metadata.SchemaVersion)) != expectedSchemaHash
+            )
             {
                 return ContentSnapshotReadResult.Fail(
                     new ContentSnapshotReadError(
                         ContentSnapshotReadErrorCode.MetadataMismatch,
                         FormattableString.Invariant(
-                            $"The bundle records content schema version {metadata.SchemaVersion}, which is not the expected schema."),
-                        ContentSectionId.Metadata));
+                            $"The bundle records content schema version {metadata.SchemaVersion}, which is not the expected schema."
+                        ),
+                        ContentSectionId.Metadata
+                    )
+                );
             }
 
             if (metadata.ErrorCount != 0)
@@ -125,8 +137,11 @@ public static class ContentBundleSnapshotReader
                     new ContentSnapshotReadError(
                         ContentSnapshotReadErrorCode.MetadataMismatch,
                         FormattableString.Invariant(
-                            $"The bundle records {metadata.ErrorCount} compile error(s) and cannot be activated."),
-                        ContentSectionId.Metadata));
+                            $"The bundle records {metadata.ErrorCount} compile error(s) and cannot be activated."
+                        ),
+                        ContentSectionId.Metadata
+                    )
+                );
             }
 
             current = ContentSectionId.Assets;
@@ -135,7 +150,8 @@ public static class ContentBundleSnapshotReader
             current = ContentSectionId.Definitions;
             var definitions = DefinitionSectionReader.Read(
                 Payload(sections, current),
-                effects ?? ContentVocabulary.BuiltIn);
+                effects ?? ContentVocabulary.BuiltIn
+            );
 
             if (sections.ContainsKey(ContentSectionId.ModuleDefinitions))
             {
@@ -168,14 +184,17 @@ public static class ContentBundleSnapshotReader
                 maps.Count,
                 assets.Count,
                 localization.Locales.Count,
-                uiDocuments.Length);
+                uiDocuments.Length
+            );
             if (mismatch is not null)
             {
                 return ContentSnapshotReadResult.Fail(
                     new ContentSnapshotReadError(
                         ContentSnapshotReadErrorCode.MetadataMismatch,
                         mismatch,
-                        ContentSectionId.Metadata));
+                        ContentSectionId.Metadata
+                    )
+                );
             }
 
             var snapshot = new ContentSnapshot(
@@ -185,7 +204,8 @@ public static class ContentBundleSnapshotReader
                 maps,
                 assets,
                 rules,
-                localization);
+                localization
+            );
 
             return ContentSnapshotReadResult.Ok(snapshot, expectedSchemaHash, bundleHash, uiDocuments, metadata);
         }
@@ -196,7 +216,9 @@ public static class ContentBundleSnapshotReader
                     ContentSnapshotReadErrorCode.MalformedSection,
                     exception.Message,
                     current,
-                    exception.Offset));
+                    exception.Offset
+                )
+            );
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -204,17 +226,15 @@ public static class ContentBundleSnapshotReader
             // an overflow while reading a declared count). That is malformed input at this boundary, not
             // a caller error, so it becomes a structured failure with the section that produced it.
             return ContentSnapshotReadResult.Fail(
-                new ContentSnapshotReadError(
-                    ContentSnapshotReadErrorCode.MalformedSection,
-                    exception.Message,
-                    current));
+                new ContentSnapshotReadError(ContentSnapshotReadErrorCode.MalformedSection, exception.Message, current)
+            );
         }
     }
 
     private static ReadOnlySpan<byte> Payload(
         Dictionary<ContentSectionId, ContentSection> sections,
-        ContentSectionId id) =>
-        sections[id].Payload.Span;
+        ContentSectionId id
+    ) => sections[id].Payload.Span;
 
     private static string? MetadataMismatch(
         ContentBundleMetadata metadata,
@@ -226,7 +246,8 @@ public static class ContentBundleSnapshotReader
         int maps,
         int assets,
         int locales,
-        int uiDocuments)
+        int uiDocuments
+    )
     {
         if (metadata.ClassCount != classes)
         {

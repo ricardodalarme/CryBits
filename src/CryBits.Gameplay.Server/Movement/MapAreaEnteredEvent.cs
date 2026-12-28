@@ -16,4 +16,5 @@ public readonly record struct MapAreaEnteredEvent(
     int AreaId,
     MapAreaKind Kind,
     FixedString32 Trigger,
-    Tick Tick);
+    Tick Tick
+);

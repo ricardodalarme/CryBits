@@ -1,8 +1,8 @@
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Contracts.Movement;
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CryBits.Contracts.Movement;
+using CryBits.Gameplay.Shared.Registration;
 
 namespace CryBits.Gameplay.Shared.Tests.Commands;
 
@@ -23,7 +23,8 @@ public sealed class CommandImmutabilityTests
         {
             Assert.True(
                 type.IsDefined(typeof(IsReadOnlyAttribute), inherit: false),
-                $"{type.Name} must be declared readonly.");
+                $"{type.Name} must be declared readonly."
+            );
 
             foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
@@ -35,7 +36,8 @@ public sealed class CommandImmutabilityTests
                 Assert.True(field.IsInitOnly, $"{type.Name}.{field.Name} must be readonly.");
                 Assert.False(
                     IsManagedCollection(field.FieldType),
-                    $"{type.Name}.{field.Name} must not be a managed collection.");
+                    $"{type.Name}.{field.Name} must not be a managed collection."
+                );
             }
         }
     }
@@ -50,7 +52,8 @@ public sealed class CommandImmutabilityTests
             {
                 Assert.True(
                     field.FieldType.IsValueType,
-                    $"{type.Name}.{field.Name} must be an unmanaged or inline value type.");
+                    $"{type.Name}.{field.Name} must be an unmanaged or inline value type."
+                );
             }
         }
     }
@@ -66,7 +69,8 @@ public sealed class CommandImmutabilityTests
         {
             Assert.False(
                 ContainsReferences(type),
-                $"{type.Name} must not contain a reference; commands are copied and buffered by value.");
+                $"{type.Name} must not contain a reference; commands are copied and buffered by value."
+            );
         }
     }
 
@@ -81,7 +85,9 @@ public sealed class CommandImmutabilityTests
         {
             AssertNoSerializationAttribute(type);
 
-            foreach (var member in type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+            foreach (
+                var member in type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+            )
             {
                 AssertNoSerializationAttribute(member);
             }
@@ -89,15 +95,23 @@ public sealed class CommandImmutabilityTests
     }
 
     private static Type[] CommandTypes() =>
-        new[] { typeof(MoveCommand).Assembly, typeof(RpgShared).Assembly }.SelectMany(assembly => assembly.GetTypes())
-            .Where(type => type.IsPublic && type.Name.EndsWith("Command", StringComparison.Ordinal) && type.IsValueType && !type.IsEnum)
-            .ToArray();
+        [
+            .. new[] { typeof(MoveCommand).Assembly, typeof(RpgShared).Assembly }
+                .SelectMany(assembly => assembly.GetTypes())
+                .Where(type =>
+                    type.IsPublic
+                    && type.Name.EndsWith("Command", StringComparison.Ordinal)
+                    && type.IsValueType
+                    && !type.IsEnum
+                ),
+        ];
 
     private static bool ContainsReferences(Type type) =>
-        (bool)typeof(RuntimeHelpers)
-            .GetMethod(nameof(RuntimeHelpers.IsReferenceOrContainsReferences))!
-            .MakeGenericMethod(type)
-            .Invoke(null, null)!;
+        (bool)
+            typeof(RuntimeHelpers)
+                .GetMethod(nameof(RuntimeHelpers.IsReferenceOrContainsReferences))!
+                .MakeGenericMethod(type)
+                .Invoke(null, null)!;
 
     private static void AssertNoSerializationAttribute(MemberInfo member)
     {
@@ -105,7 +119,8 @@ public sealed class CommandImmutabilityTests
         {
             Assert.False(
                 IsSerializationAttribute(attribute),
-                $"{member.DeclaringType?.Name}.{member.Name} must not carry {attribute.GetType().Name}.");
+                $"{member.DeclaringType?.Name}.{member.Name} must not carry {attribute.GetType().Name}."
+            );
         }
     }
 
@@ -114,11 +129,13 @@ public sealed class CommandImmutabilityTests
         var attributeType = attribute.GetType();
         var ns = attributeType.Namespace ?? string.Empty;
 
-        if (ns.StartsWith("System.Runtime.Serialization", StringComparison.Ordinal)
+        if (
+            ns.StartsWith("System.Runtime.Serialization", StringComparison.Ordinal)
             || ns.StartsWith("System.Text.Json", StringComparison.Ordinal)
             || ns.StartsWith("Newtonsoft", StringComparison.Ordinal)
             || ns.StartsWith("MemoryPack", StringComparison.Ordinal)
-            || ns.StartsWith("MessagePack", StringComparison.Ordinal))
+            || ns.StartsWith("MessagePack", StringComparison.Ordinal)
+        )
         {
             return true;
         }

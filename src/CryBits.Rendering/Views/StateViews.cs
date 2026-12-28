@@ -15,7 +15,8 @@ public readonly record struct ProfileView(
     ContentId<ClassDefinition> Class,
     string Mark = "",
     uint Color = 0,
-    byte StaffFlags = 0)
+    byte StaffFlags = 0
+)
 {
     /// <summary>The name as players read it, with the staff role mark before it when one is set.</summary>
     public string DisplayName => string.IsNullOrEmpty(Mark) ? Name : Mark + " " + Name;
@@ -43,4 +44,5 @@ public readonly record struct ProgressionView(
     int Intelligence,
     int Agility,
     int Will,
-    ImmutableArray<int> CustomStats = default);
+    ImmutableArray<int> CustomStats = default
+);

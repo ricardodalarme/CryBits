@@ -1,9 +1,9 @@
+using System.Collections.Immutable;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Editor.Panels.Maps;
 
@@ -41,17 +41,8 @@ public static class MapEditFactory
     /// <param name="layer">The layer slot to edit.</param>
     /// <param name="tile">The tile value to store.</param>
     /// <returns>The typed tile edit.</returns>
-    public static WorkspaceEdit Paint(
-        MapId mapId,
-        TilePosition position,
-        MapTileLayer layer,
-        MapTile tile) =>
-        new SetTileEdit(
-            mapId,
-            TileGeometry.ChunkOf(position),
-            layer,
-            TileGeometry.LocalIndex(position),
-            tile);
+    public static WorkspaceEdit Paint(MapId mapId, TilePosition position, MapTileLayer layer, MapTile tile) =>
+        new SetTileEdit(mapId, TileGeometry.ChunkOf(position), layer, TileGeometry.LocalIndex(position), tile);
 
     /// <summary>Builds a tile erasure on the layer that owns a global tile.</summary>
     /// <param name="definition">The map whose palette decides the empty tile.</param>
@@ -66,10 +57,7 @@ public static class MapEditFactory
     /// default tile would draw a real asset, so the edit is refused instead of silently painting
     /// palette slot zero over the cell.
     /// </remarks>
-    public static WorkspaceEdit? Erase(
-        MapDefinition definition,
-        TilePosition position,
-        MapTileLayer layer)
+    public static WorkspaceEdit? Erase(MapDefinition definition, TilePosition position, MapTileLayer layer)
     {
         ArgumentNullException.ThrowIfNull(definition);
 
@@ -78,11 +66,7 @@ public static class MapEditFactory
             return null;
         }
 
-        return Paint(
-            definition.Id,
-            position,
-            layer,
-            new MapTile(checked((ushort)emptyIndex), 0, 0, TileFlags.None));
+        return Paint(definition.Id, position, layer, new MapTile(checked((ushort)emptyIndex), 0, 0, TileFlags.None));
     }
 
     /// <summary>Finds the palette slot an erasure should use.</summary>
@@ -94,7 +78,7 @@ public static class MapEditFactory
     {
         ArgumentNullException.ThrowIfNull(definition);
 
-        ImmutableArray<AssetId> palette = definition.AssetPalette;
+        var palette = definition.AssetPalette;
         for (var index = 0; index < palette.Length; index++)
         {
             if (palette[index].IsEmpty)
@@ -112,26 +96,15 @@ public static class MapEditFactory
     /// <param name="blocked">Whether the tile becomes blocked.</param>
     /// <returns>The typed collision edit.</returns>
     public static WorkspaceEdit SetCollision(MapId mapId, TilePosition position, bool blocked) =>
-        new SetCollisionEdit(
-            mapId,
-            TileGeometry.ChunkOf(position),
-            TileGeometry.LocalIndex(position),
-            blocked);
+        new SetCollisionEdit(mapId, TileGeometry.ChunkOf(position), TileGeometry.LocalIndex(position), blocked);
 
     /// <summary>Builds a sparse attribute edit on one tile.</summary>
     /// <param name="mapId">The owning map identity.</param>
     /// <param name="position">The global tile position.</param>
     /// <param name="attribute">The attribute to store, or <see langword="null"/> to remove it.</param>
     /// <returns>The typed attribute edit.</returns>
-    public static WorkspaceEdit SetAttribute(
-        MapId mapId,
-        TilePosition position,
-        TileAttribute? attribute) =>
-        new SetTileAttributeEdit(
-            mapId,
-            TileGeometry.ChunkOf(position),
-            TileGeometry.LocalIndex(position),
-            attribute);
+    public static WorkspaceEdit SetAttribute(MapId mapId, TilePosition position, TileAttribute? attribute) =>
+        new SetTileAttributeEdit(mapId, TileGeometry.ChunkOf(position), TileGeometry.LocalIndex(position), attribute);
 
     /// <summary>Builds the edits that add a named spawn and its tile mirror.</summary>
     /// <param name="map">The current draft the mirror is merged into.</param>
@@ -141,7 +114,7 @@ public static class MapEditFactory
     {
         ArgumentNullException.ThrowIfNull(map);
 
-        TileAttribute attribute = ReadAttribute(map, spawn.Position) ?? TileAttribute.Empty;
+        var attribute = ReadAttribute(map, spawn.Position) ?? TileAttribute.Empty;
         return
         [
             new AddSpawnEdit(map.Definition.Id, spawn),
@@ -160,13 +133,10 @@ public static class MapEditFactory
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>(2);
         edits.Add(new RemoveSpawnEdit(map.Definition.Id, spawn.Id));
 
-        TileAttribute? attribute = ReadAttribute(map, spawn.Position);
+        var attribute = ReadAttribute(map, spawn.Position);
         if (attribute is not null && attribute.Spawn == spawn)
         {
-            edits.Add(SetAttribute(
-                map.Definition.Id,
-                spawn.Position,
-                WithoutSpawn(attribute)));
+            edits.Add(SetAttribute(map.Definition.Id, spawn.Position, WithoutSpawn(attribute)));
         }
 
         return edits.ToImmutable();
@@ -181,7 +151,7 @@ public static class MapEditFactory
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(placement);
 
-        TileAttribute attribute = ReadAttribute(map, placement.Position) ?? TileAttribute.Empty;
+        var attribute = ReadAttribute(map, placement.Position) ?? TileAttribute.Empty;
         var mirror = new SpawnPoint(0, placement.Position, Direction.Down, SpawnKind.Npc);
         return
         [
@@ -202,13 +172,10 @@ public static class MapEditFactory
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>(2);
         edits.Add(new RemoveNpcPlacementEdit(map.Definition.Id, placement.Position));
 
-        TileAttribute? attribute = ReadAttribute(map, placement.Position);
+        var attribute = ReadAttribute(map, placement.Position);
         if (attribute?.Spawn is { Kind: SpawnKind.Npc } mirror && mirror.Position == placement.Position)
         {
-            edits.Add(SetAttribute(
-                map.Definition.Id,
-                placement.Position,
-                WithoutSpawn(attribute)));
+            edits.Add(SetAttribute(map.Definition.Id, placement.Position, WithoutSpawn(attribute)));
         }
 
         return edits.ToImmutable();
@@ -219,10 +186,7 @@ public static class MapEditFactory
     /// <param name="from">The tile that currently hosts the placement.</param>
     /// <param name="to">The new tile.</param>
     /// <returns>The removal edits followed by the addition edits.</returns>
-    public static ImmutableArray<WorkspaceEdit> MoveNpc(
-        MapContent map,
-        TilePosition from,
-        TilePosition to)
+    public static ImmutableArray<WorkspaceEdit> MoveNpc(MapContent map, TilePosition from, TilePosition to)
     {
         ArgumentNullException.ThrowIfNull(map);
 
@@ -231,7 +195,7 @@ public static class MapEditFactory
             return [];
         }
 
-        NpcPlacement? placement = FindNpc(map.Definition, from);
+        var placement = FindNpc(map.Definition, from);
         if (placement is null)
         {
             return [];
@@ -258,7 +222,7 @@ public static class MapEditFactory
     {
         ArgumentNullException.ThrowIfNull(map);
 
-        TileAttribute attribute = ReadAttribute(map, warp.From) ?? TileAttribute.Empty;
+        var attribute = ReadAttribute(map, warp.From) ?? TileAttribute.Empty;
         return
         [
             new AddWarpEdit(map.Definition.Id, warp),
@@ -277,13 +241,10 @@ public static class MapEditFactory
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>(2);
         edits.Add(new RemoveWarpEdit(map.Definition.Id, from));
 
-        TileAttribute? attribute = ReadAttribute(map, from);
+        var attribute = ReadAttribute(map, from);
         if (attribute?.Warp is not null)
         {
-            edits.Add(SetAttribute(
-                map.Definition.Id,
-                from,
-                attribute with { Warp = null }));
+            edits.Add(SetAttribute(map.Definition.Id, from, attribute with { Warp = null }));
         }
 
         return edits.ToImmutable();
@@ -297,7 +258,7 @@ public static class MapEditFactory
         ArgumentNullException.ThrowIfNull(definition);
 
         var next = 0;
-        foreach (SpawnPoint spawn in definition.Spawns)
+        foreach (var spawn in definition.Spawns)
         {
             if (spawn.Id >= next)
             {
@@ -316,15 +277,13 @@ public static class MapEditFactory
     {
         ArgumentNullException.ThrowIfNull(map);
 
-        ChunkCoord coord = TileGeometry.ChunkOf(position);
-        if (!map.TryGetChunk(coord, out MapChunk? chunk))
+        var coord = TileGeometry.ChunkOf(position);
+        if (!map.TryGetChunk(coord, out var chunk))
         {
             return null;
         }
 
-        return chunk.TryGetAttribute(TileGeometry.LocalIndex(position), out TileAttribute? attribute)
-            ? attribute
-            : null;
+        return chunk.TryGetAttribute(TileGeometry.LocalIndex(position), out var attribute) ? attribute : null;
     }
 
     /// <summary>Finds the NPC placement authored on a tile.</summary>
@@ -335,7 +294,7 @@ public static class MapEditFactory
     {
         ArgumentNullException.ThrowIfNull(definition);
 
-        foreach (NpcPlacement placement in definition.Npcs)
+        foreach (var placement in definition.Npcs)
         {
             if (placement.Position == position)
             {
@@ -354,7 +313,7 @@ public static class MapEditFactory
     {
         ArgumentNullException.ThrowIfNull(definition);
 
-        foreach (SpawnPoint spawn in definition.Spawns)
+        foreach (var spawn in definition.Spawns)
         {
             if (spawn.Position == position)
             {
@@ -373,7 +332,7 @@ public static class MapEditFactory
     {
         ArgumentNullException.ThrowIfNull(definition);
 
-        foreach (WarpEdge warp in definition.Warps)
+        foreach (var warp in definition.Warps)
         {
             if (warp.From == position)
             {
@@ -389,7 +348,7 @@ public static class MapEditFactory
     /// <returns>The stripped attribute, or <see langword="null"/> when nothing remains.</returns>
     private static TileAttribute? WithoutSpawn(TileAttribute attribute)
     {
-        TileAttribute stripped = attribute with { Spawn = null };
+        var stripped = attribute with { Spawn = null };
         return stripped.IsEmpty ? null : stripped;
     }
 }

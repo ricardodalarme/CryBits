@@ -31,6 +31,7 @@ Examples: [references/patterns.md](references/patterns.md). C# 15 and .NET 11, w
 - Small public surface. `internal` until something outside needs it. Public API has XML docs
   that say why and when, not the name again.
 - Warnings are errors. A suppression has a reason beside it.
+- CSharpier formats layout at 120 columns and `.editorconfig` owns style. Run `dotnet csharpier format .`; never use `dotnet format` for whitespace.
 - No `async void`, `.Result` or `.Wait()`. Pass `CancellationToken`. Queues are bounded.
 - Hot paths (each tick, frame or packet) do not allocate: no LINQ, closures, boxing or string
   formatting. Elsewhere, prefer clear code.

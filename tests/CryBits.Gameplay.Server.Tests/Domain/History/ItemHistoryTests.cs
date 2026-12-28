@@ -1,12 +1,12 @@
 using CryBits.Contracts.Modules;
+using CryBits.Core.History;
+using CryBits.Core.Math;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Trade;
-using CryBits.Gameplay.Server.History;
-using CryBits.Core.History;
-using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 
 namespace CryBits.Gameplay.Server.Tests.Domain.History;
 
@@ -22,32 +22,35 @@ public sealed class ItemHistoryTests
             1,
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 50)),
-            session: new ShopSession(InventoryTestKit.Market, Open: true));
+            session: new ShopSession(InventoryTestKit.Market, Open: true)
+        );
 
-        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 2)));
+        zone.AddCommand(
+            new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 2))
+        );
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var key = zone.World.Entities.Key(player);
-        Assert.Contains(
-            history.Facts,
-            fact => fact.Character.Equals(key)
-                && fact.Reason == ItemHistoryReason.Shop
-                && fact.Kind == ItemHistoryKind.Destroyed
-                && fact.Item.Equals(InventoryTestKit.Gold)
-                && fact.IsMoney
-                && fact.Amount == 20
-                && fact.Before == 50
-                && fact.After == 30);
-        Assert.Contains(
-            history.Facts,
-            fact => fact.Character.Equals(key)
-                && fact.Reason == ItemHistoryReason.Shop
-                && fact.Kind == ItemHistoryKind.Created
-                && fact.Item.Equals(InventoryTestKit.Elixir)
-                && !fact.IsMoney
-                && fact.Amount == 2
-                && fact.Before == 0
-                && fact.After == 2);
+        Assert.Contains(history.Facts, fact =>
+            fact.Character.Equals(key)
+            && fact.Reason == ItemHistoryReason.Shop
+            && fact.Kind == ItemHistoryKind.Destroyed
+            && fact.Item.Equals(InventoryTestKit.Gold)
+            && fact.IsMoney
+            && fact.Amount == 20
+            && fact.Before == 50
+            && fact.After == 30
+        );
+        Assert.Contains(history.Facts, fact =>
+            fact.Character.Equals(key)
+            && fact.Reason == ItemHistoryReason.Shop
+            && fact.Kind == ItemHistoryKind.Created
+            && fact.Item.Equals(InventoryTestKit.Elixir)
+            && !fact.IsMoney
+            && fact.Amount == 2
+            && fact.Before == 0
+            && fact.After == 2
+        );
     }
 
     [Fact]
@@ -69,36 +72,36 @@ public sealed class ItemHistoryTests
         var keyA = zone.World.Entities.Key(a);
         var keyB = zone.World.Entities.Key(b);
         Assert.True(zone.Trade.TryGetSession(keyA, out var session));
-        Assert.All(
-            zone.History.Facts.Where(fact => fact.Reason == ItemHistoryReason.Trade),
-            fact => Assert.Equal(session.Id.Value, fact.Reference));
+        Assert.All(zone.History.Facts.Where(fact => fact.Reason == ItemHistoryReason.Trade), fact =>
+            Assert.Equal(session.Id.Value, fact.Reference)
+        );
 
-        Assert.Contains(
-            zone.History.Facts,
-            fact => fact.Character.Equals(keyA)
-                && fact.Other.Equals(keyB)
-                && fact.Item.Equals(InventoryTestKit.Gold)
-                && fact.Kind == ItemHistoryKind.Moved
-                && fact.IsMoney
-                && fact.Before == 10
-                && fact.After == 0
-                && fact.Amount == 10);
-        Assert.Contains(
-            zone.History.Facts,
-            fact => fact.Character.Equals(keyB)
-                && fact.Other.Equals(keyA)
-                && fact.Item.Equals(InventoryTestKit.Sword)
-                && fact.Kind == ItemHistoryKind.Moved
-                && !fact.IsMoney
-                && fact.Before == 1
-                && fact.After == 0);
-        Assert.Contains(
-            zone.History.Facts,
-            fact => fact.Character.Equals(keyB)
-                && fact.Other.Equals(keyA)
-                && fact.Item.Equals(InventoryTestKit.Gold)
-                && fact.After == 10
-                && fact.Amount == 10);
+        Assert.Contains(zone.History.Facts, fact =>
+            fact.Character.Equals(keyA)
+            && fact.Other.Equals(keyB)
+            && fact.Item.Equals(InventoryTestKit.Gold)
+            && fact.Kind == ItemHistoryKind.Moved
+            && fact.IsMoney
+            && fact.Before == 10
+            && fact.After == 0
+            && fact.Amount == 10
+        );
+        Assert.Contains(zone.History.Facts, fact =>
+            fact.Character.Equals(keyB)
+            && fact.Other.Equals(keyA)
+            && fact.Item.Equals(InventoryTestKit.Sword)
+            && fact.Kind == ItemHistoryKind.Moved
+            && !fact.IsMoney
+            && fact.Before == 1
+            && fact.After == 0
+        );
+        Assert.Contains(zone.History.Facts, fact =>
+            fact.Character.Equals(keyB)
+            && fact.Other.Equals(keyA)
+            && fact.Item.Equals(InventoryTestKit.Gold)
+            && fact.After == 10
+            && fact.Amount == 10
+        );
     }
 
     [Fact]
@@ -118,23 +121,23 @@ public sealed class ItemHistoryTests
 
         var dropperKey = zone.World.Entities.Key(dropper);
         var pickerKey = zone.World.Entities.Key(picker);
-        Assert.Contains(
-            zone.History.Facts,
-            fact => fact.Character.Equals(dropperKey)
-                && fact.Reason == ItemHistoryReason.Drop
-                && fact.Kind == ItemHistoryKind.Moved
-                && fact.GroundKey.Equals(groundKey)
-                && fact.Before == 1
-                && fact.After == 0);
-        Assert.Contains(
-            zone.History.Facts,
-            fact => fact.Character.Equals(pickerKey)
-                && fact.Reason == ItemHistoryReason.Pickup
-                && fact.Kind == ItemHistoryKind.Moved
-                && fact.Other.Equals(dropperKey)
-                && fact.GroundKey.Equals(groundKey)
-                && fact.Before == 0
-                && fact.After == 1);
+        Assert.Contains(zone.History.Facts, fact =>
+            fact.Character.Equals(dropperKey)
+            && fact.Reason == ItemHistoryReason.Drop
+            && fact.Kind == ItemHistoryKind.Moved
+            && fact.GroundKey.Equals(groundKey)
+            && fact.Before == 1
+            && fact.After == 0
+        );
+        Assert.Contains(zone.History.Facts, fact =>
+            fact.Character.Equals(pickerKey)
+            && fact.Reason == ItemHistoryReason.Pickup
+            && fact.Kind == ItemHistoryKind.Moved
+            && fact.Other.Equals(dropperKey)
+            && fact.GroundKey.Equals(groundKey)
+            && fact.Before == 0
+            && fact.After == 1
+        );
     }
 }
 

@@ -12,15 +12,12 @@ public sealed class CombatServer : IServerModule
         ArgumentNullException.ThrowIfNull(server);
         server
             .SendEvent<DamageDealtEvent, DamageDealtEvent>(ShowDamage)
-            .SendEvent<SwungEvent>(static (in SwungEvent f, IEventViewer viewer) => viewer.Sees(f.Attacker));
+            .SendEvent(static (in SwungEvent f, IEventViewer viewer) => viewer.Sees(f.Attacker));
     }
 
     private static bool ShowDamage(in DamageDealtEvent fact, IEventViewer viewer, out DamageDealtEvent shown)
     {
-        shown = fact with
-        {
-            Credit = fact.Credit is { } credit && !viewer.Sees(credit) ? null : fact.Credit,
-        };
+        shown = fact with { Credit = fact.Credit is { } credit && !viewer.Sees(credit) ? null : fact.Credit };
         return viewer.Sees(fact.Attacker) && viewer.Sees(fact.Victim);
     }
 }

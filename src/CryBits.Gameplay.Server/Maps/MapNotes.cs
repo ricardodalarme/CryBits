@@ -1,9 +1,9 @@
-using CryBits.Gameplay.Shared.Maps;
+using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Variables;
-using System.Globalization;
+using CryBits.Gameplay.Shared.Maps;
 
 namespace CryBits.Gameplay.Server.Maps;
 
@@ -54,11 +54,13 @@ public static class MapNotes
             }
         }
 
-        return free is not null && variables.SetText(
-            VariableScope.Character,
-            character.Value,
-            free,
-            string.Create(CultureInfo.InvariantCulture, $"{at.X} {at.Y} {Clean(text)}"));
+        return free is not null
+            && variables.SetText(
+                VariableScope.Character,
+                character.Value,
+                free,
+                string.Create(CultureInfo.InvariantCulture, $"{at.X} {at.Y} {Clean(text)}")
+            );
     }
 
     /// <summary>Takes away the note at a place.</summary>
@@ -92,9 +94,11 @@ public static class MapNotes
     private static bool TryRead(VariableStore variables, EntityKey character, string key, out MapNote note)
     {
         var parts = variables.GetText(VariableScope.Character, character.Value, key).Split(' ', 3);
-        if (parts.Length == 3
+        if (
+            parts.Length == 3
             && int.TryParse(parts[0], CultureInfo.InvariantCulture, out var x)
-            && int.TryParse(parts[1], CultureInfo.InvariantCulture, out var y))
+            && int.TryParse(parts[1], CultureInfo.InvariantCulture, out var y)
+        )
         {
             note = new MapNote(new WorldPosition(x, y), parts[2]);
             return true;

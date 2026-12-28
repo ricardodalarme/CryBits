@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
-using Xunit;
 
 namespace CryBits.Content.Tests.Validation;
 
@@ -23,8 +22,8 @@ public sealed class EffectValidationTests
                 new GiveItemEffect(ValidationTestData.ItemId, 1),
                 new TakeItemEffect(ValidationTestData.ItemId, 1),
                 new GiveExperienceEffect(10),
-                new WarpEffect(ValidationTestData.FirstMapId, new CryBits.Core.Math.TilePosition(1, 1)),
-                new SetRespawnEffect(ValidationTestData.FirstMapId, new CryBits.Core.Math.TilePosition(2, 2)),
+                new WarpEffect(ValidationTestData.FirstMapId, new Core.Math.TilePosition(1, 1)),
+                new SetRespawnEffect(ValidationTestData.FirstMapId, new Core.Math.TilePosition(2, 2)),
                 new ApplyStatusEffect("burning", 5),
                 new RemoveStatusEffect("burning"),
             ],
@@ -32,7 +31,10 @@ public sealed class EffectValidationTests
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
 
-        Assert.True(report.IsValid, string.Join("; ", report.Diagnostics.Select(static diagnostic => diagnostic.Message)));
+        Assert.True(
+            report.IsValid,
+            string.Join("; ", report.Diagnostics.Select(static diagnostic => diagnostic.Message))
+        );
     }
 
     /// <summary>A warp to a tile nobody can stand on is reported.</summary>
@@ -50,7 +52,8 @@ public sealed class EffectValidationTests
             report,
             ValidationCodes.BlockedTile,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}")
+        );
     }
 
     /// <summary>Each malformed effect field is reported once with the item source and the field path.</summary>
@@ -89,19 +92,18 @@ public sealed class EffectValidationTests
         Assert.Contains(messages, message => message.Contains("effects[7].status", StringComparison.Ordinal));
         Assert.Contains(messages, message => message.Contains("effects[7].durationTicks", StringComparison.Ordinal));
         Assert.Contains(messages, message => message.Contains("effects[8].status", StringComparison.Ordinal));
-        Assert.Contains(
-            report.Diagnostics,
-            diagnostic => diagnostic.Code == ValidationCodes.UndefinedEnum && diagnostic.Source == source);
-        Assert.Contains(
-            report.Diagnostics,
-            diagnostic => diagnostic.Code == ValidationCodes.MissingItem && diagnostic.Source == source);
-        Assert.Contains(
-            report.Diagnostics,
-            diagnostic => diagnostic.Code == ValidationCodes.MissingMap && diagnostic.Source == source);
-        Assert.Contains(
-            report.Diagnostics,
-            diagnostic => diagnostic.Code == ValidationCodes.InvalidEffect
-                && diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.Contains(report.Diagnostics, diagnostic =>
+            diagnostic.Code == ValidationCodes.UndefinedEnum && diagnostic.Source == source
+        );
+        Assert.Contains(report.Diagnostics, diagnostic =>
+            diagnostic.Code == ValidationCodes.MissingItem && diagnostic.Source == source
+        );
+        Assert.Contains(report.Diagnostics, diagnostic =>
+            diagnostic.Code == ValidationCodes.MissingMap && diagnostic.Source == source
+        );
+        Assert.Contains(report.Diagnostics, diagnostic =>
+            diagnostic.Code == ValidationCodes.InvalidEffect && diagnostic.Severity == DiagnosticSeverity.Error
+        );
     }
 
     /// <summary>A warp target outside the map bounds is reported with its position field.</summary>
@@ -110,10 +112,7 @@ public sealed class EffectValidationTests
     {
         var item = ValidationTestData.CreateItem() with
         {
-            Effects =
-            [
-                new WarpEffect(ValidationTestData.FirstMapId, new CryBits.Core.Math.TilePosition(100, 100)),
-            ],
+            Effects = [new WarpEffect(ValidationTestData.FirstMapId, new Core.Math.TilePosition(100, 100))],
         };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
@@ -128,10 +127,7 @@ public sealed class EffectValidationTests
     {
         var item = ValidationTestData.CreateItem() with
         {
-            Effects =
-            [
-                new SetRespawnEffect(ValidationTestData.FirstMapId, new CryBits.Core.Math.TilePosition(100, 100)),
-            ],
+            Effects = [new SetRespawnEffect(ValidationTestData.FirstMapId, new Core.Math.TilePosition(100, 100))],
         };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
@@ -149,14 +145,18 @@ public sealed class EffectValidationTests
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]), registry);
 
-        Assert.True(report.IsValid, string.Join("; ", report.Diagnostics.Select(static diagnostic => diagnostic.Message)));
+        Assert.True(
+            report.IsValid,
+            string.Join("; ", report.Diagnostics.Select(static diagnostic => diagnostic.Message))
+        );
     }
 
     /// <summary>More authored effects than one item may hold are rejected instead of partially applied.</summary>
     [Fact]
     public void Item_with_too_many_effects_is_rejected()
     {
-        var effects = Enumerable.Range(0, EffectLimits.MaxEffectsPerItem + 1)
+        var effects = Enumerable
+            .Range(0, EffectLimits.MaxEffectsPerItem + 1)
             .Select(_ => (Effect)new HealEffect(1))
             .ToImmutableArray();
         var item = ValidationTestData.CreateItem() with { Effects = effects };
@@ -166,7 +166,8 @@ public sealed class EffectValidationTests
             report,
             ValidationCodes.InvalidEffect,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}")
+        );
 
         Assert.Contains("65", diagnostic.Message, StringComparison.Ordinal);
         Assert.Contains("64", diagnostic.Message, StringComparison.Ordinal);
@@ -183,7 +184,8 @@ public sealed class EffectValidationTests
             report,
             ValidationCodes.UnknownEffect,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}")
+        );
 
         Assert.Contains("effects[0]", diagnostic.Message, StringComparison.Ordinal);
         Assert.Contains("mygame.unknown", diagnostic.Message, StringComparison.Ordinal);
@@ -195,12 +197,16 @@ public sealed class EffectValidationTests
     {
         var baseSnapshot = ValidationTestData.CreateSnapshot();
         var map = baseSnapshot.Maps.Items[0];
-        var copiedMap = new CryBits.Content.Maps.MapContent(
-            map.Definition with { Copy = new CryBits.Content.Maps.MapCopyRule { Kind = CryBits.Content.Maps.MapCopies.Party } },
-            map.Chunks);
+        var copiedMap = new Content.Maps.MapContent(
+            map.Definition with
+            {
+                Copy = new Content.Maps.MapCopyRule { Kind = Content.Maps.MapCopies.Party },
+            },
+            map.Chunks
+        );
         var item = ValidationTestData.CreateItem() with
         {
-            Effects = [new SetRespawnEffect(copiedMap.Definition.Id, new CryBits.Core.Math.TilePosition(1, 1))],
+            Effects = [new SetRespawnEffect(copiedMap.Definition.Id, new Core.Math.TilePosition(1, 1))],
         };
         var snapshot = ValidationTestData.CreateSnapshot(items: [item], maps: [copiedMap]);
 
@@ -210,7 +216,8 @@ public sealed class EffectValidationTests
             report,
             ValidationCodes.InvalidEffect,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}")
+        );
     }
 
     private sealed record CustomEffect(int Power) : Effect

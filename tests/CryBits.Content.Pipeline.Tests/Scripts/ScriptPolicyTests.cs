@@ -145,8 +145,14 @@ public sealed class ScriptPolicyTests
     /// <param name="body">The statement placed inside the script method.</param>
     /// <param name="usings">Extra using directives.</param>
     [Theory]
-    [InlineData("var document = System.Xml.Linq.XDocument.Load(\"file:///tmp/x.xml\"); e.Say(document.ToString());", "")]
-    [InlineData("var document = System.Xml.Linq.XDocument.Load(\"http://example.test/x.xml\"); e.Say(document.ToString());", "")]
+    [InlineData(
+        "var document = System.Xml.Linq.XDocument.Load(\"file:///tmp/x.xml\"); e.Say(document.ToString());",
+        ""
+    )]
+    [InlineData(
+        "var document = System.Xml.Linq.XDocument.Load(\"http://example.test/x.xml\"); e.Say(document.ToString());",
+        ""
+    )]
     [InlineData("var document = new System.Xml.XmlDocument(); document.Load(\"x.xml\");", "")]
     [InlineData("var reader = System.Xml.XmlReader.Create(\"x.xml\"); e.Say(reader.ToString());", "")]
     [InlineData("var document = XDocument.Load(\"x.xml\"); e.Say(document.ToString());", "using System.Xml.Linq;")]
@@ -157,8 +163,14 @@ public sealed class ScriptPolicyTests
     /// <param name="body">The statement placed inside the script method.</param>
     /// <param name="usings">Extra using directives.</param>
     [Theory]
-    [InlineData("var certificate = new System.Security.Cryptography.X509Certificates.X509Certificate2(\"x.pfx\"); e.Say(certificate.ToString());", "")]
-    [InlineData("var certificates = new System.Security.Cryptography.X509Certificates.X509Certificate2Collection(); certificates.Import(\"x.pfx\");", "")]
+    [InlineData(
+        "var certificate = new System.Security.Cryptography.X509Certificates.X509Certificate2(\"x.pfx\"); e.Say(certificate.ToString());",
+        ""
+    )]
+    [InlineData(
+        "var certificates = new System.Security.Cryptography.X509Certificates.X509Certificate2Collection(); certificates.Import(\"x.pfx\");",
+        ""
+    )]
     [InlineData("var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(\"x.dll\"); e.Say(info.ToString());", "")]
     public void File_reading_helpers_are_blocked(string body, string usings) =>
         AssertBlocked(body, usings, ScriptDiagnosticCodes.BlockedFiles);
@@ -169,7 +181,10 @@ public sealed class ScriptPolicyTests
     [Theory]
     [InlineData("System.AppDomain.CurrentDomain.ExecuteAssembly(\"x.dll\");", "")]
     [InlineData("System.Diagnostics.Debugger.Launch();", "")]
-    [InlineData("var expression = System.Linq.Expressions.Expression.Call(typeof(int).GetMethod(\"ToString\")); e.Say(expression.ToString());", "")]
+    [InlineData(
+        "var expression = System.Linq.Expressions.Expression.Call(typeof(int).GetMethod(\"ToString\")); e.Say(expression.ToString());",
+        ""
+    )]
     [InlineData("System.Delegate d = new System.Action(() => { }); d.DynamicInvoke();", "")]
     public void Indirect_reflection_is_blocked(string body, string usings) =>
         AssertBlocked(body, usings, ScriptDiagnosticCodes.BlockedReflection);
@@ -182,8 +197,16 @@ public sealed class ScriptPolicyTests
     [InlineData("System.Environment.Exit(0);", "", ScriptDiagnosticCodes.BlockedProcesses)]
     [InlineData("System.Environment.FailFast(\"stop\");", "", ScriptDiagnosticCodes.BlockedProcesses)]
     [InlineData("Exit(0);", "using static System.Environment;", ScriptDiagnosticCodes.BlockedProcesses)]
-    [InlineData("var value = System.Environment.NewLine; e.Say(value);", "", ScriptDiagnosticCodes.BlockedUnapprovedApi)]
-    [InlineData("var value = System.Environment.UserName; e.Say(value);", "", ScriptDiagnosticCodes.BlockedUnapprovedApi)]
+    [InlineData(
+        "var value = System.Environment.NewLine; e.Say(value);",
+        "",
+        ScriptDiagnosticCodes.BlockedUnapprovedApi
+    )]
+    [InlineData(
+        "var value = System.Environment.UserName; e.Say(value);",
+        "",
+        ScriptDiagnosticCodes.BlockedUnapprovedApi
+    )]
     public void Environment_is_blocked(string body, string usings, string expectedCode) =>
         AssertBlocked(body, usings, expectedCode);
 
@@ -207,24 +230,27 @@ public sealed class ScriptPolicyTests
                 }
             }
             """;
-        var result = ScriptTestApi.SharedCompiler.Compile(new ScriptCompilationRequest(
-            [new ScriptSource("Dynamic.cs", source)])
-        {
-            References = [ScriptTestApi.Reference, binderReference],
-        });
+        var result = ScriptTestApi.SharedCompiler.Compile(
+            new ScriptCompilationRequest([new ScriptSource("Dynamic.cs", source)])
+            {
+                References = [ScriptTestApi.Reference, binderReference],
+            }
+        );
 
         Assert.False(result.Success, ScriptTestApi.Describe(result));
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == ScriptDiagnosticCodes.BlockedDynamic
-                && diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == ScriptDiagnosticCodes.BlockedDynamic && diagnostic.Severity == DiagnosticSeverity.Error
+        );
     }
 
     /// <summary>Floating-point wrapper types and numeric helpers are blocked.</summary>
     /// <param name="body">The statement placed inside the script method.</param>
     /// <param name="usings">Extra using directives.</param>
     [Theory]
-    [InlineData("var value = System.Numerics.Complex.Sin(new System.Numerics.Complex(1, 2)); e.Say(value.ToString());", "")]
+    [InlineData(
+        "var value = System.Numerics.Complex.Sin(new System.Numerics.Complex(1, 2)); e.Say(value.ToString());",
+        ""
+    )]
     [InlineData("var value = System.MathF.ILogB(1); e.Say(value.ToString());", "")]
     [InlineData("var value = System.BitConverter.DoubleToInt64Bits(1); e.Say(value.ToString());", "")]
     [InlineData("var value = System.BitConverter.GetBytes(1.5); e.Say(value.ToString());", "")]
@@ -249,7 +275,10 @@ public sealed class ScriptPolicyTests
     /// <param name="usings">Extra using directives.</param>
     [Theory]
     [InlineData("var id = System.Guid.NewGuid(); e.Say(id.ToString());", "")]
-    [InlineData("var bytes = System.Security.Cryptography.RandomNumberGenerator.GetBytes(4); e.Say(bytes.ToString());", "")]
+    [InlineData(
+        "var bytes = System.Security.Cryptography.RandomNumberGenerator.GetBytes(4); e.Say(bytes.ToString());",
+        ""
+    )]
     [InlineData("var hash = System.HashCode.Combine(1, 2); e.Say(hash.ToString());", "")]
     public void Nondeterministic_apis_are_blocked(string body, string usings) =>
         AssertBlocked(body, usings, ScriptDiagnosticCodes.BlockedRandom);
@@ -296,8 +325,7 @@ public sealed class ScriptPolicyTests
             }
             """;
 
-        var result = ScriptTestApi.SharedCompiler.Compile(
-            ScriptRequests.One(source, ScriptTestApi.Reference));
+        var result = ScriptTestApi.SharedCompiler.Compile(ScriptRequests.One(source, ScriptTestApi.Reference));
 
         Assert.True(result.Success, ScriptTestApi.Describe(result));
         Assert.DoesNotContain(result.Diagnostics, static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
@@ -323,8 +351,7 @@ public sealed class ScriptPolicyTests
             }
             """;
 
-        var result = ScriptTestApi.SharedCompiler.Compile(
-            ScriptRequests.One(source, ScriptTestApi.Reference));
+        var result = ScriptTestApi.SharedCompiler.Compile(ScriptRequests.One(source, ScriptTestApi.Reference));
 
         Assert.True(result.Success, ScriptTestApi.Describe(result));
         Assert.DoesNotContain(result.Diagnostics, static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
@@ -334,7 +361,8 @@ public sealed class ScriptPolicyTests
         string body,
         string usings,
         string expectedCode,
-        string path = "MagicChest.cs")
+        string path = "MagicChest.cs"
+    )
     {
         var source = $$"""
             using Api;
@@ -352,16 +380,22 @@ public sealed class ScriptPolicyTests
         return AssertBlockedSource(source, expectedCode, path);
     }
 
-    private static ScriptDiagnostic AssertBlockedSource(string source, string expectedCode, string path = "MagicChest.cs")
+    private static ScriptDiagnostic AssertBlockedSource(
+        string source,
+        string expectedCode,
+        string path = "MagicChest.cs"
+    )
     {
-        var result = ScriptTestApi.SharedCompiler.Compile(
-            ScriptRequests.One(source, ScriptTestApi.Reference, path));
+        var result = ScriptTestApi.SharedCompiler.Compile(ScriptRequests.One(source, ScriptTestApi.Reference, path));
 
         Assert.False(result.Success, ScriptTestApi.Describe(result));
         Assert.Empty(result.AssemblyBytes);
-        var matches = result.Diagnostics.Where(item =>
-            item.Severity == DiagnosticSeverity.Error
-            && string.Equals(item.Code, expectedCode, StringComparison.Ordinal)).ToArray();
+        var matches = result
+            .Diagnostics.Where(item =>
+                item.Severity == DiagnosticSeverity.Error
+                && string.Equals(item.Code, expectedCode, StringComparison.Ordinal)
+            )
+            .ToArray();
         Assert.True(matches.Length > 0, ScriptTestApi.Describe(result));
         var diagnostic = matches[0];
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);

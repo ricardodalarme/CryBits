@@ -1,7 +1,7 @@
 using CryBits.Networking.Udp;
 using Microsoft.Extensions.Time.Testing;
 
-namespace CryBits.Networking.Tests;
+namespace CryBits.Networking.Tests.Transport;
 
 public sealed class CloseDrainTests
 {

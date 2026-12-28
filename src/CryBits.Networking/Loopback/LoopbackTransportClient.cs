@@ -33,9 +33,9 @@ public sealed class LoopbackTransportClient : ITransportClient
 
         if (!_network.TryGetListener(address, out var listener))
         {
-            throw new TransportException(new TransportError(
-                TransportErrorCode.Unsupported,
-                $"No loopback listener is bound to {address}."));
+            throw new TransportException(
+                new TransportError(TransportErrorCode.Unsupported, $"No loopback listener is bound to {address}.")
+            );
         }
 
         var (client, server) = _network.Connect(listener, _faultSeed);

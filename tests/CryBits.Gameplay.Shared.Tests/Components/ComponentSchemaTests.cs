@@ -1,25 +1,20 @@
+using System.Runtime.CompilerServices;
+using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Shared.Spells;
-using CryBits.Contracts.Components;
-using System.Runtime.CompilerServices;
 
 namespace CryBits.Gameplay.Shared.Tests.Components;
 

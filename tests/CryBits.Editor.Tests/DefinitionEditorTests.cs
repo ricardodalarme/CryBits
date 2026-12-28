@@ -1,17 +1,15 @@
-using CryBits.Content.Pipeline.Session;
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
-using CryBits.Editor.Services;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -29,7 +27,7 @@ public sealed class DefinitionEditorTests
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<ItemDefinition>();
 
-        DefinitionForm form = module.Form<ItemDefinition>();
+        var form = module.Form<ItemDefinition>();
         Assert.Equal(EditorTestData.ItemId.Value, form.Id);
         Assert.False(form.IsNew);
         Assert.Equal("Potion", form.GetValue("Name"));
@@ -39,8 +37,11 @@ public sealed class DefinitionEditorTests
         Assert.Equal(5, form.GetValue("Price"));
         Assert.Equal(
             EditorTestData.IconId.Value.ToString("D"),
-            Assert.IsType<ReferenceChoice>(form.GetValue("Icon")).Id);
-        Assert.Single(form.ChoicesOf("RequiredClass"), choice => choice.Id == EditorTestData.ClassId.Value.ToString("D"));
+            Assert.IsType<ReferenceChoice>(form.GetValue("Icon")).Id
+        );
+        Assert.Single(form.ChoicesOf("RequiredClass"), choice =>
+            choice.Id == EditorTestData.ClassId.Value.ToString("D")
+        );
         var modifiers = Assert.IsType<PropertyGridListValue>(form.GetValue("Modifiers"));
         Assert.Single(modifiers.Rows);
         var effects = Assert.IsType<PropertyGridListValue>(form.GetValue("Effects"));
@@ -77,19 +78,22 @@ public sealed class DefinitionEditorTests
         var snapshot = baseSnapshot.WithDefinitions(
             new DefinitionSet(
                 definitions.Classes,
-                new DefinitionCatalog<ItemDefinition>(
-                    [.. definitions.Items.Items.Select(item => item.Id == EditorTestData.ItemId
-                        ? item with { Effects = effects }
-                        : item)]),
+                new DefinitionCatalog<ItemDefinition>([
+                    .. definitions.Items.Items.Select(item =>
+                        item.Id == EditorTestData.ItemId ? item with { Effects = effects } : item
+                    ),
+                ]),
                 definitions.Npcs,
                 definitions.Shops,
-                definitions.Tilesets));
+                definitions.Tilesets
+            )
+        );
         using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<ItemDefinition>();
 
-        DefinitionForm form = module.Form<ItemDefinition>();
+        var form = module.Form<ItemDefinition>();
         var listed = Assert.IsType<PropertyGridListValue>(form.GetValue("Effects"));
         Assert.Equal(4, listed.Rows.Count);
         var amount = form.Field("Effects").ListColumns!.Select(static column => column.Name).ToList().IndexOf("Amount");
@@ -108,7 +112,8 @@ public sealed class DefinitionEditorTests
                 new PreservedEffect(7),
                 new ChangeVitalEffect(VitalKind.Mp, 4),
             ],
-            built.Effects);
+            built.Effects
+        );
     }
 
     private sealed record PreservedEffect(int Power) : Effect
@@ -124,15 +129,17 @@ public sealed class DefinitionEditorTests
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<NpcDefinition>();
 
-        DefinitionForm form = module.Form<NpcDefinition>();
+        var form = module.Form<NpcDefinition>();
         Assert.Equal(EditorTestData.NpcId.Value, form.Id);
         Assert.Equal(
             EditorTestData.IconId.Value.ToString("D"),
-            Assert.IsType<ReferenceChoice>(form.GetValue("Sprite")).Id);
+            Assert.IsType<ReferenceChoice>(form.GetValue("Sprite")).Id
+        );
         Assert.Single(form.ChoicesOf("Shop"), choice => choice.Id == EditorTestData.ShopId.Value.ToString("D"));
         Assert.Equal(
             EditorTestData.ShopId.Value.ToString("D"),
-            Assert.IsType<ReferenceChoice>(form.GetValue("Shop")).Id);
+            Assert.IsType<ReferenceChoice>(form.GetValue("Shop")).Id
+        );
         Assert.Equal("Squeak", form.GetValue("Dialogue"));
         Assert.Single(Assert.IsType<PropertyGridListValue>(form.GetValue("Drops")).Rows);
         Assert.Equal(typeof(NpcBehavior), form.Field("Behavior").ValueType);
@@ -143,32 +150,25 @@ public sealed class DefinitionEditorTests
     public void NpcForm_PreservesTheConversationReference()
     {
         var baseSnapshot = EditorTestData.DefinitionBase();
-        var dialogueId = new ContentId<DialogueDefinition>(
-            Guid.Parse("44444444-0000-4000-8000-000000000044"));
+        var dialogueId = new ContentId<DialogueDefinition>(Guid.Parse("44444444-0000-4000-8000-000000000044"));
         var dialogue = new DialogueDefinition
         {
             Id = dialogueId,
             Name = LocalizationKey.Empty,
-            Nodes =
-            [
-                new DialogueNode
-                {
-                    Key = "start",
-                    Text = new LocalizationKey("npc.test.dialogue"),
-                },
-            ],
+            Nodes = [new DialogueNode { Key = "start", Text = new LocalizationKey("npc.test.dialogue") }],
         };
-        var npcs = baseSnapshot.Definitions.Npcs.Items
-            .Select(candidate => candidate.Id == EditorTestData.NpcId
-                ? candidate with { Conversation = dialogueId }
-                : candidate)
+        var npcs = baseSnapshot
+            .Definitions.Npcs.Items.Select(candidate =>
+                candidate.Id == EditorTestData.NpcId ? candidate with { Conversation = dialogueId } : candidate
+            )
             .ToArray();
         var definitions = new DefinitionSet(
             baseSnapshot.Definitions.Classes,
             baseSnapshot.Definitions.Items,
             new DefinitionCatalog<NpcDefinition>(npcs),
             baseSnapshot.Definitions.Shops,
-            baseSnapshot.Definitions.Tilesets)
+            baseSnapshot.Definitions.Tilesets
+        )
         {
             Dialogues = new DefinitionCatalog<DialogueDefinition>([dialogue]),
         };
@@ -179,7 +179,8 @@ public sealed class DefinitionEditorTests
             baseSnapshot.Maps,
             baseSnapshot.Assets,
             baseSnapshot.Rules,
-            baseSnapshot.Localization);
+            baseSnapshot.Localization
+        );
         var gateway = new FakeContentStore { BaseSnapshot = snapshot };
         using var session = new ProjectSession(snapshot, gateway);
         using var module = new DefinitionEditorViewModel();
@@ -188,8 +189,11 @@ public sealed class DefinitionEditorTests
 
         Assert.Equal(
             dialogueId.Value.ToString("D"),
-            Assert.IsType<ReferenceChoice>(module.Form<NpcDefinition>().GetValue("Conversation")).Id);
-        Assert.Contains(module.Form<NpcDefinition>().ChoicesOf("Conversation"), choice => choice.Id == dialogueId.Value.ToString("D"));
+            Assert.IsType<ReferenceChoice>(module.Form<NpcDefinition>().GetValue("Conversation")).Id
+        );
+        Assert.Contains(module.Form<NpcDefinition>().ChoicesOf("Conversation"), choice =>
+            choice.Id == dialogueId.Value.ToString("D")
+        );
 
         module.Form<NpcDefinition>().SetValue("Dialogue", "Say hello.");
 
@@ -207,12 +211,13 @@ public sealed class DefinitionEditorTests
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<ClassDefinition>();
 
-        DefinitionForm form = module.Form<ClassDefinition>();
+        var form = module.Form<ClassDefinition>();
         Assert.Equal(EditorTestData.ClassId.Value, form.Id);
         Assert.Single(form.ChoicesOf("StartMap"), choice => choice.Id == EditorTestData.MapId.Value.ToString("D"));
         Assert.Equal(
             EditorTestData.MapId.Value.ToString("D"),
-            Assert.IsType<ReferenceChoice>(form.GetValue("StartMap")).Id);
+            Assert.IsType<ReferenceChoice>(form.GetValue("StartMap")).Id
+        );
         Assert.True((bool)form.GetValue("AllowsMale")!);
         Assert.True((bool)form.GetValue("AllowsFemale")!);
         var definition = Assert.IsType<ClassDefinition>(form.Record);
@@ -233,7 +238,7 @@ public sealed class DefinitionEditorTests
         module.SelectedKind = ContentType.Of<ItemDefinition>();
 
         module.StartNew();
-        DefinitionForm form = module.Form<ItemDefinition>();
+        var form = module.Form<ItemDefinition>();
         Assert.True(form.IsNew);
         Assert.NotEqual(Guid.Empty, form.Id);
         Assert.Empty(session.Diff().Changes);
@@ -241,12 +246,13 @@ public sealed class DefinitionEditorTests
         Assert.Empty(module.EditorDiagnostics);
         form.SetValue("Name", "Potion of speed");
         Assert.False(form.IsNew);
-        Assert.Contains(
-            session.Edits,
-            edit => edit is AddDefinitionEdit<ItemDefinition> added && added.Definition.Id.Value == form.Id);
+        Assert.Contains(session.Edits, edit =>
+            edit is AddDefinitionEdit<ItemDefinition> added && added.Definition.Id.Value == form.Id
+        );
         Assert.Contains(module.EditorDiagnostics, diagnostic =>
             diagnostic.Code == DefinitionFormIssue.RequiredAsset
-            && diagnostic.Source == FormattableString.Invariant($"item/{form.Id:D}"));
+            && diagnostic.Source == FormattableString.Invariant($"item/{form.Id:D}")
+        );
 
         var adapter = form.Adapter!;
         var price = adapter.GetProperties()["Price"]!;
@@ -269,24 +275,25 @@ public sealed class DefinitionEditorTests
         Assert.True(session.TryGetDraftSnapshot(out var draft));
         Assert.Equal(3, draft!.Definitions.Items.Get(new ContentId<ItemDefinition>(id)).Price);
 
-        DocumentChange created = Assert.Single(session.Diff().Changes, static change => change.Path.Kind == DocumentKind.Definition);
+        var created = Assert.Single(session.Diff().Changes, static change =>
+            change.Path.Kind == DocumentKind.Definition
+        );
         Assert.Equal(ChangeKind.Added, created.Kind);
         Assert.Equal(ContentType.Of<ItemDefinition>(), created.Path.Type);
         Assert.Equal(id, created.Path.Id);
 
-        module.SelectedDefinition = module.Definitions.Single(
-            entry => entry.Id == EditorTestData.ItemId.Value);
+        module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == EditorTestData.ItemId.Value);
         module.Form<ItemDefinition>().SetValue("Price", 9);
-        DocumentChange updated = Assert.Single(
-            session.Diff().Changes,
-            change => change.Path.Kind == DocumentKind.Definition && change.Path.Id == EditorTestData.ItemId.Value);
+        var updated = Assert.Single(session.Diff().Changes, change =>
+            change.Path.Kind == DocumentKind.Definition && change.Path.Id == EditorTestData.ItemId.Value
+        );
         Assert.Equal(ChangeKind.Modified, updated.Kind);
         Assert.Equal(EditorTestData.ItemId.Value, updated.Path.Id);
 
         module.Delete();
-        DocumentChange removed = Assert.Single(
-            session.Diff().Changes,
-            change => change.Path.Kind == DocumentKind.Definition && change.Path.Id == EditorTestData.ItemId.Value);
+        var removed = Assert.Single(session.Diff().Changes, change =>
+            change.Path.Kind == DocumentKind.Definition && change.Path.Id == EditorTestData.ItemId.Value
+        );
         Assert.Equal(ChangeKind.Removed, removed.Kind);
     }
 
@@ -310,9 +317,9 @@ public sealed class DefinitionEditorTests
         Assert.Empty(session.Diff().Changes);
 
         session.Redo();
-        DocumentChange redone = Assert.Single(
-            session.Diff().Changes,
-            static change => change.Path.Kind == DocumentKind.Definition);
+        var redone = Assert.Single(session.Diff().Changes, static change =>
+            change.Path.Kind == DocumentKind.Definition
+        );
         Assert.Equal(ChangeKind.Added, redone.Kind);
         Assert.Equal(ContentType.Of<ItemDefinition>(), redone.Path.Type);
     }
@@ -336,20 +343,21 @@ public sealed class DefinitionEditorTests
         module.Delete();
 
         var edits = session.Edits;
-        SaveResult result = await session.SaveAsync(TestContext.Current.CancellationToken);
+        var result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(SaveOutcome.Saved, result.Outcome);
         Assert.Contains(edits, static edit => edit is SetLocalizationEdit);
         Assert.Contains(edits, edit =>
             edit is AddDefinitionEdit<ItemDefinition> added
             && added.Definition.Id.Value == id
-            && added.Definition.Price == 0);
+            && added.Definition.Price == 0
+        );
         Assert.Contains(edits, edit =>
-            edit is UpdateDefinitionEdit<ItemDefinition> updated
-            && updated.Definition.Price == 7);
+            edit is UpdateDefinitionEdit<ItemDefinition> updated && updated.Definition.Price == 7
+        );
         Assert.Contains(edits, edit =>
-            edit is RemoveDefinitionEdit<NpcDefinition> removed
-            && removed.Id == EditorTestData.NpcId);
+            edit is RemoveDefinitionEdit<NpcDefinition> removed && removed.Id == EditorTestData.NpcId
+        );
     }
 
     [Fact]
@@ -364,14 +372,12 @@ public sealed class DefinitionEditorTests
         module.Form<NpcDefinition>().SetValue("Name", "Rat");
 
         Assert.NotEmpty(module.EditorDiagnostics);
-        Assert.All(
-            module.EditorDiagnostics,
-            diagnostic =>
-            {
-                Assert.StartsWith("definition.editor.", diagnostic.Code, StringComparison.Ordinal);
-                Assert.NotNull(diagnostic.Source);
-                Assert.StartsWith("npc/", diagnostic.Source, StringComparison.Ordinal);
-            });
+        Assert.All(module.EditorDiagnostics, diagnostic =>
+        {
+            Assert.StartsWith("definition.editor.", diagnostic.Code, StringComparison.Ordinal);
+            Assert.NotNull(diagnostic.Source);
+            Assert.StartsWith("npc/", diagnostic.Source, StringComparison.Ordinal);
+        });
     }
 
     [Fact]
@@ -385,22 +391,21 @@ public sealed class DefinitionEditorTests
         var shopForm = module.Form<ShopDefinition>();
         var stock = Assert.IsType<PropertyGridListValue>(shopForm.GetValue("Items"));
         var before = stock.Rows.Count;
-        var rows = stock.Rows
-            .Select(static row => new PropertyGridListRow([.. row.Values]))
-            .Append(new PropertyGridListRow(
-            [
-                new ReferenceChoice(EditorTestData.ItemId.Value.ToString("D"), "Potion"),
-                33,
-                5,
-            ]))
+        var rows = stock
+            .Rows.Select(static row => new PropertyGridListRow([.. row.Values]))
+            .Append(
+                new PropertyGridListRow([
+                    new ReferenceChoice(EditorTestData.ItemId.Value.ToString("D"), "Potion"),
+                    33,
+                    5,
+                ])
+            )
             .ToArray();
         shopForm.SetValue("Items", new PropertyGridListValue(rows));
 
         module.Select(DocumentPath.Definition(EditorTestData.NpcId));
         var loot = Assert.IsType<PropertyGridListValue>(module.Form<NpcDefinition>().GetValue("Drops"));
-        var lootRows = loot.Rows
-            .Select(static row => new PropertyGridListRow([.. row.Values]))
-            .ToArray();
+        var lootRows = loot.Rows.Select(static row => new PropertyGridListRow([.. row.Values])).ToArray();
         lootRows[0].Values[1] = 250;
         module.Form<NpcDefinition>().SetValue("Drops", new PropertyGridListValue(lootRows));
 
@@ -439,8 +444,8 @@ public sealed class DefinitionEditorTests
             new DefinitionCatalog<ItemDefinition>([item]),
             baseSnapshot.Definitions.Npcs,
             baseSnapshot.Definitions.Shops,
-            baseSnapshot.Definitions.Tilesets)
-            with
+            baseSnapshot.Definitions.Tilesets
+        ) with
         {
             Stats = new DefinitionCatalog<StatDefinition>([luck, maxLuck]),
         };
@@ -485,7 +490,7 @@ public sealed class DefinitionEditorTests
                 ContentType.Of<StatusDefinition>(),
                 ContentType.Of<SpellDefinition>(),
                 ContentType.Of<AreaDefinition>(),
-                ContentType.Of<CryBits.Content.Definitions.SummonDefinition>(),
+                ContentType.Of<SummonDefinition>(),
                 ContentType.Of<LootTableDefinition>(),
                 ContentType.Of<VisualEffectDefinition>(),
                 ContentType.Of<BankDefinition>(),
@@ -499,7 +504,8 @@ public sealed class DefinitionEditorTests
                 ContentType.Of<StaffRoleDefinition>(),
                 ContentType.Of<EventDefinition>(),
             ],
-            module.Kinds);
+            module.Kinds
+        );
 
         module.SelectedKindIndex = 0;
         Assert.Equal(ContentType.Of<ClassDefinition>(), module.SelectedKind);
@@ -576,7 +582,8 @@ public sealed class DefinitionEditorTests
 
         Assert.Equal(1, module.Form<NpcDefinition>().GetValue("MovementSpeed"));
         var exception = Assert.Throws<ArgumentException>(() =>
-            module.Form<NpcDefinition>().SetValue("MovementSpeed", 0));
+            module.Form<NpcDefinition>().SetValue("MovementSpeed", 0)
+        );
         Assert.Contains("Movement speed", exception.Message, StringComparison.Ordinal);
         Assert.Equal(1, module.Form<NpcDefinition>().GetValue("MovementSpeed"));
     }
@@ -616,9 +623,11 @@ public sealed class DefinitionEditorTests
         Assert.Contains("picture", icon.Description, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("Appearance", icon.Category);
         var choices = Assert.IsAssignableFrom<IEnumerable<ReferenceChoice>>(
-            module.Form<ItemDefinition>().Field("Icon").Choices);
+            module.Form<ItemDefinition>().Field("Icon").Choices
+        );
         Assert.Contains(choices, choice =>
-            choice.Id == EditorTestData.IconId.Value.ToString("D") && choice.Label == "health-potion.png");
+            choice.Id == EditorTestData.IconId.Value.ToString("D") && choice.Label == "health-potion.png"
+        );
 
         var maxStack = adapter.GetProperties()["MaxStack"]!;
         var range = Assert.Single(maxStack.Attributes.OfType<System.ComponentModel.DataAnnotations.RangeAttribute>());
@@ -642,7 +651,8 @@ public sealed class DefinitionEditorTests
                 Getter = record => ((ItemDefinition)record).Price,
                 Setter = (record, value) => ((ItemDefinition)record) with { Price = (int)value! },
                 Attributes = [new System.ComponentModel.DataAnnotations.RangeAttribute(0, 100000)],
-            });
+            }
+        );
 
         using var session = CreateSession(out _);
         using var module = new DefinitionEditorViewModel(registry: registry);
@@ -661,15 +671,17 @@ public sealed class DefinitionEditorTests
                     ValueType = typeof(string),
                     Kind = DefinitionFieldKind.LocalizationText,
                     Getter = record => ((ItemDefinition)record).Name,
-                    Setter = (record, value) => ((ItemDefinition)record) with
-                    {
-                        Name = (LocalizationKey)(value ?? LocalizationKey.Empty),
-                    },
+                    Setter = (record, value) =>
+                        ((ItemDefinition)record) with
+                        {
+                            Name = (LocalizationKey)(value ?? LocalizationKey.Empty),
+                        },
                     IsRequired = true,
                     LocalizationPrefix = "item",
                     LocalizationSuffix = "name",
                 },
-            ]);
+            ]
+        );
         registry.RegisterForm<ItemDefinition>(custom);
         using var narrowed = new DefinitionEditorViewModel(registry: registry);
         narrowed.AttachSession(session);
@@ -697,14 +709,15 @@ public sealed class DefinitionEditorTests
             EnterEffects = [new DamageEffect(8)],
         };
         var snapshot = baseSnapshot.WithDefinitions(
-            baseSnapshot.Definitions.With(new DefinitionCatalog<AreaDefinition>([trap])));
+            baseSnapshot.Definitions.With(new DefinitionCatalog<AreaDefinition>([trap]))
+        );
         using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<AreaDefinition>();
         module.SelectedDefinition = module.Definitions.First(entry => entry.Id == id.Value);
 
-        DefinitionForm form = module.Form<AreaDefinition>();
+        var form = module.Form<AreaDefinition>();
         Assert.Equal(true, form.GetValue("IsTrap"));
         Assert.Equal(2, form.GetValue("MaxPerOwner"));
         Assert.Equal("detect_traps", form.GetValue("DetectionStatusKey"));
@@ -736,14 +749,15 @@ public sealed class DefinitionEditorTests
             AttacksOwnerTarget = false,
         };
         var snapshot = baseSnapshot.WithDefinitions(
-            baseSnapshot.Definitions.With(new DefinitionCatalog<SummonDefinition>([summon])));
+            baseSnapshot.Definitions.With(new DefinitionCatalog<SummonDefinition>([summon]))
+        );
         using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<SummonDefinition>();
         module.SelectedDefinition = module.Definitions.First(entry => entry.Id == id.Value);
 
-        DefinitionForm form = module.Form<SummonDefinition>();
+        var form = module.Form<SummonDefinition>();
         Assert.Equal(900, form.GetValue("DurationTicks"));
         Assert.Equal(2, form.GetValue("MaxPerOwner"));
         Assert.Equal(SummonOrder.Stay, form.GetValue("Order"));

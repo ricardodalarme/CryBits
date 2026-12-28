@@ -1,18 +1,18 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Server.Party;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Formulas;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Ecs;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Formulas;
 
@@ -46,7 +46,8 @@ public static class SimulationFormulaContext
         DeterministicRandom? random = null,
         FormulaValueResolver? extraResolver = null,
         TickContext? tick = null,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         ArgumentNullException.ThrowIfNull(formula);
         ArgumentNullException.ThrowIfNull(world);
@@ -64,9 +65,10 @@ public static class SimulationFormulaContext
             : null;
 
         var context = new FormulaContext(
-            (ReadOnlySpan<char> name, out long value) =>
+            (name, out value) =>
                 TryResolve(world, content, actor, target, parties, extraResolver, tick, day, name, out value),
-            rngProvider);
+            rngProvider
+        );
 
         return formula.Evaluate(in context);
     }
@@ -85,7 +87,8 @@ public static class SimulationFormulaContext
         IPartyQuery? parties = null,
         FormulaValueResolver? extraResolver = null,
         TickContext? tick = null,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         ArgumentNullException.ThrowIfNull(formula);
         ArgumentNullException.ThrowIfNull(world);
@@ -93,13 +96,14 @@ public static class SimulationFormulaContext
 
         var rng = random;
         var context = new FormulaContext(
-            (ReadOnlySpan<char> name, out long value) =>
+            (name, out value) =>
                 TryResolve(world, content, actor, target, parties, extraResolver, tick, day, name, out value),
             (min, max) =>
             {
                 var value = NextInRange(ref rng, min, max);
                 return value;
-            });
+            }
+        );
 
         var result = formula.Evaluate(in context);
         random = rng;
@@ -116,7 +120,8 @@ public static class SimulationFormulaContext
         TickContext? tick,
         IGameDay? day,
         ReadOnlySpan<char> name,
-        out long value)
+        out long value
+    )
     {
         if (name.StartsWith("target.", StringComparison.Ordinal))
         {
@@ -172,7 +177,8 @@ public static class SimulationFormulaContext
         ContentSnapshot content,
         EntityHandle entity,
         ReadOnlySpan<char> field,
-        out long value)
+        out long value
+    )
     {
         value = 0L;
         if (entity.IsNone || !world.Entities.IsAlive(entity))
@@ -227,13 +233,19 @@ public static class SimulationFormulaContext
             var equipment = world.Has<EquipmentState>(credited) ? world.Read<EquipmentState>(credited) : default;
             if (DerivedVitals.TryResolveAttributes(content, in profile, in progression, in equipment, out var attrs))
             {
-                if (field.Equals("strength", StringComparison.Ordinal) || field.Equals("attack", StringComparison.Ordinal))
+                if (
+                    field.Equals("strength", StringComparison.Ordinal)
+                    || field.Equals("attack", StringComparison.Ordinal)
+                )
                 {
                     value = attrs.Strength;
                     return true;
                 }
 
-                if (field.Equals("endurance", StringComparison.Ordinal) || field.Equals("defense", StringComparison.Ordinal))
+                if (
+                    field.Equals("endurance", StringComparison.Ordinal)
+                    || field.Equals("defense", StringComparison.Ordinal)
+                )
                 {
                     value = attrs.Endurance;
                     return true;
@@ -258,8 +270,10 @@ public static class SimulationFormulaContext
                 }
             }
         }
-        else if (world.Has<NpcState>(credited)
-            && content.Definitions.Npcs.TryGet(world.Read<NpcState>(credited).Definition, out var npc))
+        else if (
+            world.Has<NpcState>(credited)
+            && content.Definitions.Npcs.TryGet(world.Read<NpcState>(credited).Definition, out var npc)
+        )
         {
             var stats = npc.Stats;
             if (field.Equals("strength", StringComparison.Ordinal) || field.Equals("attack", StringComparison.Ordinal))
@@ -268,7 +282,9 @@ public static class SimulationFormulaContext
                 return true;
             }
 
-            if (field.Equals("endurance", StringComparison.Ordinal) || field.Equals("defense", StringComparison.Ordinal))
+            if (
+                field.Equals("endurance", StringComparison.Ordinal) || field.Equals("defense", StringComparison.Ordinal)
+            )
             {
                 value = stats.Endurance;
                 return true;
@@ -320,8 +336,7 @@ public static class SimulationFormulaContext
             }
 
             hasMaterializedPlacements = true;
-            if ((world.Has<VitalPools>(npc) && world.Read<VitalPools>(npc).IsDead)
-                || NpcSight.Apart(world, actor, npc))
+            if ((world.Has<VitalPools>(npc) && world.Read<VitalPools>(npc).IsDead) || NpcSight.Apart(world, actor, npc))
             {
                 continue;
             }

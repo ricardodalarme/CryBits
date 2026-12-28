@@ -1,5 +1,4 @@
 using CryBits.Content.Assets;
-using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
@@ -36,14 +35,16 @@ public sealed class ContentSnapshot
     /// The empty snapshot is valid and usable for tests, editor placeholders, and before the first
     /// publish. It is not a substitute for validated content.
     /// </remarks>
-    public static ContentSnapshot Empty { get; } = new(
-        ContentRevision.Empty,
-        ContentSchemaVersion.Current,
-        DefinitionSet.Empty,
-        MapCatalog.Empty,
-        AssetCatalog.Empty,
-        GameRules.Default,
-        LocalizationSet.Empty);
+    public static ContentSnapshot Empty { get; } =
+        new(
+            ContentRevision.Empty,
+            ContentSchemaVersion.Current,
+            DefinitionSet.Empty,
+            MapCatalog.Empty,
+            AssetCatalog.Empty,
+            GameRules.Default,
+            LocalizationSet.Empty
+        );
 
     /// <summary>Creates a snapshot from its revision, schema version, and catalogs.</summary>
     /// <param name="revision">
@@ -71,7 +72,8 @@ public sealed class ContentSnapshot
         MapCatalog maps,
         AssetCatalog assets,
         GameRules rules,
-        LocalizationSet localization)
+        LocalizationSet localization
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(schemaVersion.Value, nameof(schemaVersion));
         ArgumentNullException.ThrowIfNull(definitions);
@@ -83,7 +85,8 @@ public sealed class ContentSnapshot
         {
             throw new ArgumentException(
                 "A non-empty content snapshot requires a non-empty content revision.",
-                nameof(revision));
+                nameof(revision)
+            );
         }
 
         Revision = revision;
@@ -142,9 +145,10 @@ public sealed class ContentSnapshot
         DefinitionSet definitions,
         MapCatalog maps,
         AssetCatalog assets,
-        LocalizationSet localization) =>
-        definitions.Catalogs.Any(static catalog => catalog.Count > 0) ||
-        maps.Count > 0 ||
-        assets.Count > 0 ||
-        localization.Locales.Count > 0;
+        LocalizationSet localization
+    ) =>
+        definitions.Catalogs.Any(static catalog => catalog.Count > 0)
+        || maps.Count > 0
+        || assets.Count > 0
+        || localization.Locales.Count > 0;
 }

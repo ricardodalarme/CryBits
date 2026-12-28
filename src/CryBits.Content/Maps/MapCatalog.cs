@@ -1,5 +1,5 @@
-using CryBits.Core.Ids;
 using System.Diagnostics.CodeAnalysis;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Maps;
 
@@ -52,17 +52,15 @@ public sealed class MapCatalog
             var map = sorted[i];
             if (map.Definition.Id.IsEmpty)
             {
-                throw new ArgumentException(
-                    "A map catalog cannot contain an empty map identity.",
-                    nameof(maps));
+                throw new ArgumentException("A map catalog cannot contain an empty map identity.", nameof(maps));
             }
 
             if (i > 0 && sorted[i - 1].Definition.Id == map.Definition.Id)
             {
                 throw new ArgumentException(
-                    FormattableString.Invariant(
-                        $"Duplicate map id '{map.Definition.Id.Value:D}' in the map catalog."),
-                    nameof(maps));
+                    FormattableString.Invariant($"Duplicate map id '{map.Definition.Id.Value:D}' in the map catalog."),
+                    nameof(maps)
+                );
             }
 
             byId.Add(map.Definition.Id, map);
@@ -92,7 +90,8 @@ public sealed class MapCatalog
         _byId.TryGetValue(id, out var map)
             ? map
             : throw new KeyNotFoundException(
-                FormattableString.Invariant($"No map with id '{id.Value:D}' exists in the catalog."));
+                FormattableString.Invariant($"No map with id '{id.Value:D}' exists in the catalog.")
+            );
 
     /// <summary>Attempts to get one map by identity.</summary>
     /// <param name="id">The map identity to look up.</param>

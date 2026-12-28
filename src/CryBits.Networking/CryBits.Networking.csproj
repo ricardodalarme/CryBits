@@ -7,9 +7,11 @@
   <ItemGroup>
     <ProjectReference Include="../CryBits.Contracts/CryBits.Contracts.csproj" />
     <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
-    <ProjectReference Include="../CryBits.CodeGen/CryBits.CodeGen.csproj"
-                      OutputItemType="Analyzer"
-                      ReferenceOutputAssembly="false" />
+    <ProjectReference
+      Include="../CryBits.CodeGen/CryBits.CodeGen.csproj"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+    />
   </ItemGroup>
 
   <ItemGroup>

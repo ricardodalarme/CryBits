@@ -12,7 +12,11 @@ namespace CryBits.Gameplay.Shared.Professions;
 /// <param name="Tick">The tick.</param>
 [Event("rpg.profession_level")]
 public readonly partial record struct ProfessionLevelEvent(
-    EntityHandle Entity, ContentId<ProfessionDefinition> Profession, int Level, Tick Tick);
+    EntityHandle Entity,
+    ContentId<ProfessionDefinition> Profession,
+    int Level,
+    Tick Tick
+);
 
 /// <summary>The shared part of this feature: the events that cross the network.</summary>
 public sealed class ProfessionModule : IGameModule

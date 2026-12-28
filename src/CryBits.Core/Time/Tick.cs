@@ -12,7 +12,8 @@ public readonly record struct Tick(long Value) : IComparable<Tick>
     public Tick Next => new(Value + 1);
 
     /// <summary>The previous tick. Throws when called on <see cref="Zero"/>.</summary>
-    public Tick Previous => Value > 0 ? new(Value - 1) : throw new InvalidOperationException("Tick zero has no previous tick.");
+    public Tick Previous =>
+        Value > 0 ? new(Value - 1) : throw new InvalidOperationException("Tick zero has no previous tick.");
 
     /// <inheritdoc />
     public int CompareTo(Tick other) => Value.CompareTo(other.Value);

@@ -1,8 +1,4 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
-using CryBits.Networking.Versioning;
 using CryBits.Server.Accounts;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Sessions;
@@ -41,15 +37,29 @@ public sealed class AccountChangeSessionTests
         var client = await harness.ConnectClientAsync(ct);
         _ = await harness.SignInAsync(client.Channel, ct);
 
-        await (message switch
-        {
-            "authenticate" => harness.SendHandshakeAsync(
-                client.Channel, MessageIds.Authenticate, new Authenticate("alice", "secret", Guid.CreateVersion7()), ct),
-            "register" => harness.SendHandshakeAsync(
-                client.Channel, MessageIds.Register, new Register("hero", "password-1"), ct),
-            _ => harness.SendHandshakeAsync(
-                client.Channel, MessageIds.ChangePassword, new ChangePassword("secret", "new-password"), ct),
-        });
+        await (
+            message switch
+            {
+                "authenticate" => harness.SendHandshakeAsync(
+                    client.Channel,
+                    MessageIds.Authenticate,
+                    new Authenticate("alice", "secret", Guid.CreateVersion7()),
+                    ct
+                ),
+                "register" => harness.SendHandshakeAsync(
+                    client.Channel,
+                    MessageIds.Register,
+                    new Register("hero", "password-1"),
+                    ct
+                ),
+                _ => harness.SendHandshakeAsync(
+                    client.Channel,
+                    MessageIds.ChangePassword,
+                    new ChangePassword("secret", "new-password"),
+                    ct
+                ),
+            }
+        );
 
         var reply = await harness.ReadControlAsync(client.Channel, ct);
         Assert.Equal(MessageIds.ProtocolError, reply.MessageId);
@@ -63,8 +73,8 @@ public sealed class AccountChangeSessionTests
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness();
         var client = await harness.ConnectClientAsync(ct);
-        var changed = await CreateRecovery(harness).ChangePasswordAsync(
-            harness.Account.Id, harness.Password, "new-password", cancellationToken: ct);
+        var changed = await CreateRecovery(harness)
+            .ChangePasswordAsync(harness.Account.Id, harness.Password, "new-password", cancellationToken: ct);
         Assert.True(changed.IsSuccess, changed.IsFailure ? changed.Error.Message : null);
 
         var auth = await harness.SignInAsync(client.Channel, ct);
@@ -91,24 +101,39 @@ public sealed class AccountChangeSessionTests
         bool done;
         if (change == "change")
         {
-            done = (await recovery.ChangePasswordAsync(
-                harness.Account.Id, harness.Password, "new-password", cancellationToken: ct)).IsSuccess;
+            done = (
+                await recovery.ChangePasswordAsync(
+                    harness.Account.Id,
+                    harness.Password,
+                    "new-password",
+                    cancellationToken: ct
+                )
+            ).IsSuccess;
         }
         else if (change == "reset")
         {
             var issued = await recovery.IssueAdminResetTokenAsync(harness.Username, ct);
-            done = (await recovery.ResetPasswordAsync(
-                harness.Username, issued.Value.ResetToken, "new-password", cancellationToken: ct)).IsSuccess;
+            done = (
+                await recovery.ResetPasswordAsync(
+                    harness.Username,
+                    issued.Value.ResetToken,
+                    "new-password",
+                    cancellationToken: ct
+                )
+            ).IsSuccess;
         }
         else
         {
-            done = (await recovery.DeleteAccountAsync(harness.Account.Id, harness.Password, cancellationToken: ct)).IsSuccess;
+            done = (
+                await recovery.DeleteAccountAsync(harness.Account.Id, harness.Password, cancellationToken: ct)
+            ).IsSuccess;
         }
 
         Assert.True(done);
         await Wait.UntilAsync(
             () => first.Actor.State == SessionState.Closed && second.Actor.State == SessionState.Closed,
-            "both sessions of the account to end");
+            "both sessions of the account to end"
+        );
         Assert.Equal(SessionCloseReason.AccountSecurityChanged, first.Actor.CloseReason);
         Assert.Equal(SessionCloseReason.AccountSecurityChanged, second.Actor.CloseReason);
     }

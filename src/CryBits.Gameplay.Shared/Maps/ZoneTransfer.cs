@@ -21,7 +21,8 @@ public readonly record struct ZoneTransfer(
     ZoneId TargetZone,
     MapId TargetMap,
     TilePosition TargetPosition,
-    TransferState State)
+    TransferState State
+)
 {
     /// <summary>Returns <see langword="true"/> when the transfer names both a zone and a map.</summary>
     public bool HasTarget => !TargetZone.IsEmpty && !TargetMap.IsEmpty;

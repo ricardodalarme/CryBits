@@ -73,7 +73,8 @@ internal struct TransportMetricsAccumulator
     public readonly ConnectionMetrics ToMetrics(
         int roundTripMilliseconds,
         int jitterMilliseconds,
-        long snapshotsCoalesced = 0) =>
+        long snapshotsCoalesced = 0
+    ) =>
         new(
             BytesSent,
             BytesReceived,
@@ -83,5 +84,6 @@ internal struct TransportMetricsAccumulator
             roundTripMilliseconds,
             jitterMilliseconds,
             PacketsDeduplicated,
-            SnapshotsCoalesced + snapshotsCoalesced);
+            SnapshotsCoalesced + snapshotsCoalesced
+        );
 }

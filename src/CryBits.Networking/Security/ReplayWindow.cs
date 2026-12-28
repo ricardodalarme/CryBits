@@ -22,14 +22,12 @@ public sealed class ReplayWindow
     private const int WordCount = WindowSize / 64;
 
     private readonly ulong[] _received = new ulong[WordCount];
-    private ulong _highest;
-    private bool _hasHighest;
 
     /// <summary>The highest accepted sequence, or zero before the first acceptance.</summary>
-    public ulong Highest => _highest;
+    public ulong Highest { get; private set; }
 
     /// <summary>Whether any sequence was accepted yet.</summary>
-    public bool HasHighest => _hasHighest;
+    public bool HasHighest { get; private set; }
 
     /// <summary>Returns whether <paramref name="sequence"/> may be accepted now.</summary>
     /// <param name="sequence">The candidate sequence.</param>
@@ -41,12 +39,12 @@ public sealed class ReplayWindow
             return false;
         }
 
-        if (!_hasHighest || sequence > _highest)
+        if (!HasHighest || sequence > Highest)
         {
             return true;
         }
 
-        ulong difference = _highest - sequence;
+        var difference = Highest - sequence;
         if (difference >= WindowSize)
         {
             return false;
@@ -65,18 +63,18 @@ public sealed class ReplayWindow
             return false;
         }
 
-        if (!_hasHighest)
+        if (!HasHighest)
         {
-            _hasHighest = true;
-            _highest = sequence;
+            HasHighest = true;
+            Highest = sequence;
             Array.Clear(_received);
             _received[0] = 1;
             return true;
         }
 
-        if (sequence > _highest)
+        if (sequence > Highest)
         {
-            ulong advance = sequence - _highest;
+            var advance = sequence - Highest;
             if (advance >= WindowSize)
             {
                 Array.Clear(_received);
@@ -86,12 +84,12 @@ public sealed class ReplayWindow
                 ShiftLeft((int)advance);
             }
 
-            _highest = sequence;
+            Highest = sequence;
             _received[0] |= 1UL;
             return true;
         }
 
-        ulong difference = _highest - sequence;
+        var difference = Highest - sequence;
         _received[difference >> 6] |= 1UL << (int)(difference & 63);
         return true;
     }
@@ -100,19 +98,19 @@ public sealed class ReplayWindow
     public void Reset()
     {
         Array.Clear(_received);
-        _highest = 0;
-        _hasHighest = false;
+        Highest = 0;
+        HasHighest = false;
     }
 
     private void ShiftLeft(int bits)
     {
-        int wordShift = bits >> 6;
-        int bitShift = bits & 63;
+        var wordShift = bits >> 6;
+        var bitShift = bits & 63;
         Span<ulong> shifted = stackalloc ulong[WordCount];
 
         for (var word = WordCount - 1; word >= 0; word--)
         {
-            int source = word - wordShift;
+            var source = word - wordShift;
             ulong value = 0;
             if (source >= 0)
             {

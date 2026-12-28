@@ -1,5 +1,5 @@
-using CryBits.Contracts.Movement;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
@@ -23,30 +23,27 @@ namespace CryBits.Testing.Scenarios;
 /// </remarks>
 public sealed class ScenarioTick
 {
-    private readonly HarnessScenarioBuilder _builder;
-    private readonly Tick _tick;
-
     /// <summary>Initializes a tick builder.</summary>
     /// <param name="builder">The owning scenario builder.</param>
     /// <param name="tick">The tick the actions are scheduled at.</param>
     internal ScenarioTick(HarnessScenarioBuilder builder, Tick tick)
     {
-        _builder = builder;
-        _tick = tick;
+        Builder = builder;
+        Tick = tick;
     }
 
     /// <summary>Gets the tick the actions are scheduled at.</summary>
-    public Tick Tick => _tick;
+    public Tick Tick { get; }
 
     /// <summary>Gets the owning scenario builder.</summary>
-    public HarnessScenarioBuilder Builder => _builder;
+    public HarnessScenarioBuilder Builder { get; }
 
     /// <summary>Enqueues an already-built command at this tick.</summary>
     /// <typeparam name="T">The command struct type.</typeparam>
     /// <param name="command">The command value.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick Command<T>(in T command)
-        where T : struct => Add(new RawCommandAction<T>(_tick, in command));
+        where T : struct => Add(new RawCommandAction<T>(Tick, in command));
 
     /// <summary>Stages an already-built event fact for the next phase generation at this tick.</summary>
     /// <typeparam name="T">The event struct type.</typeparam>
@@ -60,7 +57,7 @@ public sealed class ScenarioTick
     /// its own facts.
     /// </remarks>
     public ScenarioTick Event<T>(in T fact)
-        where T : struct => Add(new RawEventAction<T>(_tick, in fact));
+        where T : struct => Add(new RawEventAction<T>(Tick, in fact));
 
     /// <summary>Schedules a move request.</summary>
     /// <param name="actor">The durable identity of the moving player or NPC.</param>
@@ -68,14 +65,14 @@ public sealed class ScenarioTick
     /// <param name="mode">The walking or running pace.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick Move(EntityKey actor, Direction direction, MovementMode mode = MovementMode.Walk) =>
-        Add(new MoveAction(_tick, _builder.NextSequence(), actor, direction, mode));
+        Add(new MoveAction(Tick, Builder.NextSequence(), actor, direction, mode));
 
     /// <summary>Schedules an attack request.</summary>
     /// <param name="actor">The durable identity of the attacker.</param>
     /// <param name="target">The durable identity of the victim.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick Attack(EntityKey actor, EntityKey target) =>
-        Add(new AttackAction(_tick, _builder.NextSequence(), actor, target));
+        Add(new AttackAction(Tick, Builder.NextSequence(), actor, target));
 
     /// <summary>Schedules a drop request.</summary>
     /// <param name="actor">The durable identity of the dropping character.</param>
@@ -83,55 +80,54 @@ public sealed class ScenarioTick
     /// <param name="amount">The number of items to drop.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick Drop(EntityKey actor, int inventorySlot, int amount) =>
-        Add(new DropAction(_tick, _builder.NextSequence(), actor, inventorySlot, amount));
+        Add(new DropAction(Tick, Builder.NextSequence(), actor, inventorySlot, amount));
 
     /// <summary>Schedules a pickup of the nearest ground stack of an item.</summary>
     /// <param name="actor">The durable identity of the picking character.</param>
     /// <param name="item">The item the stack must hold.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick Pickup(EntityKey actor, ContentId<ItemDefinition> item) =>
-        Add(new PickupAction(_tick, _builder.NextSequence(), actor, item));
+        Add(new PickupAction(Tick, Builder.NextSequence(), actor, item));
 
     /// <summary>Schedules the use of a consumable or equippable item from an inventory slot.</summary>
     /// <param name="actor">The durable identity of the using character.</param>
     /// <param name="inventorySlot">The zero-based inventory slot to use.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick UseItem(EntityKey actor, int inventorySlot) =>
-        Add(new UseItemAction(_tick, _builder.NextSequence(), actor, inventorySlot));
+        Add(new UseItemAction(Tick, Builder.NextSequence(), actor, inventorySlot));
 
     /// <summary>Queues a stat point allocation.</summary>
     /// <param name="actor">The key that spends the point.</param>
     /// <param name="attribute">The attribute that receives it.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick AllocateStat(EntityKey actor, AttributeKind attribute) =>
-        Add(new AllocateStatAction(_tick, _builder.NextSequence(), actor, attribute));
+        Add(new AllocateStatAction(Tick, Builder.NextSequence(), actor, attribute));
 
     /// <summary>Queues a party invitation.</summary>
     /// <param name="actor">The inviting key.</param>
     /// <param name="target">The invited key.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick PartyInvite(EntityKey actor, EntityKey target) =>
-        Add(new PartyInviteAction(_tick, _builder.NextSequence(), actor, target));
+        Add(new PartyInviteAction(Tick, Builder.NextSequence(), actor, target));
 
     /// <summary>Schedules a party accept.</summary>
     /// <param name="actor">The durable identity of the accepting player.</param>
     /// <param name="leader">The durable identity of the inviting leader.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick PartyAccept(EntityKey actor, EntityKey leader) =>
-        Add(new PartyAcceptAction(_tick, _builder.NextSequence(), actor, leader));
+        Add(new PartyAcceptAction(Tick, Builder.NextSequence(), actor, leader));
 
     /// <summary>Schedules a party leave.</summary>
     /// <param name="actor">The durable identity of the leaving player.</param>
     /// <returns>This tick builder.</returns>
-    public ScenarioTick PartyLeave(EntityKey actor) =>
-        Add(new PartyLeaveAction(_tick, _builder.NextSequence(), actor));
+    public ScenarioTick PartyLeave(EntityKey actor) => Add(new PartyLeaveAction(Tick, Builder.NextSequence(), actor));
 
     /// <summary>Schedules a trade invite.</summary>
     /// <param name="actor">The durable identity of the inviting player.</param>
     /// <param name="target">The durable identity of the invited player.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick TradeInvite(EntityKey actor, EntityKey target) =>
-        Add(new TradeInviteAction(_tick, _builder.NextSequence(), actor, target));
+        Add(new TradeInviteAction(Tick, Builder.NextSequence(), actor, target));
 
     /// <summary>Schedules a trade offer.</summary>
     /// <param name="actor">The durable identity of the offering player.</param>
@@ -140,21 +136,21 @@ public sealed class ScenarioTick
     /// <param name="amount">The number of items to offer.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick TradeOffer(EntityKey actor, EntityKey target, int inventorySlot, int amount) =>
-        Add(new TradeOfferAction(_tick, _builder.NextSequence(), actor, target, inventorySlot, amount));
+        Add(new TradeOfferAction(Tick, Builder.NextSequence(), actor, target, inventorySlot, amount));
 
     /// <summary>Schedules a trade confirmation.</summary>
     /// <param name="actor">The durable identity of the confirming player.</param>
     /// <param name="target">The durable identity of the other participant.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick TradeConfirm(EntityKey actor, EntityKey target) =>
-        Add(new TradeConfirmAction(_tick, _builder.NextSequence(), actor, target));
+        Add(new TradeConfirmAction(Tick, Builder.NextSequence(), actor, target));
 
     /// <summary>Schedules a trade cancellation.</summary>
     /// <param name="actor">The durable identity of the cancelling player.</param>
     /// <param name="target">The durable identity of the other participant.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick TradeCancel(EntityKey actor, EntityKey target) =>
-        Add(new TradeCancelAction(_tick, _builder.NextSequence(), actor, target));
+        Add(new TradeCancelAction(Tick, Builder.NextSequence(), actor, target));
 
     /// <summary>Schedules a scripted vital write.</summary>
     /// <param name="actor">The durable identity of the entity.</param>
@@ -162,7 +158,7 @@ public sealed class ScenarioTick
     /// <param name="mp">The magic points to write, or <see langword="null"/> to keep the current value.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick SetVitals(EntityKey actor, int hp, int? mp = null) =>
-        Add(new SetVitalsAction(_tick, actor, hp, mp));
+        Add(new SetVitalsAction(Tick, actor, hp, mp));
 
     /// <summary>Schedules a scripted death by writing zero hit points.</summary>
     /// <param name="actor">The durable identity of the entity.</param>
@@ -176,9 +172,9 @@ public sealed class ScenarioTick
     {
         ArgumentNullException.ThrowIfNull(spawn);
 
-        _builder.RegisterKey(spawn.Key);
-        _builder.RegisterTile(spawn.Map, spawn.Tile);
-        _builder.Add(new SpawnPlayerAction(_tick, spawn));
+        Builder.RegisterKey(spawn.Key);
+        Builder.RegisterTile(spawn.Map, spawn.Tile);
+        Builder.Add(new SpawnPlayerAction(Tick, spawn));
         return this;
     }
 
@@ -189,9 +185,9 @@ public sealed class ScenarioTick
     {
         ArgumentNullException.ThrowIfNull(spawn);
 
-        _builder.RegisterKey(spawn.Key);
-        _builder.RegisterTile(spawn.Map, spawn.Tile);
-        _builder.Add(new SpawnNpcAction(_tick, spawn));
+        Builder.RegisterKey(spawn.Key);
+        Builder.RegisterTile(spawn.Map, spawn.Tile);
+        Builder.Add(new SpawnNpcAction(Tick, spawn));
         return this;
     }
 
@@ -202,29 +198,29 @@ public sealed class ScenarioTick
     {
         ArgumentNullException.ThrowIfNull(spawn);
 
-        _builder.RegisterKey(spawn.Key);
-        _builder.Add(new SpawnGroundItemAction(_tick, spawn));
+        Builder.RegisterKey(spawn.Key);
+        Builder.Add(new SpawnGroundItemAction(Tick, spawn));
         return this;
     }
 
     /// <summary>Moves scheduling to another tick.</summary>
     /// <param name="tick">The tick number.</param>
     /// <returns>A tick builder for the new tick.</returns>
-    public ScenarioTick At(long tick) => _builder.At(tick);
+    public ScenarioTick At(long tick) => Builder.At(tick);
 
     /// <summary>Moves scheduling to another tick.</summary>
     /// <param name="tick">The tick.</param>
     /// <returns>A tick builder for the new tick.</returns>
-    public ScenarioTick At(Tick tick) => _builder.At(tick);
+    public ScenarioTick At(Tick tick) => Builder.At(tick);
 
     /// <summary>Builds the immutable scenario.</summary>
     /// <returns>The scenario.</returns>
-    public HarnessScenario Build() => _builder.Build();
+    public HarnessScenario Build() => Builder.Build();
 
     /// <summary>Schedules one action at this tick.</summary>
     private ScenarioTick Add(ScenarioAction action)
     {
-        _builder.Add(action);
+        Builder.Add(action);
         return this;
     }
 }

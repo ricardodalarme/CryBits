@@ -8,11 +8,7 @@ namespace CryBits.Server.Admin;
 /// <param name="CharacterId">The character to move.</param>
 /// <param name="Map">The destination map.</param>
 /// <param name="Tile">The destination tile.</param>
-public readonly record struct AdminTeleportRequest(
-    Guid AccountId,
-    Guid CharacterId,
-    MapId Map,
-    TilePosition Tile);
+public readonly record struct AdminTeleportRequest(Guid AccountId, Guid CharacterId, MapId Map, TilePosition Tile);
 
 /// <summary>The bounded tick-boundary queue of administrative teleports.</summary>
 /// <remarks>
@@ -55,11 +51,13 @@ public sealed class AdminTeleportQueue
     /// <returns><see langword="false"/> when the bounded queue is full.</returns>
     public bool TryEnqueue(in AdminTeleportRequest request)
     {
-        if (request.AccountId == Guid.Empty
+        if (
+            request.AccountId == Guid.Empty
             || request.CharacterId == Guid.Empty
             || request.Map.IsEmpty
             || request.Tile.X < 0
-            || request.Tile.Y < 0)
+            || request.Tile.Y < 0
+        )
         {
             return false;
         }

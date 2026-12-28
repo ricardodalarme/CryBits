@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace CryBits.Editor.Panels.Properties;
 
 /// <summary>One column of an editable property-grid list.</summary>
@@ -44,9 +46,17 @@ public sealed record PropertyGridListColumn
 public sealed class PropertyGridListRow
 {
     /// <summary>Creates a row with one editor value per column.</summary>
-    public PropertyGridListRow(object?[] values) => Values = values;
+    public PropertyGridListRow(object?[] values)
+    {
+        Values = values;
+    }
 
     /// <summary>The editor values, in column order.</summary>
+    [SuppressMessage(
+        "Performance",
+        "CA1819:Properties should not return arrays",
+        Justification = "The editor mutates the row's cells in place."
+    )]
     public object?[] Values { get; }
 
     /// <summary>Compares two rows by their editor values.</summary>
@@ -73,7 +83,10 @@ public sealed class PropertyGridListRow
 public sealed class PropertyGridListValue : IEquatable<PropertyGridListValue>
 {
     /// <summary>Creates a list value from its rows.</summary>
-    public PropertyGridListValue(IReadOnlyList<PropertyGridListRow> rows) => Rows = rows;
+    public PropertyGridListValue(IReadOnlyList<PropertyGridListRow> rows)
+    {
+        Rows = rows;
+    }
 
     /// <summary>The rows in display order.</summary>
     public IReadOnlyList<PropertyGridListRow> Rows { get; }

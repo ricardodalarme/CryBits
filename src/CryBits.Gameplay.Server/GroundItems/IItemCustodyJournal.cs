@@ -1,8 +1,8 @@
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
 
 namespace CryBits.Gameplay.Server.GroundItems;
 
@@ -59,7 +59,8 @@ public readonly record struct ItemDropCustody(
     ContentId<ItemDefinition> Item,
     int Amount,
     Tick Tick,
-    InventoryState OwnerInventory)
+    InventoryState OwnerInventory
+)
 {
     /// <summary>The owner's equipment at the drop, or <see langword="null"/> when it has none.</summary>
     public EquipmentState? OwnerEquipment { get; init; }
@@ -82,7 +83,8 @@ public readonly record struct ItemPickupCustody(
     EntityKey GroundItem,
     EntityKey Actor,
     Tick Tick,
-    InventoryState ActorInventory)
+    InventoryState ActorInventory
+)
 {
     /// <summary>The picker's equipment at the pickup, or <see langword="null"/> when it has none.</summary>
     public EquipmentState? ActorEquipment { get; init; }

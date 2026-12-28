@@ -52,7 +52,8 @@ public sealed record NpcPlacement
         ContentId<NpcDefinition> npc,
         TilePosition position,
         int respawnSeconds = InheritedRespawnSeconds,
-        WorldPosition? world = null)
+        WorldPosition? world = null
+    )
     {
         if (respawnSeconds < InheritedRespawnSeconds)
         {
@@ -60,7 +61,9 @@ public sealed record NpcPlacement
                 nameof(respawnSeconds),
                 respawnSeconds,
                 FormattableString.Invariant(
-                    $"A placement respawn delay must be {InheritedRespawnSeconds} to inherit or a non-negative number of seconds."));
+                    $"A placement respawn delay must be {InheritedRespawnSeconds} to inherit or a non-negative number of seconds."
+                )
+            );
         }
 
         Npc = npc;
@@ -102,7 +105,11 @@ public sealed record NpcPlacement
     public int Weight { get; init; } = 1;
 
     /// <summary>More kinds that appear here besides <see cref="Npc"/>.</summary>
-    public ImmutableArray<SpawnChoice> Others { get; init => field = ContentArrays.Normalize(value); } = [];
+    public ImmutableArray<SpawnChoice> Others
+    {
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The most NPCs alive at any time of day.</summary>
     public int Slots => Math.Max(Count, NightCount ?? Count);
@@ -140,8 +147,10 @@ public sealed record NpcPlacement
         {
             throw new ArgumentException(
                 FormattableString.Invariant(
-                    $"The NPC definition '{definition.Id.Value:D}' does not match the placement NPC '{Npc.Value:D}'."),
-                nameof(definition));
+                    $"The NPC definition '{definition.Id.Value:D}' does not match the placement NPC '{Npc.Value:D}'."
+                ),
+                nameof(definition)
+            );
         }
 
         return RespawnSeconds >= 0 ? RespawnSeconds : definition.RespawnSeconds;

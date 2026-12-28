@@ -21,8 +21,8 @@ public sealed class SavedStateService : IHostedService, IAsyncDisposable
     private volatile bool _failing;
     private readonly TimeSpan _flushInterval;
     private readonly TimeProvider _clock;
-    private readonly Dictionary<string, long> _persisted = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _unreadable = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> _persisted = [with(StringComparer.Ordinal)];
+    private readonly HashSet<string> _unreadable = [with(StringComparer.Ordinal)];
     private CancellationTokenSource? _cts;
     private Task? _loop;
 
@@ -37,7 +37,8 @@ public sealed class SavedStateService : IHostedService, IAsyncDisposable
         IPersistenceStoreFactory stores,
         ILogger<SavedStateService> logger,
         TimeSpan? flushInterval = null,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null
+    )
     {
         _states = states ?? throw new ArgumentNullException(nameof(states));
         _stores = stores ?? throw new ArgumentNullException(nameof(stores));
@@ -73,9 +74,7 @@ public sealed class SavedStateService : IHostedService, IAsyncDisposable
             {
                 await _loop.ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
-            {
-            }
+            catch (OperationCanceledException) { }
         }
 
         _states.Capture();
@@ -88,14 +87,17 @@ public sealed class SavedStateService : IHostedService, IAsyncDisposable
     {
         foreach (var value in _states.Values)
         {
-            if (_unreadable.Contains(value.Key)
-                || (_persisted.TryGetValue(value.Key, out var saved) && saved == value.Revision))
+            if (
+                _unreadable.Contains(value.Key)
+                || (_persisted.TryGetValue(value.Key, out var saved) && saved == value.Revision)
+            )
             {
                 continue;
             }
 
             await using var scope = await _stores.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
-            await scope.WorldVariables.SaveAsync(value.Key, value.Data, _clock.GetUtcNow(), cancellationToken)
+            await scope
+                .WorldVariables.SaveAsync(value.Key, value.Data, _clock.GetUtcNow(), cancellationToken)
                 .ConfigureAwait(false);
             _persisted[value.Key] = value.Revision;
         }
@@ -125,7 +127,8 @@ public sealed class SavedStateService : IHostedService, IAsyncDisposable
                 _logger.LogError(
                     "Could not restore the saved state {Key} from version {Version}; the database row is kept as it is.",
                     key,
-                    record.Version);
+                    record.Version
+                );
             }
         }
 
@@ -159,8 +162,6 @@ public sealed class SavedStateService : IHostedService, IAsyncDisposable
                 }
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
     }
 }

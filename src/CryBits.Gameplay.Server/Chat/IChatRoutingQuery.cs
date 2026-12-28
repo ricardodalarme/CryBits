@@ -1,7 +1,7 @@
-using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Chat;
 
 namespace CryBits.Gameplay.Server.Chat;
 
@@ -18,7 +18,7 @@ namespace CryBits.Gameplay.Server.Chat;
 /// </para>
 /// <para>
 /// A <see langword="null"/> query is the documented seam: party and trade messages are accepted and the
-/// emitted <see cref="CryBits.Gameplay.Shared.Chat.ChatMessageEvent"/> is the routing fact the
+/// emitted <see cref="ChatMessageEvent"/> is the routing fact the
 /// server delivers once W4-J exists. The chat system never invents a party or trade aggregate.
 /// </para>
 /// <para>

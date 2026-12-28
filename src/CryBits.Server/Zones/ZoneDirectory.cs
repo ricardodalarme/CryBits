@@ -4,7 +4,6 @@ using CryBits.Core.Time;
 using CryBits.Server.Replication;
 using CryBits.Server.Saving;
 using CryBits.Server.Setup;
-using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
@@ -22,7 +21,6 @@ public sealed class ZoneDirectory : IZoneTickSource, IZoneHost
     private readonly TickCharacterPersistence _persistence;
     private readonly ISnapshotService _snapshots;
     private readonly Replicator _replicator;
-    private readonly GameWorld _game;
     private readonly ILogger _logger;
 
     internal ZoneDirectory(
@@ -36,7 +34,8 @@ public sealed class ZoneDirectory : IZoneTickSource, IZoneHost
         ModuleEventDispatcher moduleEvents,
         ServerOptions options,
         int eventBatchCapacity,
-        ILogger logger)
+        ILogger logger
+    )
     {
         _world = world;
         _content = content;
@@ -45,39 +44,45 @@ public sealed class ZoneDirectory : IZoneTickSource, IZoneHost
         _snapshots = snapshots;
         _replicator = replicator;
         _logger = logger;
-        _game = new GameWorld(
-            layout, new TickRate(options.TickRate), this, moduleEvents.RegisterCaptures, eventBatchCapacity);
+        Game = new GameWorld(
+            layout,
+            new TickRate(options.TickRate),
+            this,
+            moduleEvents.RegisterCaptures,
+            eventBatchCapacity
+        );
     }
 
-    internal GameWorld Game => _game;
+    internal GameWorld Game { get; }
 
     /// <summary>The zones, in deterministic execution order.</summary>
-    public IReadOnlyList<ZoneTickPlan> Zones => _game.Zones;
+    public IReadOnlyList<ZoneTickPlan> Zones => Game.Zones;
 
     /// <inheritdoc />
-    public bool TryGet(ZoneId zone, out ZoneTickPlan plan) => _game.TryGet(zone, out plan);
+    public bool TryGet(ZoneId zone, out ZoneTickPlan plan) => Game.TryGet(zone, out plan);
 
     // The layout is static data, but the content snapshot it needs only exists once content is ready.
     internal void EnsureZones()
     {
-        if (_content.IsContentReady && _content.Snapshot is { } content && _game.Build(content))
+        if (_content.IsContentReady && _content.Snapshot is { } content && Game.Build(content))
         {
             _logger.LogInformation(
                 "Created {ZoneCount} zone(s) against content revision {Revision}.",
-                _game.Zones.Count,
-                content.Revision.Value);
+                Game.Zones.Count,
+                content.Revision.Value
+            );
         }
     }
 
-    internal ZoneTickPlan Add(ZoneDefinition definition, ContentSnapshot content) => _game.Open(definition, content);
+    internal ZoneTickPlan Add(ZoneDefinition definition, ContentSnapshot content) => Game.Open(definition, content);
 
     // Unloads a zone for good; a map copy that is no longer wanted leaves this way.
-    internal void Close(ZoneId id) => _game.Close(id);
+    internal void Close(ZoneId id) => Game.Close(id);
 
     // A faulted zone is discarded and rebuilt fresh from content; a zone that keeps faulting stays closed (ADR-069).
     internal void Restart(ZoneId id, Tick tick)
     {
-        switch (_game.Restart(id, tick, _content.Snapshot, out Exception? error))
+        switch (Game.Restart(id, tick, _content.Snapshot, out var error))
         {
             case ZoneRestart.Restarted:
                 _logger.LogWarning("Zone {ZoneId} restarted from content at tick {Tick}.", id, tick.Value);
@@ -87,7 +92,8 @@ public sealed class ZoneDirectory : IZoneTickSource, IZoneHost
                     "Zone {ZoneId} failed {Count} times within {Seconds} seconds and is closed until the server restarts.",
                     id,
                     GameWorld.MaxZoneFaults,
-                    GameWorld.ZoneFaultWindowSeconds);
+                    GameWorld.ZoneFaultWindowSeconds
+                );
                 break;
             default:
                 _logger.LogCritical(error, "Zone {ZoneId} could not be rebuilt and is closed.", id);

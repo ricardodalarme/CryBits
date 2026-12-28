@@ -1,3 +1,4 @@
+using System.Buffers;
 using CryBits.Client.Modules;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -21,7 +22,6 @@ using CryBits.Simulation.Zones;
 using Mining.Client;
 using Mining.Server;
 using Mining.Shared;
-using System.Buffers;
 
 namespace CryBits.Server.Tests.Modules;
 
@@ -36,24 +36,22 @@ public readonly partial record struct Big(string Text);
 /// <summary>Registers the test-only module events.</summary>
 public sealed class TestEventModule : IGameModule
 {
-    public void Configure(GameBuilder game) => game
-        .AddEvent<Touched>()
-        .AddEvent<Big>();
+    public void Configure(GameBuilder game) => game.AddEvent<Touched>().AddEvent<Big>();
 }
 
 /// <summary>Boundary and negative cases for module commands, events, and audiences.</summary>
 public sealed class ModuleWireBoundaryTests
 {
-    private static readonly ContentId<OreDefinition> Copper =
-        new(new Guid("0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b"));
+    private static readonly ContentId<OreDefinition> Copper = new(new Guid("0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b"));
 
-    private static GameModel Model() => new GameBuilder()
-        .Add<RpgShared>()
-        .Add<MiningShared>()
-        .Add<TestEventModule>()
-        .AddServer<MiningServer>()
-        .AddClient<MiningClient>()
-        .Build();
+    private static GameModel Model() =>
+        new GameBuilder()
+            .Add<RpgShared>()
+            .Add<MiningShared>()
+            .Add<TestEventModule>()
+            .AddServer<MiningServer>()
+            .AddClient<MiningClient>()
+            .Build();
 
     private static ContentSnapshot Content()
     {
@@ -65,27 +63,28 @@ public sealed class ModuleWireBoundaryTests
             Sprite = ReplicationTestKit.NpcSprite,
             Behavior = NpcBehavior.Idle,
             Stats = StatBlock.Zero,
-            Vitals = new CryBits.Content.Definitions.Vitals(1000, 0, 1000, 0),
+            Vitals = new Vitals(1000, 0, 1000, 0),
             AggroRangeTiles = 0,
             MovementSpeed = 0,
             RespawnSeconds = 5,
         };
         var npcs = new DefinitionCatalog<NpcDefinition>([.. content.Definitions.Npcs.Items, node]);
         var definitions = new DefinitionSet(
-                content.Definitions.Classes,
-                content.Definitions.Items,
-                npcs,
-                content.Definitions.Shops,
-                content.Definitions.Tilesets)
-            .With(new DefinitionCatalog<OreDefinition>(
-            [
+            content.Definitions.Classes,
+            content.Definitions.Items,
+            npcs,
+            content.Definitions.Shops,
+            content.Definitions.Tilesets
+        ).With(
+            new DefinitionCatalog<OreDefinition>([
                 new OreDefinition
                 {
                     Id = Copper,
                     Name = new LocalizationKey("ore.copper.name"),
                     Experience = 25,
                 },
-            ]));
+            ])
+        );
         return content.WithDefinitions(definitions);
     }
 
@@ -93,13 +92,12 @@ public sealed class ModuleWireBoundaryTests
     public void A_module_command_naming_another_actor_is_unauthorized()
     {
         var harness = new Harness();
-        uint actor = harness.ActorAlias;
-        uint other = harness.NodeAlias;
+        var actor = harness.ActorAlias;
+        var other = harness.NodeAlias;
 
-        CommandValidationException exception = Assert.Throws<CommandValidationException>(() =>
-            harness.Decode(
-                new ModuleCommand(other, 1, harness.MineContract, harness.MinePayload(actor, other)),
-                1));
+        var exception = Assert.Throws<CommandValidationException>(() =>
+            harness.Decode(new ModuleCommand(other, 1, harness.MineContract, harness.MinePayload(actor, other)), 1)
+        );
 
         Assert.Equal(CommandRejectionReason.Unauthorized, exception.Reason);
     }
@@ -108,12 +106,14 @@ public sealed class ModuleWireBoundaryTests
     public void A_module_command_sequence_must_match_its_frame()
     {
         var harness = new Harness();
-        uint actor = harness.ActorAlias;
+        var actor = harness.ActorAlias;
 
-        CommandValidationException exception = Assert.Throws<CommandValidationException>(() =>
+        var exception = Assert.Throws<CommandValidationException>(() =>
             harness.Decode(
                 new ModuleCommand(actor, 2, harness.MineContract, harness.MinePayload(actor, harness.NodeAlias)),
-                1));
+                1
+            )
+        );
 
         Assert.Equal(CommandRejectionReason.InvalidSequence, exception.Reason);
     }
@@ -123,9 +123,10 @@ public sealed class ModuleWireBoundaryTests
     {
         var harness = new Harness();
 
-        CommandDecodeStatus status = harness.Decode(
+        var status = harness.Decode(
             new ModuleCommand(harness.ActorAlias, 1, harness.MineContract, new byte[] { 1 }),
-            1);
+            1
+        );
 
         Assert.Equal(CommandDecodeStatus.MalformedPayload, status);
     }
@@ -135,9 +136,15 @@ public sealed class ModuleWireBoundaryTests
     {
         var harness = new Harness();
 
-        CommandDecodeStatus status = harness.Decode(
-            new ModuleCommand(harness.ActorAlias, 1, ushort.MaxValue, harness.MinePayload(harness.ActorAlias, harness.NodeAlias)),
-            1);
+        var status = harness.Decode(
+            new ModuleCommand(
+                harness.ActorAlias,
+                1,
+                ushort.MaxValue,
+                harness.MinePayload(harness.ActorAlias, harness.NodeAlias)
+            ),
+            1
+        );
 
         Assert.Equal(CommandDecodeStatus.MalformedPayload, status);
     }
@@ -147,14 +154,17 @@ public sealed class ModuleWireBoundaryTests
     {
         var harness = new Harness();
 
-        CommandValidationException exception = Assert.Throws<CommandValidationException>(() =>
+        var exception = Assert.Throws<CommandValidationException>(() =>
             harness.Decode(
                 new ModuleCommand(
                     harness.ActorAlias,
                     1,
                     harness.MineContract,
-                    harness.MinePayload(harness.ActorAlias, 999_999)),
-                1));
+                    harness.MinePayload(harness.ActorAlias, 999_999)
+                ),
+                1
+            )
+        );
 
         Assert.Equal(CommandRejectionReason.UnknownTarget, exception.Reason);
         Assert.Empty(harness.Boundary.Commands.Get<PlayerCommand<Mine>>().ToArray());
@@ -165,16 +175,18 @@ public sealed class ModuleWireBoundaryTests
     {
         var harness = new Harness();
 
-        CommandDecodeStatus status = harness.Decode(
+        var status = harness.Decode(
             new ModuleCommand(
                 harness.ActorAlias,
                 4,
                 harness.MineContract,
-                harness.MinePayload(harness.ActorAlias, harness.NodeAlias)),
-            4);
+                harness.MinePayload(harness.ActorAlias, harness.NodeAlias)
+            ),
+            4
+        );
 
         Assert.Equal(CommandDecodeStatus.Decoded, status);
-        PlayerCommand<Mine> decoded = Assert.Single(harness.Boundary.Commands.Get<PlayerCommand<Mine>>().ToArray());
+        var decoded = Assert.Single(harness.Boundary.Commands.Get<PlayerCommand<Mine>>().ToArray());
         Assert.Equal(4u, decoded.Sequence);
         Assert.Equal(harness.Node, decoded.Command.Node);
     }
@@ -188,7 +200,7 @@ public sealed class ModuleWireBoundaryTests
 
         harness.Run(new SystemDescriptor(new MiningSystem(new MiningOptions()), SystemPhase.Simulation));
 
-        CommandRejectedEvent rejection = Assert.Single(harness.Accumulator.Read<CommandRejectedEvent>().ToArray());
+        var rejection = Assert.Single(harness.Accumulator.Read<CommandRejectedEvent>().ToArray());
         Assert.Equal(harness.Player, rejection.Actor);
         Assert.Equal(9u, rejection.Sequence);
         Assert.Equal(CommandRejectionReason.InvalidState, rejection.Reason);
@@ -207,7 +219,7 @@ public sealed class ModuleWireBoundaryTests
         harness.Events.Dispatch(harness.Observer, harness.Player, harness.Accumulator, 1, toActor.Add);
         harness.Events.Dispatch(harness.Bystander!, harness.BystanderPlayer, harness.Accumulator, 1, toBystander.Add);
 
-        ModuleEvent emitted = Assert.Single(toActor);
+        var emitted = Assert.Single(toActor);
         Assert.Equal(ModuleEventAudience.Player, emitted.Audience);
         Assert.Equal(harness.ActorAlias, emitted.Target);
         Assert.Empty(toBystander);
@@ -224,8 +236,8 @@ public sealed class ModuleWireBoundaryTests
         harness.Events.Dispatch(harness.Observer, harness.Player, harness.Accumulator, 1, first.Add);
         harness.Events.Dispatch(harness.Bystander!, harness.BystanderPlayer, harness.Accumulator, 1, second.Add);
 
-        ModuleEvent one = Assert.Single(first);
-        ModuleEvent two = Assert.Single(second);
+        var one = Assert.Single(first);
+        var two = Assert.Single(second);
         Assert.Equal(ModuleEventAudience.Zone, one.Audience);
         Assert.Equal(0u, one.Target);
         Assert.Equal(ModuleEventAudience.Zone, two.Audience);
@@ -236,7 +248,7 @@ public sealed class ModuleWireBoundaryTests
     public void An_event_with_an_unaliased_entity_is_skipped_for_that_observer()
     {
         var harness = new Harness();
-        EntityHandle far = ReplicationTestKit.NewNpc(harness.Zone, 50, 50, MiningContent.NodeDefinition);
+        var far = ReplicationTestKit.NewNpc(harness.Zone, 50, 50, MiningContent.NodeDefinition);
         harness.Run(new SystemDescriptor(new EmitTouchedSystem(far), SystemPhase.Simulation));
 
         var sent = new List<ModuleEvent>();
@@ -268,7 +280,8 @@ public sealed class ModuleWireBoundaryTests
             0,
             ModuleEventAudience.Zone,
             1,
-            new byte[FrameCodec.MaxControlPayloadLength]);
+            new byte[FrameCodec.MaxControlPayloadLength]
+        );
 
         Assert.False(await emitter.EmitModuleAsync(oversized, TestContext.Current.CancellationToken));
         Assert.Empty(frames.Sent);
@@ -287,7 +300,8 @@ public sealed class ModuleWireBoundaryTests
                 Model.Server().CreateWorld(),
                 Content,
                 new ZoneSpatialIndex(),
-                worldSeed: 7);
+                worldSeed: 7
+            );
             Interest = new InterestManager(new InterestPolicy(2));
             Interest.RegisterZone(Zone);
             var session = ReplicationTestKit.NewSession(1);
@@ -311,7 +325,8 @@ public sealed class ModuleWireBoundaryTests
                     bystanderSession,
                     Zone.Id,
                     BystanderPlayer,
-                    Zone.World.Read<Position>(BystanderPlayer));
+                    Zone.World.Read<Position>(BystanderPlayer)
+                );
                 Interest.SyncFrom(bystanderSession, bystanderState, Zone.World.Read<Position>(BystanderPlayer));
                 _ = Interest.Query(bystanderSession, visible);
             }
@@ -322,12 +337,12 @@ public sealed class ModuleWireBoundaryTests
             Events.RegisterCaptures(Accumulator);
             Boundary = new BuffersPhaseBoundary(Zone.World, Accumulator);
             Decoder = new GameplayCommandMessageDecoder(Interest, modules: new ModuleCommandDecoder(Model));
-            Assert.True(Observer.Aliases.TryGetAlias(Player, out WireEntityId actorAlias));
-            Assert.True(Observer.Aliases.TryGetAlias(Node, out WireEntityId nodeAlias));
+            Assert.True(Observer.Aliases.TryGetAlias(Player, out var actorAlias));
+            Assert.True(Observer.Aliases.TryGetAlias(Node, out var nodeAlias));
             ActorAlias = actorAlias.Value;
             NodeAlias = nodeAlias.Value;
             var encoder = new ModuleCommandEncoder(Model);
-            Assert.True(encoder.TryEncode(typeof(Mine), new Mine(default), out ushort contract, out _));
+            Assert.True(encoder.TryEncode(typeof(Mine), new Mine(default), out var contract, out _));
             MineContract = contract;
         }
 
@@ -366,11 +381,9 @@ public sealed class ModuleWireBoundaryTests
         public byte[] MinePayload(uint actorAlias, uint nodeAlias)
         {
             var encoder = new ModuleCommandEncoder(Model);
-            Assert.True(encoder.TryEncode(
-                typeof(Mine),
-                new Mine(new EntityHandle(nodeAlias, 1)),
-                out _,
-                out byte[] payload));
+            Assert.True(
+                encoder.TryEncode(typeof(Mine), new Mine(new EntityHandle(nodeAlias, 1)), out _, out var payload)
+            );
             _ = actorAlias;
             return payload;
         }
@@ -387,13 +400,15 @@ public sealed class ModuleWireBoundaryTests
                     frameSequence,
                     MessageChannel.Commands,
                     MessageIds.ModuleCommand,
-                    body.WrittenMemory),
-                Boundary.Commands);
+                    body.WrittenMemory
+                ),
+                Boundary.Commands
+            );
         }
 
         public void Run(SystemDescriptor descriptor)
         {
-            SystemGraph graph = SystemGraph.Build(Zone.World.Components, [descriptor], Boundary);
+            var graph = SystemGraph.Build(Zone.World.Components, [descriptor], Boundary);
             var context = new SystemContext(
                 Zone.World,
                 Content,
@@ -402,7 +417,8 @@ public sealed class ModuleWireBoundaryTests
                 Zone.Random,
                 Boundary.Commands,
                 Boundary.Events,
-                Boundary.Structural);
+                Boundary.Structural
+            );
             graph.Execute(in context);
         }
     }
@@ -421,8 +437,7 @@ public sealed class ModuleWireBoundaryTests
 
     private sealed class EmitBigSystem(string text) : ISystem
     {
-        public void Execute(in SystemContext context) =>
-            context.Events?.Emit(new ToZone<Big>(new Big(text)));
+        public void Execute(in SystemContext context) => context.Events?.Emit(new ToZone<Big>(new Big(text)));
     }
 
     private sealed class RecordingFrames : ISessionFrames
@@ -430,9 +445,10 @@ public sealed class ModuleWireBoundaryTests
         public List<(ushort MessageId, MessageChannel Channel, byte[] Payload)> Sent { get; } = [];
 
         public ValueTask SendProtocolErrorAsync(
-            CryBits.Networking.Errors.ProtocolErrorCode code,
+            Networking.Errors.ProtocolErrorCode code,
             string detail,
-            CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
+            CancellationToken cancellationToken = default
+        ) => ValueTask.CompletedTask;
 
         public ValueTask SendAuthResultRefusalAsync(ushort errorCode, CancellationToken cancellationToken = default) =>
             ValueTask.CompletedTask;
@@ -441,7 +457,8 @@ public sealed class ModuleWireBoundaryTests
             ushort messageId,
             MessageChannel channel,
             ReadOnlyMemory<byte> payload,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             Sent.Add((messageId, channel, payload.ToArray()));
             return ValueTask.CompletedTask;

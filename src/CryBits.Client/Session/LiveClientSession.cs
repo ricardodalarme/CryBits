@@ -1,14 +1,12 @@
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Contracts.Movement;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
-using CryBits.Client.Login;
 using CryBits.Client.Modules;
 using CryBits.Client.Startup;
 using CryBits.Contracts.Modules;
-using CryBits.Core.Hashing;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Versioning;
 
 namespace CryBits.Client.Session;
@@ -23,9 +21,7 @@ public sealed class ClientProtocolException : Exception
     /// <param name="detail">The player-safe detail.</param>
     /// <param name="inner">The underlying failure, when any.</param>
     public ClientProtocolException(string detail, Exception? inner = null)
-        : base(detail, inner)
-    {
-    }
+        : base(detail, inner) { }
 }
 
 /// <summary>
@@ -48,10 +44,6 @@ public sealed class LiveClientSession : IAsyncDisposable
 {
     private readonly MoveInputHistory _moves = new();
 
-    private readonly ClientRuntime _runtime;
-    private readonly ClientSession _session;
-    private readonly ClientUiLocalPlayer _localPlayer;
-
     /// <summary>Creates the session.</summary>
     /// <param name="connections">The connection factory.</param>
     /// <param name="content">The content snapshot loader.</param>
@@ -72,47 +64,67 @@ public sealed class LiveClientSession : IAsyncDisposable
         Func<long>? clock = null,
         ContentCache? cache = null,
         ActiveContent? activeContent = null,
-        ClientModuleHost? modules = null)
+        ClientModuleHost? modules = null
+    )
     {
         ArgumentNullException.ThrowIfNull(connections);
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(options);
-        _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
-        _localPlayer = localPlayer ?? throw new ArgumentNullException(nameof(localPlayer));
+        Runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
+        LocalPlayer = localPlayer ?? throw new ArgumentNullException(nameof(localPlayer));
         cache ??= new ContentCache();
         activeContent ??= new ActiveContent();
         // Without a game's modules the engine's own commands, such as map notes, still have to be sent.
         modules ??= new ClientModuleHost(
-            new GameBuilder().Add<RpgShared>().AddClient(new Screens.BuiltInWindows()).Build());
+            new GameBuilder().Add<RpgShared>().AddClient(new Screens.BuiltInWindows()).Build()
+        );
 
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         clock ??= () => stopwatch.ElapsedMilliseconds;
-        _session = new ClientSession();
-        ContentHash contractHash = NetworkContract.HashFor(modules.Model);
-        IClientLogin login = connections.CreateLogin(contractHash, options.Connection.ClientVersion);
+        Session = new ClientSession();
+        var contractHash = NetworkContract.HashFor(modules.Model);
+        var login = connections.CreateLogin(contractHash, options.Connection.ClientVersion);
 
         Decoder = new ClientFrameDecoder();
-        Link = new ClientLink(connections, options, modules, contractHash, _session, Decoder, clock);
-        Replication = new ClientReplication(Link, _session, _runtime, Decoder, _moves);
-        Messages = new ClientControlReader(_runtime, _localPlayer, activeContent, modules, Decoder, Replication);
-        Commands = new ClientCommands(Link, _session, _runtime, _localPlayer, modules, _moves);
+        Link = new ClientLink(connections, options, modules, contractHash, Session, Decoder, clock);
+        Replication = new ClientReplication(Link, Session, Runtime, Decoder, _moves);
+        Messages = new ClientControlReader(Runtime, activeContent, modules, Decoder, Replication);
+        Commands = new ClientCommands(Link, Session, Runtime, LocalPlayer, modules, _moves);
         Characters = new ClientCharacters(
-            Link, _session, _runtime, _localPlayer, options, content, cache, activeContent, Replication);
+            Link,
+            Session,
+            Runtime,
+            LocalPlayer,
+            options,
+            content,
+            cache,
+            activeContent,
+            Replication
+        );
         Accounts = new ClientAccounts(
-            Link, _session, options, login, connections, contractHash, modules, Characters, DisconnectAsync);
+            Link,
+            Session,
+            options,
+            login,
+            connections,
+            contractHash,
+            modules,
+            Characters,
+            DisconnectAsync
+        );
     }
 
     /// <summary>The session state machine.</summary>
-    public ClientSession Session => _session;
+    public ClientSession Session { get; }
 
     /// <summary>The client runtime the screen binds to.</summary>
-    public ClientRuntime Runtime => _runtime;
+    public ClientRuntime Runtime { get; }
 
     /// <summary>The local player identity the UI reads.</summary>
-    public ClientUiLocalPlayer LocalPlayer => _localPlayer;
+    public ClientUiLocalPlayer LocalPlayer { get; }
 
     /// <summary>Returns whether the session is live.</summary>
-    public bool IsActive => _session.IsActive;
+    public bool IsActive => Session.IsActive;
 
     /// <summary>The connection to the server and its clock.</summary>
     public ClientLink Link { get; }
@@ -141,18 +153,18 @@ public sealed class LiveClientSession : IAsyncDisposable
     /// </summary>
     public async Task<ClientCommandResult> DisconnectAsync(CancellationToken cancellationToken = default)
     {
-        if (_session.State == ClientSessionState.Active)
+        if (Session.State == ClientSessionState.Active)
         {
-            _session.Fire(ClientSessionEvent.Disconnect, Link.Now);
+            Session.Fire(ClientSessionEvent.Disconnect, Link.Now);
         }
 
         // No ConfigureAwait(false) here: the game thread draws the replica, so it is also where it is emptied.
         await Replication.StopAsync();
         await Link.CloseAsync(cancellationToken);
 
-        if (_session.State == ClientSessionState.Draining)
+        if (Session.State == ClientSessionState.Draining)
         {
-            _session.Fire(ClientSessionEvent.Drained, Link.Now);
+            Session.Fire(ClientSessionEvent.Drained, Link.Now);
         }
 
         Forget();
@@ -176,7 +188,7 @@ public sealed class LiveClientSession : IAsyncDisposable
             applied++;
         }
 
-        while (Replication.TryDequeue(out ClientInboundFrame frame))
+        while (Replication.TryDequeue(out var frame))
         {
             applied++;
             Messages.Apply(frame);
@@ -187,15 +199,15 @@ public sealed class LiveClientSession : IAsyncDisposable
 
     private void Forget()
     {
-        _runtime.Reset(new Position(default, default, Direction.Down));
-        _runtime.SetLocalPlayer(EntityKey.Empty);
-        _session.Reset();
+        Runtime.Reset(new Position(default, default, Direction.Down));
+        Runtime.SetLocalPlayer(EntityKey.Empty);
+        Session.Reset();
         Link.Handshake = null;
         Characters.Forget();
         Replication.ForgetZone();
         Replication.DiscardQueued();
         Messages.ForgetError();
-        _localPlayer.Key = default;
+        LocalPlayer.Key = default;
         _moves.Clear();
     }
 

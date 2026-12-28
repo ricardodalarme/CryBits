@@ -7,7 +7,7 @@ namespace CryBits.Content.Rules;
 /// </summary>
 /// <remarks>
 /// Speeds are expressed in world units per simulation tick, where one tile edge is
-/// <see cref="CryBits.Core.Math.WorldUnits.PerTile"/> units. A <see langword="default"/> instance is
+/// <see cref="Core.Math.WorldUnits.PerTile"/> units. A <see langword="default"/> instance is
 /// invalid; use the constructor.
 /// </remarks>
 public readonly record struct MovementRules
@@ -25,7 +25,8 @@ public readonly record struct MovementRules
         int walkUnitsPerTick,
         int runUnitsPerTick,
         int diagonalCostNumerator,
-        int diagonalCostDenominator)
+        int diagonalCostDenominator
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(walkUnitsPerTick);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(runUnitsPerTick);

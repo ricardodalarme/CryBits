@@ -52,14 +52,14 @@ public readonly record struct SnapshotBuildResult(
     int BytesUsed,
     ReadOnlyMemory<byte> Payload,
     SnapshotError Error,
-    SnapshotFlowHint Flow)
+    SnapshotFlowHint Flow
+)
 {
     /// <summary>The zone the snapshot describes, or <see cref="ZoneId.Empty"/> when no zone applies.</summary>
     public ZoneId Zone { get; init; }
 
     /// <summary>Returns whether the result carries a payload that must be sent.</summary>
-    public bool HasPayload =>
-        Status is SnapshotBuildStatus.Delta or SnapshotBuildStatus.Keyframe && !Payload.IsEmpty;
+    public bool HasPayload => Status is SnapshotBuildStatus.Delta or SnapshotBuildStatus.Keyframe && !Payload.IsEmpty;
 
     /// <summary>Returns whether the snapshot is a keyframe.</summary>
     public bool IsKeyframe => Status == SnapshotBuildStatus.Keyframe;
@@ -113,7 +113,8 @@ public readonly record struct KeyframeResponseResult(
     SnapshotError Error,
     string Detail,
     bool Replayed = false,
-    bool AlreadySentThisTick = false)
+    bool AlreadySentThisTick = false
+)
 {
     /// <summary>Builds a failure result.</summary>
     /// <param name="code">Failure classification.</param>
@@ -123,6 +124,6 @@ public readonly record struct KeyframeResponseResult(
     public static KeyframeResponseResult Fail(
         KeyframeResponseErrorCode code,
         string detail,
-        SnapshotError error = default) =>
-        new(false, 0, ReadOnlyMemory<byte>.Empty, code, error, detail);
+        SnapshotError error = default
+    ) => new(false, 0, ReadOnlyMemory<byte>.Empty, code, error, detail);
 }

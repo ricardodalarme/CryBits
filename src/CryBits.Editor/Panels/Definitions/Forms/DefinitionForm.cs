@@ -1,21 +1,16 @@
-using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Assets;
+using System.Collections.Immutable;
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using System.Reflection;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Content.Maps;
-using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Text;
-using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
-using System.Collections.Immutable;
-using System.ComponentModel;
-using System.ComponentModel.DataAnnotations;
-using System.Globalization;
-using System.Reflection;
 
 namespace CryBits.Editor.Panels.Definitions.Forms;
 
@@ -31,22 +26,13 @@ namespace CryBits.Editor.Panels.Definitions.Forms;
 /// </remarks>
 public sealed class DefinitionForm : ViewModelBase
 {
-    private readonly Type _definitionType;
     private readonly DefinitionFormRegistry _registry;
     private readonly Func<AssetId, string?>? _assetName;
     private readonly Func<AssetId, string?>? _assetThumbnail;
-    private readonly DefinitionFormSchema _schema;
     private IProjectSession? _session;
     private ContentSnapshot? _draft;
     private LocalizationSet _localization = LocalizationSet.Empty;
-    private object? _record;
-    private Guid _id = Guid.Empty;
-    private bool _isNew = true;
     private bool _existsInDraft;
-    private bool _applying;
-    private ImmutableRecordAdapter? _adapter;
-    private ImmutableArray<DefinitionFormIssue> _issues = [];
-    private bool _pristine;
 
     /// <summary>Creates a form for one definition type.</summary>
     public DefinitionForm(
@@ -54,12 +40,13 @@ public sealed class DefinitionForm : ViewModelBase
         DefinitionFormRegistry? registry = null,
         IProjectSession? session = null,
         Func<AssetId, string?>? assetName = null,
-        Func<AssetId, string?>? assetThumbnail = null)
+        Func<AssetId, string?>? assetThumbnail = null
+    )
     {
         ArgumentNullException.ThrowIfNull(definitionType);
-        _definitionType = definitionType;
+        DefinitionType = definitionType;
         _registry = registry ?? DefinitionFormRegistry.Default;
-        _schema = _registry.SchemaFor(definitionType);
+        Schema = _registry.SchemaFor(definitionType);
         _assetName = assetName;
         _assetThumbnail = assetThumbnail;
         AttachSession(session);
@@ -89,45 +76,42 @@ public sealed class DefinitionForm : ViewModelBase
     /// <summary>Detaches the current session.</summary>
     public void DetachSession()
     {
-        if (_session is not null)
-        {
-            _session.StateChanged -= OnSessionStateChanged;
-            _session = null;
-        }
+        _session?.StateChanged -= OnSessionStateChanged;
+        _session = null;
 
         _draft = null;
         _localization = LocalizationSet.Empty;
     }
 
     /// <summary>The definition type the form edits.</summary>
-    public Type DefinitionType => _definitionType;
+    public Type DefinitionType { get; }
 
     /// <summary>The schema the form was generated from.</summary>
-    public DefinitionFormSchema Schema => _schema;
+    public DefinitionFormSchema Schema { get; }
 
     /// <summary>The identity of the edited definition.</summary>
-    public Guid Id => _id;
+    public Guid Id { get; private set; } = Guid.Empty;
 
     /// <summary>Whether the definition does not exist in the draft yet.</summary>
-    public bool IsNew => _isNew;
+    public bool IsNew { get; private set; } = true;
 
     /// <summary>Whether a definition record is loaded.</summary>
-    public bool HasDefinition => _record is not null;
+    public bool HasDefinition => Record is not null;
 
     /// <summary>The current immutable record, or <see langword="null"/> when no form is loaded.</summary>
-    public object? Record => _record;
+    public object? Record { get; private set; }
 
     /// <summary>The property-grid adapter over the current record.</summary>
-    public ImmutableRecordAdapter? Adapter => _adapter;
+    public ImmutableRecordAdapter? Adapter { get; private set; }
 
     /// <summary>The form-completeness issues of the current record.</summary>
-    public ImmutableArray<DefinitionFormIssue> Issues => _issues;
+    public ImmutableArray<DefinitionFormIssue> Issues { get; private set; } = [];
 
     /// <summary>Whether this is a new definition the author has not touched yet.</summary>
-    public bool IsPristine => _pristine;
+    public bool IsPristine { get; private set; }
 
     /// <summary>Whether the form is currently staging its own edit.</summary>
-    public bool IsApplying => _applying;
+    public bool IsApplying { get; private set; }
 
     /// <summary>The fields of the generated form.</summary>
     public IReadOnlyList<PropertyGridField> Fields { get; private set; } = [];
@@ -136,18 +120,21 @@ public sealed class DefinitionForm : ViewModelBase
     public void LoadExisting(object definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        if (!_definitionType.IsInstanceOfType(definition))
+        if (!DefinitionType.IsInstanceOfType(definition))
         {
             throw new ArgumentException(
                 FormattableString.Invariant(
-                    $"The form edits '{_definitionType.Name}', not '{definition.GetType().Name}'."),
-                nameof(definition));
+                    $"The form edits '{DefinitionType.Name}', not '{definition.GetType().Name}'."
+                ),
+                nameof(definition)
+            );
         }
-        _record = definition;
-        _id = ReadId(definition);
-        _isNew = false;
+
+        Record = definition;
+        Id = ReadId(definition);
+        IsNew = false;
         _existsInDraft = true;
-        _pristine = false;
+        IsPristine = false;
         RebuildAdapter();
         RefreshIssues();
     }
@@ -155,11 +142,11 @@ public sealed class DefinitionForm : ViewModelBase
     /// <summary>Starts a new definition with a fresh identity.</summary>
     public void StartNew(Guid? id = null)
     {
-        _id = id ?? Guid.CreateVersion7();
-        _record = RecordAccess.CreateDefaultDefinition(_definitionType, _id);
-        _isNew = true;
+        Id = id ?? Guid.CreateVersion7();
+        Record = RecordAccess.CreateDefaultDefinition(DefinitionType, Id);
+        IsNew = true;
         _existsInDraft = false;
-        _pristine = true;
+        IsPristine = true;
         RebuildAdapter();
         RefreshIssues();
     }
@@ -170,18 +157,18 @@ public sealed class DefinitionForm : ViewModelBase
         _draft = draft;
         _localization = draft?.Localization ?? LocalizationSet.Empty;
 
-        if (_applying)
+        if (IsApplying)
         {
             return;
         }
 
         if (draftValue is not null)
         {
-            _record = draftValue;
-            _id = ReadId(draftValue);
-            _isNew = false;
+            Record = draftValue;
+            Id = ReadId(draftValue);
+            IsNew = false;
             _existsInDraft = true;
-            _pristine = false;
+            IsPristine = false;
             RebuildAdapter();
             RefreshIssues();
             return;
@@ -190,9 +177,9 @@ public sealed class DefinitionForm : ViewModelBase
         if (!sameId && _existsInDraft)
         {
             // The selected document disappeared; the module decides what to select next.
-            _record = null;
+            Record = null;
             _existsInDraft = false;
-            _isNew = true;
+            IsNew = true;
             RebuildAdapter();
             RefreshIssues();
         }
@@ -201,11 +188,11 @@ public sealed class DefinitionForm : ViewModelBase
     /// <summary>Clears the form.</summary>
     public void Clear()
     {
-        _record = null;
-        _id = Guid.Empty;
-        _isNew = true;
+        Record = null;
+        Id = Guid.Empty;
+        IsNew = true;
         _existsInDraft = false;
-        _pristine = false;
+        IsPristine = false;
         RebuildAdapter();
         RefreshIssues();
     }
@@ -214,17 +201,16 @@ public sealed class DefinitionForm : ViewModelBase
     public object? GetValue(string fieldName)
     {
         var field = RequireField(fieldName);
-        return field.Getter(_record ?? throw new InvalidOperationException("No definition is loaded."));
+        return field.Getter(Record ?? throw new InvalidOperationException("No definition is loaded."));
     }
 
     /// <summary>Writes a field through its property-grid descriptor.</summary>
     public void SetValue(string fieldName, object? value)
     {
-        _pristine = false;
-        var adapter = _adapter ?? throw new InvalidOperationException("No definition is loaded.");
+        IsPristine = false;
+        var adapter = Adapter ?? throw new InvalidOperationException("No definition is loaded.");
         var descriptor = adapter.GetProperties()[fieldName]
-            ?? throw new KeyNotFoundException(
-                FormattableString.Invariant($"The form has no field '{fieldName}'."));
+            ?? throw new KeyNotFoundException(FormattableString.Invariant($"The form has no field '{fieldName}'."));
         descriptor.SetValue(adapter, value);
     }
 
@@ -236,8 +222,7 @@ public sealed class DefinitionForm : ViewModelBase
         var key = id?.ToString("D");
         var choice = key is null
             ? ReferenceChoice.None
-            : choices.FirstOrDefault(candidate =>
-                    string.Equals(candidate.Id, key, StringComparison.OrdinalIgnoreCase))
+            : choices.FirstOrDefault(candidate => string.Equals(candidate.Id, key, StringComparison.OrdinalIgnoreCase))
                 ?? new ReferenceChoice(key, key);
         SetValue(fieldName, choice);
     }
@@ -251,18 +236,18 @@ public sealed class DefinitionForm : ViewModelBase
     /// <summary>Stages a remove edit for the selected definition.</summary>
     public WorkspaceEdit? CreateRemoveEdit()
     {
-        if (_record is null || _id == Guid.Empty)
+        if (Record is null || Id == Guid.Empty)
         {
             return null;
         }
 
-        return DefinitionEdit.Remove(ContentType.Of(_definitionType), _id);
+        return DefinitionEdit.Remove(ContentType.Of(DefinitionType), Id);
     }
 
     private void OnSessionStateChanged(object? sender, EventArgs e)
     {
         // The module's reload path calls Sync; keep the draft cache fresh even during our own apply.
-        if (_applying)
+        if (IsApplying)
         {
             UpdateDraftFromSession();
         }
@@ -279,29 +264,28 @@ public sealed class DefinitionForm : ViewModelBase
 
     private PropertyGridField RequireField(string name) =>
         Fields.FirstOrDefault(field => string.Equals(field.Name, name, StringComparison.Ordinal))
-        ?? throw new KeyNotFoundException(
-            FormattableString.Invariant($"The form has no field '{name}'."));
+        ?? throw new KeyNotFoundException(FormattableString.Invariant($"The form has no field '{name}'."));
 
     private void RebuildAdapter()
     {
-        if (_record is null)
+        if (Record is null)
         {
             Fields = [];
-            _adapter = null;
+            Adapter = null;
             OnPropertyChanged(nameof(Fields));
             OnPropertyChanged(nameof(Adapter));
             OnPropertyChanged(nameof(HasDefinition));
             return;
         }
 
-        var fields = new List<PropertyGridField>(_schema.Fields.Count);
-        foreach (var spec in _schema.Fields)
+        var fields = new List<PropertyGridField>(Schema.Fields.Count);
+        foreach (var spec in Schema.Fields)
         {
             fields.Add(BuildField(spec));
         }
 
         Fields = fields;
-        _adapter = new ImmutableRecordAdapter(_record, fields);
+        Adapter = new ImmutableRecordAdapter(Record, fields);
         OnPropertyChanged(nameof(Fields));
         OnPropertyChanged(nameof(Adapter));
         OnPropertyChanged(nameof(HasDefinition));
@@ -320,9 +304,8 @@ public sealed class DefinitionForm : ViewModelBase
                     Description = spec.Description,
                     ValueType = typeof(string),
                     Attributes = spec.Attributes,
-                    Getter = current => GameText.Read(
-                        _localization,
-                        (LocalizationKey)(spec.Getter(current) ?? LocalizationKey.Empty)),
+                    Getter = current =>
+                        GameText.Read(_localization, (LocalizationKey)(spec.Getter(current) ?? LocalizationKey.Empty)),
                     Setter = (current, value) => ApplyLocalization(spec, current, value as string ?? string.Empty),
                 };
 
@@ -332,8 +315,7 @@ public sealed class DefinitionForm : ViewModelBase
                     var text = value as string ?? string.Empty;
                     if (spec.IsRequired && text.Trim().Length == 0)
                     {
-                        throw new ArgumentException(
-                            FormattableString.Invariant($"{spec.DisplayName} is required."));
+                        throw new ArgumentException(FormattableString.Invariant($"{spec.DisplayName} is required."));
                     }
 
                     return spec.Setter(current, text);
@@ -345,7 +327,8 @@ public sealed class DefinitionForm : ViewModelBase
                 {
                     var coerced = RecordAccess.Coerce(value, spec.ValueType)
                         ?? throw new ArgumentException(
-                            FormattableString.Invariant($"Type a whole number for {spec.DisplayName}."));
+                            FormattableString.Invariant($"Type a whole number for {spec.DisplayName}.")
+                        );
                     ValidateRange(spec, coerced);
                     return spec.Setter(current, coerced);
                 });
@@ -356,7 +339,8 @@ public sealed class DefinitionForm : ViewModelBase
                     if (value is not bool flag)
                     {
                         throw new ArgumentException(
-                            FormattableString.Invariant($"{spec.DisplayName} must be true or false."));
+                            FormattableString.Invariant($"{spec.DisplayName} must be true or false.")
+                        );
                     }
 
                     return spec.Setter(current, flag);
@@ -368,7 +352,8 @@ public sealed class DefinitionForm : ViewModelBase
                     if (value is null || !Enum.IsDefined(spec.ValueType, value))
                     {
                         throw new ArgumentException(
-                            FormattableString.Invariant($"{spec.DisplayName} is not a valid choice."));
+                            FormattableString.Invariant($"{spec.DisplayName} is not a valid choice.")
+                        );
                     }
 
                     return spec.Setter(current, value);
@@ -381,7 +366,9 @@ public sealed class DefinitionForm : ViewModelBase
                     {
                         throw new ArgumentException(
                             FormattableString.Invariant(
-                                $"{spec.DisplayName} contains a value that is not one of its flags."));
+                                $"{spec.DisplayName} contains a value that is not one of its flags."
+                            )
+                        );
                     }
 
                     return spec.Setter(current, value);
@@ -400,7 +387,7 @@ public sealed class DefinitionForm : ViewModelBase
                     Attributes = spec.Attributes,
                     Choices = choices,
                     CanClear = true,
-                    Getter = current => ChoiceForEnum(spec, spec.Getter(current)),
+                    Getter = current => ChoiceForEnum(spec.Getter(current)),
                     Setter = (current, value) => ApplyNullableEnum(spec, current, value as ReferenceChoice),
                 };
             }
@@ -436,20 +423,22 @@ public sealed class DefinitionForm : ViewModelBase
                     Attributes = spec.Attributes,
                     ListColumns = columns,
                     Getter = current => ReadList(spec, current, columns),
-                    Setter = (current, value) => ApplyList(spec, current, value as PropertyGridListValue, columns),
+                    Setter = (current, value) => ApplyList(spec, current, value as PropertyGridListValue),
                 };
             }
 
             default:
                 throw new NotSupportedException(
-                    FormattableString.Invariant($"The field kind '{spec.Kind}' is not supported."));
+                    FormattableString.Invariant($"The field kind '{spec.Kind}' is not supported.")
+                );
         }
     }
 
     private PropertyGridField ScalarField(
         DefinitionFieldSpec spec,
         Type valueType,
-        Func<object, object?, object> apply) =>
+        Func<object, object?, object> apply
+    ) =>
         new()
         {
             Name = spec.Name,
@@ -468,8 +457,7 @@ public sealed class DefinitionForm : ViewModelBase
         var trimmed = text.Trim();
         if (spec.IsRequired && trimmed.Length == 0)
         {
-            throw new ArgumentException(
-                FormattableString.Invariant($"{spec.DisplayName} is required."));
+            throw new ArgumentException(FormattableString.Invariant($"{spec.DisplayName} is required."));
         }
 
         if (string.Equals(GameText.Read(_localization, key), text, StringComparison.Ordinal))
@@ -482,7 +470,8 @@ public sealed class DefinitionForm : ViewModelBase
             key,
             text,
             spec.LocalizationPrefix ?? "definition",
-            spec.LocalizationSuffix ?? "text");
+            spec.LocalizationSuffix ?? "text"
+        );
         var next = spec.Setter(current, nextKey);
         List<WorkspaceEdit> edits = [];
         if (edit is not null)
@@ -537,24 +526,20 @@ public sealed class DefinitionForm : ViewModelBase
         }
     }
 
-    private object ApplyList(
-        DefinitionFieldSpec spec,
-        object current,
-        PropertyGridListValue? value,
-        IReadOnlyList<PropertyGridListColumn> columns)
+    private object ApplyList(DefinitionFieldSpec spec, object current, PropertyGridListValue? value)
     {
         var source = value ?? new PropertyGridListValue([]);
         var rowTypeActual = spec.ListRowType
             ?? throw new InvalidOperationException(
-                FormattableString.Invariant($"The list field '{spec.Name}' has no row type."));
-        IReadOnlyList<object> existingRows = RecordAccess.ReadList(spec.Getter(current));
+                FormattableString.Invariant($"The list field '{spec.Name}' has no row type.")
+            );
+        var existingRows = RecordAccess.ReadList(spec.Getter(current));
         var edits = new List<WorkspaceEdit>();
         var rows = new List<object>(source.Rows.Count);
         for (var rowIndex = 0; rowIndex < source.Rows.Count; rowIndex++)
         {
-            var row = rowIndex < existingRows.Count
-                ? existingRows[rowIndex]
-                : RecordAccess.CreateDefaultRow(rowTypeActual);
+            var row =
+                rowIndex < existingRows.Count ? existingRows[rowIndex] : RecordAccess.CreateDefaultRow(rowTypeActual);
             if (rowIndex >= existingRows.Count && row is LookDefinition newLook && newLook.Id.IsEmpty)
             {
                 row = newLook with { Id = new ContentId<LookDefinition>(Guid.CreateVersion7()) };
@@ -564,9 +549,7 @@ public sealed class DefinitionForm : ViewModelBase
             for (var columnIndex = 0; columnIndex < spec.ListColumns.Count; columnIndex++)
             {
                 var specColumn = spec.ListColumns[columnIndex];
-                var editorValue = columnIndex < gridRow.Values.Length
-                    ? gridRow.Values[columnIndex]
-                    : null;
+                var editorValue = columnIndex < gridRow.Values.Length ? gridRow.Values[columnIndex] : null;
                 var raw = FromEditorValue(specColumn, row, editorValue, edits);
                 ValidateColumn(specColumn, raw, rowIndex + 1, spec.DisplayName);
                 row = specColumn.Write(row, raw);
@@ -581,11 +564,7 @@ public sealed class DefinitionForm : ViewModelBase
         return staged;
     }
 
-    private object Stage(
-        DefinitionFieldSpec spec,
-        object current,
-        object next,
-        List<WorkspaceEdit> extra)
+    private object Stage(DefinitionFieldSpec spec, object current, object next, List<WorkspaceEdit> extra)
     {
         if (ReferenceEquals(current, next) || (extra.Count == 0 && ContentEquality.AreEqual(current, next)))
         {
@@ -594,27 +573,26 @@ public sealed class DefinitionForm : ViewModelBase
 
         if (_session is null)
         {
-            _record = next;
+            Record = next;
             _existsInDraft = true;
-            _isNew = false;
+            IsNew = false;
             RefreshIssues();
             return next;
         }
-        WorkspaceEdit definitionEdit = _isNew || !_existsInDraft
-            ? DefinitionEdit.Add(next)
-            : DefinitionEdit.Update(_id, next);
+
+        var definitionEdit = IsNew || !_existsInDraft ? DefinitionEdit.Add(next) : DefinitionEdit.Update(Id, next);
         var all = new List<WorkspaceEdit>(extra.Count + 1);
         all.AddRange(extra);
         all.Add(definitionEdit);
 
-        _applying = true;
+        IsApplying = true;
         var applied = false;
         try
         {
             _session.ApplyAll(all);
-            _record = next;
+            Record = next;
             _existsInDraft = true;
-            _isNew = false;
+            IsNew = false;
             UpdateDraftFromSession();
             OnPropertyChanged(nameof(IsNew));
             applied = true;
@@ -625,7 +603,7 @@ public sealed class DefinitionForm : ViewModelBase
         }
         finally
         {
-            _applying = false;
+            IsApplying = false;
         }
 
         if (applied)
@@ -654,7 +632,7 @@ public sealed class DefinitionForm : ViewModelBase
         return (bits & ~known) == 0;
     }
 
-    private void ValidateRange(DefinitionFieldSpec spec, object value)
+    private static void ValidateRange(DefinitionFieldSpec spec, object value)
     {
         if (value is not int and not long)
         {
@@ -669,13 +647,13 @@ public sealed class DefinitionForm : ViewModelBase
             if (number < minimum || number > maximum)
             {
                 throw new ArgumentException(
-                    FormattableString.Invariant(
-                        $"{spec.DisplayName} must be between {minimum} and {maximum}."));
+                    FormattableString.Invariant($"{spec.DisplayName} must be between {minimum} and {maximum}.")
+                );
             }
         }
     }
 
-    private void ValidateColumn(DefinitionListColumn column, object? value, int row, string listDisplay)
+    private static void ValidateColumn(DefinitionListColumn column, object? value, int row, string listDisplay)
     {
         if (value is int or long && column.Kind is DefinitionFieldKind.Integer or DefinitionFieldKind.LongInteger)
         {
@@ -684,39 +662,40 @@ public sealed class DefinitionForm : ViewModelBase
             {
                 throw new ArgumentException(
                     FormattableString.Invariant(
-                        $"{listDisplay} row {row} {column.DisplayName} must be at least {minimum}."));
+                        $"{listDisplay} row {row} {column.DisplayName} must be at least {minimum}."
+                    )
+                );
             }
 
             if (column.Maximum is { } maximum && number > maximum)
             {
                 throw new ArgumentException(
                     FormattableString.Invariant(
-                        $"{listDisplay} row {row} {column.DisplayName} must be at most {maximum}."));
+                        $"{listDisplay} row {row} {column.DisplayName} must be at most {maximum}."
+                    )
+                );
             }
         }
 
         if (!column.Optional && column.Kind == DefinitionFieldKind.Reference && IsEmptyIdentity(value))
         {
             throw new ArgumentException(
-                FormattableString.Invariant(
-                    $"{listDisplay} row {row} needs a {column.DisplayName}."));
+                FormattableString.Invariant($"{listDisplay} row {row} needs a {column.DisplayName}.")
+            );
         }
     }
 
-    private object ReadList(
-        DefinitionFieldSpec spec,
-        object current,
-        IReadOnlyList<PropertyGridListColumn> columns)
+    private PropertyGridListValue ReadList(DefinitionFieldSpec spec, object current, PropertyGridListColumn[] columns)
     {
         var rows = RecordAccess.ReadList(spec.Getter(current));
         var result = new List<PropertyGridListRow>(rows.Count);
         foreach (var row in rows)
         {
-            var values = new object?[columns.Count];
-            for (var index = 0; index < columns.Count; index++)
+            var values = new object?[columns.Length];
+            for (var index = 0; index < columns.Length; index++)
             {
                 var column = spec.ListColumns[index];
-                values[index] = ToEditorValue(column, column.Read(row), row);
+                values[index] = ToEditorValue(column, column.Read(row));
             }
 
             result.Add(new PropertyGridListRow(values));
@@ -727,11 +706,13 @@ public sealed class DefinitionForm : ViewModelBase
 
     /// <summary>Describes a list column for a view that hosts one outside a generated form.</summary>
     internal PropertyGridListColumn GridColumn(DefinitionListColumn column) =>
-        BuildListColumn(column) with { VisibleFor = column.VisibleFor };
+        BuildListColumn(column) with
+        {
+            VisibleFor = column.VisibleFor,
+        };
 
     /// <summary>The grid value of a column's model value.</summary>
-    internal object? GridValue(DefinitionListColumn column, object row) =>
-        ToEditorValue(column, column.Read(row), row);
+    internal object? GridValue(DefinitionListColumn column, object row) => ToEditorValue(column, column.Read(row));
 
     /// <summary>The model value of a column's grid value.</summary>
     internal object? ModelValue(DefinitionListColumn column, object row, object? value) =>
@@ -744,19 +725,21 @@ public sealed class DefinitionForm : ViewModelBase
             case DefinitionFieldKind.Reference:
             {
                 var choices = BuildReferenceChoices(
-                    new DefinitionFieldSpec
-                    {
-                        Name = column.Name,
-                        DisplayName = column.DisplayName,
-                        ValueType = column.ValueType,
-                        Kind = DefinitionFieldKind.Reference,
-                        Getter = static _ => null,
-                        Setter = static (record, _) => record,
-                        ReferenceKind = column.ReferenceKind,
-                        ReferenceType = column.ReferenceType,
-                        AssetKind = column.AssetKind,
-                        OptionalReference = column.Optional,
-                    }).ToArray();
+                        new DefinitionFieldSpec
+                        {
+                            Name = column.Name,
+                            DisplayName = column.DisplayName,
+                            ValueType = column.ValueType,
+                            Kind = DefinitionFieldKind.Reference,
+                            Getter = static _ => null,
+                            Setter = static (record, _) => record,
+                            ReferenceKind = column.ReferenceKind,
+                            ReferenceType = column.ReferenceType,
+                            AssetKind = column.AssetKind,
+                            OptionalReference = column.Optional,
+                        }
+                    )
+                    .ToArray();
                 var defaultValue = column.Optional
                     ? ReferenceChoice.None
                     : choices.FirstOrDefault(static choice => !choice.IsNone) ?? ReferenceChoice.None;
@@ -837,7 +820,7 @@ public sealed class DefinitionForm : ViewModelBase
                     Minimum = column.Minimum,
                     Maximum = column.Maximum,
                     DefaultValue = column.DefaultValue is null
-                        ? (long)(column.Minimum ?? 0)
+                        ? column.Minimum ?? 0
                         : Convert.ToInt64(column.DefaultValue, CultureInfo.InvariantCulture),
                 };
 
@@ -850,7 +833,7 @@ public sealed class DefinitionForm : ViewModelBase
                     Minimum = column.Minimum,
                     Maximum = column.Maximum,
                     DefaultValue = column.DefaultValue is null
-                        ? (int)(column.Minimum ?? 0)
+                        ? column.Minimum ?? 0
                         : Convert.ToInt32(column.DefaultValue, CultureInfo.InvariantCulture),
                 };
 
@@ -865,7 +848,7 @@ public sealed class DefinitionForm : ViewModelBase
         }
     }
 
-    private object? ToEditorValue(DefinitionListColumn column, object? raw, object row)
+    private object? ToEditorValue(DefinitionListColumn column, object? raw)
     {
         switch (column.Kind)
         {
@@ -874,7 +857,7 @@ public sealed class DefinitionForm : ViewModelBase
                 var choices = BuildReferenceChoiceList(column);
                 return raw is null
                     ? ReferenceChoice.None
-                    : ReferenceChoiceForIdentity(column.ValueType, raw, choices, column.DisplayName);
+                    : ReferenceChoiceForIdentity(raw, choices, column.DisplayName);
             }
 
             case DefinitionFieldKind.Choice:
@@ -884,9 +867,8 @@ public sealed class DefinitionForm : ViewModelBase
                     return ReferenceChoice.None;
                 }
 
-                var underlying = Nullable.GetUnderlyingType(column.ValueType) ?? column.ValueType;
                 var id = raw.ToString();
-                return IdChoice(underlying, id!);
+                return IdChoice(id!);
             }
 
             case DefinitionFieldKind.LocalizationText:
@@ -910,7 +892,7 @@ public sealed class DefinitionForm : ViewModelBase
             for (var index = 0; index < column.NestedColumns.Count; index++)
             {
                 var nested = column.NestedColumns[index];
-                values[index] = ToEditorValue(nested, nested.Read(row), row);
+                values[index] = ToEditorValue(nested, nested.Read(row));
             }
 
             result.Add(new PropertyGridListRow(values));
@@ -923,12 +905,18 @@ public sealed class DefinitionForm : ViewModelBase
         DefinitionListColumn column,
         object row,
         object? editorValue,
-        List<WorkspaceEdit> edits)
+        List<WorkspaceEdit> edits
+    )
     {
         switch (column.Kind)
         {
             case DefinitionFieldKind.Reference:
-                return ReferenceToTarget(column.ValueType, editorValue as ReferenceChoice ?? ReferenceChoice.None, column.Optional, column.DisplayName);
+                return ReferenceToTarget(
+                    column.ValueType,
+                    editorValue as ReferenceChoice ?? ReferenceChoice.None,
+                    column.Optional,
+                    column.DisplayName
+                );
             case DefinitionFieldKind.Choice:
             {
                 var choice = editorValue as ReferenceChoice ?? ReferenceChoice.None;
@@ -950,7 +938,8 @@ public sealed class DefinitionForm : ViewModelBase
                     currentKey,
                     text,
                     "list",
-                    column.Name.ToLowerInvariant());
+                    column.Name.ToLowerInvariant()
+                );
                 if (edit is not null)
                 {
                     edits.Add(edit);
@@ -971,27 +960,26 @@ public sealed class DefinitionForm : ViewModelBase
         DefinitionListColumn column,
         object row,
         PropertyGridListValue? value,
-        List<WorkspaceEdit> edits)
+        List<WorkspaceEdit> edits
+    )
     {
         var elementType = column.ListRowType
             ?? (column.ValueType.IsGenericType ? column.ValueType.GetGenericArguments()[0] : null)
             ?? throw new InvalidOperationException(
-                FormattableString.Invariant($"The nested list column '{column.Name}' has no row type."));
-        IReadOnlyList<object> existingRows = RecordAccess.ReadList(column.Read(row));
+                FormattableString.Invariant($"The nested list column '{column.Name}' has no row type.")
+            );
+        var existingRows = RecordAccess.ReadList(column.Read(row));
         var source = value ?? new PropertyGridListValue([]);
         var rows = new List<object>(source.Rows.Count);
         for (var rowIndex = 0; rowIndex < source.Rows.Count; rowIndex++)
         {
-            var nestedRow = rowIndex < existingRows.Count
-                ? existingRows[rowIndex]
-                : RecordAccess.CreateDefaultRow(elementType);
+            var nestedRow =
+                rowIndex < existingRows.Count ? existingRows[rowIndex] : RecordAccess.CreateDefaultRow(elementType);
             var gridRow = source.Rows[rowIndex];
             for (var columnIndex = 0; columnIndex < column.NestedColumns.Count; columnIndex++)
             {
                 var specColumn = column.NestedColumns[columnIndex];
-                var editorValue = columnIndex < gridRow.Values.Length
-                    ? gridRow.Values[columnIndex]
-                    : null;
+                var editorValue = columnIndex < gridRow.Values.Length ? gridRow.Values[columnIndex] : null;
                 var raw = FromEditorValue(specColumn, nestedRow, editorValue, edits);
                 ValidateColumn(specColumn, raw, rowIndex + 1, column.DisplayName);
                 nestedRow = specColumn.Write(nestedRow, raw);
@@ -1003,21 +991,24 @@ public sealed class DefinitionForm : ViewModelBase
         return RecordAccess.CreateImmutableArray(elementType, rows);
     }
 
-    private IReadOnlyList<ReferenceChoice> BuildReferenceChoiceList(DefinitionListColumn column) =>
-        BuildReferenceChoices(
-            new DefinitionFieldSpec
-            {
-                Name = column.Name,
-                DisplayName = column.DisplayName,
-                ValueType = column.ValueType,
-                Kind = DefinitionFieldKind.Reference,
-                Getter = static _ => null,
-                Setter = static (record, _) => record,
-                ReferenceKind = column.ReferenceKind,
-                ReferenceType = column.ReferenceType,
-                AssetKind = column.AssetKind,
-                OptionalReference = column.Optional,
-            }).ToArray();
+    private ReferenceChoice[] BuildReferenceChoiceList(DefinitionListColumn column) =>
+        [
+            .. BuildReferenceChoices(
+                new DefinitionFieldSpec
+                {
+                    Name = column.Name,
+                    DisplayName = column.DisplayName,
+                    ValueType = column.ValueType,
+                    Kind = DefinitionFieldKind.Reference,
+                    Getter = static _ => null,
+                    Setter = static (record, _) => record,
+                    ReferenceKind = column.ReferenceKind,
+                    ReferenceType = column.ReferenceType,
+                    AssetKind = column.AssetKind,
+                    OptionalReference = column.Optional,
+                }
+            ),
+        ];
 
     private IEnumerable<ReferenceChoice> BuildReferenceChoices(DefinitionFieldSpec spec)
     {
@@ -1067,7 +1058,8 @@ public sealed class DefinitionForm : ViewModelBase
 
                     yield return new ReferenceChoice(
                         map.Definition.Id.Value.ToString("D"),
-                        DefinitionLabel.For(map.Definition.Id.Value, map.Definition.Name, _draft.Localization));
+                        DefinitionLabel.For(map.Definition.Id.Value, map.Definition.Name, _draft.Localization)
+                    );
                 }
 
                 break;
@@ -1077,7 +1069,8 @@ public sealed class DefinitionForm : ViewModelBase
                 {
                     yield return new ReferenceChoice(
                         definition.Id.Value.ToString("D"),
-                        DefinitionLabel.For(definition.Id.Value, definition.Name, _draft.Localization));
+                        DefinitionLabel.For(definition.Id.Value, definition.Name, _draft.Localization)
+                    );
                 }
 
                 break;
@@ -1087,7 +1080,8 @@ public sealed class DefinitionForm : ViewModelBase
                 {
                     yield return new ReferenceChoice(
                         definition.Id.Value.ToString("D"),
-                        DefinitionLabel.For(definition.Id.Value, definition.Name, _draft.Localization));
+                        DefinitionLabel.For(definition.Id.Value, definition.Name, _draft.Localization)
+                    );
                 }
 
                 break;
@@ -1097,7 +1091,8 @@ public sealed class DefinitionForm : ViewModelBase
                 {
                     yield return new ReferenceChoice(
                         definition.Id.Value.ToString("D"),
-                        DefinitionLabel.For(definition.Id.Value, definition.Name, _draft.Localization));
+                        DefinitionLabel.For(definition.Id.Value, definition.Name, _draft.Localization)
+                    );
                 }
 
                 break;
@@ -1107,7 +1102,8 @@ public sealed class DefinitionForm : ViewModelBase
                 {
                     yield return new ReferenceChoice(
                         definition.Id.Value.ToString("D"),
-                        DefinitionLabel.For(definition.Id.Value, definition.Name, _draft.Localization));
+                        DefinitionLabel.For(definition.Id.Value, definition.Name, _draft.Localization)
+                    );
                 }
 
                 break;
@@ -1117,7 +1113,8 @@ public sealed class DefinitionForm : ViewModelBase
                 {
                     yield return new ReferenceChoice(
                         definition.Id.Value.ToString("D"),
-                        DefinitionLabel.For(definition.Id.Value, definition.Name, _draft.Localization));
+                        DefinitionLabel.For(definition.Id.Value, definition.Name, _draft.Localization)
+                    );
                 }
 
                 break;
@@ -1127,7 +1124,8 @@ public sealed class DefinitionForm : ViewModelBase
                 {
                     yield return new ReferenceChoice(
                         definition.Id.Value.ToString("D"),
-                        DialogueLabel.For(definition, _draft.Localization));
+                        DialogueLabel.For(definition, _draft.Localization)
+                    );
                 }
 
                 break;
@@ -1137,7 +1135,8 @@ public sealed class DefinitionForm : ViewModelBase
                 {
                     yield return new ReferenceChoice(
                         definition.Id.Value.ToString("D"),
-                        DefinitionLabel.For(definition.Id.Value, definition.Name, _draft.Localization));
+                        DefinitionLabel.For(definition.Id.Value, definition.Name, _draft.Localization)
+                    );
                 }
 
                 break;
@@ -1155,28 +1154,30 @@ public sealed class DefinitionForm : ViewModelBase
         }
     }
 
-    private ReferenceChoice ChoiceForReference(
+    private static ReferenceChoice ChoiceForReference(
         DefinitionFieldSpec spec,
         object? raw,
-        IReadOnlyList<ReferenceChoice> choices)
+        IReadOnlyList<ReferenceChoice> choices
+    )
     {
         if (raw is null || IsEmptyIdentity(raw))
         {
             return ReferenceChoice.None;
         }
 
-        return ReferenceChoiceForIdentity(spec.ValueType, raw, choices, spec.DisplayName);
+        return ReferenceChoiceForIdentity(raw, choices, spec.DisplayName);
     }
 
     private static ReferenceChoice ReferenceChoiceForIdentity(
-        Type targetType,
         object raw,
         IReadOnlyList<ReferenceChoice> choices,
-        string displayName)
+        string displayName
+    )
     {
         var id = IdentityToString(raw);
         var existing = choices.FirstOrDefault(choice =>
-            string.Equals(choice.Id, id, StringComparison.OrdinalIgnoreCase));
+            string.Equals(choice.Id, id, StringComparison.OrdinalIgnoreCase)
+        );
         if (existing is not null)
         {
             return existing;
@@ -1184,17 +1185,13 @@ public sealed class DefinitionForm : ViewModelBase
 
         return new ReferenceChoice(
             id,
-            FormattableString.Invariant($"Missing {displayName.ToLowerInvariant()} {ShortId(id)}"));
+            FormattableString.Invariant($"Missing {displayName.ToLowerInvariant()} {ShortId(id)}")
+        );
     }
 
-    private static string ShortId(string id) =>
-        id.Length > 8 ? id[..8] : id;
+    private static string ShortId(string id) => id.Length > 8 ? id[..8] : id;
 
-    private static object ReferenceToTarget(
-        Type targetType,
-        ReferenceChoice choice,
-        bool optional,
-        string displayName)
+    private static object ReferenceToTarget(Type targetType, ReferenceChoice choice, bool optional, string displayName)
     {
         var nullable = Nullable.GetUnderlyingType(targetType);
         var effective = nullable ?? targetType;
@@ -1202,13 +1199,10 @@ public sealed class DefinitionForm : ViewModelBase
         {
             if (!optional)
             {
-                throw new ArgumentException(
-                    FormattableString.Invariant($"Choose a value for {displayName}."));
+                throw new ArgumentException(FormattableString.Invariant($"Choose a value for {displayName}."));
             }
 
-            return nullable is not null
-                ? null!
-                : EmptyIdentity(effective);
+            return nullable is not null ? null! : EmptyIdentity(effective);
         }
 
         var id = Guid.Parse(choice.Id!);
@@ -1225,7 +1219,8 @@ public sealed class DefinitionForm : ViewModelBase
         {
             value = Activator.CreateInstance(effective, id)
                 ?? throw new InvalidOperationException(
-                    FormattableString.Invariant($"Cannot create '{effective.Name}' from an identity."));
+                    FormattableString.Invariant($"Cannot create '{effective.Name}' from an identity.")
+                );
         }
 
         return value;
@@ -1235,20 +1230,19 @@ public sealed class DefinitionForm : ViewModelBase
         idType.GetField("Empty", BindingFlags.Public | BindingFlags.Static)?.GetValue(null)
         ?? Activator.CreateInstance(idType)!;
 
-    private IEnumerable<ReferenceChoice> NullableEnumChoices(Type valueType)
+    private static IEnumerable<ReferenceChoice> NullableEnumChoices(Type valueType)
     {
         var underlying = Nullable.GetUnderlyingType(valueType) ?? valueType;
         yield return ReferenceChoice.None;
         foreach (var name in Enum.GetNames(underlying))
         {
-            yield return IdChoice(underlying, name);
+            yield return IdChoice(name);
         }
     }
 
-    private static ReferenceChoice IdChoice(Type enumType, string id) =>
-        new(id, DefinitionFormSchema.Humanize(id));
+    private static ReferenceChoice IdChoice(string id) => new(id, DefinitionFormSchema.Humanize(id));
 
-    private static ReferenceChoice ChoiceForEnum(DefinitionFieldSpec spec, object? raw)
+    private static ReferenceChoice ChoiceForEnum(object? raw)
     {
         if (raw is null)
         {
@@ -1261,26 +1255,32 @@ public sealed class DefinitionForm : ViewModelBase
 
     private void RefreshIssues()
     {
-        if (_record is null)
+        if (Record is null)
         {
             SetIssues([]);
             return;
         }
 
         var builder = ImmutableArray.CreateBuilder<DefinitionFormIssue>();
-        builder.AddRange(ModuleReferences.Problems(_record).Select(static problem =>
-            new DefinitionFormIssue(DefinitionFormIssue.InvalidValue, problem)));
-        foreach (var spec in _schema.Fields)
+        builder.AddRange(
+            ModuleReferences
+                .Problems(Record)
+                .Select(static problem => new DefinitionFormIssue(DefinitionFormIssue.InvalidValue, problem))
+        );
+        foreach (var spec in Schema.Fields)
         {
-            var value = spec.Getter(_record);
+            var value = spec.Getter(Record);
             switch (spec.Kind)
             {
                 case DefinitionFieldKind.LocalizationText when spec.IsRequired:
                     if (value is LocalizationKey key && key.IsEmpty)
                     {
-                        builder.Add(new DefinitionFormIssue(
-                            DefinitionFormIssue.RequiredName,
-                            FormattableString.Invariant($"{spec.DisplayName} is required.")));
+                        builder.Add(
+                            new DefinitionFormIssue(
+                                DefinitionFormIssue.RequiredName,
+                                FormattableString.Invariant($"{spec.DisplayName} is required.")
+                            )
+                        );
                     }
 
                     break;
@@ -1288,9 +1288,12 @@ public sealed class DefinitionForm : ViewModelBase
                 case DefinitionFieldKind.Text when spec.IsRequired:
                     if (string.IsNullOrWhiteSpace(value as string))
                     {
-                        builder.Add(new DefinitionFormIssue(
-                            DefinitionFormIssue.InvalidValue,
-                            FormattableString.Invariant($"{spec.DisplayName} is required.")));
+                        builder.Add(
+                            new DefinitionFormIssue(
+                                DefinitionFormIssue.InvalidValue,
+                                FormattableString.Invariant($"{spec.DisplayName} is required.")
+                            )
+                        );
                     }
 
                     break;
@@ -1298,11 +1301,14 @@ public sealed class DefinitionForm : ViewModelBase
                 case DefinitionFieldKind.Reference when spec.IsRequired || !spec.OptionalReference:
                     if (value is null || IsEmptyIdentity(value))
                     {
-                        builder.Add(new DefinitionFormIssue(
-                            spec.ReferenceKind == DefinitionReferenceKind.Asset
-                                ? DefinitionFormIssue.RequiredAsset
-                                : DefinitionFormIssue.RequiredReference,
-                            FormattableString.Invariant($"{spec.DisplayName} is required.")));
+                        builder.Add(
+                            new DefinitionFormIssue(
+                                spec.ReferenceKind == DefinitionReferenceKind.Asset
+                                    ? DefinitionFormIssue.RequiredAsset
+                                    : DefinitionFormIssue.RequiredReference,
+                                FormattableString.Invariant($"{spec.DisplayName} is required.")
+                            )
+                        );
                     }
 
                     break;
@@ -1310,14 +1316,18 @@ public sealed class DefinitionForm : ViewModelBase
                 case DefinitionFieldKind.Reference when !IsEmptyIdentity(value) && value is not null:
                 {
                     var id = IdentityToString(value);
-                    var known = ReferenceChoices(spec).Any(choice =>
-                        string.Equals(choice.Id, id, StringComparison.OrdinalIgnoreCase));
+                    var known = ReferenceChoices(spec)
+                        .Any(choice => string.Equals(choice.Id, id, StringComparison.OrdinalIgnoreCase));
                     if (!known && _draft is not null)
                     {
-                        builder.Add(new DefinitionFormIssue(
-                            DefinitionFormIssue.MissingReference,
-                            FormattableString.Invariant(
-                                $"{spec.DisplayName} refers to a definition that does not exist.")));
+                        builder.Add(
+                            new DefinitionFormIssue(
+                                DefinitionFormIssue.MissingReference,
+                                FormattableString.Invariant(
+                                    $"{spec.DisplayName} refers to a definition that does not exist."
+                                )
+                            )
+                        );
                     }
 
                     break;
@@ -1335,10 +1345,7 @@ public sealed class DefinitionForm : ViewModelBase
 
         SetIssues(builder.ToImmutable());
 
-        void CheckListColumns(
-            IReadOnlyList<DefinitionListColumn> columns,
-            object row,
-            string listDisplay)
+        void CheckListColumns(IReadOnlyList<DefinitionListColumn> columns, object row, string listDisplay)
         {
             foreach (var column in columns)
             {
@@ -1353,13 +1360,16 @@ public sealed class DefinitionForm : ViewModelBase
                 }
 
                 var columnValue = column.Read(row);
-                if (!column.Optional && column.Kind == DefinitionFieldKind.Reference &&
-                    IsEmptyIdentity(columnValue))
+                if (!column.Optional && column.Kind == DefinitionFieldKind.Reference && IsEmptyIdentity(columnValue))
                 {
-                    builder.Add(new DefinitionFormIssue(
-                        DefinitionFormIssue.RequiredReference,
-                        FormattableString.Invariant(
-                            $"Choose an item on every {listDisplay.ToLowerInvariant()} row.")));
+                    builder.Add(
+                        new DefinitionFormIssue(
+                            DefinitionFormIssue.RequiredReference,
+                            FormattableString.Invariant(
+                                $"Choose an item on every {listDisplay.ToLowerInvariant()} row."
+                            )
+                        )
+                    );
                 }
             }
         }
@@ -1367,7 +1377,7 @@ public sealed class DefinitionForm : ViewModelBase
 
     private void SetIssues(ImmutableArray<DefinitionFormIssue> issues)
     {
-        _issues = issues;
+        Issues = issues;
         OnPropertyChanged(nameof(Issues));
     }
 
@@ -1388,15 +1398,21 @@ public sealed class DefinitionForm : ViewModelBase
             return map.IsEmpty;
         }
 
-        if (value is ContentId<ClassDefinition> or ContentId<ItemDefinition> or ContentId<NpcDefinition>
-            or ContentId<ShopDefinition> or ContentId<TilesetDefinition> or ContentId<DialogueDefinition>
-            or ContentId<QuestDefinition>)
+        if (
+            value
+            is ContentId<ClassDefinition>
+                or ContentId<ItemDefinition>
+                or ContentId<NpcDefinition>
+                or ContentId<ShopDefinition>
+                or ContentId<TilesetDefinition>
+                or ContentId<DialogueDefinition>
+                or ContentId<QuestDefinition>
+        )
         {
             return (bool)(value.GetType().GetProperty("IsEmpty")!.GetValue(value) ?? true);
         }
 
-        if (value.GetType().IsGenericType &&
-            value.GetType().GetGenericTypeDefinition() == typeof(ContentId<>))
+        if (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition() == typeof(ContentId<>))
         {
             return (bool)(value.GetType().GetProperty("IsEmpty")!.GetValue(value) ?? true);
         }
@@ -1417,16 +1433,15 @@ public sealed class DefinitionForm : ViewModelBase
         }
 
         var property = value.GetType().GetProperty("Value");
-        return property?.GetValue(value) is Guid id
-            ? id.ToString("D")
-            : value.ToString() ?? string.Empty;
+        return property?.GetValue(value) is Guid id ? id.ToString("D") : value.ToString() ?? string.Empty;
     }
 
     internal static Guid ReadId(object definition)
     {
         var property = definition.GetType().GetProperty("Id")
             ?? throw new InvalidOperationException(
-                FormattableString.Invariant($"'{definition.GetType().Name}' has no identity."));
+                FormattableString.Invariant($"'{definition.GetType().Name}' has no identity.")
+            );
         var value = property.GetValue(definition);
         if (value is null)
         {

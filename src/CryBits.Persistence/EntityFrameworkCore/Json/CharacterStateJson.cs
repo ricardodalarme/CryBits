@@ -1,9 +1,9 @@
+using System.Text.Json;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
-using System.Text.Json;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Json;
 
@@ -23,8 +23,8 @@ public static class CharacterStateJson
     /// <summary>Reads a whole character state.</summary>
     /// <param name="json">The text <see cref="Serialize"/> wrote.</param>
     /// <returns>The state, or <c>persistence.invalid_state</c> when the text is not readable.</returns>
-    public static Result<CharacterState> TryDeserialize(string json) => Read(() => FromSaved(
-        Parse(json, CharacterStateJsonContext.Default.SavedCharacter)));
+    public static Result<CharacterState> TryDeserialize(string json) =>
+        Read(() => FromSaved(Parse(json, CharacterStateJsonContext.Default.SavedCharacter)));
 
     internal static SavedCharacter ToSaved(CharacterState state)
     {
@@ -43,29 +43,50 @@ public static class CharacterStateJson
             new SavedGoods(
                 [.. state.Inventory.Select(slot => new SavedStack(slot.Slot, slot.Item.Value, slot.Amount))],
                 [.. state.Equipment.Select(slot => new SavedWorn(slot.Slot.ToString(), slot.Item.Value))],
-                [.. state.CustomEquipment.Select(slot => new SavedCustomWorn(slot.SlotKey, slot.Copy, slot.Item.Value))],
-                [.. state.Owed.Select(owed => new SavedOwed(owed.Item.Value, owed.Amount, owed.MaxStack))]),
+                [
+                    .. state.CustomEquipment.Select(slot => new SavedCustomWorn(
+                        slot.SlotKey,
+                        slot.Copy,
+                        slot.Item.Value
+                    )),
+                ],
+                [.. state.Owed.Select(owed => new SavedOwed(owed.Item.Value, owed.Amount, owed.MaxStack))]
+            ),
             [.. state.Sections.Select(section => new SavedSection(section.Name, section.Version, section.Data))],
-            state.Floor);
+            state.Floor
+        );
     }
 
     /// <summary>Builds the state, throwing on anything a durable invariant refuses.</summary>
-    internal static CharacterState FromSaved(SavedCharacter saved) => new(
-        new ZoneId(saved.Zone),
-        new MapId(saved.Map),
-        new WorldPosition(saved.X, saved.Y),
-        Named<Direction>(saved.Facing),
-        new ContentId<ClassDefinition>(saved.ClassId),
-        saved.DisplayName,
-        saved.Level,
-        [.. saved.Goods.Bag.Select(slot => new InventorySlotState(slot.Slot, new(slot.Item), slot.Amount))],
-        [.. saved.Goods.Worn.Select(slot => new EquipmentSlotState(Named<EquipmentSlot>(slot.Slot), new(slot.Item)))],
-        saved.PlayedTicks,
-        saved.LastSeenAt,
-        [.. saved.Sections.Select(section => new ModuleSaveSection(section.Name, section.Version, section.Data))],
-        [.. saved.Goods.CustomWorn.Select(slot => new CustomEquipmentSlotState(slot.SlotKey, slot.Copy, new(slot.Item)))],
-        [.. saved.Goods.Owed.Select(owed => new OwedItemState(new(owed.Item), owed.Amount, owed.MaxStack))],
-        saved.Floor);
+    internal static CharacterState FromSaved(SavedCharacter saved) =>
+        new(
+            new ZoneId(saved.Zone),
+            new MapId(saved.Map),
+            new WorldPosition(saved.X, saved.Y),
+            Named<Direction>(saved.Facing),
+            new ContentId<ClassDefinition>(saved.ClassId),
+            saved.DisplayName,
+            saved.Level,
+            [.. saved.Goods.Bag.Select(slot => new InventorySlotState(slot.Slot, new(slot.Item), slot.Amount))],
+            [
+                .. saved.Goods.Worn.Select(slot => new EquipmentSlotState(
+                    Named<EquipmentSlot>(slot.Slot),
+                    new(slot.Item)
+                )),
+            ],
+            saved.PlayedTicks,
+            saved.LastSeenAt,
+            [.. saved.Sections.Select(section => new ModuleSaveSection(section.Name, section.Version, section.Data))],
+            [
+                .. saved.Goods.CustomWorn.Select(slot => new CustomEquipmentSlotState(
+                    slot.SlotKey,
+                    slot.Copy,
+                    new(slot.Item)
+                )),
+            ],
+            [.. saved.Goods.Owed.Select(owed => new OwedItemState(new(owed.Item), owed.Amount, owed.MaxStack))],
+            saved.Floor
+        );
 
     internal static T Parse<T>(string json, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)
         where T : class =>
@@ -81,7 +102,8 @@ public static class CharacterStateJson
         catch (Exception exception) when (exception is JsonException or ArgumentException or NullReferenceException)
         {
             return Result<T>.Fail(
-                PersistenceErrors.InvalidStateError($"The stored character cannot be read: {exception.Message}"));
+                PersistenceErrors.InvalidStateError($"The stored character cannot be read: {exception.Message}")
+            );
         }
     }
 

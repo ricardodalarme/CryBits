@@ -1,5 +1,3 @@
-using CryBits.Contracts.Common;
-using CryBits.Core.Ids;
 using CryBits.Client.Combat;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Inventory;
@@ -8,6 +6,8 @@ using CryBits.Client.Party;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Shops;
 using CryBits.Client.Trade;
+using CryBits.Contracts.Common;
+using CryBits.Core.Ids;
 
 namespace CryBits.Client.Screens;
 

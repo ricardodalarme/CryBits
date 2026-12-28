@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Pipeline.Workspace.Validation;
 
 namespace CryBits.Editor.Services;
@@ -21,6 +22,12 @@ namespace CryBits.Editor.Services;
 public sealed class EditorValidationCoordinator : IDisposable
 {
     private readonly Lock _sync = new();
+
+    [SuppressMessage(
+        "Usage",
+        "CA2213:Disposable fields should be disposed",
+        Justification = "Owned and disposed by its ValidateAsync request; Cancel only signals it."
+    )]
     private CancellationTokenSource? _pending;
     private int _generation;
     private bool _disposed;
@@ -33,8 +40,9 @@ public sealed class EditorValidationCoordinator : IDisposable
     /// <exception cref="ArgumentNullException"><paramref name="validate"/> is <see langword="null"/>.</exception>
     public async Task<WorkspaceValidationResult?> ValidateAsync(
         Func<CancellationToken, Task<WorkspaceValidationResult>> validate,
-        CancellationToken ct = default,
-        TimeSpan debounce = default)
+        TimeSpan debounce = default,
+        CancellationToken ct = default
+    )
     {
         ArgumentNullException.ThrowIfNull(validate);
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -58,9 +66,7 @@ public sealed class EditorValidationCoordinator : IDisposable
             }
 
             var result = await validate(current.Token).ConfigureAwait(false);
-            return generation == Volatile.Read(ref _generation) && !current.IsCancellationRequested
-                ? result
-                : null;
+            return generation == Volatile.Read(ref _generation) && !current.IsCancellationRequested ? result : null;
         }
         catch (OperationCanceledException) when (current.IsCancellationRequested)
         {

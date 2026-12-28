@@ -20,8 +20,6 @@ namespace CryBits.Client.Input;
 /// </remarks>
 public sealed class InputState
 {
-    private InputActionMap _map;
-    private InputSample _current = InputSample.Empty;
     private ulong _down;
     private ulong _previous;
     private bool _hasSample;
@@ -33,26 +31,26 @@ public sealed class InputState
     {
         ArgumentNullException.ThrowIfNull(map);
 
-        _map = map;
+        Map = map;
     }
 
     /// <summary>The action map that currently resolves samples.</summary>
-    public InputActionMap Map => _map;
+    public InputActionMap Map { get; private set; }
 
     /// <summary>The most recent sample, or <see cref="InputSample.Empty"/> before the first one.</summary>
-    public InputSample Current => _current;
+    public InputSample Current { get; private set; } = InputSample.Empty;
 
     /// <summary>The number of samples applied since construction.</summary>
     public long SampleCount { get; private set; }
 
     /// <summary>The pointer X of the most recent sample.</summary>
-    public int MouseX => _current.MouseX;
+    public int MouseX => Current.MouseX;
 
     /// <summary>The pointer Y of the most recent sample.</summary>
-    public int MouseY => _current.MouseY;
+    public int MouseY => Current.MouseY;
 
     /// <summary>The wheel delta of the most recent sample.</summary>
-    public int WheelDelta => _current.WheelDelta;
+    public int WheelDelta => Current.WheelDelta;
 
     /// <summary>Applies one sample and computes the pressed and released edges.</summary>
     /// <param name="sample">The sample for this frame.</param>
@@ -62,11 +60,11 @@ public sealed class InputState
     /// </remarks>
     public void Sample(in InputSample sample)
     {
-        ulong next = Resolve(_map, sample);
+        var next = Resolve(Map, sample);
 
         _previous = _hasSample ? _down : 0UL;
         _down = next;
-        _current = sample;
+        Current = sample;
         _hasSample = true;
         SampleCount++;
     }
@@ -95,8 +93,8 @@ public sealed class InputState
     {
         ArgumentNullException.ThrowIfNull(map);
 
-        _map = map;
-        ulong resolved = Resolve(map, _current);
+        Map = map;
+        var resolved = Resolve(map, Current);
         _down = resolved;
         _previous = resolved;
     }
@@ -105,7 +103,7 @@ public sealed class InputState
     {
         ulong bits = 0;
 
-        foreach (InputAction action in InputActions.All)
+        foreach (var action in InputActions.All)
         {
             if (map.IsActive(action, sample))
             {

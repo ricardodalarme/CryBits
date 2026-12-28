@@ -16,12 +16,16 @@ public readonly record struct EntityVisualContext(
     EntityKind Kind,
     WorldPosition Position,
     Direction Facing,
-    DrawListBuilder DrawList);
+    DrawListBuilder DrawList
+);
 
 /// <summary>An entity visual overlay registered by a client module for one replicated component.</summary>
 public abstract class EntityVisual
 {
-    private protected EntityVisual(string name, string module) => (Name, Module) = (name, module);
+    private protected EntityVisual(string name, string module)
+    {
+        (Name, Module) = (name, module);
+    }
 
     /// <summary>The visual's registered name.</summary>
     public string Name { get; }
@@ -37,10 +41,8 @@ public abstract class EntityVisual
     public abstract bool TryDraw(IComponentSource source, in EntityVisualContext context);
 }
 
-internal sealed class EntityVisual<TComponent>(
-    string name,
-    string module,
-    Action<TComponent, EntityVisualContext> draw) : EntityVisual(name, module)
+internal sealed class EntityVisual<TComponent>(string name, string module, Action<TComponent, EntityVisualContext> draw)
+    : EntityVisual(name, module)
     where TComponent : unmanaged
 {
     public override Type ComponentType => typeof(TComponent);
@@ -61,7 +63,10 @@ internal sealed class EntityVisual<TComponent>(
 /// <summary>A reaction that maps a replicated module event to an optional sound asset.</summary>
 public abstract class ModuleEventSound
 {
-    private protected ModuleEventSound(string name, string module) => (Name, Module) = (name, module);
+    private protected ModuleEventSound(string name, string module)
+    {
+        (Name, Module) = (name, module);
+    }
 
     /// <summary>The registered name of this event-sound mapping.</summary>
     public string Name { get; }
@@ -76,10 +81,8 @@ public abstract class ModuleEventSound
     public abstract bool TrySelect(object value, out AssetId sound);
 }
 
-internal sealed class ModuleEventSound<TEvent>(
-    string name,
-    string module,
-    Func<TEvent, AssetId?> select) : ModuleEventSound(name, module)
+internal sealed class ModuleEventSound<TEvent>(string name, string module, Func<TEvent, AssetId?> select)
+    : ModuleEventSound(name, module)
     where TEvent : struct
 {
     public override Type EventType => typeof(TEvent);
@@ -112,8 +115,7 @@ public sealed class ClientModuleBridge
     }
 
     /// <summary>Reads a named module value from <paramref name="source"/> as display text.</summary>
-    public string? ReadValue(string name, IComponentSource source) =>
-        _client.Value(name)?.Text(source);
+    public string? ReadValue(string name, IComponentSource source) => _client.Value(name)?.Text(source);
 
     /// <summary>Invokes a named module action (e.g. from a Gum button) through <paramref name="sink"/>.</summary>
     public bool TryInvokeAction(string action, in InputContext input, ICommandSink sink) =>

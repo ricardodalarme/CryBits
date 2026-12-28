@@ -1,9 +1,9 @@
 using CryBits.Content.Maps;
+using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Movement.Collision;
 
-namespace CryBits.Simulation.Tests.Motion;
+namespace CryBits.Simulation.Tests.Movement;
 
 /// <summary>
 /// An in-memory collision view used by the kernel tests: a rectangular map with an explicit blocked
@@ -27,12 +27,10 @@ internal sealed class TestCollisionMap : IMapCollision
     public Func<MapId, TilePosition, EntityHandle, bool>? Occupancy { get; set; }
 
     /// <inheritdoc />
-    public bool IsInBounds(MapId map, TilePosition tile) =>
-        map == MapId && Bounds.Contains(tile);
+    public bool IsInBounds(MapId map, TilePosition tile) => map == MapId && Bounds.Contains(tile);
 
     /// <inheritdoc />
-    public bool IsBlocked(MapId map, TilePosition tile) =>
-        IsBlocked(map, tile, EntityHandle.None);
+    public bool IsBlocked(MapId map, TilePosition tile) => IsBlocked(map, tile, EntityHandle.None);
 
     /// <inheritdoc />
     public bool IsBlocked(MapId map, TilePosition tile, EntityHandle ignore)

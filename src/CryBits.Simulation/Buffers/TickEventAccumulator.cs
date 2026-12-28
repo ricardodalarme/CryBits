@@ -63,9 +63,6 @@ public sealed class TickEventAccumulator : IPhaseEventSink
 
     private readonly TypedStoreSet _facts = new();
     private readonly List<Action<EventBuffer>> _extraCaptures = [];
-    private readonly int _capacity;
-    private int _dropped;
-    private int _lastCapturedPhase = -1;
 
     /// <summary>Creates an empty accumulator.</summary>
     /// <param name="capacityPerType">
@@ -77,7 +74,7 @@ public sealed class TickEventAccumulator : IPhaseEventSink
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacityPerType);
 
-        _capacity = capacityPerType;
+        CapacityPerType = capacityPerType;
     }
 
     /// <summary>The number of facts the batch currently retains, across every type.</summary>
@@ -89,10 +86,10 @@ public sealed class TickEventAccumulator : IPhaseEventSink
     /// changed and the next snapshot carries it. The count exists so the condition is observable instead of
     /// silent.
     /// </remarks>
-    public int DroppedCount => _dropped;
+    public int DroppedCount { get; private set; }
 
     /// <summary>The per-type capacity of the batch.</summary>
-    public int CapacityPerType => _capacity;
+    public int CapacityPerType { get; }
 
     /// <summary>The event buffer phase the batch captured last, or <c>-1</c> when it captured nothing.</summary>
     /// <remarks>
@@ -100,7 +97,7 @@ public sealed class TickEventAccumulator : IPhaseEventSink
     /// instead of duplicating every fact, which keeps a host that calls a boundary twice from doubling the
     /// batch of one tick.
     /// </remarks>
-    public int LastCapturedPhase => _lastCapturedPhase;
+    public int LastCapturedPhase { get; private set; } = -1;
 
     /// <summary>Appends the generation the boundary just closed.</summary>
     /// <param name="events">The event buffer of the phase that completed.</param>
@@ -118,12 +115,12 @@ public sealed class TickEventAccumulator : IPhaseEventSink
         ArgumentNullException.ThrowIfNull(events);
 
         var phase = events.Phase;
-        if (phase < 0 || phase == _lastCapturedPhase)
+        if (phase < 0 || phase == LastCapturedPhase)
         {
             return;
         }
 
-        _lastCapturedPhase = phase;
+        LastCapturedPhase = phase;
 
         for (var index = 0; index < _extraCaptures.Count; index++)
         {
@@ -156,8 +153,8 @@ public sealed class TickEventAccumulator : IPhaseEventSink
     public void Reset()
     {
         _facts.ClearValues();
-        _dropped = 0;
-        _lastCapturedPhase = -1;
+        DroppedCount = 0;
+        LastCapturedPhase = -1;
     }
 
     /// <summary>Appends one type's closed generation up to the per-type capacity.</summary>
@@ -171,14 +168,17 @@ public sealed class TickEventAccumulator : IPhaseEventSink
             return;
         }
 
-        var room = _capacity - _facts.CountOf<T>();
-        var accepted = room <= 0 ? 0 : room < events.Length ? room : events.Length;
+        var room = CapacityPerType - _facts.CountOf<T>();
+        var accepted =
+            room <= 0 ? 0
+            : room < events.Length ? room
+            : events.Length;
 
         for (var index = 0; index < accepted; index++)
         {
             _facts.Add(events[index]);
         }
 
-        _dropped += events.Length - accepted;
+        DroppedCount += events.Length - accepted;
     }
 }

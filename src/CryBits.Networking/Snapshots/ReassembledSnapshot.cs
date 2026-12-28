@@ -7,4 +7,5 @@ namespace CryBits.Networking.Snapshots;
 public readonly record struct ReassembledSnapshot(
     uint SnapshotSequence,
     byte FragmentCount,
-    ReadOnlyMemory<byte> Payload);
+    ReadOnlyMemory<byte> Payload
+);

@@ -44,9 +44,7 @@ public sealed class UdpClientConnectionFactory : IClientConnectionFactory
         deadline.CancelAfter(TimeSpan.FromSeconds(_options.HandshakeTimeoutSeconds));
         try
         {
-            ISessionChannel channel = await client
-                .ConnectSecureAsync(Address, credential, deadline.Token)
-                .ConfigureAwait(false);
+            var channel = await client.ConnectSecureAsync(Address, credential, deadline.Token).ConfigureAwait(false);
             return new OwnedTransportClientConnection(channel, client);
         }
         catch
@@ -85,8 +83,8 @@ public sealed class UdpClientConnectionFactory : IClientConnectionFactory
         public ValueTask SendFramedAsync(
             ChannelKind channel,
             ReadOnlyMemory<byte> framedPayload,
-            CancellationToken ct) =>
-            _connection.SendFramedAsync(channel, framedPayload, ct);
+            CancellationToken ct
+        ) => _connection.SendFramedAsync(channel, framedPayload, ct);
 
         public async ValueTask CloseAsync(TransportCloseReason reason)
         {

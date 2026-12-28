@@ -1,5 +1,4 @@
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -20,7 +19,8 @@ public readonly record struct GatheringJob(
     long StartTick,
     long FinishTick,
     MapId Map,
-    WorldPosition At) : IPlaceBound<GatheringJob>, IClientForm<GatheringJob>
+    WorldPosition At
+) : IPlaceBound<GatheringJob>, IClientForm<GatheringJob>
 {
     /// <summary>The handle of the spot is the server's own.</summary>
     public static GatheringJob ForClients(GatheringJob value) => value with { Node = EntityHandle.None };

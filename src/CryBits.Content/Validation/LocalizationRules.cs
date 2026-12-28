@@ -35,8 +35,10 @@ internal static class LocalizationRules
                 context.Error(
                     ValidationCodes.MissingKey,
                     FormattableString.Invariant(
-                        $"The fallback locale '{context.Localization.FallbackLocale}' does not define the key '{key.Value}'."),
-                    key.Value);
+                        $"The fallback locale '{context.Localization.FallbackLocale}' does not define the key '{key.Value}'."
+                    ),
+                    key.Value
+                );
             }
         }
     }
@@ -56,8 +58,10 @@ internal static class LocalizationRules
                 context.Warning(
                     ValidationCodes.EmptyTranslation,
                     FormattableString.Invariant(
-                        $"The locale '{locale}' defines the key '{entry.Key.Value}' with empty text."),
-                    entry.Key.Value);
+                        $"The locale '{locale}' defines the key '{entry.Key.Value}' with empty text."
+                    ),
+                    entry.Key.Value
+                );
             }
         }
     }
@@ -66,8 +70,8 @@ internal static class LocalizationRules
     {
         var keys = new List<LocalizationKey>();
         var seen = new HashSet<LocalizationKey>();
-        var roots = context.Definitions.Catalogs
-            .SelectMany(static catalog => catalog.Definitions)
+        var roots = context
+            .Definitions.Catalogs.SelectMany(static catalog => catalog.Definitions)
             .Concat(context.Maps.Items.Select(static map => (object)map.Definition));
 
         foreach (var root in roots)

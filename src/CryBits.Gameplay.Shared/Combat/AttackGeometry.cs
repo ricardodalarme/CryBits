@@ -24,9 +24,11 @@ public static class AttackGeometry
     /// <param name="weapon">The weapon's attack profile, or <see langword="null"/> for bare hands.</param>
     /// <returns>The reach in world units, capped at <see cref="MaxReachTiles"/>.</returns>
     public static int ReachUnits(in CombatRules rules, WeaponProfile? weapon) =>
-        (int)Math.Min(
-            (weapon?.RangeTiles ?? rules.AttackRangeTiles) * (long)WorldUnits.PerTile,
-            MaxReachTiles * (long)WorldUnits.PerTile);
+        (int)
+            Math.Min(
+                (weapon?.RangeTiles ?? rules.AttackRangeTiles) * (long)WorldUnits.PerTile,
+                MaxReachTiles * (long)WorldUnits.PerTile
+            );
 
     /// <summary>Determines whether two bodies are no farther apart than a reach.</summary>
     /// <param name="attacker">The attacker's centre.</param>
@@ -101,13 +103,18 @@ public static class AttackGeometry
     /// <param name="target">The target's centre.</param>
     /// <param name="reach">The gap the attack crosses, in world units.</param>
     /// <returns><see langword="true"/> when the shape includes the target.</returns>
-    public static bool InShape(WeaponShape shape, in Position attacker, WorldPosition target, int reach) => shape switch
-    {
-        WeaponShape.Arc => InArc(attacker.World, attacker.Facing, target, reach),
-        WeaponShape.Line => InLine(attacker.World, attacker.Facing, target, reach),
-        WeaponShape.Circle or WeaponShape.Target or WeaponShape.Projectile => InReach(attacker.World, target, reach),
-        _ => false,
-    };
+    public static bool InShape(WeaponShape shape, in Position attacker, WorldPosition target, int reach) =>
+        shape switch
+        {
+            WeaponShape.Arc => InArc(attacker.World, attacker.Facing, target, reach),
+            WeaponShape.Line => InLine(attacker.World, attacker.Facing, target, reach),
+            WeaponShape.Circle or WeaponShape.Target or WeaponShape.Projectile => InReach(
+                attacker.World,
+                target,
+                reach
+            ),
+            _ => false,
+        };
 
     /// <summary>
     /// Determines whether an attacker can reach a target when it turns to face it. This is the check

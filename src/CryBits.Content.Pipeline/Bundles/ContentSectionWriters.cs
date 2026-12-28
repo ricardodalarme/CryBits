@@ -1,14 +1,12 @@
-using CryBits.Content.Reading;
-using CryBits.Content.Serialization;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
-using CryBits.Content.Maps;
-using CryBits.Content.Rules;
-using CryBits.Core.Ids;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Immutable;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Reading;
+using CryBits.Content.Rules;
+using CryBits.Content.Serialization;
 
 namespace CryBits.Content.Pipeline.Bundles;
 
@@ -223,4 +221,5 @@ internal sealed record BundleMetadata(
     int LocaleCount,
     int UiDocumentCount,
     int ErrorCount,
-    int WarningCount);
+    int WarningCount
+);

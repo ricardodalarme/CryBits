@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using CryBits.Core.Results;
 
-namespace CryBits.Persistence.Backup;
+namespace CryBits.Persistence.EntityFrameworkCore.Archive;
 
 /// <summary>
 /// Reads and writes the outer backup package envelope and safe archive paths.
@@ -42,14 +42,16 @@ internal static class BackupPackage
         if (file.Length < HeaderLength || !file[..Magic.Length].SequenceEqual(Magic))
         {
             return Result<(byte[], bool)>.Fail(
-                BackupErrors.InvalidFormatError("The file is not a CryBits backup package."));
+                BackupErrors.InvalidFormatError("The file is not a CryBits backup package.")
+            );
         }
 
         var flags = file[Magic.Length];
         if ((flags & ~FlagEncrypted) != 0)
         {
             return Result<(byte[], bool)>.Fail(
-                BackupErrors.InvalidFormatError("The backup package uses unknown flags."));
+                BackupErrors.InvalidFormatError("The backup package uses unknown flags.")
+            );
         }
 
         var encrypted = (flags & FlagEncrypted) != 0;
@@ -62,7 +64,8 @@ internal static class BackupPackage
         if (string.IsNullOrEmpty(password))
         {
             return Result<(byte[], bool)>.Fail(
-                BackupErrors.WrongPasswordError("This backup is password protected; supply the password."));
+                BackupErrors.WrongPasswordError("This backup is password protected; supply the password.")
+            );
         }
 
         var decrypted = BackupCrypto.Decrypt(body, password);
@@ -81,8 +84,7 @@ internal static class BackupPackage
         var entry = archive.GetEntry(BackupFormat.ManifestEntry);
         if (entry is null)
         {
-            return Result<BackupManifest>.Fail(
-                BackupErrors.InvalidFormatError("The backup package has no manifest."));
+            return Result<BackupManifest>.Fail(BackupErrors.InvalidFormatError("The backup package has no manifest."));
         }
 
         try
@@ -90,26 +92,32 @@ internal static class BackupPackage
             using var stream = entry.Open();
             var manifest = System.Text.Json.JsonSerializer.Deserialize(
                 stream,
-                BackupJsonContext.Default.BackupManifest);
+                BackupJsonContext.Default.BackupManifest
+            );
             if (manifest is null || !manifest.IsSupported)
             {
                 return Result<BackupManifest>.Fail(
                     BackupErrors.InvalidFormatError(
-                        $"The backup manifest is unsupported (format {manifest?.FormatVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "missing"})."));
+                        $"The backup manifest is unsupported (format {manifest?.FormatVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "missing"})."
+                    )
+                );
             }
 
-            if (string.IsNullOrWhiteSpace(manifest.DatabaseEntry) || manifest.Files is null)
+            if (string.IsNullOrWhiteSpace(manifest.DatabaseEntry) || manifest.Files.IsDefault)
             {
                 return Result<BackupManifest>.Fail(
-                    BackupErrors.InvalidFormatError("The backup manifest is incomplete."));
+                    BackupErrors.InvalidFormatError("The backup manifest is incomplete.")
+                );
             }
 
             return Result<BackupManifest>.Ok(manifest);
         }
-        catch (Exception exception) when (exception is System.Text.Json.JsonException or NotSupportedException or IOException)
+        catch (Exception exception)
+            when (exception is System.Text.Json.JsonException or NotSupportedException or IOException)
         {
             return Result<BackupManifest>.Fail(
-                BackupErrors.InvalidFormatError("The backup manifest cannot be read: " + exception.Message));
+                BackupErrors.InvalidFormatError("The backup manifest cannot be read: " + exception.Message)
+            );
         }
     }
 
@@ -118,7 +126,11 @@ internal static class BackupPackage
     /// <returns><see langword="true"/> when the path is a safe relative path.</returns>
     public static bool IsSafeEntryPath(string entryPath)
     {
-        if (string.IsNullOrEmpty(entryPath) || entryPath.StartsWith('/') || entryPath.Contains('\\', StringComparison.Ordinal))
+        if (
+            string.IsNullOrEmpty(entryPath)
+            || entryPath.StartsWith('/', StringComparison.Ordinal)
+            || entryPath.Contains('\\', StringComparison.Ordinal)
+        )
         {
             return false;
         }
@@ -175,29 +187,27 @@ internal static class BackupPackage
 
         var root = Path.GetFullPath(target);
         Directory.CreateDirectory(root);
-        var prefix = root.EndsWith(Path.DirectorySeparatorChar)
+        var prefix = root.EndsWith(Path.DirectorySeparatorChar, StringComparison.Ordinal)
             ? root
             : root + Path.DirectorySeparatorChar;
 
         foreach (var entry in archive.Entries)
         {
             var name = entry.FullName;
-            if (name.EndsWith('/'))
+            if (name.EndsWith('/', StringComparison.Ordinal))
             {
                 continue;
             }
 
             if (!IsSafeEntryPath(name))
             {
-                return Result.Fail(
-                    BackupErrors.CorruptError($"The backup entry '{name}' escapes the restore folder."));
+                return Result.Fail(BackupErrors.CorruptError($"The backup entry '{name}' escapes the restore folder."));
             }
 
             var destination = Path.GetFullPath(Path.Combine(root, name.Replace('/', Path.DirectorySeparatorChar)));
             if (!destination.StartsWith(prefix, StringComparison.Ordinal))
             {
-                return Result.Fail(
-                    BackupErrors.CorruptError($"The backup entry '{name}' escapes the restore folder."));
+                return Result.Fail(BackupErrors.CorruptError($"The backup entry '{name}' escapes the restore folder."));
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);

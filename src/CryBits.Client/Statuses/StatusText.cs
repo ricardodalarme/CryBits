@@ -1,7 +1,7 @@
-using CryBits.Client.Screens;
-using CryBits.Core.Ids;
 using System.Globalization;
 using System.Text;
+using CryBits.Client.Screens;
+using CryBits.Core.Ids;
 
 namespace CryBits.Client.Statuses;
 

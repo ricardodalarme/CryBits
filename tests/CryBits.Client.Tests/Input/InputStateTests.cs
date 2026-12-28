@@ -94,11 +94,14 @@ public sealed class InputStateTests
     [Fact]
     public void MapDeadzone_GatesTheAnalogBindings()
     {
-        var state = new InputState(InputActionMap.Parse(
-            """
-            deadzone = 0.2
-            MoveUp = GamepadLeftStickUp
-            """));
+        var state = new InputState(
+            InputActionMap.Parse(
+                """
+                deadzone = 0.2
+                MoveUp = GamepadLeftStickUp
+                """
+            )
+        );
 
         state.Sample(new InputSample([], leftStickY: 0.1f));
         Assert.False(state.IsDown(InputAction.MoveUp));
@@ -134,11 +137,14 @@ public sealed class InputStateTests
     [Fact]
     public void WheelMotionProducesEdgesAcrossFrames()
     {
-        var state = new InputState(InputActionMap.Parse(
-            """
-            Menu = MouseWheelUp
-            Inventory = MouseWheelDown
-            """));
+        var state = new InputState(
+            InputActionMap.Parse(
+                """
+                Menu = MouseWheelUp
+                Inventory = MouseWheelDown
+                """
+            )
+        );
 
         state.Sample(new InputSample([], wheelDelta: 1));
         Assert.True(state.WasPressed(InputAction.Menu));

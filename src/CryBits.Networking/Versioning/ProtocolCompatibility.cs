@@ -37,7 +37,8 @@ public static class ProtocolCompatibility
         ContentHash clientSchemaHash,
         ContentHash serverSchemaHash,
         ulong requiredCapabilities,
-        ulong clientCapabilities)
+        ulong clientCapabilities
+    )
     {
         if (client.Major != server.Major)
         {
@@ -85,20 +86,24 @@ public static class ProtocolCompatibility
             case CompatibilityResult.MajorMismatch:
                 return new ProtocolRejection(
                     ProtocolErrorCode.VersionMismatch,
-                    "Protocol major version mismatch: the client and server builds are not compatible.");
+                    "Protocol major version mismatch: the client and server builds are not compatible."
+                );
             case CompatibilityResult.SchemaMismatch:
                 return new ProtocolRejection(
                     ProtocolErrorCode.SchemaMismatch,
-                    "Update required: the client and server were built from different contracts.");
+                    "Update required: the client and server were built from different contracts."
+                );
             case CompatibilityResult.MissingCapability:
                 return new ProtocolRejection(
                     ProtocolErrorCode.VersionMismatch,
-                    "Protocol capability mismatch: the peer does not offer a capability this build requires.");
+                    "Protocol capability mismatch: the peer does not offer a capability this build requires."
+                );
             default:
                 throw new ArgumentOutOfRangeException(
                     nameof(result),
                     result,
-                    "A compatible comparison cannot be reported as an error.");
+                    "A compatible comparison cannot be reported as an error."
+                );
         }
     }
 
@@ -108,7 +113,7 @@ public static class ProtocolCompatibility
     /// <returns>The required bits the peer did not advertise, as invariant hexadecimal text.</returns>
     public static string FormatMissingCapabilities(ulong required, ulong advertised)
     {
-        ulong missing = required & ~advertised;
+        var missing = required & ~advertised;
         return "0x" + missing.ToString("x16", CultureInfo.InvariantCulture);
     }
 }

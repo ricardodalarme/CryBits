@@ -1,10 +1,9 @@
-using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
-using CryBits.Core.Ids;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
+using CryBits.Core.Ids;
 using Mining.Shared;
-using Xunit;
 
 namespace CryBits.Contracts.Tests.Modules;
 
@@ -44,7 +43,8 @@ public readonly partial record struct Everything(
     int? Maybe,
     EntityHandle Who,
     Three Numbers,
-    ImmutableArray<Line> Lines)
+    ImmutableArray<Line> Lines
+)
 {
     public int Extra { get; init; }
 
@@ -59,9 +59,20 @@ public sealed partial class WireContractTests
         numbers[0] = 1;
         numbers[2] = -3;
         return new Everything(
-            true, -2, 7777, 'ç', long.MinValue, ulong.MaxValue, new Guid("0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b"),
-            Tone.Loud, Marks.Star | Marks.Pin, 9, new EntityHandle(4, 2), numbers,
-            [new Line("olá", new ContentId<OreDefinition>(Guid.AllBitsSet)), new Line("", default)])
+            true,
+            -2,
+            7777,
+            'ç',
+            long.MinValue,
+            ulong.MaxValue,
+            new Guid("0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b"),
+            Tone.Loud,
+            Marks.Star | Marks.Pin,
+            9,
+            new EntityHandle(4, 2),
+            numbers,
+            [new Line("olá", new ContentId<OreDefinition>(Guid.AllBitsSet)), new Line("", default)]
+        )
         {
             Extra = 5,
         };
@@ -75,7 +86,10 @@ public sealed partial class WireContractTests
 
         Assert.True(WireContract.TryRead<Everything>(bytes, out var received));
         Assert.Equal(bytes, WireContract.ToBytes(received));
-        Assert.Equal((sent.Big, sent.Huge, sent.Maybe, sent.Who, sent.Extra, sent.Marks), (received.Big, received.Huge, received.Maybe, received.Who, received.Extra, received.Marks));
+        Assert.Equal(
+            (sent.Big, sent.Huge, sent.Maybe, sent.Who, sent.Extra, sent.Marks),
+            (received.Big, received.Huge, received.Maybe, received.Who, received.Extra, received.Marks)
+        );
         Assert.Equal(sent.Lines, received.Lines);
         Assert.Equal(-3, received.Numbers[2]);
     }
@@ -153,8 +167,9 @@ public sealed partial class WireContractTests
         var sent = new Card(new EntityHandle(2, 7), 5);
         var bytes = WireContract.ToBytes(sent, h => new EntityHandle(h.Index + 100, h.Generation + 1));
 
-        Assert.True(WireContract.TryRead<Card>(
-            bytes, h => new EntityHandle(h.Index - 100, h.Generation - 1), out var received));
+        Assert.True(
+            WireContract.TryRead<Card>(bytes, h => new EntityHandle(h.Index - 100, h.Generation - 1), out var received)
+        );
 
         Assert.Equal(sent, received);
         Assert.True(WireContract.TryRead<Card>(bytes, out var untranslated));

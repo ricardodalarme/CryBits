@@ -24,7 +24,8 @@ public readonly record struct FontGlyph(
     RectF Source,
     int OffsetX,
     int OffsetY,
-    int Advance);
+    int Advance
+);
 
 /// <summary>
 /// A kerning adjustment applied between two adjacent codepoints.

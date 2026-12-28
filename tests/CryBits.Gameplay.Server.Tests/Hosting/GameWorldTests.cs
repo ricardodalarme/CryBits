@@ -5,12 +5,9 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Tests.Domain;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Tests.Systems.Inventory;
-using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Party;
 using CryBits.Gameplay.Shared.Trade;
-using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Game;
 
 namespace CryBits.Gameplay.Server.Tests.Hosting;
@@ -54,9 +51,19 @@ public sealed class GameWorldTests
         Assert.True(game.Build(content));
         Assert.True(game.TryGet(Zone, out var plan));
         var a = GameWorldTestKit.AddPlayer(
-            plan.Zone, 1, DomainTestKit.Map, new TilePosition(2, 1), DomainTestKit.Inventory((InventoryTestKit.Gold, 10)));
+            plan.Zone,
+            1,
+            DomainTestKit.Map,
+            new TilePosition(2, 1),
+            DomainTestKit.Inventory((InventoryTestKit.Gold, 10))
+        );
         var b = GameWorldTestKit.AddPlayer(
-            plan.Zone, 2, DomainTestKit.Map, new TilePosition(3, 1), DomainTestKit.Inventory((InventoryTestKit.Sword, 1)));
+            plan.Zone,
+            2,
+            DomainTestKit.Map,
+            new TilePosition(3, 1),
+            DomainTestKit.Inventory((InventoryTestKit.Sword, 1))
+        );
         var trade = new Trade(game, ledger, layout, a, b);
         game.Submit(Zone, new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
         game.Submit(Zone, new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 10)));

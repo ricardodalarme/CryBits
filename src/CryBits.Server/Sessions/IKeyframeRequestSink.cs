@@ -47,7 +47,5 @@ public sealed class DiscardingKeyframeRequestSink : IKeyframeRequestSink
     public static DiscardingKeyframeRequestSink Instance { get; } = new();
 
     /// <inheritdoc />
-    public void Request(SessionId session, ReadOnlyMemory<byte> payload)
-    {
-    }
+    public void Request(SessionId session, ReadOnlyMemory<byte> payload) { }
 }

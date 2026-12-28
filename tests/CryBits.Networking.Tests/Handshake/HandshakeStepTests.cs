@@ -1,5 +1,5 @@
-using CryBits.Networking.Handshake;
 using CryBits.Networking.Errors;
+using CryBits.Networking.Handshake;
 
 namespace CryBits.Networking.Tests.Handshake;
 

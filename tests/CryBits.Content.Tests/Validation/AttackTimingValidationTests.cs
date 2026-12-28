@@ -22,25 +22,22 @@ public sealed class AttackTimingValidationTests
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
 
-        Assert.Contains(
-            report.Diagnostics,
-            diagnostic => diagnostic.Message.Contains("attack wind-up, hit, recovery", StringComparison.Ordinal));
+        Assert.Contains(report.Diagnostics, diagnostic =>
+            diagnostic.Message.Contains("attack wind-up, hit, recovery", StringComparison.Ordinal)
+        );
     }
 
     /// <summary>A rule set whose three timing parts overflow a whole number of ticks is reported.</summary>
     [Fact]
     public void Rules_whose_attack_cycle_overflows_are_reported()
     {
-        var rules = GameRules.Default with
-        {
-            Combat = new CombatRules(10, 1, 0, 1500, int.MaxValue, 1, 1, 1),
-        };
+        var rules = GameRules.Default with { Combat = new CombatRules(10, 1, 0, 1500, int.MaxValue, 1, 1, 1) };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(rules: rules));
 
-        Assert.Contains(
-            report.Diagnostics,
-            diagnostic => diagnostic.Message.Contains("fit in a whole number", StringComparison.Ordinal));
+        Assert.Contains(report.Diagnostics, diagnostic =>
+            diagnostic.Message.Contains("fit in a whole number", StringComparison.Ordinal)
+        );
     }
 
     /// <summary>The rules cannot turn an unarmed swing into a shot, which needs a weapon.</summary>
@@ -54,8 +51,8 @@ public sealed class AttackTimingValidationTests
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(rules: rules));
 
-        Assert.Contains(
-            report.Diagnostics,
-            diagnostic => diagnostic.Message.Contains("only a weapon fires a shot", StringComparison.Ordinal));
+        Assert.Contains(report.Diagnostics, diagnostic =>
+            diagnostic.Message.Contains("only a weapon fires a shot", StringComparison.Ordinal)
+        );
     }
 }

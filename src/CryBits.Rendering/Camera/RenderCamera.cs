@@ -1,5 +1,4 @@
 using CryBits.Core.Math;
-using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 
 namespace CryBits.Rendering.Camera;
@@ -23,8 +22,6 @@ namespace CryBits.Rendering.Camera;
 /// </remarks>
 public sealed class RenderCamera
 {
-    private CameraView _view;
-
     /// <summary>Creates a camera at the world origin.</summary>
     /// <param name="viewportWidth">The viewport width in pixels; must be positive.</param>
     /// <param name="viewportHeight">The viewport height in pixels; must be positive.</param>
@@ -35,33 +32,34 @@ public sealed class RenderCamera
     /// <exception cref="ArgumentOutOfRangeException">A dimension or the scale is not positive.</exception>
     public RenderCamera(int viewportWidth, int viewportHeight, int worldUnitsPerPixel = 32)
     {
-        _view = new CameraView(0, 0, 1, worldUnitsPerPixel, viewportWidth, viewportHeight);
+        View = new CameraView(0, 0, 1, worldUnitsPerPixel, viewportWidth, viewportHeight);
     }
 
     /// <summary>Creates a camera from an existing view.</summary>
     /// <param name="view">The initial view.</param>
     public RenderCamera(CameraView view)
     {
-        _view = Snap(view);
+        View = Snap(view);
     }
 
     /// <summary>The current immutable view.</summary>
-    public CameraView View => _view;
+    public CameraView View { get; private set; }
 
     /// <summary>The viewport width in pixels.</summary>
-    public int ViewportWidth => _view.ViewportWidth;
+    public int ViewportWidth => View.ViewportWidth;
 
     /// <summary>The viewport height in pixels.</summary>
-    public int ViewportHeight => _view.ViewportHeight;
+    public int ViewportHeight => View.ViewportHeight;
 
     /// <summary>The world position drawn at screen pixel zero.</summary>
-    public WorldPosition Origin => _view.Origin;
+    public WorldPosition Origin => View.Origin;
 
     /// <summary>The number of world units covered by one viewport width.</summary>
-    public int ViewportWidthUnits => (int)FloorDiv((long)_view.ViewportWidth * _view.ZoomDenominator, _view.ZoomNumerator);
+    public int ViewportWidthUnits => (int)FloorDiv((long)View.ViewportWidth * View.ZoomDenominator, View.ZoomNumerator);
 
     /// <summary>The number of world units covered by one viewport height.</summary>
-    public int ViewportHeightUnits => (int)FloorDiv((long)_view.ViewportHeight * _view.ZoomDenominator, _view.ZoomNumerator);
+    public int ViewportHeightUnits =>
+        (int)FloorDiv((long)View.ViewportHeight * View.ZoomDenominator, View.ZoomNumerator);
 
     /// <summary>Creates a camera from the presentation camera.</summary>
     /// <param name="camera">The presentation camera.</param>
@@ -74,17 +72,15 @@ public sealed class RenderCamera
     /// <returns>The top-left world unit of the pixel that contains <paramref name="world"/>.</returns>
     public WorldPosition SnapToPixel(WorldPosition world)
     {
-        int step = PixelStep();
-        return new WorldPosition(
-            (int)(FloorDiv(world.X, step) * step),
-            (int)(FloorDiv(world.Y, step) * step));
+        var step = PixelStep();
+        return new WorldPosition((int)(FloorDiv(world.X, step) * step), (int)(FloorDiv(world.Y, step) * step));
     }
 
     /// <summary>Places the camera origin at a world position, snapped to the pixel grid.</summary>
     /// <param name="origin">The world position to draw at screen pixel (0, 0).</param>
     public void SetOrigin(WorldPosition origin)
     {
-        _view = _view.WithOrigin(SnapToPixel(origin));
+        View = View.WithOrigin(SnapToPixel(origin));
     }
 
     /// <summary>Centres the viewport on a world position.</summary>
@@ -109,19 +105,19 @@ public sealed class RenderCamera
     /// </remarks>
     public bool MoveTowards(WorldPosition target, int maxStepUnits)
     {
-        WorldPosition desired = SnapToPixel(CenterOrigin(target));
+        var desired = SnapToPixel(CenterOrigin(target));
 
         if (maxStepUnits <= 0)
         {
             return Origin == desired;
         }
 
-        int stepPixels = (int)Math.Max(1L, (long)maxStepUnits * _view.ZoomNumerator / _view.ZoomDenominator);
-        int step = (int)Math.Max(1L, (long)stepPixels * _view.ZoomDenominator / _view.ZoomNumerator);
+        var stepPixels = (int)Math.Max(1L, (long)maxStepUnits * View.ZoomNumerator / View.ZoomDenominator);
+        var step = (int)Math.Max(1L, (long)stepPixels * View.ZoomDenominator / View.ZoomNumerator);
 
         var x = Step(Origin.X, desired.X, step);
         var y = Step(Origin.Y, desired.Y, step);
-        _view = _view.WithOrigin(SnapToPixel(new WorldPosition(x, y)));
+        View = View.WithOrigin(SnapToPixel(new WorldPosition(x, y)));
 
         return Origin == desired;
     }
@@ -139,15 +135,15 @@ public sealed class RenderCamera
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(bounds.Width, 0);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(bounds.Height, 0);
 
-        int step = PixelStep();
-        int minX = (int)(FloorDiv(bounds.X, step) * step);
-        int minY = (int)(FloorDiv(bounds.Y, step) * step);
-        int maxX = (int)(FloorDiv(bounds.Right, step) * step) - ViewportWidthUnits;
-        int maxY = (int)(FloorDiv(bounds.Bottom, step) * step) - ViewportHeightUnits;
+        var step = PixelStep();
+        var minX = (int)(FloorDiv(bounds.X, step) * step);
+        var minY = (int)(FloorDiv(bounds.Y, step) * step);
+        var maxX = (int)(FloorDiv(bounds.Right, step) * step) - ViewportWidthUnits;
+        var maxY = (int)(FloorDiv(bounds.Bottom, step) * step) - ViewportHeightUnits;
 
-        _view = Snap(_view.WithOrigin(new WorldPosition(
-            ClampAxis(Origin.X, minX, maxX),
-            ClampAxis(Origin.Y, minY, maxY))));
+        View = Snap(
+            View.WithOrigin(new WorldPosition(ClampAxis(Origin.X, minX, maxX), ClampAxis(Origin.Y, minY, maxY)))
+        );
     }
 
     /// <summary>Returns whether a world position is inside the viewport.</summary>
@@ -155,11 +151,8 @@ public sealed class RenderCamera
     /// <returns><see langword="true"/> when the position is inside the visible world rectangle.</returns>
     public bool IsVisible(WorldPosition world)
     {
-        WorldBounds visible = _view.VisibleWorld;
-        return world.X >= visible.X
-            && world.Y >= visible.Y
-            && world.X < visible.Right
-            && world.Y < visible.Bottom;
+        var visible = View.VisibleWorld;
+        return world.X >= visible.X && world.Y >= visible.Y && world.X < visible.Right && world.Y < visible.Bottom;
     }
 
     /// <summary>Resizes the viewport while keeping the same centre.</summary>
@@ -168,39 +161,39 @@ public sealed class RenderCamera
     /// <exception cref="ArgumentOutOfRangeException">A dimension is not positive.</exception>
     public void Resize(int width, int height)
     {
-        WorldPosition centre = ScreenToWorld(new ScreenPoint(_view.ViewportWidth / 2, _view.ViewportHeight / 2));
-        _view = Snap(_view.WithViewport(width, height));
+        var centre = ScreenToWorld(new ScreenPoint(View.ViewportWidth / 2, View.ViewportHeight / 2));
+        View = Snap(View.WithViewport(width, height));
         CenterOn(centre);
     }
 
     /// <summary>Maps a screen pixel back to a world position.</summary>
     /// <param name="screen">The screen pixel.</param>
     /// <returns>The world position of the pixel's top-left corner.</returns>
-    public WorldPosition ScreenToWorld(ScreenPoint screen) => _view.ScreenToWorld(screen);
+    public WorldPosition ScreenToWorld(ScreenPoint screen) => View.ScreenToWorld(screen);
 
     /// <summary>Returns the viewport rectangle intersected with a pixel rectangle.</summary>
     /// <param name="rect">The rectangle to clip.</param>
     /// <returns>The visible part of the rectangle.</returns>
-    public RectI IntersectViewport(RectI rect) => _view.Viewport.Intersect(rect);
+    public RectI IntersectViewport(RectI rect) => View.Viewport.Intersect(rect);
 
     /// <summary>Snaps a view's origin onto the pixel grid.</summary>
     /// <param name="view">The view to snap.</param>
     /// <returns>The snapped view.</returns>
     private static CameraView Snap(CameraView view)
     {
-        int step = PixelStep(view);
-        return view.WithOrigin(new WorldPosition(
-            (int)(FloorDiv(view.OriginX, step) * step),
-            (int)(FloorDiv(view.OriginY, step) * step)));
+        var step = PixelStep(view);
+        return view.WithOrigin(
+            new WorldPosition((int)(FloorDiv(view.OriginX, step) * step), (int)(FloorDiv(view.OriginY, step) * step))
+        );
     }
 
     /// <summary>The pixel grid step of the current view.</summary>
-    private int PixelStep() => PixelStep(_view);
+    private int PixelStep() => PixelStep(View);
 
     /// <summary>The pixel grid step of a view.</summary>
     private static int PixelStep(CameraView view)
     {
-        long divisor = Gcd(view.ZoomNumerator, view.ZoomDenominator);
+        var divisor = Gcd(view.ZoomNumerator, view.ZoomDenominator);
         return (int)(view.ZoomDenominator / divisor);
     }
 
@@ -219,7 +212,8 @@ public sealed class RenderCamera
     {
         return new WorldPosition(
             checked(target.X - (ViewportWidthUnits / 2)),
-            checked(target.Y - (ViewportHeightUnits / 2)));
+            checked(target.Y - (ViewportHeightUnits / 2))
+        );
     }
 
     private static int Step(int value, int target, int step)
@@ -250,7 +244,7 @@ public sealed class RenderCamera
 
     private static long FloorDiv(long value, long divisor)
     {
-        long quotient = value / divisor;
+        var quotient = value / divisor;
         if (value % divisor < 0)
         {
             quotient--;

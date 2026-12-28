@@ -19,7 +19,8 @@ public readonly record struct SummonState(
     EntityHandle Owner,
     EntityKey OwnerKey,
     long ExpiresAtTick,
-    SummonOrder Order)
+    SummonOrder Order
+)
 {
     /// <summary>The value <c>NpcState.SpawnIndex</c> holds for a summon, distinct from placed NPCs and helpers.</summary>
     public const int SpawnIndex = int.MinValue + 2;

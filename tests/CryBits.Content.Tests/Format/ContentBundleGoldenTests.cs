@@ -58,12 +58,8 @@ public sealed class ContentBundleGoldenTests
         Assert.Equal("CBND"u8.ToArray(), bytes[..4]);
         Assert.Equal("CBND"u8.ToArray(), bytes.AsSpan(footerMagic, 4).ToArray());
 
-        Assert.Equal(
-            ContentBundleFormat.Magic,
-            BinaryPrimitives.ReadUInt32LittleEndian(bytes));
-        Assert.Equal(
-            ContentBundleFormat.Magic,
-            BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(footerMagic)));
+        Assert.Equal(ContentBundleFormat.Magic, BinaryPrimitives.ReadUInt32LittleEndian(bytes));
+        Assert.Equal(ContentBundleFormat.Magic, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(footerMagic)));
     }
 
     /// <summary>The golden artifact keeps its fixed layout: 64-byte header plus 36-byte footer overhead.</summary>
@@ -71,8 +67,7 @@ public sealed class ContentBundleGoldenTests
     public void Write_golden_bytes_have_the_fixed_header_and_footer()
     {
         var bytes = GoldenBundle.Bytes;
-        var table = ContentBundleFormat.HeaderSize +
-            (4 * ContentBundleFormat.SectionEntrySize);
+        var table = ContentBundleFormat.HeaderSize + (4 * ContentBundleFormat.SectionEntrySize);
 
         Assert.Equal(ContentBundleFormat.CurrentVersion, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)));
         Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(6)));
@@ -115,9 +110,7 @@ public sealed class ContentBundleGoldenTests
         Assert.Equal(0u, BundleTestData.CompressedLength(bytes, 2));
         // Unknown id: small and uncompressed.
         Assert.Equal(0u, BundleTestData.SectionFlags(bytes, 3));
-        Assert.Equal(
-            (uint)GoldenBundle.UnknownSectionPayload.Length,
-            BundleTestData.UncompressedLength(bytes, 3));
+        Assert.Equal((uint)GoldenBundle.UnknownSectionPayload.Length, BundleTestData.UncompressedLength(bytes, 3));
     }
 
     /// <summary>The golden table is ordered by raw section id, including the unknown id.</summary>

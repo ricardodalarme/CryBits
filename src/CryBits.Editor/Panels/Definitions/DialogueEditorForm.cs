@@ -1,16 +1,15 @@
-using CryBits.Content.Pipeline.Session;
+using System.Collections.Immutable;
+using System.Collections.ObjectModel;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Text;
-using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
-using System.Collections.Immutable;
-using System.Collections.ObjectModel;
 
 namespace CryBits.Editor.Panels.Definitions;
 
@@ -30,12 +29,7 @@ public sealed class DialogueEditorForm : ViewModelBase
     private ContentSnapshot? _draft;
     private LocalizationSet _localization = LocalizationSet.Empty;
     private DialogueDefinition? _baseRecord;
-    private Guid _id = Guid.Empty;
-    private bool _isNew = true;
-    private bool _applying;
     private bool _loading;
-    private IReadOnlyList<ReferenceChoice> _questChoices = [];
-    private ImmutableArray<DefinitionFormIssue> _issues = [];
     private static readonly ImmutableArray<QuestState> States = [.. Enum.GetValues<QuestState>()];
 
     // Converts rule rows to grid values the same way the generated forms do.
@@ -65,25 +59,27 @@ public sealed class DialogueEditorForm : ViewModelBase
     public IReadOnlyList<DialogueNodeRow> Nodes => _nodes;
 
     /// <summary>The identity of the edited dialogue.</summary>
-    public Guid Id => _id;
+    public Guid Id { get; private set; } = Guid.Empty;
 
     /// <summary>Whether the dialogue does not exist in the draft yet.</summary>
-    public bool IsNew => _isNew;
+    public bool IsNew { get; private set; } = true;
 
     /// <summary>Whether a dialogue is loaded.</summary>
-    public bool HasDefinition => _baseRecord is not null || _isNew;
+    public bool HasDefinition => _baseRecord is not null || IsNew;
 
     /// <summary>The quest choices offered by condition and quest fields.</summary>
-    public IReadOnlyList<ReferenceChoice> QuestChoices => _questChoices;
+    public IReadOnlyList<ReferenceChoice> QuestChoices { get; private set; } = [];
 
     /// <summary>The quest states offered by a condition.</summary>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public IReadOnlyList<QuestState> QuestStates => States;
 
     /// <summary>The form warnings and errors.</summary>
-    public ImmutableArray<DefinitionFormIssue> Issues => _issues;
+    public ImmutableArray<DefinitionFormIssue> Issues { get; private set; } = [];
+#pragma warning restore CA1822
 
     /// <summary>Whether the form is staging its own edit.</summary>
-    public bool IsApplying => _applying;
+    public bool IsApplying { get; private set; }
 
     /// <summary>Adds a node. The new node is committed immediately.</summary>
     public RelayCommand AddNodeCommand { get; }
@@ -97,10 +93,7 @@ public sealed class DialogueEditorForm : ViewModelBase
             return;
         }
 
-        if (_session is not null)
-        {
-            _session.StateChanged -= OnSessionStateChanged;
-        }
+        _session?.StateChanged -= OnSessionStateChanged;
 
         _session = session;
         if (_session is not null)
@@ -125,8 +118,8 @@ public sealed class DialogueEditorForm : ViewModelBase
         try
         {
             UpdateDraft(draft);
-            _id = dialogue.Id.Value;
-            _isNew = false;
+            Id = dialogue.Id.Value;
+            IsNew = false;
             _baseRecord = dialogue;
             BuildQuestChoices(dialogue);
             _nodes.Clear();
@@ -157,16 +150,12 @@ public sealed class DialogueEditorForm : ViewModelBase
         try
         {
             UpdateDraft(draft);
-            _id = Guid.CreateVersion7();
-            _isNew = true;
+            Id = Guid.CreateVersion7();
+            IsNew = true;
             _baseRecord = null;
             BuildQuestChoices(null);
             _nodes.Clear();
-            var row = new DialogueNodeRow(this)
-            {
-                Key = "start",
-                ConditionQuest = ReferenceChoice.None,
-            };
+            var row = new DialogueNodeRow(this) { Key = "start", ConditionQuest = ReferenceChoice.None };
             _nodes.Add(row);
             RefreshNextChoices();
         }
@@ -174,6 +163,7 @@ public sealed class DialogueEditorForm : ViewModelBase
         {
             _loading = false;
         }
+
         OnPropertyChanged(nameof(Id));
         OnPropertyChanged(nameof(IsNew));
         OnPropertyChanged(nameof(HasDefinition));
@@ -189,9 +179,9 @@ public sealed class DialogueEditorForm : ViewModelBase
         {
             _nodes.Clear();
             _baseRecord = null;
-            _id = Guid.Empty;
-            _isNew = true;
-            _questChoices = [];
+            Id = Guid.Empty;
+            IsNew = true;
+            QuestChoices = [];
         }
         finally
         {
@@ -208,7 +198,7 @@ public sealed class DialogueEditorForm : ViewModelBase
     /// <summary>Updates the form after undo, redo, or an external edit.</summary>
     public void Sync(ContentSnapshot? draft, DialogueDefinition? draftValue, bool force)
     {
-        if (_applying || _loading)
+        if (IsApplying || _loading)
         {
             return;
         }
@@ -217,7 +207,7 @@ public sealed class DialogueEditorForm : ViewModelBase
         UpdateDraft(draft);
         if (draftValue is null)
         {
-            if (!_isNew)
+            if (!IsNew)
             {
                 Clear();
             }
@@ -242,8 +232,10 @@ public sealed class DialogueEditorForm : ViewModelBase
             {
                 var before = GameText.Read(previous, nodeKey);
                 var after = GameText.Read(_localization, nodeKey);
-                if (!string.Equals(before, after, StringComparison.Ordinal) &&
-                    string.Equals(node.Text, before, StringComparison.Ordinal))
+                if (
+                    !string.Equals(before, after, StringComparison.Ordinal)
+                    && string.Equals(node.Text, before, StringComparison.Ordinal)
+                )
                 {
                     node.Text = after;
                 }
@@ -258,8 +250,10 @@ public sealed class DialogueEditorForm : ViewModelBase
 
                 var before = GameText.Read(previous, choiceKey);
                 var after = GameText.Read(_localization, choiceKey);
-                if (!string.Equals(before, after, StringComparison.Ordinal) &&
-                    string.Equals(choice.Text, before, StringComparison.Ordinal))
+                if (
+                    !string.Equals(before, after, StringComparison.Ordinal)
+                    && string.Equals(choice.Text, before, StringComparison.Ordinal)
+                )
                 {
                     choice.Text = after;
                 }
@@ -301,7 +295,7 @@ public sealed class DialogueEditorForm : ViewModelBase
     /// <returns><see langword="true"/> when an edit was staged.</returns>
     public bool Commit()
     {
-        if (_loading || _applying || _session is null || _draft is null)
+        if (_loading || IsApplying || _session is null || _draft is null)
         {
             return false;
         }
@@ -316,32 +310,41 @@ public sealed class DialogueEditorForm : ViewModelBase
             {
                 var choiceText = WriteText(choiceRow.TextKey, choiceRow.Text, "choice", edits);
                 var lockedText = WriteText(choiceRow.LockedKey, choiceRow.LockedText, "locked", edits);
-                choices.Add(new DialogueChoice
-                {
-                    Text = choiceText,
-                    LockedText = lockedText,
-                    When = ConditionOf(choiceRow.ConditionQuest, choiceRow.ConditionState, choiceRow.ConditionMinLevel),
-                    Next = choiceRow.Next.IsNone ? null : choiceRow.Next.Id,
-                    OpensShop = choiceRow.OpensShop,
-                    StartsQuest = QuestOf(choiceRow.StartsQuest),
-                    FinishesQuest = QuestOf(choiceRow.FinishesQuest),
-                    Conditions = ConditionsOf(choiceRow.Conditions),
-                    Effects = EffectsOf(choiceRow.Effects),
-                });
+                choices.Add(
+                    new DialogueChoice
+                    {
+                        Text = choiceText,
+                        LockedText = lockedText,
+                        When = ConditionOf(
+                            choiceRow.ConditionQuest,
+                            choiceRow.ConditionState,
+                            choiceRow.ConditionMinLevel
+                        ),
+                        Next = choiceRow.Next.IsNone ? null : choiceRow.Next.Id,
+                        OpensShop = choiceRow.OpensShop,
+                        StartsQuest = QuestOf(choiceRow.StartsQuest),
+                        FinishesQuest = QuestOf(choiceRow.FinishesQuest),
+                        Conditions = ConditionsOf(choiceRow.Conditions),
+                        Effects = EffectsOf(choiceRow.Effects),
+                    }
+                );
             }
 
-            nodes.Add(new DialogueNode
-            {
-                Key = nodeRow.Key ?? string.Empty,
-                Text = nodeText,
-                When = ConditionOf(nodeRow.ConditionQuest, nodeRow.ConditionState, nodeRow.ConditionMinLevel),
-                Conditions = ConditionsOf(nodeRow.Conditions),
-                Choices = choices.ToImmutable(),
-            });
+            nodes.Add(
+                new DialogueNode
+                {
+                    Key = nodeRow.Key ?? string.Empty,
+                    Text = nodeText,
+                    When = ConditionOf(nodeRow.ConditionQuest, nodeRow.ConditionState, nodeRow.ConditionMinLevel),
+                    Conditions = ConditionsOf(nodeRow.Conditions),
+                    Choices = choices.ToImmutable(),
+                }
+            );
         }
+
         var next = new DialogueDefinition
         {
-            Id = new ContentId<DialogueDefinition>(_id),
+            Id = new ContentId<DialogueDefinition>(Id),
             Name = LocalizationKey.Empty,
             Nodes = nodes.ToImmutable(),
         };
@@ -352,17 +355,17 @@ public sealed class DialogueEditorForm : ViewModelBase
             return false;
         }
 
-        WorkspaceEdit definitionEdit = _isNew
+        WorkspaceEdit definitionEdit = IsNew
             ? new AddDefinitionEdit<DialogueDefinition>(next)
-            : new UpdateDefinitionEdit<DialogueDefinition>(new ContentId<DialogueDefinition>(_id), next);
+            : new UpdateDefinitionEdit<DialogueDefinition>(new ContentId<DialogueDefinition>(Id), next);
         edits.Add(definitionEdit);
 
-        _applying = true;
+        IsApplying = true;
         try
         {
             _session.ApplyAll(edits);
             _baseRecord = next;
-            _isNew = false;
+            IsNew = false;
             UpdateDraftFromSession();
             // Keep the generated localization keys on the rows so a second edit reuses them.
             var nodeIndex = 0;
@@ -387,7 +390,7 @@ public sealed class DialogueEditorForm : ViewModelBase
         }
         finally
         {
-            _applying = false;
+            IsApplying = false;
         }
 
         RefreshNextChoices();
@@ -407,15 +410,12 @@ public sealed class DialogueEditorForm : ViewModelBase
         }
 
         var key = id.Value.ToString("D");
-        return _questChoices.FirstOrDefault(choice =>
-                string.Equals(choice.Id, key, StringComparison.OrdinalIgnoreCase))
+        return QuestChoices.FirstOrDefault(choice => string.Equals(choice.Id, key, StringComparison.OrdinalIgnoreCase))
             ?? ReferenceChoice.None;
     }
 
-    internal ReferenceChoice NextChoiceFor(string? next) =>
-        string.IsNullOrEmpty(next)
-            ? new ReferenceChoice(null, "End conversation")
-            : new ReferenceChoice(next, next);
+    internal static ReferenceChoice NextChoiceFor(string? next) =>
+        string.IsNullOrEmpty(next) ? new ReferenceChoice(null, "End conversation") : new ReferenceChoice(next, next);
 
     internal void RefreshNextChoices()
     {
@@ -424,16 +424,13 @@ public sealed class DialogueEditorForm : ViewModelBase
             .Where(static key => key.Length > 0)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-        var choices = new List<ReferenceChoice>
-        {
-            new(null, "End conversation"),
-        };
+        var choices = new List<ReferenceChoice> { new(null, "End conversation") };
         choices.AddRange(keys.Select(static key => new ReferenceChoice(key, key)));
         var known = choices.Select(static choice => choice.Id ?? string.Empty).ToHashSet(StringComparer.Ordinal);
         foreach (var node in _nodes)
         {
-            var missing = node.Choices
-                .Select(static choice => choice.Next.Id)
+            var missing = node
+                .Choices.Select(static choice => choice.Next.Id)
                 .Where(id => !string.IsNullOrEmpty(id) && !known.Contains(id!))
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
@@ -454,7 +451,8 @@ public sealed class DialogueEditorForm : ViewModelBase
                 if (choice.Next is { IsNone: false } current)
                 {
                     var match = options.FirstOrDefault(option =>
-                        string.Equals(option.Id, current.Id, StringComparison.Ordinal));
+                        string.Equals(option.Id, current.Id, StringComparison.Ordinal)
+                    );
                     if (match is not null && !ReferenceEquals(match, choice.Next) && match != choice.Next)
                     {
                         choice.Next = match;
@@ -478,22 +476,24 @@ public sealed class DialogueEditorForm : ViewModelBase
         };
         foreach (var choice in node.Choices)
         {
-            row.Choices.Add(new DialogueChoiceRow(this, row)
-            {
-                TextKey = choice.Text,
-                Text = GameText.Read(_localization, choice.Text),
-                LockedKey = choice.LockedText,
-                LockedText = GameText.Read(_localization, choice.LockedText),
-                ConditionQuest = QuestChoiceFor(choice.When.Quest),
-                ConditionState = choice.When.Is,
-                ConditionMinLevel = choice.When.MinLevel,
-                Conditions = ConditionValue(choice.Conditions),
-                Effects = EffectValue(choice.Effects),
-                Next = NextChoiceFor(choice.Next),
-                OpensShop = choice.OpensShop,
-                StartsQuest = QuestChoiceFor(choice.StartsQuest),
-                FinishesQuest = QuestChoiceFor(choice.FinishesQuest),
-            });
+            row.Choices.Add(
+                new DialogueChoiceRow(this, row)
+                {
+                    TextKey = choice.Text,
+                    Text = GameText.Read(_localization, choice.Text),
+                    LockedKey = choice.LockedText,
+                    LockedText = GameText.Read(_localization, choice.LockedText),
+                    ConditionQuest = QuestChoiceFor(choice.When.Quest),
+                    ConditionState = choice.When.Is,
+                    ConditionMinLevel = choice.When.MinLevel,
+                    Conditions = ConditionValue(choice.Conditions),
+                    Effects = EffectValue(choice.Effects),
+                    Next = NextChoiceFor(choice.Next),
+                    OpensShop = choice.OpensShop,
+                    StartsQuest = QuestChoiceFor(choice.StartsQuest),
+                    FinishesQuest = QuestChoiceFor(choice.FinishesQuest),
+                }
+            );
         }
 
         return row;
@@ -525,10 +525,7 @@ public sealed class DialogueEditorForm : ViewModelBase
         _nodes.Add(row);
         // The options come first: a picker shown for the choice drops a target it does not list yet.
         RefreshNextChoices();
-        if (from is not null)
-        {
-            from.Next = NextChoiceFor(row.Key);
-        }
+        from?.Next = NextChoiceFor(row.Key);
 
         Commit();
     }
@@ -578,7 +575,7 @@ public sealed class DialogueEditorForm : ViewModelBase
 
     private void OnSessionStateChanged(object? sender, EventArgs e)
     {
-        if (_applying)
+        if (IsApplying)
         {
             UpdateDraftFromSession();
         }
@@ -608,28 +605,31 @@ public sealed class DialogueEditorForm : ViewModelBase
         {
             foreach (var quest in _draft.Definitions.Get<QuestDefinition>().Items)
             {
-                choices.Add(new ReferenceChoice(
-                    quest.Id.Value.ToString("D"),
-                    DefinitionLabel.For(quest.Id.Value, quest.Name, _draft.Localization)));
+                choices.Add(
+                    new ReferenceChoice(
+                        quest.Id.Value.ToString("D"),
+                        DefinitionLabel.For(quest.Id.Value, quest.Name, _draft.Localization)
+                    )
+                );
             }
 
             if (dialogue is not null)
             {
-                var known = choices.Select(static choice => choice.Id ?? string.Empty).ToHashSet(StringComparer.Ordinal);
+                var known = choices
+                    .Select(static choice => choice.Id ?? string.Empty)
+                    .ToHashSet(StringComparer.Ordinal);
                 foreach (var questId in QuestIdsOf(dialogue))
                 {
                     var key = questId.Value.ToString("D");
                     if (known.Add(key))
                     {
-                        choices.Add(new ReferenceChoice(
-                            key,
-                            FormattableString.Invariant($"Missing quest {key[..8]}")));
+                        choices.Add(new ReferenceChoice(key, FormattableString.Invariant($"Missing quest {key[..8]}")));
                     }
                 }
             }
         }
 
-        _questChoices = choices;
+        QuestChoices = choices;
     }
 
     private static IEnumerable<ContentId<QuestDefinition>> QuestIdsOf(DialogueDefinition dialogue)
@@ -661,11 +661,7 @@ public sealed class DialogueEditorForm : ViewModelBase
         }
     }
 
-    private LocalizationKey WriteText(
-        LocalizationKey? current,
-        string text,
-        string suffix,
-        List<WorkspaceEdit> edits)
+    private LocalizationKey WriteText(LocalizationKey? current, string text, string suffix, List<WorkspaceEdit> edits)
     {
         var (key, edit) = GameText.Write(_localization, current ?? LocalizationKey.Empty, text, "dialogue", suffix);
         if (edit is not null)
@@ -677,24 +673,42 @@ public sealed class DialogueEditorForm : ViewModelBase
     }
 
     private PropertyGridListValue ConditionValue(ImmutableArray<Condition> conditions) =>
-        (PropertyGridListValue)_rules.GridValue(
-            ConditionList with { Getter = _ => ConditionRow.From(conditions) }, conditions)!;
+        (PropertyGridListValue)
+            _rules.GridValue(ConditionList with { Getter = _ => ConditionRow.From(conditions) }, conditions)!;
 
     private PropertyGridListValue EffectValue(ImmutableArray<Effect> effects) =>
         (PropertyGridListValue)_rules.GridValue(EffectList with { Getter = _ => EffectRow.From(effects) }, effects)!;
 
     private ImmutableArray<Condition> ConditionsOf(PropertyGridListValue value) =>
-        ConditionRow.Build((ImmutableArray<ConditionRow>)_rules.ModelValue(
-            ConditionList with { Getter = static _ => ImmutableArray<ConditionRow>.Empty }, value, value)!);
+        ConditionRow.Build(
+            (ImmutableArray<ConditionRow>)
+                _rules.ModelValue(
+                    ConditionList with
+                    {
+                        Getter = static _ => ImmutableArray<ConditionRow>.Empty,
+                    },
+                    value,
+                    value
+                )!
+        );
 
     private ImmutableArray<Effect> EffectsOf(PropertyGridListValue value) =>
-        EffectRow.Build((ImmutableArray<EffectRow>)_rules.ModelValue(
-            EffectList with { Getter = static _ => ImmutableArray<EffectRow>.Empty }, value, value)!);
+        EffectRow.Build(
+            (ImmutableArray<EffectRow>)
+                _rules.ModelValue(
+                    EffectList with
+                    {
+                        Getter = static _ => ImmutableArray<EffectRow>.Empty,
+                    },
+                    value,
+                    value
+                )!
+        );
 
-    private DialogueCondition ConditionOf(ReferenceChoice quest, QuestState state, int minLevel) =>
+    private static DialogueCondition ConditionOf(ReferenceChoice quest, QuestState state, int minLevel) =>
         new(QuestOf(quest), state, minLevel);
 
-    private ContentId<QuestDefinition>? QuestOf(ReferenceChoice? choice)
+    private static ContentId<QuestDefinition>? QuestOf(ReferenceChoice? choice)
     {
         if (choice is null || choice.IsNone || !Guid.TryParse(choice.Id, out var id))
         {
@@ -729,12 +743,16 @@ public sealed class DialogueEditorForm : ViewModelBase
                     {
                         hasEnd = true;
                     }
-                    else if (!keys.Contains(choice.Next.Id!))
+                    else if (!keys.Contains(choice.Next.Id))
                     {
-                        builder.Add(new DefinitionFormIssue(
-                            DefinitionFormIssue.BrokenChoiceTarget,
-                            FormattableString.Invariant(
-                                $"A choice of node '{node.Key}' goes to '{choice.Next.Id}', but no node has that key.")));
+                        builder.Add(
+                            new DefinitionFormIssue(
+                                DefinitionFormIssue.BrokenChoiceTarget,
+                                FormattableString.Invariant(
+                                    $"A choice of node '{node.Key}' goes to '{choice.Next.Id}', but no node has that key."
+                                )
+                            )
+                        );
                     }
                     else
                     {
@@ -748,30 +766,41 @@ public sealed class DialogueEditorForm : ViewModelBase
 
                 if (QuestOf(choice.StartsQuest) is not null && QuestOf(choice.FinishesQuest) is not null)
                 {
-                    builder.Add(new DefinitionFormIssue(
-                        DefinitionFormIssue.StartAndFinish,
-                        FormattableString.Invariant(
-                            $"A choice of node '{node.Key}' cannot both start and finish a quest.")));
+                    builder.Add(
+                        new DefinitionFormIssue(
+                            DefinitionFormIssue.StartAndFinish,
+                            FormattableString.Invariant(
+                                $"A choice of node '{node.Key}' cannot both start and finish a quest."
+                            )
+                        )
+                    );
                 }
             }
         }
 
         if (_nodes.Count > 0 && !hasEnd)
         {
-            builder.Add(new DefinitionFormIssue(
-                DefinitionFormIssue.ChoiceWithoutEnd,
-                "Every choice continues to another node; add a choice that ends the conversation or a node with no choices."));
+            builder.Add(
+                new DefinitionFormIssue(
+                    DefinitionFormIssue.ChoiceWithoutEnd,
+                    "Every choice continues to another node; add a choice that ends the conversation or a node with no choices."
+                )
+            );
         }
 
         foreach (var node in DialogueReach.Unreachable(_nodes))
         {
-            builder.Add(new DefinitionFormIssue(
-                DefinitionFormIssue.UnreachableLine,
-                FormattableString.Invariant(
-                    $"Line '{node.Key}' can never be reached. Make a choice lead to it, or remove it.")));
+            builder.Add(
+                new DefinitionFormIssue(
+                    DefinitionFormIssue.UnreachableLine,
+                    FormattableString.Invariant(
+                        $"Line '{node.Key}' can never be reached. Make a choice lead to it, or remove it."
+                    )
+                )
+            );
         }
 
-        _issues = builder.ToImmutable();
+        Issues = builder.ToImmutable();
         OnPropertyChanged(nameof(Issues));
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
 
@@ -784,10 +813,14 @@ public sealed class DialogueEditorForm : ViewModelBase
 
             if (!questIds.Contains(id))
             {
-                builder.Add(new DefinitionFormIssue(
-                    DefinitionFormIssue.MissingReference,
-                    FormattableString.Invariant(
-                        $"The dialogue references the quest '{id:D}', which does not exist in the quest catalog.")));
+                builder.Add(
+                    new DefinitionFormIssue(
+                        DefinitionFormIssue.MissingReference,
+                        FormattableString.Invariant(
+                            $"The dialogue references the quest '{id:D}', which does not exist in the quest catalog."
+                        )
+                    )
+                );
             }
         }
     }
@@ -797,14 +830,6 @@ public sealed class DialogueEditorForm : ViewModelBase
 public sealed class DialogueNodeRow : ViewModelBase
 {
     private readonly DialogueEditorForm _form;
-    private string _key = string.Empty;
-    private string _text = string.Empty;
-    private PropertyGridListValue _conditions = new([]);
-    private ReferenceChoice _conditionQuest = ReferenceChoice.None;
-    private QuestState _conditionState;
-    private int _conditionMinLevel;
-    private ObservableCollection<DialogueChoiceRow> _choices = [];
-    private IReadOnlyList<ReferenceChoice> _nextOptions = [];
 
     internal DialogueNodeRow(DialogueEditorForm form)
     {
@@ -816,16 +841,16 @@ public sealed class DialogueNodeRow : ViewModelBase
     /// <summary>The node key used by choices.</summary>
     public string Key
     {
-        get => _key;
-        set => SetProperty(ref _key, value ?? string.Empty);
-    }
+        get;
+        set => SetProperty(ref field, value ?? string.Empty);
+    } = string.Empty;
 
     /// <summary>The line the NPC says.</summary>
     public string Text
     {
-        get => _text;
-        set => SetProperty(ref _text, value ?? string.Empty);
-    }
+        get;
+        set => SetProperty(ref field, value ?? string.Empty);
+    } = string.Empty;
 
     /// <summary>The localization key behind <see cref="Text"/>.</summary>
     public LocalizationKey? TextKey { get; internal set; }
@@ -833,29 +858,29 @@ public sealed class DialogueNodeRow : ViewModelBase
     /// <summary>The quest the node condition asks about.</summary>
     public ReferenceChoice ConditionQuest
     {
-        get => _conditionQuest;
-        set => SetProperty(ref _conditionQuest, value ?? ReferenceChoice.None);
-    }
+        get;
+        set => SetProperty(ref field, value ?? ReferenceChoice.None);
+    } = ReferenceChoice.None;
 
     /// <summary>The quest state the node condition requires.</summary>
     public QuestState ConditionState
     {
-        get => _conditionState;
-        set => SetProperty(ref _conditionState, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
     /// <summary>The minimum level the node condition requires.</summary>
     public int ConditionMinLevel
     {
-        get => _conditionMinLevel;
-        set => SetProperty(ref _conditionMinLevel, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
     /// <summary>The choices this node offers.</summary>
-    public ObservableCollection<DialogueChoiceRow> Choices => _choices;
+    public ObservableCollection<DialogueChoiceRow> Choices { get; } = [];
 
     /// <summary>The selectable next nodes of the choices.</summary>
-    public IReadOnlyList<ReferenceChoice> NextOptions => _nextOptions;
+    public IReadOnlyList<ReferenceChoice> NextOptions { get; private set; } = [];
 
     /// <summary>The quest choices offered by the condition.</summary>
     public IReadOnlyList<ReferenceChoice> QuestChoices => _form.QuestChoices;
@@ -869,15 +894,15 @@ public sealed class DialogueNodeRow : ViewModelBase
     /// <summary>What else must hold for a conversation to start here.</summary>
     public PropertyGridListValue Conditions
     {
-        get => _conditions;
+        get;
         set
         {
-            if (SetProperty(ref _conditions, value ?? new PropertyGridListValue([])))
+            if (SetProperty(ref field, value ?? new PropertyGridListValue([])))
             {
                 _form.Commit();
             }
         }
-    }
+    } = new([]);
 
     /// <summary>The columns of the conditions list.</summary>
     public IReadOnlyList<PropertyGridListColumn> ConditionColumns => _form.ConditionColumns;
@@ -887,7 +912,7 @@ public sealed class DialogueNodeRow : ViewModelBase
 
     internal void SetNextOptions(IReadOnlyList<ReferenceChoice> options)
     {
-        _nextOptions = options;
+        NextOptions = options;
         OnPropertyChanged(nameof(NextOptions));
     }
 
@@ -902,18 +927,6 @@ public sealed class DialogueNodeRow : ViewModelBase
 public sealed class DialogueChoiceRow : ViewModelBase
 {
     private readonly DialogueEditorForm _form;
-    private string _text = string.Empty;
-    private string _lockedText = string.Empty;
-    private PropertyGridListValue _conditions = new([]);
-    private PropertyGridListValue _effects = new([]);
-    private ReferenceChoice _conditionQuest = ReferenceChoice.None;
-    private QuestState _conditionState;
-    private int _conditionMinLevel;
-    private ReferenceChoice _next = new(null, "End conversation");
-    private bool _opensShop;
-    private ReferenceChoice _startsQuest = ReferenceChoice.None;
-    private ReferenceChoice _finishesQuest = ReferenceChoice.None;
-    private IReadOnlyList<ReferenceChoice> _nextOptions = [];
 
     internal DialogueChoiceRow(DialogueEditorForm form, DialogueNodeRow node)
     {
@@ -924,9 +937,9 @@ public sealed class DialogueChoiceRow : ViewModelBase
     /// <summary>The words of the answer.</summary>
     public string Text
     {
-        get => _text;
-        set => SetProperty(ref _text, value ?? string.Empty);
-    }
+        get;
+        set => SetProperty(ref field, value ?? string.Empty);
+    } = string.Empty;
 
     /// <summary>The localization key behind <see cref="Text"/>.</summary>
     public LocalizationKey? TextKey { get; internal set; }
@@ -934,9 +947,9 @@ public sealed class DialogueChoiceRow : ViewModelBase
     /// <summary>Why the answer cannot be picked; empty hides it instead.</summary>
     public string LockedText
     {
-        get => _lockedText;
-        set => SetProperty(ref _lockedText, value ?? string.Empty);
-    }
+        get;
+        set => SetProperty(ref field, value ?? string.Empty);
+    } = string.Empty;
 
     /// <summary>The localization key behind <see cref="LockedText"/>.</summary>
     public LocalizationKey? LockedKey { get; internal set; }
@@ -944,54 +957,54 @@ public sealed class DialogueChoiceRow : ViewModelBase
     /// <summary>The quest the condition asks about.</summary>
     public ReferenceChoice ConditionQuest
     {
-        get => _conditionQuest;
-        set => SetProperty(ref _conditionQuest, value ?? ReferenceChoice.None);
-    }
+        get;
+        set => SetProperty(ref field, value ?? ReferenceChoice.None);
+    } = ReferenceChoice.None;
 
     /// <summary>The quest state the condition requires.</summary>
     public QuestState ConditionState
     {
-        get => _conditionState;
-        set => SetProperty(ref _conditionState, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
     /// <summary>The minimum level the condition requires.</summary>
     public int ConditionMinLevel
     {
-        get => _conditionMinLevel;
-        set => SetProperty(ref _conditionMinLevel, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
     /// <summary>The node said next, or the "end conversation" choice.</summary>
     public ReferenceChoice Next
     {
-        get => _next;
-        set => SetProperty(ref _next, value ?? new ReferenceChoice(null, "End conversation"));
-    }
+        get;
+        set => SetProperty(ref field, value ?? new ReferenceChoice(null, "End conversation"));
+    } = new(null, "End conversation");
 
     /// <summary>Whether the answer opens the NPC's shop.</summary>
     public bool OpensShop
     {
-        get => _opensShop;
-        set => SetProperty(ref _opensShop, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
     /// <summary>The quest the answer accepts.</summary>
     public ReferenceChoice StartsQuest
     {
-        get => _startsQuest;
-        set => SetProperty(ref _startsQuest, value ?? ReferenceChoice.None);
-    }
+        get;
+        set => SetProperty(ref field, value ?? ReferenceChoice.None);
+    } = ReferenceChoice.None;
 
     /// <summary>The quest the answer hands in.</summary>
     public ReferenceChoice FinishesQuest
     {
-        get => _finishesQuest;
-        set => SetProperty(ref _finishesQuest, value ?? ReferenceChoice.None);
-    }
+        get;
+        set => SetProperty(ref field, value ?? ReferenceChoice.None);
+    } = ReferenceChoice.None;
 
     /// <summary>The selectable next nodes.</summary>
-    public IReadOnlyList<ReferenceChoice> NextOptions => _nextOptions;
+    public IReadOnlyList<ReferenceChoice> NextOptions { get; private set; } = [];
 
     /// <summary>The selectable quests.</summary>
     public IReadOnlyList<ReferenceChoice> QuestChoices => _form.QuestChoices;
@@ -1002,28 +1015,28 @@ public sealed class DialogueChoiceRow : ViewModelBase
     /// <summary>What else must hold for the answer to be offered.</summary>
     public PropertyGridListValue Conditions
     {
-        get => _conditions;
+        get;
         set
         {
-            if (SetProperty(ref _conditions, value ?? new PropertyGridListValue([])))
+            if (SetProperty(ref field, value ?? new PropertyGridListValue([])))
             {
                 _form.Commit();
             }
         }
-    }
+    } = new([]);
 
     /// <summary>What happens when the answer is chosen.</summary>
     public PropertyGridListValue Effects
     {
-        get => _effects;
+        get;
         set
         {
-            if (SetProperty(ref _effects, value ?? new PropertyGridListValue([])))
+            if (SetProperty(ref field, value ?? new PropertyGridListValue([])))
             {
                 _form.Commit();
             }
         }
-    }
+    } = new([]);
 
     /// <summary>The columns of the conditions list.</summary>
     public IReadOnlyList<PropertyGridListColumn> ConditionColumns => _form.ConditionColumns;
@@ -1036,7 +1049,7 @@ public sealed class DialogueChoiceRow : ViewModelBase
 
     internal void SetNextOptions(IReadOnlyList<ReferenceChoice> options)
     {
-        _nextOptions = options;
+        NextOptions = options;
         OnPropertyChanged(nameof(NextOptions));
     }
 

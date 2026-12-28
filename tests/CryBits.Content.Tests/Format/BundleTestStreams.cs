@@ -33,7 +33,10 @@ internal static class BundleTestStreams
     {
         private readonly MemoryStream _inner;
 
-        internal NonSeekableStream(byte[] data) => _inner = new MemoryStream(data, writable: false);
+        internal NonSeekableStream(byte[] data)
+        {
+            _inner = new MemoryStream(data, writable: false);
+        }
 
         public override bool CanRead => true;
 
@@ -53,9 +56,7 @@ internal static class BundleTestStreams
 
         public override int Read(Span<byte> buffer) => _inner.Read(buffer);
 
-        public override void Flush()
-        {
-        }
+        public override void Flush() { }
 
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
 
@@ -69,9 +70,7 @@ internal static class BundleTestStreams
     {
         private long _position;
 
-        internal OversizedSeekableStream()
-        {
-        }
+        internal OversizedSeekableStream() { }
 
         /// <summary>Whether anything was read from this stream.</summary>
         internal bool ReadAttempted { get; private set; }
@@ -102,9 +101,7 @@ internal static class BundleTestStreams
             throw new InvalidOperationException("The reader must not read an oversized stream.");
         }
 
-        public override void Flush()
-        {
-        }
+        public override void Flush() { }
 
         public override long Seek(long offset, SeekOrigin origin) => _position = offset;
 
@@ -142,9 +139,7 @@ internal static class BundleTestStreams
             return buffer.Length;
         }
 
-        public override void Flush()
-        {
-        }
+        public override void Flush() { }
 
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
 

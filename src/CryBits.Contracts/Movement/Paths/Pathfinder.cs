@@ -1,7 +1,6 @@
+using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Movement.Collision;
-using System.Collections.Immutable;
 
 namespace CryBits.Contracts.Movement.Paths;
 
@@ -59,8 +58,8 @@ public static class Pathfinder
         MapId mapId,
         TilePosition start,
         TilePosition goal,
-        int maxNodes = DefaultMaxNodes) =>
-        FindPath(map, mapId, start, goal, EntityHandle.None, maxNodes);
+        int maxNodes = DefaultMaxNodes
+    ) => FindPath(map, mapId, start, goal, EntityHandle.None, maxNodes);
 
     /// <summary>Finds a shortest cardinal path that ignores one entity's occupancy.</summary>
     /// <param name="map">The collision view to query.</param>
@@ -87,7 +86,8 @@ public static class Pathfinder
         TilePosition start,
         TilePosition goal,
         EntityHandle ignore,
-        int maxNodes = DefaultMaxNodes)
+        int maxNodes = DefaultMaxNodes
+    )
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxNodes);
@@ -109,7 +109,7 @@ public static class Pathfinder
 
         if (start == goal)
         {
-            return PathResult.Complete(ImmutableArray<Direction>.Empty);
+            return PathResult.Complete([]);
         }
 
         var capacity = maxNodes < 256 ? maxNodes : 256;
@@ -118,15 +118,17 @@ public static class Pathfinder
         var open = new PriorityQueue<int, (long F, long Key, long Order)>();
         var order = 0L;
 
-        nodes.Add(new Node
-        {
-            Tile = start,
-            G = 0,
-            F = Manhattan(start, goal),
-            Parent = -1,
-            FromParent = Direction.None,
-            Closed = false,
-        });
+        nodes.Add(
+            new Node
+            {
+                Tile = start,
+                G = 0,
+                F = Manhattan(start, goal),
+                Parent = -1,
+                FromParent = Direction.None,
+                Closed = false,
+            }
+        );
         indexes.Add(start, 0);
         open.Enqueue(0, (nodes[0].F, TileKey(start), order++));
 
@@ -223,7 +225,8 @@ public static class Pathfinder
         MapId mapId,
         TilePosition start,
         TilePosition goal,
-        EntityHandle ignore)
+        EntityHandle ignore
+    )
     {
         var length = nodes[goalIndex].G;
         var steps = new List<Direction>(length < int.MaxValue ? (int)length : 0);

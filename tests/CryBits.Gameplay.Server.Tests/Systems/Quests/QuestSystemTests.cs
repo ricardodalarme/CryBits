@@ -1,26 +1,25 @@
-using CryBits.Contracts.Modules;
-using CryBits.Simulation.Game;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Death;
-using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Server.Quests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Gameplay.Shared.Events;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.Quests;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Tests.Systems.Dialogues;
 using CryBits.Gameplay.Server.Tests.Systems.Inventory;
-using CryBits.Testing.Hashing;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Conditions;
-using CryBits.Gameplay.Server.Formulas;
+using CryBits.Simulation.Game;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Quests;
 
@@ -40,13 +39,15 @@ public sealed class QuestSystemTests
         Assert.Equal(1, Kills(zone, player, DialogueQuestTestKit.KillQuest, objective: 0));
         Assert.Equal(
             QuestState.Active,
-            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.KillQuest));
+            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.KillQuest)
+        );
 
         Kill(zone, wolf, player, tick: 2);
         Assert.Equal(2, Kills(zone, player, DialogueQuestTestKit.KillQuest, objective: 0));
         Assert.Equal(
             QuestState.Ready,
-            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.KillQuest));
+            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.KillQuest)
+        );
 
         Kill(zone, wolf, player, tick: 3);
         Assert.Equal(2, Kills(zone, player, DialogueQuestTestKit.KillQuest, objective: 0));
@@ -148,7 +149,8 @@ public sealed class QuestSystemTests
         Assert.Equal(2, Kills(zone, player, DialogueQuestTestKit.KillQuest, objective: 0));
         Assert.Equal(
             QuestState.Done,
-            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.KillQuest));
+            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.KillQuest)
+        );
     }
 
     /// <summary>Two objectives for one item ask for their sum, so a ready quest can always be handed in.</summary>
@@ -158,34 +160,43 @@ public sealed class QuestSystemTests
         var content = DialogueQuestTestKit.NewContent();
         var quests = content.Definitions.Get<QuestDefinition>();
         Assert.True(quests.TryGet(DialogueQuestTestKit.ItemQuest, out var quest));
-        content = content.WithDefinitions(content.Definitions with
-        {
-            Quests = new DefinitionCatalog<QuestDefinition>(
-            [
-                quest with
-                {
-                    Objectives =
-                    [
-                        new QuestObjective(null, DialogueQuestTestKit.Pelt, 2),
-                        new QuestObjective(null, DialogueQuestTestKit.Pelt, 1),
-                    ],
-                },
-            ]),
-        });
+        content = content.WithDefinitions(
+            content.Definitions with
+            {
+                Quests = new DefinitionCatalog<QuestDefinition>([
+                    quest with
+                    {
+                        Objectives =
+                        [
+                            new QuestObjective(null, DialogueQuestTestKit.Pelt, 2),
+                            new QuestObjective(null, DialogueQuestTestKit.Pelt, 1),
+                        ],
+                    },
+                ]),
+            }
+        );
         var zone = new DialogueQuestZone(content);
         var short1 = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2)));
+            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2))
+        );
         var enough = zone.AddPlayer(
             2,
             new TilePosition(3, 1),
-            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 3)));
+            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 3))
+        );
         zone.AcceptQuest(short1, DialogueQuestTestKit.ItemQuest);
         zone.AcceptQuest(enough, DialogueQuestTestKit.ItemQuest);
 
-        Assert.Equal(QuestState.Active, QuestRules.State(zone.World, zone.Content, short1, DialogueQuestTestKit.ItemQuest));
-        Assert.Equal(QuestState.Ready, QuestRules.State(zone.World, zone.Content, enough, DialogueQuestTestKit.ItemQuest));
+        Assert.Equal(
+            QuestState.Active,
+            QuestRules.State(zone.World, zone.Content, short1, DialogueQuestTestKit.ItemQuest)
+        );
+        Assert.Equal(
+            QuestState.Ready,
+            QuestRules.State(zone.World, zone.Content, enough, DialogueQuestTestKit.ItemQuest)
+        );
     }
 
     /// <summary>Finished quests stay in the log, so it must hold many more than a game has running at once.</summary>
@@ -210,7 +221,8 @@ public sealed class QuestSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2)));
+            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2))
+        );
         var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
         zone.AcceptQuest(player, DialogueQuestTestKit.ItemQuest);
 
@@ -226,7 +238,11 @@ public sealed class QuestSystemTests
 
         Assert.Equal(0, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Pelt));
         Assert.Equal(5, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Gold));
-        Assert.True(zone.World.Read<QuestLog>(player)[zone.World.Read<QuestLog>(player).IndexOf(DialogueQuestTestKit.ItemQuest)].Done);
+        Assert.True(
+            zone.World.Read<QuestLog>(player)[
+                zone.World.Read<QuestLog>(player).IndexOf(DialogueQuestTestKit.ItemQuest)
+            ].Done
+        );
 
         // The hand-in emits an experience fact; the leveling system applies it in the next phase, once.
         var awarded = Assert.Single(zone.Events<ExperienceAwardedEvent>().ToArray());
@@ -239,7 +255,8 @@ public sealed class QuestSystemTests
         Assert.Equal(20, zone.World.Read<ProgressionState>(player).Experience);
         Assert.Equal(
             QuestState.Done,
-            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.ItemQuest));
+            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.ItemQuest)
+        );
 
         // The now-done quest is not offered again, and repeating the choice changes nothing.
         Interact(zone, player, speaker, tick: 3);
@@ -260,7 +277,8 @@ public sealed class QuestSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 1)));
+            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 1))
+        );
         var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
         zone.AcceptQuest(player, DialogueQuestTestKit.ItemQuest);
         var inventoryBefore = zone.World.Read<InventoryState>(player);
@@ -279,7 +297,8 @@ public sealed class QuestSystemTests
         Assert.Equal(0, zone.World.Read<ProgressionState>(player).Experience);
         Assert.Equal(
             QuestState.Active,
-            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.ItemQuest));
+            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.ItemQuest)
+        );
     }
 
     /// <summary>A hand-in whose reward cannot fit rolls back the item removal and quest progress.</summary>
@@ -290,11 +309,12 @@ public sealed class QuestSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: DialogueQuestTestKit.FullExcept((DialogueQuestTestKit.Pelt, 1)));
+            inventory: DialogueQuestTestKit.FullExcept((DialogueQuestTestKit.Pelt, 1))
+        );
         var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
         zone.AcceptQuest(player, DialogueQuestTestKit.AtomicQuest);
 
-        const int readyAtomicChoices =
+        const int ReadyAtomicChoices =
             (1 << DialogueQuestTestKit.AcceptKillChoice)
             | (1 << DialogueQuestTestKit.FinishAtomicChoice)
             | (1 << DialogueQuestTestKit.OpenShopChoice)
@@ -306,7 +326,7 @@ public sealed class QuestSystemTests
 
         Interact(zone, player, speaker, tick: 1);
         var greeting = Assert.Single(zone.Events<DialogueShownEvent>().ToArray());
-        Assert.Equal(readyAtomicChoices, greeting.Choices);
+        Assert.Equal(ReadyAtomicChoices, greeting.Choices);
 
         Choose(zone, player, DialogueQuestTestKit.GreetNode, DialogueQuestTestKit.FinishAtomicChoice, tick: 2);
 
@@ -328,7 +348,8 @@ public sealed class QuestSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2)));
+            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2))
+        );
         var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
         zone.AcceptQuest(player, DialogueQuestTestKit.ItemQuest);
         var inventoryBefore = zone.World.Read<InventoryState>(player);
@@ -360,7 +381,8 @@ public sealed class QuestSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2)));
+            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2))
+        );
         var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
         var wolf = zone.AddNpc(10, new TilePosition(5, 5), DialogueQuestTestKit.Wolf);
 
@@ -375,8 +397,10 @@ public sealed class QuestSystemTests
         var log = zone.World.Read<QuestLog>(player);
         var kills = log[log.IndexOf(DialogueQuestTestKit.KillQuest)].Kills(0);
         var done = log[log.IndexOf(DialogueQuestTestKit.ItemQuest)].Done;
-        var state = $"{kills}:{done}:"
-            + DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Gold) + ":"
+        var state =
+            $"{kills}:{done}:"
+            + DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Gold)
+            + ":"
             + zone.World.Read<ProgressionState>(player).Experience;
 
         return (ZoneStateHash.Compute(zone.World), state);
@@ -411,14 +435,20 @@ public sealed class QuestSystemTests
                 new QuestObjective(null, null, 3, Variable: "bridge.planks"),
             ],
         };
-        var zone = new DialogueQuestZone(new ContentSnapshot(
-            content.Revision,
-            content.SchemaVersion,
-            content.Definitions with { Quests = new([.. content.Definitions.Quests.Items, quest]) },
-            content.Maps,
-            content.Assets,
-            content.Rules,
-            content.Localization));
+        var zone = new DialogueQuestZone(
+            new ContentSnapshot(
+                content.Revision,
+                content.SchemaVersion,
+                content.Definitions with
+                {
+                    Quests = new([.. content.Definitions.Quests.Items, quest]),
+                },
+                content.Maps,
+                content.Assets,
+                content.Rules,
+                content.Localization
+            )
+        );
         var player = zone.AddPlayer(1, new TilePosition(1, 1));
         var traveller = zone.AddPlayer(2, new TilePosition(1, 1), map: CoreSystemTestKit.WarpMap);
         zone.AcceptQuest(player, errand);
@@ -457,22 +487,36 @@ public sealed class QuestSystemTests
         var chore = new ContentId<QuestDefinition>(Guid.Parse("c0de0000-0000-4000-8000-0000000000e2"));
         var after = new ContentId<QuestDefinition>(Guid.Parse("c0de0000-0000-4000-8000-0000000000e3"));
         QuestObjective[] goals = [new(DialogueQuestTestKit.Wolf, null, 1)];
-        var zone = new DialogueQuestZone(new ContentSnapshot(
-            content.Revision,
-            content.SchemaVersion,
-            content.Definitions with
-            {
-                Quests = new(
-                [
-                    .. content.Definitions.Quests.Items,
-                    new QuestDefinition { Id = chore, Name = new("quest.chore"), Repeat = repeat, Objectives = [.. goals] },
-                    new QuestDefinition { Id = after, Name = new("quest.after"), Requires = chore, Objectives = [.. goals] },
-                ]),
-            },
-            content.Maps,
-            content.Assets,
-            content.Rules,
-            content.Localization));
+        var zone = new DialogueQuestZone(
+            new ContentSnapshot(
+                content.Revision,
+                content.SchemaVersion,
+                content.Definitions with
+                {
+                    Quests = new([
+                        .. content.Definitions.Quests.Items,
+                        new QuestDefinition
+                        {
+                            Id = chore,
+                            Name = new("quest.chore"),
+                            Repeat = repeat,
+                            Objectives = [.. goals],
+                        },
+                        new QuestDefinition
+                        {
+                            Id = after,
+                            Name = new("quest.after"),
+                            Requires = chore,
+                            Objectives = [.. goals],
+                        },
+                    ]),
+                },
+                content.Maps,
+                content.Assets,
+                content.Rules,
+                content.Localization
+            )
+        );
         var player = zone.AddPlayer(1, new TilePosition(1, 1));
         zone.AcceptQuest(player, chore);
         MarkDone(zone, player, chore);
@@ -490,9 +534,7 @@ public sealed class QuestSystemTests
         Assert.Equal(sameDay, Run());
         day.Today = 101;
         Assert.Equal(nextDay, Run());
-        Assert.Equal(
-            QuestState.Available,
-            QuestRules.State(zone.World, zone.Content, player, after, zone.Variables));
+        Assert.Equal(QuestState.Available, QuestRules.State(zone.World, zone.Content, player, after, zone.Variables));
     }
 
     private sealed class Day : IGameDay
@@ -510,7 +552,8 @@ public sealed class QuestSystemTests
         DialogueQuestZone zone,
         EntityHandle player,
         ContentId<QuestDefinition> quest,
-        int objective)
+        int objective
+    )
     {
         var log = zone.World.Read<QuestLog>(player);
         var slot = log.IndexOf(quest);

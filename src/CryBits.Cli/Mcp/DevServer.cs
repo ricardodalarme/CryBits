@@ -1,10 +1,9 @@
-using CryBits.Contracts.Modules;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using CryBits.Cli.Services;
-using CryBits.Content.Catalogs;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
 namespace CryBits.Cli.Mcp;
@@ -60,7 +59,9 @@ public sealed class DevServer : IDisposable
                 line = _log.LastOrDefault(entry => entry.Contains(Marker, StringComparison.Ordinal));
             }
 
-            return line is null ? string.Empty : line[(line.IndexOf(Marker, StringComparison.Ordinal) + Marker.Length)..].Trim();
+            return line is null
+                ? string.Empty
+                : line[(line.IndexOf(Marker, StringComparison.Ordinal) + Marker.Length)..].Trim();
         }
     }
 
@@ -87,10 +88,17 @@ public sealed class DevServer : IDisposable
         Repository repository,
         ulong seed,
         CancellationToken cancellationToken,
-        string module = "")
+        string module = ""
+    )
     {
         ArgumentNullException.ThrowIfNull(repository);
-        return StartAsync(repository, Path.Combine(repository.Root, "samples", "StarterGame"), seed, cancellationToken, module);
+        return StartAsync(
+            repository,
+            Path.Combine(repository.Root, "samples", "StarterGame"),
+            seed,
+            cancellationToken,
+            module
+        );
     }
 
     /// <summary>Compiles a game project, with its modules, builds the server and starts it.</summary>
@@ -98,10 +106,7 @@ public sealed class DevServer : IDisposable
     /// <param name="game">The game project folder. Its <c>modules/*.dll</c> run with full trust.</param>
     /// <param name="cancellationToken">Cancels the start.</param>
     /// <returns>The running server.</returns>
-    public static Task<DevServer> StartAsync(
-        Repository repository,
-        string game,
-        CancellationToken cancellationToken) =>
+    public static Task<DevServer> StartAsync(Repository repository, string game, CancellationToken cancellationToken) =>
         StartAsync(repository, game, 1, cancellationToken);
 
     /// <summary>Compiles a game project with its modules and starts a development server with a world seed.</summary>
@@ -116,17 +121,18 @@ public sealed class DevServer : IDisposable
         string game,
         ulong seed,
         CancellationToken cancellationToken,
-        string module = "")
+        string module = ""
+    )
     {
-        string folder = Directory.CreateTempSubdirectory("crybits-mcp-").FullName;
-        ContentRevision revision = ContentRevision.New();
+        var folder = Directory.CreateTempSubdirectory("crybits-mcp-").FullName;
+        var revision = ContentRevision.New();
         if (module.Length == 0)
         {
             BuildGame(game, folder, revision);
         }
         else
         {
-            string staging = Directory.CreateTempSubdirectory("crybits-mcp-module-").FullName;
+            var staging = Directory.CreateTempSubdirectory("crybits-mcp-module-").FullName;
             try
             {
                 await StageModuleAsync(repository, game, module, staging, cancellationToken).ConfigureAwait(false);
@@ -138,11 +144,16 @@ public sealed class DevServer : IDisposable
             }
         }
 
-        string program = await repository.BuildAsync("CryBits.Server.App", cancellationToken).ConfigureAwait(false);
-        int port = FreeUdpPort();
-        int loginPort = FreeTcpPort();
-        Process process = Launch(folder, program, port, loginPort, seed);
-        var server = new DevServer(folder, program, process, port, loginPort) { Seed = seed, Game = game, Revision = revision };
+        var program = await repository.BuildAsync("CryBits.Server.App", cancellationToken).ConfigureAwait(false);
+        var port = FreeUdpPort();
+        var loginPort = FreeTcpPort();
+        var process = Launch(folder, program, port, loginPort, seed);
+        var server = new DevServer(folder, program, process, port, loginPort)
+        {
+            Seed = seed,
+            Game = game,
+            Revision = revision,
+        };
         server.Hook(process);
         await server.WaitForStartAsync(process, cancellationToken).ConfigureAwait(false);
         return server;
@@ -164,8 +175,9 @@ public sealed class DevServer : IDisposable
     /// <returns>The server's confirmation line.</returns>
     public async Task<string> PauseAsync(CancellationToken cancellationToken = default)
     {
-        string line = Check(
-            await SendConsoleAsync("pause", "Development server paused.", cancellationToken).ConfigureAwait(false));
+        var line = Check(
+            await SendConsoleAsync("pause", "Development server paused.", cancellationToken).ConfigureAwait(false)
+        );
         IsPaused = true;
         return line;
     }
@@ -175,8 +187,9 @@ public sealed class DevServer : IDisposable
     /// <returns>The server's confirmation line.</returns>
     public async Task<string> ResumeAsync(CancellationToken cancellationToken = default)
     {
-        string line = Check(
-            await SendConsoleAsync("resume", "Development server resumed.", cancellationToken).ConfigureAwait(false));
+        var line = Check(
+            await SendConsoleAsync("resume", "Development server resumed.", cancellationToken).ConfigureAwait(false)
+        );
         IsPaused = false;
         return line;
     }
@@ -192,18 +205,24 @@ public sealed class DevServer : IDisposable
             throw new ArgumentOutOfRangeException(nameof(ticks), "The number of ticks must be positive.");
         }
 
-        string line = Check(
+        var line = Check(
             await SendConsoleAsync(
-                FormattableString.Invariant($"step {ticks}"),
-                "Development server stepped.",
-                cancellationToken).ConfigureAwait(false));
-        int tick = line.LastIndexOf("tick=", StringComparison.Ordinal);
-        if (tick < 0 ||
-            !long.TryParse(
+                    FormattableString.Invariant($"step {ticks}"),
+                    "Development server stepped.",
+                    cancellationToken
+                )
+                .ConfigureAwait(false)
+        );
+        var tick = line.LastIndexOf("tick=", StringComparison.Ordinal);
+        if (
+            tick < 0
+            || !long.TryParse(
                 line.AsSpan(tick + "tick=".Length).Trim(),
                 NumberStyles.Integer,
                 CultureInfo.InvariantCulture,
-                out long value))
+                out var value
+            )
+        )
         {
             throw new InvalidOperationException($"The server did not report its tick: {line}");
         }
@@ -232,9 +251,9 @@ public sealed class DevServer : IDisposable
             _log.Clear();
         }
 
-        int port = FreeUdpPort();
-        int loginPort = FreeTcpPort();
-        Process process = Launch(Folder, _program, port, loginPort, seed);
+        var port = FreeUdpPort();
+        var loginPort = FreeTcpPort();
+        var process = Launch(Folder, _program, port, loginPort, seed);
         _process = process;
         Port = port;
         LoginPort = loginPort;
@@ -273,9 +292,7 @@ public sealed class DevServer : IDisposable
     }
 
     private static string Check(string line) =>
-        line.StartsWith("error[", StringComparison.Ordinal)
-            ? throw new InvalidOperationException(line)
-            : line;
+        line.StartsWith("error[", StringComparison.Ordinal) ? throw new InvalidOperationException(line) : line;
 
     private static Process Launch(string folder, string program, int port, int loginPort, ulong seed)
     {
@@ -289,19 +306,29 @@ public sealed class DevServer : IDisposable
         string[] arguments =
         [
             program,
-            "--game", folder,
-            "--listen", "127.0.0.1",
-            "--port", port.ToString(CultureInfo.InvariantCulture),
-            "--database", $"Data Source={Path.Combine(folder, "server.db")}",
-            "--urls", "http://127.0.0.1:0",
-            "--development", "true",
-            "--seed", seed.ToString(CultureInfo.InvariantCulture),
-            "--record", Path.Combine(folder, "recording.jsonl"),
+            "--game",
+            folder,
+            "--listen",
+            "127.0.0.1",
+            "--port",
+            port.ToString(CultureInfo.InvariantCulture),
+            "--database",
+            $"Data Source={Path.Combine(folder, "server.db")}",
+            "--urls",
+            "http://127.0.0.1:0",
+            "--development",
+            "true",
+            "--seed",
+            seed.ToString(CultureInfo.InvariantCulture),
+            "--record",
+            Path.Combine(folder, "recording.jsonl"),
             "--exit-on-eof",
-            "--login-host", "127.0.0.1",
-            "--login-port", loginPort.ToString(CultureInfo.InvariantCulture),
+            "--login-host",
+            "127.0.0.1",
+            "--login-port",
+            loginPort.ToString(CultureInfo.InvariantCulture),
         ];
-        foreach (string argument in arguments)
+        foreach (var argument in arguments)
         {
             start.ArgumentList.Add(argument);
         }
@@ -335,7 +362,7 @@ public sealed class DevServer : IDisposable
 
             if (process.HasExited || waited.Elapsed > TimeSpan.FromSeconds(60))
             {
-                string log = Log(20);
+                var log = Log(20);
                 Dispose();
                 throw new InvalidOperationException("The server did not start:\n" + log);
             }
@@ -354,7 +381,8 @@ public sealed class DevServer : IDisposable
         try
         {
             _process.StandardInput.Close();
-            await _process.WaitForExitAsync(cancellationToken)
+            await _process
+                .WaitForExitAsync(cancellationToken)
                 .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -364,15 +392,22 @@ public sealed class DevServer : IDisposable
             if (!_process.HasExited)
             {
                 _process.Kill(entireProcessTree: true);
-                _process.WaitForExit(5000);
+                try
+                {
+                    await _process
+                        .WaitForExitAsync(cancellationToken)
+                        .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (TimeoutException)
+                {
+                    // The process did not exit after the kill; the caller still gets control back.
+                }
             }
         }
     }
 
-    private async Task<string> SendConsoleAsync(
-        string command,
-        string expected,
-        CancellationToken cancellationToken)
+    private async Task<string> SendConsoleAsync(string command, string expected, CancellationToken cancellationToken)
     {
         await _console.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -393,9 +428,11 @@ public sealed class DevServer : IDisposable
                 {
                     for (var index = start; index < _log.Count; index++)
                     {
-                        string line = _log[index];
-                        if (line.Contains(expected, StringComparison.Ordinal) ||
-                            line.StartsWith("error[", StringComparison.Ordinal))
+                        var line = _log[index];
+                        if (
+                            line.Contains(expected, StringComparison.Ordinal)
+                            || line.StartsWith("error[", StringComparison.Ordinal)
+                        )
                         {
                             return line;
                         }
@@ -424,36 +461,46 @@ public sealed class DevServer : IDisposable
         string game,
         string module,
         string staging,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        string modules = Path.Combine(game, ModuleFolder.Name);
-        string source = Path.Combine(modules, module);
-        string[] projects = Path.GetFileName(module) == module && Directory.Exists(source)
-            ? [.. Directory.GetDirectories(source).SelectMany(static part => Directory.GetFiles(part, "*.csproj")).Order(StringComparer.Ordinal)]
-            : [];
+        var modules = Path.Combine(game, ModuleFolder.Name);
+        var source = Path.Combine(modules, module);
+        string[] projects =
+            Path.GetFileName(module) == module && Directory.Exists(source)
+                ?
+                [
+                    .. Directory
+                        .GetDirectories(source)
+                        .SelectMany(static part => Directory.GetFiles(part, "*.csproj"))
+                        .Order(StringComparer.Ordinal),
+                ]
+                : [];
         if (projects.Length == 0)
         {
-            IEnumerable<string?> known = Directory.Exists(modules) ? Directory.GetDirectories(modules).Select(Path.GetFileName) : [];
-            throw new InvalidOperationException($"There is no module '{module}'. The modules are: {string.Join(", ", known)}.");
+            var known = Directory.Exists(modules) ? Directory.GetDirectories(modules).Select(Path.GetFileName) : [];
+            throw new InvalidOperationException(
+                $"There is no module '{module}'. The modules are: {string.Join(", ", known)}."
+            );
         }
 
         // Its own output: the checkout's build of the same module may be loaded or being copied.
-        string output = Path.Combine(repository.Root, "artifacts", "play-modules");
-        foreach (string project in projects)
+        var output = Path.Combine(repository.Root, "artifacts", "play-modules");
+        foreach (var project in projects)
         {
-            string assembly = await repository.BuildProjectAsync(project, output, cancellationToken).ConfigureAwait(false);
+            var assembly = await repository.BuildProjectAsync(project, output, cancellationToken).ConfigureAwait(false);
             File.Copy(assembly, Path.Combine(staging, Path.GetFileName(assembly)));
         }
 
-        string content = Path.Combine(source, "content");
+        var content = Path.Combine(source, "content");
         if (!Directory.Exists(content))
         {
             return;
         }
 
-        foreach (string file in Directory.GetFiles(content, "*", SearchOption.AllDirectories))
+        foreach (var file in Directory.GetFiles(content, "*", SearchOption.AllDirectories))
         {
-            string copy = Path.Combine(staging, Path.GetRelativePath(content, file));
+            var copy = Path.Combine(staging, Path.GetRelativePath(content, file));
             Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
             File.Copy(file, copy);
         }
@@ -461,16 +508,18 @@ public sealed class DevServer : IDisposable
 
     private static void BuildGame(string source, string output, ContentRevision revision, string? modules = null)
     {
-        ContentBuildOutcome result = new ContentBuildService().Build(
+        var result = new ContentBuildService().Build(
             source,
             ContentBuildService.DefaultAssetRoot(source),
             output,
             revision,
-            modules);
+            modules
+        );
         if (!result.Success)
         {
             throw new InvalidOperationException(
-                "The game does not build:\n" + string.Join('\n', result.Diagnostics.Select(static d => d.Message)));
+                "The game does not build:\n" + string.Join('\n', result.Diagnostics.Select(static d => d.Message))
+            );
         }
     }
 

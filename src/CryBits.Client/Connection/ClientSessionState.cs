@@ -128,7 +128,8 @@ public readonly record struct ClientSessionTransition(
     ClientSessionState To,
     ClientSessionEvent? Event,
     ClientSessionError Error,
-    bool Terminated)
+    bool Terminated
+)
 {
     /// <summary>Creates a transition that advanced the state.</summary>
     /// <param name="from">The state before the event.</param>
@@ -138,7 +139,8 @@ public readonly record struct ClientSessionTransition(
     public static ClientSessionTransition Success(
         ClientSessionState from,
         ClientSessionState to,
-        ClientSessionEvent @event) => new(true, from, to, @event, ClientSessionError.None, Terminated: false);
+        ClientSessionEvent @event
+    ) => new(true, from, to, @event, ClientSessionError.None, Terminated: false);
 
     /// <summary>Creates a failed transition that leaves the state unchanged.</summary>
     /// <param name="state">The current state.</param>
@@ -148,7 +150,8 @@ public readonly record struct ClientSessionTransition(
     public static ClientSessionTransition Failure(
         ClientSessionState state,
         ClientSessionEvent @event,
-        ClientSessionError error) => new(false, state, state, @event, error, Terminated: false);
+        ClientSessionError error
+    ) => new(false, state, state, @event, error, Terminated: false);
 
     /// <summary>Creates a transition that closed the session because of an error.</summary>
     /// <param name="from">The state before the failure.</param>
@@ -158,6 +161,6 @@ public readonly record struct ClientSessionTransition(
     public static ClientSessionTransition Terminal(
         ClientSessionState from,
         ClientSessionEvent? @event,
-        ClientSessionError error) =>
-        new(true, from, ClientSessionState.Disconnected, @event, error, Terminated: true);
+        ClientSessionError error
+    ) => new(true, from, ClientSessionState.Disconnected, @event, error, Terminated: true);
 }

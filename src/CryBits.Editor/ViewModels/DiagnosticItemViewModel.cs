@@ -1,6 +1,6 @@
+using System.Windows.Input;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
-using System.Windows.Input;
 
 namespace CryBits.Editor.ViewModels;
 
@@ -22,14 +22,13 @@ public sealed class DiagnosticItemViewModel
     public DiagnosticItemViewModel(
         Diagnostic diagnostic,
         DocumentPath? target = null,
-        Action<DiagnosticItemViewModel>? navigate = null)
+        Action<DiagnosticItemViewModel>? navigate = null
+    )
     {
         Diagnostic = diagnostic;
         Target = target;
         _navigate = navigate;
-        NavigateCommand = new RelayCommand(
-            () => _navigate?.Invoke(this),
-            () => CanNavigate);
+        NavigateCommand = new RelayCommand(() => _navigate?.Invoke(this), () => CanNavigate);
     }
 
     /// <summary>The underlying diagnostic.</summary>
@@ -67,11 +66,7 @@ public sealed class DiffItemViewModel
     /// <param name="kind">The change kind text.</param>
     /// <param name="before">The base document hash, or <see langword="null"/>.</param>
     /// <param name="after">The draft document hash, or <see langword="null"/>.</param>
-    public DiffItemViewModel(
-        DocumentPath path,
-        string kind,
-        string? before,
-        string? after)
+    public DiffItemViewModel(DocumentPath path, string kind, string? before, string? after)
     {
         Path = path.ToString();
         Kind = kind;

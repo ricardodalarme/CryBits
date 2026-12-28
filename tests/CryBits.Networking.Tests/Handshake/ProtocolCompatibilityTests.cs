@@ -1,7 +1,7 @@
 using CryBits.Core.Hashing;
+using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Versioning;
-using CryBits.Networking.Errors;
 
 namespace CryBits.Networking.Tests.Handshake;
 
@@ -14,13 +14,14 @@ public sealed class ProtocolCompatibilityTests
     [Fact]
     public void Check_IdenticalPeers_IsCompatible()
     {
-        CompatibilityResult result = ProtocolCompatibility.Check(
+        var result = ProtocolCompatibility.Check(
             new ProtocolVersion(1, 0),
             new ProtocolVersion(1, 0),
             SchemaA,
             SchemaA,
             0,
-            0);
+            0
+        );
 
         Assert.Equal(CompatibilityResult.Compatible, result);
     }
@@ -28,13 +29,14 @@ public sealed class ProtocolCompatibilityTests
     [Fact]
     public void Check_MajorMismatch_IsFatal()
     {
-        CompatibilityResult result = ProtocolCompatibility.Check(
+        var result = ProtocolCompatibility.Check(
             new ProtocolVersion(2, 0),
             new ProtocolVersion(1, 0),
             SchemaA,
             SchemaA,
             0,
-            0);
+            0
+        );
 
         Assert.Equal(CompatibilityResult.MajorMismatch, result);
     }
@@ -42,13 +44,14 @@ public sealed class ProtocolCompatibilityTests
     [Fact]
     public void Check_SchemaMismatch_IsFatal()
     {
-        CompatibilityResult result = ProtocolCompatibility.Check(
+        var result = ProtocolCompatibility.Check(
             new ProtocolVersion(1, 0),
             new ProtocolVersion(1, 0),
             SchemaA,
             SchemaB,
             0,
-            0);
+            0
+        );
 
         Assert.Equal(CompatibilityResult.SchemaMismatch, result);
     }
@@ -56,13 +59,14 @@ public sealed class ProtocolCompatibilityTests
     [Fact]
     public void Check_MinorMismatch_WithMatchingSchema_IsCompatible()
     {
-        CompatibilityResult result = ProtocolCompatibility.Check(
+        var result = ProtocolCompatibility.Check(
             new ProtocolVersion(1, 3),
             new ProtocolVersion(1, 0),
             SchemaA,
             SchemaA,
             0,
-            0);
+            0
+        );
 
         Assert.Equal(CompatibilityResult.Compatible, result);
     }
@@ -73,13 +77,14 @@ public sealed class ProtocolCompatibilityTests
     [InlineData(ulong.MaxValue, 0ul)]
     public void Check_MissingRequiredCapability_IsReported(ulong required, ulong advertised)
     {
-        CompatibilityResult result = ProtocolCompatibility.Check(
+        var result = ProtocolCompatibility.Check(
             new ProtocolVersion(1, 0),
             new ProtocolVersion(1, 0),
             SchemaA,
             SchemaA,
             required,
-            advertised);
+            advertised
+        );
 
         Assert.Equal(CompatibilityResult.MissingCapability, result);
     }
@@ -87,13 +92,14 @@ public sealed class ProtocolCompatibilityTests
     [Fact]
     public void Check_ExtraCapabilities_AreCompatible()
     {
-        CompatibilityResult result = ProtocolCompatibility.Check(
+        var result = ProtocolCompatibility.Check(
             new ProtocolVersion(1, 0),
             new ProtocolVersion(1, 0),
             SchemaA,
             SchemaA,
             2,
-            2 | 4 | 8);
+            2 | 4 | 8
+        );
 
         Assert.Equal(CompatibilityResult.Compatible, result);
     }
@@ -136,8 +142,9 @@ public sealed class ProtocolCompatibilityTests
     [Fact]
     public void ToRejection_Compatible_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => ProtocolCompatibility.ToRejection(CompatibilityResult.Compatible));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ProtocolCompatibility.ToRejection(CompatibilityResult.Compatible)
+        );
     }
 
     [Fact]

@@ -1,8 +1,7 @@
-using CryBits.Content.Catalogs;
+using System.Collections.Concurrent;
 using CryBits.Core.Ids;
 using CryBits.Server.Replication;
 using CryBits.Simulation.Zones;
-using System.Collections.Concurrent;
 
 namespace CryBits.Server.Zones;
 
@@ -40,8 +39,7 @@ public sealed class WorldRuntime : IWorldRuntime, IWorldEntryGate
     public bool IsZoneReady(ZoneId zone) => IsContentReady && FindZone(zone) is not null;
 
     /// <inheritdoc />
-    public bool CanEnter(ZoneId zone) =>
-        IsContentReady && FindZone(zone) is not null && _snapshots.HasBaseline(zone);
+    public bool CanEnter(ZoneId zone) => IsContentReady && FindZone(zone) is not null && _snapshots.HasBaseline(zone);
 
     /// <summary>Creates a zone from the live content snapshot.</summary>
     /// <param name="zone">The zone identity.</param>
@@ -79,17 +77,14 @@ public sealed class WorldRuntime : IWorldRuntime, IWorldEntryGate
 
         if (!ReferenceEquals(existing, zone))
         {
-            throw new ArgumentException(
-                $"The zone {zone.Id} is already adopted by another instance.",
-                nameof(zone));
+            throw new ArgumentException($"The zone {zone.Id} is already adopted by another instance.", nameof(zone));
         }
 
         return existing;
     }
 
     /// <inheritdoc />
-    public ZoneState? FindZone(ZoneId zone) =>
-        !zone.IsEmpty && _zones.TryGetValue(zone, out var state) ? state : null;
+    public ZoneState? FindZone(ZoneId zone) => !zone.IsEmpty && _zones.TryGetValue(zone, out var state) ? state : null;
 
     /// <inheritdoc />
     public void DiscardZone(ZoneId zone) => _zones.TryRemove(zone, out _);

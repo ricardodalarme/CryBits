@@ -1,6 +1,5 @@
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Tools;
-using Xunit;
 
 namespace CryBits.Content.Pipeline.Tests.Tools;
 
@@ -29,8 +28,9 @@ public sealed class ContentLinkContainmentTests : IDisposable
         Directory.CreateSymbolicLink(Path.Combine(modules, "sub"), "../../outside/dir");
         File.CreateSymbolicLink(Path.Combine(modules, "x.dll"), "sub/../evil.dll");
 
-        var refused = Assert.Throws<ContentToolException>(
-            () => ContentPaths.ResolveInsideProject(_game, "modules/x.dll"));
+        var refused = Assert.Throws<ContentToolException>(() =>
+            ContentPaths.ResolveInsideProject(_game, "modules/x.dll")
+        );
 
         Assert.Equal("content.path.outside-project", refused.Code);
     }
@@ -58,7 +58,11 @@ public sealed class ContentLinkContainmentTests : IDisposable
 
         Assert.True(saved.Saved);
         Assert.Equal("precious", File.ReadAllText(victim));
-        Assert.Contains("links.key", File.ReadAllText(Path.Combine(_game, "localization", "en.json")), StringComparison.Ordinal);
+        Assert.Contains(
+            "links.key",
+            File.ReadAllText(Path.Combine(_game, "localization", "en.json")),
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]

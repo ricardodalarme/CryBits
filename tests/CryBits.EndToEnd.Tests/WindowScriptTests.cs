@@ -1,4 +1,3 @@
-using CryBits.Client.Tests;
 using System.Diagnostics;
 
 namespace CryBits.EndToEnd.Tests;
@@ -14,23 +13,31 @@ public sealed class WindowScriptTests
     {
         Assert.SkipUnless(
             Environment.GetEnvironmentVariable("CRYBITS_WINDOW_TESTS") == "1",
-            "Set CRYBITS_WINDOW_TESTS=1 on a machine with a display.");
-        CancellationToken ct = TestContext.Current.CancellationToken;
+            "Set CRYBITS_WINDOW_TESTS=1 on a machine with a display."
+        );
+        var ct = TestContext.Current.CancellationToken;
         await using var server = await OnlineTwoPlayerTests.Server.StartAsync(ct);
 
-        using var client = Process.Start(new ProcessStartInfo("dotnet")
-        {
-            ArgumentList =
+        using var client = Process.Start(
+            new ProcessStartInfo("dotnet")
             {
-                Path.Combine(AppContext.BaseDirectory, "CryBits.Client.Desktop.dll"),
-                "--game", server.Game,
-                "--server", server.Address,
-                "--login-port", server.LoginAddress.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                "--volume", "0",
-                "--script", Path.Combine(AppContext.BaseDirectory, "register-and-play.txt"),
-            },
-            RedirectStandardError = true,
-        })!;
+                ArgumentList =
+                {
+                    Path.Combine(AppContext.BaseDirectory, "CryBits.Client.Desktop.dll"),
+                    "--game",
+                    server.Game,
+                    "--server",
+                    server.Address,
+                    "--login-port",
+                    server.LoginAddress.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    "--volume",
+                    "0",
+                    "--script",
+                    Path.Combine(AppContext.BaseDirectory, "register-and-play.txt"),
+                },
+                RedirectStandardError = true,
+            }
+        )!;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(90));
         try

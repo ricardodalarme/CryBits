@@ -24,11 +24,7 @@ public sealed class ReferencePickerControl : UserControl
         HorizontalContentAlignment = HorizontalAlignment.Left,
     };
 
-    private readonly Button _clear = new()
-    {
-        Content = "Clear",
-        VerticalAlignment = VerticalAlignment.Center,
-    };
+    private readonly Button _clear = new() { Content = "Clear", VerticalAlignment = VerticalAlignment.Center };
 
     private readonly Popup _popup = new()
     {
@@ -37,11 +33,7 @@ public sealed class ReferencePickerControl : UserControl
     };
 
     private readonly TextBox _search = new() { PlaceholderText = "Search" };
-    private readonly ListBox _list = new()
-    {
-        MinWidth = 180,
-        MaxHeight = 220,
-    };
+    private readonly ListBox _list = new() { MinWidth = 180, MaxHeight = 220 };
 
     private ReferenceChoice _value = ReferenceChoice.None;
     private bool _updating;
@@ -55,17 +47,14 @@ public sealed class ReferencePickerControl : UserControl
         string displayName,
         IReadOnlyList<ReferenceChoice> choices,
         bool canClear,
-        ReferenceChoice? value)
+        ReferenceChoice? value
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
         ArgumentNullException.ThrowIfNull(choices);
 
         _choices = choices;
-        var column = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            ColumnSpacing = 4,
-        };
+        var column = new Grid { ColumnDefinitions = [with("*,Auto")], ColumnSpacing = 4 };
         column.Children.Add(_button);
         Grid.SetColumn(_clear, 1);
         _clear.IsVisible = canClear;
@@ -96,7 +85,8 @@ public sealed class ReferencePickerControl : UserControl
 
         _list.ItemTemplate = new FuncDataTemplate<ReferenceChoice>(
             static (choice, _) => RowView(choice),
-            supportsRecycling: true);
+            supportsRecycling: true
+        );
 
         var popupContent = new StackPanel
         {
@@ -127,8 +117,7 @@ public sealed class ReferencePickerControl : UserControl
     public void SetValue(ReferenceChoice? value)
     {
         _value = Normalize(value);
-        var shown = _choices.FirstOrDefault(choice =>
-                string.Equals(choice.Id, _value.Id, StringComparison.Ordinal))
+        var shown = _choices.FirstOrDefault(choice => string.Equals(choice.Id, _value.Id, StringComparison.Ordinal))
             ?? _value;
         _button.Content = RowView(shown);
         _clear.IsEnabled = shown is not null && !_value.IsNone;
@@ -151,7 +140,10 @@ public sealed class ReferencePickerControl : UserControl
             case Key.Down or Key.Up when _list.ItemCount > 0:
                 _updating = true;
                 _list.SelectedIndex = Math.Clamp(
-                    _list.SelectedIndex + (e.Key == Key.Down ? 1 : -1), 0, _list.ItemCount - 1);
+                    _list.SelectedIndex + (e.Key == Key.Down ? 1 : -1),
+                    0,
+                    _list.ItemCount - 1
+                );
                 _updating = false;
                 _list.ScrollIntoView(_list.SelectedIndex);
                 break;
@@ -206,12 +198,14 @@ public sealed class ReferencePickerControl : UserControl
         ReferenceChoice[] visible =
         [
             .. _choices.Where(choice =>
-                !choice.IsNone &&
-                (query.Length == 0 || choice.Label.Contains(query, StringComparison.OrdinalIgnoreCase))),
+                !choice.IsNone
+                && (query.Length == 0 || choice.Label.Contains(query, StringComparison.OrdinalIgnoreCase))
+            ),
         ];
         _list.ItemsSource = visible;
         _list.SelectedItem = visible.FirstOrDefault(choice =>
-            string.Equals(choice.Id, _value.Id, StringComparison.Ordinal));
+            string.Equals(choice.Id, _value.Id, StringComparison.Ordinal)
+        );
     }
 
     private static ReferenceChoice Normalize(ReferenceChoice? choice) =>
@@ -235,11 +229,7 @@ public sealed class ReferencePickerControl : UserControl
             row.Children.Add(image);
         }
 
-        row.Children.Add(new TextBlock
-        {
-            Text = choice.Label,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        row.Children.Add(new TextBlock { Text = choice.Label, VerticalAlignment = VerticalAlignment.Center });
         return row;
     }
 
@@ -261,11 +251,8 @@ public sealed class ReferencePickerControl : UserControl
                 VerticalAlignment = VerticalAlignment.Center,
             };
         }
-        catch (Exception exception) when (
-            exception is IOException
-                or UnauthorizedAccessException
-                or ArgumentException
-                or NotSupportedException)
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return null;
         }

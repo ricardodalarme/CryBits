@@ -1,12 +1,12 @@
+using System.Buffers.Binary;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Spells;
-using CryBits.Core.Ids;
-using CryBits.Core.Hashing;
-using System.Buffers.Binary;
+using CryBits.Gameplay.Shared.Statuses;
 
 namespace CryBits.Gameplay.Shared.Components;
 
@@ -81,7 +81,6 @@ internal static class ComponentValueHash
         return ToHash(buffer);
     }
 
-
     /// <summary>Returns a process-stable 32-bit hash of an ordered sequence of integers.</summary>
     /// <param name="values">The integers to hash, in order.</param>
     /// <returns>A process-stable 32-bit hash.</returns>
@@ -117,7 +116,7 @@ internal static class ComponentValueHash
     /// <param name="prompt">What is asked.</param>
     /// <param name="entries">The packed views.</param>
     /// <returns>A process-stable 32-bit hash.</returns>
-    public static int HashEventViews(Core.Ids.MapId map, int count, EventPrompt prompt, ReadOnlySpan<uint> entries)
+    public static int HashEventViews(MapId map, int count, EventPrompt prompt, ReadOnlySpan<uint> entries)
     {
         const int Head = (2 * GuidSize) + (4 * Int32Size);
         Span<byte> buffer = stackalloc byte[Head + (entries.Length * Int32Size)];

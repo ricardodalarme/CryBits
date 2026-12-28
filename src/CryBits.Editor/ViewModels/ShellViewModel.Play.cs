@@ -4,11 +4,6 @@ namespace CryBits.Editor.ViewModels;
 
 public sealed partial class ShellViewModel
 {
-    private string _playOutput = string.Empty;
-    private string _playStatus = "Not playing";
-    private bool _isPlaying;
-    private bool _isPlayStarting;
-
     /// <summary>The command that saves, builds and starts the game.</summary>
     public AsyncRelayCommand PlayCommand { get; private set; } = null!;
 
@@ -18,28 +13,28 @@ public sealed partial class ShellViewModel
     /// <summary>Whether a Play session is running.</summary>
     public bool IsPlaying
     {
-        get => _isPlaying;
-        private set => SetProperty(ref _isPlaying, value);
+        get;
+        private set => SetProperty(ref field, value);
     }
 
     /// <summary>The Play status line.</summary>
     public string PlayStatus
     {
-        get => _playStatus;
-        private set => SetProperty(ref _playStatus, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = "Not playing";
 
     /// <summary>The captured server, client and problem output of Play.</summary>
     public string PlayOutput
     {
-        get => _playOutput;
-        private set => SetProperty(ref _playOutput, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = string.Empty;
 
     private bool IsPlayStarting
     {
-        get => _isPlayStarting;
-        set => SetProperty(ref _isPlayStarting, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
     /// <summary>
@@ -68,22 +63,25 @@ public sealed partial class ShellViewModel
         try
         {
             string? mapName = null;
-            if (_mapModule.Draft.Map is { } map)
+            if (MapModule.Draft.Map is { } map)
             {
-                mapName = session.TryGetDraftSnapshot(out var draft)
-                    && draft.Localization.TryGet(map.Definition.Name, out string? text)
-                    ? text
-                    : map.Definition.Name.Value;
+                mapName =
+                    session.TryGetDraftSnapshot(out var draft)
+                    && draft.Localization.TryGet(map.Definition.Name, out var text)
+                        ? text
+                        : map.Definition.Name.Value;
             }
 
-            EditorPlayOutcome outcome = await _play
+            var outcome = await _play
                 .StartAsync(
                     new EditorPlayRequest(
                         folder.Folder.Path,
                         SaveForPlayAsync,
-                        _mapModule.Draft.Map?.Definition.Id,
-                        mapName),
-                    ct)
+                        MapModule.Draft.Map?.Definition.Id,
+                        mapName
+                    ),
+                    ct
+                )
                 .ConfigureAwait(true);
             StatusMessage = outcome.Message;
         }
@@ -106,7 +104,8 @@ public sealed partial class ShellViewModel
         PlayCommand = new AsyncRelayCommand(
             () => PlayAsync(),
             () => _folder is not null && _session is not null && !IsBusy && !IsPlayStarting && !_play.IsActive,
-            Fault("Play"));
+            Fault("Play")
+        );
         StopPlayCommand = new RelayCommand(StopPlayback, () => IsPlaying || IsPlayStarting);
         RefreshPlayState();
     }

@@ -19,8 +19,14 @@ internal static class TypeShape
 
     private static void Walk(Type type, string path, StringBuilder text, HashSet<Type> open, ref string? inexact)
     {
-        if (type == typeof(float) || type == typeof(double) || type == typeof(Half)
-            || type == typeof(nint) || type == typeof(nuint) || type.IsPointer)
+        if (
+            type == typeof(float)
+            || type == typeof(double)
+            || type == typeof(Half)
+            || type == typeof(nint)
+            || type == typeof(nuint)
+            || type.IsPointer
+        )
         {
             inexact ??= $"{path} ({type.Name})";
         }
@@ -88,7 +94,7 @@ internal static class TypeShape
         text.Append('{');
         foreach (var field in Fields(type))
         {
-            var name = field.Name.StartsWith('<')
+            var name = field.Name.StartsWith('<', StringComparison.Ordinal)
                 ? field.Name[1..field.Name.IndexOf('>', StringComparison.Ordinal)]
                 : field.Name;
             text.Append(name).Append(':');
@@ -105,19 +111,29 @@ internal static class TypeShape
 
     /// <summary>The runtime's value types that are exact numbers, ids, or only hold other checked types.</summary>
     private static bool Recognised(Type type) =>
-        type.IsPrimitive || type == typeof(Guid)
-        || (type.IsGenericType && (Nullable.GetUnderlyingType(type) is not null
-            || type.GetGenericTypeDefinition() == typeof(ImmutableArray<>)
-            || type.Name.StartsWith("ValueTuple`", StringComparison.Ordinal)));
+        type.IsPrimitive
+        || type == typeof(Guid)
+        || (
+            type.IsGenericType
+            && (
+                Nullable.GetUnderlyingType(type) is not null
+                || type.GetGenericTypeDefinition() == typeof(ImmutableArray<>)
+                || type.Name.StartsWith("ValueTuple`", StringComparison.Ordinal)
+            )
+        );
 
     /// <summary>The instance fields of a type and its base types, base first, each in declaration order.</summary>
     private static IEnumerable<FieldInfo> Fields(Type type)
     {
-        var inherited = type.BaseType is { } parent && parent != typeof(object) && parent != typeof(ValueType)
-            ? Fields(parent)
-            : [];
-        return inherited.Concat(type
-            .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-            .OrderBy(f => f.MetadataToken));
+        var inherited =
+            type.BaseType is { } parent && parent != typeof(object) && parent != typeof(ValueType)
+                ? Fields(parent)
+                : [];
+        return inherited.Concat(
+            type.GetFields(
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly
+                )
+                .OrderBy(f => f.MetadataToken)
+        );
     }
 }

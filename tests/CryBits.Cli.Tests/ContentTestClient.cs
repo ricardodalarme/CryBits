@@ -9,12 +9,14 @@ internal static class ContentTestClient
     public static async Task<McpClient> ConnectAsync(CancellationToken ct)
     {
         var root = FindRoot();
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "crybits.dll"), "mcp"],
-            WorkingDirectory = root,
-        });
+        var transport = new StdioClientTransport(
+            new StdioClientTransportOptions
+            {
+                Command = "dotnet",
+                Arguments = [Path.Combine(AppContext.BaseDirectory, "crybits.dll"), "mcp"],
+                WorkingDirectory = root,
+            }
+        );
         return await McpClient.CreateAsync(transport, cancellationToken: ct);
     }
 
@@ -22,10 +24,11 @@ internal static class ContentTestClient
         McpClient client,
         string tool,
         Dictionary<string, object?> arguments,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        CallToolResult result = await client.CallToolAsync(tool, arguments, cancellationToken: ct);
-        string text = string.Join('\n', result.Content.OfType<TextContentBlock>().Select(static block => block.Text));
+        var result = await client.CallToolAsync(tool, arguments, cancellationToken: ct);
+        var text = string.Join('\n', result.Content.OfType<TextContentBlock>().Select(static block => block.Text));
         Assert.False(result.IsError ?? false, $"{tool} failed: {text}");
         return text;
     }
@@ -34,17 +37,18 @@ internal static class ContentTestClient
         McpClient client,
         string tool,
         Dictionary<string, object?> arguments,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        CallToolResult result = await client.CallToolAsync(tool, arguments, cancellationToken: ct);
-        string text = string.Join('\n', result.Content.OfType<TextContentBlock>().Select(static block => block.Text));
+        var result = await client.CallToolAsync(tool, arguments, cancellationToken: ct);
+        var text = string.Join('\n', result.Content.OfType<TextContentBlock>().Select(static block => block.Text));
         Assert.True(result.IsError ?? false, $"{tool} unexpectedly succeeded: {text}");
         return text;
     }
 
     public static string FirstLineId(string text, string prefix)
     {
-        string line = text.Split('\n')[0];
+        var line = text.Split('\n')[0];
         Assert.StartsWith(prefix, line, StringComparison.Ordinal);
         return line[prefix.Length..].Trim();
     }
@@ -58,9 +62,7 @@ internal static class ContentTestClient
                 Directory.Delete(folder, recursive: true);
             }
         }
-        catch (IOException)
-        {
-        }
+        catch (IOException) { }
     }
 
     public static string BuiltAssembly(string project, string fileName)
@@ -71,7 +73,8 @@ internal static class ContentTestClient
             throw new DirectoryNotFoundException($"The build output folder '{folder}' was not found.");
         }
 
-        return Directory.EnumerateFiles(folder, fileName, SearchOption.AllDirectories)
+        return Directory
+            .EnumerateFiles(folder, fileName, SearchOption.AllDirectories)
             .Order(StringComparer.Ordinal)
             .FirstOrDefault()
             ?? throw new FileNotFoundException($"The built assembly '{fileName}' was not found under '{folder}'.");
@@ -99,10 +102,12 @@ internal static class ContentTestClient
             foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(source, file);
-                if (Path.GetFileName(file).StartsWith(".crybits-probe-", StringComparison.Ordinal)
-                    || relative.Equals("modules", StringComparison.Ordinal) ||
-                    relative.StartsWith("modules" + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
-                    relative.StartsWith("tools" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                if (
+                    Path.GetFileName(file).StartsWith(".crybits-probe-", StringComparison.Ordinal)
+                    || relative.Equals("modules", StringComparison.Ordinal)
+                    || relative.StartsWith("modules" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                    || relative.StartsWith("tools" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                )
                 {
                     continue;
                 }

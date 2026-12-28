@@ -64,12 +64,10 @@ public static class GroundAreaOverlay
             return;
         }
 
-        int layer = anchor.Floor == Floors.Ground
-            ? SceneLayers.GroundWarnings
-            : SceneLayers.RaisedWarnings;
-        Rgba fill = friendly ? FriendlyFill : EnemyFill;
-        Rgba line = friendly ? FriendlyLine : EnemyLine;
-        Rgba mark = friendly ? FriendlyMark : EnemyMark;
+        var layer = anchor.Floor == Floors.Ground ? SceneLayers.GroundWarnings : SceneLayers.RaisedWarnings;
+        var fill = friendly ? FriendlyFill : EnemyFill;
+        var line = friendly ? FriendlyLine : EnemyLine;
+        var mark = friendly ? FriendlyMark : EnemyMark;
 
         AddShape(list, anchor, area, line, OutlineWidth, layer);
         AddShape(list, anchor, area, fill, 0f, layer);
@@ -83,30 +81,34 @@ public static class GroundAreaOverlay
         in AreaView area,
         Rgba color,
         float expand,
-        int layer)
+        int layer
+    )
     {
-        const float unit = WorldUnits.PerTile;
+        const float Unit = WorldUnits.PerTile;
         float x = anchor.World.X;
         float y = anchor.World.Y;
 
         switch (area.Shape)
         {
             case AreaShape.Circle:
-                AddCircle(list, x, y, (area.RadiusTiles * unit) + expand, color, layer);
+                AddCircle(list, x, y, (area.RadiusTiles * Unit) + expand, color, layer);
                 break;
 
             case AreaShape.Rectangle:
-                float halfWidth = ((area.WidthTiles * unit) / 2f) + expand;
-                float halfHeight = ((area.HeightTiles * unit) / 2f) + expand;
-                list.Add(new DrawQuad(
-                    new RectF(x - halfWidth, y - halfHeight, halfWidth * 2f, halfHeight * 2f),
-                    color,
-                    layer,
-                    0));
+                var halfWidth = (area.WidthTiles * Unit / 2f) + expand;
+                var halfHeight = (area.HeightTiles * Unit / 2f) + expand;
+                list.Add(
+                    new DrawQuad(
+                        new RectF(x - halfWidth, y - halfHeight, halfWidth * 2f, halfHeight * 2f),
+                        color,
+                        layer,
+                        0
+                    )
+                );
                 break;
 
             case AreaShape.Line:
-                RectF line = LineRect(anchor, area, expand);
+                var line = LineRect(anchor, area, expand);
                 list.Add(new DrawQuad(line, color, layer, 0));
                 break;
 
@@ -116,57 +118,47 @@ public static class GroundAreaOverlay
         }
     }
 
-    private static void AddCircle(
-        DrawListBuilder list,
-        float cx,
-        float cy,
-        float radius,
-        Rgba color,
-        int layer)
+    private static void AddCircle(DrawListBuilder list, float cx, float cy, float radius, Rgba color, int layer)
     {
         if (radius <= 0f)
         {
             return;
         }
 
-        float diameter = radius * 2f;
-        float top = cy - radius;
+        var diameter = radius * 2f;
+        var top = cy - radius;
         for (var index = 0; index < CircleStrips; index++)
         {
-            float t0 = (float)index / CircleStrips;
-            float t1 = (float)(index + 1) / CircleStrips;
-            float y0 = top + (t0 * diameter);
-            float y1 = top + (t1 * diameter);
-            float middle = ((t0 + t1) / 2f * 2f) - 1f;
-            float dy = middle * radius;
-            float half = MathF.Sqrt(MathF.Max(0f, (radius * radius) - (dy * dy)));
+            var t0 = (float)index / CircleStrips;
+            var t1 = (float)(index + 1) / CircleStrips;
+            var y0 = top + (t0 * diameter);
+            var y1 = top + (t1 * diameter);
+            var middle = ((t0 + t1) / 2f * 2f) - 1f;
+            var dy = middle * radius;
+            var half = MathF.Sqrt(MathF.Max(0f, (radius * radius) - (dy * dy)));
             if (half <= 0f)
             {
                 continue;
             }
 
-            list.Add(new DrawQuad(
-                new RectF(cx - half, y0, half * 2f, (y1 - y0) + 1f),
-                color,
-                layer,
-                0));
+            list.Add(new DrawQuad(new RectF(cx - half, y0, half * 2f, y1 - y0 + 1f), color, layer, 0));
         }
     }
 
     private static RectF LineRect(in Position anchor, in AreaView area, float expand)
     {
-        const float unit = WorldUnits.PerTile;
+        const float Unit = WorldUnits.PerTile;
         float x = anchor.World.X;
         float y = anchor.World.Y;
-        float length = (area.LengthTiles * unit) + (expand * 2f);
-        float half = ((area.WidthTiles * unit) / 2f) + expand;
+        var length = (area.LengthTiles * Unit) + (expand * 2f);
+        var half = (area.WidthTiles * Unit / 2f) + expand;
 
         return anchor.Facing switch
         {
             Direction.Right => new RectF(x - expand, y - half, length, half * 2f),
-            Direction.Left => new RectF(x - (area.LengthTiles * unit) - expand, y - half, length, half * 2f),
+            Direction.Left => new RectF(x - (area.LengthTiles * Unit) - expand, y - half, length, half * 2f),
             Direction.Down => new RectF(x - half, y - expand, half * 2f, length),
-            Direction.Up => new RectF(x - half, y - (area.LengthTiles * unit) - expand, half * 2f, length),
+            Direction.Up => new RectF(x - half, y - (area.LengthTiles * Unit) - expand, half * 2f, length),
             _ => RectF.Empty,
         };
     }
@@ -177,34 +169,33 @@ public static class GroundAreaOverlay
         in AreaView area,
         Rgba color,
         float expand,
-        int layer)
+        int layer
+    )
     {
-        const float unit = WorldUnits.PerTile;
+        const float Unit = WorldUnits.PerTile;
         const float Slope = 1.7320508f;
         float x = anchor.World.X;
         float y = anchor.World.Y;
-        float radius = (area.LengthTiles * unit) + expand;
+        var radius = (area.LengthTiles * Unit) + expand;
 
         for (var index = 0; index < ConeStrips; index++)
         {
-            float start = radius * index / ConeStrips;
-            float end = radius * (index + 1) / ConeStrips;
-            float middle = (start + end) * 0.5f;
-            float half = Math.Min(
-                Slope * middle,
-                MathF.Sqrt(MathF.Max(0f, (radius * radius) - (middle * middle))));
+            var start = radius * index / ConeStrips;
+            var end = radius * (index + 1) / ConeStrips;
+            var middle = (start + end) * 0.5f;
+            var half = Math.Min(Slope * middle, MathF.Sqrt(MathF.Max(0f, (radius * radius) - (middle * middle))));
             if (half <= 0f)
             {
                 continue;
             }
 
             half += expand;
-            RectF rect = anchor.Facing switch
+            var rect = anchor.Facing switch
             {
-                Direction.Right => new RectF(x + start, y - half, (end - start) + 1f, half * 2f),
-                Direction.Left => new RectF(x - end, y - half, (end - start) + 1f, half * 2f),
-                Direction.Down => new RectF(x - half, y + start, half * 2f, (end - start) + 1f),
-                Direction.Up => new RectF(x - half, y - end, half * 2f, (end - start) + 1f),
+                Direction.Right => new RectF(x + start, y - half, end - start + 1f, half * 2f),
+                Direction.Left => new RectF(x - end, y - half, end - start + 1f, half * 2f),
+                Direction.Down => new RectF(x - half, y + start, half * 2f, end - start + 1f),
+                Direction.Up => new RectF(x - half, y - end, half * 2f, end - start + 1f),
                 _ => RectF.Empty,
             };
             list.Add(new DrawQuad(rect, color, layer, 0));
@@ -217,29 +208,33 @@ public static class GroundAreaOverlay
         in AreaView area,
         bool friendly,
         Rgba color,
-        int layer)
+        int layer
+    )
     {
-        ShapeBounds(area, anchor, out float minX, out float minY, out float maxX, out float maxY);
-        const float unit = WorldUnits.PerTile;
-        int span = Math.Max(1, (int)MathF.Ceiling(Math.Max(maxX - minX, maxY - minY) / unit));
-        int step = Math.Max(1, span / 4);
+        ShapeBounds(area, anchor, out var minX, out var minY, out var maxX, out var maxY);
+        const float Unit = WorldUnits.PerTile;
+        var span = Math.Max(1, (int)MathF.Ceiling(Math.Max(maxX - minX, maxY - minY) / Unit));
+        var step = Math.Max(1, span / 4);
         var first = new WorldPosition((int)MathF.Floor(minX), (int)MathF.Floor(minY)).ToTile();
         var last = new WorldPosition((int)MathF.Ceiling(maxX), (int)MathF.Ceiling(maxY)).ToTile();
         var markers = 0;
 
-        for (int tileY = first.Y; tileY <= last.Y; tileY += step)
+        for (var tileY = first.Y; tileY <= last.Y; tileY += step)
         {
-            for (int tileX = first.X; tileX <= last.X; tileX += step)
+            for (var tileX = first.X; tileX <= last.X; tileX += step)
             {
                 var center = new TilePosition(tileX, tileY).ToWorldCenter();
-                if (!AreaGeometry.Contains(
+                if (
+                    !AreaGeometry.Contains(
                         area.Shape,
                         anchor,
                         area.RadiusTiles,
                         area.LengthTiles,
                         area.WidthTiles,
                         area.HeightTiles,
-                        center))
+                        center
+                    )
+                )
                 {
                     continue;
                 }
@@ -254,44 +249,43 @@ public static class GroundAreaOverlay
         }
     }
 
-    private static void AddMarker(
-        DrawListBuilder list,
-        float x,
-        float y,
-        bool friendly,
-        Rgba color,
-        int layer)
+    private static void AddMarker(DrawListBuilder list, float x, float y, bool friendly, Rgba color, int layer)
     {
         if (friendly)
         {
             // A plus sign cannot be confused with the enemy mark without colour.
-            list.Add(new DrawQuad(
-                new RectF(x - (MarkerSize / 2f), y - (MarkerThickness / 2f), MarkerSize, MarkerThickness),
-                color,
-                layer,
-                0));
-            list.Add(new DrawQuad(
-                new RectF(x - (MarkerThickness / 2f), y - (MarkerSize / 2f), MarkerThickness, MarkerSize),
-                color,
-                layer,
-                0));
+            list.Add(
+                new DrawQuad(
+                    new RectF(x - (MarkerSize / 2f), y - (MarkerThickness / 2f), MarkerSize, MarkerThickness),
+                    color,
+                    layer,
+                    0
+                )
+            );
+            list.Add(
+                new DrawQuad(
+                    new RectF(x - (MarkerThickness / 2f), y - (MarkerSize / 2f), MarkerThickness, MarkerSize),
+                    color,
+                    layer,
+                    0
+                )
+            );
             return;
         }
 
         // Enemy areas carry an exclamation mark: a tall bar and a separate dot.
-        float top = y - (MarkerSize / 2f);
-        float bottom = y + (MarkerSize / 2f);
-        float barHeight = MarkerSize - MarkerThickness - MarkerGap;
-        list.Add(new DrawQuad(
-            new RectF(x - (MarkerThickness / 2f), top, MarkerThickness, barHeight),
-            color,
-            layer,
-            0));
-        list.Add(new DrawQuad(
-            new RectF(x - (MarkerThickness / 2f), bottom - MarkerThickness, MarkerThickness, MarkerThickness),
-            color,
-            layer,
-            0));
+        var top = y - (MarkerSize / 2f);
+        var bottom = y + (MarkerSize / 2f);
+        var barHeight = MarkerSize - MarkerThickness - MarkerGap;
+        list.Add(new DrawQuad(new RectF(x - (MarkerThickness / 2f), top, MarkerThickness, barHeight), color, layer, 0));
+        list.Add(
+            new DrawQuad(
+                new RectF(x - (MarkerThickness / 2f), bottom - MarkerThickness, MarkerThickness, MarkerThickness),
+                color,
+                layer,
+                0
+            )
+        );
     }
 
     private static void AddRunway(
@@ -302,46 +296,44 @@ public static class GroundAreaOverlay
         long nowTick,
         Rgba line,
         Rgba mark,
-        int layer)
+        int layer
+    )
     {
         float fraction;
         if (nowTick < area.WarningUntilTick)
         {
-            long duration = Math.Max(1, area.WarningUntilTick - area.StartTick);
-            long remaining = Math.Clamp(area.WarningUntilTick - nowTick, 0, duration);
+            var duration = Math.Max(1, area.WarningUntilTick - area.StartTick);
+            var remaining = Math.Clamp(area.WarningUntilTick - nowTick, 0, duration);
             fraction = (float)remaining / duration;
         }
         else
         {
             long interval = Math.Max(1, area.PulseIntervalTicks);
-            long remaining = Math.Clamp(area.NextPulseTick - nowTick, 0, interval);
+            var remaining = Math.Clamp(area.NextPulseTick - nowTick, 0, interval);
             fraction = (float)remaining / interval;
         }
 
         fraction = Math.Clamp(fraction, 0f, 1f);
-        ShapeBounds(area, anchor, out float minX, out float minY, out float maxX, out _);
-        const float unit = WorldUnits.PerTile;
-        float width = Math.Clamp(maxX - minX, 2f * unit, 4f * unit);
-        float centerX = (minX + maxX) / 2f;
-        float left = centerX - (width / 2f);
-        float top = minY - BarGap - BarHeight;
-        var back = new RectF(left - BarPadding, top - BarPadding, width + (BarPadding * 2f), BarHeight + (BarPadding * 2f));
+        ShapeBounds(area, anchor, out var minX, out var minY, out var maxX, out _);
+        const float Unit = WorldUnits.PerTile;
+        var width = Math.Clamp(maxX - minX, 2f * Unit, 4f * Unit);
+        var centerX = (minX + maxX) / 2f;
+        var left = centerX - (width / 2f);
+        var top = minY - BarGap - BarHeight;
+        var back = new RectF(
+            left - BarPadding,
+            top - BarPadding,
+            width + (BarPadding * 2f),
+            BarHeight + (BarPadding * 2f)
+        );
         list.Add(new DrawQuad(back, BarBack, layer, 0));
-        list.Add(new DrawQuad(
-            new RectF(left, top, width * fraction, BarHeight),
-            friendly ? line : mark,
-            layer,
-            0));
+        list.Add(new DrawQuad(new RectF(left, top, width * fraction, BarHeight), friendly ? line : mark, layer, 0));
 
         // Quarter ticks keep the scale readable without colour.
         for (var index = 1; index < 4; index++)
         {
-            float tickX = left + (width * index / 4f);
-            list.Add(new DrawQuad(
-                new RectF(tickX - 6f, top, 12f, BarHeight),
-                BarTick,
-                layer,
-                0));
+            var tickX = left + (width * index / 4f);
+            list.Add(new DrawQuad(new RectF(tickX - 6f, top, 12f, BarHeight), BarTick, layer, 0));
         }
     }
 
@@ -351,16 +343,17 @@ public static class GroundAreaOverlay
         out float minX,
         out float minY,
         out float maxX,
-        out float maxY)
+        out float maxY
+    )
     {
-        const float unit = WorldUnits.PerTile;
+        const float Unit = WorldUnits.PerTile;
         float x = anchor.World.X;
         float y = anchor.World.Y;
 
         switch (area.Shape)
         {
             case AreaShape.Circle:
-                float radius = area.RadiusTiles * unit;
+                var radius = area.RadiusTiles * Unit;
                 minX = x - radius;
                 maxX = x + radius;
                 minY = y - radius;
@@ -368,8 +361,8 @@ public static class GroundAreaOverlay
                 break;
 
             case AreaShape.Rectangle:
-                float halfWidth = (area.WidthTiles * unit) / 2f;
-                float halfHeight = (area.HeightTiles * unit) / 2f;
+                var halfWidth = area.WidthTiles * Unit / 2f;
+                var halfHeight = area.HeightTiles * Unit / 2f;
                 minX = x - halfWidth;
                 maxX = x + halfWidth;
                 minY = y - halfHeight;
@@ -377,7 +370,7 @@ public static class GroundAreaOverlay
                 break;
 
             case AreaShape.Line:
-                RectF line = LineRect(anchor, area, 0f);
+                var line = LineRect(anchor, area, 0f);
                 minX = line.X;
                 minY = line.Y;
                 maxX = line.Right;
@@ -385,7 +378,7 @@ public static class GroundAreaOverlay
                 break;
 
             default:
-                float reach = area.LengthTiles * unit;
+                var reach = area.LengthTiles * Unit;
                 minX = x - reach;
                 maxX = x + reach;
                 minY = y - reach;

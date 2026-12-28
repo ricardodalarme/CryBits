@@ -12,9 +12,7 @@ internal static class EventSelf
             : key;
 
     internal static ImmutableArray<Condition> Bind(ImmutableArray<Condition> conditions, Guid placement) =>
-        conditions.IsDefaultOrEmpty
-            ? conditions
-            : [.. conditions.Select(condition => Bind(condition, placement))];
+        conditions.IsDefaultOrEmpty ? conditions : [.. conditions.Select(condition => Bind(condition, placement))];
 
     internal static Effect Bind(Effect effect, Guid placement)
     {
@@ -23,37 +21,47 @@ internal static class EventSelf
             effect = set with { Key = Key(set.Key, placement) };
         }
 
-        if (BindFormula(effect.AmountFormula, placement) is var formula
-            && !ReferenceEquals(formula, effect.AmountFormula))
+        if (
+            BindFormula(effect.AmountFormula, placement) is var formula
+            && !ReferenceEquals(formula, effect.AmountFormula)
+        )
         {
             effect = effect with { AmountFormula = formula };
         }
 
         return effect.Conditions.IsDefaultOrEmpty
             ? effect
-            : effect with { Conditions = Bind(effect.Conditions, placement) };
+            : effect with
+            {
+                Conditions = Bind(effect.Conditions, placement),
+            };
     }
 
-    private static Condition Bind(Condition condition, Guid placement) => condition switch
-    {
-        VariableCondition value => value with
+    private static Condition Bind(Condition condition, Guid placement) =>
+        condition switch
         {
-            Key = Key(value.Key, placement),
-            OtherKey = value.OtherKey is null ? null : Key(value.OtherKey, placement),
-        },
-        FormulaCondition value => value with { Expression = BindFormula(value.Expression, placement)! },
-        StatCondition value => value with { StatKey = BindFormula(value.StatKey, placement)! },
-        AllCondition value => value with { Conditions = Bind(value.Conditions, placement) },
-        AnyCondition value => value with { Conditions = Bind(value.Conditions, placement) },
-        NoneCondition value => value with { Conditions = Bind(value.Conditions, placement) },
-        _ => condition,
-    };
+            VariableCondition value => value with
+            {
+                Key = Key(value.Key, placement),
+                OtherKey = value.OtherKey is null ? null : Key(value.OtherKey, placement),
+            },
+            FormulaCondition value => value with { Expression = BindFormula(value.Expression, placement)! },
+            StatCondition value => value with { StatKey = BindFormula(value.StatKey, placement)! },
+            AllCondition value => value with { Conditions = Bind(value.Conditions, placement) },
+            AnyCondition value => value with { Conditions = Bind(value.Conditions, placement) },
+            NoneCondition value => value with { Conditions = Bind(value.Conditions, placement) },
+            _ => condition,
+        };
 
     private static string? BindFormula(string? expression, Guid placement)
     {
-        if (string.IsNullOrEmpty(expression)
-            || (!expression.Contains("var.self.", StringComparison.Ordinal)
-                && !expression.Contains("world.self.", StringComparison.Ordinal)))
+        if (
+            string.IsNullOrEmpty(expression)
+            || (
+                !expression.Contains("var.self.", StringComparison.Ordinal)
+                && !expression.Contains("world.self.", StringComparison.Ordinal)
+            )
+        )
         {
             return expression;
         }
@@ -61,7 +69,8 @@ internal static class EventSelf
         return ReplaceSelf(
             ReplaceSelf(expression, "var.self.", $"var.e.{placement:N}."),
             "world.self.",
-            $"world.e.{placement:N}.");
+            $"world.e.{placement:N}."
+        );
     }
 
     private static string ReplaceSelf(string text, string prefix, string bound)

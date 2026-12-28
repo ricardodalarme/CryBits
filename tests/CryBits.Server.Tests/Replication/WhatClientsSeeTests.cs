@@ -69,8 +69,8 @@ public sealed class WhatClientsSeeTests
             foreach (var handle in new[] { seen.SelfHandle, seen.OtherHandle })
             {
                 using var equipment = zone.World.Write<EquipmentState>(handle);
-                equipment.Value = EquipmentState.Empty
-                    .With(EquipmentSlot.Weapon, new ItemStack(Sword, 1))
+                equipment.Value = EquipmentState
+                    .Empty.With(EquipmentSlot.Weapon, new ItemStack(Sword, 1))
                     .With(EquipmentSlot.Accessory, new ItemStack(ReplicationTestKit.ItemId, 1));
             }
         });
@@ -118,12 +118,15 @@ public sealed class WhatClientsSeeTests
         seen.Change(zone =>
         {
             using var casting = zone.World.Write<Casting>(seen.OtherHandle);
-            casting.Value = casting.Value
-                .Begin(new ContentId<SpellDefinition>(Sword.Value), seen.SelfHandle, 1, 30, 5, 6)
-                .WithProjectile(0, new Projectile(Sword.Value, seen.SelfHandle, 1, 2, 3, 4, 100, 1, 0, seen.NpcHandle, default));
+            casting.Value = casting
+                .Value.Begin(new ContentId<SpellDefinition>(Sword.Value), seen.SelfHandle, 1, 30, 5, 6)
+                .WithProjectile(
+                    0,
+                    new Projectile(Sword.Value, seen.SelfHandle, 1, 2, 3, 4, 100, 1, 0, seen.NpcHandle, default)
+                );
         });
 
-        Casting shown = seen.Other.Get<Casting>();
+        var shown = seen.Other.Get<Casting>();
         Assert.True(shown.IsCasting);
         Assert.Equal(default, shown.Target);
         Assert.Equal(default, shown.Projectiles[0].Target);
@@ -160,45 +163,47 @@ public sealed class WhatClientsSeeTests
             ["other spawn"] = seen.SpawnBytes(seen.OtherHandle),
             ["npc spawn"] = seen.SpawnBytes(seen.NpcHandle),
             ["ground item spawn"] = seen.SpawnBytes(seen.GroundHandle),
-            ["move"] = seen.UpdateBytes(seen.SelfHandle, zone => ReplicationTestKit.Move(zone, seen.SelfHandle, 11, 10)),
-            ["one bag slot"] = seen.UpdateBytes(
-                seen.SelfHandle,
-                zone => ReplicationTestKit.SetInventorySlot(zone, seen.SelfHandle, 9, 1)),
-            ["full bag"] = seen.UpdateBytes(
-                seen.SelfHandle,
-                zone =>
+            ["move"] = seen.UpdateBytes(seen.SelfHandle, zone =>
+                ReplicationTestKit.Move(zone, seen.SelfHandle, 11, 10)
+            ),
+            ["one bag slot"] = seen.UpdateBytes(seen.SelfHandle, zone =>
+                ReplicationTestKit.SetInventorySlot(zone, seen.SelfHandle, 9, 1)
+            ),
+            ["full bag"] = seen.UpdateBytes(seen.SelfHandle, zone =>
+            {
+                for (var slot = 0; slot < InventoryState.Capacity; slot++)
                 {
-                    for (var slot = 0; slot < InventoryState.Capacity; slot++)
-                    {
-                        ReplicationTestKit.SetInventorySlot(zone, seen.SelfHandle, slot, 2);
-                    }
-                }),
-            ["progression"] = seen.UpdateBytes(
-                seen.SelfHandle,
-                zone =>
-                {
-                    using var value = zone.World.Write<ProgressionState>(seen.SelfHandle);
-                    value.Value = value.Value with { Experience = 121 };
-                }),
-            ["casting at a target"] = seen.UpdateBytes(
-                seen.OtherHandle,
-                zone =>
-                {
-                    using var casting = zone.World.Write<Casting>(seen.OtherHandle);
-                    casting.Value = casting.Value.Begin(
-                        new ContentId<SpellDefinition>(Sword.Value), seen.SelfHandle, 1, 30, 5, 6);
-                }),
-            ["walking"] = seen.UpdateBytes(
-                seen.SelfHandle,
-                zone =>
-                {
-                    ReplicationTestKit.Move(zone, seen.SelfHandle, 12, 11);
-                    using var movement = zone.World.Write<MovementState>(seen.SelfHandle);
-                    movement.Value = movement.Value with { Heading = 3, Moving = true };
-                }),
+                    ReplicationTestKit.SetInventorySlot(zone, seen.SelfHandle, slot, 2);
+                }
+            }),
+            ["progression"] = seen.UpdateBytes(seen.SelfHandle, zone =>
+            {
+                using var value = zone.World.Write<ProgressionState>(seen.SelfHandle);
+                value.Value = value.Value with { Experience = 121 };
+            }),
+            ["casting at a target"] = seen.UpdateBytes(seen.OtherHandle, zone =>
+            {
+                using var casting = zone.World.Write<Casting>(seen.OtherHandle);
+                casting.Value = casting.Value.Begin(
+                    new ContentId<SpellDefinition>(Sword.Value),
+                    seen.SelfHandle,
+                    1,
+                    30,
+                    5,
+                    6
+                );
+            }),
+            ["walking"] = seen.UpdateBytes(seen.SelfHandle, zone =>
+            {
+                ReplicationTestKit.Move(zone, seen.SelfHandle, 12, 11);
+                using var movement = zone.World.Write<MovementState>(seen.SelfHandle);
+                movement.Value = movement.Value with { Heading = 3, Moving = true };
+            }),
         };
 
-        TestContext.Current.TestOutputHelper!.WriteLine(string.Join("; ", sizes.Select(size => $"{size.Key}={size.Value}")));
+        TestContext.Current.TestOutputHelper!.WriteLine(
+            string.Join("; ", sizes.Select(size => $"{size.Key}={size.Value}"))
+        );
         foreach (var (name, limit) in Limits)
         {
             Assert.True(sizes[name] > 0, $"{name} was not sent.");
@@ -264,14 +269,15 @@ public sealed class WhatClientsSeeTests
         private ReplicaEntity Of(EntityHandle handle) =>
             _replica.Entities.Single(entity => entity.Key == _harness.Zone.World.Entities.Key(handle));
 
-        private SnapshotBytes Apply(CryBits.Server.Replication.SnapshotBuildResult built)
+        private SnapshotBytes Apply(Server.Replication.SnapshotBuildResult built)
         {
             var decoded = ReplicationHarness.Decode(built);
             _replica.Apply(_mapper.Map(in decoded));
             _harness.Ack(built.SnapshotSequence);
             return new SnapshotBytes(
                 decoded.Spawns.ToDictionary(spawn => spawn.Id.Value, spawn => spawn.Components.Length),
-                decoded.Updates.ToDictionary(update => update.Id.Value, update => update.Components.Length));
+                decoded.Updates.ToDictionary(update => update.Id.Value, update => update.Components.Length)
+            );
         }
 
         private static ContentSnapshot Content()
@@ -287,11 +293,13 @@ public sealed class WhatClientsSeeTests
                     new DefinitionCatalog<ItemDefinition>([plain, shown]),
                     basic.Definitions.Npcs,
                     basic.Definitions.Shops,
-                    basic.Definitions.Tilesets),
+                    basic.Definitions.Tilesets
+                ),
                 basic.Maps,
                 basic.Assets,
                 basic.Rules,
-                basic.Localization);
+                basic.Localization
+            );
         }
 
         internal sealed record SnapshotBytes(Dictionary<uint, int> Spawns, Dictionary<uint, int> Updates);

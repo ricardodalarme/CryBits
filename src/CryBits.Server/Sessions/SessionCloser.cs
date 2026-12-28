@@ -34,7 +34,8 @@ internal sealed class SessionCloser
         ISessionHandshake? handshake,
         SessionInbox inbox,
         SessionStateMachine machine,
-        Action<SessionCloseReason> disconnect)
+        Action<SessionCloseReason> disconnect
+    )
     {
         Id = id;
         _clock = clock;
@@ -71,7 +72,8 @@ internal sealed class SessionCloser
                     sendProtocolError: true,
                     transition.ErrorCode,
                     transition.Detail,
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             return;
         }
@@ -97,7 +99,8 @@ internal sealed class SessionCloser
         bool sendProtocolError,
         ProtocolErrorCode code,
         string detail,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (State == SessionState.Closed)
         {
@@ -117,7 +120,8 @@ internal sealed class SessionCloser
     private async ValueTask SendProtocolErrorOnceAsync(
         ProtocolErrorCode code,
         string detail,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (Interlocked.Exchange(ref _protocolErrorSent, 1) != 0)
         {
@@ -132,10 +136,7 @@ internal sealed class SessionCloser
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            _logger.LogDebug(
-                exception,
-                "Sending the protocol error for session {SessionId} failed.",
-                Id);
+            _logger.LogDebug(exception, "Sending the protocol error for session {SessionId} failed.", Id);
         }
     }
 
@@ -158,10 +159,7 @@ internal sealed class SessionCloser
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
-                _logger.LogDebug(
-                    exception,
-                    "Closing the transport for session {SessionId} failed.",
-                    Id);
+                _logger.LogDebug(exception, "Closing the transport for session {SessionId} failed.", Id);
             }
         }
 

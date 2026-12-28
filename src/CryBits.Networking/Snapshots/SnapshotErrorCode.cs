@@ -1,4 +1,5 @@
 using CryBits.Contracts.Common;
+
 namespace CryBits.Networking.Snapshots;
 
 /// <summary>

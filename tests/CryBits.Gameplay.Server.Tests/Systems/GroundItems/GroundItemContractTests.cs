@@ -1,8 +1,7 @@
-using CryBits.Gameplay.Shared.GroundItems;
+using System.Runtime.CompilerServices;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Contracts.Components;
-using System.Runtime.CompilerServices;
+using CryBits.Gameplay.Shared.GroundItems;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.GroundItems;
 
@@ -12,8 +11,7 @@ namespace CryBits.Gameplay.Server.Tests.Systems.GroundItems;
 /// </summary>
 public sealed class GroundItemContractTests
 {
-    private static readonly ContentId<ItemDefinition> Rock =
-        new(Guid.Parse("10000000-0000-4000-8000-000000000006"));
+    private static readonly ContentId<ItemDefinition> Rock = new(Guid.Parse("10000000-0000-4000-8000-000000000006"));
 
     /// <summary>The component holds no managed reference, array, or list.</summary>
     [Fact]

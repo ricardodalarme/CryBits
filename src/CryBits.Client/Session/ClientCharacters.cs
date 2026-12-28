@@ -2,7 +2,6 @@ using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Startup;
 using CryBits.Core.Ids;
-using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
 
 namespace CryBits.Client.Session;
@@ -30,7 +29,8 @@ public sealed class ClientCharacters
         IContentSnapshotLoader content,
         ContentCache cache,
         ActiveContent activeContent,
-        ClientReplication replication)
+        ClientReplication replication
+    )
     {
         _link = link;
         _session = session;
@@ -61,9 +61,7 @@ public sealed class ClientCharacters
     }
 
     /// <summary>Creates a character.</summary>
-    public Task<ClientCommandResult> CreateCharacterAsync(
-        string name,
-        CancellationToken cancellationToken = default) =>
+    public Task<ClientCommandResult> CreateCharacterAsync(string name, CancellationToken cancellationToken = default) =>
         CreateCharacterAsync(name, Guid.Empty, cancellationToken);
 
     /// <summary>Creates a character of one class.</summary>
@@ -74,8 +72,8 @@ public sealed class ClientCharacters
     public Task<ClientCommandResult> CreateCharacterAsync(
         string name,
         Guid classId,
-        CancellationToken cancellationToken = default) =>
-        CreateCharacterAsync(name, classId, Guid.Empty, cancellationToken);
+        CancellationToken cancellationToken = default
+    ) => CreateCharacterAsync(name, classId, Guid.Empty, cancellationToken);
 
     /// <summary>Creates a character of one class with a look the class offers.</summary>
     /// <param name="name">The character name.</param>
@@ -87,24 +85,28 @@ public sealed class ClientCharacters
         string name,
         Guid classId,
         Guid lookId,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default
+    ) =>
         ChangeCharactersAsync(
             MessageIds.CreateCharacter,
             new CreateCharacter(name, classId, lookId),
-            cancellationToken);
+            cancellationToken
+        );
 
     /// <summary>Deletes a character.</summary>
     public Task<ClientCommandResult> DeleteCharacterAsync(
         string characterId,
-        CancellationToken cancellationToken = default) =>
-        Guid.TryParse(characterId, out Guid id)
+        CancellationToken cancellationToken = default
+    ) =>
+        Guid.TryParse(characterId, out var id)
             ? ChangeCharactersAsync(MessageIds.DeleteCharacter, new DeleteCharacter(id), cancellationToken)
             : Task.FromResult(ClientCommandResult.Fail("Select a character to delete."));
 
     private async Task<ClientCommandResult> ChangeCharactersAsync<T>(
         ushort messageId,
         T request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
         where T : struct
     {
         if (_link.Handshake is null || _session.State != ClientSessionState.CharacterSelect)
@@ -116,7 +118,8 @@ public sealed class ClientCharacters
         {
             using var deadline = _link.CreateDeadline(cancellationToken);
             await _link.SendAsync(messageId, request, deadline.Token).ConfigureAwait(false);
-            CharacterList list = await _link.ReadAsync<CharacterList>(MessageIds.CharacterList, deadline.Token)
+            var list = await _link
+                .ReadAsync<CharacterList>(MessageIds.CharacterList, deadline.Token)
                 .ConfigureAwait(false);
             _link.Handshake.ReplaceCharacters([.. list.Characters.Select(static character => character.CharacterId)]);
             Read(list.Characters);
@@ -133,11 +136,14 @@ public sealed class ClientCharacters
     /// <summary>Enters the game with a character.</summary>
     public async Task<ClientCommandResult> SelectCharacterAsync(
         string characterId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
-        if (_link.Handshake is null
+        if (
+            _link.Handshake is null
             || _session.State != ClientSessionState.CharacterSelect
-            || !Guid.TryParse(characterId, out Guid id))
+            || !Guid.TryParse(characterId, out var id)
+        )
         {
             return ClientCommandResult.Fail("Select a character after authenticating.");
         }
@@ -151,29 +157,37 @@ public sealed class ClientCharacters
         {
             using var deadline = _link.CreateDeadline(cancellationToken);
 
-            HandshakeStep select = _link.Handshake.SubmitSelectCharacter(
+            var select = _link.Handshake.SubmitSelectCharacter(
                 new SelectCharacter(id),
                 _link.Now,
-                _link.HandshakeDeadline);
+                _link.HandshakeDeadline
+            );
             ClientLink.EnsureAccepted(select, "the character selection was refused");
 
-            await _link.SendAsync(MessageIds.SelectCharacter, new SelectCharacter(id), deadline.Token)
+            await _link
+                .SendAsync(MessageIds.SelectCharacter, new SelectCharacter(id), deadline.Token)
                 .ConfigureAwait(false);
 
-            ClientInboundFrame frame = await _link.ReceiveFrameAsync(deadline.Token).ConfigureAwait(false);
-            if (frame.MessageId == MessageIds.StaffLoginChallenge
-                && MessageRegistry.TryRead(frame.MessageId, frame.Payload.Span, out object? challenge)
-                && challenge is StaffLoginChallenge staff)
+            var frame = await _link.ReceiveFrameAsync(deadline.Token).ConfigureAwait(false);
+            if (
+                frame.MessageId == MessageIds.StaffLoginChallenge
+                && MessageRegistry.TryRead(frame.MessageId, frame.Payload.Span, out var challenge)
+                && challenge is StaffLoginChallenge staff
+            )
             {
                 PendingStaffLogin = new StaffLoginPending(id.ToString("D"), staff.RoleName);
                 return ClientCommandResult.Fail("Staff login confirmation is required.");
             }
 
-            if (frame.MessageId != MessageIds.ContentManifest
-                || !MessageRegistry.TryRead(frame.MessageId, frame.Payload.Span, out object? decoded)
-                || decoded is not ContentManifest manifest)
+            if (
+                frame.MessageId != MessageIds.ContentManifest
+                || !MessageRegistry.TryRead(frame.MessageId, frame.Payload.Span, out var decoded)
+                || decoded is not ContentManifest manifest
+            )
             {
-                throw new ClientProtocolException("The server did not answer the character selection with a content manifest.");
+                throw new ClientProtocolException(
+                    "The server did not answer the character selection with a content manifest."
+                );
             }
 
             return await CompleteSelectionAsync(manifest, id, deadline, cancellationToken).ConfigureAwait(false);
@@ -189,10 +203,12 @@ public sealed class ClientCharacters
     /// <returns>Success, or why the entry failed.</returns>
     public async Task<ClientCommandResult> ConfirmStaffLoginAsync(CancellationToken cancellationToken = default)
     {
-        if (_link.Handshake is null
+        if (
+            _link.Handshake is null
             || _session.State != ClientSessionState.LoadingContent
             || PendingStaffLogin is not { } pending
-            || !Guid.TryParse(pending.CharacterId, out Guid id))
+            || !Guid.TryParse(pending.CharacterId, out var id)
+        )
         {
             return ClientCommandResult.Fail("Select a character after authenticating.");
         }
@@ -201,12 +217,11 @@ public sealed class ClientCharacters
         {
             PendingStaffLogin = null;
             using var deadline = _link.CreateDeadline(cancellationToken);
-            await _link.SendAsync(
-                    MessageIds.StaffLoginConfirm,
-                    new StaffLoginConfirm(id),
-                    deadline.Token)
+            await _link
+                .SendAsync(MessageIds.StaffLoginConfirm, new StaffLoginConfirm(id), deadline.Token)
                 .ConfigureAwait(false);
-            ContentManifest manifest = await _link.ReadAsync<ContentManifest>(MessageIds.ContentManifest, deadline.Token)
+            var manifest = await _link
+                .ReadAsync<ContentManifest>(MessageIds.ContentManifest, deadline.Token)
                 .ConfigureAwait(false);
             return await CompleteSelectionAsync(manifest, id, deadline, cancellationToken).ConfigureAwait(false);
         }
@@ -220,12 +235,10 @@ public sealed class ClientCharacters
         ContentManifest manifest,
         Guid id,
         CancellationTokenSource deadline,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        HandshakeStep accepted = _link.Handshake!.AcceptContentManifest(
-            manifest,
-            _link.Now,
-            _link.HandshakeDeadline);
+        var accepted = _link.Handshake!.AcceptContentManifest(manifest, _link.Now, _link.HandshakeDeadline);
         ClientLink.EnsureAccepted(accepted, "the content manifest was refused");
 
         ContentRevision revision = new(manifest.ContentRevision);
@@ -234,32 +247,30 @@ public sealed class ClientCharacters
         // budget-pressure store must not evict the set the switch is about to activate (ADR-042).
         _cache.Stage(revision);
 
-        ContentSnapshotLoadResult loaded = await _content.LoadAsync(revision, cancellationToken)
-            .ConfigureAwait(false);
+        var loaded = await _content.LoadAsync(revision, cancellationToken).ConfigureAwait(false);
         if (!loaded.Success || loaded.Snapshot is null)
         {
             _cache.DiscardStaged();
-            return ClientCommandResult.Fail(
-                "The announced content revision could not be loaded: " + loaded.Error);
+            return ClientCommandResult.Fail("The announced content revision could not be loaded: " + loaded.Error);
         }
 
         if (!_cache.TryRead(revision, loaded.BundleHash, out _))
         {
             _cache.DiscardStaged();
             return ClientCommandResult.Fail(
-                "The content cache does not hold the verified bundle the server announced.");
+                "The content cache does not hold the verified bundle the server announced."
+            );
         }
 
-        ContentCacheResult activation = _cache.ActivateStaged();
+        var activation = _cache.ActivateStaged();
         if (!activation.Success)
         {
-            return ClientCommandResult.Fail(
-                "The content revision could not be activated: " + activation.Status);
+            return ClientCommandResult.Fail("The content revision could not be activated: " + activation.Status);
         }
 
         _activeContent.Activate(loaded.Snapshot);
 
-        Guid zone = manifest.ZoneId != Guid.Empty ? manifest.ZoneId : _options.Connection.ZoneId;
+        var zone = manifest.ZoneId != Guid.Empty ? manifest.ZoneId : _options.Connection.ZoneId;
 
         _replication.EnterZone(zone);
         ContentRevision = revision;
@@ -269,13 +280,15 @@ public sealed class ClientCharacters
             return ClientCommandResult.Fail("The session closed while content was loading.");
         }
 
-        HandshakeStep ready = _link.Handshake.SubmitZoneReady(
+        var ready = _link.Handshake.SubmitZoneReady(
             new ZoneReady(zone, revision.Value),
             _link.Now,
-            _link.HandshakeDeadline);
+            _link.HandshakeDeadline
+        );
         ClientLink.EnsureAccepted(ready, "the zone readiness was refused");
 
-        await _link.SendAsync(MessageIds.ZoneReady, new ZoneReady(zone, revision.Value), deadline.Token)
+        await _link
+            .SendAsync(MessageIds.ZoneReady, new ZoneReady(zone, revision.Value), deadline.Token)
             .ConfigureAwait(false);
 
         if (_session.Fire(ClientSessionEvent.ZoneEntered, _link.Now).Terminated)
@@ -286,8 +299,9 @@ public sealed class ClientCharacters
         // A character's entity key is its character identity, which is how the replica names the player.
         _localPlayer.Key = new EntityKey(id);
         _runtime.SetLocalPlayer(_localPlayer.Key);
-        AccountCharacter? selected = _characters.Find(character =>
-            string.Equals(character.Id, id.ToString("D"), StringComparison.OrdinalIgnoreCase));
+        var selected = _characters.Find(character =>
+            string.Equals(character.Id, id.ToString("D"), StringComparison.OrdinalIgnoreCase)
+        );
         if (selected is not null)
         {
             _localPlayer.Name = selected.Name;
@@ -299,10 +313,10 @@ public sealed class ClientCharacters
         return ClientCommandResult.Ok();
     }
 
-    internal void Read(IEnumerable<CryBits.Networking.Messages.CharacterSummary> characters)
+    internal void Read(IEnumerable<CharacterSummary> characters)
     {
         _characters.Clear();
-        foreach (CryBits.Networking.Messages.CharacterSummary character in characters)
+        foreach (var character in characters)
         {
             if (character.CharacterId != Guid.Empty)
             {
@@ -313,7 +327,9 @@ public sealed class ClientCharacters
                         character.Level,
                         character.ClassId.ToString("D"),
                         character.LookId,
-                        character.Equipment));
+                        character.Equipment
+                    )
+                );
             }
         }
     }

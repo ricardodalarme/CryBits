@@ -1,15 +1,13 @@
+using System.Text.Json.Nodes;
 using CryBits.Client.Events;
 using CryBits.Client.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline;
-using CryBits.Content.Reading;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Professions;
-using CryBits.Networking.Versioning;
 using CryBits.Server.Setup;
-using System.Text.Json.Nodes;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -19,8 +17,8 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task Losing_the_connection_while_crafting_leaves_materials_and_results_that_match()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-craft-");
+        var ct = TestContext.Current.CancellationToken;
+        var folder = Directory.CreateTempSubdirectory("crybits-craft-");
         var gold = new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"));
         var antidote = new ContentId<ItemDefinition>(Guid.Parse("e2203100-0000-4000-8000-000000000003"));
         var recipe = new ContentId<RecipeDefinition>(Guid.Parse("c4a70000-0000-4000-8000-0000000001ff"));
@@ -36,11 +34,12 @@ public sealed partial class OnlineTwoPlayerTests
                   "ingredients": [ { "item": "{{gold.Value}}", "amount": 3 } ],
                   "results": [ { "item": "{{antidote.Value}}", "amount": 1 } ]
                 } ] }
-                """);
+                """
+            );
             int goldBefore;
             await using (var server = await Server.StartAsync(folder, ct))
             {
-                await using (LiveClientSession client = server.Client())
+                await using (var client = server.Client())
                 {
                     await JoinAsync(client, "crafting_player", "Alice", ct);
                     await WaitUntilAsync(() => Sees(client, client) && Count(client, gold) > 0, client.Pump, ct);
@@ -51,7 +50,7 @@ public sealed partial class OnlineTwoPlayerTests
                     AssertOk(await client.DisconnectAsync(ct));
                 }
 
-                await using LiveClientSession again = server.Client();
+                await using var again = server.Client();
                 await LogInAndSelectAsync(again, "crafting_player", ct);
                 await WaitUntilAsync(() => Sees(again, again) && Count(again, gold) > 0, again.Pump, ct);
                 AssertPaidFor(again);
@@ -59,7 +58,7 @@ public sealed partial class OnlineTwoPlayerTests
             }
 
             await using var restarted = await Server.StartAsync(folder, ct);
-            await using LiveClientSession last = restarted.Client();
+            await using var last = restarted.Client();
             await LogInAndSelectAsync(last, "crafting_player", ct);
             await WaitUntilAsync(() => Sees(last, last) && Count(last, gold) > 0, last.Pump, ct);
             AssertPaidFor(last);
@@ -82,8 +81,8 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task Learning_a_recipe_is_told_to_the_player()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-learn-");
+        var ct = TestContext.Current.CancellationToken;
+        var folder = Directory.CreateTempSubdirectory("crybits-learn-");
         var elixir = new ContentId<ItemDefinition>(Guid.Parse("e2203100-0000-4000-8000-000000000001"));
         var recipe = new ContentId<RecipeDefinition>(Guid.Parse("c4a70000-0000-4000-8000-0000000001fe"));
         try
@@ -101,15 +100,20 @@ public sealed partial class OnlineTwoPlayerTests
                 {
                     var path = Path.Combine(source, "definitions", "items-consumables.json");
                     var items = JsonNode.Parse(File.ReadAllText(path))!;
-                    var scroll = items["items"]!.AsArray().Single(item => (string?)item!["id"] == elixir.Value.ToString())!;
-                    scroll["effects"] = JsonNode.Parse($$"""[ { "type": "learn_recipe", "recipe": "{{recipe.Value}}" } ]""");
+                    var scroll = items["items"]!
+                        .AsArray()
+                        .Single(item => (string?)item!["id"] == elixir.Value.ToString())!;
+                    scroll["effects"] = JsonNode.Parse(
+                        $$"""[ { "type": "learn_recipe", "recipe": "{{recipe.Value}}" } ]"""
+                    );
                     File.WriteAllText(path, items.ToJsonString());
-                });
+                }
+            );
             await using var server = await Server.StartAsync(folder, ct);
-            await using LiveClientSession client = server.Client();
+            await using var client = server.Client();
             await JoinAsync(client, "learning_player", "Alice", ct);
             await WaitUntilAsync(() => Sees(client, client) && Count(client, elixir) > 0, client.Pump, ct);
-            ClientEventReader heard = client.Runtime.Events.Subscribe();
+            var heard = client.Runtime.Events.Subscribe();
             var bag = Self(client).Inventory!;
             var slot = 0;
             while (bag[slot].Item != elixir)
@@ -122,7 +126,7 @@ public sealed partial class OnlineTwoPlayerTests
             await WaitUntilAsync(
                 () =>
                 {
-                    while (heard.TryRead(out ClientEvent raised))
+                    while (heard.TryRead(out var raised))
                     {
                         told |= raised is RecipeLearnedRaised && raised.RecipeId == recipe;
                     }
@@ -130,7 +134,8 @@ public sealed partial class OnlineTwoPlayerTests
                     return told && Self(client).Get<RecipeBook>().Knows(recipe);
                 },
                 client.Pump,
-                ct);
+                ct
+            );
             AssertOk(await client.DisconnectAsync(ct));
         }
         finally
@@ -162,13 +167,16 @@ public sealed partial class OnlineTwoPlayerTests
 
             File.WriteAllText(Path.Combine(copy.FullName, "definitions", "recipes-test.json"), recipes);
             change?.Invoke(copy.FullName);
-            ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
-                copy.FullName,
-                Path.Combine(copy.FullName, "assets"),
-                ContentRevision.New(),
-                ContentSchemaVersion.Current,
-                Strict: true,
-                Path.Combine(output, GameContent.BundleName)));
+            var result = ContentCompiler.Compile(
+                new ContentCompileRequest(
+                    copy.FullName,
+                    Path.Combine(copy.FullName, "assets"),
+                    ContentRevision.New(),
+                    ContentSchemaVersion.Current,
+                    Strict: true,
+                    Path.Combine(output, GameContent.BundleName)
+                )
+            );
             Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
         }
         finally

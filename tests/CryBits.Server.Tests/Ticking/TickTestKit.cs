@@ -59,17 +59,18 @@ internal static class TickTestKit
 {
     public static readonly Guid ZoneA = Guid.Parse("11111111-1111-1111-1111-111111111111");
     public static readonly Guid ZoneB = Guid.Parse("22222222-2222-2222-2222-222222222222");
-    public static readonly ContentRevision Revision =
-        new(Guid.Parse("33333333-3333-3333-3333-333333333333"));
+    public static readonly ContentRevision Revision = new(Guid.Parse("33333333-3333-3333-3333-333333333333"));
 
-    public static ContentSnapshot NewContent() => new(
-        Revision,
-        ContentSchemaVersion.Current,
-        DefinitionSet.Empty,
-        MapCatalog.Empty,
-        AssetCatalog.Empty,
-        GameRules.Default,
-        LocalizationSet.Empty);
+    public static ContentSnapshot NewContent() =>
+        new(
+            Revision,
+            ContentSchemaVersion.Current,
+            DefinitionSet.Empty,
+            MapCatalog.Empty,
+            AssetCatalog.Empty,
+            GameRules.Default,
+            LocalizationSet.Empty
+        );
 
     public static ZoneState NewZone(Guid zoneId, ulong worldSeed = 0)
     {
@@ -90,7 +91,6 @@ internal static class TickTestKit
     public static ZoneTickPlan NewPlan(params ISystem[] systems) =>
         ZoneTickPlan.Create(
             NewZone(ZoneA),
-            systems.Length == 0
-                ? Array.Empty<SystemDescriptor>()
-                : Array.ConvertAll(systems, SystemDescriptor.FromInstance));
+            systems.Length == 0 ? [] : Array.ConvertAll(systems, SystemDescriptor.FromInstance)
+        );
 }

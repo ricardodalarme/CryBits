@@ -9,7 +9,13 @@ internal static class MapText
     public const int LargestSide = 1024;
 
     public static readonly IReadOnlyList<Direction> Directions =
-        [Direction.None, Direction.Up, Direction.Right, Direction.Down, Direction.Left];
+    [
+        Direction.None,
+        Direction.Up,
+        Direction.Right,
+        Direction.Down,
+        Direction.Left,
+    ];
 
     public static string Short(Guid id) => id.ToString("D")[..8];
 

@@ -1,12 +1,9 @@
-using CryBits.Content.Tests;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Pipeline;
-using CryBits.Content.Pipeline.Diagnostics;
-using CryBits.Content.Bundles;
-using CryBits.Core.Diagnostics;
-using CryBits.Core.Hashing;
 using System.Globalization;
 using System.Text;
+using CryBits.Content.Bundles;
+using CryBits.Content.Pipeline.Diagnostics;
+using CryBits.Core.Diagnostics;
+using CryBits.Core.Hashing;
 
 namespace CryBits.Content.Pipeline.Tests.Compiler;
 
@@ -90,7 +87,8 @@ public sealed class CompilerCompilationTests
                 ContentSectionId.UiDocuments,
                 ContentSectionId.Metadata,
             ],
-            ids);
+            ids
+        );
         Assert.All(read.Bundle.Sections, static section => Assert.True(section.Payload.Length > 0));
     }
 
@@ -104,7 +102,8 @@ public sealed class CompilerCompilationTests
         Assert.True(read.Success, read.Error?.Message);
 
         var text = string.Concat(
-            read.Bundle!.Sections.Select(static section => Encoding.UTF8.GetString(section.Payload.Span)));
+            read.Bundle!.Sections.Select(static section => Encoding.UTF8.GetString(section.Payload.Span))
+        );
 
         Assert.DoesNotContain(workspace.Root, text, StringComparison.Ordinal);
         Assert.DoesNotContain("definitions/core.json", text, StringComparison.Ordinal);
@@ -120,10 +119,11 @@ public sealed class CompilerCompilationTests
     [Fact]
     public void Compile_blocks_on_a_validation_error()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring[CompilerTestWorkspace.DefinitionsPath] =
-                files.Authoring[CompilerTestWorkspace.DefinitionsPath]
-                    .Replace("\"maxStack\": 99", "\"maxStack\": 0", StringComparison.Ordinal));
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring[CompilerTestWorkspace.DefinitionsPath] = files
+                .Authoring[CompilerTestWorkspace.DefinitionsPath]
+                .Replace("\"maxStack\": 99", "\"maxStack\": 0", StringComparison.Ordinal)
+        );
         var output = Path.Combine(workspace.Root, "blocked.cbz");
 
         var result = workspace.Compile(strict: true, outputPath: output);
@@ -132,100 +132,100 @@ public sealed class CompilerCompilationTests
         Assert.Equal(ContentHash.Empty, result.BundleHash);
         Assert.False(File.Exists(output));
         Assert.Null(result.BundlePath);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == "content.gameplay.invalid-max-stack"
-                && diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == "content.gameplay.invalid-max-stack" && diagnostic.Severity == DiagnosticSeverity.Error
+        );
     }
 
     /// <summary>A warning is allowed when strict mode is off and blocks when it is on.</summary>
     [Fact]
     public void Compile_treats_warnings_by_strict_mode()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring[CompilerTestWorkspace.LocalizationPath] =
-                files.Authoring[CompilerTestWorkspace.LocalizationPath]
-                    .Replace("\"A sturdy fighter.\"", "\"\"", StringComparison.Ordinal));
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring[CompilerTestWorkspace.LocalizationPath] = files
+                .Authoring[CompilerTestWorkspace.LocalizationPath]
+                .Replace("\"A sturdy fighter.\"", "\"\"", StringComparison.Ordinal)
+        );
 
         var nonStrict = workspace.Compile(strict: false);
         Assert.True(nonStrict.Success, CompilerTestWorkspace.Describe(nonStrict));
-        Assert.Contains(
-            nonStrict.Diagnostics,
-            static diagnostic => diagnostic.Code == "content.localization.empty-translation"
-                && diagnostic.Severity == DiagnosticSeverity.Warning);
+        Assert.Contains(nonStrict.Diagnostics, static diagnostic =>
+            diagnostic.Code == "content.localization.empty-translation"
+            && diagnostic.Severity == DiagnosticSeverity.Warning
+        );
 
         var strict = workspace.Compile(strict: true);
         Assert.False(strict.Success);
-        Assert.Contains(
-            strict.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.StrictWarning);
+        Assert.Contains(strict.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.StrictWarning
+        );
     }
 
     /// <summary>Malformed JSON is a structured diagnostic and does not throw.</summary>
     [Fact]
     public void Compile_reports_malformed_json()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring["maps/broken.json"] = "{ \"id\": ");
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring["maps/broken.json"] = "{ \"id\": "
+        );
 
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.MalformedJson
-                && diagnostic.Source!.Contains("broken.json", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.MalformedJson
+            && diagnostic.Source!.Contains("broken.json", StringComparison.Ordinal)
+        );
     }
 
     /// <summary>A duplicate identity is a structured diagnostic and does not throw.</summary>
     [Fact]
     public void Compile_reports_duplicate_ids()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring["definitions/duplicate.json"] = DuplicateClass());
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring["definitions/duplicate.json"] = DuplicateClass()
+        );
 
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.DuplicateId
-                && diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.DuplicateId && diagnostic.Severity == DiagnosticSeverity.Error
+        );
     }
 
     /// <summary>A manifest entry with no file is a structured diagnostic.</summary>
     [Fact]
     public void Compile_reports_missing_asset_files()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Assets.Remove("textures/icon.png"));
+        using var workspace = CompilerTestWorkspace.Create(static files => files.Assets.Remove("textures/icon.png"));
 
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.MissingAssetFile);
+        Assert.Contains(result.Diagnostics, static diagnostic =>
+            diagnostic.Code == CompileDiagnosticCodes.MissingAssetFile
+        );
     }
 
     /// <summary>A definition that references an unknown asset is reported by validation.</summary>
     [Fact]
     public void Compile_reports_missing_asset_references()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring[CompilerTestWorkspace.DefinitionsPath] =
-                files.Authoring[CompilerTestWorkspace.DefinitionsPath]
-                    .Replace(
-                        CompilerTestWorkspace.IconAssetId.ToString("D"),
-                        "66666666-0000-0000-0000-00000000ffff",
-                        StringComparison.Ordinal));
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring[CompilerTestWorkspace.DefinitionsPath] = files
+                .Authoring[CompilerTestWorkspace.DefinitionsPath]
+                .Replace(
+                    CompilerTestWorkspace.IconAssetId.ToString("D"),
+                    "66666666-0000-0000-0000-00000000ffff",
+                    StringComparison.Ordinal
+                )
+        );
 
         var result = workspace.Compile();
 
         Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == "content.reference.missing-asset");
+        Assert.Contains(result.Diagnostics, static diagnostic => diagnostic.Code == "content.reference.missing-asset");
     }
 
     /// <summary>The compiler only references the content layers and the rasterization packages.</summary>
@@ -245,8 +245,8 @@ public sealed class CompilerCompilationTests
             "CryBits.Rendering",
         };
 
-        var references = typeof(ContentCompiler).Assembly
-            .GetReferencedAssemblies()
+        var references = typeof(ContentCompiler)
+            .Assembly.GetReferencedAssemblies()
             .Select(static assembly => assembly.Name ?? string.Empty)
             .ToArray();
 
@@ -256,8 +256,7 @@ public sealed class CompilerCompilationTests
         }
     }
 
-    private static string DuplicateClass() =>
-        $$"""
+    private static string DuplicateClass() => $$"""
         {
           "classes": [
             {

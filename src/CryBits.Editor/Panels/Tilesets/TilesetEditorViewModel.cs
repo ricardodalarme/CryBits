@@ -1,23 +1,21 @@
-using CryBits.Content.Pipeline.Session;
+using System.Collections.Immutable;
+using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using Avalonia.Media.Imaging;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Folders;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Text;
 using CryBits.Editor.Rendering;
-using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
-using System.Collections.Immutable;
-using System.Collections.ObjectModel;
-using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Editor.Panels.Tilesets;
 
@@ -39,8 +37,7 @@ public sealed record TilesetListEntry(Guid Id, string Label)
 public sealed record AtlasTileRow(int Index, int X, int Y, int Width, int Height)
 {
     /// <inheritdoc />
-    public override string ToString() =>
-        FormattableString.Invariant($"#{Index} · {X},{Y} · {Width}×{Height}");
+    public override string ToString() => FormattableString.Invariant($"#{Index} · {X},{Y} · {Width}×{Height}");
 }
 
 /// <summary>
@@ -72,29 +69,24 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     private AssetChoice? _selectedAsset;
     private ImmutableArray<TilesetTile> _pendingTiles = [];
     private ImmutableArray<Diagnostic> _diagnostics = [];
-    private ImageSize _pageSize = ImageSize.Empty;
-    private Bitmap? _pageBitmap;
-    private string _previewStatus = "Select an asset or a tileset to preview its page.";
-    private int _tileWidth = 32;
-    private int _tileHeight = 32;
     private bool _disposed;
     private AssetChoice? _newImage;
-    private string _newName = string.Empty;
 
     /// <summary>Creates the module.</summary>
     public TilesetEditorViewModel(EditorAssetImageSource images)
-        : base(
-            "tilesets",
-            "Tilesets",
-            "Cut images into tiles and see where each asset is used.")
+        : base("tilesets", "Tilesets", "Cut images into tiles and see where each asset is used.")
     {
         ArgumentNullException.ThrowIfNull(images);
         _images = images;
 
-        GenerateGridCommand = new RelayCommand(GenerateGrid, () => _pageSize.Width > 0 && _pageSize.Height > 0);
-        ApplyGridCommand = new RelayCommand(ApplyGrid, () => _session is not null && SelectedTileset is not null && _pendingTiles.Length > 0);
+        GenerateGridCommand = new RelayCommand(GenerateGrid, () => PageSize.Width > 0 && PageSize.Height > 0);
+        ApplyGridCommand = new RelayCommand(ApplyGrid, () =>
+            _session is not null && SelectedTileset is not null && _pendingTiles.Length > 0
+        );
         NewTilesetCommand = new RelayCommand(() => CreateTileset(), () => _session is not null);
-        DeleteTilesetCommand = new RelayCommand(DeleteTileset, () => _session is not null && SelectedTileset is not null);
+        DeleteTilesetCommand = new RelayCommand(DeleteTileset, () =>
+            _session is not null && SelectedTileset is not null
+        );
     }
 
     /// <summary>Raised when the module's atlas diagnostics changed.</summary>
@@ -127,16 +119,16 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>The tile width used by the grid builder.</summary>
     public int TileWidth
     {
-        get => _tileWidth;
-        set => SetProperty(ref _tileWidth, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = 32;
 
     /// <summary>The tile height used by the grid builder.</summary>
     public int TileHeight
     {
-        get => _tileHeight;
-        set => SetProperty(ref _tileHeight, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = 32;
 
     /// <summary>The selected tileset, or <see langword="null"/> when none is selected.</summary>
     public TilesetListEntry? SelectedTileset
@@ -170,23 +162,23 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>The imported page size of the selected tileset or asset.</summary>
     public ImageSize PageSize
     {
-        get => _pageSize;
-        private set => SetProperty(ref _pageSize, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = ImageSize.Empty;
 
     /// <summary>The preview bitmap, or <see langword="null"/> when the payload is not held locally.</summary>
     public Bitmap? PageBitmap
     {
-        get => _pageBitmap;
-        private set => SetProperty(ref _pageBitmap, value);
+        get;
+        private set => SetProperty(ref field, value);
     }
 
     /// <summary>Explains the atlas preview state, including why a page cannot be shown.</summary>
     public string PreviewStatus
     {
-        get => _previewStatus;
-        private set => SetProperty(ref _previewStatus, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = "Select an asset or a tileset to preview its page.";
 
     /// <summary>The command that derives a tile grid from the page size.</summary>
     public RelayCommand GenerateGridCommand { get; }
@@ -213,9 +205,9 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>The name of the tileset to create.</summary>
     public string NewName
     {
-        get => _newName;
-        set => SetProperty(ref _newName, value ?? string.Empty);
-    }
+        get;
+        set => SetProperty(ref field, value ?? string.Empty);
+    } = string.Empty;
 
     /// <summary>Makes a tileset from the chosen image, cut into tiles of the game's tile size.</summary>
     /// <returns><see langword="true"/> when the tileset was created.</returns>
@@ -296,11 +288,8 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>Detaches the current session, if any.</summary>
     public void DetachSession()
     {
-        if (_session is not null)
-        {
-            _session.StateChanged -= OnSessionStateChanged;
-            _session = null;
-        }
+        _session?.StateChanged -= OnSessionStateChanged;
+        _session = null;
 
         _draft = null;
         _tilesets.Clear();
@@ -324,8 +313,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
 
     /// <summary>Selects an asset for the usage view and makes its page the atlas page.</summary>
     /// <param name="asset">The asset identity.</param>
-    public void SelectAsset(AssetId asset) =>
-        SelectedAsset = _assets.FirstOrDefault(choice => choice.Id == asset);
+    public void SelectAsset(AssetId asset) => SelectedAsset = _assets.FirstOrDefault(choice => choice.Id == asset);
 
     /// <summary>Selects the tileset a document path addresses.</summary>
     /// <param name="path">The document path to reveal.</param>
@@ -353,7 +341,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>Generates a row-major tile grid from the selected page.</summary>
     public void GenerateGrid()
     {
-        if (_pageSize.Width <= 0 || _pageSize.Height <= 0)
+        if (PageSize.Width <= 0 || PageSize.Height <= 0)
         {
             Status = "Select an asset page or a tileset with a known texture page before generating a grid.";
             return;
@@ -365,9 +353,10 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
             return;
         }
 
-        _pendingTiles = TileGridBuilder.Build(_pageSize, TileWidth, TileHeight);
+        _pendingTiles = TileGridBuilder.Build(PageSize, TileWidth, TileHeight);
         Status = FormattableString.Invariant(
-            $"Generated {_pendingTiles.Length} tile(s) of {TileWidth}×{TileHeight} from the {_pageSize.Width}×{_pageSize.Height} page.");
+            $"Generated {_pendingTiles.Length} tile(s) of {TileWidth}×{TileHeight} from the {PageSize.Width}×{PageSize.Height} page."
+        );
         ReloadAtlasRows();
         RefreshDiagnostics();
     }
@@ -393,21 +382,15 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
             return;
         }
 
-        var updated = tileset with
-        {
-            TileWidth = TileWidth,
-            TileHeight = TileHeight,
-            Tiles = _pendingTiles,
-        };
+        var updated = tileset with { TileWidth = TileWidth, TileHeight = TileHeight, Tiles = _pendingTiles };
 
         var blocking = TilesetAtlasValidator
-            .Validate(updated, _pageSize)
+            .Validate(updated, PageSize)
             .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
             .ToArray();
         if (blocking.Length > 0)
         {
-            Status = FormattableString.Invariant(
-                $"The tile grid was not staged: {blocking[0].Message}");
+            Status = FormattableString.Invariant($"The tile grid was not staged: {blocking[0].Message}");
             return;
         }
 
@@ -440,9 +423,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
 
     private void Reload()
     {
-        _draft = _session is not null && _session.TryGetDraftSnapshot(out var snapshot)
-            ? snapshot
-            : null;
+        _draft = _session is not null && _session.TryGetDraftSnapshot(out var snapshot) ? snapshot : null;
 
         var previousTileset = _selectedTileset?.Id;
         var previousAsset = _selectedAsset?.Id;
@@ -451,9 +432,12 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         {
             foreach (var tileset in _draft.Definitions.Tilesets.Items)
             {
-                _tilesets.Add(new TilesetListEntry(
-                    tileset.Id.Value,
-                    DefinitionLabel.For(tileset.Id.Value, tileset.Name, _draft.Localization)));
+                _tilesets.Add(
+                    new TilesetListEntry(
+                        tileset.Id.Value,
+                        DefinitionLabel.For(tileset.Id.Value, tileset.Name, _draft.Localization)
+                    )
+                );
             }
         }
 
@@ -463,21 +447,23 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         OnPropertyChanged(nameof(SelectedTileset));
         RaiseCommandStates();
 
-        _usageIndex = _draft is null
-            ? AssetUsageIndex.Build(ContentSnapshot.Empty)
-            : AssetUsageIndex.Build(_draft);
+        _usageIndex = _draft is null ? AssetUsageIndex.Build(ContentSnapshot.Empty) : AssetUsageIndex.Build(_draft);
         RefreshAssets();
 
         var chosen = _newImage?.Id;
-        Images = [.. _assets.Where(choice => _draft!.Assets.TryGet(choice.Id, out var asset) &&
-            asset.Kind == AssetKind.Texture && choice.Id != BlankTileAsset.Id)];
+        Images =
+        [
+            .. _assets.Where(choice =>
+                _draft!.Assets.TryGet(choice.Id, out var asset)
+                && asset.Kind == AssetKind.Texture
+                && choice.Id != BlankTileAsset.Id
+            ),
+        ];
         _newImage = Images.FirstOrDefault(choice => choice.Id == chosen);
         OnPropertyChanged(nameof(Images));
         OnPropertyChanged(nameof(NewImage));
 
-        _selectedAsset = previousAsset is { } assetId
-            ? _assets.FirstOrDefault(choice => choice.Id == assetId)
-            : null;
+        _selectedAsset = previousAsset is { } assetId ? _assets.FirstOrDefault(choice => choice.Id == assetId) : null;
         OnPropertyChanged(nameof(SelectedAsset));
         RefreshUsages();
         ReloadAtlas();
@@ -501,8 +487,9 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         _pendingTiles = tileset.Tiles;
         foreach (var autotile in tileset.Autotiles)
         {
-            _autotiles.Add(FormattableString.Invariant(
-                $"{autotile.Name} · {autotile.Layout} · {autotile.Tiles.Length} tiles"));
+            _autotiles.Add(
+                FormattableString.Invariant($"{autotile.Name} · {autotile.Layout} · {autotile.Tiles.Length} tiles")
+            );
         }
 
         OnPropertyChanged(nameof(Autotiles));
@@ -520,9 +507,11 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         {
             (size, asset) = (choice.Size, choice.Id);
         }
-        else if (TryGetSelectedTileset(out var tileset) &&
-                 _draft is not null &&
-                 _draft.Assets.TryGet(tileset.Texture, out var descriptor))
+        else if (
+            TryGetSelectedTileset(out var tileset)
+            && _draft is not null
+            && _draft.Assets.TryGet(tileset.Texture, out var descriptor)
+        )
         {
             (size, asset) = (new ImageSize(descriptor.Width, descriptor.Height), descriptor.Id);
         }
@@ -551,11 +540,9 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     private bool TryGetSelectedTileset([NotNullWhen(true)] out TilesetDefinition? tileset)
     {
         tileset = null;
-        return _draft is not null &&
-            SelectedTileset is { } selection &&
-            _draft.Definitions.Tilesets.TryGet(
-                new ContentId<TilesetDefinition>(selection.Id),
-                out tileset);
+        return _draft is not null
+            && SelectedTileset is { } selection
+            && _draft.Definitions.Tilesets.TryGet(new ContentId<TilesetDefinition>(selection.Id), out tileset);
     }
 
     private void ReloadAtlasRows()
@@ -583,17 +570,19 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
                     continue;
                 }
 
-                _assets.Add(new AssetChoice(
-                    asset.Id,
-                    asset.ContentHash,
-                    new ImageSize(asset.Width, asset.Height),
-                    Path.GetFileName(_images.FileOf(asset.Id)) ?? FormattableString.Invariant($"{asset.Kind} · {asset.Id.Value:D}")));
+                _assets.Add(
+                    new AssetChoice(
+                        asset.Id,
+                        asset.ContentHash,
+                        new ImageSize(asset.Width, asset.Height),
+                        Path.GetFileName(_images.FileOf(asset.Id))
+                            ?? FormattableString.Invariant($"{asset.Kind} · {asset.Id.Value:D}")
+                    )
+                );
             }
         }
 
-        _selectedAsset = previous is { } id
-            ? _assets.FirstOrDefault(choice => choice.Id == id)
-            : null;
+        _selectedAsset = previous is { } id ? _assets.FirstOrDefault(choice => choice.Id == id) : null;
         OnPropertyChanged(nameof(Assets));
         OnPropertyChanged(nameof(SelectedAsset));
     }
@@ -626,13 +615,8 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
             var id = new ContentId<TilesetDefinition>(selection.Id);
             if (_draft.Definitions.Tilesets.TryGet(id, out var tileset))
             {
-                var candidate = tileset with
-                {
-                    TileWidth = TileWidth,
-                    TileHeight = TileHeight,
-                    Tiles = _pendingTiles,
-                };
-                builder.AddRange(TilesetAtlasValidator.Validate(candidate, _pageSize));
+                var candidate = tileset with { TileWidth = TileWidth, TileHeight = TileHeight, Tiles = _pendingTiles };
+                builder.AddRange(TilesetAtlasValidator.Validate(candidate, PageSize));
             }
         }
 
@@ -651,11 +635,9 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
 
     private void SetPageBitmap(Bitmap? bitmap)
     {
-        _pageBitmap?.Dispose();
+        PageBitmap?.Dispose();
         PageBitmap = bitmap;
-        if (bitmap is null)
-        {
-        }
+        if (bitmap is null) { }
     }
 }
 

@@ -21,11 +21,17 @@ internal static class HandshakeTestData
     internal static CharacterSummary[] Characters(params Guid[] characterIds)
     {
         var slots = new CharacterSummary[8];
-        for (int i = 0; i < slots.Length; i++)
+        for (var i = 0; i < slots.Length; i++)
         {
-            slots[i] = i < characterIds.Length && characterIds[i] != Guid.Empty
-                ? new CharacterSummary(characterIds[i], "hero" + i.ToString(System.Globalization.CultureInfo.InvariantCulture), CharacterId, 1)
-                : new CharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
+            slots[i] =
+                i < characterIds.Length && characterIds[i] != Guid.Empty
+                    ? new CharacterSummary(
+                        characterIds[i],
+                        "hero" + i.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        CharacterId,
+                        1
+                    )
+                    : new CharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
         }
 
         return slots;
@@ -35,22 +41,27 @@ internal static class HandshakeTestData
         ulong requiredCapabilities = 0,
         long deadline = long.MaxValue,
         Guid? contentRevision = null,
-        ulong capabilities = 0)
+        ulong capabilities = 0
+    )
     {
-        return new ClientHandshake(new ClientHandshakeOptions(
-            Version,
-            ContractHash,
-            ClientVersion,
-            contentRevision ?? ContentRevision,
-            capabilities,
-            requiredCapabilities,
-            deadline));
+        return new ClientHandshake(
+            new ClientHandshakeOptions(
+                Version,
+                ContractHash,
+                ClientVersion,
+                contentRevision ?? ContentRevision,
+                capabilities,
+                requiredCapabilities,
+                deadline
+            )
+        );
     }
 
     internal static ServerHandshakeOptions ServerOptions(
         ulong requiredCapabilities = 0,
         long deadline = long.MaxValue,
-        ulong capabilities = 0)
+        ulong capabilities = 0
+    )
     {
         return new ServerHandshakeOptions(
             Version,
@@ -64,13 +75,15 @@ internal static class HandshakeTestData
             9000,
             capabilities,
             requiredCapabilities,
-            deadline);
+            deadline
+        );
     }
 
     internal static ServerHandshake NewServer(
         ulong requiredCapabilities = 0,
         long deadline = long.MaxValue,
-        ulong capabilities = 0)
+        ulong capabilities = 0
+    )
     {
         return new ServerHandshake(ServerOptions(requiredCapabilities, deadline, capabilities));
     }
@@ -79,14 +92,16 @@ internal static class HandshakeTestData
         ProtocolVersion? version = null,
         ContentHash? schemaHash = null,
         ulong capabilities = 0,
-        Guid? contentRevision = null)
+        Guid? contentRevision = null
+    )
     {
         return new ClientHello(
             version ?? Version,
             schemaHash ?? ContractHash,
             ClientVersion,
             contentRevision ?? ContentRevision,
-            capabilities);
+            capabilities
+        );
     }
 
     internal static ServerHello ServerHello(ulong capabilities = 0)

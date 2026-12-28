@@ -1,11 +1,10 @@
-using CryBits.Gameplay.Shared.Maps;
 using CryBits.Client.Events;
 using CryBits.Client.Session;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Rendering.Views;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Networking.Messages;
 
 namespace CryBits.EndToEnd.Tests;
@@ -15,24 +14,24 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task Party_members_and_friendly_characters_are_marked_and_monsters_are_not()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         // Without fog, so the shop across the village is marked from where players appear.
-        DirectoryInfo folder = BuildGameWithCaveDoorInTheVillage(villageFog: false);
+        var folder = BuildGameWithCaveDoorInTheVillage(villageFog: false);
         await using var server = await Server.StartAsync(folder, ct);
-        await using LiveClientSession first = server.Client();
-        await using LiveClientSession second = server.Client();
-        ClientEventReader firstHeard = first.Runtime.Events.Subscribe();
-        ClientEventReader secondHeard = second.Runtime.Events.Subscribe();
+        await using var first = server.Client();
+        await using var second = server.Client();
+        var firstHeard = first.Runtime.Events.Subscribe();
+        var secondHeard = second.Runtime.Events.Subscribe();
         await JoinAsync(first, "first_player", "Alice", ct);
         await JoinAsync(second, "second_player", "Bruno", ct);
         await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
-        MapId village = first.Runtime.Synchronizer.World.CurrentMap;
+        var village = first.Runtime.Synchronizer.World.CurrentMap;
 
         ClientEvent latest = new MapMarksRaised();
         int Hear(LiveClientSession client, ClientEventReader heard)
         {
             var read = client.Pump();
-            while (heard.TryRead(out ClientEvent raised))
+            while (heard.TryRead(out var raised))
             {
                 if (raised is MapMarksRaised)
                 {
@@ -43,10 +42,7 @@ public sealed partial class OnlineTwoPlayerTests
             return read;
         }
 
-        await WaitUntilAsync(
-            () => latest.Marks is { IsDefaultOrEmpty: false },
-            () => Hear(first, firstHeard),
-            ct);
+        await WaitUntilAsync(() => latest.Marks is { IsDefaultOrEmpty: false }, () => Hear(first, firstHeard), ct);
         var npcs = server.Content.Definitions.Npcs;
         Assert.Equal(village, latest.Map);
         Assert.All(latest.Marks, mark =>
@@ -59,25 +55,25 @@ public sealed partial class OnlineTwoPlayerTests
 
         // Strangers are never marked; a party member is.
         await first.Commands.PartyInviteAsync(second.LocalPlayer.Key, ct);
-        await WaitUntilAsync(
-            () => secondHeard.TryRead(out ClientEvent invited) && invited is PartyRaised,
-            () => second.Pump(),
-            ct);
+        await WaitUntilAsync(() => secondHeard.TryRead(out var invited) && invited is PartyRaised, second.Pump, ct);
         await second.Commands.PartyAcceptAsync(first.LocalPlayer.Key, ct);
         await WaitUntilAsync(
             () => latest.Marks.Any(static mark => mark.Kind == MapMarkKind.Party),
             () => second.Pump() + Hear(first, firstHeard),
-            ct);
+            ct
+        );
         Assert.Equal(
             second.LocalPlayer.Key.Value,
-            Assert.Single(latest.Marks, static mark => mark.Kind == MapMarkKind.Party).Subject);
+            Assert.Single(latest.Marks, static mark => mark.Kind == MapMarkKind.Party).Subject
+        );
 
         // A member who goes to another map drops off this one.
         await EnterWildsAsync(second, village, ct);
         await WaitUntilAsync(
             () => latest.Marks.All(static mark => mark.Kind != MapMarkKind.Party),
             () => second.Pump() + Hear(first, firstHeard),
-            ct);
+            ct
+        );
 
         // And the wilds, with nothing but spiders, list no one: only, if it came to that, the player's own death.
         ClientEvent wilds = new MapMarksRaised();
@@ -86,7 +82,7 @@ public sealed partial class OnlineTwoPlayerTests
             () =>
             {
                 var read = second.Pump() + first.Pump();
-                while (secondHeard.TryRead(out ClientEvent raised))
+                while (secondHeard.TryRead(out var raised))
                 {
                     if (raised is MapMarksRaised && raised.Map != village)
                     {
@@ -96,26 +92,27 @@ public sealed partial class OnlineTwoPlayerTests
 
                 return read;
             },
-            ct);
+            ct
+        );
         Assert.All(wilds.Marks, static mark => Assert.Equal(MapMarkKind.Death, mark.Kind));
     }
 
     [Fact]
     public async Task Marks_of_a_map_left_behind_do_not_come_back_with_it()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        DirectoryInfo folder = BuildGameWithCaveDoorInTheVillage();
+        var ct = TestContext.Current.CancellationToken;
+        var folder = BuildGameWithCaveDoorInTheVillage();
         try
         {
             await using var server = await Server.StartAsync(folder, ct);
-            await using LiveClientSession alice = server.Client();
-            await using LiveClientSession bruno = server.Client();
-            ClientEventReader heard = alice.Runtime.Events.Subscribe();
+            await using var alice = server.Client();
+            await using var bruno = server.Client();
+            var heard = alice.Runtime.Events.Subscribe();
             ClientEvent latest = new MapMarksRaised();
             int Pump()
             {
                 var read = alice.Pump() + bruno.Pump();
-                while (heard.TryRead(out ClientEvent raised))
+                while (heard.TryRead(out var raised))
                 {
                     if (raised is MapMarksRaised)
                     {
@@ -142,8 +139,9 @@ public sealed partial class OnlineTwoPlayerTests
             await WaitUntilAsync(
                 () => latest.Map == CaveMap && latest.Marks.Any(static mark => mark.Kind == MapMarkKind.Party),
                 Pump,
-                ct);
-            Guid shared = alice.Replication.Zone;
+                ct
+            );
+            var shared = alice.Replication.Zone;
 
             // Leaving the party sends both outside, where there is nothing to mark either.
             await alice.Commands.PartyLeaveAsync(ct);
@@ -152,10 +150,10 @@ public sealed partial class OnlineTwoPlayerTests
             // Back through the door, into a copy of the same cave that is hers alone.
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
             deadline.CancelAfter(TimeSpan.FromSeconds(30));
-            WorldPosition door = new TilePosition(30, 4).ToWorldCenter();
+            var door = new TilePosition(30, 4).ToWorldCenter();
             while (alice.Runtime.Synchronizer.World.CurrentMap == WildsMap)
             {
-                if (alice.Runtime.Synchronizer.World.TryGet(alice.LocalPlayer.Key, out ReplicaEntity? self))
+                if (alice.Runtime.Synchronizer.World.TryGet(alice.LocalPlayer.Key, out var self))
                 {
                     await StepAsync(alice, door with { Y = self.Position.World.Y - 1024 }, deadline.Token);
                 }
@@ -176,15 +174,15 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task A_note_is_told_only_to_who_wrote_it_and_is_still_there_after_a_restart()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        DirectoryInfo folder = BuildGameWithCaveDoorInTheVillage();
+        var ct = TestContext.Current.CancellationToken;
+        var folder = BuildGameWithCaveDoorInTheVillage();
         try
         {
             WorldPosition at = default;
             await using (var server = await Server.StartAsync(folder, ct))
             {
-                await using LiveClientSession alice = server.Client();
-                await using LiveClientSession bruno = server.Client();
+                await using var alice = server.Client();
+                await using var bruno = server.Client();
                 var mine = new MarkListener(alice);
                 var his = new MarkListener(bruno);
                 int Pump() => mine.Pump() + his.Pump();
@@ -193,26 +191,38 @@ public sealed partial class OnlineTwoPlayerTests
                 await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice), Pump, ct);
 
                 at = Self(alice).Position.World;
-                Guid village = alice.Runtime.Synchronizer.World.CurrentMap.Value;
+                var village = alice.Runtime.Synchronizer.World.CurrentMap.Value;
 
                 // A note for a map she is not on is refused.
-                AssertOk(await alice.Commands.SendModuleCommandAsync(
-                    new SetMapNote(WildsMap.Value, at.X, at.Y, "Elsewhere", Remove: false), ct));
-                AssertOk(await alice.Commands.SendModuleCommandAsync(
-                    new SetMapNote(village, at.X, at.Y, "Good\nherbs", Remove: false), ct));
+                AssertOk(
+                    await alice.Commands.SendModuleCommandAsync(
+                        new SetMapNote(WildsMap.Value, at.X, at.Y, "Elsewhere", Remove: false),
+                        ct
+                    )
+                );
+                AssertOk(
+                    await alice.Commands.SendModuleCommandAsync(
+                        new SetMapNote(village, at.X, at.Y, "Good\nherbs", Remove: false),
+                        ct
+                    )
+                );
                 await WaitUntilAsync(() => mine.Note is "Goodherbs", Pump, ct);
                 Assert.Null(his.Note);
             }
 
             await using (var server = await Server.StartAsync(folder, ct))
             {
-                await using LiveClientSession alice = server.Client();
+                await using var alice = server.Client();
                 var mine = new MarkListener(alice);
                 await ReturnAsync(alice, "alice_account", ct);
                 await WaitUntilAsync(() => mine.Note is "Goodherbs", mine.Pump, ct);
 
-                AssertOk(await alice.Commands.SendModuleCommandAsync(
-                    new SetMapNote(mine.Latest.Map.Value, at.X, at.Y, string.Empty, Remove: true), ct));
+                AssertOk(
+                    await alice.Commands.SendModuleCommandAsync(
+                        new SetMapNote(mine.Latest.Map.Value, at.X, at.Y, string.Empty, Remove: true),
+                        ct
+                    )
+                );
                 await WaitUntilAsync(() => mine.Note is null, mine.Pump, ct);
 
                 // The refused note was never written.
@@ -230,19 +240,19 @@ public sealed partial class OnlineTwoPlayerTests
     [Fact]
     public async Task Ground_is_under_fog_until_walked_and_stays_explored_after_a_restart()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        DirectoryInfo folder = BuildGameWithCaveDoorInTheVillage();
+        var ct = TestContext.Current.CancellationToken;
+        var folder = BuildGameWithCaveDoorInTheVillage();
         try
         {
             int cellX;
             int cellY;
             await using (var server = await Server.StartAsync(folder, ct))
             {
-                await using LiveClientSession alice = server.Client();
+                await using var alice = server.Client();
                 var mine = new FogListener(alice);
                 await JoinAsync(alice, "alice_account", "Alice", ct);
                 await WaitUntilAsync(() => mine.Cells.Count > 0, mine.Pump, ct);
-                TilePosition tile = Self(alice).Position.World.ToTile();
+                var tile = Self(alice).Position.World.ToTile();
                 cellX = ExploredCells.CellOf(tile.X);
                 cellY = ExploredCells.CellOf(tile.Y);
                 Assert.True(mine.Seen(cellX, cellY));
@@ -251,7 +261,7 @@ public sealed partial class OnlineTwoPlayerTests
 
             await using (var server = await Server.StartAsync(folder, ct))
             {
-                await using LiveClientSession alice = server.Client();
+                await using var alice = server.Client();
                 var mine = new FogListener(alice);
                 await ReturnAsync(alice, "alice_account", ct);
                 await WaitUntilAsync(() => mine.Seen(cellX, cellY), mine.Pump, ct);
@@ -276,11 +286,11 @@ public sealed partial class OnlineTwoPlayerTests
         public int Pump()
         {
             var read = client.Pump();
-            while (_heard.TryRead(out ClientEvent raised))
+            while (_heard.TryRead(out var raised))
             {
                 if (raised is MapExploredRaised)
                 {
-                    foreach (ExploredChunk chunk in raised.Chunks)
+                    foreach (var chunk in raised.Chunks)
                     {
                         Cells[(chunk.X, chunk.Y)] = chunk.Cells;
                     }
@@ -297,14 +307,18 @@ public sealed partial class OnlineTwoPlayerTests
 
         public ClientEvent Latest { get; private set; } = new MapMarksRaised();
 
-        public string? Note => Latest.Marks.IsDefault
-            ? null
-            : Latest.Marks.Where(static mark => mark.Kind == MapMarkKind.Note).Select(static mark => mark.Text).FirstOrDefault();
+        public string? Note =>
+            Latest.Marks.IsDefault
+                ? null
+                : Latest
+                    .Marks.Where(static mark => mark.Kind == MapMarkKind.Note)
+                    .Select(static mark => mark.Text)
+                    .FirstOrDefault();
 
         public int Pump()
         {
             var read = client.Pump();
-            while (_heard.TryRead(out ClientEvent raised))
+            while (_heard.TryRead(out var raised))
             {
                 if (raised is MapMarksRaised)
                 {

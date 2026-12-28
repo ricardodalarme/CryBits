@@ -9,7 +9,12 @@ namespace CryBits.Networking.Security;
 /// <param name="ExpiresAtUtcMs">The token expiry in Unix milliseconds since 1970-01-01T00:00:00Z.</param>
 /// <param name="Nonce">The 12-byte AES-GCM nonce for the private part.</param>
 /// <param name="TokenId">The 16-byte single-use identifier.</param>
-public readonly record struct ConnectTokenHeader(byte KeyId, ulong ExpiresAtUtcMs, ReadOnlyMemory<byte> Nonce, Guid TokenId)
+public readonly record struct ConnectTokenHeader(
+    byte KeyId,
+    ulong ExpiresAtUtcMs,
+    ReadOnlyMemory<byte> Nonce,
+    Guid TokenId
+)
 {
     /// <summary>The token format version carried by the header.</summary>
     public const byte Version = 1;
@@ -31,7 +36,8 @@ public sealed class ConnectTokenContents : IDisposable
         long credentialVersion,
         CanonicalClientAddress boundClientAddress,
         byte[] clientToServerRootKey,
-        byte[] serverToClientRootKey)
+        byte[] serverToClientRootKey
+    )
     {
         AccountId = accountId;
         CredentialVersion = credentialVersion;
@@ -87,7 +93,6 @@ public sealed class ConnectTokenContents : IDisposable
     /// <summary>Names the type only so key material never reaches a log.</summary>
     /// <returns>The type name.</returns>
     public override string ToString() => nameof(ConnectTokenContents);
-
 }
 
 /// <summary>The exact wire layout, validation and decryption of a version 1 connect token.</summary>
@@ -142,13 +147,13 @@ public static class ConnectTokenCodec
             return false;
         }
 
-        byte keyId = token[KeyIdOffset];
+        var keyId = token[KeyIdOffset];
         if (keyId == 0)
         {
             return false;
         }
 
-        ulong expires = BinaryPrimitives.ReadUInt64LittleEndian(token[ExpiresOffset..]);
+        var expires = BinaryPrimitives.ReadUInt64LittleEndian(token[ExpiresOffset..]);
         if (expires == 0)
         {
             return false;
@@ -163,12 +168,13 @@ public static class ConnectTokenCodec
     /// <summary>Reads the expected total token size for an address family.</summary>
     /// <param name="addressFamily">The family byte read after decryption.</param>
     /// <returns>The expected total size, or zero when the family is unknown.</returns>
-    public static int ExpectedTokenSize(byte addressFamily) => addressFamily switch
-    {
-        CanonicalClientAddress.IpV4Family => IpV4TokenSize,
-        CanonicalClientAddress.IpV6Family => IpV6TokenSize,
-        _ => 0,
-    };
+    public static int ExpectedTokenSize(byte addressFamily) =>
+        addressFamily switch
+        {
+            CanonicalClientAddress.IpV4Family => IpV4TokenSize,
+            CanonicalClientAddress.IpV6Family => IpV6TokenSize,
+            _ => 0,
+        };
 
     /// <summary>Derives the per-token AES-GCM key from a server token key and the token nonce and id.</summary>
     /// <param name="tokenKey">The 32-byte server token key selected by the key id.</param>
@@ -180,7 +186,8 @@ public static class ConnectTokenCodec
         ReadOnlySpan<byte> tokenKey,
         ReadOnlySpan<byte> nonce,
         ReadOnlySpan<byte> tokenId,
-        Span<byte> destination)
+        Span<byte> destination
+    )
     {
         if (tokenKey.Length != 32)
         {
@@ -199,7 +206,11 @@ public static class ConnectTokenCodec
 
         if (destination.Length != 32)
         {
-            throw new ArgumentOutOfRangeException(nameof(destination), destination.Length, "The derived key is 32 bytes.");
+            throw new ArgumentOutOfRangeException(
+                nameof(destination),
+                destination.Length,
+                "The derived key is 32 bytes."
+            );
         }
 
         Span<byte> salt = stackalloc byte[NonceSize + 16];
@@ -219,24 +230,25 @@ public static class ConnectTokenCodec
     public static bool TryOpen(
         ReadOnlySpan<byte> token,
         ReadOnlySpan<byte> tokenKey,
-        out ConnectTokenContents? contents)
+        out ConnectTokenContents? contents
+    )
     {
         contents = null;
-        if (!TryParseHeader(token, out ConnectTokenHeader header))
+        if (!TryParseHeader(token, out var header))
         {
             return false;
         }
 
-        ReadOnlySpan<byte> nonce = token.Slice(NonceOffset, NonceSize);
-        ReadOnlySpan<byte> tokenId = token.Slice(TokenIdOffset, 16);
+        var nonce = token.Slice(NonceOffset, NonceSize);
+        var tokenId = token.Slice(TokenIdOffset, 16);
         Span<byte> derived = stackalloc byte[32];
         DeriveTokenEncryptionKey(tokenKey, nonce, tokenId, derived);
 
-        ReadOnlySpan<byte> ciphertext = token[HeaderSize..^TagSize];
-        ReadOnlySpan<byte> tag = token[^TagSize..];
+        var ciphertext = token[HeaderSize..^TagSize];
+        var tag = token[^TagSize..];
         Span<byte> plaintext = stackalloc byte[97];
 
-        int associatedLength = Encoding.ASCII.GetByteCount(AssociatedDataDomain) + HeaderSize;
+        var associatedLength = Encoding.ASCII.GetByteCount(AssociatedDataDomain) + HeaderSize;
         Span<byte> associated = stackalloc byte[associatedLength];
         _ = Encoding.ASCII.GetBytes(AssociatedDataDomain, associated);
         token[..HeaderSize].CopyTo(associated[AssociatedDataDomain.Length..]);
@@ -284,10 +296,11 @@ public static class ConnectTokenCodec
         long credentialVersion,
         CanonicalClientAddress boundAddress,
         ReadOnlySpan<byte> clientToServerRootKey,
-        ReadOnlySpan<byte> serverToClientRootKey)
+        ReadOnlySpan<byte> serverToClientRootKey
+    )
     {
-        int plaintextLength = 16 + 8 + boundAddress.Size + 32 + 32;
-        int total = HeaderSize + plaintextLength + TagSize;
+        var plaintextLength = 16 + 8 + boundAddress.Size + 32 + 32;
+        var total = HeaderSize + plaintextLength + TagSize;
 
         var token = new byte[total];
         token[0] = ConnectTokenHeader.Version;
@@ -299,8 +312,8 @@ public static class ConnectTokenCodec
         Span<byte> plaintext = stackalloc byte[97];
         _ = accountId.TryWriteBytes(plaintext[..16]);
         BinaryPrimitives.WriteInt64LittleEndian(plaintext[16..], credentialVersion);
-        int familyAndAddress = boundAddress.WriteTo(plaintext[24..]);
-        int rootsOffset = 24 + familyAndAddress;
+        var familyAndAddress = boundAddress.WriteTo(plaintext[24..]);
+        var rootsOffset = 24 + familyAndAddress;
         clientToServerRootKey.CopyTo(plaintext[rootsOffset..]);
         serverToClientRootKey.CopyTo(plaintext[(rootsOffset + 32)..]);
 
@@ -310,8 +323,8 @@ public static class ConnectTokenCodec
 
         Span<byte> derived = stackalloc byte[32];
         DeriveTokenEncryptionKey(serverTokenKey, nonce, tokenId, derived);
-        Span<byte> ciphertext = token.AsSpan(HeaderSize, plaintextLength);
-        Span<byte> tag = token.AsSpan(HeaderSize + plaintextLength, TagSize);
+        var ciphertext = token.AsSpan(HeaderSize, plaintextLength);
+        var tag = token.AsSpan(HeaderSize + plaintextLength, TagSize);
         using (var aes = new AesGcm(derived, TagSize))
         {
             aes.Encrypt(nonce, plaintext[..plaintextLength], ciphertext, tag, associated);
@@ -325,7 +338,8 @@ public static class ConnectTokenCodec
     private static bool TryParsePlaintext(
         ReadOnlySpan<byte> plaintext,
         int tokenLength,
-        out ConnectTokenContents? contents)
+        out ConnectTokenContents? contents
+    )
     {
         contents = null;
         if (plaintext.Length < 25)
@@ -334,9 +348,9 @@ public static class ConnectTokenCodec
         }
 
         var accountId = new Guid(plaintext[..16]);
-        long credentialVersion = BinaryPrimitives.ReadInt64LittleEndian(plaintext[16..]);
-        byte family = plaintext[24];
-        int addressSize = family switch
+        var credentialVersion = BinaryPrimitives.ReadInt64LittleEndian(plaintext[16..]);
+        var family = plaintext[24];
+        var addressSize = family switch
         {
             CanonicalClientAddress.IpV4Family => CanonicalClientAddress.IpV4Size,
             CanonicalClientAddress.IpV6Family => CanonicalClientAddress.IpV6Size,
@@ -348,8 +362,8 @@ public static class ConnectTokenCodec
             return false;
         }
 
-        int rootsOffset = 24 + addressSize;
-        int expectedPlaintext = rootsOffset + 64;
+        var rootsOffset = 24 + addressSize;
+        var expectedPlaintext = rootsOffset + 64;
         if (plaintext.Length != expectedPlaintext || ExpectedTokenSize(family) != tokenLength)
         {
             return false;

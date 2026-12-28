@@ -1,18 +1,18 @@
 using CryBits.Content.Maps;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Cutscenes;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Summons;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Cutscenes;
+using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Summons;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Ai;
 
@@ -23,7 +23,7 @@ namespace CryBits.Gameplay.Server.Ai;
 /// <para>
 /// The system runs in <see cref="SystemPhase.Simulation"/> before the NPC brain. An aggressive or fleeing
 /// NPC selects the closest living player of its map inside the definition's
-/// <see cref="CryBits.Content.Definitions.NpcDefinition.AggroRangeTiles"/>. Distance is the Chebyshev tile
+/// <see cref="Content.Definitions.NpcDefinition.AggroRangeTiles"/>. Distance is the Chebyshev tile
 /// distance; an exact tie is broken by the ascending handle index, then the lower
 /// handle, so the choice is independent of query order. The system draws no randomness.
 /// </para>
@@ -55,7 +55,8 @@ namespace CryBits.Gameplay.Server.Ai;
         typeof(SummonState),
     ],
     Writes = [typeof(Aggro), typeof(NpcMind), typeof(VitalPools)],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class AggroSystem : ISystem
 {
     /// <summary>The threat recorded for a plain proximity target.</summary>
@@ -78,14 +79,14 @@ public sealed class AggroSystem : ISystem
                 continue;
             }
 
-            var aggro = world.Has<Aggro>(handle)
-                ? world.Read<Aggro>(handle)
-                : new Aggro(EntityHandle.None, 0, 0);
+            var aggro = world.Has<Aggro>(handle) ? world.Read<Aggro>(handle) : new Aggro(EntityHandle.None, 0, 0);
 
-            if (!world.Has<VitalPools>(handle)
+            if (
+                !world.Has<VitalPools>(handle)
                 || world.Read<VitalPools>(handle).IsDead
                 || npc.RespawnTick != 0
-                || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
+                || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition)
+            )
             {
                 Clear(world, handle, aggro);
                 continue;
@@ -120,8 +121,10 @@ public sealed class AggroSystem : ISystem
             }
 
             // Only the temperaments that react on sight look for someone who did nothing.
-            var seesPlayers = definition.Behavior is CryBits.Content.Definitions.NpcBehavior.Aggressive
-                or CryBits.Content.Definitions.NpcBehavior.Flee;
+            var seesPlayers =
+                definition.Behavior
+                is Content.Definitions.NpcBehavior.Aggressive
+                    or Content.Definitions.NpcBehavior.Flee;
             if ((!seesPlayers && definition.Enemies.IsDefaultOrEmpty) || definition.AggroRangeTiles <= 0)
             {
                 Clear(world, handle, aggro);
@@ -135,23 +138,27 @@ public sealed class AggroSystem : ISystem
             {
                 foreach (var candidate in world.Query<NpcState, Position>())
                 {
-                    if (candidate == handle
+                    if (
+                        candidate == handle
                         || world.Read<NpcState>(candidate).RespawnTick != 0
                         || Factions.Of(context.Content, world, candidate) is not { } other
                         || !Factions.Hunts(definition, other)
                         || !world.Has<VitalPools>(candidate)
                         || world.Read<VitalPools>(candidate).IsDead
-                        || FightRules.IsUntouchable(context.Content, world, candidate))
+                        || FightRules.IsUntouchable(context.Content, world, candidate)
+                    )
                     {
                         continue;
                     }
 
                     var at = world.Read<Position>(candidate);
                     var apart = ChebyshevDistance(position.Tile, at.Tile);
-                    if (at.Map == position.Map
+                    if (
+                        at.Map == position.Map
                         && Floors.Meet(context.Content.Maps, position, at)
                         && apart <= definition.AggroRangeTiles
-                        && (apart < bestDistance || (apart == bestDistance && candidate.Index < best.Index)))
+                        && (apart < bestDistance || (apart == bestDistance && candidate.Index < best.Index))
+                    )
                     {
                         best = candidate;
                         bestDistance = apart;
@@ -161,13 +168,15 @@ public sealed class AggroSystem : ISystem
 
             foreach (var candidate in world.Query<PlayerProfile, Position>())
             {
-                if (!seesPlayers
+                if (
+                    !seesPlayers
                     || candidate == handle
                     || !world.Has<VitalPools>(candidate)
                     || world.Read<VitalPools>(candidate).IsDead
                     || NpcSight.Apart(world, handle, candidate)
                     || IsWatching(world, candidate)
-                    || HasPendingTransfer(world, candidate))
+                    || HasPendingTransfer(world, candidate)
+                )
                 {
                     continue;
                 }
@@ -184,8 +193,10 @@ public sealed class AggroSystem : ISystem
                     continue;
                 }
 
-                if (distance < bestDistance
-                    || (distance == bestDistance && (best.IsNone || candidate.Index < best.Index)))
+                if (
+                    distance < bestDistance
+                    || (distance == bestDistance && (best.IsNone || candidate.Index < best.Index))
+                )
                 {
                     best = candidate;
                     bestDistance = distance;
@@ -223,8 +234,9 @@ public sealed class AggroSystem : ISystem
         World world,
         EntityHandle handle,
         in Position position,
-        CryBits.Content.Definitions.NpcDefinition definition,
-        in Aggro aggro)
+        Content.Definitions.NpcDefinition definition,
+        in Aggro aggro
+    )
     {
         var tick = context.Tick.Tick.Value;
         if (!world.Has<NpcMind>(handle))
@@ -237,7 +249,7 @@ public sealed class AggroSystem : ISystem
         var homeKnown = world.Has<Spawn>(handle) && (spawn.SpawnMap.IsEmpty || spawn.SpawnMap == position.Map);
         if (mind.Returning)
         {
-            var away = homeKnown ? ChebyshevDistance(position.Tile, CryBits.Gameplay.Server.Ai.NpcHome.Tile(context, world, handle)) : 0;
+            var away = homeKnown ? ChebyshevDistance(position.Tile, NpcHome.Tile(context, world, handle)) : 0;
             if (away > 1 && definition.MovementSpeed > 0 && tick < mind.ReturnBy)
             {
                 return true;
@@ -249,9 +261,13 @@ public sealed class AggroSystem : ISystem
         }
 
         // With a night tile, the whole way between its two places is home ground.
-        var night = homeKnown ? CryBits.Gameplay.Server.Ai.NpcHome.Placement(context, world, handle)?.NightPosition : null;
+        var night = homeKnown ? NpcHome.Placement(context, world, handle)?.NightPosition : null;
         var strayed = homeKnown ? FromRoute(position.Tile, spawn.SpawnTile, night ?? spawn.SpawnTile) : 0;
-        if (definition.LeashTiles <= 0 || strayed <= definition.LeashTiles || (!aggro.HasTarget && MostAngry(mind) == 0))
+        if (
+            definition.LeashTiles <= 0
+            || strayed <= definition.LeashTiles
+            || (!aggro.HasTarget && MostAngry(mind) == 0)
+        )
         {
             return false;
         }
@@ -272,7 +288,8 @@ public sealed class AggroSystem : ISystem
         using (var write = world.Write<NpcMind>(handle))
         {
             write.Value = mind.GivingUp(
-                returnBy: context.Tick.Tick.Value + ((long)ReturnSeconds * context.Tick.Rate.Hertz));
+                returnBy: context.Tick.Tick.Value + ((long)ReturnSeconds * context.Tick.Rate.Hertz)
+            );
         }
 
         var vitals = world.Read<VitalPools>(handle);
@@ -286,9 +303,11 @@ public sealed class AggroSystem : ISystem
         world.Has<CutsceneWatch>(handle) && world.Read<CutsceneWatch>(handle) is { IsWatching: true, Exposed: false };
 
     // Chebyshev distance to the rectangle spanned by two tiles.
-    private static int FromRoute(TilePosition tile, TilePosition one, TilePosition other) => Math.Max(
-        Math.Max(0, Math.Max(Math.Min(one.X, other.X) - tile.X, tile.X - Math.Max(one.X, other.X))),
-        Math.Max(0, Math.Max(Math.Min(one.Y, other.Y) - tile.Y, tile.Y - Math.Max(one.Y, other.Y))));
+    private static int FromRoute(TilePosition tile, TilePosition one, TilePosition other) =>
+        Math.Max(
+            Math.Max(0, Math.Max(Math.Min(one.X, other.X) - tile.X, tile.X - Math.Max(one.X, other.X))),
+            Math.Max(0, Math.Max(Math.Min(one.Y, other.Y) - tile.Y, tile.Y - Math.Max(one.Y, other.Y)))
+        );
 
     private static int MostAngry(in NpcMind mind)
     {
@@ -313,8 +332,9 @@ public sealed class AggroSystem : ISystem
         World world,
         EntityHandle handle,
         in Position position,
-        CryBits.Content.Definitions.NpcDefinition definition,
-        EntityHandle current)
+        Content.Definitions.NpcDefinition definition,
+        EntityHandle current
+    )
     {
         if (!world.Has<NpcMind>(handle))
         {
@@ -335,7 +355,8 @@ public sealed class AggroSystem : ISystem
             }
 
             var foe = entry.Foe;
-            if (!world.Entities.IsAlive(foe)
+            if (
+                !world.Entities.IsAlive(foe)
                 || !world.Has<Position>(foe)
                 || !world.Has<VitalPools>(foe)
                 || world.Read<VitalPools>(foe).IsDead
@@ -344,7 +365,8 @@ public sealed class AggroSystem : ISystem
                 || NpcSight.Apart(world, handle, foe)
                 || world.Read<Position>(foe).Map != position.Map
                 || !Floors.Meet(maps, position, world.Read<Position>(foe))
-                || ChebyshevDistance(position.Tile, world.Read<Position>(foe).Tile) > reach)
+                || ChebyshevDistance(position.Tile, world.Read<Position>(foe).Tile) > reach
+            )
             {
                 next = next.Forgetting(foe);
                 continue;

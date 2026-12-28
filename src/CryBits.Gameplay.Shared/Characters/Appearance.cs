@@ -1,10 +1,10 @@
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Text.Json.Nodes;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Components;
-using System.Buffers;
-using System.Buffers.Binary;
-using System.Text.Json.Nodes;
 
 namespace CryBits.Gameplay.Shared.Characters;
 
@@ -33,7 +33,8 @@ public readonly record struct Appearance(
     byte Gender,
     byte Hair,
     byte Body,
-    ContentId<LookDefinition> Look = default) : ISavedForm<Appearance>, IClientCodec<Appearance>
+    ContentId<LookDefinition> Look = default
+) : ISavedForm<Appearance>, IClientCodec<Appearance>
 {
     // Packed: the struct itself has a padding byte before the look.
     private const int WireSize = 39;
@@ -43,7 +44,7 @@ public readonly record struct Appearance(
     public static void Write(IBufferWriter<byte> writer, in Appearance value, ulong parts)
     {
         ArgumentNullException.ThrowIfNull(writer);
-        Span<byte> body = writer.GetSpan(WireSize);
+        var body = writer.GetSpan(WireSize);
         _ = value.Sprite.Value.TryWriteBytes(body);
         BinaryPrimitives.WriteInt32LittleEndian(body[16..], value.Palette);
         body[20] = value.Gender;
@@ -67,7 +68,8 @@ public readonly record struct Appearance(
             body[20],
             body[21],
             body[22],
-            new ContentId<LookDefinition>(new Guid(body.Slice(LookAt, 16))));
+            new ContentId<LookDefinition>(new Guid(body.Slice(LookAt, 16)))
+        );
         return true;
     }
 
@@ -83,7 +85,10 @@ public readonly record struct Appearance(
     {
         var saved = SavedJson.Object(data);
         return saved.ContainsKey("look")
-            ? current with { Look = new(Guid.Parse(SavedJson.Text(saved, "look"))) }
+            ? current with
+            {
+                Look = new(Guid.Parse(SavedJson.Text(saved, "look"))),
+            }
             : current;
     }
 }

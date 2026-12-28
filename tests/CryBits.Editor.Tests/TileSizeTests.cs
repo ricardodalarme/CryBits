@@ -1,6 +1,5 @@
 using CryBits.Core.Math;
 using CryBits.Editor.Rendering;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 

@@ -1,8 +1,8 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Shared.Tests.Components;
 
@@ -20,7 +20,7 @@ public sealed class InventoryComponentTests
         Assert.True(default(ItemStack).IsEmpty);
         Assert.True(ItemStack.Empty.Item.IsEmpty);
         Assert.Equal(0, ItemStack.Empty.Amount);
-        Assert.Equal(ItemStack.Empty, default(ItemStack));
+        Assert.Equal(ItemStack.Empty, default);
     }
 
     /// <summary>A stack is empty without an item or without a positive amount.</summary>
@@ -101,12 +101,8 @@ public sealed class InventoryComponentTests
     [Fact]
     public void Inventory_equality_is_by_value()
     {
-        var first = InventoryState.Empty
-            .WithSlot(0, new ItemStack(Sword, 1))
-            .WithSlot(29, new ItemStack(Potion, 4));
-        var second = InventoryState.Empty
-            .WithSlot(29, new ItemStack(Potion, 4))
-            .WithSlot(0, new ItemStack(Sword, 1));
+        var first = InventoryState.Empty.WithSlot(0, new ItemStack(Sword, 1)).WithSlot(29, new ItemStack(Potion, 4));
+        var second = InventoryState.Empty.WithSlot(29, new ItemStack(Potion, 4)).WithSlot(0, new ItemStack(Sword, 1));
 
         Assert.Equal(first, second);
         Assert.Equal(first.GetHashCode(), second.GetHashCode());
@@ -154,9 +150,7 @@ public sealed class InventoryComponentTests
     [Fact]
     public void Inventory_clear_slot_empties_only_that_slot()
     {
-        var inventory = InventoryState.Empty
-            .WithSlot(0, new ItemStack(Sword, 1))
-            .WithSlot(1, new ItemStack(Potion, 3));
+        var inventory = InventoryState.Empty.WithSlot(0, new ItemStack(Sword, 1)).WithSlot(1, new ItemStack(Potion, 3));
         var cleared = inventory.ClearSlot(0);
 
         Assert.True(cleared.GetSlot(0).IsEmpty);

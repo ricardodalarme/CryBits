@@ -1,7 +1,6 @@
-using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;
-using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
@@ -27,7 +26,8 @@ public sealed class LootTableFormTests : IDisposable
             int Column(string name) => columns.ToList().FindIndex(column => column.Name == name);
             rows[1][Column("Weight")] = 33;
             rows[1][Column("Item")] = ReferenceChoice.None;
-            rows[1][Column("Table")] = columns[Column("Table")].Choices!.Single(choice => choice.Id == rare.Value.ToString("D"));
+            rows[1][Column("Table")] = columns[Column("Table")]
+                .Choices!.Single(choice => choice.Id == rare.Value.ToString("D"));
         });
 
         Assert.Equal(33, changed.Entries[1].Weight);
@@ -39,8 +39,9 @@ public sealed class LootTableFormTests : IDisposable
             var columns = form.Field("Entries").ListColumns!.ToList();
             var index = columns.FindIndex(column => column.Name == "Conditions");
             var nested = columns[index].NestedColumns!;
-            rows[0][index] = new PropertyGridListValue(
-                [new PropertyGridListRow([.. nested.Select(static column => column.DefaultValue)])]);
+            rows[0][index] = new PropertyGridListValue([
+                new PropertyGridListRow([.. nested.Select(static column => column.DefaultValue)]),
+            ]);
         });
 
         var condition = Assert.Single(conditional.Entries[0].Conditions);
@@ -56,14 +57,20 @@ public sealed class LootTableFormTests : IDisposable
     private LootTableDefinition Edit(ContentId<LootTableDefinition> id, Action<DefinitionForm, List<object?[]>> change)
     {
         var folder = EditorProjects.Open(_game);
-        using var session = new ProjectSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
+        using var session = new ProjectSession(
+            folder.Snapshot,
+            new FakeContentStore { BaseSnapshot = folder.Snapshot }
+        );
         var form = new DefinitionForm(typeof(LootTableDefinition), DefinitionFormRegistry.Default, session);
         form.LoadExisting(Tables().Single(table => table.Id == id));
         var field = form.Field("Entries");
         var value = (PropertyGridListValue)field.Getter(form.Record!)!;
         var rows = value.Rows.Select(static row => (object?[])row.Values.Clone()).ToList();
         change(form, rows);
-        form.SetValue("Entries", new PropertyGridListValue([.. rows.Select(static row => new PropertyGridListRow(row))]));
+        form.SetValue(
+            "Entries",
+            new PropertyGridListValue([.. rows.Select(static row => new PropertyGridListRow(row))])
+        );
         Assert.True(session.TryGetDraftSnapshot(out var draft));
         folder.Save(draft!);
         return Tables().Single(table => table.Id == id);

@@ -1,13 +1,12 @@
-using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Catalogs;
 using System.Text.Json.Nodes;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
 using CryBits.Content.Pipeline.Folders;
+using CryBits.Content.Pipeline.Session;
+using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 
@@ -17,8 +16,9 @@ namespace CryBits.Editor.Tests;
 /// </summary>
 public sealed class EditorCustomEffectTests : IDisposable
 {
-    private static readonly ContentId<ItemDefinition> HealthPotion =
-        new(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"));
+    private static readonly ContentId<ItemDefinition> HealthPotion = new(
+        Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d")
+    );
 
     private readonly string _game = StarterGameCopy.Create();
 
@@ -30,7 +30,8 @@ public sealed class EditorCustomEffectTests : IDisposable
         var path = Path.Combine(_game, "definitions", "items-consumables.json");
         var document = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
         document["items"]![0]!.AsObject()["effects"] = JsonNode.Parse(
-            """[ { "type": "mygame.custom", "power": 5 } ]""");
+            """[ { "type": "mygame.custom", "power": 5 } ]"""
+        );
         File.WriteAllText(path, document.ToJsonString());
         var registry = ContentVocabulary.BuiltIn.Register<EditorCustomEffect>("mygame.custom");
 
@@ -42,7 +43,8 @@ public sealed class EditorCustomEffectTests : IDisposable
         using var editing = new ProjectSession(
             folder.Snapshot,
             new FakeContentStore { BaseSnapshot = folder.Snapshot },
-            registry);
+            registry
+        );
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(editing);
         module.SelectedKind = ContentType.Of<ItemDefinition>();
@@ -66,7 +68,8 @@ public sealed class EditorCustomEffectTests : IDisposable
         using var session = new ProjectSession(
             reopened.Snapshot,
             new FakeContentStore { BaseSnapshot = reopened.Snapshot },
-            registry);
+            registry
+        );
         var validation = await session.ValidateAsync(TestContext.Current.CancellationToken);
         Assert.False(validation.HasErrors);
     }

@@ -30,7 +30,6 @@ using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
@@ -138,7 +137,8 @@ internal sealed class DomainZone
         EquipmentState? equipment = null,
         HotbarState? hotbar = null,
         ShopSession? session = null,
-        int hp = 100)
+        int hp = 100
+    )
     {
         var handle = World.Create(DomainTestKit.Key(key));
         var tile = new TilePosition(1 + (key % 6), 1);
@@ -149,12 +149,15 @@ internal sealed class DomainZone
         World.Add(handle, new MovementState(0, MovementMode.Walk, 140, Moving: false));
         World.Add(handle, new VitalPools(hp, 50, 100, 50));
         World.Add(handle, new Appearance(default, 0, 0, 0, 0));
-        World.Add(handle, new PlayerProfile(CryBits.Core.Collections.FixedString64.From("Hero"), InventoryTestKit.HeroClass, 0));
+        World.Add(
+            handle,
+            new PlayerProfile(Core.Collections.FixedString64.From("Hero"), InventoryTestKit.HeroClass, 0)
+        );
         World.Add(handle, new ProgressionState(0, 1, 0, 0, 0, 0, 0, 0));
         World.Add(handle, inventory ?? InventoryState.Empty);
         World.Add(handle, equipment ?? EquipmentState.Empty);
         World.Add(handle, hotbar ?? HotbarState.Empty);
-        World.Add(handle, session ?? default(ShopSession));
+        World.Add(handle, session ?? default);
         World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCycleTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
@@ -207,5 +210,6 @@ internal sealed class DomainZone
             Random,
             Boundary.Commands,
             Boundary.Events,
-            Boundary.Structural);
+            Boundary.Structural
+        );
 }

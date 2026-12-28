@@ -6,7 +6,6 @@ using CryBits.Core.Math;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Skia;
 using CryBits.Rendering.Animation;
-using CryBits.Rendering.Assets;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Text;
@@ -22,7 +21,6 @@ public sealed class AnimationMapPreview : IMapCanvasSource
     private readonly EditorAssetImageSource _images;
     private readonly MapViewport _viewport = new(640, 360, default);
     private MapCanvasSceneBuilder _scene = new(AssetCatalog.Empty);
-    private SkiaMapRenderer? _renderer;
     private ContentSnapshot? _game;
     private MapContent? _map;
     private AssetDescriptor? _body;
@@ -30,20 +28,22 @@ public sealed class AnimationMapPreview : IMapCanvasSource
     private string? _animation;
     private int _direction;
     private long _tick;
-    private TilePosition _at;
     private bool _placed;
 
-    internal AnimationMapPreview(EditorAssetImageSource images) => _images = images;
+    internal AnimationMapPreview(EditorAssetImageSource images)
+    {
+        _images = images;
+    }
 
     /// <inheritdoc />
-    public SkiaMapRenderer Renderer => _renderer ??= new SkiaMapRenderer(
-        new SkiaImageCache(_images, new SkiaImageFactory()), FontAtlasCatalog.Empty);
+    public SkiaMapRenderer Renderer =>
+        field ??= new SkiaMapRenderer(new SkiaImageCache(_images, new SkiaImageFactory()), FontAtlasCatalog.Empty);
 
     /// <inheritdoc />
     public event EventHandler? FrameInvalidated;
 
     /// <summary>Where the character stands.</summary>
-    public TilePosition At => _at;
+    public TilePosition At { get; private set; }
 
     /// <summary>Follows the game being edited and the map chosen to stand on.</summary>
     internal void Open(ContentSnapshot? game, MapId map)
@@ -62,7 +62,7 @@ public sealed class AnimationMapPreview : IMapCanvasSource
         {
             var bounds = _map.Definition.Bounds;
             _viewport.SetBounds(bounds);
-            _at = _map.Definition.Spawns is [var spawn, ..]
+            At = _map.Definition.Spawns is [var spawn, ..]
                 ? spawn.Position
                 : new TilePosition(bounds.X + (bounds.Width / 2), bounds.Y + (bounds.Height / 2));
             _placed = false;
@@ -77,7 +77,8 @@ public sealed class AnimationMapPreview : IMapCanvasSource
         IReadOnlyList<PreviewLayer> layers,
         string? animation,
         int direction,
-        long tick)
+        long tick
+    )
     {
         (_body, _layers, _animation, _direction, _tick) = (body, layers, animation, direction, tick);
         Invalidate();
@@ -95,11 +96,9 @@ public sealed class AnimationMapPreview : IMapCanvasSource
         if (!_placed)
         {
             // Twice the art, as a game window shows it.
-            while (_viewport.Zoom < 2 && _viewport.ZoomBy(1, width / 2, height / 2))
-            {
-            }
+            while (_viewport.Zoom < 2 && _viewport.ZoomBy(1, width / 2, height / 2)) { }
 
-            _viewport.CenterOn(_at);
+            _viewport.CenterOn(At);
             _placed = true;
         }
 
@@ -109,20 +108,25 @@ public sealed class AnimationMapPreview : IMapCanvasSource
     /// <summary>The character's pictures on the map.</summary>
     public IEnumerable<DrawCommand> Character()
     {
-        if (_game is null || _body?.SpriteSheet is not { } sheet || _animation is null
-            || !sheet.TryGetAnimation(_animation, out var clip))
+        if (
+            _game is null
+            || _body?.SpriteSheet is not { } sheet
+            || _animation is null
+            || !sheet.TryGetAnimation(_animation, out var clip)
+        )
         {
             yield break;
         }
 
         var direction = Math.Clamp(_direction, 0, (int)sheet.Directions - 1);
         var walking = _animation is "walk" or "run";
-        var stand = _at.ToWorld();
+        var stand = At.ToWorld();
         var (x, y) = (stand.X + (WorldUnits.PerTile / 2), stand.Y + (WorldUnits.PerTile / 2));
         var travelled = 0L;
         if (walking)
         {
-            var speed = _animation == "run" ? _game.Rules.Movement.RunUnitsPerTick : _game.Rules.Movement.WalkUnitsPerTick;
+            var speed =
+                _animation == "run" ? _game.Rules.Movement.RunUnitsPerTick : _game.Rules.Movement.WalkUnitsPerTick;
             travelled = _tick * speed;
             // Four tiles the way it faces, then again.
             var along = (int)(travelled % (4 * WorldUnits.PerTile)) - (2 * WorldUnits.PerTile);
@@ -131,7 +135,7 @@ public sealed class AnimationMapPreview : IMapCanvasSource
             y += along * down;
         }
 
-        var elapsed = (ulong)Rendering.SheetPreviewControl.Elapsed(_body, clip!, _tick);
+        var elapsed = (ulong)SheetPreviewControl.Elapsed(_body, clip!, _tick);
         var pixel = _scene.Chunks.ToWorldUnits(1);
         var order = 0;
         foreach (var placed in LayerPreview.Place(_body, _layers, _animation, direction, Picture))
@@ -143,12 +147,14 @@ public sealed class AnimationMapPreview : IMapCanvasSource
                     x + ((placed.X - _body.PivotX) * pixel),
                     y + ((placed.Y - _body.PivotY) * pixel),
                     placed.Frame.Width * pixel,
-                    placed.Frame.Height * pixel),
+                    placed.Frame.Height * pixel
+                ),
                 new RectF(placed.Frame.X, placed.Frame.Y, placed.Frame.Width, placed.Frame.Height),
                 SceneLayers.Characters,
                 y + order++,
                 tint is { } colour ? new Rgba(colour.R, colour.G, colour.B, colour.A) : Rgba.White,
-                placed.Frame.Mirrored ? SpriteFlip.Horizontal : SpriteFlip.None);
+                placed.Frame.Mirrored ? SpriteFlip.Horizontal : SpriteFlip.None
+            );
         }
 
         // As in the game, feet step with the ground covered and everything else with the clock.
@@ -168,7 +174,7 @@ public sealed class AnimationMapPreview : IMapCanvasSource
     /// <inheritdoc />
     public void SelectTile(int screenX, int screenY)
     {
-        _at = _viewport.ScreenToTile(screenX, screenY);
+        At = _viewport.ScreenToTile(screenX, screenY);
         Invalidate();
     }
 
@@ -193,14 +199,27 @@ public sealed class AnimationMapPreview : IMapCanvasSource
 
     private void Invalidate() => FrameInvalidated?.Invoke(this, EventArgs.Empty);
 
-    private static (int Across, int Down) Heading(SpriteSheetDirections directions, int direction) => directions switch
-    {
-        SpriteSheetDirections.Four => direction switch { 0 => (0, -1), 1 => (1, 0), 3 => (-1, 0), _ => (0, 1) },
-        SpriteSheetDirections.Eight => direction switch
+    private static (int Across, int Down) Heading(SpriteSheetDirections directions, int direction) =>
+        directions switch
         {
-            0 => (0, -1), 1 => (1, -1), 2 => (1, 0), 3 => (1, 1),
-            4 => (0, 1), 5 => (-1, 1), 6 => (-1, 0), _ => (-1, -1),
-        },
-        _ => (0, 1),
-    };
+            SpriteSheetDirections.Four => direction switch
+            {
+                0 => (0, -1),
+                1 => (1, 0),
+                3 => (-1, 0),
+                _ => (0, 1),
+            },
+            SpriteSheetDirections.Eight => direction switch
+            {
+                0 => (0, -1),
+                1 => (1, -1),
+                2 => (1, 0),
+                3 => (1, 1),
+                4 => (0, 1),
+                5 => (-1, 1),
+                6 => (-1, 0),
+                _ => (-1, -1),
+            },
+            _ => (0, 1),
+        };
 }

@@ -1,5 +1,4 @@
 using CryBits.Client.Interface;
-using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Gameplay.Shared.Cutscenes;
 using Microsoft.Xna.Framework.Input;
@@ -35,7 +34,8 @@ public sealed class CutsceneWindow(ScreenContext context) : ClientWindow(context
                 System.Globalization.CultureInfo.CurrentCulture,
                 Context.Texts.Local("ui.cutscene.votes", "{0} of {1} want to skip. Press Escape or Enter to agree."),
                 watch.Votes,
-                watch.Voters);
+                watch.Voters
+            );
         }
 
         return Context.Texts.Local("ui.cutscene.hint", "Press Escape or Enter to skip.");
@@ -57,9 +57,15 @@ public sealed class CutsceneWindow(ScreenContext context) : ClientWindow(context
         }
 
         // Not the keys a fight hammers, or a scene would be gone before it was seen.
-        if (!scene.Unskippable
-            && (keys.Pressed(Keys.Escape) || keys.Pressed(Keys.Enter)
-                || keys.PadPressed(Buttons.Start) || keys.PadPressed(Buttons.B)))
+        if (
+            !scene.Unskippable
+            && (
+                keys.Pressed(Keys.Escape)
+                || keys.Pressed(Keys.Enter)
+                || keys.PadPressed(Buttons.Start)
+                || keys.PadPressed(Buttons.B)
+            )
+        )
         {
             Skip();
         }
@@ -67,14 +73,15 @@ public sealed class CutsceneWindow(ScreenContext context) : ClientWindow(context
         return true;
     }
 
-    private void Skip() => _ = Context.Requests.Run(async () =>
-    {
-        var result = await Context.Session.Commands.SkipCutsceneAsync();
-        if (!result.Succeeded)
+    private void Skip() =>
+        _ = Context.Requests.Run(async () =>
         {
-            Context.Log.Add(result.Error!);
-        }
-    });
+            var result = await Context.Session.Commands.SkipCutsceneAsync();
+            if (!result.Succeeded)
+            {
+                Context.Log.Add(result.Error!);
+            }
+        });
 
     /// <inheritdoc />
     public override void Bind(InterfaceBindings bindings)

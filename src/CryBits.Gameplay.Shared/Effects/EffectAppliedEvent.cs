@@ -1,7 +1,7 @@
-using CryBits.Gameplay.Shared.Combat;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Combat;
 
 namespace CryBits.Gameplay.Shared.Effects;
 
@@ -29,4 +29,5 @@ public readonly record struct EffectAppliedEvent(
     FixedString64 Type,
     long Amount,
     int Depth,
-    Tick Tick);
+    Tick Tick
+);

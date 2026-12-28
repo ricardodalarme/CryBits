@@ -18,14 +18,14 @@ public sealed class SkiaImageFactory : ISkiaImageFactory
     {
         ArgumentNullException.ThrowIfNull(image);
 
-        ReadOnlySpan<byte> pixels = image.Pixels.Span;
+        var pixels = image.Pixels.Span;
         if (image.Format == AssetImageFormat.Alpha8)
         {
             pixels = ExpandAlpha(image, pixels);
         }
 
         var info = new SKImageInfo(image.Width, image.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
-        SKImage uploaded = SKImage.FromPixelCopy(info, pixels, image.Width * 4);
+        var uploaded = SKImage.FromPixelCopy(info, pixels, image.Width * 4);
         return new SkiaImageHandle(uploaded);
     }
 
@@ -38,7 +38,7 @@ public sealed class SkiaImageFactory : ISkiaImageFactory
         var rgba = new byte[checked(image.Width * image.Height * 4)];
         for (var index = 0; index < pixels.Length; index++)
         {
-            int destination = index * 4;
+            var destination = index * 4;
             rgba[destination] = 255;
             rgba[destination + 1] = 255;
             rgba[destination + 2] = 255;

@@ -5,7 +5,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Atmosphere;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Scenes;
 
 namespace CryBits.Rendering.Effects;
 
@@ -76,8 +75,13 @@ public sealed class VisualStage
     /// <param name="source">The character who did it, for beams, or <see cref="EntityKey.Empty"/>.</param>
     /// <param name="sourceAt">Where that character is.</param>
     public void Start(
-        VisualEffectDefinition effect, uint seed, EntityKey subject, in VisualAnchors at,
-        EntityKey source = default, VisualAnchors? sourceAt = null)
+        VisualEffectDefinition effect,
+        uint seed,
+        EntityKey subject,
+        in VisualAnchors at,
+        EntityKey source = default,
+        VisualAnchors? sourceAt = null
+    )
     {
         ArgumentNullException.ThrowIfNull(effect);
         if (effect.DurationMs <= 0)
@@ -116,8 +120,12 @@ public sealed class VisualStage
     /// <param name="driftY">How far down it moves every millisecond.</param>
     /// <returns>Whether it is playing; there may be no room for it.</returns>
     public bool Hold(
-        in VisualHoldKey key, VisualEffectDefinition effect, in VisualAnchors at,
-        double driftX = 0, double driftY = 0)
+        in VisualHoldKey key,
+        VisualEffectDefinition effect,
+        in VisualAnchors at,
+        double driftX = 0,
+        double driftY = 0
+    )
     {
         ArgumentNullException.ThrowIfNull(effect);
         if (effect.DurationMs <= 0)
@@ -327,10 +335,20 @@ public sealed class VisualStage
                 var reduced = LessEffects && !IsViewers(playing);
                 // A lasting effect has no place where it began: its pieces start where it is now.
                 var drawn = VisualEffectField.Add(
-                    into, playing.Effect, playing.Seed, playing.AgeMs,
-                    playing.Key is null ? playing.Origin : playing.Now, playing.Now, pixel, assets,
-                    reduced ? Math.Min(left, fewer) : left, reduced ? 3 : 1, ReduceFlashing, playing.From,
-                    playing.Key is null ? null : new VisualRepeat(playing.StopMs, playing.DriftX, playing.DriftY));
+                    into,
+                    playing.Effect,
+                    playing.Seed,
+                    playing.AgeMs,
+                    playing.Key is null ? playing.Origin : playing.Now,
+                    playing.Now,
+                    pixel,
+                    assets,
+                    reduced ? Math.Min(left, fewer) : left,
+                    reduced ? 3 : 1,
+                    ReduceFlashing,
+                    playing.From,
+                    playing.Key is null ? null : new VisualRepeat(playing.StopMs, playing.DriftX, playing.DriftY)
+                );
                 left -= drawn;
                 fewer -= reduced ? drawn : 0;
             }
@@ -339,7 +357,7 @@ public sealed class VisualStage
 
     /// <summary>Appends the lights of the effects. They fade in and out and merge into one glow.</summary>
     /// <param name="into">The lights of the frame.</param>
-    public void AddLights(List<LightSource> into)
+    public void AddLights(ICollection<LightSource> into)
     {
         ArgumentNullException.ThrowIfNull(into);
         foreach (var glow in _glows)
@@ -352,16 +370,19 @@ public sealed class VisualStage
 
             var effect = glow.Effect;
             var color = effect.LightColor;
-            into.Add(new LightSource(
-                glow.At.X,
-                glow.At.Y,
-                effect.LightRadius * WorldUnits.PerTile,
-                new Rgba(color.R, color.G, color.B, color.A),
-                effect.LightFlickers && !ReduceFlashing)
-            {
-                Strength = strength,
-                Blends = true,
-            });
+            into.Add(
+                new LightSource(
+                    glow.At.X,
+                    glow.At.Y,
+                    effect.LightRadius * WorldUnits.PerTile,
+                    new Rgba(color.R, color.G, color.B, color.A),
+                    effect.LightFlickers && !ReduceFlashing
+                )
+                {
+                    Strength = strength,
+                    Blends = true,
+                }
+            );
         }
     }
 
@@ -391,7 +412,12 @@ public sealed class VisualStage
         foreach (var playing in _playing)
         {
             var effect = playing.Effect;
-            if (playing.Key is not null || effect.FlashOpacity <= 0 || playing.AgeMs >= effect.FlashMs || !IsViewers(playing))
+            if (
+                playing.Key is not null
+                || effect.FlashOpacity <= 0
+                || playing.AgeMs >= effect.FlashMs
+                || !IsViewers(playing)
+            )
             {
                 continue;
             }
@@ -410,7 +436,9 @@ public sealed class VisualStage
                     continue;
                 }
 
-                opacity = Math.Min(effect.FlashOpacity, VisualEffectDefinition.MaxFlashOpacity) / 100.0
+                opacity =
+                    Math.Min(effect.FlashOpacity, VisualEffectDefinition.MaxFlashOpacity)
+                    / 100.0
                     * (1 - (playing.AgeMs / effect.FlashMs));
             }
 
@@ -438,13 +466,21 @@ public sealed class VisualStage
         foreach (var playing in _playing)
         {
             var effect = playing.Effect;
-            if (playing.Key is not null || effect.ShakePixels <= 0 || playing.AgeMs >= effect.ShakeMs || !IsViewers(playing))
+            if (
+                playing.Key is not null
+                || effect.ShakePixels <= 0
+                || playing.AgeMs >= effect.ShakeMs
+                || !IsViewers(playing)
+            )
             {
                 continue;
             }
 
-            var now = (int)Math.Ceiling(Math.Min(effect.ShakePixels, VisualEffectDefinition.MaxShakePixels)
-                * (1 - (playing.AgeMs / effect.ShakeMs)));
+            var now = (int)
+                Math.Ceiling(
+                    Math.Min(effect.ShakePixels, VisualEffectDefinition.MaxShakePixels)
+                        * (1 - (playing.AgeMs / effect.ShakeMs))
+                );
             if (now > strength)
             {
                 strength = now;
@@ -461,7 +497,8 @@ public sealed class VisualStage
         var span = (uint)((strength * 2) + 1);
         return (
             ((int)(ArtMath.Scramble(step) % span) - strength) * pixel,
-            ((int)(ArtMath.Scramble(step + 7919) % span) - strength) * pixel);
+            ((int)(ArtMath.Scramble(step + 7919) % span) - strength) * pixel
+        );
     }
 
     private const int Priorities = (int)VisualEffectPriority.High + 1;
@@ -513,7 +550,8 @@ public sealed class VisualStage
 
         public double EndMs => _holdMs + LightFallMs;
 
-        public float Strength => AgeMs <= 0 ? 0
+        public float Strength =>
+            AgeMs <= 0 ? 0
             : AgeMs < LightRiseMs ? (float)(AgeMs / LightRiseMs)
             : AgeMs <= _holdMs ? 1
             : (float)Math.Max(0, 1 - ((AgeMs - _holdMs) / LightFallMs));
@@ -557,9 +595,14 @@ public sealed class VisualStage
         public bool CanReach(in RectF view, int pixel, AssetCatalog? assets)
         {
             // A trail reaches as far back as its place moved while a piece lived.
-            var trail = (DriftX == 0 && DriftY == 0) ? 0 : (int)(Math.Max(Math.Abs(DriftX), Math.Abs(DriftY)) * Effect.DurationMs);
+            var trail =
+                (DriftX == 0 && DriftY == 0)
+                    ? 0
+                    : (int)(Math.Max(Math.Abs(DriftX), Math.Abs(DriftY)) * Effect.DurationMs);
             var reach = ((_reach ??= VisualEffectField.Reach(Effect, assets)) * pixel) + trail;
-            return Touches(view, Origin, reach) || Touches(view, Now, reach) || (From is { } source && Crosses(view, source.Now, Now, reach));
+            return Touches(view, Origin, reach)
+                || Touches(view, Now, reach)
+                || (From is { } source && Crosses(view, source.Now, Now, reach));
         }
 
         // The box around a beam.

@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Editor.Panels.Graph;
-using System.Collections.Immutable;
 
 namespace CryBits.Editor.Panels.Definitions;
 
@@ -10,15 +10,13 @@ public sealed partial class EventEditorForm
     /// <summary>The node the graph starts at.</summary>
     public const string GraphStart = "start";
 
-    private bool _isGraphShown;
-
     /// <summary>Whether the commands are shown as a graph instead of a list.</summary>
     public bool IsGraphShown
     {
-        get => _isGraphShown;
+        get;
         set
         {
-            if (SetProperty(ref _isGraphShown, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(IsListShown));
             }
@@ -28,7 +26,7 @@ public sealed partial class EventEditorForm
     /// <summary>Whether the commands are shown as a list.</summary>
     public bool IsListShown
     {
-        get => !_isGraphShown;
+        get => !IsGraphShown;
         set => IsGraphShown = !value;
     }
 
@@ -46,11 +44,15 @@ public sealed partial class EventEditorForm
 
         var line = 0;
         var first = Wire(Number(page.Commands, ref line), after: null, afterLoop: null, nodes);
-        nodes.Insert(0, new GraphNode(
-            GraphStart,
-            "The page starts",
-            (uint)TriggerIndex < (uint)Triggers.Count ? Triggers[TriggerIndex] : string.Empty,
-            [Way("first", first)]));
+        nodes.Insert(
+            0,
+            new GraphNode(
+                GraphStart,
+                "The page starts",
+                (uint)TriggerIndex < (uint)Triggers.Count ? Triggers[TriggerIndex] : string.Empty,
+                [Way("first", first)]
+            )
+        );
         return nodes;
     }
 
@@ -94,9 +96,12 @@ public sealed partial class EventEditorForm
                 case ChoicesCommand question:
                     for (var answer = 0; answer < step.Blocks.Length; answer++)
                     {
-                        ports.Add(Way(
-                            $"\"{Read(question.Choices[answer].Text)}\"",
-                            Wire(step.Blocks[answer], next, afterLoop, nodes)));
+                        ports.Add(
+                            Way(
+                                $"\"{Read(question.Choices[answer].Text)}\"",
+                                Wire(step.Blocks[answer], next, afterLoop, nodes)
+                            )
+                        );
                     }
 
                     break;
@@ -124,11 +129,7 @@ public sealed partial class EventEditorForm
                 EffectsCommand => "Effects",
                 _ => "Command",
             };
-            nodes.Insert(0, new GraphNode(
-                id,
-                kind,
-                Describe(new EventLine([], 0, 0, step.Command)),
-                [.. ports]));
+            nodes.Insert(0, new GraphNode(id, kind, Describe(new EventLine([], 0, 0, step.Command)), [.. ports]));
             next = id;
         }
 

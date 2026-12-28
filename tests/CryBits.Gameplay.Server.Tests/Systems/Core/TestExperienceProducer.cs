@@ -1,5 +1,5 @@
-using CryBits.Gameplay.Shared.Progression;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Core;
@@ -16,8 +16,9 @@ namespace CryBits.Gameplay.Server.Tests.Systems.Core;
 [System(
     Phase = SystemPhase.Simulation,
     Reads = [typeof(ProgressionState)],
-    After = [typeof(CryBits.Gameplay.Server.Combat.CombatSystem)],
-    Cadence = 1)]
+    After = [typeof(Combat.CombatSystem)],
+    Cadence = 1
+)]
 internal sealed class TestExperienceProducer : ISystem
 {
     private long _tick = long.MinValue;

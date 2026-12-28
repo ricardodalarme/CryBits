@@ -1,13 +1,13 @@
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Progression;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
-using CryBits.Simulation.Ecs;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Progression;
 
@@ -19,7 +19,8 @@ internal static class ClassChange
         World world,
         ContentSnapshot content,
         EntityHandle handle,
-        ContentId<ClassDefinition> target) =>
+        ContentId<ClassDefinition> target
+    ) =>
         world.Has<PlayerProfile>(handle)
         && world.Has<ProgressionState>(handle)
         && world.Has<VitalPools>(handle)
@@ -35,7 +36,8 @@ internal static class ClassChange
         World world,
         ContentSnapshot content,
         EntityHandle handle,
-        ContentId<ClassDefinition> target)
+        ContentId<ClassDefinition> target
+    )
     {
         if (!Allows(world, content, handle, target))
         {
@@ -104,8 +106,12 @@ internal static class ClassChange
     /// <summary>Moves every allocated point back to the unspent points.</summary>
     internal static ProgressionState Refund(in ProgressionState progression)
     {
-        var spent = (long)progression.Strength + progression.Endurance + progression.Intelligence
-            + progression.Agility + progression.Will;
+        var spent =
+            (long)progression.Strength
+            + progression.Endurance
+            + progression.Intelligence
+            + progression.Agility
+            + progression.Will;
         for (var index = 0; index < StatValues.Capacity; index++)
         {
             spent += progression.CustomStats.Get(index);
@@ -128,14 +134,16 @@ internal static class ClassChange
     {
         var vitals = world.Read<VitalPools>(handle);
         var equipment = world.Has<EquipmentState>(handle) ? world.Read<EquipmentState>(handle) : EquipmentState.Empty;
-        if (DerivedVitals.TryRecompute(
+        if (
+            DerivedVitals.TryRecompute(
                 content,
                 world.Read<PlayerProfile>(handle),
                 world.Read<ProgressionState>(handle),
                 equipment,
                 vitals,
-                out var updated)
-            && !updated.Equals(vitals))
+                out var updated
+            ) && !updated.Equals(vitals)
+        )
         {
             using var write = world.Write<VitalPools>(handle);
             write.Value = updated;
@@ -147,7 +155,8 @@ internal static class ClassChange
         in ProgressionRules rules,
         ClassDefinition? from,
         ClassDefinition to,
-        in ProgressionState progression)
+        in ProgressionState progression
+    )
     {
         var level = progression.Level;
         var oldStart = ExperienceCurve.ExperienceForLevel(rules, from, level);

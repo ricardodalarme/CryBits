@@ -27,8 +27,10 @@ internal static class EventRules
                 var page = definition.Pages[index];
                 var path = FormattableString.Invariant($"pages[{index}]");
                 ConditionRules.Validate(context, page.Conditions, source, path + ".conditions");
-                if (!page.Picture.IsEmpty
-                    && (!context.Snapshot.Assets.TryGet(page.Picture, out var asset) || asset.Kind != AssetKind.Texture))
+                if (
+                    !page.Picture.IsEmpty
+                    && (!context.Snapshot.Assets.TryGet(page.Picture, out var asset) || asset.Kind != AssetKind.Texture)
+                )
                 {
                     Fail($"The field '{path}.picture' must name a texture in assets.json.");
                 }
@@ -45,16 +47,21 @@ internal static class EventRules
                     context.Warning(
                         ValidationCodes.EndlessScene,
                         FormattableString.Invariant(
-                            $"'{path}' holds the player in a repeat with no way out. Add a 'Break' or 'End' inside it, or the server ends the event after two minutes."),
-                        source);
+                            $"'{path}' holds the player in a repeat with no way out. Add a 'Break' or 'End' inside it, or the server ends the event after two minutes."
+                        ),
+                        source
+                    );
                 }
 
                 var count = 0;
                 Commands(context, page.Commands, source, path + ".commands", 0, ref count);
                 if (count > EventDefinition.MaxCommands)
                 {
-                    Fail(FormattableString.Invariant(
-                        $"The page '{path}' has more than {EventDefinition.MaxCommands} commands."));
+                    Fail(
+                        FormattableString.Invariant(
+                            $"The page '{path}' has more than {EventDefinition.MaxCommands} commands."
+                        )
+                    );
                 }
             }
         }
@@ -64,14 +71,17 @@ internal static class EventRules
         {
             foreach (var page in definition.Pages)
             {
-                if (page.Trigger == EventTrigger.ChatCommand
+                if (
+                    page.Trigger == EventTrigger.ChatCommand
                     && !names.TryAdd(page.About, definition.Id.Value)
-                    && names[page.About] != definition.Id.Value)
+                    && names[page.About] != definition.Id.Value
+                )
                 {
                     context.Error(
                         ValidationCodes.InvalidEvent,
                         $"Another event already has the command '/{page.About}'.",
-                        ValidationSources.Definition("event", definition.Id.Value));
+                        ValidationSources.Definition("event", definition.Id.Value)
+                    );
                 }
             }
         }
@@ -86,7 +96,8 @@ internal static class EventRules
                 context.Error(
                     ValidationCodes.InvalidEvent,
                     FormattableString.Invariant($"A map holds at most {EventPlacement.MaxPerMap} events."),
-                    source);
+                    source
+                );
             }
 
             foreach (var placement in events)
@@ -96,8 +107,10 @@ internal static class EventRules
                     context.Error(
                         ValidationCodes.InvalidEvent,
                         FormattableString.Invariant(
-                            $"Two events share the key '{placement.Key:D}'. Give each copy its own, or they share memory."),
-                        source);
+                            $"Two events share the key '{placement.Key:D}'. Give each copy its own, or they share memory."
+                        ),
+                        source
+                    );
                 }
 
                 if (!context.Definitions.Events.TryGet(placement.Event, out _))
@@ -105,8 +118,10 @@ internal static class EventRules
                     context.Error(
                         ValidationCodes.InvalidEvent,
                         FormattableString.Invariant(
-                            $"The map places the event '{placement.Event.Value:D}', which does not exist."),
-                        source);
+                            $"The map places the event '{placement.Event.Value:D}', which does not exist."
+                        ),
+                        source
+                    );
                 }
 
                 if (!map.Definition.Contains(placement.Position))
@@ -114,8 +129,10 @@ internal static class EventRules
                     context.Error(
                         ValidationCodes.InvalidEvent,
                         FormattableString.Invariant(
-                            $"An event at {placement.Position.X},{placement.Position.Y} is outside the map."),
-                        source);
+                            $"An event at {placement.Position.X},{placement.Position.Y} is outside the map."
+                        ),
+                        source
+                    );
                 }
             }
         }
@@ -124,36 +141,44 @@ internal static class EventRules
     // A repeat nothing inside can leave, which keeps the player still: any on a held page, and elsewhere one
     // that walks them.
     private static bool Endless(ImmutableArray<EventCommand> commands, bool held) =>
-        commands.Any(command => command switch
-        {
-            RepeatCommand loop => (!Leaves(loop.Commands, inner: false) && (held || WalksPlayer(loop.Commands)))
-                || Endless(loop.Commands, held),
-            IfCommand branch => Endless(branch.Then, held) || Endless(branch.Else, held),
-            ChoicesCommand question => question.Choices.Any(choice => Endless(choice.Commands, held)),
-            _ => false,
-        });
+        commands.Any(command =>
+            command switch
+            {
+                RepeatCommand loop => (!Leaves(loop.Commands, inner: false) && (held || WalksPlayer(loop.Commands)))
+                    || Endless(loop.Commands, held),
+                IfCommand branch => Endless(branch.Then, held) || Endless(branch.Else, held),
+                ChoicesCommand question => question.Choices.Any(choice => Endless(choice.Commands, held)),
+                _ => false,
+            }
+        );
 
     private static bool WalksPlayer(ImmutableArray<EventCommand> commands) =>
-        !commands.IsDefault && commands.Any(static command => command switch
-        {
-            WalkCommand walk => walk.Npc.IsEmpty,
-            IfCommand branch => WalksPlayer(branch.Then) || WalksPlayer(branch.Else),
-            ChoicesCommand question => question.Choices.Any(static choice => WalksPlayer(choice.Commands)),
-            RepeatCommand loop => WalksPlayer(loop.Commands),
-            _ => false,
-        });
+        !commands.IsDefault
+        && commands.Any(static command =>
+            command switch
+            {
+                WalkCommand walk => walk.Npc.IsEmpty,
+                IfCommand branch => WalksPlayer(branch.Then) || WalksPlayer(branch.Else),
+                ChoicesCommand question => question.Choices.Any(static choice => WalksPlayer(choice.Commands)),
+                RepeatCommand loop => WalksPlayer(loop.Commands),
+                _ => false,
+            }
+        );
 
     // A break inside a repeat of its own only leaves that one; an end leaves everything.
     private static bool Leaves(ImmutableArray<EventCommand> commands, bool inner) =>
-        !commands.IsDefault && commands.Any(command => command switch
-        {
-            EndCommand => true,
-            BreakCommand => !inner,
-            IfCommand branch => Leaves(branch.Then, inner) || Leaves(branch.Else, inner),
-            ChoicesCommand question => question.Choices.Any(choice => Leaves(choice.Commands, inner)),
-            RepeatCommand loop => Leaves(loop.Commands, inner: true),
-            _ => false,
-        });
+        !commands.IsDefault
+        && commands.Any(command =>
+            command switch
+            {
+                EndCommand => true,
+                BreakCommand => !inner,
+                IfCommand branch => Leaves(branch.Then, inner) || Leaves(branch.Else, inner),
+                ChoicesCommand question => question.Choices.Any(choice => Leaves(choice.Commands, inner)),
+                RepeatCommand loop => Leaves(loop.Commands, inner: true),
+                _ => false,
+            }
+        );
 
     // A reward for one player only, marked taken by a world variable a page reads, is safe only when the
     // page's first effects give it and set the variable together: only those are checked against the pages.
@@ -185,8 +210,10 @@ internal static class EventRules
             context.Warning(
                 ValidationCodes.UnsafeSharedReward,
                 FormattableString.Invariant(
-                    $"Two players can both get the reward of 'pages[{page}]'. Give it in the page's first effects command, together with the variable that marks it taken."),
-                source);
+                    $"Two players can both get the reward of 'pages[{page}]'. Give it in the page's first effects command, together with the variable that marks it taken."
+                ),
+                source
+            );
         }
 
         bool Walk(ImmutableArray<EventCommand> list, bool spent)
@@ -196,9 +223,11 @@ internal static class EventRules
                 switch (command)
                 {
                     case EffectsCommand effects:
-                        if (effects.Effects.Any(static effect =>
-                                effect is GiveItemEffect or GiveExperienceEffect or GiveStatPointsEffect)
-                            && (spent || !Switches(effects, read).Any()))
+                        if (
+                            effects.Effects.Any(static effect =>
+                                effect is GiveItemEffect or GiveExperienceEffect or GiveStatPointsEffect
+                            ) && (spent || !Switches(effects, read).Any())
+                        )
                         {
                             unsafeReward = true;
                         }
@@ -229,33 +258,50 @@ internal static class EventRules
     }
 
     private static ImmutableArray<EventCommand> Inline(
-        ValidationContext context, ImmutableArray<EventCommand> commands, int calls) =>
-    [
-        .. (commands.IsDefault ? [] : commands).SelectMany(command => command switch
-        {
-            CallCommand call when calls > 0
-                    && context.Definitions.Events.TryGet(call.Event, out var shared)
-                    && shared.Pages.Length > 0 =>
-                Inline(context, shared.Pages[0].Commands, calls - 1),
-            IfCommand branch =>
-            [
-                branch with { Then = Inline(context, branch.Then, calls), Else = Inline(context, branch.Else, calls) },
-            ],
-            ChoicesCommand question =>
-            [
-                question with
+        ValidationContext context,
+        ImmutableArray<EventCommand> commands,
+        int calls
+    ) =>
+        [
+            .. (commands.IsDefault ? [] : commands).SelectMany(command =>
+                command switch
                 {
-                    Choices = [.. question.Choices.Select(choice =>
-                        choice with { Commands = Inline(context, choice.Commands, calls) })],
-                },
-            ],
-            RepeatCommand loop => [loop with { Commands = Inline(context, loop.Commands, calls) }],
-            _ => (ImmutableArray<EventCommand>)[command],
-        }),
-    ];
+                    CallCommand call
+                        when calls > 0
+                            && context.Definitions.Events.TryGet(call.Event, out var shared)
+                            && shared.Pages.Length > 0 => Inline(context, shared.Pages[0].Commands, calls - 1),
+                    IfCommand branch =>
+                    [
+                        branch with
+                        {
+                            Then = Inline(context, branch.Then, calls),
+                            Else = Inline(context, branch.Else, calls),
+                        },
+                    ],
+                    ChoicesCommand question =>
+                    [
+                        question with
+                        {
+                            Choices =
+                            [
+                                .. question.Choices.Select(choice =>
+                                    choice with
+                                    {
+                                        Commands = Inline(context, choice.Commands, calls),
+                                    }
+                                ),
+                            ],
+                        },
+                    ],
+                    RepeatCommand loop => [loop with { Commands = Inline(context, loop.Commands, calls) }],
+                    _ => [command],
+                }
+            ),
+        ];
 
     private static IEnumerable<string> Switches(EffectsCommand command, HashSet<string> read) =>
-        command.Effects.OfType<SetVariableEffect>()
+        command
+            .Effects.OfType<SetVariableEffect>()
             .Where(effect => effect.Scope == VariableScope.World && read.Contains(effect.Key))
             .Select(static effect => effect.Key);
 
@@ -303,19 +349,23 @@ internal static class EventRules
 
     private static bool CallsTooDeep(ValidationContext context, CallCommand call, int left) =>
         left == 0
-        || (context.Definitions.Events.TryGet(call.Event, out var shared)
+        || (
+            context.Definitions.Events.TryGet(call.Event, out var shared)
             && shared.Pages.Length > 0
-            && Calls(shared.Pages[0].Commands).Any(inner => CallsTooDeep(context, inner, left - 1)));
+            && Calls(shared.Pages[0].Commands).Any(inner => CallsTooDeep(context, inner, left - 1))
+        );
 
     private static IEnumerable<CallCommand> Calls(ImmutableArray<EventCommand> commands) =>
-        (commands.IsDefault ? [] : commands).SelectMany(static command => command switch
-        {
-            CallCommand call => [call],
-            IfCommand branch => Calls(branch.Then).Concat(Calls(branch.Else)),
-            ChoicesCommand question => question.Choices.SelectMany(static choice => Calls(choice.Commands)),
-            RepeatCommand loop => Calls(loop.Commands),
-            _ => [],
-        });
+        (commands.IsDefault ? [] : commands).SelectMany(static command =>
+            command switch
+            {
+                CallCommand call => [call],
+                IfCommand branch => Calls(branch.Then).Concat(Calls(branch.Else)),
+                ChoicesCommand question => question.Choices.SelectMany(static choice => Calls(choice.Commands)),
+                RepeatCommand loop => Calls(loop.Commands),
+                _ => [],
+            }
+        );
 
     private static void Commands(
         ValidationContext context,
@@ -323,14 +373,16 @@ internal static class EventRules
         string source,
         string field,
         int depth,
-        ref int count)
+        ref int count
+    )
     {
         if (depth > EventDefinition.MaxDepth)
         {
             context.Error(
                 ValidationCodes.InvalidEvent,
                 FormattableString.Invariant($"Commands nest more than {EventDefinition.MaxDepth} deep at '{field}'."),
-                source);
+                source
+            );
             return;
         }
 
@@ -338,8 +390,8 @@ internal static class EventRules
         {
             count++;
             var path = FormattableString.Invariant($"{field}[{index}]");
-            void Fail(string problem) => context.Error(
-                ValidationCodes.InvalidEvent, $"The command at '{path}' {problem}", source);
+            void Fail(string problem) =>
+                context.Error(ValidationCodes.InvalidEvent, $"The command at '{path}' {problem}", source);
 
             switch (commands[index])
             {
@@ -355,7 +407,8 @@ internal static class EventRules
                             context,
                             effects.Effects[effect],
                             source,
-                            FormattableString.Invariant($"{path}.effects[{effect}]"));
+                            FormattableString.Invariant($"{path}.effects[{effect}]")
+                        );
                         if (effects.Effects[effect].DelayTicks != 0 || effects.Effects[effect].RepeatCount != 0)
                         {
                             Fail("delays or repeats an effect; use a wait command instead.");
@@ -372,8 +425,20 @@ internal static class EventRules
                     for (var choice = 0; choice < question.Choices.Length; choice++)
                     {
                         var at = FormattableString.Invariant($"{path}.choices[{choice}]");
-                        ConditionRules.Validate(context, question.Choices[choice].Conditions, source, at + ".conditions");
-                        Commands(context, question.Choices[choice].Commands, source, at + ".commands", depth + 1, ref count);
+                        ConditionRules.Validate(
+                            context,
+                            question.Choices[choice].Conditions,
+                            source,
+                            at + ".conditions"
+                        );
+                        Commands(
+                            context,
+                            question.Choices[choice].Commands,
+                            source,
+                            at + ".commands",
+                            depth + 1,
+                            ref count
+                        );
                     }
 
                     break;
@@ -386,8 +451,11 @@ internal static class EventRules
                     Fail("calls an event that does not exist.");
                     break;
                 case CallCommand call when CallsTooDeep(context, call, EventProgram.MaxCallDepth):
-                    Fail(FormattableString.Invariant(
-                        $"calls events more than {EventProgram.MaxCallDepth} deep, or in a circle."));
+                    Fail(
+                        FormattableString.Invariant(
+                            $"calls events more than {EventProgram.MaxCallDepth} deep, or in a circle."
+                        )
+                    );
                     break;
                 case RepeatCommand { Commands.IsDefaultOrEmpty: true }:
                     Fail("repeats nothing.");
@@ -401,13 +469,16 @@ internal static class EventRules
                     break;
                 case MusicCommand music
                     when !music.Music.IsEmpty
-                        && (!context.Snapshot.Assets.TryGet(music.Music, out var track) || track.Kind != AssetKind.Music):
+                        && (
+                            !context.Snapshot.Assets.TryGet(music.Music, out var track) || track.Kind != AssetKind.Music
+                        ):
                     Fail("plays music that is not a music asset.");
                     break;
                 case VisualCommand visual when !context.Definitions.VisualEffects.TryGet(visual.Visual, out _):
                     Fail("shows a visual effect that does not exist.");
                     break;
-                case VisualCommand visual when !visual.Npc.IsEmpty && !context.Definitions.Npcs.TryGet(visual.Npc, out _):
+                case VisualCommand visual
+                    when !visual.Npc.IsEmpty && !context.Definitions.Npcs.TryGet(visual.Npc, out _):
                     Fail("shows an effect on an NPC that does not exist.");
                     break;
                 case SpawnNpcCommand spawn when !context.Definitions.Npcs.TryGet(spawn.Npc, out _):
@@ -435,13 +506,16 @@ internal static class EventRules
                     context.Warning(
                         ValidationCodes.LongTitle,
                         FormattableString.Invariant(
-                            $"The title at '{path}' is longer than {TitleCommand.MaxLength} characters and is cut when drawn."),
-                        source);
+                            $"The title at '{path}' is longer than {TitleCommand.MaxLength} characters and is cut when drawn."
+                        ),
+                        source
+                    );
                     break;
                 case QuestCommand quest when !context.Definitions.Get<QuestDefinition>().TryGet(quest.Quest, out _):
                     Fail("gives or finishes a quest that does not exist.");
                     break;
-                case CutsceneCommand scene when !context.Definitions.Get<CutsceneDefinition>().TryGet(scene.Cutscene, out _):
+                case CutsceneCommand scene
+                    when !context.Definitions.Get<CutsceneDefinition>().TryGet(scene.Cutscene, out _):
                     Fail("plays a cutscene that does not exist. Pick one of the game's cutscenes.");
                     break;
                 case ShopCommand shop when !context.Definitions.Shops.TryGet(shop.Shop, out _):
@@ -456,9 +530,14 @@ internal static class EventRules
                 case WalkCommand walk when !walk.Npc.IsEmpty && !context.Definitions.Npcs.TryGet(walk.Npc, out _):
                     Fail("walks an NPC that does not exist.");
                     break;
-                case WalkCommand walk when walk.Tiles is < 1 or > WalkCommand.MaxTiles
+                case WalkCommand walk
+                    when walk.Tiles is < 1 or > WalkCommand.MaxTiles
                         || walk.Direction is Direction.None or > Direction.Left:
-                    Fail(FormattableString.Invariant($"walks up, down, left or right for 1 to {WalkCommand.MaxTiles} tiles."));
+                    Fail(
+                        FormattableString.Invariant(
+                            $"walks up, down, left or right for 1 to {WalkCommand.MaxTiles} tiles."
+                        )
+                    );
                     break;
                 case FaceCommand face when !face.Npc.IsEmpty && !context.Definitions.Npcs.TryGet(face.Npc, out _):
                     Fail("turns an NPC that does not exist.");
@@ -481,12 +560,17 @@ internal static class EventRules
             return;
         }
 
-        if (page.Values.Length > EventDefinition.MaxValues
+        if (
+            page.Values.Length > EventDefinition.MaxValues
             || !page.Values.All(IsCommandName)
-            || page.Values.Distinct(StringComparer.Ordinal).Count() != page.Values.Length)
+            || page.Values.Distinct(StringComparer.Ordinal).Count() != page.Values.Length
+        )
         {
-            fail(FormattableString.Invariant(
-                $"The field '{path}.values' takes up to {EventDefinition.MaxValues} different names of small letters, digits and '_'."));
+            fail(
+                FormattableString.Invariant(
+                    $"The field '{path}.values' takes up to {EventDefinition.MaxValues} different names of small letters, digits and '_'."
+                )
+            );
         }
 
         if (page.CooldownSeconds is < 0 or > EventDefinition.MaxCooldownSeconds)
@@ -516,13 +600,15 @@ internal static class EventRules
         }
 
         var definitions = context.Definitions;
-        var found = Guid.TryParse(about, out var id) && page.Trigger switch
-        {
-            EventTrigger.Kill => definitions.Npcs.TryGet(new(id), out _),
-            EventTrigger.Equipment or EventTrigger.ItemGained => definitions.Items.TryGet(new(id), out _),
-            EventTrigger.QuestFinished => definitions.Quests.TryGet(new(id), out _),
-            _ => false,
-        };
+        var found =
+            Guid.TryParse(about, out var id)
+            && page.Trigger switch
+            {
+                EventTrigger.Kill => definitions.Npcs.TryGet(new(id), out _),
+                EventTrigger.Equipment or EventTrigger.ItemGained => definitions.Items.TryGet(new(id), out _),
+                EventTrigger.QuestFinished => definitions.Quests.TryGet(new(id), out _),
+                _ => false,
+            };
 
         return found ? null : "names nothing this trigger can be about.";
     }
@@ -531,8 +617,10 @@ internal static class EventRules
     {
         foreach (var locale in context.Localization.SortedLocales)
         {
-            if (context.Localization.Locales[locale].Entries.TryGetValue(command.Title, out var text)
-                && text.Length > TitleCommand.MaxLength)
+            if (
+                context.Localization.Locales[locale].Entries.TryGetValue(command.Title, out var text)
+                && text.Length > TitleCommand.MaxLength
+            )
             {
                 return true;
             }

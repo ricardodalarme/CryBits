@@ -1,4 +1,3 @@
-using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

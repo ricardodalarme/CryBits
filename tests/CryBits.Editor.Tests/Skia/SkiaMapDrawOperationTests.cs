@@ -1,7 +1,7 @@
 using Avalonia;
+using CryBits.Editor.Skia;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
-using CryBits.Editor.Skia;
 using CryBits.Rendering.Text;
 
 namespace CryBits.Editor.Tests.Skia;
@@ -22,21 +22,17 @@ public sealed class SkiaMapDrawOperationTests
     [Fact]
     public void Ctor_RejectsACameraWithADifferentViewport()
     {
-        Assert.Throws<ArgumentException>(() => new SkiaMapDrawOperation(
-            Renderer(),
-            DrawList.Empty,
-            Camera,
-            new RectI(0, 0, 640, 400)));
+        Assert.Throws<ArgumentException>(() =>
+            new SkiaMapDrawOperation(Renderer(), DrawList.Empty, Camera, new RectI(0, 0, 640, 400))
+        );
     }
 
     [Fact]
     public void Ctor_RejectsAnEmptyOperation()
     {
-        Assert.Throws<ArgumentException>(() => new SkiaMapDrawOperation(
-            Renderer(),
-            DrawList.Empty,
-            Camera,
-            new RectI(0, 0, 0, 0)));
+        Assert.Throws<ArgumentException>(() =>
+            new SkiaMapDrawOperation(Renderer(), DrawList.Empty, Camera, new RectI(0, 0, 0, 0))
+        );
     }
 
     private static SkiaMapRenderer Renderer() => new(new FakeSkiaImageCache(), FontAtlasCatalog.Empty);

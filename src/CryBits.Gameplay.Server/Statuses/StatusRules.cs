@@ -1,4 +1,3 @@
-using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
@@ -10,6 +9,7 @@ using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Movement;
 using CryBits.Gameplay.Shared.Progression;
@@ -56,9 +56,15 @@ public static class StatusRules
         world.Components.TryGet<ActiveStatuses>(out _) && world.Has<ActiveStatuses>(entity);
 
     // Whoever watches a cutscene does nothing and nothing is done to them.
-    private const StatusRestriction WhileWatching = StatusRestriction.CannotMove | StatusRestriction.CannotTurn
-        | StatusRestriction.CannotAttack | StatusRestriction.CannotCast | StatusRestriction.CannotUseItems
-        | StatusRestriction.CannotTalk | StatusRestriction.Untargetable | StatusRestriction.Invulnerable;
+    private const StatusRestriction WhileWatching =
+        StatusRestriction.CannotMove
+        | StatusRestriction.CannotTurn
+        | StatusRestriction.CannotAttack
+        | StatusRestriction.CannotCast
+        | StatusRestriction.CannotUseItems
+        | StatusRestriction.CannotTalk
+        | StatusRestriction.Untargetable
+        | StatusRestriction.Invulnerable;
 
     // What a scene takes from its watcher; one that ends when they are hit leaves them open to blows.
     private static StatusRestriction Watching(World world, EntityHandle entity) =>
@@ -75,7 +81,8 @@ public static class StatusRules
         ContentSnapshot content,
         World world,
         EntityHandle entity,
-        StatusRestriction restriction)
+        StatusRestriction restriction
+    )
     {
         if (restriction == StatusRestriction.None)
         {
@@ -100,8 +107,10 @@ public static class StatusRules
                 continue;
             }
 
-            if (content.Definitions.Statuses.TryGet(slots[i].StatusId, out var def)
-                && (def.Restrictions & restriction) != 0)
+            if (
+                content.Definitions.Statuses.TryGet(slots[i].StatusId, out var def)
+                && (def.Restrictions & restriction) != 0
+            )
             {
                 return true;
             }
@@ -112,9 +121,7 @@ public static class StatusRules
 
     /// <summary>What the active statuses on <paramref name="entity"/> change about how it walks.</summary>
     public static WalkModifiers WalkModifiers(ContentSnapshot content, World world, EntityHandle entity) =>
-        HasComponent(world, entity)
-            ? WalkStep.Modifiers(content, world.Read<ActiveStatuses>(entity).Slots)
-            : default;
+        HasComponent(world, entity) ? WalkStep.Modifiers(content, world.Read<ActiveStatuses>(entity).Slots) : default;
 
     /// <summary>Applies movement speed modifiers from active statuses to a base speed in units per tick.</summary>
     public static int ScaleMoveSpeed(ContentSnapshot content, World world, EntityHandle entity, int baseSpeed) =>
@@ -127,7 +134,8 @@ public static class StatusRules
         EntityHandle entity,
         string? statusKey,
         int minStacks = 1,
-        StatusCategory category = StatusCategory.None)
+        StatusCategory category = StatusCategory.None
+    )
     {
         if (!HasComponent(world, entity))
         {
@@ -167,9 +175,10 @@ public static class StatusRules
 
     /// <summary>Collects all stat changes from active statuses into <paramref name="target"/>.</summary>
     public static void AddStatusChanges(
-        List<StatChange> target,
+        ICollection<StatChange> target,
         ContentSnapshot content,
-        in ActiveStatuses statuses)
+        in ActiveStatuses statuses
+    )
     {
         var slots = statuses.Slots;
         for (var i = 0; i < slots.Length; i++)
@@ -184,7 +193,14 @@ public static class StatusRules
             foreach (var modifier in def.Modifiers)
             {
                 var amount = DerivedVitals.SaturatingMultiply(modifier.Amount, stacks);
-                target.Add(new StatChange(StatChangeSource.Status, StatPipeline.AttributeKey(modifier.Kind), amount, modifier.Percent));
+                target.Add(
+                    new StatChange(
+                        StatChangeSource.Status,
+                        StatPipeline.AttributeKey(modifier.Kind),
+                        amount,
+                        modifier.Percent
+                    )
+                );
             }
 
             foreach (var modifier in def.StatModifiers)
@@ -199,10 +215,7 @@ public static class StatusRules
     /// Absorbs incoming damage using active status shields on <paramref name="entity"/> in slot order.
     /// Returns the remaining unabsorbed damage.
     /// </summary>
-    public static int AbsorbDamageWithShields(
-        World world,
-        EntityHandle entity,
-        int incomingDamage)
+    public static int AbsorbDamageWithShields(World world, EntityHandle entity, int incomingDamage)
     {
         if (incomingDamage <= 0 || !HasComponent(world, entity))
         {
@@ -252,7 +265,8 @@ public static class StatusRules
         ref DeterministicRandom random,
         Action<EffectRequest>? enqueueEffect,
         EventBuffer? events,
-        out CommandRejectionReason refusal)
+        out CommandRejectionReason refusal
+    )
     {
         refusal = CommandRejectionReason.InvalidState;
 
@@ -276,17 +290,22 @@ public static class StatusRules
 
             if (HasRestriction(content, world, target, StatusRestriction.Invulnerable))
             {
-                events?.Emit(new StatusChangedEvent(target, source, definition.Id, StatusChangeKind.Resisted, 0, tick.Tick));
+                events?.Emit(
+                    new StatusChangedEvent(target, source, definition.Id, StatusChangeKind.Resisted, 0, tick.Tick)
+                );
                 return false;
             }
 
             if (!string.IsNullOrWhiteSpace(definition.ResistStatKey) && definition.ResistPerPointPerMille > 0)
             {
                 var statValue = ResolveResistStat(content, world, target, definition.ResistStatKey);
-                var chance = (int)Math.Clamp((long)Math.Max(0, statValue) * definition.ResistPerPointPerMille, 0, MaxResistPerMille);
+                var chance = (int)
+                    Math.Clamp((long)Math.Max(0, statValue) * definition.ResistPerPointPerMille, 0, MaxResistPerMille);
                 if (chance > 0 && random.NextBool(chance, 1000))
                 {
-                    events?.Emit(new StatusChangedEvent(target, source, definition.Id, StatusChangeKind.Resisted, 0, tick.Tick));
+                    events?.Emit(
+                        new StatusChangedEvent(target, source, definition.Id, StatusChangeKind.Resisted, 0, tick.Tick)
+                    );
                     return false;
                 }
             }
@@ -301,7 +320,9 @@ public static class StatusRules
             var drFactor = ConsumeDiminishingReturns(world, target, drCategory, now);
             if (drFactor <= 0)
             {
-                events?.Emit(new StatusChangedEvent(target, source, definition.Id, StatusChangeKind.Resisted, 0, tick.Tick));
+                events?.Emit(
+                    new StatusChangedEvent(target, source, definition.Id, StatusChangeKind.Resisted, 0, tick.Tick)
+                );
                 return false;
             }
 
@@ -315,9 +336,10 @@ public static class StatusRules
 
         var statuses = world.Read<ActiveStatuses>(target);
         var casterKey = !source.IsNone && world.Entities.IsAlive(source) ? world.Entities.Key(source) : EntityKey.Empty;
-        var existingSlot = definition.Stacking == StatusStackRule.PerCaster
-            ? statuses.FindByStatusAndCaster(definition.Id, casterKey)
-            : statuses.FindByStatus(definition.Id);
+        var existingSlot =
+            definition.Stacking == StatusStackRule.PerCaster
+                ? statuses.FindByStatusAndCaster(definition.Id, casterKey)
+                : statuses.FindByStatus(definition.Id);
 
         var expiresAt = duration > 0 ? now + duration : 0L;
         var nextPulse = definition.PeriodicIntervalTicks > 0 ? now + definition.PeriodicIntervalTicks : 0L;
@@ -334,26 +356,36 @@ public static class StatusRules
                     return false;
 
                 case StatusStackRule.Strongest:
-                    if (existing.ExpiresAtTick == 0 || (expiresAt > 0 && existing.ExpiresAtTick >= expiresAt && existing.ShieldRemaining >= definition.ShieldAmount))
+                    if (
+                        existing.ExpiresAtTick == 0
+                        || (
+                            expiresAt > 0
+                            && existing.ExpiresAtTick >= expiresAt
+                            && existing.ShieldRemaining >= definition.ShieldAmount
+                        )
+                    )
                     {
                         return false;
                     }
 
                     finalStacks = existing.Stacks;
-                    statuses = statuses.WithSlot(existingSlot, new StatusInstance(
-                        definition.Id,
-                        casterKey,
-                        expiresAt,
-                        existing.NextPulseTick > 0 ? existing.NextPulseTick : nextPulse,
-                        Math.Max(existing.ShieldRemaining, definition.ShieldAmount * finalStacks),
-                        finalStacks));
+                    statuses = statuses.WithSlot(
+                        existingSlot,
+                        new StatusInstance(
+                            definition.Id,
+                            casterKey,
+                            expiresAt,
+                            existing.NextPulseTick > 0 ? existing.NextPulseTick : nextPulse,
+                            Math.Max(existing.ShieldRemaining, definition.ShieldAmount * finalStacks),
+                            finalStacks
+                        )
+                    );
                     break;
 
                 case StatusStackRule.Extend:
                 {
-                    var extended = existing.ExpiresAtTick == 0 || duration == 0
-                        ? 0L
-                        : existing.ExpiresAtTick + duration;
+                    var extended =
+                        existing.ExpiresAtTick == 0 || duration == 0 ? 0L : existing.ExpiresAtTick + duration;
                     if (extended > 0 && definition.MaxDurationTicks > 0)
                     {
                         extended = Math.Min(extended, now + definition.MaxDurationTicks);
@@ -371,7 +403,10 @@ public static class StatusRules
                     hitMaxStacks = nextStacks == maxStacks && existing.Stacks < maxStacks;
                     finalStacks = nextStacks;
                     var shield = DerivedVitals.SaturatingMultiply(definition.ShieldAmount, nextStacks);
-                    statuses = statuses.WithSlot(existingSlot, existing.WithStacks(nextStacks, expiresAt, Math.Max(existing.ShieldRemaining, shield)));
+                    statuses = statuses.WithSlot(
+                        existingSlot,
+                        existing.WithStacks(nextStacks, expiresAt, Math.Max(existing.ShieldRemaining, shield))
+                    );
                     break;
                 }
 
@@ -379,13 +414,17 @@ public static class StatusRules
                 case StatusStackRule.PerCaster:
                 default:
                     finalStacks = existing.Stacks;
-                    statuses = statuses.WithSlot(existingSlot, new StatusInstance(
-                        definition.Id,
-                        casterKey,
-                        expiresAt,
-                        existing.NextPulseTick > 0 ? existing.NextPulseTick : nextPulse,
-                        Math.Max(existing.ShieldRemaining, definition.ShieldAmount * finalStacks),
-                        finalStacks));
+                    statuses = statuses.WithSlot(
+                        existingSlot,
+                        new StatusInstance(
+                            definition.Id,
+                            casterKey,
+                            expiresAt,
+                            existing.NextPulseTick > 0 ? existing.NextPulseTick : nextPulse,
+                            Math.Max(existing.ShieldRemaining, definition.ShieldAmount * finalStacks),
+                            finalStacks
+                        )
+                    );
                     break;
             }
         }
@@ -399,13 +438,10 @@ public static class StatusRules
 
             finalStacks = 1;
             hitMaxStacks = definition.Stacking == StatusStackRule.Stack && definition.MaxStacks <= 1;
-            statuses = statuses.WithSlot(freeSlot, new StatusInstance(
-                definition.Id,
-                casterKey,
-                expiresAt,
-                nextPulse,
-                definition.ShieldAmount,
-                finalStacks));
+            statuses = statuses.WithSlot(
+                freeSlot,
+                new StatusInstance(definition.Id, casterKey, expiresAt, nextPulse, definition.ShieldAmount, finalStacks)
+            );
         }
 
         using (var write = world.Write<ActiveStatuses>(target))
@@ -422,13 +458,16 @@ public static class StatusRules
             FightRules.RecordAid(world, tick, source, target);
         }
 
-        events?.Emit(new StatusChangedEvent(
-            target,
-            source,
-            definition.Id,
-            isNew ? StatusChangeKind.Applied : StatusChangeKind.Updated,
-            finalStacks,
-            tick.Tick));
+        events?.Emit(
+            new StatusChangedEvent(
+                target,
+                source,
+                definition.Id,
+                isNew ? StatusChangeKind.Applied : StatusChangeKind.Updated,
+                finalStacks,
+                tick.Tick
+            )
+        );
 
         if (enqueueEffect is not null)
         {
@@ -459,7 +498,8 @@ public static class StatusRules
         string? statusKey,
         StatusCategory category,
         Action<EffectRequest>? enqueueEffect,
-        EventBuffer? events)
+        EventBuffer? events
+    )
     {
         if (!HasComponent(world, target))
         {
@@ -477,8 +517,8 @@ public static class StatusRules
                 continue;
             }
 
-            var matches = (!string.IsNullOrWhiteSpace(statusKey)
-                    && string.Equals(def.Key, statusKey, StringComparison.Ordinal))
+            var matches =
+                (!string.IsNullOrWhiteSpace(statusKey) && string.Equals(def.Key, statusKey, StringComparison.Ordinal))
                 || (category != StatusCategory.None && def.Category == category);
 
             if (!matches)
@@ -512,7 +552,8 @@ public static class StatusRules
         EntityHandle entity,
         StatusEndTrigger trigger,
         Action<EffectRequest>? enqueueEffect,
-        EventBuffer? events)
+        EventBuffer? events
+    )
     {
         if (trigger == StatusEndTrigger.None || !HasComponent(world, entity))
         {
@@ -558,7 +599,8 @@ public static class StatusRules
         EntityHandle owner,
         EntityHandle other,
         bool onHit,
-        CommandBuffer? commands)
+        CommandBuffer? commands
+    )
     {
         if (commands is null || !HasComponent(world, owner))
         {
@@ -586,7 +628,8 @@ public static class StatusRules
         Action<EffectRequest> enqueue,
         EntityHandle source,
         EntityHandle target,
-        System.Collections.Immutable.ImmutableArray<Effect> effects)
+        System.Collections.Immutable.ImmutableArray<Effect> effects
+    )
     {
         if (effects.IsDefaultOrEmpty)
         {
@@ -658,7 +701,10 @@ public static class StatusRules
             nextCount = 1;
         }
 
-        immunity = immunity.WithEntry(slot, new StatusDrEntry(category, nextCount, now + DiminishingReturnsWindowTicks));
+        immunity = immunity.WithEntry(
+            slot,
+            new StatusDrEntry(category, nextCount, now + DiminishingReturnsWindowTicks)
+        );
         using (var write = world.Write<StatusImmunity>(target))
         {
             write.Value = immunity;
@@ -675,7 +721,8 @@ public static class StatusRules
 
     private static int ResolveResistStat(ContentSnapshot content, World world, EntityHandle entity, string statKey)
     {
-        if (world.Has<PlayerProfile>(entity)
+        if (
+            world.Has<PlayerProfile>(entity)
             && world.Has<ProgressionState>(entity)
             && world.Has<EquipmentState>(entity)
             && DerivedVitals.TryResolveAttributes(
@@ -683,7 +730,9 @@ public static class StatusRules
                 world.Read<PlayerProfile>(entity),
                 world.Read<ProgressionState>(entity),
                 world.Read<EquipmentState>(entity),
-                out var attrs))
+                out var attrs
+            )
+        )
         {
             return statKey switch
             {
@@ -696,8 +745,10 @@ public static class StatusRules
             };
         }
 
-        if (world.Has<NpcState>(entity)
-            && content.Definitions.Npcs.TryGet(world.Read<NpcState>(entity).Definition, out var npc))
+        if (
+            world.Has<NpcState>(entity)
+            && content.Definitions.Npcs.TryGet(world.Read<NpcState>(entity).Definition, out var npc)
+        )
         {
             return statKey switch
             {

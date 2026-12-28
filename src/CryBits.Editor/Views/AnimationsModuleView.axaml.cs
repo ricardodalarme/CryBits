@@ -1,10 +1,10 @@
-using CryBits.Core.Time;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
-using Avalonia;
+using CryBits.Core.Time;
 using CryBits.Editor.Panels.Animations;
 using CryBits.Editor.Rendering;
 
@@ -29,18 +29,22 @@ public sealed partial class AnimationsModuleView : UserControl
 
     private async void OnImportPictures(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not AnimationsViewModel { ImportPictures: { } import }
-            || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
+        if (
+            DataContext is not AnimationsViewModel { ImportPictures: { } import }
+            || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage
+        )
         {
             return;
         }
 
-        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Pictures of one character",
-            AllowMultiple = true,
-            FileTypeFilter = [new FilePickerFileType("Images") { Patterns = ["*.png", "*.jpg", "*.jpeg"] }],
-        });
+        var files = await storage.OpenFilePickerAsync(
+            new FilePickerOpenOptions
+            {
+                Title = "Pictures of one character",
+                AllowMultiple = true,
+                FileTypeFilter = [new FilePickerFileType("Images") { Patterns = ["*.png", "*.jpg", "*.jpeg"] }],
+            }
+        );
         string[] paths = [.. files.Select(static file => file.TryGetLocalPath()).OfType<string>()];
         if (paths.Length > 0)
         {

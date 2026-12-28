@@ -31,9 +31,6 @@ public sealed record TileAttribute
     /// <summary>The largest radius of a tile light, in tiles.</summary>
     public const int MaxLightRadius = 16;
 
-    private readonly int _light;
-    private readonly string? _trigger;
-
     /// <summary>The all-default attribute: walkable, no warp, no spawn, no light, and no trigger.</summary>
     public static TileAttribute Empty { get; } = new();
 
@@ -56,12 +53,12 @@ public sealed record TileAttribute
     /// <exception cref="ArgumentOutOfRangeException">The value is negative or above <see cref="MaxLightRadius"/>.</exception>
     public int Light
     {
-        get => _light;
+        get;
         init
         {
             ArgumentOutOfRangeException.ThrowIfNegative(value);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(value, MaxLightRadius);
-            _light = value;
+            field = value;
         }
     }
 
@@ -77,10 +74,11 @@ public sealed record TileAttribute
     /// </summary>
     public string? Trigger
     {
-        get => _trigger;
-        init => _trigger = string.IsNullOrEmpty(value) ? null : value;
+        get;
+        init => field = string.IsNullOrEmpty(value) ? null : value;
     }
 
     /// <summary>Returns <see langword="true"/> when the attribute carries no payload.</summary>
-    public bool IsEmpty => !Blocked && !Bridge && !Stairs && Warp is null && Spawn is null && _light == 0 && _trigger is null;
+    public bool IsEmpty =>
+        !Blocked && !Bridge && !Stairs && Warp is null && Spawn is null && Light == 0 && Trigger is null;
 }

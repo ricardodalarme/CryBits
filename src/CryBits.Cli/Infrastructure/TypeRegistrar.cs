@@ -1,4 +1,3 @@
-using CryBits.Content;
 using Spectre.Console.Cli;
 
 namespace CryBits.Cli.Infrastructure;
@@ -21,26 +20,25 @@ public sealed class TypeRegistrar : ITypeRegistrar
     public void Register(Type service, Type implementation) =>
         // The command app registers each configured command type after composition. A pre-registered
         // instance is the more specific registration and must win, so Register never overwrites it.
-        _registrations.TryAdd(
-            service,
-            () => Activator.CreateInstance(implementation)
-                ?? throw new InvalidOperationException(
-                    FormattableString.Invariant($"The type '{implementation.FullName}' cannot be constructed.")));
+        _registrations.TryAdd(service, () =>
+            Activator.CreateInstance(implementation)
+            ?? throw new InvalidOperationException(
+                FormattableString.Invariant($"The type '{implementation.FullName}' cannot be constructed.")
+            )
+        );
 
     /// <summary>Registers an existing instance.</summary>
     /// <param name="service">The service type.</param>
     /// <param name="implementation">The instance.</param>
-    public void RegisterInstance(Type service, object implementation) =>
-        _registrations[service] = () => implementation;
+    public void RegisterInstance(Type service, object implementation) => _registrations[service] = () => implementation;
 
     /// <summary>Registers a lazy factory.</summary>
     /// <param name="service">The service type.</param>
     /// <param name="factory">The factory.</param>
-    public void RegisterLazy(Type service, Func<object> factory) =>
-        _registrations[service] = factory;
+    public void RegisterLazy(Type service, Func<object> factory) => _registrations[service] = factory;
 
     /// <inheritdoc />
-    public ITypeResolver Build() => new TypeResolver(new Dictionary<Type, Func<object>>(_registrations));
+    public ITypeResolver Build() => new TypeResolver([with(_registrations)]);
 }
 
 /// <summary>Resolves command dependencies from a fixed registration table.</summary>

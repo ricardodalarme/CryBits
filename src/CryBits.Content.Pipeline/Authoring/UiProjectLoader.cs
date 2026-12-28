@@ -1,7 +1,7 @@
-using CryBits.Content.Definitions;
 using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
+using CryBits.Content.Definitions;
 using CryBits.Content.Interface;
 using CryBits.Content.Pipeline.Diagnostics;
 
@@ -30,15 +30,13 @@ internal static class UiProjectLoader
 
     private static readonly string[] GumJsonExtensions = [".gumj", ".gusj", ".gucj", ".gutj", ".behj", ".bej"];
 
-    private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".bmp", ".gif"];
-
     private static readonly string[] FontExtensions = [".ttf", ".otf", ".fnt", ".bmfc"];
 
     // A checkout may turn line feeds into CRLF, and the bundle must not depend on that. A .fnt may be
     // binary, which the zero bytes of its format give away.
     private static bool IsText(string path, byte[] bytes)
     {
-        string extension = Path.GetExtension(path).ToLowerInvariant();
+        var extension = Path.GetExtension(path).ToLowerInvariant();
         return (GumJsonExtensions.Contains(extension, StringComparer.Ordinal) || extension is ".fnt" or ".bmfc")
             && !bytes.AsSpan().Contains((byte)0);
     }
@@ -46,7 +44,7 @@ internal static class UiProjectLoader
     private static byte[] WithLineFeeds(byte[] bytes)
     {
         var result = new List<byte>(bytes.Length);
-        for (int i = 0; i < bytes.Length; i++)
+        for (var i = 0; i < bytes.Length; i++)
         {
             if (bytes[i] != '\r' || i + 1 == bytes.Length || bytes[i + 1] != '\n')
             {
@@ -68,12 +66,15 @@ internal static class UiProjectLoader
     /// <returns>The files in ordinal path order, or empty when the game has no Gum project.</returns>
     /// <param name="vocabulary">The game's vocabulary, for the names it added to screen files.</param>
     internal static ImmutableArray<UiFile> Load(
-        string authoringRoot, CompileDiagnosticBag diagnostics, ContentVocabulary? vocabulary = null)
+        string authoringRoot,
+        CompileDiagnosticBag diagnostics,
+        ContentVocabulary? vocabulary = null
+    )
     {
         ArgumentNullException.ThrowIfNull(authoringRoot);
         ArgumentNullException.ThrowIfNull(diagnostics);
 
-        string uiRoot = Path.Combine(authoringRoot, "ui");
+        var uiRoot = Path.Combine(authoringRoot, "ui");
         if (!Directory.Exists(uiRoot))
         {
             return [];
@@ -83,8 +84,14 @@ internal static class UiProjectLoader
         try
         {
             // A build looking for an overlap with this folder puts a short-lived probe file in it.
-            absoluteFiles = [.. Directory.GetFiles(uiRoot, "*", SearchOption.AllDirectories)
-                .Where(static file => !Path.GetFileName(file).StartsWith(".crybits-probe-", StringComparison.Ordinal))];
+            absoluteFiles =
+            [
+                .. Directory
+                    .GetFiles(uiRoot, "*", SearchOption.AllDirectories)
+                    .Where(static file =>
+                        !Path.GetFileName(file).StartsWith(".crybits-probe-", StringComparison.Ordinal)
+                    ),
+            ];
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -92,15 +99,16 @@ internal static class UiProjectLoader
                 CompileDiagnosticCodes.ReadFailed,
                 "The interface folder 'ui' cannot be enumerated.",
                 "authoring/ui",
-                "Check the folder permissions and recompile.");
+                "Check the folder permissions and recompile."
+            );
             return [];
         }
 
         Array.Sort(absoluteFiles, StringComparer.Ordinal);
         var bytesByPath = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        foreach (string file in absoluteFiles)
+        foreach (var file in absoluteFiles)
         {
-            string relative = Relative(uiRoot, file);
+            var relative = Relative(uiRoot, file);
             byte[] bytes;
             try
             {
@@ -112,15 +120,17 @@ internal static class UiProjectLoader
                     CompileDiagnosticCodes.ReadFailed,
                     FormattableString.Invariant($"The interface file 'ui/{relative}' cannot be read."),
                     CompileSources.Document("ui/" + relative),
-                    "Check the file permissions and recompile.");
+                    "Check the file permissions and recompile."
+                );
                 continue;
             }
 
             bytesByPath[relative] = IsText(relative, bytes) ? WithLineFeeds(bytes) : bytes;
         }
 
-        bool hasGumFiles = bytesByPath.Keys.Any(static path =>
-            GumJsonExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase));
+        var hasGumFiles = bytesByPath.Keys.Any(static path =>
+            GumJsonExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
+        );
         if (!hasGumFiles)
         {
             // Only legacy JSON UI documents; those are compiled by UiDocumentLoader.
@@ -133,16 +143,25 @@ internal static class UiProjectLoader
                 CompileDiagnosticCodes.MissingUiProject,
                 "The ui folder has interface files but no Game.gumj project.",
                 CompileSources.Document("ui"),
-                "Add the Gum project file ui/Game.gumj.");
+                "Add the Gum project file ui/Game.gumj."
+            );
         }
 
         var files = ImmutableArray.CreateBuilder<UiFile>(bytesByPath.Count);
         foreach (var pair in bytesByPath.OrderBy(static pair => pair.Key, StringComparer.Ordinal))
         {
-            string extension = Path.GetExtension(pair.Key).ToLowerInvariant();
+            var extension = Path.GetExtension(pair.Key).ToLowerInvariant();
             if (GumJsonExtensions.Contains(extension, StringComparer.Ordinal))
             {
-                if (!CheckGumJson(pair.Key, pair.Value, bytesByPath, diagnostics, vocabulary ?? ContentVocabulary.BuiltIn))
+                if (
+                    !CheckGumJson(
+                        pair.Key,
+                        pair.Value,
+                        bytesByPath,
+                        diagnostics,
+                        vocabulary ?? ContentVocabulary.BuiltIn
+                    )
+                )
                 {
                     continue;
                 }
@@ -163,15 +182,18 @@ internal static class UiProjectLoader
     /// <param name="vocabulary">The game's vocabulary, for the names it added to screen files.</param>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     internal static void Validate(
-        string authoringRoot, CompileDiagnosticBag diagnostics, ContentVocabulary? vocabulary = null) =>
-        _ = Load(authoringRoot, diagnostics, vocabulary);
+        string authoringRoot,
+        CompileDiagnosticBag diagnostics,
+        ContentVocabulary? vocabulary = null
+    ) => _ = Load(authoringRoot, diagnostics, vocabulary);
 
     private static bool CheckGumJson(
         string relative,
         byte[] bytes,
         IReadOnlyDictionary<string, byte[]> files,
         CompileDiagnosticBag diagnostics,
-        ContentVocabulary vocabulary)
+        ContentVocabulary vocabulary
+    )
     {
         JsonDocument document;
         try
@@ -182,15 +204,16 @@ internal static class UiProjectLoader
         {
             var line = exception.LineNumber is { } number ? number + 1 : (long?)null;
             var position = exception.BytePositionInLine is { } offset ? offset + 1 : (long?)null;
-            string where = line is not null && position is not null
-                ? FormattableString.Invariant($" at line {line}, byte {position}")
-                : string.Empty;
+            var where =
+                line is not null && position is not null
+                    ? FormattableString.Invariant($" at line {line}, byte {position}")
+                    : string.Empty;
             diagnostics.Error(
                 CompileDiagnosticCodes.BrokenUiFile,
-                FormattableString.Invariant(
-                    $"The interface file 'ui/{relative}' is not valid JSON{where}."),
+                FormattableString.Invariant($"The interface file 'ui/{relative}' is not valid JSON{where}."),
                 CompileSources.Document("ui/" + relative),
-                "Fix the file or open and save the project in the Gum tool.");
+                "Fix the file or open and save the project in the Gum tool."
+            );
             return false;
         }
 
@@ -200,10 +223,10 @@ internal static class UiProjectLoader
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.BrokenUiFile,
-                    FormattableString.Invariant(
-                        $"The interface file 'ui/{relative}' is not a Gum JSON object."),
+                    FormattableString.Invariant($"The interface file 'ui/{relative}' is not a Gum JSON object."),
                     CompileSources.Document("ui/" + relative),
-                    "Restore the file from the Gum tool or a backup.");
+                    "Restore the file from the Gum tool or a backup."
+                );
                 return false;
             }
 
@@ -220,23 +243,27 @@ internal static class UiProjectLoader
         JsonElement element,
         IReadOnlyDictionary<string, byte[]> files,
         HashSet<string> missing,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         switch (element.ValueKind)
         {
             case JsonValueKind.Object:
-                if (element.TryGetProperty("Name", out var nameElement)
+                if (
+                    element.TryGetProperty("Name", out var nameElement)
                     && nameElement.ValueKind == JsonValueKind.String
                     && element.TryGetProperty("ValueAsString", out var valueElement)
-                    && valueElement.ValueKind == JsonValueKind.String)
+                    && valueElement.ValueKind == JsonValueKind.String
+                )
                 {
-                    string name = nameElement.GetString() ?? string.Empty;
-                    string value = valueElement.GetString() ?? string.Empty;
+                    var name = nameElement.GetString() ?? string.Empty;
+                    var value = valueElement.GetString() ?? string.Empty;
                     if (value.Length > 0)
                     {
-                        bool isImage = name.EndsWith("SourceFile", StringComparison.Ordinal)
+                        var isImage =
+                            name.EndsWith("SourceFile", StringComparison.Ordinal)
                             || name.EndsWith("Texture", StringComparison.Ordinal);
-                        bool isFont = name is "Font" || name.EndsWith(".Font", StringComparison.Ordinal);
+                        var isFont = name is "Font" || name.EndsWith(".Font", StringComparison.Ordinal);
                         if (isImage)
                         {
                             CheckReference(relative, value, files, missing, diagnostics, "image");
@@ -271,31 +298,38 @@ internal static class UiProjectLoader
         JsonElement element,
         HashSet<string> reported,
         CompileDiagnosticBag diagnostics,
-        ContentVocabulary vocabulary)
+        ContentVocabulary vocabulary
+    )
     {
         switch (element.ValueKind)
         {
             case JsonValueKind.Object:
-                if (element.TryGetProperty("Name", out var nameElement)
+                if (
+                    element.TryGetProperty("Name", out var nameElement)
                     && nameElement.ValueKind == JsonValueKind.String
                     && element.TryGetProperty("ValueAsString", out var valueElement)
-                    && valueElement.ValueKind == JsonValueKind.String)
+                    && valueElement.ValueKind == JsonValueKind.String
+                )
                 {
-                    string name = nameElement.GetString() ?? string.Empty;
-                    string value = valueElement.GetString() ?? string.Empty;
-                    string variable = name[(name.LastIndexOf('.') + 1)..];
-                    if (value.Length > 0
+                    var name = nameElement.GetString() ?? string.Empty;
+                    var value = valueElement.GetString() ?? string.Empty;
+                    var variable = name[(name.LastIndexOf('.', StringComparison.Ordinal) + 1)..];
+                    if (
+                        value.Length > 0
                         && variable is "ValueName" or "ActionName" or "VisibleName" or "ListName"
                         && !InterfaceBindingNames.Knows(variable, value)
                         && !vocabulary.KnowsWindowName(variable, value)
-                        && reported.Add("binding\u0000" + variable + "\u0000" + value))
+                        && reported.Add("binding\u0000" + variable + "\u0000" + value)
+                    )
                     {
                         diagnostics.Error(
                             CompileDiagnosticCodes.UnknownUiBinding,
                             FormattableString.Invariant(
-                                $"The interface file 'ui/{relative}' uses the unknown {variable} '{value}'."),
+                                $"The interface file 'ui/{relative}' uses the unknown {variable} '{value}'."
+                            ),
                             CompileSources.Document("ui/" + relative),
-                            "Use a name from interface-bindings.json or add the name with a client module.");
+                            "Use a name from interface-bindings.json or add the name with a client module."
+                        );
                     }
                 }
 
@@ -323,9 +357,10 @@ internal static class UiProjectLoader
         IReadOnlyDictionary<string, byte[]> files,
         HashSet<string> missing,
         CompileDiagnosticBag diagnostics,
-        string kind)
+        string kind
+    )
     {
-        string path = value.Replace('\\', '/').TrimStart('/');
+        var path = value.Replace('\\', '/').TrimStart('/');
         if (path.StartsWith("./", StringComparison.Ordinal))
         {
             path = path[2..];
@@ -338,21 +373,23 @@ internal static class UiProjectLoader
 
         diagnostics.Error(
             CompileDiagnosticCodes.MissingUiFile,
-            FormattableString.Invariant(
-                $"The interface file 'ui/{relative}' uses the missing {kind} '{value}'."),
+            FormattableString.Invariant($"The interface file 'ui/{relative}' uses the missing {kind} '{value}'."),
             CompileSources.Document("ui/" + relative),
-            FormattableString.Invariant($"Add ui/{path} to the game folder or correct the name."));
+            FormattableString.Invariant($"Add ui/{path} to the game folder or correct the name.")
+        );
     }
 
     private static bool LooksLikePath(string value, string[] extensions) =>
-        value.Contains('/') || value.Contains('\\')
+        value.Contains('/', StringComparison.Ordinal)
+        || value.Contains('\\', StringComparison.Ordinal)
         || extensions.Contains(Path.GetExtension(value), StringComparer.OrdinalIgnoreCase);
 
     private static void CheckBitmapFont(
         string relative,
         byte[] bytes,
-        IReadOnlyDictionary<string, byte[]> files,
-        CompileDiagnosticBag diagnostics)
+        Dictionary<string, byte[]> files,
+        CompileDiagnosticBag diagnostics
+    )
     {
         string text;
         try
@@ -365,14 +402,15 @@ internal static class UiProjectLoader
                 CompileDiagnosticCodes.BrokenUiFile,
                 FormattableString.Invariant($"The bitmap font 'ui/{relative}' is not readable text."),
                 CompileSources.Document("ui/" + relative),
-                "Regenerate the font cache in the Gum tool.");
+                "Regenerate the font cache in the Gum tool."
+            );
             return;
         }
 
         var folder = Path.GetDirectoryName(relative)?.Replace('\\', '/') ?? string.Empty;
         var hasGlyphs = false;
         var hasPage = false;
-        foreach (string line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (line.StartsWith("common ", StringComparison.Ordinal))
             {
@@ -384,24 +422,26 @@ internal static class UiProjectLoader
             }
             else if (line.StartsWith("page ", StringComparison.Ordinal))
             {
-                int start = line.IndexOf("file=\"", StringComparison.Ordinal);
-                int end = start < 0 ? -1 : line.IndexOf('"', start + 6);
+                var start = line.IndexOf("file=\"", StringComparison.Ordinal);
+                var end = start < 0 ? -1 : line.IndexOf('"', start + 6, StringComparison.Ordinal);
                 if (start < 0 || end < 0)
                 {
                     continue;
                 }
 
                 hasPage = true;
-                string pageName = line[(start + 6)..end];
-                string pagePath = folder.Length == 0 ? pageName : folder + "/" + pageName;
+                var pageName = line[(start + 6)..end];
+                var pagePath = folder.Length == 0 ? pageName : folder + "/" + pageName;
                 if (!files.ContainsKey(pagePath))
                 {
                     diagnostics.Error(
                         CompileDiagnosticCodes.MissingUiFile,
                         FormattableString.Invariant(
-                            $"The bitmap font 'ui/{relative}' uses the missing image '{pageName}'."),
+                            $"The bitmap font 'ui/{relative}' uses the missing image '{pageName}'."
+                        ),
                         CompileSources.Document("ui/" + relative),
-                        FormattableString.Invariant($"Add ui/{pagePath} or regenerate the font cache in the Gum tool."));
+                        FormattableString.Invariant($"Add ui/{pagePath} or regenerate the font cache in the Gum tool.")
+                    );
                 }
             }
         }
@@ -410,13 +450,12 @@ internal static class UiProjectLoader
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.BrokenUiFile,
-                FormattableString.Invariant(
-                    $"The bitmap font 'ui/{relative}' is not a readable BMFont."),
+                FormattableString.Invariant($"The bitmap font 'ui/{relative}' is not a readable BMFont."),
                 CompileSources.Document("ui/" + relative),
-                "Regenerate the font cache in the Gum tool.");
+                "Regenerate the font cache in the Gum tool."
+            );
         }
     }
 
-    private static string Relative(string root, string path) =>
-        Path.GetRelativePath(root, path).Replace('\\', '/');
+    private static string Relative(string root, string path) => Path.GetRelativePath(root, path).Replace('\\', '/');
 }

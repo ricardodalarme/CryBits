@@ -12,13 +12,13 @@ public sealed class McpModuleTests
     [Fact]
     public async Task A_project_with_a_module_effect_opens()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         var game = GameWithMiningModule();
         try
         {
             var session = new ContentSession();
 
-            bool valid = await session.WithProjectAsync(game, project => project.Validate(ct).IsValid, ct);
+            var valid = await session.WithProjectAsync(game, project => project.Validate(ct).IsValid, ct);
 
             Assert.True(valid);
         }
@@ -31,14 +31,14 @@ public sealed class McpModuleTests
     [Fact]
     public async Task A_play_server_and_its_players_load_the_game_modules()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         var game = GameWithMiningModule();
         try
         {
-            using DevServer server = await DevServer.StartAsync(new Repository(ContentTestClient.FindRoot()), game, ct);
+            using var server = await DevServer.StartAsync(new Repository(ContentTestClient.FindRoot()), game, ct);
 
             // The server refuses a player whose modules differ from its own.
-            await using Player player = await Player.JoinAsync("Alice", server, register: true, ct);
+            await using var player = await Player.JoinAsync("Alice", server, register: true, ct);
 
             Assert.True(server.IsRunning);
         }
@@ -51,12 +51,12 @@ public sealed class McpModuleTests
     [Fact]
     public async Task Mining_is_told_in_the_game_s_own_words()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         var game = GameWithMiningModule();
         try
         {
-            using DevServer server = await DevServer.StartAsync(new Repository(ContentTestClient.FindRoot()), game, ct);
-            await using Player player = await Player.JoinAsync("Alice", server, register: true, ct);
+            using var server = await DevServer.StartAsync(new Repository(ContentTestClient.FindRoot()), game, ct);
+            await using var player = await Player.JoinAsync("Alice", server, register: true, ct);
 
             string? mined = null;
             var until = DateTime.UtcNow.AddSeconds(20);
@@ -65,7 +65,10 @@ public sealed class McpModuleTests
                 player.Pump(static (_, happened) => happened is ChatRaised ? happened.Message : null);
                 if (player.World.Entities.FirstOrDefault(e => e.Npc == MiningContent.NodeDefinition) is { } node)
                 {
-                    await player.Session.Commands.SendModuleCommandAsync(new Mine(new EntityHandle(node.WireId.Value, 1)), ct);
+                    await player.Session.Commands.SendModuleCommandAsync(
+                        new Mine(new EntityHandle(node.WireId.Value, 1)),
+                        ct
+                    );
                 }
 
                 await Task.Delay(100, ct);
@@ -91,7 +94,13 @@ public sealed class McpModuleTests
         }
 
         var content = Path.Combine(
-            ContentTestClient.FindRoot(), "samples", "StarterGame", "modules", "MiningModule", "content");
+            ContentTestClient.FindRoot(),
+            "samples",
+            "StarterGame",
+            "modules",
+            "MiningModule",
+            "content"
+        );
         var ores = Directory.CreateDirectory(Path.Combine(game, "definitions", "mygame.ore")).FullName;
         foreach (var file in Directory.GetFiles(Path.Combine(content, "definitions", "mygame.ore")))
         {
@@ -100,7 +109,8 @@ public sealed class McpModuleTests
 
         File.Copy(
             Path.Combine(content, "definitions", "items.json"),
-            Path.Combine(game, "definitions", "items-mining.json"));
+            Path.Combine(game, "definitions", "items-mining.json")
+        );
         var added = JsonNode.Parse(File.ReadAllText(Path.Combine(content, "localization", "en.json")))!["entries"]!;
         foreach (var file in Directory.GetFiles(Path.Combine(game, "localization"), "*.json"))
         {

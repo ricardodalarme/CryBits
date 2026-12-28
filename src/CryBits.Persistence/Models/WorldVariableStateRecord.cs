@@ -11,4 +11,5 @@ public sealed record WorldVariableStateRecord(
     string ScopeKey,
     string StateJson,
     long Version,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt
+);

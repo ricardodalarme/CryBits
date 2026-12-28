@@ -1,11 +1,10 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Server.Ai;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Ai;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Ai;
 
@@ -88,7 +87,7 @@ public sealed class AggroSystemTests
     {
         var zone = new AiZone(AiTestKit.NewContent());
         var npc = AiTestKit.AddNpc(zone, 1, new TilePosition(4, 4), AiTestKit.AggressiveNpc);
-        var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(4, 5), hp: 0);
+        _ = AiTestKit.AddPlayer(zone, 2, new TilePosition(4, 5), hp: 0);
 
         zone.RunPhase(SystemPhase.Simulation, 1);
 
@@ -112,7 +111,9 @@ public sealed class AggroSystemTests
                 new ZoneId(Guid.Parse("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee")),
                 AiTestKit.Map,
                 new TilePosition(1, 1),
-                TransferState.Committed));
+                TransferState.Committed
+            )
+        );
 
         zone.RunPhase(SystemPhase.Simulation, 2);
 

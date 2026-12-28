@@ -1,11 +1,9 @@
-using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Server.Accounts;
 using CryBits.Server.Saving;
 using CryBits.Server.Tests.Saving;
 using CryBits.Server.Tests.Sessions;
-using CryBits.Server.Ticking;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -22,14 +20,15 @@ public sealed class PersistenceIntegrationTests
         var persistence = new TickCharacterPersistence(
             worker,
             new TickRate(30),
-            new TickPersistenceOptions { DebounceSeconds = 1 });
+            new TickPersistenceOptions { DebounceSeconds = 1 }
+        );
 
         persistence.Roster.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
 
         using var loop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        Task run = worker.RunAsync(loop.Token);
+        var run = worker.RunAsync(loop.Token);
 
-        string? previousName = Thread.CurrentThread.Name;
+        var previousName = Thread.CurrentThread.Name;
         Thread.CurrentThread.Name = LoopbackPersistenceWorker.TickThreadName;
 
         try
@@ -38,7 +37,7 @@ public sealed class PersistenceIntegrationTests
             Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(hp: 40)));
 
             // The debounce window at 30 Hz is thirty ticks, so the snapshot becomes due at tick forty.
-            PersistencePumpResult pump = persistence.Pump(new Tick(40));
+            var pump = persistence.Pump(new Tick(40));
             Assert.Equal(1, pump.Enqueued);
         }
         finally
@@ -64,7 +63,8 @@ public sealed class PersistenceIntegrationTests
         var persistence = new TickCharacterPersistence(
             worker,
             new TickRate(30),
-            new TickPersistenceOptions { DebounceSeconds = 1 });
+            new TickPersistenceOptions { DebounceSeconds = 1 }
+        );
 
         var record = PersistenceTestKit.Record();
         persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
@@ -91,7 +91,8 @@ public sealed class PersistenceIntegrationTests
         var persistence = new TickCharacterPersistence(
             worker,
             new TickRate(30),
-            new TickPersistenceOptions { DebounceSeconds = 1 });
+            new TickPersistenceOptions { DebounceSeconds = 1 }
+        );
 
         var record = PersistenceTestKit.Record();
         persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
@@ -101,10 +102,7 @@ public sealed class PersistenceIntegrationTests
 
         // The drain path goes through the tick boundary, so its played time is the same accumulator the
         // periodic path uses.
-        Assert.True(
-            persistence.RequestSave(
-                new CryBits.Server.Accounts.SessionCharacter(spawn),
-                CharacterSavePriority.Disconnect));
+        Assert.True(persistence.RequestSave(new SessionCharacter(spawn), CharacterSavePriority.Disconnect));
 
         Assert.Equal(1, persistence.Pump(new Tick(55)).Enqueued);
         Assert.Equal(1, worker.Drain());
@@ -120,13 +118,14 @@ public sealed class PersistenceIntegrationTests
         var persistence = new TickCharacterPersistence(
             worker,
             new TickRate(30),
-            new TickPersistenceOptions { DebounceSeconds = 5 });
+            new TickPersistenceOptions { DebounceSeconds = 5 }
+        );
 
         var record = PersistenceTestKit.Record();
         persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
 
         using var loop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        Task run = worker.RunAsync(loop.Token);
+        var run = worker.RunAsync(loop.Token);
 
         // The character simulates: vitals and position moved off the loaded record. The dirty save is
         // debounced for a hundred and fifty ticks, so it never becomes due before the disconnect.
@@ -136,13 +135,11 @@ public sealed class PersistenceIntegrationTests
         // The session drains with the snapshot it loaded at selection time (hp 80, tile 4,5).
         var spawn = TestSpawns.Spawn(record, PersistenceTestKit.Key);
 
-        Assert.True(
-            persistence.RequestSave(
-                new CryBits.Server.Accounts.SessionCharacter(spawn),
-                CharacterSavePriority.Disconnect));
+        Assert.True(persistence.RequestSave(new SessionCharacter(spawn), CharacterSavePriority.Disconnect));
 
         Assert.True(
-            await persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            await persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)
+        );
 
         await loop.CancelAsync();
         await run;
@@ -159,7 +156,8 @@ public sealed class PersistenceIntegrationTests
         var persistence = new TickCharacterPersistence(
             worker,
             new TickRate(30),
-            new TickPersistenceOptions { DebounceSeconds = 1 });
+            new TickPersistenceOptions { DebounceSeconds = 1 }
+        );
 
         var record = PersistenceTestKit.Record();
         persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
@@ -168,10 +166,7 @@ public sealed class PersistenceIntegrationTests
         var spawn = TestSpawns.Spawn(record, PersistenceTestKit.Key);
 
         // Nothing was ever projected, so the session snapshot is the only durable state there is.
-        Assert.True(
-            persistence.RequestSave(
-                new CryBits.Server.Accounts.SessionCharacter(spawn),
-                CharacterSavePriority.Disconnect));
+        Assert.True(persistence.RequestSave(new SessionCharacter(spawn), CharacterSavePriority.Disconnect));
 
         Assert.Equal(1, persistence.Pump(new Tick(35)).Enqueued);
         Assert.Equal(1, worker.Drain());
@@ -188,13 +183,14 @@ public sealed class PersistenceIntegrationTests
         var persistence = new TickCharacterPersistence(
             worker,
             new TickRate(30),
-            new TickPersistenceOptions { DebounceSeconds = 1 });
+            new TickPersistenceOptions { DebounceSeconds = 1 }
+        );
 
         persistence.Roster.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
         persistence.BeginTick(new Tick(40));
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot()));
 
-        PersistencePumpResult pump = persistence.Pump(new Tick(70));
+        var pump = persistence.Pump(new Tick(70));
 
         Assert.Equal(0, pump.Enqueued);
         Assert.Equal(1, pump.Rejected);

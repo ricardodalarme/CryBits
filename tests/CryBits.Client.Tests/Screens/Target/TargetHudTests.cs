@@ -1,6 +1,4 @@
-using CryBits.Content.Rules;
-using CryBits.Client.Combat;
-using CryBits.Client.Party;
+using System.Text.Json;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
@@ -10,12 +8,12 @@ using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
+using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
-using System.Text.Json;
-using CryBits.Contracts.Common;
 
 namespace CryBits.Client.Tests.Screens.Target;
 
@@ -38,18 +36,23 @@ public sealed class TargetHudTests
     [Fact]
     public void Hud_file_binds_the_target_display_by_name()
     {
-        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj")));
+        using var document = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj"))
+        );
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (JsonElement variable in document.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray())
+        foreach (
+            var variable in document.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray()
+        )
         {
-            string name = variable.GetProperty("Name").GetString()!;
-            if (!variable.TryGetProperty("ValueAsString", out JsonElement text) || text.GetString() is not { Length: > 0 } value)
+            var name = variable.GetProperty("Name").GetString()!;
+            if (
+                !variable.TryGetProperty("ValueAsString", out var text) || text.GetString() is not { Length: > 0 } value
+            )
             {
                 continue;
             }
 
-            string[] parts = name.Split('.', 2);
+            var parts = name.Split('.', 2);
             if (parts.Length == 2 && parts[1] is "ValueName" or "VisibleName" or "ActionName" or "ListName")
             {
                 values[name] = value;
@@ -67,16 +70,17 @@ public sealed class TargetHudTests
     [Fact]
     public void Target_texts_exist_in_English_and_Portuguese()
     {
-        string sample = SampleRoot();
+        var sample = SampleRoot();
         string[] keys = ["ui.hud.target_title", "ui.hud.target_level", "ui.hud.target_health"];
-        foreach (string locale in new[] { "en", "pt-BR" })
+        foreach (var locale in new[] { "en", "pt-BR" })
         {
-            using JsonDocument document = JsonDocument.Parse(
-                File.ReadAllText(Path.Combine(sample, "localization", locale + ".json")));
-            JsonElement entries = document.RootElement.GetProperty("entries");
-            foreach (string key in keys)
+            using var document = JsonDocument.Parse(
+                File.ReadAllText(Path.Combine(sample, "localization", locale + ".json"))
+            );
+            var entries = document.RootElement.GetProperty("entries");
+            foreach (var key in keys)
             {
-                Assert.True(entries.TryGetProperty(key, out JsonElement text), $"{locale} has no '{key}'.");
+                Assert.True(entries.TryGetProperty(key, out var text), $"{locale} has no '{key}'.");
                 Assert.False(string.IsNullOrWhiteSpace(text.GetString()), $"{locale} '{key}' is blank.");
             }
         }
@@ -85,23 +89,26 @@ public sealed class TargetHudTests
     [Fact]
     public void Fighting_an_npc_shows_its_name_health_and_level_and_clears_on_death()
     {
-        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var content = ClientContentFixture.StorySnapshot();
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         var screens = new ScreenList(session, runtime, world, player, () => content);
 
-        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            spawns:
-            [
-                LocalSpawn(4, 6),
-                NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 5, 6, 40),
-            ],
-            map: ClientContentFixture.Map))).Applied);
+        Assert.True(
+            sync.Apply(
+                SnapshotFactory.Decode(
+                    SnapshotFactory.Encode(
+                        1,
+                        keyframe: true,
+                        spawns: [LocalSpawn(4, 6), NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 5, 6, 40)],
+                        map: ClientContentFixture.Map
+                    )
+                )
+            ).Applied
+        );
         screens.Update();
 
         Assert.False(screens.Bindings.Flags["target.visible"]());
@@ -120,22 +127,36 @@ public sealed class TargetHudTests
         Assert.Equal("Level 1", screens.Bindings.Values["target.level"]());
         Assert.Equal("Target", screens.Bindings.Values["hud.target_title"]());
 
-        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            2,
-            baselineSequence: 1,
-            updates: [SnapshotFactory.Update(9, ReplicaComponentMask.Vitals(10, 0, 40, 0))],
-            map: ClientContentFixture.Map))).Applied);
+        Assert.True(
+            sync.Apply(
+                SnapshotFactory.Decode(
+                    SnapshotFactory.Encode(
+                        2,
+                        baselineSequence: 1,
+                        updates: [SnapshotFactory.Update(9, ReplicaComponentMask.Vitals(10, 0, 40, 0))],
+                        map: ClientContentFixture.Map
+                    )
+                )
+            ).Applied
+        );
         screens.Update();
 
         Assert.True(screens.Bindings.Flags["target.visible"]());
         Assert.Equal("Health 10/40", screens.Bindings.Values["target.health"]());
         Assert.Equal(25d, screens.Bindings.Percents["target.health_percent"]());
 
-        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            3,
-            baselineSequence: 2,
-            updates: [SnapshotFactory.Update(9, ReplicaComponentMask.Vitals(0, 0, 40, 0))],
-            map: ClientContentFixture.Map))).Applied);
+        Assert.True(
+            sync.Apply(
+                SnapshotFactory.Decode(
+                    SnapshotFactory.Encode(
+                        3,
+                        baselineSequence: 2,
+                        updates: [SnapshotFactory.Update(9, ReplicaComponentMask.Vitals(0, 0, 40, 0))],
+                        map: ClientContentFixture.Map
+                    )
+                )
+            ).Applied
+        );
         screens.Update();
 
         Assert.False(screens.Bindings.Flags["target.visible"]());
@@ -148,24 +169,31 @@ public sealed class TargetHudTests
     [Fact]
     public void Target_cycles_between_near_npcs_and_hides_when_the_target_leaves_range()
     {
-        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var content = ClientContentFixture.StorySnapshot();
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         var screens = new ScreenList(session, runtime, world, player, () => content);
 
-        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            spawns:
-            [
-                LocalSpawn(4, 6),
-                NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 5, 6, 40),
-                NpcSpawn(10, SecondNpc, ClientContentFixture.Spider, 6, 6, 40),
-            ],
-            map: ClientContentFixture.Map))).Applied);
+        Assert.True(
+            sync.Apply(
+                SnapshotFactory.Decode(
+                    SnapshotFactory.Encode(
+                        1,
+                        keyframe: true,
+                        spawns:
+                        [
+                            LocalSpawn(4, 6),
+                            NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 5, 6, 40),
+                            NpcSpawn(10, SecondNpc, ClientContentFixture.Spider, 6, 6, 40),
+                        ],
+                        map: ClientContentFixture.Map
+                    )
+                )
+            ).Applied
+        );
         screens.Update();
 
         Assert.True(screens.Game.Target.Cycle());
@@ -176,21 +204,30 @@ public sealed class TargetHudTests
         Assert.Equal(FirstNpc, screens.Game.Target.Key);
 
         // The target moves beyond the HUD's range: the next frame hides and forgets it.
-        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            2,
-            baselineSequence: 1,
-            updates:
-            [
-                SnapshotFactory.Update(
-                    9,
-                    ReplicaComponentMask.Position(
-                        40,
-                        6,
-                        40 * WorldUnits.PerTile + 512,
-                        6 * WorldUnits.PerTile + 512,
-                        Direction.Left)),
-            ],
-            map: ClientContentFixture.Map))).Applied);
+        Assert.True(
+            sync.Apply(
+                SnapshotFactory.Decode(
+                    SnapshotFactory.Encode(
+                        2,
+                        baselineSequence: 1,
+                        updates:
+                        [
+                            SnapshotFactory.Update(
+                                9,
+                                ReplicaComponentMask.Position(
+                                    40,
+                                    6,
+                                    40 * WorldUnits.PerTile + 512,
+                                    6 * WorldUnits.PerTile + 512,
+                                    Direction.Left
+                                )
+                            ),
+                        ],
+                        map: ClientContentFixture.Map
+                    )
+                )
+            ).Applied
+        );
         screens.Update();
 
         Assert.False(screens.Bindings.Flags["target.visible"]());
@@ -201,24 +238,31 @@ public sealed class TargetHudTests
     [Fact]
     public void Attack_prefers_selected_target_when_in_reach_and_falls_back_to_nearest()
     {
-        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var content = ClientContentFixture.StorySnapshot();
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         var screens = new ScreenList(session, runtime, world, player, () => content);
 
-        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            spawns:
-            [
-                LocalSpawn(4, 6),
-                NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 5, 6, 40),
-                NpcSpawn(10, SecondNpc, ClientContentFixture.Spider, 6, 6, 40),
-            ],
-            map: ClientContentFixture.Map))).Applied);
+        Assert.True(
+            sync.Apply(
+                SnapshotFactory.Decode(
+                    SnapshotFactory.Encode(
+                        1,
+                        keyframe: true,
+                        spawns:
+                        [
+                            LocalSpawn(4, 6),
+                            NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 5, 6, 40),
+                            NpcSpawn(10, SecondNpc, ClientContentFixture.Spider, 6, 6, 40),
+                        ],
+                        map: ClientContentFixture.Map
+                    )
+                )
+            ).Applied
+        );
         screens.Update();
 
         // Tab-select FirstNpc, then SecondNpc (2 tiles away, still within 2-tile attack reach).
@@ -227,30 +271,39 @@ public sealed class TargetHudTests
         Assert.True(screens.Game.Target.Cycle());
         Assert.Equal(SecondNpc, screens.Game.Target.Key);
 
-        ReplicaEntity? chosen = screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc);
+        var chosen = screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc);
         Assert.NotNull(chosen);
         Assert.Equal(SecondNpc, chosen.Key);
 
         // Move SecondNpc out of attack reach (still inside HUD target range): attack falls back to nearest.
-        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            2,
-            baselineSequence: 1,
-            updates:
-            [
-                SnapshotFactory.Update(
-                    10,
-                    ReplicaComponentMask.Position(
-                        9,
-                        6,
-                        (9 * WorldUnits.PerTile) + 512,
-                        (6 * WorldUnits.PerTile) + 512,
-                        Direction.Left)),
-            ],
-            map: ClientContentFixture.Map))).Applied);
+        Assert.True(
+            sync.Apply(
+                SnapshotFactory.Decode(
+                    SnapshotFactory.Encode(
+                        2,
+                        baselineSequence: 1,
+                        updates:
+                        [
+                            SnapshotFactory.Update(
+                                10,
+                                ReplicaComponentMask.Position(
+                                    9,
+                                    6,
+                                    (9 * WorldUnits.PerTile) + 512,
+                                    (6 * WorldUnits.PerTile) + 512,
+                                    Direction.Left
+                                )
+                            ),
+                        ],
+                        map: ClientContentFixture.Map
+                    )
+                )
+            ).Applied
+        );
         screens.Update();
 
         Assert.Equal(SecondNpc, screens.Game.Target.Key);
-        ReplicaEntity? fallback = screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc);
+        var fallback = screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc);
         Assert.NotNull(fallback);
         Assert.Equal(FirstNpc, fallback.Key);
     }
@@ -258,33 +311,39 @@ public sealed class TargetHudTests
     [Fact]
     public void Attack_target_choice_follows_the_weapon_shape()
     {
-        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var content = ClientContentFixture.StorySnapshot();
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         var screens = new ScreenList(session, runtime, world, player, () => content);
 
         // FirstNpc is diagonally closer; SecondNpc is straight below, farther away.
-        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            spawns:
-            [
-                LocalSpawn(4, 6),
-                NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 5, 7, 40),
-                NpcSpawn(10, SecondNpc, ClientContentFixture.Spider, 4, 8, 40),
-            ],
-            map: ClientContentFixture.Map))).Applied);
+        Assert.True(
+            sync.Apply(
+                SnapshotFactory.Decode(
+                    SnapshotFactory.Encode(
+                        1,
+                        keyframe: true,
+                        spawns:
+                        [
+                            LocalSpawn(4, 6),
+                            NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 5, 7, 40),
+                            NpcSpawn(10, SecondNpc, ClientContentFixture.Spider, 4, 8, 40),
+                        ],
+                        map: ClientContentFixture.Map
+                    )
+                )
+            ).Applied
+        );
         screens.Update();
 
-        Assert.Equal(
-            FirstNpc,
-            screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, shape: WeaponShape.Arc)?.Key);
+        Assert.Equal(FirstNpc, screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, shape: WeaponShape.Arc)?.Key);
         Assert.Equal(
             SecondNpc,
-            screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, shape: WeaponShape.Line)?.Key);
+            screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, shape: WeaponShape.Line)?.Key
+        );
     }
 
     [Fact]
@@ -296,17 +355,20 @@ public sealed class TargetHudTests
             var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
             var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
             var runtime = new ClientRuntime(sync);
-            LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+            var session = HostTestKit.Session(HostTestKit.OnlineOptions());
             var screens = new ScreenList(session, runtime, world, player, () => content);
-            Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-                1,
-                keyframe: true,
-                spawns:
-                [
-                    LocalSpawn(4, 6),
-                    NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 6, 6, 40),
-                ],
-                map: ClientContentFixture.Map))).Applied);
+            Assert.True(
+                sync.Apply(
+                    SnapshotFactory.Decode(
+                        SnapshotFactory.Encode(
+                            1,
+                            keyframe: true,
+                            spawns: [LocalSpawn(4, 6), NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 6, 6, 40)],
+                            map: ClientContentFixture.Map
+                        )
+                    )
+                ).Applied
+            );
             screens.Update();
             return screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc);
         }
@@ -318,24 +380,31 @@ public sealed class TargetHudTests
     [Fact]
     public void Taking_damage_does_not_steal_an_active_target_selection()
     {
-        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var content = ClientContentFixture.StorySnapshot();
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         var screens = new ScreenList(session, runtime, world, player, () => content);
 
-        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            spawns:
-            [
-                LocalSpawn(4, 6),
-                NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 5, 6, 40),
-                NpcSpawn(10, SecondNpc, ClientContentFixture.Spider, 6, 6, 40),
-            ],
-            map: ClientContentFixture.Map))).Applied);
+        Assert.True(
+            sync.Apply(
+                SnapshotFactory.Decode(
+                    SnapshotFactory.Encode(
+                        1,
+                        keyframe: true,
+                        spawns:
+                        [
+                            LocalSpawn(4, 6),
+                            NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 5, 6, 40),
+                            NpcSpawn(10, SecondNpc, ClientContentFixture.Spider, 6, 6, 40),
+                        ],
+                        map: ClientContentFixture.Map
+                    )
+                )
+            ).Applied
+        );
         screens.Update();
 
         Assert.True(screens.Game.Target.Select(SecondNpc));
@@ -352,31 +421,45 @@ public sealed class TargetHudTests
     [Fact]
     public void Ally_keys_walk_the_party_and_attacks_leave_friends_alone()
     {
-        ContentSnapshot content = ClientContentFixture.StorySnapshot(Fighting);
+        var content = ClientContentFixture.StorySnapshot(Fighting);
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         var screens = new ScreenList(session, runtime, world, player, () => content);
 
-        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            spawns:
-            [
-                LocalSpawn(4, 6),
-                NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 6, 6, 40),
-                PlayerSpawn(11, Near, 5, 6),
-                PlayerSpawn(12, Far, 8, 6),
-                PlayerSpawn(13, Stranger, 4, 7),
-            ],
-            map: ClientContentFixture.Map))).Applied);
-        PlayerTarget target = screens.Game.Target;
-        runtime.Publish(ClientEvent.PartyRoster(
-            100,
-            Local,
-            [new ClientPartyMember(Local, "Hero", 100, 100), new ClientPartyMember(Far, "Far", 100, 100), new ClientPartyMember(Near, "Near", 100, 100)]));
+        Assert.True(
+            sync.Apply(
+                SnapshotFactory.Decode(
+                    SnapshotFactory.Encode(
+                        1,
+                        keyframe: true,
+                        spawns:
+                        [
+                            LocalSpawn(4, 6),
+                            NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 6, 6, 40),
+                            PlayerSpawn(11, Near, 5, 6),
+                            PlayerSpawn(12, Far, 8, 6),
+                            PlayerSpawn(13, Stranger, 4, 7),
+                        ],
+                        map: ClientContentFixture.Map
+                    )
+                )
+            ).Applied
+        );
+        var target = screens.Game.Target;
+        runtime.Publish(
+            ClientEvent.PartyRoster(
+                100,
+                Local,
+                [
+                    new ClientPartyMember(Local, "Hero", 100, 100),
+                    new ClientPartyMember(Far, "Far", 100, 100),
+                    new ClientPartyMember(Near, "Near", 100, 100),
+                ]
+            )
+        );
         screens.Update();
 
         // Party order, not distance, and never the stranger.
@@ -407,18 +490,21 @@ public sealed class TargetHudTests
     [Fact]
     public void Signing_in_again_forgets_the_old_party_and_a_warp_does_not()
     {
-        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var content = ClientContentFixture.StorySnapshot();
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         var screens = new ScreenList(session, runtime, world, player, () => content);
-        PartyRoster party = screens.Game.Roster;
-        runtime.Publish(ClientEvent.PartyRoster(
-            100,
-            Local,
-            [new ClientPartyMember(Local, "Hero", 100, 100), new ClientPartyMember(Near, "Near", 100, 100)]));
+        var party = screens.Game.Roster;
+        runtime.Publish(
+            ClientEvent.PartyRoster(
+                100,
+                Local,
+                [new ClientPartyMember(Local, "Hero", 100, 100), new ClientPartyMember(Near, "Near", 100, 100)]
+            )
+        );
         screens.Update();
 
         runtime.Publish(ClientEvent.ReplicaReset(101));
@@ -433,20 +519,27 @@ public sealed class TargetHudTests
     [Fact]
     public void A_stranger_chosen_as_an_ally_is_not_swung_at()
     {
-        ContentSnapshot content = ClientContentFixture.StorySnapshot(Fighting);
+        var content = ClientContentFixture.StorySnapshot(Fighting);
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         var screens = new ScreenList(session, runtime, world, player, () => content);
-        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            spawns: [LocalSpawn(4, 6), PlayerSpawn(13, Stranger, 4, 7)],
-            map: ClientContentFixture.Map))).Applied);
+        Assert.True(
+            sync.Apply(
+                SnapshotFactory.Decode(
+                    SnapshotFactory.Encode(
+                        1,
+                        keyframe: true,
+                        spawns: [LocalSpawn(4, 6), PlayerSpawn(13, Stranger, 4, 7)],
+                        map: ClientContentFixture.Map
+                    )
+                )
+            ).Applied
+        );
         screens.Update();
-        PlayerTarget target = screens.Game.Target;
+        var target = screens.Game.Target;
 
         Assert.True(target.CycleAlly());
         Assert.Equal(Stranger, target.Key);
@@ -460,18 +553,25 @@ public sealed class TargetHudTests
     [Fact]
     public void No_player_is_picked_unasked_where_players_cannot_fight()
     {
-        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var content = ClientContentFixture.StorySnapshot();
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
-        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         var screens = new ScreenList(session, runtime, world, player, () => content);
-        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
-            1,
-            keyframe: true,
-            spawns: [LocalSpawn(4, 6), PlayerSpawn(13, Stranger, 4, 7)],
-            map: ClientContentFixture.Map))).Applied);
+        Assert.True(
+            sync.Apply(
+                SnapshotFactory.Decode(
+                    SnapshotFactory.Encode(
+                        1,
+                        keyframe: true,
+                        spawns: [LocalSpawn(4, 6), PlayerSpawn(13, Stranger, 4, 7)],
+                        map: ClientContentFixture.Map
+                    )
+                )
+            ).Applied
+        );
         screens.Update();
 
         Assert.Null(screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc));
@@ -483,17 +583,31 @@ public sealed class TargetHudTests
             key,
             EntityKind.Player,
             SnapshotFactory.Set(
-                (SnapshotComponentId.Position, SnapshotFactory.Position(
-                    tileX,
-                    tileY,
-                    (tileX * WorldUnits.PerTile) + 512,
-                    (tileY * WorldUnits.PerTile) + 512,
-                    Direction.Down)),
+                (
+                    SnapshotComponentId.Position,
+                    SnapshotFactory.Position(
+                        tileX,
+                        tileY,
+                        (tileX * WorldUnits.PerTile) + 512,
+                        (tileY * WorldUnits.PerTile) + 512,
+                        Direction.Down
+                    )
+                ),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
-                (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
-                    Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), CryBits.Client.Tests.Replication.SnapshotFactory.Profile(Guid.Parse("33333333-3333-3333-3333-333333333333"), "Ally"))));
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    SnapshotFactory.Vitals(100, 50, 100, 50)
+                ),
+                (
+                    SnapshotComponentId.Appearance,
+                    SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)
+                ),
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(),
+                    SnapshotFactory.Profile(Guid.Parse("33333333-3333-3333-3333-333333333333"), "Ally")
+                )
+            )
+        );
 
     private static EntitySpawnSnapshot LocalSpawn(int tileX, int tileY) =>
         SnapshotFactory.Spawn(
@@ -501,17 +615,31 @@ public sealed class TargetHudTests
             Local,
             EntityKind.Player,
             SnapshotFactory.Set(
-                (SnapshotComponentId.Position, SnapshotFactory.Position(
-                    tileX,
-                    tileY,
-                    (tileX * WorldUnits.PerTile) + 512,
-                    (tileY * WorldUnits.PerTile) + 512,
-                    Direction.Down)),
+                (
+                    SnapshotComponentId.Position,
+                    SnapshotFactory.Position(
+                        tileX,
+                        tileY,
+                        (tileX * WorldUnits.PerTile) + 512,
+                        (tileY * WorldUnits.PerTile) + 512,
+                        Direction.Down
+                    )
+                ),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
-                (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
-                    Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), CryBits.Client.Tests.Replication.SnapshotFactory.Profile(Guid.Parse("33333333-3333-3333-3333-333333333333"), "Hero"))));
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    SnapshotFactory.Vitals(100, 50, 100, 50)
+                ),
+                (
+                    SnapshotComponentId.Appearance,
+                    SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)
+                ),
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Characters.PlayerProfile>(),
+                    SnapshotFactory.Profile(Guid.Parse("33333333-3333-3333-3333-333333333333"), "Hero")
+                )
+            )
+        );
 
     private static EntitySpawnSnapshot NpcSpawn(
         uint alias,
@@ -519,7 +647,8 @@ public sealed class TargetHudTests
         ContentId<NpcDefinition> definition,
         int tileX,
         int tileY,
-        int hp)
+        int hp
+    )
     {
         var npcState = new byte[28];
         definition.Value.TryWriteBytes(npcState);
@@ -528,17 +657,31 @@ public sealed class TargetHudTests
             key,
             EntityKind.Npc,
             SnapshotFactory.Set(
-                (SnapshotComponentId.Position, SnapshotFactory.Position(
-                    tileX,
-                    tileY,
-                    (tileX * WorldUnits.PerTile) + 512,
-                    (tileY * WorldUnits.PerTile) + 512,
-                    Direction.Left)),
+                (
+                    SnapshotComponentId.Position,
+                    SnapshotFactory.Position(
+                        tileX,
+                        tileY,
+                        (tileX * WorldUnits.PerTile) + 512,
+                        (tileY * WorldUnits.PerTile) + 512,
+                        Direction.Left
+                    )
+                ),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(hp, 0, 40, 0)),
-                (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
-                    Guid.Parse("22222222-2222-2222-2222-222222222222"), 0, 0, 0, 0)),
-                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Ai.NpcState>(), npcState)));
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                    SnapshotFactory.Vitals(hp, 0, 40, 0)
+                ),
+                (
+                    SnapshotComponentId.Appearance,
+                    SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 0, 0, 0, 0)
+                ),
+                (
+                    Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Ai.NpcState>(),
+                    npcState
+                )
+            )
+        );
     }
 
     private static string SampleRoot()

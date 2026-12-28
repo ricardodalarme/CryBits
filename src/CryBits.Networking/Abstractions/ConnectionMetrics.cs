@@ -33,4 +33,5 @@ public readonly record struct ConnectionMetrics(
     int RoundTripMilliseconds,
     int JitterMilliseconds,
     long PacketsDeduplicated = 0,
-    long SnapshotsCoalesced = 0);
+    long SnapshotsCoalesced = 0
+);

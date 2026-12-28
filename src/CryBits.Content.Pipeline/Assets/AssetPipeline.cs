@@ -1,10 +1,10 @@
+using System.Collections.Immutable;
+using System.Security.Cryptography;
+using System.Text;
 using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace CryBits.Content.Pipeline.Assets;
 
@@ -41,7 +41,8 @@ internal static class AssetPipeline
     internal static AssetSection Compile(
         ImmutableArray<AssetRequest> requests,
         ImmutableArray<int> textCodepoints,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         ArgumentNullException.ThrowIfNull(diagnostics);
 
@@ -65,12 +66,14 @@ internal static class AssetPipeline
                 continue;
             }
 
-            if (!TryGuard(
+            if (
+                !TryGuard(
                     request.Id,
                     () => FontAtlasBuilder.Build(request, textCodepoints, pageIndex, diagnostics),
                     diagnostics,
-                    out var result)
-                || result is null)
+                    out var result
+                ) || result is null
+            )
             {
                 continue;
             }
@@ -83,7 +86,8 @@ internal static class AssetPipeline
                         CompileDiagnosticCodes.BundleFailed,
                         "The font atlas page indexes are not strictly ascending.",
                         CompileSources.CompiledAsset(request.Id.Value),
-                        "Report this as a compiler defect.");
+                        "Report this as a compiler defect."
+                    );
                     continue;
                 }
 
@@ -102,16 +106,20 @@ internal static class AssetPipeline
                 continue;
             }
 
-            if (!TryGuard(
+            if (
+                !TryGuard(
                     request.Id,
-                    () => AudioProcessor.Process(
-                        request.SourcePath,
-                        request.Audio,
-                        CompileSources.CompiledAsset(request.Id.Value),
-                        diagnostics),
+                    () =>
+                        AudioProcessor.Process(
+                            request.SourcePath,
+                            request.Audio,
+                            CompileSources.CompiledAsset(request.Id.Value),
+                            diagnostics
+                        ),
                     diagnostics,
-                    out var processed)
-                || processed is not { } audio)
+                    out var processed
+                ) || processed is not { } audio
+            )
             {
                 continue;
             }
@@ -124,7 +132,8 @@ internal static class AssetPipeline
                 0,
                 request.PivotX,
                 request.PivotY,
-                0);
+                0
+            );
             AddAsset(assets, usedIds, descriptor, null, audio.Metadata, audio.Bytes, diagnostics);
         }
 
@@ -142,7 +151,8 @@ internal static class AssetPipeline
         List<CompiledAsset> assets,
         ImmutableArray<AtlasPage>.Builder pages,
         HashSet<AssetId> usedIds,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         var loaded = new List<(AssetRequest Request, LoadedTexture Texture)>();
         foreach (var request in requests)
@@ -152,15 +162,19 @@ internal static class AssetPipeline
                 continue;
             }
 
-            if (!TryGuard(
+            if (
+                !TryGuard(
                     request.Id,
-                    () => TextureLoader.Load(
-                        request.SourcePath,
-                        CompileSources.CompiledAsset(request.Id.Value),
-                        diagnostics),
+                    () =>
+                        TextureLoader.Load(
+                            request.SourcePath,
+                            CompileSources.CompiledAsset(request.Id.Value),
+                            diagnostics
+                        ),
                     diagnostics,
-                    out var texture)
-                || texture is not { } value)
+                    out var texture
+                ) || texture is not { } value
+            )
             {
                 continue;
             }
@@ -170,9 +184,11 @@ internal static class AssetPipeline
                 diagnostics.Error(
                     CompileDiagnosticCodes.AtlasOverflow,
                     FormattableString.Invariant(
-                        $"The texture is {value.Width}x{value.Height}, larger than a {TexturePageWidth}x{TexturePageHeight} atlas page."),
+                        $"The texture is {value.Width}x{value.Height}, larger than a {TexturePageWidth}x{TexturePageHeight} atlas page."
+                    ),
                     CompileSources.CompiledAsset(request.Id.Value),
-                    "Split the texture into sheets that fit inside one page.");
+                    "Split the texture into sheets that fit inside one page."
+                );
                 continue;
             }
 
@@ -197,7 +213,8 @@ internal static class AssetPipeline
                 CompileDiagnosticCodes.BundleFailed,
                 "The texture atlas cannot be packed into fixed pages.",
                 CompileSources.Document("assets.json"),
-                "Report this as a compiler defect.");
+                "Report this as a compiler defect."
+            );
             return;
         }
 
@@ -224,13 +241,16 @@ internal static class AssetPipeline
         for (var i = 0; i < pageCount; i++)
         {
             var pixels = ImmutableArray.Create(buffers[i]);
-            pages.Add(new AtlasPage(
-                firstPage + i,
-                TexturePageWidth,
-                TexturePageHeight,
-                AtlasPageFormat.Rgba8888,
-                ContentHash.From(pixels.AsSpan()),
-                pixels));
+            pages.Add(
+                new AtlasPage(
+                    firstPage + i,
+                    TexturePageWidth,
+                    TexturePageHeight,
+                    AtlasPageFormat.Rgba8888,
+                    ContentHash.From(pixels.AsSpan()),
+                    pixels
+                )
+            );
         }
 
         for (var i = 0; i < loaded.Count; i++)
@@ -247,7 +267,8 @@ internal static class AssetPipeline
                 request.PivotY,
                 firstPage + placement.Page,
                 request.Frames,
-                request.Sheet);
+                request.Sheet
+            );
 
             AddAsset(
                 assets,
@@ -256,7 +277,8 @@ internal static class AssetPipeline
                 new TextureRect(placement.X, placement.Y, placement.Width, placement.Height),
                 null,
                 [],
-                diagnostics);
+                diagnostics
+            );
         }
 
         for (var i = 0; i < pageCount; i++)
@@ -267,9 +289,12 @@ internal static class AssetPipeline
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.DuplicateId,
-                    FormattableString.Invariant($"The derived atlas page identity '{id.Value:D}' collides with an authored asset."),
+                    FormattableString.Invariant(
+                        $"The derived atlas page identity '{id.Value:D}' collides with an authored asset."
+                    ),
                     CompileSources.CompiledAsset(id.Value),
-                    "Rename the authored asset identity.");
+                    "Rename the authored asset identity."
+                );
                 continue;
             }
 
@@ -281,7 +306,8 @@ internal static class AssetPipeline
                 page.Height,
                 0,
                 0,
-                page.Index);
+                page.Index
+            );
 
             assets.Add(new CompiledAsset(id, descriptor, null, null, []));
         }
@@ -292,10 +318,7 @@ internal static class AssetPipeline
     /// <param name="texture">The decoded texture.</param>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     /// <returns><see langword="true"/> when every frame is inside the texture.</returns>
-    private static bool ValidateFrames(
-        AssetRequest request,
-        LoadedTexture texture,
-        CompileDiagnosticBag diagnostics)
+    private static bool ValidateFrames(AssetRequest request, LoadedTexture texture, CompileDiagnosticBag diagnostics)
     {
         if (request.Frames.IsDefaultOrEmpty)
         {
@@ -305,20 +328,24 @@ internal static class AssetPipeline
         for (var i = 0; i < request.Frames.Length; i++)
         {
             var frame = request.Frames[i];
-            if (frame.X < 0
+            if (
+                frame.X < 0
                 || frame.Y < 0
                 || frame.Width <= 0
                 || frame.Height <= 0
                 || frame.DurationTicks <= 0
                 || (long)frame.X + frame.Width > texture.Width
-                || (long)frame.Y + frame.Height > texture.Height)
+                || (long)frame.Y + frame.Height > texture.Height
+            )
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.InvalidValue,
                     FormattableString.Invariant(
-                        $"The frame {i} at ({frame.X},{frame.Y}) with size {frame.Width}x{frame.Height} does not fit inside the {texture.Width}x{texture.Height} texture."),
+                        $"The frame {i} at ({frame.X},{frame.Y}) with size {frame.Width}x{frame.Height} does not fit inside the {texture.Width}x{texture.Height} texture."
+                    ),
                     CompileSources.CompiledAsset(request.Id.Value),
-                    "Keep every frame inside the source texture and give it a positive size and duration.");
+                    "Keep every frame inside the source texture and give it a positive size and duration."
+                );
                 return false;
             }
         }
@@ -333,11 +360,7 @@ internal static class AssetPipeline
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     /// <param name="value">The step result when it completed.</param>
     /// <returns><see langword="true"/> when the step completed without an unexpected exception.</returns>
-    private static bool TryGuard<T>(
-        AssetId id,
-        Func<T> action,
-        CompileDiagnosticBag diagnostics,
-        out T value)
+    private static bool TryGuard<T>(AssetId id, Func<T> action, CompileDiagnosticBag diagnostics, out T value)
     {
         try
         {
@@ -350,7 +373,8 @@ internal static class AssetPipeline
                 CompileDiagnosticCodes.InvalidValue,
                 FormattableString.Invariant($"The asset '{id.Value:D}' cannot be compiled."),
                 CompileSources.CompiledAsset(id.Value),
-                "Correct the asset file or its manifest metadata and recompile.");
+                "Correct the asset file or its manifest metadata and recompile."
+            );
             value = default!;
             return false;
         }
@@ -363,7 +387,8 @@ internal static class AssetPipeline
         TextureRect? rect,
         AudioMetadata? audio,
         byte[] blob,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         if (!usedIds.Add(descriptor.Id))
         {
@@ -371,16 +396,20 @@ internal static class AssetPipeline
                 CompileDiagnosticCodes.DuplicateId,
                 FormattableString.Invariant($"The asset identity '{descriptor.Id.Value:D}' is declared twice."),
                 CompileSources.CompiledAsset(descriptor.Id.Value),
-                "Keep one manifest entry per asset identity.");
+                "Keep one manifest entry per asset identity."
+            );
             return;
         }
 
-        assets.Add(new CompiledAsset(
-            descriptor.Id,
-            descriptor,
-            rect,
-            audio,
-            blob.Length == 0 ? [] : ImmutableArray.Create(blob)));
+        assets.Add(
+            new CompiledAsset(
+                descriptor.Id,
+                descriptor,
+                rect,
+                audio,
+                blob.Length == 0 ? [] : ImmutableArray.Create(blob)
+            )
+        );
     }
 
     private static bool IsTexture(AssetKind kind) =>
@@ -391,7 +420,8 @@ internal static class AssetPipeline
         var rowBytes = texture.Width * 4;
         for (var row = 0; row < texture.Height; row++)
         {
-            texture.Rgba.AsSpan(row * rowBytes, rowBytes)
+            texture
+                .Rgba.AsSpan(row * rowBytes, rowBytes)
                 .CopyTo(page.AsSpan((((y + row) * TexturePageWidth) + x) * 4, rowBytes));
         }
     }
@@ -407,7 +437,8 @@ internal static class AssetPipeline
     internal static AssetId PageAssetId(int index)
     {
         var name = Encoding.UTF8.GetBytes(
-            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"crybits.atlas.page/{index}"));
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"crybits.atlas.page/{index}")
+        );
         var material = new byte[PageNamespace.Length + name.Length];
         PageNamespace.CopyTo(material, 0);
         name.CopyTo(material, PageNamespace.Length);

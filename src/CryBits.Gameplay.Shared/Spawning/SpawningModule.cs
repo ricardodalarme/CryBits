@@ -9,7 +9,6 @@ public sealed class SpawningModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game
-            .AddEvent<EntityRespawnedEvent>();
+        game.AddEvent<EntityRespawnedEvent>();
     }
 }

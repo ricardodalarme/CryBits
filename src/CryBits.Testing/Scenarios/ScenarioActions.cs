@@ -1,17 +1,17 @@
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.GroundItems;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Party;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Trade;
-using CryBits.Contracts.Movement.Free;
+using System.Globalization;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using System.Globalization;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Party;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Trade;
 using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Testing.Scenarios;
@@ -23,12 +23,17 @@ internal sealed class SpawnPlayerAction : ScenarioAction
 
     /// <summary>Initializes the action.</summary>
     internal SpawnPlayerAction(Tick tick, PlayerSpawn spawn)
-        : base(tick) => _spawn = spawn;
+        : base(tick)
+    {
+        _spawn = spawn;
+    }
 
     /// <inheritdoc />
-    public override string Describe() => string.Create(
-        CultureInfo.InvariantCulture,
-        $"spawn-player key={_spawn.Key.Value} map={_spawn.Map.Value} tile={_spawn.Tile.X},{_spawn.Tile.Y} name={_spawn.Name} class={_spawn.Class.Value} hp={_spawn.Hp} mp={_spawn.Mp} maxHp={_spawn.MaxHp} maxMp={_spawn.MaxMp} level={_spawn.Level} experience={_spawn.Experience} inventory={Occupied(_spawn.Inventory.Slots)} equipment={Occupied(_spawn.Equipment.Slots)} hotbar={_spawn.Hotbar.UsedSlotCount}");
+    public override string Describe() =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"spawn-player key={_spawn.Key.Value} map={_spawn.Map.Value} tile={_spawn.Tile.X},{_spawn.Tile.Y} name={_spawn.Name} class={_spawn.Class.Value} hp={_spawn.Hp} mp={_spawn.Mp} maxHp={_spawn.MaxHp} maxMp={_spawn.MaxMp} level={_spawn.Level} experience={_spawn.Experience} inventory={Occupied(_spawn.Inventory.Slots)} equipment={Occupied(_spawn.Equipment.Slots)} hotbar={_spawn.Hotbar.UsedSlotCount}"
+        );
 
     /// <inheritdoc />
     internal override void Apply(HarnessWorld world) => world.SpawnPlayer(_spawn);
@@ -57,12 +62,17 @@ internal sealed class SpawnNpcAction : ScenarioAction
 
     /// <summary>Initializes the action.</summary>
     internal SpawnNpcAction(Tick tick, NpcSpawn spawn)
-        : base(tick) => _spawn = spawn;
+        : base(tick)
+    {
+        _spawn = spawn;
+    }
 
     /// <inheritdoc />
-    public override string Describe() => string.Create(
-        CultureInfo.InvariantCulture,
-        $"spawn-npc key={_spawn.Key.Value} map={_spawn.Map.Value} tile={_spawn.Tile.X},{_spawn.Tile.Y} definition={_spawn.Definition.Value} hp={_spawn.Hp} maxHp={_spawn.MaxHp} respawn={_spawn.RespawnSeconds}");
+    public override string Describe() =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"spawn-npc key={_spawn.Key.Value} map={_spawn.Map.Value} tile={_spawn.Tile.X},{_spawn.Tile.Y} definition={_spawn.Definition.Value} hp={_spawn.Hp} maxHp={_spawn.MaxHp} respawn={_spawn.RespawnSeconds}"
+        );
 
     /// <inheritdoc />
     internal override void Apply(HarnessWorld world) => world.SpawnNpc(_spawn);
@@ -75,12 +85,17 @@ internal sealed class SpawnGroundItemAction : ScenarioAction
 
     /// <summary>Initializes the action.</summary>
     internal SpawnGroundItemAction(Tick tick, GroundItemSpawn spawn)
-        : base(tick) => _spawn = spawn;
+        : base(tick)
+    {
+        _spawn = spawn;
+    }
 
     /// <inheritdoc />
-    public override string Describe() => string.Create(
-        CultureInfo.InvariantCulture,
-        $"spawn-ground-item key={_spawn.Key.Value} map={_spawn.Map.Value} tile={_spawn.Tile.X},{_spawn.Tile.Y} item={_spawn.Item.Value} amount={_spawn.Amount} despawn={_spawn.DespawnTick}");
+    public override string Describe() =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"spawn-ground-item key={_spawn.Key.Value} map={_spawn.Map.Value} tile={_spawn.Tile.X},{_spawn.Tile.Y} item={_spawn.Item.Value} amount={_spawn.Amount} despawn={_spawn.DespawnTick}"
+        );
 
     /// <inheritdoc />
     internal override void Apply(HarnessWorld world) => world.SpawnGroundItem(_spawn);
@@ -99,12 +114,13 @@ internal sealed class RawCommandAction<T> : ScenarioAction
 
     /// <summary>Initializes the action.</summary>
     internal RawCommandAction(Tick tick, in T command)
-        : base(tick) => _command = command;
+        : base(tick)
+    {
+        _command = command;
+    }
 
     /// <inheritdoc />
-    public override string Describe() => string.Create(
-        CultureInfo.InvariantCulture,
-        $"command {typeof(T).Name}");
+    public override string Describe() => string.Create(CultureInfo.InvariantCulture, $"command {typeof(T).Name}");
 
     /// <inheritdoc />
     internal override void Apply(HarnessWorld world) => world.Enqueue(in _command);
@@ -119,12 +135,13 @@ internal sealed class RawEventAction<T> : ScenarioAction
 
     /// <summary>Initializes the action.</summary>
     internal RawEventAction(Tick tick, in T fact)
-        : base(tick) => _fact = fact;
+        : base(tick)
+    {
+        _fact = fact;
+    }
 
     /// <inheritdoc />
-    public override string Describe() => string.Create(
-        CultureInfo.InvariantCulture,
-        $"event {typeof(T).Name}");
+    public override string Describe() => string.Create(CultureInfo.InvariantCulture, $"event {typeof(T).Name}");
 
     /// <inheritdoc />
     internal override void Apply(HarnessWorld world) => world.InjectEvent(in _fact);
@@ -147,9 +164,11 @@ internal sealed class SetVitalsAction : ScenarioAction
     }
 
     /// <inheritdoc />
-    public override string Describe() => string.Create(
-        CultureInfo.InvariantCulture,
-        $"set-vitals key={_key.Value} hp={_hp} mp={(_mp is { } mp ? mp : -1)}");
+    public override string Describe() =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"set-vitals key={_key.Value} hp={_hp} mp={(_mp is { } mp ? mp : -1)}"
+        );
 
     /// <inheritdoc />
     internal override void Apply(HarnessWorld world)
@@ -168,7 +187,10 @@ internal abstract class ScenarioCommandAction : ScenarioAction
 
     /// <summary>Initializes the action.</summary>
     protected ScenarioCommandAction(Tick tick, string description)
-        : base(tick) => _description = description;
+        : base(tick)
+    {
+        _description = description;
+    }
 
     /// <inheritdoc />
     public sealed override string Describe() => _description;
@@ -190,9 +212,13 @@ internal sealed class MoveAction : ScenarioCommandAction
 
     /// <summary>Initializes the action.</summary>
     internal MoveAction(Tick tick, uint sequence, EntityKey actor, Direction direction, MovementMode mode)
-        : base(tick, string.Create(
-            CultureInfo.InvariantCulture,
-            $"move seq={sequence} actor={actor.Value} dir={direction} mode={mode}"))
+        : base(
+            tick,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"move seq={sequence} actor={actor.Value} dir={direction} mode={mode}"
+            )
+        )
     {
         _sequence = sequence;
         _actor = actor;
@@ -220,9 +246,13 @@ internal sealed class AttackAction : ScenarioCommandAction
 
     /// <summary>Initializes the action.</summary>
     internal AttackAction(Tick tick, uint sequence, EntityKey actor, EntityKey target)
-        : base(tick, string.Create(
-            CultureInfo.InvariantCulture,
-            $"attack seq={sequence} actor={actor.Value} target={target.Value}"))
+        : base(
+            tick,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"attack seq={sequence} actor={actor.Value} target={target.Value}"
+            )
+        )
     {
         _sequence = sequence;
         _actor = actor;
@@ -231,7 +261,9 @@ internal sealed class AttackAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new PlayerCommand<Attack>(world.FindHandle(_actor), _sequence, new Attack(world.FindHandle(_target))));
+        world.Enqueue(
+            new PlayerCommand<Attack>(world.FindHandle(_actor), _sequence, new Attack(world.FindHandle(_target)))
+        );
 }
 
 /// <summary>Enqueues a <see cref="DropItem"/> for a scenario key.</summary>
@@ -244,9 +276,13 @@ internal sealed class DropAction : ScenarioCommandAction
 
     /// <summary>Initializes the action.</summary>
     internal DropAction(Tick tick, uint sequence, EntityKey actor, int slot, int amount)
-        : base(tick, string.Create(
-            CultureInfo.InvariantCulture,
-            $"drop seq={sequence} actor={actor.Value} slot={slot} amount={amount}"))
+        : base(
+            tick,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"drop seq={sequence} actor={actor.Value} slot={slot} amount={amount}"
+            )
+        )
     {
         _sequence = sequence;
         _actor = actor;
@@ -273,9 +309,10 @@ internal sealed class PickupAction : ScenarioCommandAction
 
     /// <summary>Initializes the action.</summary>
     internal PickupAction(Tick tick, uint sequence, EntityKey actor, ContentId<ItemDefinition> item)
-        : base(tick, string.Create(
-            CultureInfo.InvariantCulture,
-            $"pickup seq={sequence} actor={actor.Value} item={item.Value}"))
+        : base(
+            tick,
+            string.Create(CultureInfo.InvariantCulture, $"pickup seq={sequence} actor={actor.Value} item={item.Value}")
+        )
     {
         _sequence = sequence;
         _actor = actor;
@@ -306,7 +343,8 @@ internal sealed class PickupAction : ScenarioCommandAction
 
             var distance = Math.Max(
                 Math.Abs((long)position.Tile.X - actorPosition.Tile.X),
-                Math.Abs((long)position.Tile.Y - actorPosition.Tile.Y));
+                Math.Abs((long)position.Tile.Y - actorPosition.Tile.Y)
+            );
 
             if (distance > 1)
             {
@@ -325,7 +363,9 @@ internal sealed class PickupAction : ScenarioCommandAction
             throw new InvalidOperationException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The scenario schedules a pickup of {_item} for {_actor} at tick {Tick.Value}, but no ground stack of that item is within one tile."));
+                    $"The scenario schedules a pickup of {_item} for {_actor} at tick {Tick.Value}, but no ground stack of that item is within one tile."
+                )
+            );
         }
 
         world.Enqueue(new PlayerCommand<PickUpItem>(actor, _sequence, new PickUpItem(best)));
@@ -346,9 +386,13 @@ internal sealed class UseItemAction : ScenarioCommandAction
 
     /// <summary>Initializes the action.</summary>
     internal UseItemAction(Tick tick, uint sequence, EntityKey actor, int inventorySlot)
-        : base(tick, string.Create(
-            CultureInfo.InvariantCulture,
-            $"use-item seq={sequence} actor={actor.Value} slot={inventorySlot}"))
+        : base(
+            tick,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"use-item seq={sequence} actor={actor.Value} slot={inventorySlot}"
+            )
+        )
     {
         _sequence = sequence;
         _actor = actor;
@@ -369,9 +413,13 @@ internal sealed class PartyInviteAction : ScenarioCommandAction
 
     /// <summary>Initializes the action.</summary>
     internal PartyInviteAction(Tick tick, uint sequence, EntityKey actor, EntityKey target)
-        : base(tick, string.Create(
-            CultureInfo.InvariantCulture,
-            $"party-invite seq={sequence} actor={actor.Value} target={target.Value}"))
+        : base(
+            tick,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"party-invite seq={sequence} actor={actor.Value} target={target.Value}"
+            )
+        )
     {
         _sequence = sequence;
         _actor = actor;
@@ -380,7 +428,13 @@ internal sealed class PartyInviteAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new PlayerCommand<InviteToParty>(world.FindHandle(_actor), _sequence, new InviteToParty(world.FindHandle(_target))));
+        world.Enqueue(
+            new PlayerCommand<InviteToParty>(
+                world.FindHandle(_actor),
+                _sequence,
+                new InviteToParty(world.FindHandle(_target))
+            )
+        );
 }
 
 /// <summary>Enqueues a <see cref="AcceptParty"/> for scenario keys.</summary>
@@ -392,9 +446,13 @@ internal sealed class PartyAcceptAction : ScenarioCommandAction
 
     /// <summary>Initializes the action.</summary>
     internal PartyAcceptAction(Tick tick, uint sequence, EntityKey actor, EntityKey leader)
-        : base(tick, string.Create(
-            CultureInfo.InvariantCulture,
-            $"party-accept seq={sequence} actor={actor.Value} leader={leader.Value}"))
+        : base(
+            tick,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"party-accept seq={sequence} actor={actor.Value} leader={leader.Value}"
+            )
+        )
     {
         _sequence = sequence;
         _actor = actor;
@@ -403,7 +461,13 @@ internal sealed class PartyAcceptAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new PlayerCommand<AcceptParty>(world.FindHandle(_actor), _sequence, new AcceptParty(world.FindHandle(_leader))));
+        world.Enqueue(
+            new PlayerCommand<AcceptParty>(
+                world.FindHandle(_actor),
+                _sequence,
+                new AcceptParty(world.FindHandle(_leader))
+            )
+        );
 }
 
 /// <summary>Enqueues a <see cref="LeaveParty"/> for a scenario key.</summary>
@@ -414,9 +478,7 @@ internal sealed class PartyLeaveAction : ScenarioCommandAction
 
     /// <summary>Initializes the action.</summary>
     internal PartyLeaveAction(Tick tick, uint sequence, EntityKey actor)
-        : base(tick, string.Create(
-            CultureInfo.InvariantCulture,
-            $"party-leave seq={sequence} actor={actor.Value}"))
+        : base(tick, string.Create(CultureInfo.InvariantCulture, $"party-leave seq={sequence} actor={actor.Value}"))
     {
         _sequence = sequence;
         _actor = actor;
@@ -436,9 +498,13 @@ internal sealed class AllocateStatAction : ScenarioCommandAction
 
     /// <summary>Initializes the action.</summary>
     internal AllocateStatAction(Tick tick, uint sequence, EntityKey actor, AttributeKind attribute)
-        : base(tick, string.Create(
-            CultureInfo.InvariantCulture,
-            $"allocate-stat seq={sequence} actor={actor.Value} attribute={attribute}"))
+        : base(
+            tick,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"allocate-stat seq={sequence} actor={actor.Value} attribute={attribute}"
+            )
+        )
     {
         _sequence = sequence;
         _actor = actor;
@@ -447,7 +513,13 @@ internal sealed class AllocateStatAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new PlayerCommand<AllocateStat>(world.FindHandle(_actor), _sequence, new AllocateStat(_attribute, string.Empty)));
+        world.Enqueue(
+            new PlayerCommand<AllocateStat>(
+                world.FindHandle(_actor),
+                _sequence,
+                new AllocateStat(_attribute, string.Empty)
+            )
+        );
 }
 
 /// <summary>Enqueues a <see cref="InviteToTrade"/> for scenario keys.</summary>
@@ -459,9 +531,13 @@ internal sealed class TradeInviteAction : ScenarioCommandAction
 
     /// <summary>Initializes the action.</summary>
     internal TradeInviteAction(Tick tick, uint sequence, EntityKey actor, EntityKey target)
-        : base(tick, string.Create(
-            CultureInfo.InvariantCulture,
-            $"trade-invite seq={sequence} actor={actor.Value} target={target.Value}"))
+        : base(
+            tick,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"trade-invite seq={sequence} actor={actor.Value} target={target.Value}"
+            )
+        )
     {
         _sequence = sequence;
         _actor = actor;
@@ -470,7 +546,13 @@ internal sealed class TradeInviteAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new PlayerCommand<InviteToTrade>(world.FindHandle(_actor), _sequence, new InviteToTrade(world.FindHandle(_target))));
+        world.Enqueue(
+            new PlayerCommand<InviteToTrade>(
+                world.FindHandle(_actor),
+                _sequence,
+                new InviteToTrade(world.FindHandle(_target))
+            )
+        );
 }
 
 /// <summary>Enqueues a <see cref="OfferTrade"/> for scenario keys.</summary>
@@ -484,9 +566,13 @@ internal sealed class TradeOfferAction : ScenarioCommandAction
 
     /// <summary>Initializes the action.</summary>
     internal TradeOfferAction(Tick tick, uint sequence, EntityKey actor, EntityKey target, int slot, int amount)
-        : base(tick, string.Create(
-            CultureInfo.InvariantCulture,
-            $"trade-offer seq={sequence} actor={actor.Value} target={target.Value} slot={slot} amount={amount}"))
+        : base(
+            tick,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"trade-offer seq={sequence} actor={actor.Value} target={target.Value} slot={slot} amount={amount}"
+            )
+        )
     {
         _sequence = sequence;
         _actor = actor;
@@ -497,7 +583,13 @@ internal sealed class TradeOfferAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new PlayerCommand<OfferTrade>(world.FindHandle(_actor), _sequence, new OfferTrade(world.FindHandle(_target), _slot, _amount)));
+        world.Enqueue(
+            new PlayerCommand<OfferTrade>(
+                world.FindHandle(_actor),
+                _sequence,
+                new OfferTrade(world.FindHandle(_target), _slot, _amount)
+            )
+        );
 }
 
 /// <summary>Enqueues a <see cref="ConfirmTrade"/> for scenario keys.</summary>
@@ -509,9 +601,13 @@ internal sealed class TradeConfirmAction : ScenarioCommandAction
 
     /// <summary>Initializes the action.</summary>
     internal TradeConfirmAction(Tick tick, uint sequence, EntityKey actor, EntityKey target)
-        : base(tick, string.Create(
-            CultureInfo.InvariantCulture,
-            $"trade-confirm seq={sequence} actor={actor.Value} target={target.Value}"))
+        : base(
+            tick,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"trade-confirm seq={sequence} actor={actor.Value} target={target.Value}"
+            )
+        )
     {
         _sequence = sequence;
         _actor = actor;
@@ -520,7 +616,13 @@ internal sealed class TradeConfirmAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new PlayerCommand<ConfirmTrade>(world.FindHandle(_actor), _sequence, new ConfirmTrade(world.FindHandle(_target), -1)));
+        world.Enqueue(
+            new PlayerCommand<ConfirmTrade>(
+                world.FindHandle(_actor),
+                _sequence,
+                new ConfirmTrade(world.FindHandle(_target), -1)
+            )
+        );
 }
 
 /// <summary>Enqueues a <see cref="CancelTrade"/> for scenario keys.</summary>
@@ -532,9 +634,13 @@ internal sealed class TradeCancelAction : ScenarioCommandAction
 
     /// <summary>Initializes the action.</summary>
     internal TradeCancelAction(Tick tick, uint sequence, EntityKey actor, EntityKey target)
-        : base(tick, string.Create(
-            CultureInfo.InvariantCulture,
-            $"trade-cancel seq={sequence} actor={actor.Value} target={target.Value}"))
+        : base(
+            tick,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"trade-cancel seq={sequence} actor={actor.Value} target={target.Value}"
+            )
+        )
     {
         _sequence = sequence;
         _actor = actor;
@@ -543,5 +649,11 @@ internal sealed class TradeCancelAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new PlayerCommand<CancelTrade>(world.FindHandle(_actor), _sequence, new CancelTrade(world.FindHandle(_target))));
+        world.Enqueue(
+            new PlayerCommand<CancelTrade>(
+                world.FindHandle(_actor),
+                _sequence,
+                new CancelTrade(world.FindHandle(_target))
+            )
+        );
 }

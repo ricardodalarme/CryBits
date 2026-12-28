@@ -1,11 +1,11 @@
-using CryBits.Client.Login;
-using CryBits.Core.Hashing;
-using CryBits.Networking.Messages;
-using CryBits.Networking.Abstractions;
 using System.Collections.Concurrent;
 using System.Threading.Channels;
 using CryBits.Client.Connection;
+using CryBits.Client.Login;
+using CryBits.Core.Hashing;
+using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
 
 namespace CryBits.Client.Tests;
 
@@ -13,7 +13,8 @@ namespace CryBits.Client.Tests;
 internal sealed class FakeClientConnection : IClientConnection
 {
     private readonly Channel<ClientInboundFrame> _inbound = Channel.CreateUnbounded<ClientInboundFrame>(
-        new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
+        new UnboundedChannelOptions { SingleReader = true, SingleWriter = false }
+    );
 
     public ConcurrentQueue<SentFrame> Sends { get; } = new();
 
@@ -39,16 +40,17 @@ internal sealed class FakeClientConnection : IClientConnection
         ChannelKind transportChannel,
         ushort messageId,
         MessageChannel channel,
-        ReadOnlySpan<byte> payload)
-        => Assert.True(
-            _inbound.Writer.TryWrite(
-                new ClientInboundFrame(transportChannel, messageId, channel, 0, payload.ToArray())));
+        ReadOnlySpan<byte> payload
+    ) =>
+        Assert.True(
+            _inbound.Writer.TryWrite(new ClientInboundFrame(transportChannel, messageId, channel, 0, payload.ToArray()))
+        );
 
     public async ValueTask<ClientReceiveResult> ReceiveAsync(CancellationToken ct)
     {
         try
         {
-            ClientInboundFrame frame = await _inbound.Reader.ReadAsync(ct).ConfigureAwait(false);
+            var frame = await _inbound.Reader.ReadAsync(ct).ConfigureAwait(false);
             return ClientReceiveResult.Ok(frame);
         }
         catch (ChannelClosedException)
@@ -78,7 +80,8 @@ internal sealed class FakeClientConnection : IClientConnection
     public async ValueTask SendFramedAsync(
         ChannelKind channel,
         ReadOnlyMemory<byte> framedPayload,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (CommandGate is { } gate)
         {
@@ -86,21 +89,21 @@ internal sealed class FakeClientConnection : IClientConnection
         }
 
         RawSends.Enqueue((channel, framedPayload.ToArray()));
-        System.Buffers.ReadOnlySequence<byte> remaining =
-            new(framedPayload.ToArray());
+        System.Buffers.ReadOnlySequence<byte> remaining = new(framedPayload.ToArray());
         while (remaining.Length > 0)
         {
-            FrameReadResult frame = FrameCodec.ReadFirst(remaining, out long consumed);
+            var frame = FrameCodec.ReadFirst(remaining, out var consumed);
             Assert.True(frame.Success);
-            remaining = consumed >= remaining.Length
-                ? System.Buffers.ReadOnlySequence<byte>.Empty
-                : remaining.Slice(consumed);
+            remaining =
+                consumed >= remaining.Length ? System.Buffers.ReadOnlySequence<byte>.Empty : remaining.Slice(consumed);
             Sends.Enqueue(
                 new SentFrame(
                     (MessageChannel)(byte)channel,
                     frame.Header.MessageId,
                     frame.Header.Sequence,
-                    System.Buffers.BuffersExtensions.ToArray(frame.Payload)));
+                    System.Buffers.BuffersExtensions.ToArray(frame.Payload)
+                )
+            );
         }
     }
 
@@ -118,11 +121,7 @@ internal sealed class FakeClientConnection : IClientConnection
         return ValueTask.CompletedTask;
     }
 
-    public readonly record struct SentFrame(
-        MessageChannel Channel,
-        ushort MessageId,
-        uint Sequence,
-        byte[] Payload);
+    public readonly record struct SentFrame(MessageChannel Channel, ushort MessageId, uint Sequence, byte[] Payload);
 }
 
 /// <summary>Hands tests a fresh scripted connection per attempt.</summary>
@@ -141,11 +140,13 @@ internal sealed class ScriptedConnectionFactory : IClientConnectionFactory
     public ScriptedLogin Login { get; } = new();
 
     public IClientLogin CreateLogin(ContentHash contractHash, string clientVersion) => Login;
+
     public ValueTask<IClientConnection> ConnectAsync(ConnectTokenCredential credential, CancellationToken ct) =>
         ValueTask.FromResult<IClientConnection>(
             _connections.Count > 0
                 ? _connections.Dequeue()
-                : throw new InvalidOperationException("No scripted connection remains."));
+                : throw new InvalidOperationException("No scripted connection remains.")
+        );
 }
 
 /// <summary>A login endpoint that keeps what it was asked and accepts it unless a test scripts an answer.</summary>
@@ -160,27 +161,55 @@ internal sealed class ScriptedLogin : IClientLogin
     public AccountActionResult Action { get; set; }
 
     public Task<LoginResult> SignInAsync(string username, string password, Guid clientNonce, CancellationToken ct) =>
-        Task.FromResult(new LoginResult(
-            0, Guid.NewGuid(), clientNonce, new byte[] { 1 }, new byte[] { 2 }, new byte[] { 3 }, "localhost", 1));
+        Task.FromResult(
+            new LoginResult(
+                0,
+                Guid.NewGuid(),
+                clientNonce,
+                new byte[] { 1 },
+                new byte[] { 2 },
+                new byte[] { 3 },
+                "localhost",
+                1
+            )
+        );
 
     public Task<RegisterResult> RegisterAsync(string username, string password, CancellationToken ct) =>
         Keep(new Register(username, password), Registered);
 
-    public Task<PasswordResetRequested> RequestPasswordResetAsync(string username, string recoveryCode, CancellationToken ct) =>
-        Keep(new RequestPasswordReset(username, recoveryCode), ResetRequested);
+    public Task<PasswordResetRequested> RequestPasswordResetAsync(
+        string username,
+        string recoveryCode,
+        CancellationToken ct
+    ) => Keep(new RequestPasswordReset(username, recoveryCode), ResetRequested);
 
-    public Task<AccountActionResult> ResetPasswordAsync(string username, string resetToken, string newPassword, CancellationToken ct) =>
-        Keep(new ResetPassword(username, resetToken, newPassword), Action);
+    public Task<AccountActionResult> ResetPasswordAsync(
+        string username,
+        string resetToken,
+        string newPassword,
+        CancellationToken ct
+    ) => Keep(new ResetPassword(username, resetToken, newPassword), Action);
 
     public Task<AccountActionResult> ChangePasswordAsync(
-        string username, string currentPassword, string newPassword, Guid clientNonce, CancellationToken ct) =>
-        Keep(new ChangePassword(currentPassword, newPassword), Action);
+        string username,
+        string currentPassword,
+        string newPassword,
+        Guid clientNonce,
+        CancellationToken ct
+    ) => Keep(new ChangePassword(currentPassword, newPassword), Action);
 
-    public Task<AccountActionResult> DeleteAccountAsync(string username, string password, Guid clientNonce, CancellationToken ct) =>
-        Keep(new DeleteAccount(password), Action);
+    public Task<AccountActionResult> DeleteAccountAsync(
+        string username,
+        string password,
+        Guid clientNonce,
+        CancellationToken ct
+    ) => Keep(new DeleteAccount(password), Action);
 
-    public Task<AccountActionResult> DeleteAccountWithTokenAsync(string username, string resetToken, CancellationToken ct) =>
-        Keep(new DeleteAccountWithToken(username, resetToken), Action);
+    public Task<AccountActionResult> DeleteAccountWithTokenAsync(
+        string username,
+        string resetToken,
+        CancellationToken ct
+    ) => Keep(new DeleteAccountWithToken(username, resetToken), Action);
 
     private Task<T> Keep<T>(object request, T answer)
     {

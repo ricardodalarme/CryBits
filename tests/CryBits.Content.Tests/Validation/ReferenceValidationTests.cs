@@ -24,7 +24,8 @@ public sealed class ReferenceValidationTests
             report,
             ValidationCodes.MissingStartItem,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"class/{ValidationTestData.ClassId.Value:D}"));
+            FormattableString.Invariant($"class/{ValidationTestData.ClassId.Value:D}")
+        );
     }
 
     /// <summary>An NPC loot entry that references a missing item is reported.</summary>
@@ -53,7 +54,8 @@ public sealed class ReferenceValidationTests
             report,
             ValidationCodes.MissingClass,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}")
+        );
     }
 
     /// <summary>A map NPC placement that references a missing NPC is reported.</summary>
@@ -91,7 +93,8 @@ public sealed class ReferenceValidationTests
             [
                 new WarpEdge(
                     new TilePosition(12, 12),
-                    new WarpTarget(ValidationTestData.UnknownMapId, new TilePosition(1, 1), Direction.Up)),
+                    new WarpTarget(ValidationTestData.UnknownMapId, new TilePosition(1, 1), Direction.Up)
+                ),
             ],
         };
 
@@ -101,8 +104,8 @@ public sealed class ReferenceValidationTests
             report,
             ValidationCodes.MissingMap,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant(
-                $"map/{ValidationTestData.FirstMapId.Value:D}/warp/12,12"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/warp/12,12")
+        );
     }
 
     /// <summary>An asset reference that does not resolve is reported.</summary>
@@ -117,7 +120,8 @@ public sealed class ReferenceValidationTests
             report,
             ValidationCodes.MissingAsset,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"tileset/{ValidationTestData.TilesetId.Value:D}"));
+            FormattableString.Invariant($"tileset/{ValidationTestData.TilesetId.Value:D}")
+        );
     }
 
     /// <summary>A map palette asset that does not resolve is reported.</summary>
@@ -135,7 +139,8 @@ public sealed class ReferenceValidationTests
             report,
             ValidationCodes.MissingAsset,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}")
+        );
     }
 
     /// <summary>An empty palette slot means "nothing here" and is not a missing asset.</summary>
@@ -144,7 +149,7 @@ public sealed class ReferenceValidationTests
     {
         var definition = ValidationTestData.CreateFirstDefinition() with
         {
-            AssetPalette = [CryBits.Core.Ids.AssetId.Empty, ValidationTestData.TilesetTextureAssetId],
+            AssetPalette = [Core.Ids.AssetId.Empty, ValidationTestData.TilesetTextureAssetId],
         };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition));
@@ -169,7 +174,8 @@ public sealed class ReferenceValidationTests
             report,
             ValidationCodes.InvalidPaletteIndex,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/chunk/0,0"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/chunk/0,0")
+        );
     }
 
     /// <summary>A populated layer on a map with an empty palette reports its first index.</summary>
@@ -221,8 +227,7 @@ public sealed class ReferenceValidationTests
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition, chunks));
 
-        var count = report.Diagnostics.Count(
-            diagnostic => diagnostic.Code == ValidationCodes.InvalidPaletteIndex);
+        var count = report.Diagnostics.Count(diagnostic => diagnostic.Code == ValidationCodes.InvalidPaletteIndex);
         Assert.Equal(1, count);
     }
 
@@ -240,8 +245,8 @@ public sealed class ReferenceValidationTests
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition, chunks));
 
-        var sources = report.Diagnostics
-            .Where(diagnostic => diagnostic.Code == ValidationCodes.InvalidPaletteIndex)
+        var sources = report
+            .Diagnostics.Where(diagnostic => diagnostic.Code == ValidationCodes.InvalidPaletteIndex)
             .Select(diagnostic => diagnostic.Source)
             .ToList();
 
@@ -250,7 +255,8 @@ public sealed class ReferenceValidationTests
                 FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/chunk/0,0"),
                 FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/chunk/1,0"),
             ],
-            sources);
+            sources
+        );
         ValidationAssertions.AssertCanonicalOrder(report.Diagnostics);
     }
 
@@ -259,20 +265,20 @@ public sealed class ReferenceValidationTests
     {
         var valid = ValidationTestData.CreateFirstDefinition() with
         {
-            Minimap = new CryBits.Content.Maps.MapMinimap(enabled: true, ValidationTestData.TilesetTextureAssetId),
+            Minimap = new MapMinimap(enabled: true, ValidationTestData.TilesetTextureAssetId),
         };
         Assert.Empty(ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(valid)).Diagnostics);
 
         var missing = ValidationTestData.CreateFirstDefinition() with
         {
-            Minimap = new CryBits.Content.Maps.MapMinimap(enabled: true, ValidationTestData.UnknownAssetId),
+            Minimap = new MapMinimap(enabled: true, ValidationTestData.UnknownAssetId),
         };
         var missingReport = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(missing));
         Assert.Contains(missingReport.Diagnostics, d => d.Code == ValidationCodes.MissingAsset);
 
         var music = ValidationTestData.CreateFirstDefinition() with
         {
-            Minimap = new CryBits.Content.Maps.MapMinimap(enabled: true, ValidationTestData.MusicAssetId),
+            Minimap = new MapMinimap(enabled: true, ValidationTestData.MusicAssetId),
         };
         var musicReport = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(music));
         Assert.Contains(musicReport.Diagnostics, d => d.Code == ValidationCodes.InvalidDescriptor);

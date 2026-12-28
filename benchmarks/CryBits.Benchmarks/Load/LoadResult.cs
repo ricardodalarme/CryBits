@@ -23,11 +23,14 @@ internal sealed record LoadResult(
     double SnapshotBytesPerPlayerPerTick,
     double SnapshotsPerPlayerPerTick,
     double SaveFlushMs,
-    long SavesSubmitted)
+    long SavesSubmitted
+)
 {
     /// <summary>Renders the result as one Markdown table row.</summary>
     /// <returns>The row without a trailing newline.</returns>
-    internal string ToMarkdownRow() => string.Create(
-        CultureInfo.InvariantCulture,
-        $"| {Scenario.Players} | {Scenario.Layout} | {TickP50Ms:F2} | {TickP95Ms:F2} | {TickP99Ms:F2} | {TickMaxMs:F2} | {AllocatedBytesPerTick:F0} | {SnapshotBytesPerPlayerPerTick:F0} | {SnapshotsPerPlayerPerTick:F3} | {SaveFlushMs:F2} | {SavesSubmitted} |");
+    internal string ToMarkdownRow() =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"| {Scenario.Players} | {Scenario.Layout} | {TickP50Ms:F2} | {TickP95Ms:F2} | {TickP99Ms:F2} | {TickMaxMs:F2} | {AllocatedBytesPerTick:F0} | {SnapshotBytesPerPlayerPerTick:F0} | {SnapshotsPerPlayerPerTick:F3} | {SaveFlushMs:F2} | {SavesSubmitted} |"
+        );
 }

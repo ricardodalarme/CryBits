@@ -1,13 +1,13 @@
-using CryBits.Contracts.Modules;
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Hotbar;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Server.Hotbar;
-using CryBits.Content.Definitions;
-using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Inventory;
 
@@ -24,7 +24,8 @@ public sealed class HotbarSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2))
+        );
 
         zone.AddCommand(new PlayerCommand<BindHotbar>(player, 1, new BindHotbar(3, 0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -49,15 +50,19 @@ public sealed class HotbarSystemTests
             new TilePosition(1, 1),
             hp: 50,
             mp: 10,
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 5), (InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 5), (InventoryTestKit.Elixir, 1))
+        );
 
-        Assert.True(HotbarSystem.TryAssign(
-            zone.World,
-            player,
-            0,
-            InventoryTestKit.Elixir,
-            SlotType.Inventory,
-            out var assignReason));
+        Assert.True(
+            HotbarSystem.TryAssign(
+                zone.World,
+                player,
+                0,
+                InventoryTestKit.Elixir,
+                SlotType.Inventory,
+                out var assignReason
+            )
+        );
         Assert.Equal(CommandRejectionReason.InvalidState, assignReason);
 
         zone.AddCommand(new PlayerCommand<UseHotbar>(player, 1, new UseHotbar(0)));
@@ -79,25 +84,16 @@ public sealed class HotbarSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            equipment: EquipmentState.Empty.With(
-                EquipmentSlot.Weapon,
-                new ItemStack(InventoryTestKit.Sword, 1)));
+            equipment: EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(InventoryTestKit.Sword, 1))
+        );
 
-        Assert.True(HotbarSystem.TryAssign(
-            zone.World,
-            player,
-            3,
-            InventoryTestKit.Sword,
-            SlotType.Equipment,
-            out _));
+        Assert.True(HotbarSystem.TryAssign(zone.World, player, 3, InventoryTestKit.Sword, SlotType.Equipment, out _));
 
         zone.AddCommand(new PlayerCommand<UseHotbar>(player, 1, new UseHotbar(3)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.True(zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon).IsEmpty);
-        Assert.Equal(
-            new ItemStack(InventoryTestKit.Sword, 1),
-            zone.World.Read<InventoryState>(player).GetSlot(0));
+        Assert.Equal(new ItemStack(InventoryTestKit.Sword, 1), zone.World.Read<InventoryState>(player).GetSlot(0));
         Assert.Equal(1, zone.Events<ItemUnequippedEvent>().Length);
     }
 
@@ -109,7 +105,8 @@ public sealed class HotbarSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<UseHotbar>(player, 1, new UseHotbar(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -126,15 +123,10 @@ public sealed class HotbarSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1))
+        );
 
-        Assert.True(HotbarSystem.TryAssign(
-            zone.World,
-            player,
-            0,
-            InventoryTestKit.Elixir,
-            SlotType.Inventory,
-            out _));
+        Assert.True(HotbarSystem.TryAssign(zone.World, player, 0, InventoryTestKit.Elixir, SlotType.Inventory, out _));
 
         using (var write = zone.World.Write<InventoryState>(player))
         {
@@ -155,15 +147,10 @@ public sealed class HotbarSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1))
+        );
 
-        Assert.False(HotbarSystem.TryAssign(
-            zone.World,
-            player,
-            0,
-            InventoryTestKit.Elixir,
-            SlotType.Hotbar,
-            out _));
+        Assert.False(HotbarSystem.TryAssign(zone.World, player, 0, InventoryTestKit.Elixir, SlotType.Hotbar, out _));
         Assert.True(zone.World.Read<HotbarState>(player).Get(0).IsEmpty);
     }
 
@@ -174,13 +161,7 @@ public sealed class HotbarSystemTests
         var zone = Zone();
         var player = zone.AddPlayer(1, new TilePosition(1, 1));
 
-        Assert.False(HotbarSystem.TryAssign(
-            zone.World,
-            player,
-            0,
-            InventoryTestKit.Elixir,
-            SlotType.Inventory,
-            out _));
+        Assert.False(HotbarSystem.TryAssign(zone.World, player, 0, InventoryTestKit.Elixir, SlotType.Inventory, out _));
         Assert.True(zone.World.Read<HotbarState>(player).Get(0).IsEmpty);
     }
 
@@ -192,15 +173,19 @@ public sealed class HotbarSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1))
+        );
 
-        Assert.False(HotbarSystem.TryAssign(
-            zone.World,
-            player,
-            HotbarState.Capacity,
-            InventoryTestKit.Elixir,
-            SlotType.Inventory,
-            out var reason));
+        Assert.False(
+            HotbarSystem.TryAssign(
+                zone.World,
+                player,
+                HotbarState.Capacity,
+                InventoryTestKit.Elixir,
+                SlotType.Inventory,
+                out var reason
+            )
+        );
         Assert.Equal(CommandRejectionReason.OutOfRange, reason);
     }
 
@@ -212,15 +197,10 @@ public sealed class HotbarSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1))
+        );
 
-        Assert.True(HotbarSystem.TryAssign(
-            zone.World,
-            player,
-            2,
-            InventoryTestKit.Elixir,
-            SlotType.Inventory,
-            out _));
+        Assert.True(HotbarSystem.TryAssign(zone.World, player, 2, InventoryTestKit.Elixir, SlotType.Inventory, out _));
         Assert.True(HotbarSystem.TryUnassign(zone.World, player, 2, out _));
         Assert.True(zone.World.Read<HotbarState>(player).Get(2).IsEmpty);
     }
@@ -234,7 +214,8 @@ public sealed class HotbarSystemTests
             1,
             new TilePosition(1, 1),
             hp: 0,
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1))
+        );
 
         using (var write = zone.World.Write<HotbarState>(player))
         {
@@ -259,15 +240,10 @@ public sealed class HotbarSystemTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1))
+        );
 
-        Assert.True(HotbarSystem.TryAssign(
-            zone.World,
-            player,
-            0,
-            InventoryTestKit.Elixir,
-            SlotType.Inventory,
-            out _));
+        Assert.True(HotbarSystem.TryAssign(zone.World, player, 0, InventoryTestKit.Elixir, SlotType.Inventory, out _));
 
         zone.AddCommand(new PlayerCommand<UseHotbar>(player, 1, new UseHotbar(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -285,7 +261,8 @@ public sealed class HotbarSystemTests
             1,
             new TilePosition(1, 1),
             hp: 0,
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<UseHotbar>(player, 1, new UseHotbar(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);

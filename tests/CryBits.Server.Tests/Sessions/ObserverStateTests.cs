@@ -95,7 +95,7 @@ public sealed class ObserverStateTests
 
         observer.EnterZone(first);
         Assert.True(observer.TryAcknowledge(9, 4, first));
-        uint firstGeneration = observer.ZoneGeneration;
+        var firstGeneration = observer.ZoneGeneration;
 
         // The tick thread performs the warp handoff.
         observer.EnterZone(second);
@@ -123,7 +123,7 @@ public sealed class ObserverStateTests
         var zone = new ZoneId(Guid.CreateVersion7());
 
         observer.EnterZone(zone);
-        uint generation = observer.ZoneGeneration;
+        var generation = observer.ZoneGeneration;
         observer.EnterZone(zone);
 
         Assert.Equal(generation, observer.ZoneGeneration);

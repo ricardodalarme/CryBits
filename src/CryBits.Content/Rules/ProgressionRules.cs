@@ -50,7 +50,8 @@ public readonly record struct ProgressionRules
         int experienceGrowthPerMille,
         int maxLevel,
         int statPointsPerLevel,
-        int partySharePercent)
+        int partySharePercent
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(baseExperience);
         ArgumentOutOfRangeException.ThrowIfNegative(experienceGrowthPerMille);
@@ -60,7 +61,8 @@ public readonly record struct ProgressionRules
             throw new ArgumentOutOfRangeException(
                 nameof(maxLevel),
                 maxLevel,
-                $"The maximum level must be between 1 and {MaxSupportedLevel}.");
+                $"The maximum level must be between 1 and {MaxSupportedLevel}."
+            );
         }
 
         ArgumentOutOfRangeException.ThrowIfNegative(statPointsPerLevel);
@@ -70,7 +72,8 @@ public readonly record struct ProgressionRules
             throw new ArgumentOutOfRangeException(
                 nameof(partySharePercent),
                 partySharePercent,
-                "The party share percentage must be between 0 and 100.");
+                "The party share percentage must be between 0 and 100."
+            );
         }
 
         BaseExperience = baseExperience;
@@ -82,7 +85,8 @@ public readonly record struct ProgressionRules
             baseExperience,
             experienceGrowthPerMille,
             maxLevel,
-            nameof(experienceGrowthPerMille));
+            nameof(experienceGrowthPerMille)
+        );
     }
 
     /// <summary>The experience threshold of level 1.</summary>
@@ -128,7 +132,8 @@ public readonly record struct ProgressionRules
         int baseExperience,
         int growthPerMille,
         int maxLevel,
-        string paramName)
+        string paramName
+    )
     {
         var required = ExperienceCurve.Recurrence(baseExperience, growthPerMille, maxLevel);
         return required < long.MaxValue
@@ -136,6 +141,7 @@ public readonly record struct ProgressionRules
             : throw new ArgumentOutOfRangeException(
                 paramName,
                 growthPerMille,
-                "The experience curve overflows a 64-bit integer before the maximum level.");
+                "The experience curve overflows a 64-bit integer before the maximum level."
+            );
     }
 }

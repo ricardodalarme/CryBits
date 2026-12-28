@@ -1,4 +1,3 @@
-using CryBits.Simulation.Game;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -22,14 +21,13 @@ using CryBits.Gameplay.Shared.Registration;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Harness;
-using CryBits.Simulation.Tests.Motion;
+using CryBits.Simulation.Tests.Movement;
 using CryBits.Simulation.Zones;
-using CryBits.Testing;
 using CryBits.Testing.Fakes;
-using CryBits.Testing.Hashing;
 using Mining.Server;
 using Mining.Shared;
 
@@ -37,10 +35,8 @@ namespace CryBits.Simulation.Tests.Modules;
 
 public sealed class ServerModuleTests
 {
-    private static GameBuilder Game() => new GameBuilder()
-        .Add<RpgShared>()
-        .Add<MiningShared>()
-        .AddServer<MiningServer>();
+    private static GameBuilder Game() =>
+        new GameBuilder().Add<RpgShared>().Add<MiningShared>().AddServer<MiningServer>();
 
     [Fact]
     public void A_sample_module_runs_in_a_world_built_from_the_game()
@@ -58,8 +54,7 @@ public sealed class ServerModuleTests
         Assert.Empty(model.Warnings);
     }
 
-    private static Position At(int tile) =>
-        new(default, new TilePosition(tile, 0).ToWorld(), Direction.Down);
+    private static Position At(int tile) => new(default, new TilePosition(tile, 0).ToWorld(), Direction.Down);
 
     [Fact]
     public void Mining_needs_reach_and_a_rest_between_swings()
@@ -161,7 +156,7 @@ public sealed class ServerModuleTests
     {
         var components = new GameBuilder().Add<MiningShared>().Build().Components;
 
-        Assert.True(components.NumberOf<MiningSkill>() > CryBits.Contracts.Components.ComponentId.Equipment);
+        Assert.True(components.NumberOf<MiningSkill>() > ComponentId.Equipment);
         Assert.Throws<ModuleException>(() => new GameBuilder().AddComponent<OtherSkill>("mygame.other", 1));
     }
 
@@ -186,8 +181,9 @@ public sealed class ServerModuleTests
         Assert.NotEqual(one.ContractHash, two.ContractHash);
         Assert.Contains("Power", one.DescribeDifference(two.Contract), StringComparison.Ordinal);
         Assert.Null(one.DescribeDifference(one.Contract));
-        var error = Assert.Throws<ModuleException>(
-            () => new GameBuilder().AddComponent<Holder>("mygame.holder").Build());
+        var error = Assert.Throws<ModuleException>(() =>
+            new GameBuilder().AddComponent<Holder>("mygame.holder").Build()
+        );
         Assert.Contains("Ratio.Part", error.Message, StringComparison.Ordinal);
     }
 
@@ -225,9 +221,7 @@ public sealed class ServerModuleTests
 
     private sealed class NoSystems : IServerModule
     {
-        public void Configure(ServerBuilder server)
-        {
-        }
+        public void Configure(ServerBuilder server) { }
     }
 
     [System(Name = "mygame.destroyer")]
@@ -249,8 +243,9 @@ public sealed class ServerModuleTests
         var world = model.Server().CreateWorld();
         (target[0], _) = Spawn(world, Copper);
 
-        Assert.Throws<InvalidOperationException>(
-            () => TestTick.Run(model.Server().CreateSystems(world), world, new CommandBuffer()));
+        Assert.Throws<InvalidOperationException>(() =>
+            TestTick.Run(model.Server().CreateSystems(world), world, new CommandBuffer())
+        );
         Assert.True(world.Entities.IsAlive(target[0]));
     }
 
@@ -261,9 +256,13 @@ public sealed class ServerModuleTests
 
         var systems = model.Server().CreateSystems(model.Server().CreateWorld());
 
-        Assert.Equal([typeof(OreNodeSpawnSystem), typeof(SecondWriter), typeof(StarterHammerSystem), typeof(MiningSystem)], systems.Systems.Select(s => s.SystemType));
-        var error = Assert.Throws<ModuleException>(
-            () => Game().OrderSystems("mygame.mining", "mygame.nothing").Build());
+        Assert.Equal(
+            [typeof(OreNodeSpawnSystem), typeof(SecondWriter), typeof(StarterHammerSystem), typeof(MiningSystem)],
+            systems.Systems.Select(s => s.SystemType)
+        );
+        var error = Assert.Throws<ModuleException>(() =>
+            Game().OrderSystems("mygame.mining", "mygame.nothing").Build()
+        );
         Assert.Contains("mygame.nothing", error.Message, StringComparison.Ordinal);
     }
 
@@ -296,12 +295,15 @@ public sealed class ServerModuleTests
         Assert.NotEqual(one.ContractHash, new GameBuilder().Add<RpgShared>().Build().ContractHash);
     }
 
-    [System(Name = "mygame.bonus", Phase = SystemPhase.PostSimulation, RunsBefore = ["rpg.progression"], Writes = [typeof(ProgressionState)])]
+    [System(
+        Name = "mygame.bonus",
+        Phase = SystemPhase.PostSimulation,
+        RunsBefore = ["rpg.progression"],
+        Writes = [typeof(ProgressionState)]
+    )]
     private sealed class BonusSystem : ISystem
     {
-        public void Execute(in SystemContext context)
-        {
-        }
+        public void Execute(in SystemContext context) { }
     }
 
     private sealed class Engine : IServerModule
@@ -347,8 +349,9 @@ public sealed class ServerModuleTests
         var world = model.Server().CreateWorld();
         (target[0], _) = Spawn(world, Copper);
 
-        var error = Assert.Throws<InvalidOperationException>(
-            () => TestTick.Run(model.Server().CreateSystems(world), world, new CommandBuffer()));
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            TestTick.Run(model.Server().CreateSystems(world), world, new CommandBuffer())
+        );
 
         Assert.Contains("typeof(MiningSkill)", error.Message, StringComparison.Ordinal);
     }
@@ -363,15 +366,13 @@ public sealed class ServerModuleTests
     {
         public int Value => zone.Value;
 
-        public void Execute(in SystemContext context)
-        {
-        }
+        public void Execute(in SystemContext context) { }
     }
 
     private sealed class Zoned : IServerModule
     {
         public void Configure(ServerBuilder server) =>
-            server.AddSystem((IServiceProvider services) => new ZonedSystem((Zone)services.GetService(typeof(Zone))!));
+            server.AddSystem(services => new ZonedSystem((Zone)services.GetService(typeof(Zone))!));
     }
 
     private sealed class Services(Zone zone) : IServiceProvider
@@ -402,9 +403,7 @@ public sealed class ServerModuleTests
     [System(Name = "mygame.second", Phase = SystemPhase.PreSimulation, Writes = [typeof(MiningSkill)])]
     private sealed class SecondWriter : ISystem
     {
-        public void Execute(in SystemContext context)
-        {
-        }
+        public void Execute(in SystemContext context) { }
     }
 
     private sealed class SecondServer : IServerModule
@@ -415,15 +414,16 @@ public sealed class ServerModuleTests
     [Fact]
     public void Mistakes_stop_startup_and_name_the_module()
     {
-        Fails(() => new GameBuilder().Add<MiningShared>().Add<Clash>().Build(), "Clash", "mygame.mining", "MiningShared");
+        Fails(
+            () => new GameBuilder().Add<MiningShared>().Add<Clash>().Build(),
+            "Clash",
+            "mygame.mining",
+            "MiningShared"
+        );
         Fails(() => new GameBuilder().Add<MiningShared>().Add<MiningShared>().Build(), "added twice");
         Fails(() => new GameBuilder().AddServer<MiningServer>().Build(), "MiningServer", "MiningSkill", "AddComponent");
         Fails(() => new GameBuilder().AddComponent<OtherSkill>("rpg.mine").Build(), "reserved");
-        Fails(
-            () => Game().AddServer<SecondServer>().Build(),
-            "MiningServer",
-            "SecondServer",
-            "without an ordering");
+        Fails(() => Game().AddServer<SecondServer>().Build(), "MiningServer", "SecondServer", "without an ordering");
 
         static void Fails(Func<object> build, params string[] words)
         {
@@ -445,8 +445,9 @@ public sealed class ServerModuleTests
     [Fact]
     public void Commands_nothing_can_receive_are_reported()
     {
-        var unregistered = Assert.Throws<ModuleException>(
-            () => new GameBuilder().Add<RpgShared>().Add<MiningWithoutCommand>().AddServer<MiningServer>().Build());
+        var unregistered = Assert.Throws<ModuleException>(() =>
+            new GameBuilder().Add<RpgShared>().Add<MiningWithoutCommand>().AddServer<MiningServer>().Build()
+        );
         Assert.Contains("AddCommand", unregistered.Message, StringComparison.Ordinal);
 
         var unhandled = new GameBuilder().Add<Silent>().AddServer<Zoned>().Build();
@@ -463,7 +464,7 @@ public sealed class ServerModuleTests
         var world = model.Server().CreateWorld();
         var content = SpawnContent();
         var boundary = new BuffersPhaseBoundary(world);
-        SystemGraph graph = SystemGraph.Build(world.Components, model.Server().CreateDescriptors(), boundary);
+        var graph = SystemGraph.Build(world.Components, model.Server().CreateDescriptors(), boundary);
         var context = new SystemContext(
             world,
             content,
@@ -472,7 +473,8 @@ public sealed class ServerModuleTests
             new ZoneRandomStreams(7, TestMapCatalog.ZoneId),
             boundary.Commands,
             boundary.Events,
-            boundary.Structural);
+            boundary.Structural
+        );
 
         graph.Execute(in context);
 
@@ -496,35 +498,31 @@ public sealed class ServerModuleTests
             Sprite = TestMapCatalog.AssetId,
             Behavior = NpcBehavior.Idle,
             Stats = StatBlock.Zero,
-            Vitals = new CryBits.Content.Definitions.Vitals(1000, 0, 1000, 0),
+            Vitals = new Vitals(1000, 0, 1000, 0),
             AggroRangeTiles = 0,
             MovementSpeed = 0,
             RespawnSeconds = 5,
         };
         var definitions = new DefinitionSet(
-                DefinitionCatalog<ClassDefinition>.Empty,
-                DefinitionCatalog<ItemDefinition>.Empty,
-                new DefinitionCatalog<NpcDefinition>([node]),
-                DefinitionCatalog<ShopDefinition>.Empty,
-                DefinitionCatalog<TilesetDefinition>.Empty)
-            .With(new DefinitionCatalog<OreDefinition>(
-            [
+            DefinitionCatalog<ClassDefinition>.Empty,
+            DefinitionCatalog<ItemDefinition>.Empty,
+            new DefinitionCatalog<NpcDefinition>([node]),
+            DefinitionCatalog<ShopDefinition>.Empty,
+            DefinitionCatalog<TilesetDefinition>.Empty
+        ).With(
+            new DefinitionCatalog<OreDefinition>([
                 new OreDefinition
                 {
                     Id = Copper,
                     Name = new LocalizationKey("ore.copper.name"),
                     Experience = 25,
                 },
-            ]));
-        MapCatalog catalog = TestMapCatalog.Create(
-            new TileRect(0, 0, 4, 4),
-            blocked: tile => tile == new TilePosition(2, 0));
-        MapContent map = catalog.All[0];
+            ])
+        );
+        var catalog = TestMapCatalog.Create(new TileRect(0, 0, 4, 4), blocked: tile => tile == new TilePosition(2, 0));
+        var map = catalog.All[0];
         var spawns = new[] { new SpawnPoint(0, new TilePosition(1, 0), Direction.Down, SpawnKind.Player) };
-        var maps = new MapCatalog(
-        [
-            new MapContent(map.Definition with { Spawns = [.. spawns] }, map.Chunks),
-        ]);
+        var maps = new MapCatalog([new MapContent(map.Definition with { Spawns = [.. spawns] }, map.Chunks)]);
         return new ContentSnapshot(
             new ContentRevision(new Guid(1, 0, 0, new byte[8])),
             ContentSchemaVersion.Current,
@@ -532,7 +530,8 @@ public sealed class ServerModuleTests
             maps,
             AssetCatalog.Empty,
             GameRules.Default,
-            LocalizationSet.Empty);
+            LocalizationSet.Empty
+        );
     }
 
     private static ContentSnapshot Content(GameModel model)
@@ -545,7 +544,8 @@ public sealed class ServerModuleTests
     private static (EntityHandle Player, EntityHandle Node) Spawn(
         World world,
         ContentId<OreDefinition> ore,
-        int tilesAway = 1)
+        int tilesAway = 1
+    )
     {
         var player = world.CreateExternal();
         world.Add(player, new MiningSkill(1, 0));
@@ -570,26 +570,20 @@ public sealed class ServerModuleTests
 
     private sealed class EmptyServerModule : IServerModule
     {
-        public void Configure(ServerBuilder server)
-        {
-        }
+        public void Configure(ServerBuilder server) { }
     }
 
     [Fact]
     public void Adding_a_test_component_needs_one_type_and_one_registration_without_changing_engine_hashes()
     {
-        World baseline = RpgWorld.Create();
-        EntityHandle baseEntity = baseline.Create(new EntityKey(new Guid(1, 0, 0, new byte[8])));
+        var baseline = RpgWorld.Create();
+        var baseEntity = baseline.Create(new EntityKey(new Guid(1, 0, 0, new byte[8])));
         baseline.Add(baseEntity, At(0));
-        ulong baselineHash = ZoneStateHash.Compute(baseline);
+        var baselineHash = ZoneStateHash.Compute(baseline);
 
-        GameModel model = new GameBuilder()
-            .Add<RpgShared>()
-            .Add<ProbeModule>()
-            .AddServer<EmptyServerModule>()
-            .Build();
-        World extended = model.Server().CreateWorld();
-        EntityHandle entity = extended.Create(new EntityKey(new Guid(1, 0, 0, new byte[8])));
+        var model = new GameBuilder().Add<RpgShared>().Add<ProbeModule>().AddServer<EmptyServerModule>().Build();
+        var extended = model.Server().CreateWorld();
+        var entity = extended.Create(new EntityKey(new Guid(1, 0, 0, new byte[8])));
         extended.Add(entity, At(0));
 
         // Same engine state hashes identically even when a new component is registered.
@@ -603,7 +597,7 @@ public sealed class ServerModuleTests
         Assert.Equal(new ProbeComponent(42), extended.Read<ProbeComponent>(entity));
         Assert.NotEqual(baselineHash, ZoneStateHash.Compute(extended));
 
-        ushort probeId = model.Components.NumberOf<ProbeComponent>();
+        var probeId = model.Components.NumberOf<ProbeComponent>();
         buffer.RemoveComponent(new RemoveComponentCommand(entity, probeId));
         buffer.Apply(extended);
         Assert.True(buffer.Rejections.IsEmpty);
@@ -615,12 +609,11 @@ public sealed class ServerModuleTests
         Name = "test.after_inventory",
         Phase = SystemPhase.Simulation,
         RunsAfter = ["rpg.inventory"],
-        Writes = [typeof(ProbeComponent)])]
+        Writes = [typeof(ProbeComponent)]
+    )]
     private sealed class AfterInventorySystem : ISystem
     {
-        public void Execute(in SystemContext context)
-        {
-        }
+        public void Execute(in SystemContext context) { }
     }
 
     private sealed class AfterInventoryServer : IServerModule
@@ -631,24 +624,25 @@ public sealed class ServerModuleTests
     [Fact]
     public void A_module_system_can_order_against_a_built_in_rpg_system_by_name()
     {
-        GameModel model = new GameBuilder()
+        var model = new GameBuilder()
             .Add<RpgShared>()
             .Add<ProbeModule>()
             .AddServer<RpgServer>()
             .AddServer<AfterInventoryServer>()
             .Build();
 
-        ServerModel server = model.Server();
-        World world = server.CreateWorld();
+        var server = model.Server();
+        var world = server.CreateWorld();
         var services = new ZoneServiceProvider(
             new TradeRegistry(TradeRules.Default, TestMapCatalog.ZoneId, new InMemoryTradeJournal()),
             new PartyRegistry(PartyRules.Default),
             new RecordingCharacterSaveSink(),
-            server.EffectHandlers);
+            server.EffectHandlers
+        );
 
-        SystemGraph graph = server.CreateSystems(world, services);
-        int inventoryIndex = -1;
-        int moduleIndex = -1;
+        var graph = server.CreateSystems(world, services);
+        var inventoryIndex = -1;
+        var moduleIndex = -1;
         for (var i = 0; i < graph.Systems.Count; i++)
         {
             if (graph.Systems[i].SystemType == typeof(InventorySystem))
@@ -669,36 +663,38 @@ public sealed class ServerModuleTests
     public void Shuffling_RpgServer_registration_order_keeps_system_order_and_state_hash()
     {
         var scenario = HarnessFixtures.Scenario();
-        HarnessWorld baselineWorld = scenario.CreateWorld();
+        var baselineWorld = scenario.CreateWorld();
         Type[] baselineOrder = [.. baselineWorld.Graph.Systems.Select(s => s.SystemType)];
-        HarnessRunResult baseline = baselineWorld.Run(scenario.TickCount);
+        var baseline = baselineWorld.Run(scenario.TickCount);
 
-        GameModel reversedModel = new GameBuilder()
+        var reversedModel = new GameBuilder()
             .Add<RpgShared>()
             .AddServer(new RpgServer(items => items.Reverse()))
             .Build();
-        HarnessWorld reversedWorld = scenario.CreateWorld(baselineWorld.Options with { Model = reversedModel });
+        var reversedWorld = scenario.CreateWorld(baselineWorld.Options with { Model = reversedModel });
         Type[] reversedOrder = [.. reversedWorld.Graph.Systems.Select(s => s.SystemType)];
-        HarnessRunResult reversed = reversedWorld.Run(scenario.TickCount);
+        var reversed = reversedWorld.Run(scenario.TickCount);
 
-        GameModel shuffledModel = new GameBuilder()
+        var shuffledModel = new GameBuilder()
             .Add<RpgShared>()
-            .AddServer(new RpgServer(items =>
-            {
-                var copy = items.ToArray();
-                var rng = CryBits.Core.Determinism.DeterministicRandom.Create(0x5EED_E033UL);
-                for (var i = copy.Length - 1; i > 0; i--)
+            .AddServer(
+                new RpgServer(items =>
                 {
-                    int j = rng.NextInt32(i + 1);
-                    (copy[i], copy[j]) = (copy[j], copy[i]);
-                }
+                    var copy = items.ToArray();
+                    var rng = Core.Determinism.DeterministicRandom.Create(0x5EED_E033UL);
+                    for (var i = copy.Length - 1; i > 0; i--)
+                    {
+                        var j = rng.NextInt32(i + 1);
+                        (copy[i], copy[j]) = (copy[j], copy[i]);
+                    }
 
-                return copy;
-            }))
+                    return copy;
+                })
+            )
             .Build();
-        HarnessWorld shuffledWorld = scenario.CreateWorld(baselineWorld.Options with { Model = shuffledModel });
+        var shuffledWorld = scenario.CreateWorld(baselineWorld.Options with { Model = shuffledModel });
         Type[] shuffledOrder = [.. shuffledWorld.Graph.Systems.Select(s => s.SystemType)];
-        HarnessRunResult shuffled = shuffledWorld.Run(scenario.TickCount);
+        var shuffled = shuffledWorld.Run(scenario.TickCount);
 
         Assert.Equal(baselineOrder, reversedOrder);
         Assert.Equal(baselineOrder, shuffledOrder);

@@ -1,9 +1,10 @@
-using CryBits.Cli.Services;
-using CryBits.Content.Pipeline.Tools;
-using CryBits.Core.Ids;
 using System.Diagnostics;
+using CryBits.Cli.Services;
+using CryBits.Content.Pipeline;
+using CryBits.Content.Pipeline.Tests.Compiler;
+using CryBits.Core.Ids;
 
-namespace CryBits.Content.Pipeline.Tests.Compiler;
+namespace CryBits.Cli.Tests;
 
 /// <summary>Verifies the CLI's validate and build paths and exit codes.</summary>
 public sealed class CliBuildTests
@@ -29,8 +30,18 @@ public sealed class CliBuildTests
             Assert.Equal(0, valid.ExitCode);
             Assert.Null(valid.BundlePath);
 
-            var first = service.Build(workspace.AuthoringRoot, workspace.AssetRoot, Path.Combine(output, "first.cbz"), Revision);
-            var second = service.Build(workspace.AuthoringRoot, workspace.AssetRoot, Path.Combine(output, "second.cbz"), Revision);
+            var first = service.Build(
+                workspace.AuthoringRoot,
+                workspace.AssetRoot,
+                Path.Combine(output, "first.cbz"),
+                Revision
+            );
+            var second = service.Build(
+                workspace.AuthoringRoot,
+                workspace.AssetRoot,
+                Path.Combine(output, "second.cbz"),
+                Revision
+            );
 
             Assert.Equal(0, first.ExitCode);
             Assert.Equal(first.BundleHash, second.BundleHash);
@@ -46,13 +57,13 @@ public sealed class CliBuildTests
     [Fact]
     public async Task Two_processes_build_the_same_bytes()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         using var workspace = CompilerTestWorkspace.Create();
         var output = Directory.CreateTempSubdirectory("crybits-cli-processes-").FullName;
         try
         {
-            byte[] first = await BuildInANewProcessAsync(workspace, Path.Combine(output, "first"), ct);
-            byte[] second = await BuildInANewProcessAsync(workspace, Path.Combine(output, "second"), ct);
+            var first = await BuildInANewProcessAsync(workspace, Path.Combine(output, "first"), ct);
+            var second = await BuildInANewProcessAsync(workspace, Path.Combine(output, "second"), ct);
 
             Assert.Equal(first, second);
         }
@@ -65,7 +76,8 @@ public sealed class CliBuildTests
     private static async Task<byte[]> BuildInANewProcessAsync(
         CompilerTestWorkspace workspace,
         string output,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var start = new ProcessStartInfo("dotnet")
         {
@@ -73,18 +85,27 @@ public sealed class CliBuildTests
             RedirectStandardError = true,
             UseShellExecute = false,
         };
-        foreach (string argument in new[]
-        {
-            Path.Combine(AppContext.BaseDirectory, "crybits.dll"), "build", workspace.AuthoringRoot,
-            "--assets", workspace.AssetRoot, "--output", output, "--revision", Revision.Value.ToString(),
-        })
+        foreach (
+            var argument in new[]
+            {
+                Path.Combine(AppContext.BaseDirectory, "crybits.dll"),
+                "build",
+                workspace.AuthoringRoot,
+                "--assets",
+                workspace.AssetRoot,
+                "--output",
+                output,
+                "--revision",
+                Revision.Value.ToString(),
+            }
+        )
         {
             start.ArgumentList.Add(argument);
         }
 
         using var process = Process.Start(start) ?? throw new InvalidOperationException("The CLI did not start.");
-        Task<string> text = process.StandardOutput.ReadToEndAsync(ct);
-        Task<string> error = process.StandardError.ReadToEndAsync(ct);
+        var text = process.StandardOutput.ReadToEndAsync(ct);
+        var error = process.StandardError.ReadToEndAsync(ct);
         await process.WaitForExitAsync(ct);
         Assert.True(process.ExitCode == 0, await text + await error);
         return await File.ReadAllBytesAsync(Path.Combine(output, "content.cbz"), ct);
@@ -101,12 +122,13 @@ public sealed class CliBuildTests
                 workspace.AuthoringRoot,
                 workspace.AssetRoot,
                 output,
-                Revision);
+                Revision
+            );
 
             Assert.True(outcome.Success);
-            string file = Path.Combine(output, "interface-bindings.json");
+            var file = Path.Combine(output, "interface-bindings.json");
             Assert.True(File.Exists(file));
-            string json = File.ReadAllText(file);
+            var json = File.ReadAllText(file);
             Assert.Contains("\"player.gold\"", json, StringComparison.Ordinal);
             Assert.Contains("\"rpg.toggle_inventory\"", json, StringComparison.Ordinal);
         }
@@ -145,12 +167,14 @@ public sealed class CliBuildTests
                 workspace.AssetRoot,
                 output,
                 Revision,
-                modules);
+                modules
+            );
 
             Assert.True(outcome.Success);
             Assert.Equal(
                 File.ReadAllBytes(FirstAssembly),
-                File.ReadAllBytes(Path.Combine(output, "modules", "Example.Module.dll")));
+                File.ReadAllBytes(Path.Combine(output, "modules", "Example.Module.dll"))
+            );
         }
         finally
         {
@@ -186,7 +210,8 @@ public sealed class CliBuildTests
             Assert.False(Directory.Exists(Path.Combine(output, "definitions")));
             Assert.Equal(
                 File.ReadAllBytes(SecondAssembly),
-                File.ReadAllBytes(Path.Combine(output, "modules", "Example.Module.dll")));
+                File.ReadAllBytes(Path.Combine(output, "modules", "Example.Module.dll"))
+            );
         }
         finally
         {
@@ -214,7 +239,8 @@ public sealed class CliBuildTests
                 workspace.AssetRoot,
                 output,
                 Revision,
-                modules);
+                modules
+            );
 
             Assert.True(outcome.Success);
             Assert.Equal("mine", File.ReadAllText(Path.Combine(mine, "mine.json")));
@@ -238,7 +264,10 @@ public sealed class CliBuildTests
         var modules = Directory.CreateTempSubdirectory("crybits-cli-module-source-").FullName;
         try
         {
-            var before = Directory.GetFiles(workspace.AuthoringRoot, "*", SearchOption.AllDirectories).Order().ToArray();
+            var before = Directory
+                .GetFiles(workspace.AuthoringRoot, "*", SearchOption.AllDirectories)
+                .Order()
+                .ToArray();
             var output = Path.Combine(workspace.AuthoringRoot, relative);
 
             var outcome = new ContentBuildService().Build(
@@ -246,13 +275,15 @@ public sealed class CliBuildTests
                 workspace.AssetRoot,
                 output,
                 Revision,
-                modules);
+                modules
+            );
 
             Assert.False(outcome.Success);
             Assert.Contains(outcome.Diagnostics, diagnostic => diagnostic.Code == "cli.output.overlaps");
             Assert.Equal(
                 before,
-                Directory.GetFiles(workspace.AuthoringRoot, "*", SearchOption.AllDirectories).Order().ToArray());
+                Directory.GetFiles(workspace.AuthoringRoot, "*", SearchOption.AllDirectories).Order().ToArray()
+            );
         }
         finally
         {
@@ -273,14 +304,15 @@ public sealed class CliBuildTests
                 workspace.AssetRoot,
                 output,
                 Revision,
-                missing);
+                missing
+            );
 
             Assert.False(outcome.Success);
             Assert.Equal(1, outcome.ExitCode);
-            Assert.Contains(
-                outcome.Diagnostics,
-                diagnostic => diagnostic.Code == "cli.modules.missing"
-                    && diagnostic.Severity == CryBits.Core.Diagnostics.DiagnosticSeverity.Error);
+            Assert.Contains(outcome.Diagnostics, diagnostic =>
+                diagnostic.Code == "cli.modules.missing"
+                && diagnostic.Severity == Core.Diagnostics.DiagnosticSeverity.Error
+            );
             Assert.False(Directory.Exists(Path.Combine(output, "modules")));
         }
         finally
@@ -316,7 +348,12 @@ public sealed class CliBuildTests
         Directory.CreateSymbolicLink(link, workspace.AuthoringRoot);
 
         var outcome = new ContentBuildService().Build(
-            link, workspace.AssetRoot, workspace.AuthoringRoot, Revision, scratch.Modules);
+            link,
+            workspace.AssetRoot,
+            workspace.AuthoringRoot,
+            Revision,
+            scratch.Modules
+        );
 
         Assert.False(outcome.Success);
         Assert.Contains(outcome.Diagnostics, diagnostic => diagnostic.Code == "cli.output.overlaps");
@@ -345,7 +382,10 @@ public sealed class CliBuildTests
     {
         using var workspace = CompilerTestWorkspace.Create();
         using var scratch = new Scratch();
-        var built = Path.Combine(Directory.CreateDirectory(Path.Combine(scratch.Output, "modules")).FullName, "Linked.dll");
+        var built = Path.Combine(
+            Directory.CreateDirectory(Path.Combine(scratch.Output, "modules")).FullName,
+            "Linked.dll"
+        );
         File.Copy(FirstAssembly, built);
         var link = Path.Combine(scratch.Modules, "Linked.dll");
         File.CreateSymbolicLink(link, built);
@@ -403,9 +443,10 @@ public sealed class CliBuildTests
             File.Copy(file, copy);
         }
 
-        var alias = spelling == "unicode"
-            ? project.Replace("caf\u00e9", "cafe\u0301", StringComparison.Ordinal)
-            : "/System/Volumes/Data" + ContentPaths.ResolveRealPath(project);
+        var alias =
+            spelling == "unicode"
+                ? project.Replace("caf\u00e9", "cafe\u0301", StringComparison.Ordinal)
+                : "/System/Volumes/Data" + ContentPaths.ResolveRealPath(project);
         Assert.SkipUnless(Directory.Exists(alias), "This file system has no such second name for a folder.");
         var assets = workspace.AssetRoot.StartsWith(workspace.AuthoringRoot, StringComparison.Ordinal)
             ? project + workspace.AssetRoot[workspace.AuthoringRoot.Length..]
@@ -415,7 +456,12 @@ public sealed class CliBuildTests
         for (var build = 0; build < 2; build++)
         {
             var outcome = new ContentBuildService().Build(
-                project, assets, Path.Combine(alias, relative), Revision, scratch.Modules);
+                project,
+                assets,
+                Path.Combine(alias, relative),
+                Revision,
+                scratch.Modules
+            );
 
             Assert.False(outcome.Success);
             Assert.Contains(outcome.Diagnostics, diagnostic => diagnostic.Code == "cli.output.overlaps");
@@ -430,7 +476,10 @@ public sealed class CliBuildTests
     {
         using var workspace = CompilerTestWorkspace.Create();
         using var scratch = new Scratch();
-        var mine = Path.Combine(Directory.CreateDirectory(Path.Combine(scratch.Output, "modules")).FullName, "Example.Module.dll");
+        var mine = Path.Combine(
+            Directory.CreateDirectory(Path.Combine(scratch.Output, "modules")).FullName,
+            "Example.Module.dll"
+        );
         File.Copy(FirstAssembly, mine);
 
         Assert.True(BuildWithModule(workspace, scratch, scratch.Output).Success);
@@ -465,9 +514,18 @@ public sealed class CliBuildTests
         }
     }
 
-    private static ContentBuildOutcome BuildWithModule(CompilerTestWorkspace workspace, Scratch scratch, string output) =>
+    private static ContentBuildOutcome BuildWithModule(
+        CompilerTestWorkspace workspace,
+        Scratch scratch,
+        string output
+    ) =>
         new ContentBuildService().Build(
-            workspace.AuthoringRoot, workspace.AssetRoot, output, Revision, scratch.Modules);
+            workspace.AuthoringRoot,
+            workspace.AssetRoot,
+            output,
+            Revision,
+            scratch.Modules
+        );
 
     private static string[] Sources(string root) =>
         [.. Directory.GetFiles(root, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];

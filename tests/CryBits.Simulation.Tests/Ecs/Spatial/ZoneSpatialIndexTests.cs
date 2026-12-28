@@ -1,7 +1,7 @@
+using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 
@@ -165,8 +165,7 @@ public sealed class ZoneSpatialIndexTests
         var handle = new EntityHandle(1, 1);
         index.Add(handle, Place(1, 1), collidable: false);
 
-        Assert.Throws<InvalidOperationException>(
-            () => index.Move(handle, Place(2, 2), Place(3, 3), collidable: false));
+        Assert.Throws<InvalidOperationException>(() => index.Move(handle, Place(2, 2), Place(3, 3), collidable: false));
         Assert.Equal([handle], index.QueryChunk(new ChunkCoord(0, 0)).ToArray());
     }
 
@@ -185,7 +184,7 @@ public sealed class ZoneSpatialIndexTests
         var results = new List<EntityHandle>();
         index.QueryAabb(new TileRect(0, 0, 4, 4), results);
 
-        Assert.Equal([corner, inside], results.ToArray());
+        Assert.Equal([corner, inside], [.. results]);
     }
 
     /// <summary>An AABB across chunk borders finds handles from both chunks, sorted, replacing the list.</summary>
@@ -203,7 +202,7 @@ public sealed class ZoneSpatialIndexTests
         var results = new List<EntityHandle> { new(99, 9) };
         index.QueryAabb(new TileRect(30, 30, 4, 4), results);
 
-        Assert.Equal([low, high], results.ToArray());
+        Assert.Equal([low, high], [.. results]);
     }
 
     /// <summary>An empty rectangle returns no handle at all.</summary>
@@ -238,7 +237,7 @@ public sealed class ZoneSpatialIndexTests
         var results = new List<EntityHandle>();
         index.QueryRadius(new TilePosition(10, 10), 2, results);
 
-        Assert.Equal([center, corner, edge], results.ToArray());
+        Assert.Equal([center, corner, edge], [.. results]);
     }
 
     /// <summary>A zero radius returns only the centre tile.</summary>
@@ -253,7 +252,7 @@ public sealed class ZoneSpatialIndexTests
         var results = new List<EntityHandle>();
         index.QueryRadius(new TilePosition(5, 5), 0, results);
 
-        Assert.Equal([center], results.ToArray());
+        Assert.Equal([center], [.. results]);
     }
 
     /// <summary>A negative radius is rejected instead of silently returning nothing.</summary>
@@ -262,8 +261,7 @@ public sealed class ZoneSpatialIndexTests
     {
         var index = new ZoneSpatialIndex();
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => index.QueryRadius(TilePosition.Zero, -1, new List<EntityHandle>()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => index.QueryRadius(TilePosition.Zero, -1, []));
     }
 
     /// <summary>Only collidable entities block their tile.</summary>
@@ -334,8 +332,7 @@ public sealed class ZoneSpatialIndexTests
         index.Add(first, Place(4, 4), collidable: true);
 
 #if DEBUG
-        Assert.Throws<InvalidOperationException>(
-            () => index.Add(second, Place(4, 4), collidable: true));
+        Assert.Throws<InvalidOperationException>(() => index.Add(second, Place(4, 4), collidable: true));
         Assert.Equal(1, index.Count);
 #else
         // Release builds resolve the invariant failure in favour of the entity that already blocks the
@@ -358,8 +355,7 @@ public sealed class ZoneSpatialIndexTests
         index.Add(blocker, Place(9, 9), collidable: true);
 
 #if DEBUG
-        Assert.Throws<InvalidOperationException>(
-            () => index.Move(mover, Place(1, 1), Place(9, 9), collidable: true));
+        Assert.Throws<InvalidOperationException>(() => index.Move(mover, Place(1, 1), Place(9, 9), collidable: true));
         Assert.Equal(mover, index.FindBlockingEntity(Map, new TilePosition(1, 1)));
 #else
         // Release builds keep the occupant and index the mover as non-blocking: it leaves the tile it
@@ -382,8 +378,7 @@ public sealed class ZoneSpatialIndexTests
         index.Add(blocker, Place(4, 4), collidable: true);
 
 #if DEBUG
-        Assert.Throws<InvalidOperationException>(
-            () => index.Move(ghost, Place(4, 4), Place(4, 4), collidable: true));
+        Assert.Throws<InvalidOperationException>(() => index.Move(ghost, Place(4, 4), Place(4, 4), collidable: true));
 #else
         // Release builds keep the occupant, so the promotion of the ghost does not take the tile.
         index.Move(ghost, Place(4, 4), Place(4, 4), collidable: true);
@@ -586,13 +581,13 @@ public sealed class ZoneSpatialIndexTests
 
         var results = new List<EntityHandle>();
         index.QueryAabb(Map, new TileRect(0, 0, 10, 10), results);
-        Assert.Equal([here], results.ToArray());
+        Assert.Equal([here], [.. results]);
 
         index.QueryAabb(OtherMap, new TileRect(0, 0, 10, 10), results);
-        Assert.Equal([elsewhere], results.ToArray());
+        Assert.Equal([elsewhere], [.. results]);
 
         index.QueryAabb(new TileRect(0, 0, 10, 10), results);
-        Assert.Equal([here, elsewhere], results.ToArray());
+        Assert.Equal([here, elsewhere], [.. results]);
     }
 
     /// <summary>A map-scoped radius query excludes an adjacent map that shares the centre tile.</summary>
@@ -607,13 +602,13 @@ public sealed class ZoneSpatialIndexTests
 
         var results = new List<EntityHandle>();
         index.QueryRadius(Map, new TilePosition(5, 5), 2, results);
-        Assert.Equal([here], results.ToArray());
+        Assert.Equal([here], [.. results]);
 
         index.QueryRadius(OtherMap, new TilePosition(5, 5), 2, results);
-        Assert.Equal([elsewhere], results.ToArray());
+        Assert.Equal([elsewhere], [.. results]);
 
         index.QueryRadius(new TilePosition(5, 5), 2, results);
-        Assert.Equal([here, elsewhere], results.ToArray());
+        Assert.Equal([here, elsewhere], [.. results]);
     }
 
     /// <summary>A map-scoped query for an empty map returns nothing and replaces the result list.</summary>
@@ -675,15 +670,18 @@ public sealed class ZoneSpatialIndexTests
     {
         var field = typeof(ZoneSpatialIndex).GetField(
             "_occupancy",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+        );
         Assert.NotNull(field);
 
         var occupancy = (System.Collections.IDictionary)field.GetValue(index)!;
         var keyType = field.FieldType.GetGenericArguments()[0];
         var constructor = keyType
-            .GetConstructors(System.Reflection.BindingFlags.Instance
-                | System.Reflection.BindingFlags.Public
-                | System.Reflection.BindingFlags.NonPublic)
+            .GetConstructors(
+                System.Reflection.BindingFlags.Instance
+                    | System.Reflection.BindingFlags.Public
+                    | System.Reflection.BindingFlags.NonPublic
+            )
             .Single();
         var key = constructor.Invoke([map, tile]);
 
@@ -711,7 +709,8 @@ public sealed class ZoneSpatialIndexTests
             backward.Add(
                 handles[last],
                 new Position(Map, WorldPosition.FromTile(lastTile), Direction.None),
-                last % 2 == 0);
+                last % 2 == 0
+            );
         }
 
         var forwardResults = new List<EntityHandle>();
@@ -727,6 +726,7 @@ public sealed class ZoneSpatialIndexTests
         Assert.Equal(forwardResults.ToArray(), backwardResults.ToArray());
         Assert.Equal(
             forward.QueryChunk(new ChunkCoord(-1, -1)).ToArray(),
-            backward.QueryChunk(new ChunkCoord(-1, -1)).ToArray());
+            backward.QueryChunk(new ChunkCoord(-1, -1)).ToArray()
+        );
     }
 }

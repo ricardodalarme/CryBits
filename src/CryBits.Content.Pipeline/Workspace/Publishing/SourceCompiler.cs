@@ -1,10 +1,9 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Content.Pipeline;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Workspace.Publishing;
 
@@ -27,16 +26,20 @@ public static class SourceCompiler
         string authoringRoot,
         string assetRoot,
         string outputPath,
-        ContentVocabulary? effects = null)
+        ContentVocabulary? effects = null
+    )
     {
-        var result = ContentCompiler.Compile(new ContentCompileRequest(
-            authoringRoot,
-            assetRoot,
-            ContentRevision.New(),
-            ContentSchemaVersion.Current,
-            Strict: false,
-            outputPath,
-            effects));
+        var result = ContentCompiler.Compile(
+            new ContentCompileRequest(
+                authoringRoot,
+                assetRoot,
+                ContentRevision.New(),
+                ContentSchemaVersion.Current,
+                Strict: false,
+                outputPath,
+                effects
+            )
+        );
         return new SourceCompilation(result.Success, result.SchemaHash, result.Diagnostics);
     }
 }

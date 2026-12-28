@@ -1,9 +1,9 @@
-using CryBits.Contracts.Common;
 using System.Globalization;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Modules;
 using CryBits.Content.Localization;
+using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
@@ -26,37 +26,47 @@ public sealed class MiningClient : IClientModule
     /// <summary>The sprite texture drawn above skilled miners.</summary>
     public static readonly AssetId PickaxeBadgeTexture = new(Guid.Parse("3732bc89-e2cd-5f79-813c-d848c966c29f"));
 
-    public void Configure(ClientBuilder client) => client
-        .AddValue("mining.level", (MiningSkill skill) => skill.Level)
-        .BindCommand(
-            "mygame.mine",
-            InputControl.E,
-            input => new Mine(input.Target),
-            when: input => input.TargetKind == EntityKind.Npc && input.TargetNpc == MiningContent.NodeDefinition)
-        .HandleEvent<Mined>((mined, events) =>
-        {
-            events.Publish(new OreMined { Ore = mined.Ore, Amount = mined.ExperienceGained });
-            events.Log(string.Format(
-                CultureInfo.InvariantCulture,
-                events.Text(new LocalizationKey("mining.mined")),
-                events.NameOf(mined.Ore),
-                mined.ExperienceGained,
-                mined.Level));
-        })
-        .AddEntityVisual<MiningSkill>("mining.pickaxe_badge", (skill, visual) =>
-        {
-            if (skill.Level > 0)
+    public void Configure(ClientBuilder client) =>
+        client
+            .AddValue("mining.level", (MiningSkill skill) => skill.Level)
+            .BindCommand(
+                "mygame.mine",
+                InputControl.E,
+                input => new Mine(input.Target),
+                when: input => input.TargetKind == EntityKind.Npc && input.TargetNpc == MiningContent.NodeDefinition
+            )
+            .HandleEvent<Mined>(
+                (mined, events) =>
+                {
+                    events.Publish(new OreMined { Ore = mined.Ore, Amount = mined.ExperienceGained });
+                    events.Log(
+                        string.Format(
+                            CultureInfo.InvariantCulture,
+                            events.Text(new LocalizationKey("mining.mined")),
+                            events.NameOf(mined.Ore),
+                            mined.ExperienceGained,
+                            mined.Level
+                        )
+                    );
+                }
+            )
+            .AddEntityVisual<MiningSkill>("mining.pickaxe_badge", (skill, visual) =>
             {
-                visual.DrawList.Add(new DrawSprite(
-                    PickaxeBadgeTexture,
-                    // World units: a tile is 1024.
-                    new RectF(visual.Position.X - 256, visual.Position.Y - 1500, 512, 512),
-                    null,
-                    SceneLayers.Overlays,
-                    YSort: visual.Position.Y,
-                    new Rgba(210, 175, 80, 255),
-                    SpriteFlip.None));
-            }
-        })
-        .AddEventSound<Mined>("mining.mined_sound", _ => StrikeSound);
+                if (skill.Level > 0)
+                {
+                    visual.DrawList.Add(
+                        new DrawSprite(
+                            PickaxeBadgeTexture,
+                            // World units: a tile is 1024.
+                            new RectF(visual.Position.X - 256, visual.Position.Y - 1500, 512, 512),
+                            null,
+                            SceneLayers.Overlays,
+                            YSort: visual.Position.Y,
+                            new Rgba(210, 175, 80, 255),
+                            SpriteFlip.None
+                        )
+                    );
+                }
+            })
+            .AddEventSound<Mined>("mining.mined_sound", _ => StrikeSound);
 }

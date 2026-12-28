@@ -1,9 +1,9 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Components;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace CryBits.Gameplay.Shared.Events;
 
@@ -116,8 +116,13 @@ public readonly struct EventViews : IEquatable<EventViews>
     public override bool Equals(object? obj) => obj is EventViews other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => ComponentValueHash.HashEventViews(
-        Map, Count, Prompt, MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in _entries)[0], Count));
+    public override int GetHashCode() =>
+        ComponentValueHash.HashEventViews(
+            Map,
+            Count,
+            Prompt,
+            MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in _entries)[0], Count)
+        );
 
     /// <summary>Compares two values.</summary>
     public static bool operator ==(EventViews left, EventViews right) => left.Equals(right);

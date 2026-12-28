@@ -4,7 +4,7 @@ using CryBits.Core.Math;
 namespace CryBits.Content.Validation;
 
 /// <summary>
-/// Builds the stable <see cref="CryBits.Core.Diagnostics.Diagnostic.Source"/> strings used by
+/// Builds the stable <see cref="Core.Diagnostics.Diagnostic.Source"/> strings used by
 /// content diagnostics.
 /// </summary>
 /// <remarks>
@@ -17,8 +17,7 @@ internal static class ValidationSources
     /// <summary>Formats the source of a definition.</summary>
     /// <param name="kind">The definition kind, such as <c>item</c> or <c>npc</c>.</param>
     /// <param name="id">The definition identity.</param>
-    internal static string Definition(string kind, Guid id) =>
-        FormattableString.Invariant($"{kind}/{id:D}");
+    internal static string Definition(string kind, Guid id) => FormattableString.Invariant($"{kind}/{id:D}");
 
     /// <summary>Formats the source of a map.</summary>
     /// <param name="id">The map identity.</param>

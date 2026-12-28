@@ -26,21 +26,19 @@ public sealed class EfBanRepository : IBanRepository
     public async Task<Result<BanRecord>> GetAsync(
         BanKind kind,
         string target,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
             var normalized = Normalize(kind, target);
-            var entity = await _context.Bans
-                .AsNoTracking()
-                .SingleOrDefaultAsync(
-                    ban => ban.Kind == (int)kind && ban.Target == normalized,
-                    cancellationToken)
+            var entity = await _context
+                .Bans.AsNoTracking()
+                .SingleOrDefaultAsync(ban => ban.Kind == (int)kind && ban.Target == normalized, cancellationToken)
                 .ConfigureAwait(false);
 
             return entity is null
-                ? Result<BanRecord>.Fail(
-                    PersistenceErrors.NotFoundError($"No {kind} ban exists for '{normalized}'."))
+                ? Result<BanRecord>.Fail(PersistenceErrors.NotFoundError($"No {kind} ban exists for '{normalized}'."))
                 : Map(entity);
         }
         catch (OperationCanceledException)
@@ -54,9 +52,7 @@ public sealed class EfBanRepository : IBanRepository
     }
 
     /// <inheritdoc />
-    public async Task<Result<BanRecord>> CreateAsync(
-        BanRecord ban,
-        CancellationToken cancellationToken = default)
+    public async Task<Result<BanRecord>> CreateAsync(BanRecord ban, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(ban);
 
@@ -76,29 +72,24 @@ public sealed class EfBanRepository : IBanRepository
         catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
         {
             _context.Entry(entity).State = EntityState.Detached;
-            return Result<BanRecord>.Fail(
-                StorageErrors.Map(exception, "Creating a ban"));
+            return Result<BanRecord>.Fail(StorageErrors.Map(exception, "Creating a ban"));
         }
     }
 
     /// <inheritdoc />
-    public async Task<Result> DeleteAsync(
-        BanKind kind,
-        string target,
-        CancellationToken cancellationToken = default)
+    public async Task<Result> DeleteAsync(BanKind kind, string target, CancellationToken cancellationToken = default)
     {
         try
         {
             var normalized = Normalize(kind, target);
-            var affected = await _context.Bans
-                .Where(ban => ban.Kind == (int)kind && ban.Target == normalized)
+            var affected = await _context
+                .Bans.Where(ban => ban.Kind == (int)kind && ban.Target == normalized)
                 .ExecuteDeleteAsync(cancellationToken)
                 .ConfigureAwait(false);
 
             return affected > 0
                 ? Result.Ok()
-                : Result.Fail(
-                    PersistenceErrors.NotFoundError($"No {kind} ban exists for '{normalized}'."));
+                : Result.Fail(PersistenceErrors.NotFoundError($"No {kind} ban exists for '{normalized}'."));
         }
         catch (OperationCanceledException)
         {
@@ -111,13 +102,12 @@ public sealed class EfBanRepository : IBanRepository
     }
 
     /// <inheritdoc />
-    public async Task<Result<ImmutableArray<BanRecord>>> ListAsync(
-        CancellationToken cancellationToken = default)
+    public async Task<Result<ImmutableArray<BanRecord>>> ListAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            var entities = await _context.Bans
-                .AsNoTracking()
+            var entities = await _context
+                .Bans.AsNoTracking()
                 .OrderBy(ban => ban.Kind)
                 .ThenBy(ban => ban.Target)
                 .ToListAsync(cancellationToken)
@@ -156,9 +146,7 @@ public sealed class EfBanRepository : IBanRepository
             throw new ArgumentException("A ban target must not be blank.", nameof(target));
         }
 
-        return kind == BanKind.Address
-            ? trimmed.ToLowerInvariant()
-            : trimmed;
+        return kind == BanKind.Address ? trimmed.ToLowerInvariant() : trimmed;
     }
 
     private static BanEntity ToEntity(BanRecord ban) =>
@@ -185,13 +173,17 @@ public sealed class EfBanRepository : IBanRepository
                     entity.Reason,
                     entity.BannedBy,
                     entity.CreatedAt,
-                    entity.ExpiresAt));
+                    entity.ExpiresAt
+                )
+            );
         }
         catch (Exception exception) when (exception is ArgumentException or ArgumentOutOfRangeException)
         {
             return Result<BanRecord>.Fail(
                 PersistenceErrors.InvalidStateError(
-                    $"Ban {entity.Id} violates a durable invariant: {exception.Message}"));
+                    $"Ban {entity.Id} violates a durable invariant: {exception.Message}"
+                )
+            );
         }
     }
 }

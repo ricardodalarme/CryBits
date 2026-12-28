@@ -1,9 +1,8 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
-using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Party;
@@ -27,7 +26,6 @@ using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using System.Collections.Immutable;
 
 namespace CryBits.Gameplay.Server.Areas;
 
@@ -79,7 +77,8 @@ namespace CryBits.Gameplay.Server.Areas;
     Writes = [typeof(Position), typeof(AreaState), typeof(AreaContact), typeof(AreaView), typeof(AreaFriends)],
     RunsAfter = ["rpg.spells", "rpg.dialogue", "rpg.cutscenes", "rpg.level_rewards"],
     RunsBefore = ["rpg.effects", "rpg.events"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class AreaSystem : ISystem
 {
     private readonly IPartyQuery? _parties;
@@ -154,19 +153,23 @@ public sealed class AreaSystem : ISystem
                     }
 
                     var state = world.Read<AreaState>(area);
-                    if (state.Source.IsNone
+                    if (
+                        state.Source.IsNone
                         || !world.Has<Position>(state.Source)
                         || world.Read<Position>(state.Source).Map != map
                         || world.Read<Position>(area).Map != map
-                        || (state.Source != player && !InParty(world, player, state.Source)))
+                        || (state.Source != player && !InParty(world, player, state.Source))
+                    )
                     {
                         continue;
                     }
 
-                    if (state.Source != player
+                    if (
+                        state.Source != player
                         && context.Content.Definitions.Areas.TryGet(state.Definition, out var areaDefinition)
                         && areaDefinition.IsTrap
-                        && StatusRules.HasRestriction(context.Content, world, state.Source, StatusRestriction.Invisible))
+                        && StatusRules.HasRestriction(context.Content, world, state.Source, StatusRestriction.Invisible)
+                    )
                     {
                         continue;
                     }
@@ -201,19 +204,30 @@ public sealed class AreaSystem : ISystem
         World world,
         in AreaSpawnRequest request,
         long tick,
-        ref int spawnIndex)
+        ref int spawnIndex
+    )
     {
-        if (!context.Content.Definitions.Areas.TryGet(request.Definition, out var definition)
+        if (
+            !context.Content.Definitions.Areas.TryGet(request.Definition, out var definition)
             || (!request.Source.IsNone && !world.Entities.IsAlive(request.Source))
-            || (definition.IsTrap
-                && (request.Source.IsNone
-                    || TrapRules.AtLimit(world, request.Definition, request.Source, definition.MaxPerOwner, _staged))))
+            || (
+                definition.IsTrap
+                && (
+                    request.Source.IsNone
+                    || TrapRules.AtLimit(world, request.Definition, request.Source, definition.MaxPerOwner, _staged)
+                )
+            )
+        )
         {
             return false;
         }
 
         var key = DeterministicEntityKeys.ForArea(
-            context.Tick.WorldSeed, context.Random.Zone, context.Tick.Tick, spawnIndex);
+            context.Tick.WorldSeed,
+            context.Random.Zone,
+            context.Tick.Tick,
+            spawnIndex
+        );
         var handle = world.Create(key);
         var position = new Position(request.Map, request.At, request.Facing, request.Floor);
         var warningUntil = Delay(tick, Math.Max(0, definition.WarningTicks));
@@ -228,20 +242,24 @@ public sealed class AreaSystem : ISystem
             warningUntil,
             warningUntil,
             definition.Pulses == 0 ? -1 : definition.Pulses,
-            tick);
+            tick
+        );
         world.Add(handle, position);
         world.Add(handle, state);
         world.Add(handle, ViewOf(state, definition));
         context.Spatial.Add(handle, position, collidable: false);
-        context.Events?.Emit(new AreaSpawnedEvent(
-            handle,
-            request.Source,
-            request.Definition,
-            request.Map,
-            request.At,
-            request.Facing,
-            request.Floor,
-            context.Tick.Tick));
+        context.Events?.Emit(
+            new AreaSpawnedEvent(
+                handle,
+                request.Source,
+                request.Definition,
+                request.Map,
+                request.At,
+                request.Facing,
+                request.Floor,
+                context.Tick.Tick
+            )
+        );
         return true;
     }
 
@@ -310,9 +328,11 @@ public sealed class AreaSystem : ISystem
             }
 
             var state = world.Read<AreaState>(area);
-            if (tick < state.WarningUntilTick
+            if (
+                tick < state.WarningUntilTick
                 || state.PulsesLeft == 0
-                || !context.Content.Definitions.Areas.TryGet(state.Definition, out var definition))
+                || !context.Content.Definitions.Areas.TryGet(state.Definition, out var definition)
+            )
             {
                 continue;
             }
@@ -329,15 +349,18 @@ public sealed class AreaSystem : ISystem
             for (var index = 0; index < _candidates.Count; index++)
             {
                 var entity = _candidates[index];
-                if (!world.Has<Position>(entity)
+                if (
+                    !world.Has<Position>(entity)
                     || !world.Has<VitalPools>(entity)
-                    || world.Read<VitalPools>(entity).IsDead)
+                    || world.Read<VitalPools>(entity).IsDead
+                )
                 {
                     continue;
                 }
 
                 var position = world.Read<Position>(entity);
-                if (position.Map != areaPosition.Map
+                if (
+                    position.Map != areaPosition.Map
                     || !Floors.Meet(context.Content.Maps, areaPosition, position)
                     || !AreaGeometry.Contains(
                         state.Shape,
@@ -346,8 +369,10 @@ public sealed class AreaSystem : ISystem
                         state.LengthTiles,
                         state.WidthTiles,
                         state.HeightTiles,
-                        position.World)
-                    || !Affects(context, world, state.Source, targets, entity))
+                        position.World
+                    )
+                    || !Affects(context, world, state.Source, targets, entity)
+                )
                 {
                     continue;
                 }
@@ -375,7 +400,16 @@ public sealed class AreaSystem : ISystem
                     var oldState = world.Read<AreaState>(old);
                     if (context.Content.Definitions.Areas.TryGet(oldState.Definition, out var oldDefinition))
                     {
-                        Enqueue(context, world, old, oldState.Source, entity, oldState.Definition, oldDefinition.LeaveEffects, AreaEffectPhase.Left);
+                        Enqueue(
+                            context,
+                            world,
+                            old,
+                            oldState.Source,
+                            entity,
+                            oldState.Definition,
+                            oldDefinition.LeaveEffects,
+                            AreaEffectPhase.Left
+                        );
                     }
                 }
             }
@@ -394,18 +428,38 @@ public sealed class AreaSystem : ISystem
                 {
                     if (definition.IsTrap)
                     {
-                        if (tick >= state.NextPulseTick
+                        if (
+                            tick >= state.NextPulseTick
                             && tick >= state.WarningUntilTick
                             && !Contains(_removing, area)
-                            && TrapMayHurt(context, world, state.Source, entity, definition))
+                            && TrapMayHurt(context, world, state.Source, entity, definition)
+                        )
                         {
                             TriggerTrap(world, area, state, definition, tick);
-                            Enqueue(context, world, area, state.Source, entity, state.Definition, definition.EnterEffects, AreaEffectPhase.Entered);
+                            Enqueue(
+                                context,
+                                world,
+                                area,
+                                state.Source,
+                                entity,
+                                state.Definition,
+                                definition.EnterEffects,
+                                AreaEffectPhase.Entered
+                            );
                         }
                     }
                     else
                     {
-                        Enqueue(context, world, area, state.Source, entity, state.Definition, definition.EnterEffects, AreaEffectPhase.Entered);
+                        Enqueue(
+                            context,
+                            world,
+                            area,
+                            state.Source,
+                            entity,
+                            state.Definition,
+                            definition.EnterEffects,
+                            AreaEffectPhase.Entered
+                        );
                     }
                 }
             }
@@ -438,12 +492,14 @@ public sealed class AreaSystem : ISystem
         foreach (var area in world.Query<AreaState, Position>())
         {
             var state = world.Read<AreaState>(area);
-            if (Contains(_staged, area)
+            if (
+                Contains(_staged, area)
                 || !context.Content.Definitions.Areas.TryGet(state.Definition, out var definition)
                 || definition.IsTrap
                 || tick < state.WarningUntilTick
                 || state.PulsesLeft == 0
-                || tick < state.NextPulseTick)
+                || tick < state.NextPulseTick
+            )
             {
                 continue;
             }
@@ -457,15 +513,18 @@ public sealed class AreaSystem : ISystem
                 for (var index = 0; index < _candidates.Count; index++)
                 {
                     var entity = _candidates[index];
-                    if (!world.Has<Position>(entity)
+                    if (
+                        !world.Has<Position>(entity)
                         || !world.Has<VitalPools>(entity)
-                        || world.Read<VitalPools>(entity).IsDead)
+                        || world.Read<VitalPools>(entity).IsDead
+                    )
                     {
                         continue;
                     }
 
                     var position = world.Read<Position>(entity);
-                    if (position.Map != areaPosition.Map
+                    if (
+                        position.Map != areaPosition.Map
                         || !Floors.Meet(context.Content.Maps, areaPosition, position)
                         || !AreaGeometry.Contains(
                             state.Shape,
@@ -474,13 +533,24 @@ public sealed class AreaSystem : ISystem
                             state.LengthTiles,
                             state.WidthTiles,
                             state.HeightTiles,
-                            position.World)
-                        || !Affects(context, world, state.Source, targets, entity))
+                            position.World
+                        )
+                        || !Affects(context, world, state.Source, targets, entity)
+                    )
                     {
                         continue;
                     }
 
-                    Enqueue(context, world, area, state.Source, entity, state.Definition, definition.StayEffects, AreaEffectPhase.Stayed);
+                    Enqueue(
+                        context,
+                        world,
+                        area,
+                        state.Source,
+                        entity,
+                        state.Definition,
+                        definition.StayEffects,
+                        AreaEffectPhase.Stayed
+                    );
                 }
             }
 
@@ -528,7 +598,7 @@ public sealed class AreaSystem : ISystem
             if (definition.MovePerPulseTiles > 0)
             {
                 var position = world.Read<Position>(area);
-                var moved = Move(context, position, definition.MovePerPulseTiles);
+                var moved = Move(position, definition.MovePerPulseTiles);
                 if (moved != position)
                 {
                     using (var write = world.Write<Position>(area))
@@ -568,7 +638,8 @@ public sealed class AreaSystem : ISystem
         World world,
         EntityHandle source,
         EntityHandle target,
-        AreaDefinition definition)
+        AreaDefinition definition
+    )
     {
         if (definition.EnterEffects.IsDefaultOrEmpty)
         {
@@ -595,12 +666,7 @@ public sealed class AreaSystem : ISystem
             && FightRules.MayHurt(context.Content, world, context.Tick, source, target, _parties, out _);
     }
 
-    private void TriggerTrap(
-        World world,
-        EntityHandle area,
-        in AreaState state,
-        AreaDefinition definition,
-        long tick)
+    private void TriggerTrap(World world, EntityHandle area, in AreaState state, AreaDefinition definition, long tick)
     {
         var remaining = state.PulsesLeft;
         if (remaining > 0)
@@ -636,7 +702,7 @@ public sealed class AreaSystem : ISystem
         }
     }
 
-    private Position Move(in SystemContext context, in Position position, int tiles)
+    private Position Move(in Position position, int tiles)
     {
         var current = position;
         var step = position.Facing.Delta();
@@ -682,7 +748,8 @@ public sealed class AreaSystem : ISystem
         var state = world.Read<AreaState>(area);
         _ = context.Content.Definitions.Areas.TryGet(state.Definition, out var definition);
         var map = world.Has<Position>(area) ? world.Read<Position>(area).Map : default;
-        var liveSource = !state.Source.IsNone
+        var liveSource =
+            !state.Source.IsNone
             && world.Entities.IsAlive(state.Source)
             && world.Has<Position>(state.Source)
             && world.Read<Position>(state.Source).Map == map
@@ -696,8 +763,7 @@ public sealed class AreaSystem : ISystem
                 continue;
             }
 
-            if (definition is not null
-                && !(world.Has<VitalPools>(entity) && world.Read<VitalPools>(entity).IsDead))
+            if (definition is not null && !(world.Has<VitalPools>(entity) && world.Read<VitalPools>(entity).IsDead))
             {
                 Enqueue(
                     context,
@@ -708,7 +774,8 @@ public sealed class AreaSystem : ISystem
                     state.Definition,
                     definition.LeaveEffects,
                     AreaEffectPhase.Left,
-                    allowHostile: liveSource);
+                    allowHostile: liveSource
+                );
             }
 
             using var write = world.Write<AreaContact>(entity);
@@ -748,7 +815,8 @@ public sealed class AreaSystem : ISystem
             state.NextPulseTick,
             definition.PulseIntervalTicks,
             state.PulsesLeft,
-            definition.Targets);
+            definition.Targets
+        );
 
     private static TileRect BoundsOf(in Position anchor, in AreaState state)
     {
@@ -757,7 +825,7 @@ public sealed class AreaSystem : ISystem
             return TileRect.Zero;
         }
 
-        const long unit = WorldUnits.PerTile;
+        const long Unit = WorldUnits.PerTile;
         var x = (long)anchor.World.X;
         var y = (long)anchor.World.Y;
         long minX;
@@ -767,7 +835,7 @@ public sealed class AreaSystem : ISystem
         switch (state.Shape)
         {
             case AreaShape.Circle:
-                var radius = (long)state.RadiusTiles * unit;
+                var radius = state.RadiusTiles * Unit;
                 minX = x - radius;
                 maxX = x + radius;
                 minY = y - radius;
@@ -775,8 +843,8 @@ public sealed class AreaSystem : ISystem
                 break;
 
             case AreaShape.Rectangle:
-                var halfWidth = (long)state.WidthTiles * unit / 2;
-                var halfHeight = (long)state.HeightTiles * unit / 2;
+                var halfWidth = state.WidthTiles * Unit / 2;
+                var halfHeight = state.HeightTiles * Unit / 2;
                 minX = x - halfWidth;
                 maxX = x + halfWidth;
                 minY = y - halfHeight;
@@ -784,8 +852,8 @@ public sealed class AreaSystem : ISystem
                 break;
 
             case AreaShape.Line:
-                var length = (long)state.LengthTiles * unit;
-                var half = (long)state.WidthTiles * unit / 2;
+                var length = state.LengthTiles * Unit;
+                var half = state.WidthTiles * Unit / 2;
                 var delta = anchor.Facing.Delta();
                 if (delta.X > 0)
                 {
@@ -819,7 +887,7 @@ public sealed class AreaSystem : ISystem
                 break;
 
             default:
-                var reach = (long)state.LengthTiles * unit;
+                var reach = state.LengthTiles * Unit;
                 minX = x - reach;
                 maxX = x + reach;
                 minY = y - reach;
@@ -833,7 +901,9 @@ public sealed class AreaSystem : ISystem
     }
 
     private static int Clamp(long value) =>
-        value <= int.MinValue ? int.MinValue : value >= int.MaxValue ? int.MaxValue : (int)value;
+        value <= int.MinValue ? int.MinValue
+        : value >= int.MaxValue ? int.MaxValue
+        : (int)value;
 
     private static bool SourceValid(World world, EntityHandle source, MapId map)
     {
@@ -860,7 +930,8 @@ public sealed class AreaSystem : ISystem
         World world,
         EntityHandle source,
         AreaTargets targets,
-        EntityHandle target)
+        EntityHandle target
+    )
     {
         if (target == source)
         {
@@ -877,8 +948,10 @@ public sealed class AreaSystem : ISystem
 
     private bool IsOpponent(in SystemContext context, World world, EntityHandle source, EntityHandle target)
     {
-        if (target == source
-            || StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable))
+        if (
+            target == source
+            || StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable)
+        )
         {
             return false;
         }
@@ -894,8 +967,10 @@ public sealed class AreaSystem : ISystem
         }
 
         return world.Has<NpcState>(target)
-            || (world.Has<PlayerProfile>(target)
-                && FightRules.MayHurt(context.Content, world, context.Tick, source, target, _parties, out _));
+            || (
+                world.Has<PlayerProfile>(target)
+                && FightRules.MayHurt(context.Content, world, context.Tick, source, target, _parties, out _)
+            );
     }
 
     private bool IsAlly(World world, EntityHandle source, EntityHandle target)
@@ -946,11 +1021,14 @@ public sealed class AreaSystem : ISystem
         ContentId<AreaDefinition> definition,
         ImmutableArray<Effect> effects,
         AreaEffectPhase phase,
-        bool allowHostile = true)
+        bool allowHostile = true
+    )
     {
-        if (effects.IsDefaultOrEmpty
+        if (
+            effects.IsDefaultOrEmpty
             || (world.Has<VitalPools>(target) && world.Read<VitalPools>(target).IsDead)
-            || context.Commands is not { } commands)
+            || context.Commands is not { } commands
+        )
         {
             return;
         }
@@ -974,17 +1052,20 @@ public sealed class AreaSystem : ISystem
     }
 
     private static bool IsHostile(Effect effect, ContentSnapshot content) =>
-        effect is DamageEffect
-            or DrainEffect
-            or TakeItemEffect
-            or ChangeClassEffect
-            or ResetStatsEffect
-            or RemoveStatusEffect
-            or WarpEffect
+        effect
+            is DamageEffect
+                or DrainEffect
+                or TakeItemEffect
+                or ChangeClassEffect
+                or ResetStatsEffect
+                or RemoveStatusEffect
+                or WarpEffect
         || effect is ChangeVitalEffect { Amount: < 0 }
         || effect is SetVariableEffect { Operation: VariableOperation.Subtract }
-        || (effect is ApplyStatusEffect apply
-            && StatusRules.FindByKey(content, apply.Status) is { Polarity: StatusPolarity.Negative });
+        || (
+            effect is ApplyStatusEffect apply
+            && StatusRules.FindByKey(content, apply.Status) is { Polarity: StatusPolarity.Negative }
+        );
 
     private static bool Contains(List<EntityHandle> handles, EntityHandle wanted)
     {
@@ -999,6 +1080,5 @@ public sealed class AreaSystem : ISystem
         return false;
     }
 
-    private static long Delay(long tick, long delay) =>
-        tick > long.MaxValue - delay ? long.MaxValue : tick + delay;
+    private static long Delay(long tick, long delay) => tick > long.MaxValue - delay ? long.MaxValue : tick + delay;
 }

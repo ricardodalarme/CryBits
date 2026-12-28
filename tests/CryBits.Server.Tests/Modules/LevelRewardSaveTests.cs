@@ -3,7 +3,6 @@ using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Gameplay.Server.Effects;
 using CryBits.Gameplay.Server.Progression;
 using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Server.Requests;
@@ -85,7 +84,8 @@ public sealed class LevelRewardSaveTests
             zone.Random,
             plan.Boundary.Commands,
             plan.Boundary.Events,
-            plan.Boundary.Structural);
+            plan.Boundary.Structural
+        );
         plan.Graph.ExecutePhase(SystemPhase.Simulation, in context);
 
         Assert.Equal(other, zone.World.Read<PlayerProfile>(player).Class);
@@ -103,38 +103,46 @@ public sealed class LevelRewardSaveTests
             KeepLevelOnChange = false,
         };
         other = second.Id;
-        return content.WithDefinitions(new DefinitionSet(
-            new DefinitionCatalog<ClassDefinition>([.. content.Definitions.Classes.Items, second]),
-            content.Definitions.Items,
-            content.Definitions.Npcs,
-            content.Definitions.Shops,
-            content.Definitions.Tilesets));
+        return content.WithDefinitions(
+            new DefinitionSet(
+                new DefinitionCatalog<ClassDefinition>([.. content.Definitions.Classes.Items, second]),
+                content.Definitions.Items,
+                content.Definitions.Npcs,
+                content.Definitions.Shops,
+                content.Definitions.Tilesets
+            )
+        );
     }
 
     private static ContentSnapshot ContentWithReward()
     {
         var content = OnlineServerHarness.BuildContent();
-        var classes = content.Definitions.Classes.Items.Select(static item => item with
-        {
-            LevelRewards = [new LevelRewardDefinition { Level = 2, StatPoints = 4 }],
-        });
-        return content.WithDefinitions(new DefinitionSet(
-            new DefinitionCatalog<ClassDefinition>(classes),
-            content.Definitions.Items,
-            content.Definitions.Npcs,
-            content.Definitions.Shops,
-            content.Definitions.Tilesets));
+        var classes = content.Definitions.Classes.Items.Select(static item =>
+            item with
+            {
+                LevelRewards = [new LevelRewardDefinition { Level = 2, StatPoints = 4 }],
+            }
+        );
+        return content.WithDefinitions(
+            new DefinitionSet(
+                new DefinitionCatalog<ClassDefinition>(classes),
+                content.Definitions.Items,
+                content.Definitions.Npcs,
+                content.Definitions.Shops,
+                content.Definitions.Tilesets
+            )
+        );
     }
 
     private static (ZoneState Zone, EntityHandle Player) Spawn(
         GameModel model,
         ContentSnapshot content,
-        CharacterRecord record)
+        CharacterRecord record
+    )
     {
-        var world = new CryBits.Simulation.Ecs.World();
+        var world = new Simulation.Ecs.World();
         model.Server().RegisterComponents(world);
-        var zone = new ZoneState(
-            TestData.Zone, world, content, new ZoneSpatialIndex(), 7);
+        var zone = new ZoneState(TestData.Zone, world, content, new ZoneSpatialIndex(), 7);
         var spawn = TestSpawns.Spawn(record, new EntityKey(record.Id));
         var player = new CharacterSpawner().Spawn(zone, content, spawn);
         Assert.True(player.IsSuccess);
@@ -148,8 +156,16 @@ public sealed class LevelRewardSaveTests
         new CharacterSaveSystem(sink).Execute(in context);
         var snapshot = Assert.Single(sink.Snapshots);
         Assert.True(
-            CharacterSaves.TryApply(record, in snapshot, Written, record.State.PlayedTicks, out var saved, out var error),
-            error);
+            CharacterSaves.TryApply(
+                record,
+                in snapshot,
+                Written,
+                record.State.PlayedTicks,
+                out var saved,
+                out var error
+            ),
+            error
+        );
         var decoded = CharacterStateJson.TryDeserialize(CharacterStateJson.Serialize(saved.State));
         Assert.True(decoded.IsSuccess);
         return saved.WithState(decoded.Value, saved.ContentRevision, saved.UpdatedAt, saved.LastSeenAt);
@@ -161,15 +177,17 @@ public sealed class LevelRewardSaveTests
         new LevelRewardSystem().Execute(in context);
     }
 
-    private static SystemContext Context(ZoneState zone, ContentSnapshot content) => new(
-        zone.World,
-        content,
-        TickContext.Create(new Tick(5), new TickRate(30), content.Revision, 7),
-        zone.Spatial,
-        zone.Random,
-        new CommandBuffer(),
-        new EventBuffer(),
-        null);
+    private static SystemContext Context(ZoneState zone, ContentSnapshot content) =>
+        new(
+            zone.World,
+            content,
+            TickContext.Create(new Tick(5), new TickRate(30), content.Revision, 7),
+            zone.Spatial,
+            zone.Random,
+            new CommandBuffer(),
+            new EventBuffer(),
+            null
+        );
 
     private sealed class RecordingSink : ICharacterSaveSink
     {

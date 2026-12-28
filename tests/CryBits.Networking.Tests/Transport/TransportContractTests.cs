@@ -1,8 +1,7 @@
 using CryBits.Networking.Abstractions;
-using CryBits.Networking.Channels;
 using CryBits.Networking.Loopback;
 
-namespace CryBits.Networking.Tests;
+namespace CryBits.Networking.Tests.Transport;
 
 public sealed class TransportContractTests
 {
@@ -25,8 +24,9 @@ public sealed class TransportContractTests
         var network = new LoopbackNetwork();
         await using var client = network.CreateClient();
 
-        var error = await Assert.ThrowsAsync<TransportException>(
-            async () => await client.ConnectAsync(new TransportAddress("127.0.0.1", 9), TestContext.Current.CancellationToken));
+        var error = await Assert.ThrowsAsync<TransportException>(async () =>
+            await client.ConnectAsync(new TransportAddress("127.0.0.1", 9), TestContext.Current.CancellationToken)
+        );
 
         Assert.Equal(TransportErrorCode.Unsupported, error.TransportErrorValue.Code);
     }
@@ -39,8 +39,9 @@ public sealed class TransportContractTests
 
         try
         {
-            Assert.Throws<InvalidOperationException>(
-                () => network.CreateListener(new TransportAddress("127.0.0.1", 47100)));
+            Assert.Throws<InvalidOperationException>(() =>
+                network.CreateListener(new TransportAddress("127.0.0.1", 47100))
+            );
         }
         finally
         {
@@ -98,7 +99,11 @@ public sealed class TransportContractTests
         await using var fixture = await LoopbackFixture.CreateAsync();
         var payload = TestSessions.Payload(42);
 
-        await fixture.Client.SendAsync(payload, TestSessions.Send(channel, delivery), TestContext.Current.CancellationToken);
+        await fixture.Client.SendAsync(
+            payload,
+            TestSessions.Send(channel, delivery),
+            TestContext.Current.CancellationToken
+        );
         fixture.Network.Pump(TimeSpan.Zero);
 
         var result = await TestSessions.ReceiveAsync(fixture.Server);
@@ -115,7 +120,11 @@ public sealed class TransportContractTests
         await using var fixture = await LoopbackFixture.CreateAsync();
         var payload = new byte[] { 1, 2, 3 };
 
-        await fixture.Client.SendAsync(payload, TestSessions.Send(ChannelKind.Commands), TestContext.Current.CancellationToken);
+        await fixture.Client.SendAsync(
+            payload,
+            TestSessions.Send(ChannelKind.Commands),
+            TestContext.Current.CancellationToken
+        );
         payload[0] = 99;
         fixture.Network.Pump(TimeSpan.Zero);
 
@@ -129,11 +138,13 @@ public sealed class TransportContractTests
     {
         await using var fixture = await LoopbackFixture.CreateAsync();
 
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            async () => await fixture.Client.SendAsync(
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
+            await fixture.Client.SendAsync(
                 TestSessions.Payload(1),
                 new SendOptions((ChannelKind)17, DeliveryMode.ReliableOrdered),
-                TestContext.Current.CancellationToken));
+                TestContext.Current.CancellationToken
+            )
+        );
     }
 
     [Fact]
@@ -141,10 +152,12 @@ public sealed class TransportContractTests
     {
         await using var fixture = await LoopbackFixture.CreateAsync();
 
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            async () => await fixture.Client.SendAsync(
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
+            await fixture.Client.SendAsync(
                 TestSessions.Payload(1),
                 new SendOptions(ChannelKind.Control, (DeliveryMode)17),
-                TestContext.Current.CancellationToken));
+                TestContext.Current.CancellationToken
+            )
+        );
     }
 }

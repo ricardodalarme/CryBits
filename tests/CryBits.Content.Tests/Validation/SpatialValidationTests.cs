@@ -1,8 +1,8 @@
+using System.Collections.Immutable;
 using CryBits.Content.Maps;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Tests.Validation;
 
@@ -21,7 +21,8 @@ public sealed class SpatialValidationTests
             report,
             ValidationCodes.EmptyBounds,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}")
+        );
     }
 
     /// <summary>A spawn outside the map bounds is reported.</summary>
@@ -39,7 +40,8 @@ public sealed class SpatialValidationTests
             report,
             ValidationCodes.OutOfBounds,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/spawn/7"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/spawn/7")
+        );
     }
 
     /// <summary>An NPC placement outside the map bounds is reported.</summary>
@@ -66,7 +68,8 @@ public sealed class SpatialValidationTests
             [
                 new WarpEdge(
                     new TilePosition(12, 12),
-                    new WarpTarget(ValidationTestData.SecondMapId, new TilePosition(99, 99), Direction.Up)),
+                    new WarpTarget(ValidationTestData.SecondMapId, new TilePosition(99, 99), Direction.Up)
+                ),
             ],
         };
 
@@ -82,13 +85,15 @@ public sealed class SpatialValidationTests
         var chunks = new[] { ValidationTestData.CreateChunk(new ChunkCoord(5, 5)) };
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshotWithFirstMap(ValidationTestData.CreateFirstDefinition(), chunks));
+            ValidationTestData.CreateSnapshotWithFirstMap(ValidationTestData.CreateFirstDefinition(), chunks)
+        );
 
         ValidationAssertions.AssertContains(
             report,
             ValidationCodes.InvalidChunk,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/chunk/5,5"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/chunk/5,5")
+        );
     }
 
     /// <summary>A spawn on a blocked tile is reported.</summary>
@@ -106,7 +111,8 @@ public sealed class SpatialValidationTests
             report,
             ValidationCodes.BlockedTile,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/spawn/1"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/spawn/1")
+        );
     }
 
     /// <summary>A blocked NPC placement is reported.</summary>
@@ -133,7 +139,12 @@ public sealed class SpatialValidationTests
             [
                 new WarpEdge(
                     new TilePosition(12, 12),
-                    new WarpTarget(ValidationTestData.SecondMapId, ValidationTestData.SecondMapBlockedTile, Direction.Up)),
+                    new WarpTarget(
+                        ValidationTestData.SecondMapId,
+                        ValidationTestData.SecondMapBlockedTile,
+                        Direction.Up
+                    )
+                ),
             ],
         };
 
@@ -154,7 +165,8 @@ public sealed class SpatialValidationTests
             report,
             ValidationCodes.OutOfBounds,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"class/{ValidationTestData.ClassId.Value:D}"));
+            FormattableString.Invariant($"class/{ValidationTestData.ClassId.Value:D}")
+        );
     }
 
     /// <summary>A tile attribute whose spawn mirror disagrees with its tile is reported.</summary>
@@ -162,16 +174,12 @@ public sealed class SpatialValidationTests
     public void Attribute_spawn_mirror_mismatch_is_reported()
     {
         var tile = new TilePosition(10, 10);
-        var localIndex = TileGeometry.LocalIndex(
-            TileGeometry.LocalX(tile),
-            TileGeometry.LocalY(tile));
+        var localIndex = TileGeometry.LocalIndex(TileGeometry.LocalX(tile), TileGeometry.LocalY(tile));
 
         var attributes = ImmutableDictionary<int, TileAttribute>.Empty.Add(
             localIndex,
-            new TileAttribute
-            {
-                Spawn = new SpawnPoint(2, new TilePosition(11, 11), Direction.Down, SpawnKind.Player),
-            });
+            new TileAttribute { Spawn = new SpawnPoint(2, new TilePosition(11, 11), Direction.Down, SpawnKind.Player) }
+        );
 
         var chunks = new[]
         {
@@ -179,21 +187,23 @@ public sealed class SpatialValidationTests
         };
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshotWithFirstMap(ValidationTestData.CreateFirstDefinition(), chunks));
+            ValidationTestData.CreateSnapshotWithFirstMap(ValidationTestData.CreateFirstDefinition(), chunks)
+        );
 
         ValidationAssertions.AssertContains(
             report,
             ValidationCodes.InvalidAttribute,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/chunk/0,0"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/chunk/0,0")
+        );
     }
 
     /// <summary>Stairs that touch no bridge, and a bridge no stairs touch, are warned about.</summary>
     [Fact]
     public void Stairs_to_nowhere_and_a_bridge_without_stairs_are_warned_about()
     {
-        var attributes = ImmutableDictionary<int, TileAttribute>.Empty
-            .Add(TileGeometry.LocalIndex(3, 3), new TileAttribute { Stairs = true })
+        var attributes = ImmutableDictionary<int, TileAttribute>
+            .Empty.Add(TileGeometry.LocalIndex(3, 3), new TileAttribute { Stairs = true })
             .Add(TileGeometry.LocalIndex(8, 3), new TileAttribute { Bridge = true });
         var chunks = new[]
         {
@@ -201,11 +211,22 @@ public sealed class SpatialValidationTests
         };
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshotWithFirstMap(ValidationTestData.CreateFirstDefinition(), chunks));
+            ValidationTestData.CreateSnapshotWithFirstMap(ValidationTestData.CreateFirstDefinition(), chunks)
+        );
 
         var source = FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}");
-        ValidationAssertions.AssertContains(report, ValidationCodes.StairsToNowhere, DiagnosticSeverity.Warning, source);
-        ValidationAssertions.AssertContains(report, ValidationCodes.BridgeWithoutStairs, DiagnosticSeverity.Warning, source);
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.StairsToNowhere,
+            DiagnosticSeverity.Warning,
+            source
+        );
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.BridgeWithoutStairs,
+            DiagnosticSeverity.Warning,
+            source
+        );
     }
 
     /// <summary>A blocked attribute marker turns a spawn into a blocked-tile diagnostic.</summary>
@@ -213,13 +234,12 @@ public sealed class SpatialValidationTests
     public void Attribute_blocked_marker_blocks_a_spawn()
     {
         var tile = new TilePosition(10, 10);
-        var localIndex = TileGeometry.LocalIndex(
-            TileGeometry.LocalX(tile),
-            TileGeometry.LocalY(tile));
+        var localIndex = TileGeometry.LocalIndex(TileGeometry.LocalX(tile), TileGeometry.LocalY(tile));
 
         var attributes = ImmutableDictionary<int, TileAttribute>.Empty.Add(
             localIndex,
-            new TileAttribute { Blocked = true });
+            new TileAttribute { Blocked = true }
+        );
 
         var chunks = new[]
         {
@@ -227,7 +247,8 @@ public sealed class SpatialValidationTests
         };
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshotWithFirstMap(ValidationTestData.CreateFirstDefinition(), chunks));
+            ValidationTestData.CreateSnapshotWithFirstMap(ValidationTestData.CreateFirstDefinition(), chunks)
+        );
 
         ValidationAssertions.AssertContains(report, ValidationCodes.BlockedTile);
     }
@@ -242,7 +263,8 @@ public sealed class SpatialValidationTests
             [
                 new WarpEdge(
                     new TilePosition(64, 5),
-                    new WarpTarget(ValidationTestData.SecondMapId, new TilePosition(1, 1), Direction.Up)),
+                    new WarpTarget(ValidationTestData.SecondMapId, new TilePosition(1, 1), Direction.Up)
+                ),
             ],
         };
 
@@ -252,7 +274,8 @@ public sealed class SpatialValidationTests
             report,
             ValidationCodes.OutOfBounds,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/warp/64,5"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/warp/64,5")
+        );
     }
 
     /// <summary>A class start on a blocked tile is reported.</summary>
@@ -270,7 +293,8 @@ public sealed class SpatialValidationTests
             report,
             ValidationCodes.BlockedTile,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"class/{ValidationTestData.ClassId.Value:D}"));
+            FormattableString.Invariant($"class/{ValidationTestData.ClassId.Value:D}")
+        );
     }
 
     /// <summary>Extreme bounds report their overflow instead of silently skipping chunk checks.</summary>
@@ -288,7 +312,8 @@ public sealed class SpatialValidationTests
             report,
             ValidationCodes.InvalidBounds,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}")
+        );
     }
 
     /// <summary>A chunk payload without its manifest entry is reported.</summary>
@@ -299,18 +324,21 @@ public sealed class SpatialValidationTests
         var chunk = ValidationTestData.CreateChunkForDefinition(
             definition,
             new ChunkCoord(0, 0),
-            [ValidationTestData.FirstMapBlockedTile]);
+            [ValidationTestData.FirstMapBlockedTile]
+        );
         var payloads = ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(chunk.Coord, chunk);
         var map = new MapContent(definition, payloads);
 
         var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshot(maps: [map, ValidationTestData.CreateSecondMap()]));
+            ValidationTestData.CreateSnapshot(maps: [map, ValidationTestData.CreateSecondMap()])
+        );
 
         ValidationAssertions.AssertContains(
             report,
             ValidationCodes.InvalidManifest,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}")
+        );
     }
 
     /// <summary>A spawn mirror without an authored spawn point is reported.</summary>
@@ -321,21 +349,18 @@ public sealed class SpatialValidationTests
         var baseChunk = ValidationTestData.CreateChunkForDefinition(
             definition,
             new ChunkCoord(0, 0),
-            [ValidationTestData.FirstMapBlockedTile]);
+            [ValidationTestData.FirstMapBlockedTile]
+        );
         var tile = new TilePosition(20, 20);
-        var empty = new TileAttribute
-        {
-            Spawn = new SpawnPoint(9, tile, Direction.Down, SpawnKind.Player),
-        };
+        var empty = new TileAttribute { Spawn = new SpawnPoint(9, tile, Direction.Down, SpawnKind.Player) };
         var chunk = WithAttribute(baseChunk, tile, empty);
 
-        var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshotWithFirstMap(definition, [chunk]));
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition, [chunk]));
 
-        Assert.Contains(
-            report.Diagnostics,
-            diagnostic => diagnostic.Code == ValidationCodes.InvalidAttribute
-                && diagnostic.Message.Contains("spawn mirror at 20,20", StringComparison.Ordinal));
+        Assert.Contains(report.Diagnostics, diagnostic =>
+            diagnostic.Code == ValidationCodes.InvalidAttribute
+            && diagnostic.Message.Contains("spawn mirror at 20,20", StringComparison.Ordinal)
+        );
     }
 
     /// <summary>A warp mirror whose target differs from the authored edge is reported.</summary>
@@ -346,7 +371,8 @@ public sealed class SpatialValidationTests
         var baseChunk = ValidationTestData.CreateChunkForDefinition(
             definition,
             new ChunkCoord(0, 0),
-            [ValidationTestData.FirstMapBlockedTile]);
+            [ValidationTestData.FirstMapBlockedTile]
+        );
         var tile = new TilePosition(12, 12);
         var mirror = new TileAttribute
         {
@@ -354,13 +380,12 @@ public sealed class SpatialValidationTests
         };
         var chunk = WithAttribute(baseChunk, tile, mirror);
 
-        var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshotWithFirstMap(definition, [chunk]));
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition, [chunk]));
 
-        Assert.Contains(
-            report.Diagnostics,
-            diagnostic => diagnostic.Code == ValidationCodes.InvalidAttribute
-                && diagnostic.Message.Contains("warp mirror at 12,12", StringComparison.Ordinal));
+        Assert.Contains(report.Diagnostics, diagnostic =>
+            diagnostic.Code == ValidationCodes.InvalidAttribute
+            && diagnostic.Message.Contains("warp mirror at 12,12", StringComparison.Ordinal)
+        );
     }
 
     /// <summary>An authored spawn, NPC placement, and warp that have no mirror are reported.</summary>
@@ -368,26 +393,31 @@ public sealed class SpatialValidationTests
     public void Authored_records_without_mirrors_are_reported()
     {
         var definition = ValidationTestData.CreateFirstDefinition();
-        var chunks = new[] { ValidationTestData.CreateChunk(new ChunkCoord(0, 0), [ValidationTestData.FirstMapBlockedTile]) };
+        var chunks = new[]
+        {
+            ValidationTestData.CreateChunk(new ChunkCoord(0, 0), [ValidationTestData.FirstMapBlockedTile]),
+        };
 
-        var report = ContentValidator.Validate(
-            ValidationTestData.CreateSnapshotWithFirstMap(definition, chunks));
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition, chunks));
 
         ValidationAssertions.AssertContains(
             report,
             ValidationCodes.InvalidAttribute,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/spawn/1"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/spawn/1")
+        );
         ValidationAssertions.AssertContains(
             report,
             ValidationCodes.InvalidAttribute,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/npc/8,8"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/npc/8,8")
+        );
         ValidationAssertions.AssertContains(
             report,
             ValidationCodes.InvalidAttribute,
             DiagnosticSeverity.Error,
-            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/warp/12,12"));
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/warp/12,12")
+        );
     }
 
     private static MapChunk WithAttribute(MapChunk chunk, TilePosition tile, TileAttribute attribute) =>
@@ -398,5 +428,6 @@ public sealed class SpatialValidationTests
             chunk.Ground,
             chunk.Fringe,
             chunk.Collision,
-            chunk.Attributes.SetItem(TileGeometry.LocalIndex(tile), attribute));
+            chunk.Attributes.SetItem(TileGeometry.LocalIndex(tile), attribute)
+        );
 }

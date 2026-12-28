@@ -9,10 +9,6 @@ public sealed class GroundItemsModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game
-            .AddCommand<DropItem>()
-            .AddCommand<PickUpItem>()
-            .AddEvent<ItemDroppedEvent>()
-            .AddEvent<ItemPickedUpEvent>();
+        game.AddCommand<DropItem>().AddCommand<PickUpItem>().AddEvent<ItemDroppedEvent>().AddEvent<ItemPickedUpEvent>();
     }
 }

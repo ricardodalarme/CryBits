@@ -1,4 +1,5 @@
 using CryBits.Contracts.Modules;
+
 namespace CryBits.Gameplay.Shared.Maps;
 
 /// <summary>

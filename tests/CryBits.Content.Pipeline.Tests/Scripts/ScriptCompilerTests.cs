@@ -1,7 +1,7 @@
-using CryBits.Content.Pipeline.Scripts;
-using CryBits.Core.Diagnostics;
 using System.Globalization;
 using System.Text;
+using CryBits.Content.Pipeline.Scripts;
+using CryBits.Core.Diagnostics;
 
 namespace CryBits.Content.Pipeline.Tests.Scripts;
 
@@ -60,11 +60,11 @@ public sealed class ScriptCompilerTests
     [Fact]
     public void Line_endings_of_script_files_do_not_change_the_assembly()
     {
-        const string source = "public static class A\n{\n    public const string Text = @\"one\ntwo\";\n}\n";
+        const string Source = "public static class A\n{\n    public const string Text = @\"one\ntwo\";\n}\n";
         using var lineFeeds = ScriptTestDirectory.Create();
         using var windows = ScriptTestDirectory.Create();
-        lineFeeds.Write("a.cs", source);
-        windows.Write("a.cs", source.ReplaceLineEndings("\r\n"));
+        lineFeeds.Write("a.cs", Source);
+        windows.Write("a.cs", Source.ReplaceLineEndings("\r\n"));
 
         var first = new ScriptCompiler().CompileDirectory(lineFeeds.Root);
         var second = new ScriptCompiler().CompileDirectory(windows.Root);
@@ -79,16 +79,14 @@ public sealed class ScriptCompilerTests
     {
         var reference = ScriptTestApi.Reference;
         var compiler = new ScriptCompiler();
-        var request = new ScriptCompilationRequest(
-        [
+        var request = new ScriptCompilationRequest([
             new ScriptSource("b.cs", "using Api; public static class B { public static void Run() { } }"),
             new ScriptSource("a.cs", "using Api; public static class A { public static void Run() { } }"),
         ])
         {
             References = [reference],
         };
-        var reversed = new ScriptCompilationRequest(
-        [
+        var reversed = new ScriptCompilationRequest([
             new ScriptSource("a.cs", "using Api; public static class A { public static void Run() { } }"),
             new ScriptSource("b.cs", "using Api; public static class B { public static void Run() { } }"),
         ])
@@ -145,7 +143,9 @@ public sealed class ScriptCompilerTests
         var result = new ScriptCompiler().Compile(ScriptRequests.One(source, ScriptTestApi.Reference, "Probe.cs"));
 
         Assert.False(result.Success);
-        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code.StartsWith("content.script.blocked.", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, diagnostic =>
+            diagnostic.Code.StartsWith("content.script.blocked.", StringComparison.Ordinal)
+        );
     }
 
     /// <summary>The emitted assembly carries no script path or debug file name.</summary>
@@ -154,7 +154,8 @@ public sealed class ScriptCompilerTests
     {
         var reference = ScriptTestApi.Reference;
         var result = new ScriptCompiler().Compile(
-            ScriptRequests.One(ScriptRequests.MagicChest, reference, "scripts/MagicChest.cs"));
+            ScriptRequests.One(ScriptRequests.MagicChest, reference, "scripts/MagicChest.cs")
+        );
 
         Assert.True(result.Success, ScriptTestApi.Describe(result));
         var text = Encoding.UTF8.GetString(result.AssemblyBytes.AsSpan());
@@ -219,7 +220,9 @@ public sealed class ScriptCompilerTests
     {
         var compiler = new ScriptCompiler();
 
-        var result = compiler.CompileDirectory(Path.Combine(Path.GetTempPath(), "crybits-missing-" + Guid.NewGuid().ToString("N")));
+        var result = compiler.CompileDirectory(
+            Path.Combine(Path.GetTempPath(), "crybits-missing-" + Guid.NewGuid().ToString("N"))
+        );
 
         Assert.False(result.Success);
         var diagnostic = Assert.Single(result.Diagnostics);
@@ -233,7 +236,10 @@ public sealed class ScriptCompilerTests
     {
         using var directory = ScriptTestDirectory.Create();
         directory.Write("MagicChest.cs", ScriptRequests.MagicChest);
-        directory.Write("shop/Helper.cs", "using Api; public static class ShopHelper { public static void Open(EventContext e) { e.Say(e.Levl.ToString()); } }");
+        directory.Write(
+            "shop/Helper.cs",
+            "using Api; public static class ShopHelper { public static void Open(EventContext e) { e.Say(e.Levl.ToString()); } }"
+        );
         var reference = ScriptTestApi.Reference;
         var compiler = new ScriptCompiler();
 
@@ -317,11 +323,9 @@ public sealed class ScriptCompilerTests
         var first = compiler.Compile(new ScriptCompilationRequest([source]) { References = [reference] });
         Assert.True(first.Success, ScriptTestApi.Describe(first));
 
-        var renamed = compiler.Compile(new ScriptCompilationRequest([source])
-        {
-            References = [reference],
-            AssemblyName = "OtherScripts",
-        });
+        var renamed = compiler.Compile(
+            new ScriptCompilationRequest([source]) { References = [reference], AssemblyName = "OtherScripts" }
+        );
         Assert.True(renamed.Success, ScriptTestApi.Describe(renamed));
         Assert.False(renamed.FromCache);
         Assert.NotEqual(first.AssemblyBytes, renamed.AssemblyBytes);
@@ -329,10 +333,10 @@ public sealed class ScriptCompilerTests
         var withoutApi = compiler.Compile(new ScriptCompilationRequest([source]));
         Assert.False(withoutApi.Success);
         Assert.False(withoutApi.FromCache);
-        Assert.Contains(
-            withoutApi.Diagnostics,
-            static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error
-                && diagnostic.Code.StartsWith("CS", StringComparison.Ordinal));
+        Assert.Contains(withoutApi.Diagnostics, static diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+            && diagnostic.Code.StartsWith("CS", StringComparison.Ordinal)
+        );
     }
 
     /// <summary>An empty reference set fails with a clear diagnostic instead of a Roslyn error.</summary>
@@ -341,8 +345,9 @@ public sealed class ScriptCompilerTests
     {
         var compiler = new ScriptCompiler(ScriptReferenceSet.Empty);
 
-        var result = compiler.Compile(new ScriptCompilationRequest(
-            [new ScriptSource("MagicChest.cs", "public static class MagicChest { }")]));
+        var result = compiler.Compile(
+            new ScriptCompilationRequest([new ScriptSource("MagicChest.cs", "public static class MagicChest { }")])
+        );
 
         Assert.False(result.Success);
         Assert.Empty(result.AssemblyBytes);
@@ -393,11 +398,9 @@ public sealed class ScriptCompilerTests
         var before = ScriptLoadProbe.Count;
         var compiler = new ScriptCompiler();
 
-        var result = compiler.Compile(new ScriptCompilationRequest(
-            [new ScriptSource("Loader.cs", source)])
-        {
-            References = [probeReference],
-        });
+        var result = compiler.Compile(
+            new ScriptCompilationRequest([new ScriptSource("Loader.cs", source)]) { References = [probeReference] }
+        );
 
         Assert.True(result.Success, ScriptTestApi.Describe(result));
         Assert.NotEmpty(result.AssemblyBytes);
@@ -414,18 +417,16 @@ public sealed class ScriptCompilerTests
         Assert.True(single.Success, ScriptTestApi.Describe(single));
 
         var sameName = new ScriptReferenceAssembly(reference.Name, reference.Image);
-        var repeated = new ScriptCompiler().Compile(new ScriptCompilationRequest([source])
-        {
-            References = [reference, sameName],
-        });
+        var repeated = new ScriptCompiler().Compile(
+            new ScriptCompilationRequest([source]) { References = [reference, sameName] }
+        );
         Assert.True(repeated.Success, ScriptTestApi.Describe(repeated));
         Assert.Equal(single.AssemblyBytes, repeated.AssemblyBytes);
 
         var sameImage = new ScriptReferenceAssembly("Alias.dll", reference.Image);
-        var aliased = new ScriptCompiler().Compile(new ScriptCompilationRequest([source])
-        {
-            References = [reference, sameImage],
-        });
+        var aliased = new ScriptCompiler().Compile(
+            new ScriptCompilationRequest([source]) { References = [reference, sameImage] }
+        );
         Assert.True(aliased.Success, ScriptTestApi.Describe(aliased));
         Assert.Equal(single.AssemblyBytes, aliased.AssemblyBytes);
     }
@@ -435,9 +436,7 @@ public sealed class ScriptCompilerTests
     public void Compile_rejects_conflicting_reference_images()
     {
         var reference = ScriptTestApi.Reference;
-        var changedImage = reference.Image.SetItem(
-            reference.Image.Length - 1,
-            (byte)(reference.Image[reference.Image.Length - 1] ^ 0xFF));
+        var changedImage = reference.Image.SetItem(reference.Image.Length - 1, (byte)(reference.Image[^1] ^ 0xFF));
         var conflicting = new ScriptReferenceAssembly(reference.Name, changedImage);
         var request = new ScriptCompilationRequest([new ScriptSource("MagicChest.cs", ScriptRequests.MagicChest)])
         {
@@ -469,9 +468,9 @@ public sealed class ScriptCompilerTests
     {
         var set = ScriptReferenceSet.LoadEmbedded();
 
-        Assert.DoesNotContain(
-            set.Assemblies,
-            static reference => string.Equals(reference.Name, "Microsoft.CSharp.dll", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(set.Assemblies, static reference =>
+            string.Equals(reference.Name, "Microsoft.CSharp.dll", StringComparison.OrdinalIgnoreCase)
+        );
     }
 
     /// <summary>A reference set refuses Microsoft.CSharp and a directory scan skips it.</summary>
@@ -480,12 +479,13 @@ public sealed class ScriptCompilerTests
     {
         var image = ScriptTestApi.Reference.Image;
 
-        Assert.Throws<ArgumentException>(() => new ScriptReferenceSet(
-            [new ScriptReferenceAssembly("Microsoft.CSharp.dll", image)]));
+        Assert.Throws<ArgumentException>(() =>
+            new ScriptReferenceSet([new ScriptReferenceAssembly("Microsoft.CSharp.dll", image)])
+        );
 
         using var directory = ScriptTestDirectory.Create();
         Directory.CreateDirectory(directory.Root);
-        File.WriteAllBytes(Path.Combine(directory.Root, "Microsoft.CSharp.dll"), image.ToArray());
+        File.WriteAllBytes(Path.Combine(directory.Root, "Microsoft.CSharp.dll"), [.. image]);
         var set = ScriptReferenceSet.FromDirectory(directory.Root);
         Assert.True(set.IsEmpty);
     }
@@ -505,8 +505,7 @@ public sealed class ScriptCompilerTests
             }
             """;
 
-        var result = new ScriptCompiler().Compile(
-            ScriptRequests.One(source, ScriptTestApi.Reference, "Helper.cs"));
+        var result = new ScriptCompiler().Compile(ScriptRequests.One(source, ScriptTestApi.Reference, "Helper.cs"));
 
         Assert.False(result.Success);
         var diagnostic = result.Diagnostics.Single(static item => item.Code == "CS0246");
@@ -531,8 +530,7 @@ public sealed class ScriptCompilerTests
             }
             """;
 
-        var result = new ScriptCompiler().Compile(
-            ScriptRequests.One(source, ScriptTestApi.Reference, "Helper.cs"));
+        var result = new ScriptCompiler().Compile(ScriptRequests.One(source, ScriptTestApi.Reference, "Helper.cs"));
 
         Assert.False(result.Success);
         var diagnostic = result.Diagnostics.Single(static item => item.Code == "CS1002");

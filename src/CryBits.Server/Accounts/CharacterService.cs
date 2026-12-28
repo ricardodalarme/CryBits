@@ -1,20 +1,19 @@
+using System.Collections.Immutable;
+using System.Reflection;
+using System.Text.Json;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
-using CryBits.Core.Time;
-using CryBits.Gameplay.Shared.Characters;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
+using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Server.Admin;
 using CryBits.Server.Saving;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using System.Collections.Immutable;
-using System.Reflection;
-using System.Text.Json;
 
 namespace CryBits.Server.Accounts;
 
@@ -25,7 +24,7 @@ namespace CryBits.Server.Accounts;
 /// Every database call opens its own scope and runs on the calling thread's async continuation. The
 /// tick thread never calls this service; a session actor invokes it at an off-tick boundary.
 /// </remarks>
-public sealed class CharacterService : ICharacterService
+public sealed class CharacterService : ICharacterService, IDisposable
 {
     /// <summary>How many characters one account may own; the protocol lists this many.</summary>
     public const int MaxPerAccount = 8;
@@ -57,7 +56,8 @@ public sealed class CharacterService : ICharacterService
         ModerationCache? moderation = null,
         DeletedCharacters? deletedCharacters = null,
         BankLedger? banks = null,
-        ILogger<CharacterService>? logger = null)
+        ILogger<CharacterService>? logger = null
+    )
     {
         _deleted = deletedCharacters;
         _banks = banks;
@@ -69,14 +69,19 @@ public sealed class CharacterService : ICharacterService
     }
 
     /// <inheritdoc />
+    public void Dispose() => _createGate.Dispose();
+
+    /// <inheritdoc />
     public async Task<Result<ImmutableArray<CharacterListEntry>>> ListAsync(
         Guid accountId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (accountId == Guid.Empty)
         {
             return Result<ImmutableArray<CharacterListEntry>>.Fail(
-                CharacterErrors.NotFoundError("An account identity must not be empty."));
+                CharacterErrors.NotFoundError("An account identity must not be empty.")
+            );
         }
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
@@ -84,20 +89,24 @@ public sealed class CharacterService : ICharacterService
         if (records.IsFailure)
         {
             return Result<ImmutableArray<CharacterListEntry>>.Fail(
-                CharacterErrors.PersistenceFailedError(records.Error));
+                CharacterErrors.PersistenceFailedError(records.Error)
+            );
         }
 
         var entries = ImmutableArray.CreateBuilder<CharacterListEntry>(records.Value.Length);
         foreach (var record in records.Value)
         {
-            entries.Add(new CharacterListEntry(
-                record.Id,
-                record.NameDisplay,
-                record.ClassId,
-                record.State.Level,
-                SavedLook(record.State),
-                record.State.Equipment,
-                record.State.CustomEquipment));
+            entries.Add(
+                new CharacterListEntry(
+                    record.Id,
+                    record.NameDisplay,
+                    record.ClassId,
+                    record.State.Level,
+                    SavedLook(record.State),
+                    record.State.Equipment,
+                    record.State.CustomEquipment
+                )
+            );
         }
 
         return Result<ImmutableArray<CharacterListEntry>>.Ok(entries.MoveToImmutable());
@@ -107,14 +116,16 @@ public sealed class CharacterService : ICharacterService
     public async Task<Result<CharacterRecord>> CreateAsync(
         Guid accountId,
         CreateCharacterRequest request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(request);
 
         if (accountId == Guid.Empty)
         {
             return Result<CharacterRecord>.Fail(
-                CharacterErrors.NotFoundError("An account identity must not be empty."));
+                CharacterErrors.NotFoundError("An account identity must not be empty.")
+            );
         }
 
         var name = request.DisplayName?.Trim() ?? string.Empty;
@@ -122,19 +133,21 @@ public sealed class CharacterService : ICharacterService
         {
             return Result<CharacterRecord>.Fail(
                 CharacterErrors.InvalidNameError(
-                    $"A character name must be {NameRules.MinNameLength} to {NameRules.MaxCharacterNameLength} letters, digits or spaces."));
+                    $"A character name must be {NameRules.MinNameLength} to {NameRules.MaxCharacterNameLength} letters, digits or spaces."
+                )
+            );
         }
 
         if (request.ClassId.IsEmpty || request.Zone.IsEmpty || request.Map.IsEmpty || request.ContentRevision.IsEmpty)
         {
             return Result<CharacterRecord>.Fail(
-                CharacterErrors.MissingStateError("class, zone, map, or content revision"));
+                CharacterErrors.MissingStateError("class, zone, map, or content revision")
+            );
         }
 
         if (request.Level < 1 || request.MaxHp <= 0 || request.MaxMp < 0)
         {
-            return Result<CharacterRecord>.Fail(
-                CharacterErrors.MissingStateError("level or vitals"));
+            return Result<CharacterRecord>.Fail(CharacterErrors.MissingStateError("level or vitals"));
         }
 
         var now = _timeProvider.GetUtcNow();
@@ -146,14 +159,16 @@ public sealed class CharacterService : ICharacterService
             request.ClassId,
             name,
             request.Level,
-            request.Inventory.IsDefault ? ImmutableArray<InventorySlotState>.Empty : request.Inventory,
-            ImmutableArray<EquipmentSlotState>.Empty,
+            request.Inventory.IsDefault ? [] : request.Inventory,
+            [],
             0,
             now,
             NewCharacterSections.Create(
                 request.Level,
                 new VitalPools(request.MaxHp, request.MaxMp, request.MaxHp, request.MaxMp),
-                new ContentId<LookDefinition>(request.LookId)));
+                new ContentId<LookDefinition>(request.LookId)
+            )
+        );
 
         var record = new CharacterRecord(
             Guid.CreateVersion7(),
@@ -166,7 +181,8 @@ public sealed class CharacterService : ICharacterService
             0,
             now,
             now,
-            null);
+            null
+        );
 
         await _createGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -198,7 +214,8 @@ public sealed class CharacterService : ICharacterService
     public async Task<Result> DeleteAsync(
         Guid accountId,
         Guid characterId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
         var loaded = await scope.Characters.GetAsync(characterId, cancellationToken).ConfigureAwait(false);
@@ -210,7 +227,8 @@ public sealed class CharacterService : ICharacterService
         if (loaded.Value.AccountId != accountId)
         {
             return Result.Fail(
-                CharacterErrors.NotOwnedError("The character does not belong to the authenticated account."));
+                CharacterErrors.NotOwnedError("The character does not belong to the authenticated account.")
+            );
         }
 
         using var claim = await _claims.TryClaimAsync(characterId, cancellationToken).ConfigureAwait(false);
@@ -234,12 +252,14 @@ public sealed class CharacterService : ICharacterService
         Guid accountId,
         Guid characterId,
         byte accessLevel,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (accountId == Guid.Empty || characterId == Guid.Empty)
         {
             return Result<CharacterSpawnRequest>.Fail(
-                CharacterErrors.NotFoundError("An account and character identity are required."));
+                CharacterErrors.NotFoundError("An account and character identity are required.")
+            );
         }
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
@@ -253,7 +273,8 @@ public sealed class CharacterService : ICharacterService
         if (record.AccountId != accountId)
         {
             return Result<CharacterSpawnRequest>.Fail(
-                CharacterErrors.NotOwnedError("The character does not belong to the authenticated account."));
+                CharacterErrors.NotOwnedError("The character does not belong to the authenticated account.")
+            );
         }
 
         var staffRole = await scope.StaffRoles.GetAsync(accountId, cancellationToken).ConfigureAwait(false);
@@ -271,7 +292,8 @@ public sealed class CharacterService : ICharacterService
             _logger.LogError(
                 "Reading the staff role of account {AccountId} failed with {ErrorCode}; the character cannot be selected.",
                 accountId,
-                staffRole.Error.Code);
+                staffRole.Error.Code
+            );
             return Result<CharacterSpawnRequest>.Fail(MapPersistenceError(staffRole.Error));
         }
 
@@ -280,7 +302,8 @@ public sealed class CharacterService : ICharacterService
             var account = await scope.Accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false);
             var now = _timeProvider.GetUtcNow();
             var mutedUntil = account.IsSuccess ? account.Value.MuteExpiresAt : null;
-            var activeMute = account.IsSuccess
+            var activeMute =
+                account.IsSuccess
                 && (account.Value.Status & AccountStatusPolicy.Muted) != 0
                 && (mutedUntil is null || mutedUntil > now);
             _moderation.Track(characterId, accountId, activeMute, mutedUntil);
@@ -295,26 +318,25 @@ public sealed class CharacterService : ICharacterService
         // A character's durable identity is also its stable world entity key: a reconnect and every party
         // member use the same key, so the world-scoped party aggregate and the character binding agree
         // across sessions instead of minting a fresh key per login.
-        return Result<CharacterSpawnRequest>.Ok(new CharacterSpawnRequest(record, new EntityKey(record.Id), accessLevel, staffRoleId));
+        return Result<CharacterSpawnRequest>.Ok(
+            new CharacterSpawnRequest(record, new EntityKey(record.Id), accessLevel, staffRoleId)
+        );
     }
 
     /// <inheritdoc />
     public async Task<Result<CharacterRecord>> SaveAsync(
         SessionCharacter snapshot,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
         var now = _timeProvider.GetUtcNow();
-        var updated = snapshot.Record.WithState(
-            snapshot.State,
-            snapshot.Record.ContentRevision,
-            now,
-            now);
+        var updated = snapshot.Record.WithState(snapshot.State, snapshot.Record.ContentRevision, now, now);
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
-        var stored = await scope.Characters
-            .UpdateAsync(updated, snapshot.Version, cancellationToken)
+        var stored = await scope
+            .Characters.UpdateAsync(updated, snapshot.Version, cancellationToken)
             .ConfigureAwait(false);
         return stored.IsSuccess
             ? Result<CharacterRecord>.Ok(stored.Value)
@@ -334,7 +356,8 @@ public sealed class CharacterService : ICharacterService
                     var scope = new SaveScope(ContentSnapshot.Empty, Tick.Zero);
                     return Appearance.Load(section.Data, default, in scope).Look.Value;
                 }
-                catch (Exception exception) when (exception is JsonException or FormatException or InvalidOperationException)
+                catch (Exception exception)
+                    when (exception is JsonException or FormatException or InvalidOperationException)
                 {
                     return Guid.Empty;
                 }
@@ -345,9 +368,7 @@ public sealed class CharacterService : ICharacterService
     }
 
     private static Error MapCreateError(Error error) =>
-        error.Code == PersistenceErrors.Duplicate
-            ? CharacterErrors.NameTakenError()
-            : MapPersistenceError(error);
+        error.Code == PersistenceErrors.Duplicate ? CharacterErrors.NameTakenError() : MapPersistenceError(error);
 
     private static Error MapPersistenceError(Error error) =>
         error.Code == PersistenceErrors.NotFound

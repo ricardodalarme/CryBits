@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
@@ -10,7 +11,6 @@ using CryBits.Gameplay.Shared.Maps;
 using CryBits.Server.Sessions;
 using CryBits.Server.Setup;
 using CryBits.Simulation.Zones;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -32,17 +32,21 @@ public sealed class EventWarpAndPlateTests
     private static readonly TilePosition OtherSpot = new(7, 6);
     private static readonly TilePosition OffSpot = new(5, 6);
     private static readonly TilePosition Destination = new(2, 2);
-    private static readonly ContentId<EventDefinition> EventId = new(Guid.Parse("e9000000-0000-4000-8000-000000000001"));
-    private static readonly ContentId<EventDefinition> OtherEventId = new(Guid.Parse("e9000000-0000-4000-8000-000000000002"));
+    private static readonly ContentId<EventDefinition> EventId = new(
+        Guid.Parse("e9000000-0000-4000-8000-000000000001")
+    );
+    private static readonly ContentId<EventDefinition> OtherEventId = new(
+        Guid.Parse("e9000000-0000-4000-8000-000000000002")
+    );
 
     [Fact]
     public async Task A_warp_effect_takes_a_player_to_a_map_of_another_zone()
     {
         await using var harness = NewHarness(Teleporter(), new VariableStore());
         harness.Tick();
-        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        var actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
         harness.Tick();
-        EntityKey key = harness.Zone.World.Entities.Key(actor.SpawnHandle);
+        var key = harness.Zone.World.Entities.Key(actor.SpawnHandle);
 
         StepOnto(harness, actor.SpawnHandle);
         TickTimes(harness, 6);
@@ -61,9 +65,9 @@ public sealed class EventWarpAndPlateTests
         var variables = new VariableStore();
         await using var harness = NewHarness(PressurePlate(), variables);
         harness.Tick();
-        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        var actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
         harness.Tick();
-        EntityHandle player = actor.SpawnHandle;
+        var player = actor.SpawnHandle;
 
         StepOnto(harness, player);
         TickTimes(harness, 4);
@@ -106,9 +110,9 @@ public sealed class EventWarpAndPlateTests
         var boundKey = $"e.{PlatePlacement:N}.down";
         await using var harness = NewHarness(PressurePlate(SelfSwitch), variables);
         harness.Tick();
-        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        var actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
         harness.Tick();
-        EntityHandle player = actor.SpawnHandle;
+        var player = actor.SpawnHandle;
 
         StepOnto(harness, player, Spot);
         TickTimes(harness, 4);
@@ -138,9 +142,10 @@ public sealed class EventWarpAndPlateTests
                 new EventPlacement(PlatePlacement, EventId, Spot),
                 new EventPlacement(OtherPlacement, OtherEventId, OtherSpot),
             ],
-            variables);
+            variables
+        );
         harness.Tick();
-        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        var actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
         harness.Tick();
         TickTimes(harness, 4);
 
@@ -156,8 +161,7 @@ public sealed class EventWarpAndPlateTests
         Assert.Equal(1, variables.GetNumber(VariableScope.World, Guid.Empty, Collapsed));
     }
 
-    private static long Switch(VariableStore variables) =>
-        variables.GetNumber(VariableScope.World, Guid.Empty, Gate);
+    private static long Switch(VariableStore variables) => variables.GetNumber(VariableScope.World, Guid.Empty, Gate);
 
     private static void TickTimes(OnlineServerHarness harness, int ticks)
     {
@@ -169,8 +173,8 @@ public sealed class EventWarpAndPlateTests
 
     private static void StepOnto(OnlineServerHarness harness, EntityHandle player, TilePosition? tile = null)
     {
-        Position before = harness.Zone.World.Read<Position>(player);
-        Position to = before with { World = (tile ?? Spot).ToWorldCenter() };
+        var before = harness.Zone.World.Read<Position>(player);
+        var to = before with { World = (tile ?? Spot).ToWorldCenter() };
         harness.Zone.Spatial.Move(player, before, to, collidable: false);
         using var write = harness.Zone.World.Write<Position>(player);
         write.Value = to;
@@ -195,32 +199,43 @@ public sealed class EventWarpAndPlateTests
     private static OnlineServerHarness NewHarness(
         ImmutableArray<EventDefinition> definitions,
         ImmutableArray<EventPlacement> placements,
-        VariableStore variables)
+        VariableStore variables
+    )
     {
-        ContentSnapshot basic = OnlineServerHarness.BuildContent();
-        MapContent source = basic.Maps.Get(TestData.Map);
-        var village = new MapContent(
+        var basic = OnlineServerHarness.BuildContent();
+        var source = basic.Maps.Get(TestData.Map);
+        var village = new MapContent(source.Definition with { Events = placements }, source.Chunks);
+        var wilds = new MapContent(
             source.Definition with
             {
-                Events = placements,
+                Id = SecondMap,
+                Zone = SecondZone,
+                Events = [],
             },
-            source.Chunks);
-        var wilds = new MapContent(
-            source.Definition with { Id = SecondMap, Zone = SecondZone, Events = [] },
-            source.Chunks);
+            source.Chunks
+        );
         var content = new ContentSnapshot(
             basic.Revision,
             basic.SchemaVersion,
-            basic.Definitions with { Events = new DefinitionCatalog<EventDefinition>(definitions) },
+            basic.Definitions with
+            {
+                Events = new DefinitionCatalog<EventDefinition>(definitions),
+            },
             new MapCatalog([village, wilds]),
             basic.Assets,
             basic.Rules,
-            basic.Localization);
+            basic.Localization
+        );
         // The engine's own system graph, so the events run as they do on a real server.
         return new OnlineServerHarness(
             contentSnapshot: content,
             withSecondZone: true,
-            layout: new ProductionServerZoneLayout([TestData.Zone, SecondZone], new AcceptingSink(), variables: variables));
+            layout: new ProductionServerZoneLayout(
+                [TestData.Zone, SecondZone],
+                new AcceptingSink(),
+                variables: variables
+            )
+        );
     }
 
     private sealed class AcceptingSink : ICharacterSaveSink
@@ -228,21 +243,22 @@ public sealed class EventWarpAndPlateTests
         public bool TryEnqueue(in CharacterSave snapshot) => true;
     }
 
-    private static EventDefinition Teleporter() => new()
-    {
-        Id = EventId,
-        Name = new("event.teleporter.name"),
-        Pages =
-        [
-            new EventPage
-            {
-                Trigger = EventTrigger.Enter,
-                Blocks = false,
-                Layer = EventLayer.Below,
-                Commands = [new EffectsCommand([new WarpEffect(SecondMap, Destination)])],
-            },
-        ],
-    };
+    private static EventDefinition Teleporter() =>
+        new()
+        {
+            Id = EventId,
+            Name = new("event.teleporter.name"),
+            Pages =
+            [
+                new EventPage
+                {
+                    Trigger = EventTrigger.Enter,
+                    Blocks = false,
+                    Layer = EventLayer.Below,
+                    Commands = [new EffectsCommand([new WarpEffect(SecondMap, Destination)])],
+                },
+            ],
+        };
 
     private static EventDefinition PressurePlate(string key = Gate)
     {
@@ -278,39 +294,45 @@ public sealed class EventWarpAndPlateTests
         };
     }
 
-    private static EventDefinition CollapsingBridge() => new()
-    {
-        Id = OtherEventId,
-        Name = new("event.bridge.name"),
-        Pages =
-        [
-            new EventPage
-            {
-                Trigger = EventTrigger.Leave,
-                Blocks = false,
-                Layer = EventLayer.Below,
-                Commands =
-                [
-                    new EffectsCommand([new SetVariableEffect(Collapsed, VariableScope.World, VariableOperation.Set, 1)]),
-                ],
-            },
-        ],
-    };
+    private static EventDefinition CollapsingBridge() =>
+        new()
+        {
+            Id = OtherEventId,
+            Name = new("event.bridge.name"),
+            Pages =
+            [
+                new EventPage
+                {
+                    Trigger = EventTrigger.Leave,
+                    Blocks = false,
+                    Layer = EventLayer.Below,
+                    Commands =
+                    [
+                        new EffectsCommand([
+                            new SetVariableEffect(Collapsed, VariableScope.World, VariableOperation.Set, 1),
+                        ]),
+                    ],
+                },
+            ],
+        };
 
-    private static EventDefinition Lever() => new()
-    {
-        Id = new ContentId<EventDefinition>(Guid.Parse("e9000000-0000-4000-8000-000000000003")),
-        Name = new("event.lever.name"),
-        Pages =
-        [
-            new EventPage
-            {
-                Blocks = true,
-                Commands =
-                [
-                    new EffectsCommand([new SetVariableEffect(Gate, VariableScope.World, VariableOperation.Set, 1)]),
-                ],
-            },
-        ],
-    };
+    private static EventDefinition Lever() =>
+        new()
+        {
+            Id = new ContentId<EventDefinition>(Guid.Parse("e9000000-0000-4000-8000-000000000003")),
+            Name = new("event.lever.name"),
+            Pages =
+            [
+                new EventPage
+                {
+                    Blocks = true,
+                    Commands =
+                    [
+                        new EffectsCommand([
+                            new SetVariableEffect(Gate, VariableScope.World, VariableOperation.Set, 1),
+                        ]),
+                    ],
+                },
+            ],
+        };
 }

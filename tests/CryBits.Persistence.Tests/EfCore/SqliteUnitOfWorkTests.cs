@@ -1,6 +1,7 @@
-using CryBits.Persistence.Models;
-
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
+
+using CryBits.Persistence.Models;
+using CryBits.Persistence.Tests.Models;
 
 namespace CryBits.Persistence.Tests.EfCore;
 
@@ -115,8 +116,9 @@ public sealed class SqliteUnitOfWorkTests
         Assert.True((await second.CommitAsync()).IsSuccess);
     }
 
-    private static async Task<CryBits.Persistence.Transactions.ITransaction> BeginAsync(
-        CryBits.Persistence.EntityFrameworkCore.EfPersistenceStore store)
+    private static async Task<Persistence.Transactions.ITransaction> BeginAsync(
+        EntityFrameworkCore.EfPersistenceStore store
+    )
     {
         var result = await store.UnitOfWork.BeginTransactionAsync();
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);

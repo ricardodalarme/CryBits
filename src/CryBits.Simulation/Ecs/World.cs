@@ -20,14 +20,14 @@ namespace CryBits.Simulation.Ecs;
 /// </remarks>
 public sealed class World
 {
+#pragma warning disable IDE0032 // Public get-only properties must stay read-only in reflection.
     private ulong _revision;
     private Tick _tick;
+#pragma warning restore IDE0032
 
     /// <summary>Initializes a world at <see cref="Tick.Zero"/>.</summary>
     public World()
-        : this(Tick.Zero)
-    {
-    }
+        : this(Tick.Zero) { }
 
     /// <summary>Initializes a world at a specific simulation tick.</summary>
     /// <param name="tick">The tick the world starts at.</param>
@@ -125,24 +125,27 @@ public sealed class World
         {
             if (target.Entities.Key(existing).Equals(key))
             {
-                throw new InvalidOperationException(
-                    $"The target world already holds an entity with key {key}.");
+                throw new InvalidOperationException($"The target world already holds an entity with key {key}.");
             }
         }
 
         if (target.Components.All.Count != Components.All.Count)
         {
             throw new InvalidOperationException(
-                "The target world does not register the same component set as this world.");
+                "The target world does not register the same component set as this world."
+            );
         }
 
         foreach (var column in Components.All)
         {
-            if (!target.Components.TryGet(column.Id, out var targetColumn)
-                || targetColumn.ComponentType != column.ComponentType)
+            if (
+                !target.Components.TryGet(column.Id, out var targetColumn)
+                || targetColumn.ComponentType != column.ComponentType
+            )
             {
                 throw new InvalidOperationException(
-                    $"The target world does not register component {column.ComponentType.Name} with id {column.Id}.");
+                    $"The target world does not register component {column.ComponentType.Name} with id {column.Id}."
+                );
             }
         }
 
@@ -298,7 +301,8 @@ public sealed class World
         column.Add(handle, value);
         Entities.AddToSignature(handle, column.Id);
         Changes.MarkStructural(
-            new StructuralChange(StructuralChangeKind.ComponentAdded, handle, Entities.Key(handle), column.Id));
+            new StructuralChange(StructuralChangeKind.ComponentAdded, handle, Entities.Key(handle), column.Id)
+        );
         return true;
     }
 
@@ -319,7 +323,8 @@ public sealed class World
 
         Entities.RemoveFromSignature(handle, column.Id);
         Changes.MarkStructural(
-            new StructuralChange(StructuralChangeKind.ComponentRemoved, handle, Entities.Key(handle), column.Id));
+            new StructuralChange(StructuralChangeKind.ComponentRemoved, handle, Entities.Key(handle), column.Id)
+        );
         return true;
     }
 
@@ -334,7 +339,8 @@ public sealed class World
 
         Entities.RemoveFromSignature(handle, componentId);
         Changes.MarkStructural(
-            new StructuralChange(StructuralChangeKind.ComponentRemoved, handle, Entities.Key(handle), componentId));
+            new StructuralChange(StructuralChangeKind.ComponentRemoved, handle, Entities.Key(handle), componentId)
+        );
         return true;
     }
 
@@ -381,13 +387,7 @@ public sealed class World
         Guard?.Check(column);
         var denseIndex = column.RequireDenseIndex(handle);
         var structuralVersion = column.StructuralVersion;
-        return new WriteScope<T>(
-            ref column.GetRef(handle),
-            this,
-            column,
-            handle,
-            denseIndex,
-            structuralVersion);
+        return new WriteScope<T>(ref column.GetRef(handle), this, column, handle, denseIndex, structuralVersion);
     }
 
     /// <summary>Creates an ascending-slot query over entities that own one component.</summary>
@@ -427,7 +427,8 @@ public sealed class World
             Entities,
             Components.Get<T1>(),
             Components.Get<T2>(),
-            Components.Get<T3>());
+            Components.Get<T3>()
+        );
     }
 
     /// <summary>Commits a scoped write: bumps revisions, sets the signature bit, and marks dirty.</summary>
@@ -457,7 +458,8 @@ public sealed class World
             throw new ArgumentOutOfRangeException(
                 nameof(tick),
                 tick.Value,
-                $"The tick must not move backwards from {_tick.Value}.");
+                $"The tick must not move backwards from {_tick.Value}."
+            );
         }
 
         _tick = tick;

@@ -15,20 +15,19 @@ internal static class AvaloniaTestHost
 {
     private static readonly Lazy<HeadlessUnitTestSession> LazySession = new(
         static () => HeadlessUnitTestSession.StartNew(typeof(TestAppBuilder)),
-        LazyThreadSafetyMode.ExecutionAndPublication);
+        LazyThreadSafetyMode.ExecutionAndPublication
+    );
 
     /// <summary>Runs one action on the Avalonia UI thread.</summary>
     /// <param name="action">The action to run.</param>
     /// <returns>The action's task.</returns>
-    public static Task Run(Action action) =>
-        LazySession.Value.Dispatch(action, CancellationToken.None);
+    public static Task Run(Action action) => LazySession.Value.Dispatch(action, CancellationToken.None);
 
     /// <summary>Runs one function on the Avalonia UI thread.</summary>
     /// <typeparam name="T">The result type.</typeparam>
     /// <param name="function">The function to run.</param>
     /// <returns>The function's result.</returns>
-    public static Task<T> Run<T>(Func<T> function) =>
-        LazySession.Value.Dispatch(function, CancellationToken.None);
+    public static Task<T> Run<T>(Func<T> function) => LazySession.Value.Dispatch(function, CancellationToken.None);
 
     /// <summary>Pumps pending dispatcher jobs and render ticks.</summary>
     public static void Pump()
@@ -52,5 +51,6 @@ internal static class AvaloniaTestHost
                 await action();
                 return true;
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
 }

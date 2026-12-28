@@ -15,32 +15,29 @@ namespace CryBits.Gameplay.Server.Progression;
 [System(
     Name = "rpg.level_rewards",
     Phase = SystemPhase.Simulation,
-    Reads = [
-        typeof(PlayerProfile),
-        typeof(ProgressionState),
-        typeof(InventoryState),
-        typeof(PendingLevelReward),
-    ],
+    Reads = [typeof(PlayerProfile), typeof(ProgressionState), typeof(InventoryState), typeof(PendingLevelReward)],
     Writes = [typeof(ProgressionState), typeof(InventoryState), typeof(PendingLevelReward)],
     RunsAfter = ["rpg.dialogue", "rpg.inventory"],
     RunsBefore = ["rpg.effects"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class LevelRewardSystem : ISystem
 {
     private readonly IInventoryReservationQuery? _reservations;
     private readonly List<EntityHandle> _owed = [];
 
     /// <summary>Creates the system for a game without trading.</summary>
-    public LevelRewardSystem()
-    {
-    }
+    public LevelRewardSystem() { }
 
     /// <summary>Creates the system.</summary>
     /// <param name="reservations">
     /// The trade reservation seam consulted when a level reward adds items, or <see langword="null"/> when
     /// no trade domain reserves slots.
     /// </param>
-    public LevelRewardSystem(IInventoryReservationQuery? reservations) => _reservations = reservations;
+    public LevelRewardSystem(IInventoryReservationQuery? reservations)
+    {
+        _reservations = reservations;
+    }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)

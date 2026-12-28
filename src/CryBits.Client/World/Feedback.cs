@@ -20,7 +20,8 @@ public static class Feedback
         in ClientEvent raised,
         EntityKey self,
         Func<string, string, string>? words = null,
-        bool hideNumber = false)
+        bool hideNumber = false
+    )
     {
         ArgumentNullException.ThrowIfNull(labels);
 
@@ -44,11 +45,13 @@ public static class Feedback
                     HitOutcome.Immune => (Word("ui.float.immune", "Immune"), new Rgba(190, 190, 190, 255)),
                     HitOutcome.Absorbed => (
                         Word("ui.float.shield", "Shield") + " " + Number(raised.Price),
-                        new Rgba(120, 190, 255, 255)),
+                        new Rgba(120, 190, 255, 255)
+                    ),
                     HitOutcome.Heal => ("+" + Number(raised.Amount), new Rgba(110, 230, 110, 255)),
                     HitOutcome.Block => (
                         Word("ui.float.block", "Block") + " " + Number(raised.Amount),
-                        new Rgba(160, 200, 235, 255)),
+                        new Rgba(160, 200, 235, 255)
+                    ),
                     HitOutcome.Critical => (Number(raised.Amount) + "!", new Rgba(255, 200, 60, 255)),
                     _ => (Number(raised.Amount), new Rgba(255, 255, 255, 255)),
                 };
@@ -57,7 +60,8 @@ public static class Feedback
                     text,
                     raised.Target == self && outcome is HitOutcome.Normal or HitOutcome.Critical
                         ? new Rgba(255, 90, 90, 255)
-                        : color);
+                        : color
+                );
                 break;
             case ExperienceRaised when raised.Subject == self:
                 labels.Float(self, "+" + Number(raised.Amount) + " XP", new Rgba(190, 140, 255, 255));

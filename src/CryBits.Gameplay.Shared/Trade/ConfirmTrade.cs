@@ -21,7 +21,8 @@ public readonly partial record struct ConfirmTrade(EntityHandle Target, int Vers
         {
             throw new CommandValidationException(
                 CommandRejectionReason.OutOfRange,
-                $"{nameof(Version)} must be {CurrentOfferVersion} or a non-negative offer version.");
+                $"{nameof(Version)} must be {CurrentOfferVersion} or a non-negative offer version."
+            );
         }
     }
 }

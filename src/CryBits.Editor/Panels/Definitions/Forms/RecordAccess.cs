@@ -1,10 +1,10 @@
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
-using CryBits.Core.Ids;
 using System.Collections;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Reflection;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Core.Ids;
 
 namespace CryBits.Editor.Panels.Definitions.Forms;
 
@@ -21,18 +21,22 @@ internal static class RecordAccess
 {
     private const BindingFlags InstancePublic = BindingFlags.Instance | BindingFlags.Public;
     private const BindingFlags InstanceAny = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-    private static readonly MethodInfo MemberwiseCloneMethod =
-        typeof(object).GetMethod("MemberwiseClone", InstanceAny)!;
+    private static readonly MethodInfo MemberwiseCloneMethod = typeof(object).GetMethod(
+        "MemberwiseClone",
+        InstanceAny
+    )!;
 
     // The end of a version 7 id is random; its start is the time, the same for a minute.
-    private static string NewKey(string kind, Guid id) => FormattableString.Invariant($"{kind}_{id.ToString("N")[^8..]}");
+    private static string NewKey(string kind, Guid id) =>
+        FormattableString.Invariant($"{kind}_{id.ToString("N")[^8..]}");
 
     /// <summary>Creates a default definition value that carries the supplied identity.</summary>
     public static object CreateDefaultDefinition(Type definitionType, Guid id)
     {
         var definition = Activator.CreateInstance(definitionType)
             ?? throw new InvalidOperationException(
-                FormattableString.Invariant($"Cannot create a default '{definitionType.Name}'."));
+                FormattableString.Invariant($"Cannot create a default '{definitionType.Name}'.")
+            );
         definition = definition switch
         {
             ItemDefinition item => item with { MaxStack = 1 },
@@ -40,13 +44,10 @@ internal static class RecordAccess
             ClassDefinition hero => hero with
             {
                 AllowedGenders = Gender.Unisex,
-                StartDirection = CryBits.Core.Math.Direction.Down,
+                StartDirection = Core.Math.Direction.Down,
                 BaseVitals = new Vitals(1, 0, 1, 0),
             },
-            VariableDefinition variable => variable with
-            {
-                Kind = VariableType.Switch,
-            },
+            VariableDefinition variable => variable with { Kind = VariableType.Switch },
             StatusDefinition status => status with
             {
                 Polarity = StatusPolarity.Negative,
@@ -59,10 +60,13 @@ internal static class RecordAccess
         var idType = typeof(ContentId<>).MakeGenericType(definitionType);
         var contentId = Activator.CreateInstance(idType, id)
             ?? throw new InvalidOperationException(
-                FormattableString.Invariant($"Cannot create a content identity for '{definitionType.Name}'."));
+                FormattableString.Invariant($"Cannot create a content identity for '{definitionType.Name}'.")
+            );
         SetDirect(definition, "Id", contentId);
-        if (definitionType.GetProperty("Name", InstancePublic) is { } name &&
-            name.PropertyType == typeof(LocalizationKey))
+        if (
+            definitionType.GetProperty("Name", InstancePublic) is { } name
+            && name.PropertyType == typeof(LocalizationKey)
+        )
         {
             SetDirect(definition, "Name", LocalizationKey.Empty);
         }
@@ -70,7 +74,9 @@ internal static class RecordAccess
         // A key is refused when the file is read back, so a new entry starts with one.
         if (definitionType.GetProperty("Key", InstancePublic)?.PropertyType == typeof(string))
         {
-            var kind = definitionType.Name.Replace("Definition", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
+            var kind = definitionType
+                .Name.Replace("Definition", string.Empty, StringComparison.Ordinal)
+                .ToLowerInvariant();
             SetDirect(definition, "Key", NewKey(kind, id));
         }
 
@@ -78,8 +84,12 @@ internal static class RecordAccess
         // empty string so a reading form can never observe null.
         foreach (var property in definitionType.GetProperties(InstancePublic))
         {
-            if (property.PropertyType == typeof(string) && property.CanRead && property.SetMethod is not null &&
-                property.GetValue(definition) is null)
+            if (
+                property.PropertyType == typeof(string)
+                && property.CanRead
+                && property.SetMethod is not null
+                && property.GetValue(definition) is null
+            )
             {
                 SetDirect(definition, property.Name, string.Empty);
             }
@@ -93,16 +103,25 @@ internal static class RecordAccess
     {
         var row = Activator.CreateInstance(rowType)
             ?? throw new InvalidOperationException(
-                FormattableString.Invariant($"Cannot create a default '{rowType.Name}'."));
+                FormattableString.Invariant($"Cannot create a default '{rowType.Name}'.")
+            );
         foreach (var property in rowType.GetProperties(InstancePublic))
         {
-            if (property.PropertyType == typeof(string) && property.CanRead && property.SetMethod is not null &&
-                property.GetValue(row) is null)
+            if (
+                property.PropertyType == typeof(string)
+                && property.CanRead
+                && property.SetMethod is not null
+                && property.GetValue(row) is null
+            )
             {
                 row = WithProperty(row, property, string.Empty);
             }
-            else if (property.PropertyType == typeof(LocalizationKey) && property.SetMethod is not null &&
-                    property.GetValue(row) is LocalizationKey key && key.IsEmpty)
+            else if (
+                property.PropertyType == typeof(LocalizationKey)
+                && property.SetMethod is not null
+                && property.GetValue(row) is LocalizationKey key
+                && key.IsEmpty
+            )
             {
                 row = WithProperty(row, property, LocalizationKey.Empty);
             }
@@ -119,7 +138,8 @@ internal static class RecordAccess
         {
             var property = FindProperty(current.GetType(), segment)
                 ?? throw new InvalidOperationException(
-                    FormattableString.Invariant($"'{current.GetType().Name}' has no property '{segment}'."));
+                    FormattableString.Invariant($"'{current.GetType().Name}' has no property '{segment}'.")
+                );
             current = property.GetValue(current);
             if (current is null)
             {
@@ -142,7 +162,8 @@ internal static class RecordAccess
     {
         var property = FindProperty(row.GetType(), name)
             ?? throw new InvalidOperationException(
-                FormattableString.Invariant($"'{row.GetType().Name}' has no property '{name}'."));
+                FormattableString.Invariant($"'{row.GetType().Name}' has no property '{name}'.")
+            );
         return property.GetValue(row);
     }
 
@@ -151,7 +172,8 @@ internal static class RecordAccess
     {
         var property = FindProperty(row.GetType(), name)
             ?? throw new InvalidOperationException(
-                FormattableString.Invariant($"'{row.GetType().Name}' has no property '{name}'."));
+                FormattableString.Invariant($"'{row.GetType().Name}' has no property '{name}'.")
+            );
         return WithProperty(row, property, value);
     }
 
@@ -259,13 +281,17 @@ internal static class RecordAccess
     {
         var property = FindProperty(record.GetType(), segments[index])
             ?? throw new InvalidOperationException(
-                FormattableString.Invariant($"'{record.GetType().Name}' has no property '{segments[index]}'."));
-        object? memberValue = value;
+                FormattableString.Invariant($"'{record.GetType().Name}' has no property '{segments[index]}'.")
+            );
+        var memberValue = value;
         if (index < segments.Length - 1)
         {
             var child = property.GetValue(record)
                 ?? throw new InvalidOperationException(
-                    FormattableString.Invariant($"'{record.GetType().Name}.{segments[index]}' is null on the way to '{string.Join('.', segments)}'."));
+                    FormattableString.Invariant(
+                        $"'{record.GetType().Name}.{segments[index]}' is null on the way to '{string.Join('.', segments)}'."
+                    )
+                );
             memberValue = SetPath(child, segments, index + 1, value);
         }
 
@@ -293,17 +319,27 @@ internal static class RecordAccess
             .ToArray();
         var constructor = type.GetConstructors(InstancePublic)
             .Where(candidate => candidate.GetParameters().Length == properties.Length)
-            .FirstOrDefault(candidate => candidate.GetParameters().All(parameter =>
-                properties.Any(property =>
-                    string.Equals(property.Name, parameter.Name, StringComparison.OrdinalIgnoreCase))))
+            .FirstOrDefault(candidate =>
+                candidate
+                    .GetParameters()
+                    .All(parameter =>
+                        properties.Any(property =>
+                            string.Equals(property.Name, parameter.Name, StringComparison.OrdinalIgnoreCase)
+                        )
+                    )
+            )
             ?? throw new InvalidOperationException(
                 FormattableString.Invariant(
-                    $"'{type.Name}' has no settable '{changedName}' and no matching constructor to rebuild it."));
-        var arguments = constructor.GetParameters()
+                    $"'{type.Name}' has no settable '{changedName}' and no matching constructor to rebuild it."
+                )
+            );
+        var arguments = constructor
+            .GetParameters()
             .Select(parameter =>
             {
                 var property = properties.First(candidate =>
-                    string.Equals(candidate.Name, parameter.Name, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(candidate.Name, parameter.Name, StringComparison.OrdinalIgnoreCase)
+                );
                 return string.Equals(property.Name, changedName, StringComparison.Ordinal)
                     ? Coerce(changedValue, parameter.ParameterType)
                     : property.GetValue(record);
@@ -313,14 +349,14 @@ internal static class RecordAccess
     }
 
     private static PropertyInfo? FindProperty(Type type, string name) =>
-        type.GetProperty(name, InstancePublic | BindingFlags.IgnoreCase)
-        ?? type.GetProperty(name, InstancePublic);
+        type.GetProperty(name, InstancePublic | BindingFlags.IgnoreCase) ?? type.GetProperty(name, InstancePublic);
 
     private static void SetDirect(object record, string name, object? value)
     {
         var property = FindProperty(record.GetType(), name)
             ?? throw new InvalidOperationException(
-                FormattableString.Invariant($"'{record.GetType().Name}' has no property '{name}'."));
+                FormattableString.Invariant($"'{record.GetType().Name}' has no property '{name}'.")
+            );
         property.SetValue(record, Coerce(value, property.PropertyType));
     }
 

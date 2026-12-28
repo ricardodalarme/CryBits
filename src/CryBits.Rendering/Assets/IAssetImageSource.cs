@@ -1,5 +1,5 @@
-using CryBits.Core.Ids;
 using System.Diagnostics.CodeAnalysis;
+using CryBits.Core.Ids;
 
 namespace CryBits.Rendering.Assets;
 

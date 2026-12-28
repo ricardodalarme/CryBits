@@ -43,14 +43,10 @@ public sealed class KnockbackHandler : IEffectHandler<KnockbackEffect>
             return false;
         }
 
-        var x = (int)Math.Clamp(
-            (long)position.Tile.X + ((long)deltaX * effect.Tiles),
-            bounds.X,
-            (long)bounds.X + bounds.Width - 1);
-        var y = (int)Math.Clamp(
-            (long)position.Tile.Y + ((long)deltaY * effect.Tiles),
-            bounds.Y,
-            (long)bounds.Y + bounds.Height - 1);
+        var x = (int)
+            Math.Clamp(position.Tile.X + ((long)deltaX * effect.Tiles), bounds.X, (long)bounds.X + bounds.Width - 1);
+        var y = (int)
+            Math.Clamp(position.Tile.Y + ((long)deltaY * effect.Tiles), bounds.Y, (long)bounds.Y + bounds.Height - 1);
         var tile = new TilePosition(x, y);
         var destination = new Position(position.Map, tile.ToWorldCenter(), position.Facing);
         if (destination == position)
@@ -75,14 +71,15 @@ public sealed class KnockbackHandler : IEffectHandler<KnockbackEffect>
         return true;
     }
 
-    private static (int X, int Y) Offset(Direction facing) => facing switch
-    {
-        Direction.Up => (0, -1),
-        Direction.Right => (1, 0),
-        Direction.Down => (0, 1),
-        Direction.Left => (-1, 0),
-        _ => (0, 0),
-    };
+    private static (int X, int Y) Offset(Direction facing) =>
+        facing switch
+        {
+            Direction.Up => (0, -1),
+            Direction.Right => (1, 0),
+            Direction.Down => (0, 1),
+            Direction.Left => (-1, 0),
+            _ => (0, 0),
+        };
 
     private static bool IsIndexed(ZoneSpatialIndex spatial, EntityHandle handle, in Position position)
     {

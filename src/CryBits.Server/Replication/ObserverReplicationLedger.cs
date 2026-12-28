@@ -24,7 +24,8 @@ internal sealed record SentSnapshot(
     (EntityHandle Handle, WireEntityId Alias)[] Spawns,
     WireEntityId[] Pending,
     WireEntityId[] Despawns,
-    SentValue[] Sent);
+    SentValue[] Sent
+);
 
 /// <summary>
 /// The last keyframe payload one observer was answered with.
@@ -33,11 +34,7 @@ internal sealed record SentSnapshot(
 /// <param name="Tick">The tick the payload was produced on.</param>
 /// <param name="Sequence">The snapshot sequence the payload carries.</param>
 /// <param name="Payload">The exact generated <c>KeyframeResponse</c> payload bytes.</param>
-internal readonly record struct CachedKeyframe(
-    ZoneId Zone,
-    long Tick,
-    uint Sequence,
-    ReadOnlyMemory<byte> Payload);
+internal readonly record struct CachedKeyframe(ZoneId Zone, long Tick, uint Sequence, ReadOnlyMemory<byte> Payload);
 
 /// <summary>
 /// The replication bookkeeping of one observer: its snapshot sequence, its acknowledged baseline, the
@@ -91,7 +88,6 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     public const int MaxUnacknowledgedSnapshots = 64;
 
     private readonly SentSnapshot?[] _sent = new SentSnapshot?[MaxUnacknowledgedSnapshots];
-    private readonly Dictionary<WireEntityId, EntityHandle> _known = [];
     private readonly Dictionary<WireEntityId, EntityHandle> _possible = [];
     private readonly Dictionary<WireEntityId, long> _freshness = [];
     private readonly List<WireEntityId> _freshnessScratch = [];
@@ -101,13 +97,8 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     private readonly Dictionary<WireEntityId, int> _deferred = [];
 
     private int _start;
-    private int _count;
-    private uint _nextSequence = 1;
     private uint _newestSent;
     private uint _ackedSequence;
-    private long _baselineTick = -1;
-    private bool _hasBaseline;
-    private int _baselineEpoch;
     private bool _resyncRequired;
     private uint _keyframeOutstanding;
     private bool _keyframeOutstandingReliable;
@@ -129,9 +120,9 @@ public sealed class ObserverReplicationLedger : ISentBaselines
             return false;
         }
 
-        for (var offset = 0; offset < _count; offset++)
+        for (var offset = 0; offset < Backlog; offset++)
         {
-            SentSnapshot entry = _sent[(_start + offset) % _sent.Length]
+            var entry = _sent[(_start + offset) % _sent.Length]
                 ?? throw new InvalidOperationException("A sent snapshot slot is empty.");
             foreach (var sent in entry.Sent)
             {
@@ -157,10 +148,10 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     /// <remarks>
     /// A read-only view: the ledger owns the binding set and only an acknowledgement advances it.
     /// </remarks>
-    public IReadOnlyDictionary<WireEntityId, EntityHandle> Known => _known;
+    public IReadOnlyDictionary<WireEntityId, EntityHandle> Known => KnownBinding;
 
     /// <summary>The mutable known set, for the builder's own bookkeeping.</summary>
-    internal Dictionary<WireEntityId, EntityHandle> KnownBinding => _known;
+    internal Dictionary<WireEntityId, EntityHandle> KnownBinding { get; } = [];
 
     /// <summary>
     /// The aliases the client may hold: the acknowledged known set plus aliases spawned by snapshots
@@ -174,19 +165,19 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     internal IReadOnlyDictionary<WireEntityId, EntityHandle> PossibleBinding => _possible;
 
     /// <summary>The next snapshot sequence this observer will use.</summary>
-    public uint NextSequence => _nextSequence;
+    public uint NextSequence { get; private set; } = 1;
 
     /// <summary>The number of snapshots built but not acknowledged yet.</summary>
-    public int Backlog => _count;
+    public int Backlog { get; private set; }
 
     /// <summary>The tick of the acknowledged baseline, or -1 when there is none.</summary>
-    public long BaselineTick => _baselineTick;
+    public long BaselineTick { get; private set; } = -1;
 
     /// <summary>Returns whether the observer has an acknowledged baseline.</summary>
-    public bool HasBaseline => _hasBaseline;
+    public bool HasBaseline { get; private set; }
 
     /// <summary>The zone's epoch when the acknowledged snapshot was built.</summary>
-    public int BaselineEpoch => _baselineEpoch;
+    public int BaselineEpoch { get; private set; }
 
     /// <summary>The number of aliases quarantined because the server cannot encode them.</summary>
     /// <remarks>
@@ -207,8 +198,7 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     /// <summary>Returns how many consecutive snapshots deferred an alias.</summary>
     /// <param name="alias">The session-scoped alias.</param>
     /// <returns>The waiting count; zero when the alias was never deferred or was recently sent.</returns>
-    internal int DeferredCount(WireEntityId alias) =>
-        _deferred.TryGetValue(alias, out int count) ? count : 0;
+    internal int DeferredCount(WireEntityId alias) => _deferred.TryGetValue(alias, out var count) ? count : 0;
 
     /// <summary>Updates the waiting counts after one built snapshot.</summary>
     /// <param name="encoded">The aliases the snapshot carried or retired.</param>
@@ -222,8 +212,8 @@ public sealed class ObserverReplicationLedger : ISentBaselines
 
         for (var index = 0; index < deferred.Length; index++)
         {
-            WireEntityId alias = deferred[index];
-            int count = DeferredCount(alias);
+            var alias = deferred[index];
+            var count = DeferredCount(alias);
             _deferred[alias] = count >= MaxDeferredCount ? MaxDeferredCount : count + 1;
         }
     }
@@ -231,8 +221,7 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     /// <summary>Returns the tick at which the client's state of an alias is complete.</summary>
     /// <param name="alias">The session-scoped alias.</param>
     /// <returns>The freshness tick, or -1 when the alias is not known.</returns>
-    internal long FreshnessOf(WireEntityId alias) =>
-        _freshness.TryGetValue(alias, out long tick) ? tick : -1;
+    internal long FreshnessOf(WireEntityId alias) => _freshness.TryGetValue(alias, out var tick) ? tick : -1;
 
     /// <summary>
     /// Consumes the observer's acknowledgement watermark and returns whether the next snapshot must be a
@@ -244,11 +233,11 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     {
         ArgumentNullException.ThrowIfNull(observer);
 
-        uint acked = observer.LastAckedSnapshot;
+        var acked = observer.LastAckedSnapshot;
 
         if (acked == 0)
         {
-            _hasBaseline = false;
+            HasBaseline = false;
             return true;
         }
 
@@ -262,21 +251,21 @@ public sealed class ObserverReplicationLedger : ISentBaselines
             // The client acknowledged a snapshot this ledger never built. Nothing about its state can
             // be trusted, so the next snapshot must rebuild it from scratch.
             _resyncRequired = true;
-            _hasBaseline = false;
+            HasBaseline = false;
             return true;
         }
 
-        int index = IndexOfSequence(acked);
+        var index = IndexOfSequence(acked);
         if (index < 0)
         {
             // The acknowledged sequence left the ring before it was acknowledged, so the known set can
             // no longer be reconstructed: only a keyframe can restore the client.
             _resyncRequired = true;
-            _hasBaseline = false;
+            HasBaseline = false;
             return true;
         }
 
-        SentSnapshot acknowledged = _sent[(_start + index) % _sent.Length]
+        var acknowledged = _sent[(_start + index) % _sent.Length]
             ?? throw new InvalidOperationException("A sent snapshot slot is empty.");
 
         // Only the snapshot the client acknowledged is provably received. The snapshots before it in the
@@ -285,9 +274,9 @@ public sealed class ObserverReplicationLedger : ISentBaselines
         // deferral decisions would mark changes the client never received as delivered.
         Apply(in acknowledged);
         _ackedSequence = acknowledged.Sequence;
-        _baselineTick = acknowledged.Tick;
-        _baselineEpoch = acknowledged.Epoch;
-        _hasBaseline = true;
+        BaselineTick = acknowledged.Tick;
+        BaselineEpoch = acknowledged.Epoch;
+        HasBaseline = true;
 
         for (var pop = 0; pop <= index; pop++)
         {
@@ -303,9 +292,9 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     /// <returns>The offset from the oldest retained entry, or -1.</returns>
     private int IndexOfSequence(uint sequence)
     {
-        for (var offset = 0; offset < _count; offset++)
+        for (var offset = 0; offset < Backlog; offset++)
         {
-            SentSnapshot entry = _sent[(_start + offset) % _sent.Length]
+            var entry = _sent[(_start + offset) % _sent.Length]
                 ?? throw new InvalidOperationException("A sent snapshot slot is empty.");
             if (entry.Sequence == sequence)
             {
@@ -325,14 +314,14 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     private void RebuildPossible()
     {
         _possible.Clear();
-        foreach (var pair in _known)
+        foreach (var pair in KnownBinding)
         {
             _possible[pair.Key] = pair.Value;
         }
 
-        for (var offset = 0; offset < _count; offset++)
+        for (var offset = 0; offset < Backlog; offset++)
         {
-            SentSnapshot entry = _sent[(_start + offset) % _sent.Length]
+            var entry = _sent[(_start + offset) % _sent.Length]
                 ?? throw new InvalidOperationException("A sent snapshot slot is empty.");
             for (var index = 0; index < entry.Spawns.Length; index++)
             {
@@ -349,7 +338,7 @@ public sealed class ObserverReplicationLedger : ISentBaselines
         ArgumentNullException.ThrowIfNull(observer);
 
         return _resyncRequired
-            || !_hasBaseline
+            || !HasBaseline
             || observer.RequiresKeyframe
             || (_keyframeOutstanding != 0 && _ackedSequence < _keyframeOutstanding);
     }
@@ -387,8 +376,8 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     /// <returns>The sequence the next snapshot carries.</returns>
     internal uint AllocateSequence()
     {
-        uint sequence = _nextSequence;
-        _nextSequence++;
+        var sequence = NextSequence;
+        NextSequence++;
         return sequence;
     }
 
@@ -411,32 +400,25 @@ public sealed class ObserverReplicationLedger : ISentBaselines
         WireEntityId[] pending,
         WireEntityId[] despawns,
         bool reliableKeyframe = false,
-        SentValue[]? sent = null)
+        SentValue[]? sent = null
+    )
     {
-        if (_count == _sent.Length)
+        if (Backlog == _sent.Length)
         {
-            SentSnapshot evicted = _sent[_start] ?? throw new InvalidOperationException("A sent snapshot slot is empty.");
+            var evicted = _sent[_start] ?? throw new InvalidOperationException("A sent snapshot slot is empty.");
             if (evicted.Sequence > _ackedSequence)
             {
                 // An unacknowledged snapshot leaves the ring: the known set can no longer be replayed.
                 _resyncRequired = true;
-                _hasBaseline = false;
+                HasBaseline = false;
             }
 
             Pop();
         }
 
-        int slot = (_start + _count) % _sent.Length;
-        _sent[slot] = new SentSnapshot(
-            sequence,
-            tick,
-            epoch,
-            keyframe,
-            spawns,
-            pending,
-            despawns,
-            sent ?? []);
-        _count++;
+        var slot = (_start + Backlog) % _sent.Length;
+        _sent[slot] = new SentSnapshot(sequence, tick, epoch, keyframe, spawns, pending, despawns, sent ?? []);
+        Backlog++;
 
         // Deltas wait for the first unconfirmed keyframe, not the newest one: a client a round trip behind
         // would otherwise never catch up with the keyframes built while its acknowledgement travels.
@@ -496,15 +478,18 @@ public sealed class ObserverReplicationLedger : ISentBaselines
         long tick,
         int minimumIntervalTicks,
         out CachedKeyframe cached,
-        out bool alreadySentThisTick)
+        out bool alreadySentThisTick
+    )
     {
         cached = default;
         alreadySentThisTick = false;
 
-        if (_keyframeCache is not { } entry
+        if (
+            _keyframeCache is not { } entry
             || entry.Zone != zone
             || minimumIntervalTicks <= 0
-            || tick - _lastKeyframeResponseTick >= minimumIntervalTicks)
+            || tick - _lastKeyframeResponseTick >= minimumIntervalTicks
+        )
         {
             return false;
         }
@@ -549,7 +534,7 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     /// <returns><see langword="true"/> when this failure quarantined the alias.</returns>
     internal bool RegisterInvariantFailure(WireEntityId alias, int threshold)
     {
-        _invariantFailures.TryGetValue(alias, out int failures);
+        _invariantFailures.TryGetValue(alias, out var failures);
         failures++;
         _invariantFailures[alias] = failures;
 
@@ -570,17 +555,17 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     {
         Array.Clear(_sent, 0, _sent.Length);
         _start = 0;
-        _count = 0;
-        _nextSequence = 1;
+        Backlog = 0;
+        NextSequence = 1;
         _newestSent = 0;
         _ackedSequence = 0;
-        _baselineTick = -1;
-        _baselineEpoch = 0;
-        _hasBaseline = false;
+        BaselineTick = -1;
+        BaselineEpoch = 0;
+        HasBaseline = false;
         _resyncRequired = false;
         _keyframeOutstanding = 0;
         _keyframeOutstandingReliable = false;
-        _known.Clear();
+        KnownBinding.Clear();
         _possible.Clear();
         _freshness.Clear();
         _freshnessScratch.Clear();
@@ -601,14 +586,14 @@ public sealed class ObserverReplicationLedger : ISentBaselines
         if (entry.Keyframe)
         {
             // A keyframe is authoritative: the client replaced every alias binding with this live set.
-            _known.Clear();
+            KnownBinding.Clear();
             _freshness.Clear();
             _confirmed.Clear();
             Confirm(entry.Sent);
             for (var index = 0; index < entry.Spawns.Length; index++)
             {
-                WireEntityId alias = entry.Spawns[index].Alias;
-                _known[alias] = entry.Spawns[index].Handle;
+                var alias = entry.Spawns[index].Alias;
+                KnownBinding[alias] = entry.Spawns[index].Handle;
                 _freshness[alias] = entry.Tick;
             }
 
@@ -626,8 +611,8 @@ public sealed class ObserverReplicationLedger : ISentBaselines
 
         for (var index = 0; index < entry.Spawns.Length; index++)
         {
-            WireEntityId alias = entry.Spawns[index].Alias;
-            _known[alias] = entry.Spawns[index].Handle;
+            var alias = entry.Spawns[index].Alias;
+            KnownBinding[alias] = entry.Spawns[index].Handle;
             _freshness[alias] = entry.Tick;
         }
 
@@ -639,8 +624,8 @@ public sealed class ObserverReplicationLedger : ISentBaselines
         _pendingScratch.Clear();
         for (var index = 0; index < entry.Pending.Length; index++)
         {
-            WireEntityId alias = entry.Pending[index];
-            if (_freshness.TryGetValue(alias, out long previous))
+            var alias = entry.Pending[index];
+            if (_freshness.TryGetValue(alias, out var previous))
             {
                 _pendingScratch.Add((alias, previous));
             }
@@ -658,8 +643,8 @@ public sealed class ObserverReplicationLedger : ISentBaselines
 
         for (var index = 0; index < entry.Despawns.Length; index++)
         {
-            WireEntityId alias = entry.Despawns[index];
-            _known.Remove(alias);
+            var alias = entry.Despawns[index];
+            KnownBinding.Remove(alias);
             _freshness.Remove(alias);
             _invariantFailures.Remove(alias);
             _quarantined.Remove(alias);
@@ -672,6 +657,6 @@ public sealed class ObserverReplicationLedger : ISentBaselines
     {
         _sent[_start] = null;
         _start = (_start + 1) % _sent.Length;
-        _count--;
+        Backlog--;
     }
 }

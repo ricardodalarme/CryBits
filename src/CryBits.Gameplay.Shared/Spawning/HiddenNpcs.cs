@@ -1,6 +1,6 @@
-using CryBits.Contracts.Modules;
 using System.Runtime.CompilerServices;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Shared.Spawning;
@@ -15,7 +15,9 @@ public struct HiddenNpcs
     /// <summary>The most kinds one player can have hidden.</summary>
     public const int Capacity = 32;
 
+#pragma warning disable IDE0032 // _count must keep its field position in the component layout.
     private int _count;
+#pragma warning restore IDE0032
     private Entries _entries;
 
     /// <summary>How many kinds are hidden.</summary>

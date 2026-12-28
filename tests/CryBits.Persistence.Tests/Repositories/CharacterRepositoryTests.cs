@@ -1,4 +1,5 @@
 using CryBits.Persistence.Models;
+using CryBits.Persistence.Tests.Models;
 using CryBits.Persistence.Tests.Repositories.Fakes;
 
 namespace CryBits.Persistence.Tests.Repositories;
@@ -47,7 +48,9 @@ public sealed class CharacterRepositoryTests
         var nextState = character.State with { Level = 6 };
         var updated = await repository.UpdateAsync(
             character.WithState(nextState, TestData.Revision, TestData.Updated, TestData.Updated),
-            0, TestContext.Current.CancellationToken);
+            0,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(updated.IsSuccess);
         Assert.Equal(1, updated.Value.Version);
@@ -68,12 +71,16 @@ public sealed class CharacterRepositoryTests
 
         var accepted = await repository.UpdateAsync(
             character.WithState(character.State with { Level = 6 }, TestData.Revision, TestData.Updated, null),
-            0, TestContext.Current.CancellationToken);
+            0,
+            TestContext.Current.CancellationToken
+        );
         Assert.Equal(1, accepted.Value.Version);
 
         var stale = await repository.UpdateAsync(
             character.WithState(character.State with { Level = 99 }, TestData.Revision, TestData.Updated, null),
-            0, TestContext.Current.CancellationToken);
+            0,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(stale.IsFailure);
         Assert.Equal(PersistenceErrors.Conflict, stale.Error.Code);
@@ -95,7 +102,10 @@ public sealed class CharacterRepositoryTests
                 id: TestData.OtherCharacterId,
                 accountId: TestData.OtherAccountId,
                 nameNormalized: "aria",
-                nameDisplay: "Aria II"), TestContext.Current.CancellationToken);
+                nameDisplay: "Aria II"
+            ),
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(duplicate.IsFailure);
         Assert.Equal(PersistenceErrors.Duplicate, duplicate.Error.Code);
@@ -107,27 +117,35 @@ public sealed class CharacterRepositoryTests
     {
         var repository = new InMemoryCharacterRepository();
         var first = TestData.Character();
-        var second = TestData.Character(
-            id: TestData.OtherCharacterId,
-            nameNormalized: "bran",
-            nameDisplay: "Bran");
+        var second = TestData.Character(id: TestData.OtherCharacterId, nameNormalized: "bran", nameDisplay: "Bran");
         await repository.CreateAsync(first, TestContext.Current.CancellationToken);
         await repository.CreateAsync(second, TestContext.Current.CancellationToken);
 
         var renamed = await repository.UpdateAsync(
             second.WithState(
-                second.State with { DisplayName = first.NameDisplay },
+                second.State with
+                {
+                    DisplayName = first.NameDisplay,
+                },
                 TestData.Revision,
                 TestData.Updated,
-                null) with
+                null
+            ) with
             {
                 NameNormalized = first.NameNormalized,
             },
-            second.Version, TestContext.Current.CancellationToken);
+            second.Version,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(renamed.IsFailure);
         Assert.Equal(PersistenceErrors.Duplicate, renamed.Error.Code);
-        Assert.Equal("bran", (await repository.GetAsync(TestData.OtherCharacterId, TestContext.Current.CancellationToken)).Value.NameNormalized);
+        Assert.Equal(
+            "bran",
+            (await repository.GetAsync(TestData.OtherCharacterId, TestContext.Current.CancellationToken))
+                .Value
+                .NameNormalized
+        );
     }
 
     /// <summary>Missing characters report not-found for read, update, and delete.</summary>
@@ -140,7 +158,11 @@ public sealed class CharacterRepositoryTests
         var get = await repository.GetAsync(missingId, TestContext.Current.CancellationToken);
         Assert.Equal(PersistenceErrors.NotFound, get.Error.Code);
 
-        var update = await repository.UpdateAsync(TestData.Character(id: missingId), 0, TestContext.Current.CancellationToken);
+        var update = await repository.UpdateAsync(
+            TestData.Character(id: missingId),
+            0,
+            TestContext.Current.CancellationToken
+        );
         Assert.Equal(PersistenceErrors.NotFound, update.Error.Code);
 
         var delete = await repository.DeleteAsync(missingId, TestContext.Current.CancellationToken);
@@ -152,14 +174,23 @@ public sealed class CharacterRepositoryTests
     public async Task List_by_account_filters_and_orders()
     {
         var repository = new InMemoryCharacterRepository();
-        await repository.CreateAsync(TestData.Character(id: TestData.CharacterId, nameNormalized: "zara", nameDisplay: "Zara"), TestContext.Current.CancellationToken);
-        await repository.CreateAsync(TestData.Character(id: TestData.OtherCharacterId, nameNormalized: "aria", nameDisplay: "Aria"), TestContext.Current.CancellationToken);
+        await repository.CreateAsync(
+            TestData.Character(id: TestData.CharacterId, nameNormalized: "zara", nameDisplay: "Zara"),
+            TestContext.Current.CancellationToken
+        );
+        await repository.CreateAsync(
+            TestData.Character(id: TestData.OtherCharacterId, nameNormalized: "aria", nameDisplay: "Aria"),
+            TestContext.Current.CancellationToken
+        );
         await repository.CreateAsync(
             TestData.Character(
                 id: TestData.ThirdCharacterId,
                 accountId: TestData.OtherAccountId,
                 nameNormalized: "bran",
-                nameDisplay: "Bran"), TestContext.Current.CancellationToken);
+                nameDisplay: "Bran"
+            ),
+            TestContext.Current.CancellationToken
+        );
 
         var listed = await repository.ListByAccountAsync(TestData.AccountId, TestContext.Current.CancellationToken);
 
@@ -168,7 +199,10 @@ public sealed class CharacterRepositoryTests
         Assert.Equal("aria", listed.Value[0].NameNormalized);
         Assert.Equal("zara", listed.Value[1].NameNormalized);
 
-        var empty = await repository.ListByAccountAsync(Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff"), TestContext.Current.CancellationToken);
+        var empty = await repository.ListByAccountAsync(
+            Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff"),
+            TestContext.Current.CancellationToken
+        );
         Assert.True(empty.IsSuccess);
         Assert.Empty(empty.Value);
     }
@@ -183,11 +217,19 @@ public sealed class CharacterRepositoryTests
         var deleted = await repository.DeleteAsync(TestData.CharacterId, TestContext.Current.CancellationToken);
         Assert.True(deleted.IsSuccess);
 
-        Assert.Equal(PersistenceErrors.NotFound, (await repository.GetAsync(TestData.CharacterId, TestContext.Current.CancellationToken)).Error.Code);
-        Assert.Equal(PersistenceErrors.NotFound, (await repository.DeleteAsync(TestData.CharacterId, TestContext.Current.CancellationToken)).Error.Code);
+        Assert.Equal(
+            PersistenceErrors.NotFound,
+            (await repository.GetAsync(TestData.CharacterId, TestContext.Current.CancellationToken)).Error.Code
+        );
+        Assert.Equal(
+            PersistenceErrors.NotFound,
+            (await repository.DeleteAsync(TestData.CharacterId, TestContext.Current.CancellationToken)).Error.Code
+        );
 
         var reuse = await repository.CreateAsync(
-            TestData.Character(id: TestData.OtherCharacterId, nameDisplay: "Aria Again"), TestContext.Current.CancellationToken);
+            TestData.Character(id: TestData.OtherCharacterId, nameDisplay: "Aria Again"),
+            TestContext.Current.CancellationToken
+        );
         Assert.True(reuse.IsSuccess);
     }
 
@@ -199,12 +241,22 @@ public sealed class CharacterRepositoryTests
         var character = TestData.Character();
         await repository.CreateAsync(character, TestContext.Current.CancellationToken);
 
-        var inconsistent = await repository.UpdateAsync(character with { Version = 1 }, 0, TestContext.Current.CancellationToken);
+        var inconsistent = await repository.UpdateAsync(
+            character with
+            {
+                Version = 1,
+            },
+            0,
+            TestContext.Current.CancellationToken
+        );
         var negative = await repository.UpdateAsync(character, -1, TestContext.Current.CancellationToken);
 
         Assert.Equal(PersistenceErrors.InvalidState, inconsistent.Error.Code);
         Assert.Equal(PersistenceErrors.InvalidState, negative.Error.Code);
-        Assert.Equal(0, (await repository.GetAsync(TestData.CharacterId, TestContext.Current.CancellationToken)).Value.Version);
+        Assert.Equal(
+            0,
+            (await repository.GetAsync(TestData.CharacterId, TestContext.Current.CancellationToken)).Value.Version
+        );
     }
 
     /// <summary>The stored record is the only source of the next version.</summary>
@@ -218,10 +270,14 @@ public sealed class CharacterRepositoryTests
         for (var expected = 0; expected < 3; expected++)
         {
             var next = character.WithState(
-                character.State with { Level = character.State.Level + 1 },
+                character.State with
+                {
+                    Level = character.State.Level + 1,
+                },
                 TestData.Revision,
                 TestData.Updated,
-                null);
+                null
+            );
             var updated = await repository.UpdateAsync(next, expected, TestContext.Current.CancellationToken);
 
             Assert.True(updated.IsSuccess);
@@ -239,7 +295,9 @@ public sealed class CharacterRepositoryTests
         var character = TestData.Character();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.GetAsync(character.Id, token));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.ListByAccountAsync(TestData.AccountId, token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            repository.ListByAccountAsync(TestData.AccountId, token)
+        );
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.CreateAsync(character, token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.UpdateAsync(character, 0, token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.DeleteAsync(character.Id, token));

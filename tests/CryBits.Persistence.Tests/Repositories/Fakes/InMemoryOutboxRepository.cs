@@ -1,19 +1,21 @@
-using CryBits.Core.Results;
-using CryBits.Persistence.Outbox;
 using System.Collections.Immutable;
+using CryBits.Core.Results;
+using CryBits.Persistence.Models;
+using CryBits.Persistence.Outbox;
 
 namespace CryBits.Persistence.Tests.Repositories.Fakes;
 
 /// <summary>An in-memory transactional outbox used to test the drain contract.</summary>
 internal sealed class InMemoryOutboxRepository : IOutboxRepository
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Dictionary<Guid, OutboxMessage> _messages = [];
 
     /// <inheritdoc />
     public Task<Result<OutboxMessage>> EnqueueAsync(
         OutboxMessage message,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(message);
         cancellationToken.ThrowIfCancellationRequested();
@@ -24,14 +26,18 @@ internal sealed class InMemoryOutboxRepository : IOutboxRepository
             {
                 return Task.FromResult(
                     Result<OutboxMessage>.Fail(
-                        PersistenceErrors.InvalidStateError("A new outbox message must still be pending.")));
+                        PersistenceErrors.InvalidStateError("A new outbox message must still be pending.")
+                    )
+                );
             }
 
             if (_messages.ContainsKey(message.Id))
             {
                 return Task.FromResult(
                     Result<OutboxMessage>.Fail(
-                        PersistenceErrors.DuplicateError($"Outbox message '{message.Id}' already exists.")));
+                        PersistenceErrors.DuplicateError($"Outbox message '{message.Id}' already exists.")
+                    )
+                );
             }
 
             _messages.Add(message.Id, message);
@@ -42,7 +48,8 @@ internal sealed class InMemoryOutboxRepository : IOutboxRepository
     /// <inheritdoc />
     public Task<Result<ImmutableArray<OutboxMessage>>> DequeueBatchAsync(
         int maxCount,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -52,11 +59,13 @@ internal sealed class InMemoryOutboxRepository : IOutboxRepository
             {
                 return Task.FromResult(
                     Result<ImmutableArray<OutboxMessage>>.Fail(
-                        PersistenceErrors.InvalidStateError("The batch size must be positive.")));
+                        PersistenceErrors.InvalidStateError("The batch size must be positive.")
+                    )
+                );
             }
 
-            var batch = _messages.Values
-                .Where(message => !message.IsProcessed && !message.IsDeadLettered)
+            var batch = _messages
+                .Values.Where(message => !message.IsProcessed && !message.IsDeadLettered)
                 .OrderBy(message => message.OccurredAt)
                 .ThenBy(message => message.Id)
                 .Take(maxCount)
@@ -70,7 +79,8 @@ internal sealed class InMemoryOutboxRepository : IOutboxRepository
     public Task<Result> MarkProcessedAsync(
         Guid messageId,
         DateTimeOffset processedAt,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -79,8 +89,8 @@ internal sealed class InMemoryOutboxRepository : IOutboxRepository
             if (!_messages.TryGetValue(messageId, out var message))
             {
                 return Task.FromResult(
-                    Result.Fail(
-                        PersistenceErrors.NotFoundError($"Outbox message '{messageId}' does not exist.")));
+                    Result.Fail(PersistenceErrors.NotFoundError($"Outbox message '{messageId}' does not exist."))
+                );
             }
 
             if (message.IsProcessed || message.IsDeadLettered)
@@ -88,7 +98,10 @@ internal sealed class InMemoryOutboxRepository : IOutboxRepository
                 return Task.FromResult(
                     Result.Fail(
                         PersistenceErrors.InvalidStateError(
-                            $"Outbox message '{messageId}' is already processed or dead-lettered.")));
+                            $"Outbox message '{messageId}' is already processed or dead-lettered."
+                        )
+                    )
+                );
             }
 
             _messages[messageId] = message.MarkProcessed(processedAt);
@@ -102,7 +115,8 @@ internal sealed class InMemoryOutboxRepository : IOutboxRepository
         DateTimeOffset failedAt,
         string? lastError = null,
         DateTimeOffset? nextAttemptAt = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -111,8 +125,8 @@ internal sealed class InMemoryOutboxRepository : IOutboxRepository
             if (!_messages.TryGetValue(messageId, out var message))
             {
                 return Task.FromResult(
-                    Result.Fail(
-                        PersistenceErrors.NotFoundError($"Outbox message '{messageId}' does not exist.")));
+                    Result.Fail(PersistenceErrors.NotFoundError($"Outbox message '{messageId}' does not exist."))
+                );
             }
 
             if (message.IsProcessed || message.IsDeadLettered)
@@ -120,7 +134,10 @@ internal sealed class InMemoryOutboxRepository : IOutboxRepository
                 return Task.FromResult(
                     Result.Fail(
                         PersistenceErrors.InvalidStateError(
-                            $"Outbox message '{messageId}' is already processed or dead-lettered.")));
+                            $"Outbox message '{messageId}' is already processed or dead-lettered."
+                        )
+                    )
+                );
             }
 
             _messages[messageId] = message.RecordFailedAttempt(failedAt, nextAttemptAt, lastError);

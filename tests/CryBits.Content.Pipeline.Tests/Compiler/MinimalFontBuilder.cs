@@ -24,14 +24,11 @@ internal static class MinimalFontBuilder
     /// <returns>The complete TrueType file.</returns>
     public static byte[] Create()
     {
-        const int unitsPerEm = 1000;
+        const int UnitsPerEm = 1000;
 
         // Glyph order must match ascending codepoint order: the cmap maps sorted codepoint i to
         // glyph id i + 1.
-        var glyphs = new List<(int Codepoint, int Advance, int[] X, int[] Y)>
-        {
-            (0x20, 300, [], []),
-        };
+        var glyphs = new List<(int Codepoint, int Advance, int[] X, int[] Y)> { (0x20, 300, [], []) };
 
         for (var codepoint = 0x21; codepoint <= 0x7E; codepoint++)
         {
@@ -114,7 +111,7 @@ internal static class MinimalFontBuilder
         BinaryPrimitives.WriteInt32BigEndian(head.AsSpan(8), 0);
         BinaryPrimitives.WriteUInt32BigEndian(head.AsSpan(12), 0x5F0F3CF5);
         BinaryPrimitives.WriteUInt16BigEndian(head.AsSpan(16), 3);
-        BinaryPrimitives.WriteUInt16BigEndian(head.AsSpan(18), unitsPerEm);
+        BinaryPrimitives.WriteUInt16BigEndian(head.AsSpan(18), UnitsPerEm);
         BinaryPrimitives.WriteInt64BigEndian(head.AsSpan(20), 0);
         BinaryPrimitives.WriteInt64BigEndian(head.AsSpan(28), 0);
         BinaryPrimitives.WriteInt16BigEndian(head.AsSpan(36), 0);
@@ -250,9 +247,7 @@ internal static class MinimalFontBuilder
         for (var i = 0; i < codepoints.Length; i++)
         {
             var glyphId = i + 1;
-            BinaryPrimitives.WriteUInt16BigEndian(
-                subtable.AsSpan(offset),
-                (ushort)(glyphId - codepoints[i]));
+            BinaryPrimitives.WriteUInt16BigEndian(subtable.AsSpan(offset), (ushort)(glyphId - codepoints[i]));
             offset += 2;
         }
 
@@ -288,12 +283,14 @@ internal static class MinimalFontBuilder
         }
 
         var pairs = new List<(ushort Left, ushort Right, short Value)>();
-        foreach (var (left, right, value) in new (int Left, int Right, short Value)[]
-                 {
-                     (0x41, 0x56, -40),
-                     (0x56, 0x41, -35),
-                     (0x54, 0x6F, -25),
-                 })
+        foreach (
+            var (left, right, value) in new (int Left, int Right, short Value)[]
+            {
+                (0x41, 0x56, -40),
+                (0x56, 0x41, -35),
+                (0x54, 0x6F, -25),
+            }
+        )
         {
             if (glyphIds.TryGetValue(left, out var leftId) && glyphIds.TryGetValue(right, out var rightId))
             {
@@ -301,11 +298,13 @@ internal static class MinimalFontBuilder
             }
         }
 
-        pairs.Sort(static (first, second) =>
-        {
-            var result = first.Left.CompareTo(second.Left);
-            return result != 0 ? result : first.Right.CompareTo(second.Right);
-        });
+        pairs.Sort(
+            static (first, second) =>
+            {
+                var result = first.Left.CompareTo(second.Left);
+                return result != 0 ? result : first.Right.CompareTo(second.Right);
+            }
+        );
 
         var power = 1;
         var selector = 0;

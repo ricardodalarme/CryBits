@@ -1,15 +1,13 @@
+using System.Text.Json.Nodes;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Tools;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Reading;
 using CryBits.Core.Ids;
-using System.Text.Json.Nodes;
-using Xunit;
 
-namespace CryBits.Content.Pipeline.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Tools;
 
 /// <summary>Exercises the content tool seam directly on temporary projects and paths.</summary>
 public sealed class ContentToolSeamTests : IDisposable
@@ -35,16 +33,21 @@ public sealed class ContentToolSeamTests : IDisposable
             {
                 ["id"] = "44444444-4444-4444-8444-444444444444",
                 ["name"] = "shop.test.name",
-                ["items"] = new JsonArray(new JsonObject
-                {
-                    ["item"] = "7c1a2d9e-3b84-4c55-8f16-9a0d4e2b6c02",
-                    ["buyPrice"] = 10,
-                    ["sellPrice"] = 5,
-                }),
-            });
+                ["items"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["item"] = "7c1a2d9e-3b84-4c55-8f16-9a0d4e2b6c02",
+                        ["buyPrice"] = 10,
+                        ["sellPrice"] = 5,
+                    }
+                ),
+            }
+        );
         Assert.True(shop.Result.IsValid);
         var uses = project.FindUses("item", "7c1a2d9e-3b84-4c55-8f16-9a0d4e2b6c02");
-        Assert.Contains(uses, static usage => usage.Source == "shop/44444444-4444-4444-8444-444444444444.items[0].item");
+        Assert.Contains(uses, static usage =>
+            usage.Source == "shop/44444444-4444-4444-8444-444444444444.items[0].item"
+        );
     }
 
     [Fact]
@@ -71,7 +74,8 @@ public sealed class ContentToolSeamTests : IDisposable
                 ["key"] = "max_luck",
                 ["name"] = "stat.max_luck.name",
                 ["formula"] = "luck * 2",
-            });
+            }
+        );
         Assert.True(derived.Result.IsValid);
         var item = project.AddDefinition(
             ContentType.Of<ItemDefinition>(),
@@ -88,21 +92,19 @@ public sealed class ContentToolSeamTests : IDisposable
                 ["potionExperience"] = 0,
                 ["modifiers"] = new JsonArray(),
                 ["effects"] = new JsonArray(),
-                ["statModifiers"] = new JsonArray(new JsonObject
-                {
-                    ["statKey"] = "luck",
-                    ["amount"] = 2,
-                }),
-            });
+                ["statModifiers"] = new JsonArray(new JsonObject { ["statKey"] = "luck", ["amount"] = 2 }),
+            }
+        );
         Assert.True(
             item.Result.IsValid,
-            string.Join("; ", item.Result.Validation.Diagnostics.Select(static d => d.Message)));
+            string.Join("; ", item.Result.Validation.Diagnostics.Select(static d => d.Message))
+        );
 
         var uses = project.FindUses("stat", "luck");
         Assert.Contains(uses, static usage => usage.Source == "stat/91000000-0000-4000-8000-000000000002.formula");
-        Assert.Contains(
-            uses,
-            static usage => usage.Source == "item/91000000-0000-4000-8000-000000000003.statModifiers[0]");
+        Assert.Contains(uses, static usage =>
+            usage.Source == "item/91000000-0000-4000-8000-000000000003.statModifiers[0]"
+        );
         Assert.Contains(uses, static usage => usage.Kind == "item");
     }
 
@@ -118,22 +120,27 @@ public sealed class ContentToolSeamTests : IDisposable
     [Fact]
     public void Check_reports_an_unknown_gum_binding_name()
     {
-        string root = Path.Combine(_root, "bad-ui");
+        var root = Path.Combine(_root, "bad-ui");
         var project = ContentProject.Create(root, ContentProjectTemplate.Empty);
         Directory.CreateDirectory(Path.Combine(root, "ui", "Screens"));
-        File.WriteAllText(Path.Combine(root, "ui", "Game.gumj"), "{\"Name\":\"Game\"}");
+        File.WriteAllText(
+            Path.Combine(root, "ui", "Game.gumj"), /*lang=json,strict*/
+            "{\"Name\":\"Game\"}"
+        );
         File.WriteAllText(
             Path.Combine(root, "ui", "Screens", "Main.gusj"),
-            "{\"Name\":\"Main\",\"States\":[{\"Name\":\"Default\",\"Variables\":[{\"Name\":\"Label.ValueName\",\"Type\":\"string\",\"ValueAsString\":\"bogus.value\"}]}]}");
+            /*lang=json,strict*/
+            "{\"Name\":\"Main\",\"States\":[{\"Name\":\"Default\",\"Variables\":[{\"Name\":\"Label.ValueName\",\"Type\":\"string\",\"ValueAsString\":\"bogus.value\"}]}]}"
+        );
 
         var validation = project.Validate(TestContext.Current.CancellationToken);
 
         Assert.True(validation.HasErrors);
-        Assert.Contains(
-            validation.Diagnostics,
-            static diagnostic => diagnostic.Code == "content.compile.ui.unknown-binding"
-                && diagnostic.Message.Contains("bogus.value", StringComparison.Ordinal)
-                && diagnostic.Message.Contains("Main.gusj", StringComparison.Ordinal));
+        Assert.Contains(validation.Diagnostics, static diagnostic =>
+            diagnostic.Code == "content.compile.ui.unknown-binding"
+            && diagnostic.Message.Contains("bogus.value", StringComparison.Ordinal)
+            && diagnostic.Message.Contains("Main.gusj", StringComparison.Ordinal)
+        );
     }
 
     [Fact]
@@ -141,9 +148,9 @@ public sealed class ContentToolSeamTests : IDisposable
     {
         var text = ContentSchema.Describe("cutscene");
 
-        Assert.All(
-            ContentVocabulary.BuiltIn.Of<CutsceneStep>(),
-            step => Assert.Contains(step.Name + " {", text, StringComparison.Ordinal));
+        Assert.All(ContentVocabulary.BuiltIn.Of<CutsceneStep>(), step =>
+            Assert.Contains(step.Name + " {", text, StringComparison.Ordinal)
+        );
     }
 
     [Fact]
@@ -183,7 +190,8 @@ public sealed class ContentToolSeamTests : IDisposable
         Assert.Throws<ContentToolException>(() => ContentPaths.ResolveInsideProject(project, "link.json"));
         Assert.Equal(
             Path.Combine(Path.GetFullPath(project), "maps", "ok.json"),
-            ContentPaths.ResolveInsideProject(project, "maps/ok.json"));
+            ContentPaths.ResolveInsideProject(project, "maps/ok.json")
+        );
     }
 
     /// <summary>A test-only definition uncovered by ContentSchema reflection.</summary>
@@ -199,9 +207,17 @@ public sealed class ContentToolSeamTests : IDisposable
         var game = Path.Combine(_root, "undo");
         var project = ContentProject.Create(game, ContentProjectTemplate.Starter);
         var itemId = Guid.Parse("7c1a2d9e-3b84-4c55-8f16-9a0d4e2b6c02");
-        var invalid = project.ChangeDefinition(ContentType.Of<ItemDefinition>(), itemId, new JsonObject { ["price"] = -5 });
+        var invalid = project.ChangeDefinition(
+            ContentType.Of<ItemDefinition>(),
+            itemId,
+            new JsonObject { ["price"] = -5 }
+        );
         Assert.False(invalid.IsValid);
-        var valid = project.ChangeDefinition(ContentType.Of<ItemDefinition>(), itemId, new JsonObject { ["price"] = 40 });
+        var valid = project.ChangeDefinition(
+            ContentType.Of<ItemDefinition>(),
+            itemId,
+            new JsonObject { ["price"] = 40 }
+        );
         Assert.True(valid.Saved);
 
         var refused = Assert.Throws<ContentToolException>(() => project.Undo());
@@ -228,7 +244,9 @@ public sealed class ContentToolSeamTests : IDisposable
         var afterFirst = first.Import(source, AssetUse.Icon);
         var afterSecond = second.Import(source, AssetUse.Icon);
         var firstId = Assert.Single(afterFirst.Items.Select(static asset => asset.Id), id => !beforeFirst.Contains(id));
-        var secondId = Assert.Single(afterSecond.Items.Select(static asset => asset.Id), id => !beforeSecond.Contains(id));
+        var secondId = Assert.Single(afterSecond.Items.Select(static asset => asset.Id), id =>
+            !beforeSecond.Contains(id)
+        );
         Assert.Equal(firstId, secondId);
 
         var beforeAgain = afterFirst.Items.Select(static asset => asset.Id).ToHashSet();
@@ -257,7 +275,9 @@ public sealed class ContentToolSeamTests : IDisposable
         var beforeAssets = project.Snapshot.Assets.Items.Select(static a => a.Id).ToHashSet();
         ProjectFolder.Open(game).Import(png, AssetUse.Icon);
         project = ContentProject.Open(game);
-        var texture = project.Snapshot.Assets.Items.First(a => a.Kind == AssetKind.Texture && !beforeAssets.Contains(a.Id)).Id;
+        var texture = project
+            .Snapshot.Assets.Items.First(a => a.Kind == AssetKind.Texture && !beforeAssets.Contains(a.Id))
+            .Id;
         var disabled = project.SetMapMinimap(map.Id, enabled: false, picture: texture);
         Assert.True(disabled.Saved);
         Assert.Contains("\"minimap\"", project.ReadMapJson(map.Id), StringComparison.Ordinal);
@@ -265,17 +285,26 @@ public sealed class ContentToolSeamTests : IDisposable
         var reopened = ProjectFolder.Open(game).Snapshot.Maps.Items.Single(m => m.Definition.Id == map.Id).Definition;
         Assert.False(reopened.Minimap.Enabled);
         Assert.Equal(texture, reopened.Minimap.Picture);
-        Assert.Contains(
-            project.FindUses("asset", texture.Value.ToString("D")),
-            usage => usage.Source.Contains(map.Id.Value.ToString("D"), StringComparison.Ordinal));
+        Assert.Contains(project.FindUses("asset", texture.Value.ToString("D")), usage =>
+            usage.Source.Contains(map.Id.Value.ToString("D"), StringComparison.Ordinal)
+        );
 
         var bundlePath = Path.Combine(_root, "minimap.cbz");
         var compiled = ContentCompiler.Compile(
-            new ContentCompileRequest(game, Path.Combine(game, "assets"), project.Snapshot.Revision, ContentSchemaVersion.Current, Strict: false, bundlePath));
+            new ContentCompileRequest(
+                game,
+                Path.Combine(game, "assets"),
+                project.Snapshot.Revision,
+                ContentSchemaVersion.Current,
+                Strict: false,
+                bundlePath
+            )
+        );
         Assert.True(compiled.Success, string.Join(", ", compiled.Diagnostics.Select(static d => d.Message)));
         var read = ContentBundleSnapshotReader.Read(
             File.ReadAllBytes(bundlePath),
-            ContentSchemaIdentity.Compute(ContentSchemaVersion.Current));
+            ContentSchemaIdentity.Compute(ContentSchemaVersion.Current)
+        );
         Assert.True(read.Success, read.Error?.Message);
         var bundleMap = read.Snapshot!.Maps.Items.Single(m => m.Definition.Id == map.Id).Definition;
         Assert.False(bundleMap.Minimap.Enabled);

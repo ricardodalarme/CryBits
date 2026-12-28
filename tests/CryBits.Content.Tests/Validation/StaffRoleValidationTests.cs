@@ -48,24 +48,29 @@ public sealed class StaffRoleValidationTests
         ValidationAssertions.AssertContains(report, ValidationCodes.InvalidDefinition, DiagnosticSeverity.Error);
     }
 
-    private static StaffRoleDefinition Role() => new()
-    {
-        Id = new(Guid.Parse("e31002a0-0000-4000-8000-000000000001")),
-        Name = ValidationTestData.FirstMapNameKey,
-        Mark = "[Helper]",
-        Rights = StaffRight.Mute | StaffRight.ReadReports,
-    };
+    private static StaffRoleDefinition Role() =>
+        new()
+        {
+            Id = new(Guid.Parse("e31002a0-0000-4000-8000-000000000001")),
+            Name = ValidationTestData.FirstMapNameKey,
+            Mark = "[Helper]",
+            Rights = StaffRight.Mute | StaffRight.ReadReports,
+        };
 
     private static ContentSnapshot WithRoles(params StaffRoleDefinition[] roles)
     {
-        ContentSnapshot basic = ValidationTestData.CreateSnapshot();
+        var basic = ValidationTestData.CreateSnapshot();
         return new ContentSnapshot(
             basic.Revision,
             basic.SchemaVersion,
-            basic.Definitions with { StaffRoles = new DefinitionCatalog<StaffRoleDefinition>(roles) },
+            basic.Definitions with
+            {
+                StaffRoles = new DefinitionCatalog<StaffRoleDefinition>(roles),
+            },
             basic.Maps,
             basic.Assets,
             basic.Rules,
-            basic.Localization);
+            basic.Localization
+        );
     }
 }

@@ -10,6 +10,8 @@ public sealed class GatheringServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server.SendEvent<GatheredEvent>(static (in GatheredEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity));
+        server.SendEvent(
+            static (in GatheredEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity)
+        );
     }
 }

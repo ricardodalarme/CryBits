@@ -29,9 +29,10 @@ public sealed class EfPersistenceStoreFactory : IPersistenceStoreFactory
     public static EfPersistenceStoreFactory FromOptions(ServerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        var provider = options.Persistence.Provider == ServerPersistenceProvider.Sqlite
-            ? PersistenceProvider.Sqlite
-            : PersistenceProvider.Postgres;
+        var provider =
+            options.Persistence.Provider == ServerPersistenceProvider.Sqlite
+                ? PersistenceProvider.Sqlite
+                : PersistenceProvider.Postgres;
         var connectionString = options.ResolveConnectionString();
         return new EfPersistenceStoreFactory(() => EfPersistenceStore.Create(provider, connectionString));
     }
@@ -47,24 +48,27 @@ public sealed class EfPersistenceStoreFactory : IPersistenceStoreFactory
     {
         private readonly EfPersistenceStore _store;
 
-        public Scope(EfPersistenceStore store) => _store = store;
+        public Scope(EfPersistenceStore store)
+        {
+            _store = store;
+        }
 
-        public CryBits.Persistence.Repositories.IAccountRepository Accounts => _store.Accounts;
+        public Persistence.Repositories.IAccountRepository Accounts => _store.Accounts;
 
-        public CryBits.Persistence.Repositories.IStaffRoleRepository StaffRoles => _store.StaffRoles;
+        public Persistence.Repositories.IStaffRoleRepository StaffRoles => _store.StaffRoles;
 
-        public CryBits.Persistence.Repositories.ICharacterRepository Characters => _store.Characters;
+        public Persistence.Repositories.ICharacterRepository Characters => _store.Characters;
 
-        public CryBits.Persistence.Repositories.IBanRepository Bans => _store.Bans;
+        public Persistence.Repositories.IBanRepository Bans => _store.Bans;
 
-        public CryBits.Persistence.Repositories.IAdminAuditRepository AdminAudit => _store.AdminAudit;
+        public Persistence.Repositories.IAdminAuditRepository AdminAudit => _store.AdminAudit;
 
-        public CryBits.Persistence.Repositories.IItemHistoryRepository History => _store.History;
+        public Persistence.Repositories.IItemHistoryRepository History => _store.History;
 
-        public CryBits.Persistence.Repositories.IWorldVariableRepository WorldVariables => _store.WorldVariables;
-        public CryBits.Persistence.Repositories.IBankRepository Banks => _store.Banks;
+        public Persistence.Repositories.IWorldVariableRepository WorldVariables => _store.WorldVariables;
+        public Persistence.Repositories.IBankRepository Banks => _store.Banks;
 
-        public CryBits.Persistence.Transactions.IUnitOfWork UnitOfWork => _store.UnitOfWork;
+        public Persistence.Transactions.IUnitOfWork UnitOfWork => _store.UnitOfWork;
 
         public ValueTask DisposeAsync() => _store.DisposeAsync();
     }

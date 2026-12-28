@@ -19,7 +19,7 @@ internal static class MacDockIcon
         asset.CopyTo(buffer);
         var bytes = buffer.ToArray();
 
-        var data = Send(GetClass("NSData"), Selector("dataWithBytes:length:"), bytes, (nint)bytes.Length);
+        var data = Send(GetClass("NSData"), Selector("dataWithBytes:length:"), bytes, bytes.Length);
         var image = Send(Send(GetClass("NSImage"), Selector("alloc")), Selector("initWithData:"), data);
         var application = Send(GetClass("NSApplication"), Selector("sharedApplication"));
         Send(application, Selector("setApplicationIconImage:"), image);

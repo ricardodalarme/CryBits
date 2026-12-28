@@ -1,4 +1,3 @@
-using CryBits.Content;
 using Spectre.Console.Cli;
 
 namespace CryBits.Cli.Commands;
@@ -60,7 +59,7 @@ public sealed class BackupSettings : LocalCommandSettings
 
     /// <summary>How many backups to keep in the output folder.</summary>
     [CommandOption("--keep <COUNT>")]
-    public int Keep { get; set; } = CryBits.Persistence.Backup.BackupRequest.DefaultKeep;
+    public int Keep { get; set; } = Persistence.EntityFrameworkCore.Archive.BackupRequest.DefaultKeep;
 
     /// <summary>An optional second folder that receives an identical copy.</summary>
     [CommandOption("--copy-to <FOLDER>")]

@@ -1,16 +1,16 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Death;
 using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Server.Ai;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Movement.Free;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Ai;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Ai;
 
@@ -26,8 +26,8 @@ public sealed class HostileNpcTests
     [Fact]
     public void A_hostile_npc_chases_attacks_and_gives_up_deterministically()
     {
-        ChaseRun first = RunChaseAndGiveUp();
-        ChaseRun second = RunChaseAndGiveUp();
+        var first = RunChaseAndGiveUp();
+        var second = RunChaseAndGiveUp();
 
         Assert.Equal(first.Hash, second.Hash);
         Assert.Equal(first.FirstDamageTick, second.FirstDamageTick);
@@ -38,8 +38,10 @@ public sealed class HostileNpcTests
         Assert.True(first.MovedCloser, "the NPC must chase before it is in reach.");
         Assert.True(first.AggroAcquired, "the NPC must select the nearby player.");
         Assert.True(first.FirstDamageTick > 0, "the NPC must hit the player inside its reach.");
-        Assert.True(first.SecondDamageTick - first.FirstDamageTick >= CombatCooldown,
-            $"two attacks must respect the {CombatCooldown}-tick cooldown, but they were {first.SecondDamageTick - first.FirstDamageTick} ticks apart.");
+        Assert.True(
+            first.SecondDamageTick - first.FirstDamageTick >= CombatCooldown,
+            $"two attacks must respect the {CombatCooldown}-tick cooldown, but they were {first.SecondDamageTick - first.FirstDamageTick} ticks apart."
+        );
         Assert.True(first.GaveUp, "the NPC must drop a target that leaves its aggro range.");
         Assert.True(first.NoDamageAfterGiveUp, "a given-up NPC must stop attacking.");
         Assert.True(first.StoppedAfterGiveUp, "a given-up NPC must stop moving and planning.");
@@ -49,8 +51,8 @@ public sealed class HostileNpcTests
     [Fact]
     public void A_hostile_npc_kills_a_player_who_respawns_at_the_class_start()
     {
-        KillRun first = RunKillAndRespawn();
-        KillRun second = RunKillAndRespawn();
+        var first = RunKillAndRespawn();
+        var second = RunKillAndRespawn();
 
         Assert.Equal(first.Hash, second.Hash);
         Assert.Equal(first.DeathTick, second.DeathTick);
@@ -63,7 +65,7 @@ public sealed class HostileNpcTests
         Assert.Equal(1, first.Deaths);
         Assert.Equal(1, first.DeathKillerMatches);
         Assert.True(first.Respawned, "the dead player must respawn.");
-        Assert.Equal(first.DeathTick + (CryBits.Content.Rules.DeathRules.DefaultRespawnSeconds * 30), first.RespawnTick);
+        Assert.Equal(first.DeathTick + (Content.Rules.DeathRules.DefaultRespawnSeconds * 30), first.RespawnTick);
         Assert.Equal(ClassStart, first.RespawnPosition);
         Assert.Equal(AiTestKit.Map, first.RespawnMap);
         Assert.Equal(100, first.RespawnHp);
@@ -77,12 +79,10 @@ public sealed class HostileNpcTests
 
     private static CoreZone NewZone() =>
         CoreSystemTestKit.NewZone(
-            AiTestKit.NewContent(
-                bounds: Arena,
-                npcSpeed: 64,
-                aggroRangeTiles: 4),
+            AiTestKit.NewContent(bounds: Arena, npcSpeed: 64, aggroRangeTiles: 4),
             withSystems: true,
-            additional: [new AggroSystem(), new NpcBrainSystem()]);
+            additional: [new AggroSystem(), new NpcBrainSystem()]
+        );
 
     private static void SetCombatCooldown(CoreZone zone, EntityHandle handle, int cooldown)
     {
@@ -92,10 +92,9 @@ public sealed class HostileNpcTests
 
     private static ChaseRun RunChaseAndGiveUp()
     {
-        CoreZone zone = NewZone();
-        EntityHandle npc = AiTestKit.AddNpc(
-            zone.World, zone.Spatial, 1, new TilePosition(1, 4), AiTestKit.AggressiveNpc);
-        EntityHandle player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 2, new TilePosition(4, 4), hp: 100);
+        var zone = NewZone();
+        var npc = AiTestKit.AddNpc(zone.World, zone.Spatial, 1, new TilePosition(1, 4), AiTestKit.AggressiveNpc);
+        var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 2, new TilePosition(4, 4), hp: 100);
         SetCombatCooldown(zone, npc, CombatCooldown);
         SetCombatCooldown(zone, player, CombatCooldown);
 
@@ -109,8 +108,8 @@ public sealed class HostileNpcTests
         WorldPosition stopPosition = default;
         uint sequence = 0;
 
-        WorldPosition initialDistanceFrom = zone.World.Read<Position>(npc).World;
-        WorldPosition playerAtStart = zone.World.Read<Position>(player).World;
+        var initialDistanceFrom = zone.World.Read<Position>(npc).World;
+        var playerAtStart = zone.World.Read<Position>(player).World;
         var distanceBefore = initialDistanceFrom.DistanceSquared(playerAtStart);
 
         for (var tick = 1L; tick <= 400; tick++)
@@ -123,7 +122,7 @@ public sealed class HostileNpcTests
             }
 
             zone.RunPhase(SystemPhase.Simulation, tick);
-            ReadOnlySpan<DamageDealtEvent> damage = zone.Events<DamageDealtEvent>();
+            var damage = zone.Events<DamageDealtEvent>();
             for (var index = 0; index < damage.Length; index++)
             {
                 if (damage[index].Attacker == npc && damage[index].Victim == player)
@@ -146,19 +145,21 @@ public sealed class HostileNpcTests
 
             if (damageTicks.Count == 0)
             {
-                WorldPosition now = zone.World.Read<Position>(npc).World;
-                WorldPosition playerNow = zone.World.Read<Position>(player).World;
+                var now = zone.World.Read<Position>(npc).World;
+                var playerNow = zone.World.Read<Position>(player).World;
                 if (now.DistanceSquared(playerNow) < distanceBefore)
                 {
                     movedCloser = true;
                 }
             }
 
-            if (!gaveUp
+            if (
+                !gaveUp
                 && damageTicks.Count >= 2
                 && zone.World.Read<Aggro>(npc).Target != player
                 && !zone.World.Read<PathFollow>(npc).Active
-                && !zone.World.Read<MovementState>(npc).Moving)
+                && !zone.World.Read<MovementState>(npc).Moving
+            )
             {
                 gaveUp = true;
                 stopPosition = zone.World.Read<Position>(npc).World;
@@ -166,7 +167,8 @@ public sealed class HostileNpcTests
 
             if (gaveUp && tick > 200)
             {
-                stoppedAfterGiveUp = zone.World.Read<Position>(npc).World == stopPosition
+                stoppedAfterGiveUp =
+                    zone.World.Read<Position>(npc).World == stopPosition
                     && !zone.World.Read<PathFollow>(npc).Active
                     && !zone.World.Read<MovementState>(npc).Moving
                     && zone.World.Read<Aggro>(npc).Target != player
@@ -184,15 +186,15 @@ public sealed class HostileNpcTests
             movedCloser,
             gaveUp,
             noDamageAfterGiveUp,
-            stoppedAfterGiveUp);
+            stoppedAfterGiveUp
+        );
     }
 
     private static KillRun RunKillAndRespawn()
     {
-        CoreZone zone = NewZone();
-        EntityHandle npc = AiTestKit.AddNpc(
-            zone.World, zone.Spatial, 1, new TilePosition(6, 4), AiTestKit.AggressiveNpc);
-        EntityHandle player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 2, new TilePosition(5, 4), hp: 100);
+        var zone = NewZone();
+        var npc = AiTestKit.AddNpc(zone.World, zone.Spatial, 1, new TilePosition(6, 4), AiTestKit.AggressiveNpc);
+        var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 2, new TilePosition(5, 4), hp: 100);
         SetCombatCooldown(zone, npc, CombatCooldown);
         SetCombatCooldown(zone, player, CombatCooldown);
 
@@ -214,7 +216,7 @@ public sealed class HostileNpcTests
         for (var tick = 1L; tick <= 600; tick++)
         {
             zone.RunPhase(SystemPhase.Simulation, tick);
-            ReadOnlySpan<DamageDealtEvent> damage = zone.Events<DamageDealtEvent>();
+            var damage = zone.Events<DamageDealtEvent>();
             for (var index = 0; index < damage.Length; index++)
             {
                 if (damage[index].Attacker == npc && damage[index].Victim == player)
@@ -230,7 +232,7 @@ public sealed class HostileNpcTests
 
             zone.RunPhase(SystemPhase.PostSimulation, tick);
 
-            ReadOnlySpan<EntityDiedEvent> died = zone.Events<EntityDiedEvent>();
+            var died = zone.Events<EntityDiedEvent>();
             for (var index = 0; index < died.Length; index++)
             {
                 if (died[index].Entity == player && died[index].Killer == npc)
@@ -242,14 +244,14 @@ public sealed class HostileNpcTests
                 }
             }
 
-            ReadOnlySpan<EntityRespawnedEvent> respawnedEvents = zone.Events<EntityRespawnedEvent>();
+            var respawnedEvents = zone.Events<EntityRespawnedEvent>();
             for (var index = 0; index < respawnedEvents.Length; index++)
             {
                 if (respawnedEvents[index].Entity == player && !respawned)
                 {
                     respawned = true;
                     respawnTick = tick;
-                    Position position = zone.World.Read<Position>(player);
+                    var position = zone.World.Read<Position>(player);
                     respawnPosition = position.Tile;
                     respawnMap = position.Map;
                     respawnHp = zone.World.Read<VitalPools>(player).Hp;
@@ -259,7 +261,8 @@ public sealed class HostileNpcTests
 
             if (respawned && tick > respawnTick + 60)
             {
-                gaveUpAfterRespawn = zone.World.Read<Aggro>(npc).Target != player
+                gaveUpAfterRespawn =
+                    zone.World.Read<Aggro>(npc).Target != player
                     && zone.World.Read<NpcState>(npc).Target == EntityHandle.None
                     && !zone.World.Read<PathFollow>(npc).Active;
                 break;
@@ -281,7 +284,8 @@ public sealed class HostileNpcTests
             gaveUpAfterRespawn,
             noDamageAfterRespawn,
             [.. damageTicks],
-            [.. damageAmounts]);
+            [.. damageAmounts]
+        );
     }
 
     private sealed record ChaseRun(
@@ -293,7 +297,8 @@ public sealed class HostileNpcTests
         bool MovedCloser,
         bool GaveUp,
         bool NoDamageAfterGiveUp,
-        bool StoppedAfterGiveUp);
+        bool StoppedAfterGiveUp
+    );
 
     private sealed record KillRun(
         ContentHash Hash,
@@ -310,5 +315,6 @@ public sealed class HostileNpcTests
         bool GaveUpAfterRespawn,
         bool NoDamageAfterRespawn,
         long[] DamageTicks,
-        int[] DamageAmounts);
+        int[] DamageAmounts
+    );
 }

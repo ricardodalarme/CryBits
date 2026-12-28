@@ -1,12 +1,14 @@
-using CryBits.Gameplay.Shared.Registration;
 using System.Buffers;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
-using CryBits.Contracts;
 
+#pragma warning disable IDE0130 // Linked into Client and EndToEnd tests; shared helper namespace.
 namespace CryBits.Testing;
+
+#pragma warning restore IDE0130
 
 /// <summary>Writes and reads the module frames the built-in features travel in.</summary>
 internal static class ModuleFrames
@@ -33,15 +35,16 @@ internal static class ModuleFrames
     {
         var find = new Find(typeof(T));
         Model.VisitCommands(find);
-        return MessageRegistry.TryRead(MessageIds.ModuleCommand, body, out object? message)
-            && message is ModuleCommand command && command.Contract == find.Number;
+        return MessageRegistry.TryRead(MessageIds.ModuleCommand, body, out var message)
+            && message is ModuleCommand command
+            && command.Contract == find.Number;
     }
 
     public static T ReadCommand<T>(byte[] body)
         where T : struct, IWireContract<T>
     {
         Assert.True(IsCommand<T>(body));
-        Assert.True(MessageRegistry.TryRead(MessageIds.ModuleCommand, body, out object? message));
+        Assert.True(MessageRegistry.TryRead(MessageIds.ModuleCommand, body, out var message));
         Assert.True(WireContract.TryRead(((ModuleCommand)message!).Payload.Span, out T value));
         return value;
     }
@@ -72,8 +75,7 @@ internal static class ModuleFrames
     }
 
     /// <summary>Whether the frame carries an event of this kind.</summary>
-    public static bool Is<T>(byte[] frame) =>
-        TryRead(frame, out var envelope) && envelope.Contract == EventNumber<T>();
+    public static bool Is<T>(byte[] frame) => TryRead(frame, out var envelope) && envelope.Contract == EventNumber<T>();
 
     private static bool TryRead(byte[] frame, out ModuleEvent envelope)
     {
@@ -84,7 +86,7 @@ internal static class ModuleFrames
             return false;
         }
 
-        Assert.True(MessageRegistry.TryRead(MessageIds.ModuleEvent, read.Payload.ToArray(), out object? message));
+        Assert.True(MessageRegistry.TryRead(MessageIds.ModuleEvent, read.Payload.ToArray(), out var message));
         envelope = (ModuleEvent)message!;
         return true;
     }

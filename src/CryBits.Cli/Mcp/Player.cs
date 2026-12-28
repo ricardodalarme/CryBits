@@ -1,4 +1,4 @@
-using CryBits.Client;
+using System.Collections.ObjectModel;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
 using CryBits.Client.Login;
@@ -19,7 +19,10 @@ public sealed class Player : IAsyncDisposable
 
     private ClientEventReader _events = null!;
 
-    private Player(string name) => Name = name;
+    private Player(string name)
+    {
+        Name = name;
+    }
 
     /// <summary>The character name, also used to name the account.</summary>
     public string Name { get; }
@@ -40,7 +43,7 @@ public sealed class Player : IAsyncDisposable
     public HashSet<EntityKey> SeenDrops { get; } = [];
 
     /// <summary>What happened to this player, oldest first.</summary>
-    public List<string> Messages { get; } = [];
+    public Collection<string> Messages { get; } = [];
 
     /// <summary>How many of <see cref="Messages"/> a tool already returned.</summary>
     public int Reported { get; set; }
@@ -64,7 +67,7 @@ public sealed class Player : IAsyncDisposable
     public ReplicaWorld World => Session.Runtime.Synchronizer.World;
 
     /// <summary>The player's own entity, when it has arrived.</summary>
-    public ReplicaEntity? Self => World.TryGet(Session.LocalPlayer.Key, out ReplicaEntity? self) ? self : null;
+    public ReplicaEntity? Self => World.TryGet(Session.LocalPlayer.Key, out var self) ? self : null;
 
     /// <summary>Logs in, creating the account and character first when needed, and enters the world.</summary>
     /// <param name="name">The character name.</param>
@@ -72,8 +75,22 @@ public sealed class Player : IAsyncDisposable
     /// <param name="register">Whether the account is new.</param>
     /// <param name="cancellationToken">Cancels the join.</param>
     /// <returns>The joined player. The caller pumps it until <see cref="Self"/> arrives.</returns>
-    public static Task<Player> JoinAsync(string name, DevServer server, bool register, CancellationToken cancellationToken) =>
-        JoinAsync(name, "agent_" + name.ToLowerInvariant(), server.Port, server.Folder, register, cancellationToken, server.LoginPort, server.Fingerprint);
+    public static Task<Player> JoinAsync(
+        string name,
+        DevServer server,
+        bool register,
+        CancellationToken cancellationToken
+    ) =>
+        JoinAsync(
+            name,
+            "agent_" + name.ToLowerInvariant(),
+            server.Port,
+            server.Folder,
+            register,
+            cancellationToken,
+            server.LoginPort,
+            server.Fingerprint
+        );
 
     /// <summary>Logs an account in to a server on this computer and enters with one of its characters.</summary>
     /// <param name="name">The character name.</param>
@@ -93,7 +110,8 @@ public sealed class Player : IAsyncDisposable
         bool register,
         CancellationToken cancellationToken,
         int? loginPort = null,
-        string? pin = null)
+        string? pin = null
+    )
     {
         var player = new Player(name) { Account = account };
         var options = new ClientCompositionOptions
@@ -108,33 +126,47 @@ public sealed class Player : IAsyncDisposable
                 Pin = pin ?? string.Empty,
             },
         };
-        ClientGraph client = ClientGraph.Create(options, folder);
+        var client = ClientGraph.Create(options, folder);
         player.Content = client.Content;
         player.Session = client.Session;
-        player.Screens = new ScreenList(
-            client.Session,
-            client.Runtime,
-            client.World,
-            client.Player,
-            () => client.Content.Snapshot ?? client.Game.Snapshot);
+        player.Screens = new ScreenList(client.Session, client.Runtime, client.World, client.Player, () =>
+            client.Content.Snapshot ?? client.Game.Snapshot
+        );
         player._events = client.Runtime.Events.Subscribe();
 
         try
         {
             if (register)
             {
-                Check(await player.Session.Accounts.RegisterAsync(player.Account, Password, cancellationToken).ConfigureAwait(false));
+                Check(
+                    await player
+                        .Session.Accounts.RegisterAsync(player.Account, Password, cancellationToken)
+                        .ConfigureAwait(false)
+                );
             }
 
-            Check(await player.Session.Accounts.LoginAsync(player.Account, Password, cancellationToken).ConfigureAwait(false));
-            CharacterListResult list = await player.Session.Characters.ListCharactersAsync(cancellationToken).ConfigureAwait(false);
+            Check(
+                await player
+                    .Session.Accounts.LoginAsync(player.Account, Password, cancellationToken)
+                    .ConfigureAwait(false)
+            );
+            var list = await player.Session.Characters.ListCharactersAsync(cancellationToken).ConfigureAwait(false);
             if (list.Characters.Count == 0)
             {
-                Check(await player.Session.Characters.CreateCharacterAsync(name, cancellationToken).ConfigureAwait(false));
+                Check(
+                    await player.Session.Characters.CreateCharacterAsync(name, cancellationToken).ConfigureAwait(false)
+                );
                 list = await player.Session.Characters.ListCharactersAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            Check(await player.Session.Characters.SelectCharacterAsync((list.Characters.FirstOrDefault(c => c.Name == name) ?? list.Characters[0]).Id, cancellationToken).ConfigureAwait(false));
+            Check(
+                await player
+                    .Session.Characters.SelectCharacterAsync(
+                        (list.Characters.FirstOrDefault(c => c.Name == name) ?? list.Characters[0]).Id,
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false)
+            );
             return player;
         }
         catch
@@ -150,7 +182,7 @@ public sealed class Player : IAsyncDisposable
     {
         Session.Pump();
         Screens.Update();
-        while (_events.TryRead(out ClientEvent happened))
+        while (_events.TryRead(out var happened))
         {
             Track(happened);
             if (describe(this, happened) is { } line)

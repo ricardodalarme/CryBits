@@ -1,5 +1,5 @@
-using Microsoft.CodeAnalysis;
 using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
 
 namespace CryBits.Content.Pipeline.Scripts;
 
@@ -35,7 +35,8 @@ public sealed class ScriptReferenceSet
 
     private static readonly Lazy<ScriptReferenceSet> Embedded = new(
         LoadEmbeddedCore,
-        LazyThreadSafetyMode.ExecutionAndPublication);
+        LazyThreadSafetyMode.ExecutionAndPublication
+    );
 
     /// <summary>An empty set. A compiler with no reference assemblies fails with a clear diagnostic.</summary>
     public static ScriptReferenceSet Empty { get; } = new([]);
@@ -50,7 +51,10 @@ public sealed class ScriptReferenceSet
     {
         if (assemblies.IsDefault)
         {
-            throw new ArgumentException("A script reference set must not use a default immutable array.", nameof(assemblies));
+            throw new ArgumentException(
+                "A script reference set must not use a default immutable array.",
+                nameof(assemblies)
+            );
         }
 
         var ordered = new ScriptReferenceAssembly[assemblies.Length];
@@ -61,7 +65,8 @@ public sealed class ScriptReferenceSet
             {
                 throw new ArgumentException(
                     "Microsoft.CSharp is not part of the script reference set; dynamic binding is not allowed in scripts.",
-                    nameof(assemblies));
+                    nameof(assemblies)
+                );
             }
         }
 
@@ -111,9 +116,11 @@ public sealed class ScriptReferenceSet
                 continue;
             }
 
-            if (name.StartsWith("System", StringComparison.Ordinal)
+            if (
+                name.StartsWith("System", StringComparison.Ordinal)
                 || string.Equals(name, "mscorlib.dll", StringComparison.Ordinal)
-                || string.Equals(name, "netstandard.dll", StringComparison.Ordinal))
+                || string.Equals(name, "netstandard.dll", StringComparison.Ordinal)
+            )
             {
                 files.Add(file);
             }
@@ -147,12 +154,10 @@ public sealed class ScriptReferenceSet
                 continue;
             }
 
-            using var stream = assembly.GetManifestResourceStream(resource);
-            if (stream is null)
-            {
-                throw new InvalidOperationException(
-                    $"The script reference resource '{resource}' could not be opened. Rebuild CryBits.Content.Pipeline.");
-            }
+            using var stream = assembly.GetManifestResourceStream(resource)
+                ?? throw new InvalidOperationException(
+                    $"The script reference resource '{resource}' could not be opened. Rebuild CryBits.Content.Pipeline."
+                );
 
             using var buffer = new MemoryStream();
             stream.CopyTo(buffer);
@@ -164,7 +169,8 @@ public sealed class ScriptReferenceSet
         if (missing is not null)
         {
             throw new InvalidOperationException(
-                $"The embedded script reference assemblies are incomplete: {missing} is missing. Rebuild CryBits.Content.Pipeline with the .NET targeting pack available.");
+                $"The embedded script reference assemblies are incomplete: {missing} is missing. Rebuild CryBits.Content.Pipeline with the .NET targeting pack available."
+            );
         }
 
         return set;
@@ -172,9 +178,7 @@ public sealed class ScriptReferenceSet
 
     private static bool IsDisallowedDynamicReference(string name)
     {
-        var withoutExtension = name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
-            ? name[..^4]
-            : name;
+        var withoutExtension = name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;
         return string.Equals(withoutExtension, DisallowedDynamicReference, StringComparison.OrdinalIgnoreCase);
     }
 

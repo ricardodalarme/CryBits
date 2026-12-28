@@ -1,7 +1,3 @@
-using CryBits.Gameplay.Server.Registration;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Server.Movement;
 using System.Collections.Immutable;
 using CryBits.Client.Commands;
 using CryBits.Client.Prediction;
@@ -11,6 +7,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Determinism;
@@ -18,12 +15,13 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Buffers;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Simulation.Ecs;
 
 namespace CryBits.Client.Tests.Prediction;
 
@@ -56,34 +54,31 @@ public sealed class PredictionSoakTests
     private static readonly ZoneId Zone = new(Guid.Parse("d1000000-0000-4000-8000-000000000001"));
     private static readonly MapId Map = new(Guid.Parse("d1000000-0000-4000-8000-000000000002"));
     private static readonly ContentRevision Revision = new(Guid.Parse("d1000000-0000-4000-8000-000000000003"));
-    private static readonly ContentId<ClassDefinition> ClassId = new(Guid.Parse("d1000000-0000-4000-8000-000000000004"));
+    private static readonly ContentId<ClassDefinition> ClassId = new(
+        Guid.Parse("d1000000-0000-4000-8000-000000000004")
+    );
     private static readonly EntityKey PlayerKey = new(Guid.Parse("d1000000-0000-4000-8000-000000000005"));
     private static readonly TilePosition Start = new(4, 4);
-    private static readonly TilePosition[] Corners =
-    [
-        new(27, 4),
-        new(27, 27),
-        new(4, 27),
-        new(4, 4),
-    ];
+    private static readonly TilePosition[] Corners = [new(27, 4), new(27, 27), new(4, 27), new(4, 4)];
 
     [Fact]
     public void Walking_around_obstacles_for_ten_minutes_with_150ms_delay_and_5_percent_loss_needs_no_visible_correction()
     {
-        ContentSnapshot content = BuildContent();
+        var content = BuildContent();
         var world = new Simulation.Ecs.World();
         RegisterComponents(world);
         var boundary = new BuffersPhaseBoundary(world);
         var spatial = new ZoneSpatialIndex();
         var random = new ZoneRandomStreams(WorldSeed, Zone);
-        SystemGraph graph = SystemGraph.Build(
+        var graph = SystemGraph.Build(
             world.Components,
             [SystemDescriptor.FromInstance(new MovementSystem())],
-            boundary);
+            boundary
+        );
 
-        EntityHandle player = world.Create(PlayerKey);
-        MovementRules rules = content.Rules.Movement;
-        WorldPosition startWorld = Start.ToWorldCenter();
+        var player = world.Create(PlayerKey);
+        var rules = content.Rules.Movement;
+        var startWorld = Start.ToWorldCenter();
         world.Add(player, new Position(Map, startWorld, Direction.Down));
         world.Add(player, new MovementState(0, MovementMode.Run, rules.RunUnitsPerTick, Moving: false));
         world.Add(player, new VitalPools(100, 0, 100, 0));
@@ -94,25 +89,30 @@ public sealed class PredictionSoakTests
             new EntityHandle(1, 1),
             new Position(Map, startWorld, Direction.Down),
             new MapWalls(collision, Map),
-            rules);
+            rules
+        );
 
         var commands = new LossyOrderedChannel<MoveCommand>(NetworkSeed, LossPermille, LatencyTicks);
-        var snapshots = new LossyOrderedChannel<ServerSnapshot>(NetworkSeed ^ 0xA5A5_5A5AUL, LossPermille, LatencyTicks);
+        var snapshots = new LossyOrderedChannel<ServerSnapshot>(
+            NetworkSeed ^ 0xA5A5_5A5AUL,
+            LossPermille,
+            LatencyTicks
+        );
         var dueCommands = new List<MoveCommand>();
         var dueSnapshots = new List<ServerSnapshot>();
 
         uint sequence = 0;
-        int waypoint = 0;
-        TilePosition nextTile = NextTile(collision, Start, Corners[waypoint]);
-        TilePosition lastTile = Start;
-        int corrections = 0;
-        int visible = 0;
+        var waypoint = 0;
+        var nextTile = NextTile(collision, Start, Corners[waypoint]);
+        var lastTile = Start;
+        var corrections = 0;
+        var visible = 0;
         long worstDeltaSquared = 0;
         long firstCorrectionTick = 0;
-        int correctionStarted = 0;
-        int unackedPeak = 0;
-        int moves = 0;
-        WorldPosition startCheck = startWorld;
+        var correctionStarted = 0;
+        var unackedPeak = 0;
+        var moves = 0;
+        var startCheck = startWorld;
         var lastProgressTick = 1L;
 
         for (var tick = 1; tick <= TenMinutesInTicks; tick++)
@@ -123,9 +123,9 @@ public sealed class PredictionSoakTests
             // Deliver what the network carried to each end before this tick.
             dueSnapshots.Clear();
             snapshots.Deliver(tick, dueSnapshots);
-            foreach (ServerSnapshot snapshot in dueSnapshots)
+            foreach (var snapshot in dueSnapshots)
             {
-                PredictionReconcileResult reconcile = prediction.Reconcile(snapshot.Position, snapshot.AckInputSequence);
+                var reconcile = prediction.Reconcile(snapshot.Position, snapshot.AckInputSequence);
                 if (reconcile.DeltaUnits != 0)
                 {
                     corrections++;
@@ -148,8 +148,8 @@ public sealed class PredictionSoakTests
             }
 
             // The player steers toward the next path tile using only what is drawn.
-            WorldPosition here = prediction.Position.World;
-            TilePosition tile = here.ToTile();
+            var here = prediction.Position.World;
+            var tile = here.ToTile();
             if (tile != lastTile)
             {
                 lastTile = tile;
@@ -161,8 +161,8 @@ public sealed class PredictionSoakTests
                 nextTile = NextTile(collision, tile, Corners[waypoint]);
             }
 
-            WorldPosition target = nextTile.ToWorldCenter();
-            Heading heading = Heading.FromVector(target.X - here.X, target.Y - here.Y);
+            var target = nextTile.ToWorldCenter();
+            var heading = Heading.FromVector(target.X - here.X, target.Y - here.Y);
 
             // The client sends and predicts one input every tick, including standing still.
             sequence++;
@@ -174,7 +174,7 @@ public sealed class PredictionSoakTests
             // Server tick: the commands the reliable lane delivered apply through the real system.
             dueCommands.Clear();
             commands.Deliver(tick, dueCommands);
-            foreach (MoveCommand command in dueCommands)
+            foreach (var command in dueCommands)
             {
                 boundary.Commands.Add(command);
             }
@@ -187,12 +187,13 @@ public sealed class PredictionSoakTests
                 random,
                 boundary.Commands,
                 boundary.Events,
-                boundary.Structural);
+                boundary.Structural
+            );
             graph.ExecutePhase(SystemPhase.Simulation, in context);
             boundary.Commands.Clear();
 
-            Position authoritative = world.Read<Position>(player);
-            uint ack = world.Read<MovementState>(player).Sequence;
+            var authoritative = world.Read<Position>(player);
+            var ack = world.Read<MovementState>(player).Sequence;
             snapshots.Send(tick, new ServerSnapshot(authoritative, ack));
 
             if (authoritative.World != startCheck)
@@ -203,7 +204,7 @@ public sealed class PredictionSoakTests
 
             if (tick - lastProgressTick > Hertz * 20)
             {
-                Assert.Fail($"The player stopped making progress at tick {tick-1} near tile {authoritative.Tile}.");
+                Assert.Fail($"The player stopped making progress at tick {tick - 1} near tile {authoritative.Tile}.");
             }
 
             moves++;
@@ -212,29 +213,34 @@ public sealed class PredictionSoakTests
         Assert.True(moves >= TenMinutesInTicks);
         Assert.True(commands.Lost > 0, "The command lane must actually lose some datagrams.");
         Assert.True(snapshots.Lost > 0, "The snapshot lane must actually lose some datagrams.");
-        Assert.True(visible == 0, string.Create(
-            System.Globalization.CultureInfo.InvariantCulture,
-            $"Visible corrections: {visible} of {corrections} (first tick {firstCorrectionTick}, worst delta squared {worstDeltaSquared}, smoothed starts {correctionStarted}, unacked peak {unackedPeak}, cmd sent/lost {commands.Sent}/{commands.Lost}, snap sent/lost {snapshots.Sent}/{snapshots.Lost}, final predicted {prediction.Position.World}, server {world.Read<Position>(player).World}, ack {prediction.LastAckedSequence}/{world.Read<MovementState>(player).Sequence})."));
+        Assert.True(
+            visible == 0,
+            string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"Visible corrections: {visible} of {corrections} (first tick {firstCorrectionTick}, worst delta squared {worstDeltaSquared}, smoothed starts {correctionStarted}, unacked peak {unackedPeak}, cmd sent/lost {commands.Sent}/{commands.Lost}, snap sent/lost {snapshots.Sent}/{snapshots.Lost}, final predicted {prediction.Position.World}, server {world.Read<Position>(player).World}, ack {prediction.LastAckedSequence}/{world.Read<MovementState>(player).Sequence})."
+            )
+        );
     }
 
     [Fact]
     public void Redundant_fast_inputs_walk_for_three_minutes_with_5_percent_loss_and_no_visible_correction()
     {
         const int Ticks = 3 * 60 * Hertz;
-        ContentSnapshot content = BuildContent();
+        var content = BuildContent();
         var world = new Simulation.Ecs.World();
         RegisterComponents(world);
         var boundary = new BuffersPhaseBoundary(world);
         var spatial = new ZoneSpatialIndex();
         var random = new ZoneRandomStreams(WorldSeed, Zone);
-        SystemGraph graph = SystemGraph.Build(
+        var graph = SystemGraph.Build(
             world.Components,
             [SystemDescriptor.FromInstance(new MovementSystem())],
-            boundary);
+            boundary
+        );
 
-        EntityHandle player = world.Create(PlayerKey);
-        MovementRules rules = content.Rules.Movement;
-        WorldPosition startWorld = Start.ToWorldCenter();
+        var player = world.Create(PlayerKey);
+        var rules = content.Rules.Movement;
+        var startWorld = Start.ToWorldCenter();
         world.Add(player, new Position(Map, startWorld, Direction.Down));
         world.Add(player, new MovementState(0, MovementMode.Run, rules.RunUnitsPerTick, Moving: false));
         world.Add(player, new VitalPools(100, 0, 100, 0));
@@ -245,10 +251,19 @@ public sealed class PredictionSoakTests
             new EntityHandle(1, 1),
             new Position(Map, startWorld, Direction.Down),
             new MapWalls(collision, Map),
-            rules);
+            rules
+        );
 
-        var packets = new LossyOrderedChannel<List<MoveCommand>>(NetworkSeed ^ 0x5511_AA22UL, LossPermille, LatencyTicks);
-        var snapshots = new LossyOrderedChannel<ServerSnapshot>(NetworkSeed ^ 0xA5A5_5A5AUL, LossPermille, LatencyTicks);
+        var packets = new LossyOrderedChannel<List<MoveCommand>>(
+            NetworkSeed ^ 0x5511_AA22UL,
+            LossPermille,
+            LatencyTicks
+        );
+        var snapshots = new LossyOrderedChannel<ServerSnapshot>(
+            NetworkSeed ^ 0xA5A5_5A5AUL,
+            LossPermille,
+            LatencyTicks
+        );
         var duePackets = new List<List<MoveCommand>>();
         var dueSnapshots = new List<ServerSnapshot>();
         var pending = new Queue<MoveCommand>();
@@ -256,13 +271,13 @@ public sealed class PredictionSoakTests
         var recent = new List<MoveCommand>(4);
         uint acked = 0;
         uint sequence = 0;
-        int waypoint = 0;
-        TilePosition lastTile = Start;
-        TilePosition nextTile = NextTile(collision, Start, Corners[waypoint]);
+        var waypoint = 0;
+        var lastTile = Start;
+        var nextTile = NextTile(collision, Start, Corners[waypoint]);
         long lastProgressTick = 1;
-        WorldPosition startCheck = startWorld;
-        int visible = 0;
-        int corrections = 0;
+        var startCheck = startWorld;
+        var visible = 0;
+        var corrections = 0;
         long worstDelta = 0;
 
         for (var tick = 1; tick <= Ticks; tick++)
@@ -271,9 +286,9 @@ public sealed class PredictionSoakTests
 
             dueSnapshots.Clear();
             snapshots.Deliver(tick, dueSnapshots);
-            foreach (ServerSnapshot snapshot in dueSnapshots)
+            foreach (var snapshot in dueSnapshots)
             {
-                PredictionReconcileResult reconcile = prediction.Reconcile(snapshot.Position, snapshot.AckInputSequence);
+                var reconcile = prediction.Reconcile(snapshot.Position, snapshot.AckInputSequence);
                 if (reconcile.DeltaUnits != 0)
                 {
                     corrections++;
@@ -284,8 +299,10 @@ public sealed class PredictionSoakTests
                     }
                 }
 
-                if (snapshot.AckInputSequence != 0
-                    && (acked == 0 || unchecked((int)(snapshot.AckInputSequence - acked)) > 0))
+                if (
+                    snapshot.AckInputSequence != 0
+                    && (acked == 0 || unchecked((int)(snapshot.AckInputSequence - acked)) > 0)
+                )
                 {
                     acked = snapshot.AckInputSequence;
                 }
@@ -293,8 +310,8 @@ public sealed class PredictionSoakTests
                 recent.RemoveAll(command => unchecked((int)(command.Sequence - acked)) <= 0);
             }
 
-            WorldPosition here = prediction.Position.World;
-            TilePosition tile = here.ToTile();
+            var here = prediction.Position.World;
+            var tile = here.ToTile();
             if (tile != lastTile)
             {
                 lastTile = tile;
@@ -306,8 +323,8 @@ public sealed class PredictionSoakTests
                 nextTile = NextTile(collision, tile, Corners[waypoint]);
             }
 
-            WorldPosition target = nextTile.ToWorldCenter();
-            Heading heading = Heading.FromVector(target.X - here.X, target.Y - here.Y);
+            var target = nextTile.ToWorldCenter();
+            var heading = Heading.FromVector(target.X - here.X, target.Y - here.Y);
             sequence++;
             prediction.Predict(PendingCommand.Move(sequence, heading, MovementMode.Run));
             recent.Add(new MoveCommand(player, sequence, heading.Value, MovementMode.Run));
@@ -320,9 +337,9 @@ public sealed class PredictionSoakTests
 
             duePackets.Clear();
             packets.Deliver(tick, duePackets);
-            foreach (List<MoveCommand> bundle in duePackets)
+            foreach (var bundle in duePackets)
             {
-                foreach (MoveCommand command in bundle)
+                foreach (var command in bundle)
                 {
                     if (serverLastQueued != 0 && unchecked((int)(command.Sequence - serverLastQueued)) <= 0)
                     {
@@ -352,12 +369,13 @@ public sealed class PredictionSoakTests
                 random,
                 boundary.Commands,
                 boundary.Events,
-                boundary.Structural);
+                boundary.Structural
+            );
             graph.ExecutePhase(SystemPhase.Simulation, in context);
             boundary.Commands.Clear();
 
-            Position authoritative = world.Read<Position>(player);
-            uint ack = world.Read<MovementState>(player).Sequence;
+            var authoritative = world.Read<Position>(player);
+            var ack = world.Read<MovementState>(player).Sequence;
             snapshots.Send(tick, new ServerSnapshot(authoritative, ack));
 
             if (authoritative.World != startCheck)
@@ -374,9 +392,13 @@ public sealed class PredictionSoakTests
 
         Assert.True(packets.Lost > 0, "The movement lane must lose packets.");
         Assert.True(snapshots.Lost > 0, "The snapshot lane must lose packets.");
-        Assert.True(visible == 0, string.Create(
-            System.Globalization.CultureInfo.InvariantCulture,
-            $"Visible corrections {visible} of {corrections} (worst delta squared {worstDelta}), packets sent/lost {packets.Sent}/{packets.Lost}, snapshots {snapshots.Sent}/{snapshots.Lost}, final predicted {prediction.Position.World}, server {world.Read<Position>(player).World}, ack {prediction.LastAckedSequence}/{world.Read<MovementState>(player).Sequence}."));
+        Assert.True(
+            visible == 0,
+            string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"Visible corrections {visible} of {corrections} (worst delta squared {worstDelta}), packets sent/lost {packets.Sent}/{packets.Lost}, snapshots {snapshots.Sent}/{snapshots.Lost}, final predicted {prediction.Position.World}, server {world.Read<Position>(player).World}, ack {prediction.LastAckedSequence}/{world.Read<MovementState>(player).Sequence}."
+            )
+        );
     }
 
     private sealed class ServerSnapshot(Position position, uint ackInputSequence)
@@ -396,12 +418,13 @@ public sealed class PredictionSoakTests
 
         public void Send(long tick, T payload)
         {
-            long attemptTick = tick;
+            var attemptTick = tick;
             while (_loss.NextBool(lossPermille, 1000))
             {
                 Lost++;
                 attemptTick++;
             }
+
             Sent++;
 
             _packets.Add(new Packet(_nextSequence++, attemptTick + latencyTicks, payload));
@@ -436,17 +459,21 @@ public sealed class PredictionSoakTests
 
         while (queue.Count > 0)
         {
-            TilePosition current = queue.Dequeue();
+            var current = queue.Dequeue();
             if (current == goal)
             {
                 break;
             }
 
-            foreach ((int dx, int dy) in steps)
+            foreach ((var dx, var dy) in steps)
             {
                 var next = new TilePosition(current.X + dx, current.Y + dy);
-                if (next.X is < 0 or >= 32 || next.Y is < 0 or >= 32 || seen[next.X, next.Y]
-                    || collision.IsBlocked(Map, next))
+                if (
+                    next.X is < 0 or >= 32
+                    || next.Y is < 0 or >= 32
+                    || seen[next.X, next.Y]
+                    || collision.IsBlocked(Map, next)
+                )
                 {
                     continue;
                 }
@@ -462,7 +489,7 @@ public sealed class PredictionSoakTests
             return goal;
         }
 
-        TilePosition step = goal;
+        var step = goal;
         while (previous[step.X, step.Y] != from)
         {
             step = previous[step.X, step.Y];
@@ -471,8 +498,7 @@ public sealed class PredictionSoakTests
         return step;
     }
 
-    private static void RegisterComponents(Simulation.Ecs.World world) =>
-        world.Components.RegisterBuiltInComponents();
+    private static void RegisterComponents(Simulation.Ecs.World world) => world.Components.RegisterBuiltInComponents();
 
     private static ContentSnapshot BuildContent()
     {
@@ -501,14 +527,8 @@ public sealed class PredictionSoakTests
         collision = Block(collision, 8, 22, 2, 2);
 
         var coordinate = new ChunkCoord(0, 0);
-        ContentHash hash = ContentHash.FromUtf8("prediction-soak-chunk");
-        var chunk = new MapChunk(
-            coordinate,
-            revision: 1,
-            hash,
-            TileLayer.Empty,
-            TileLayer.Empty,
-            collision);
+        var hash = ContentHash.FromUtf8("prediction-soak-chunk");
+        var chunk = new MapChunk(coordinate, revision: 1, hash, TileLayer.Empty, TileLayer.Empty, collision);
         var definition = new MapDefinition
         {
             Id = Map,
@@ -520,9 +540,7 @@ public sealed class PredictionSoakTests
             Chunks = new ChunkIndex([new ChunkEntry(coordinate, hash)]),
             Revision = 1,
         };
-        var map = new MapContent(
-            definition,
-            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(coordinate, chunk));
+        var map = new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(coordinate, chunk));
 
         return new ContentSnapshot(
             Revision,
@@ -532,11 +550,13 @@ public sealed class PredictionSoakTests
                 DefinitionCatalog<ItemDefinition>.Empty,
                 DefinitionCatalog<NpcDefinition>.Empty,
                 DefinitionCatalog<ShopDefinition>.Empty,
-                DefinitionCatalog<TilesetDefinition>.Empty),
+                DefinitionCatalog<TilesetDefinition>.Empty
+            ),
             new MapCatalog([map]),
             AssetCatalog.Empty,
             GameRules.Default,
-            LocalizationSet.Empty);
+            LocalizationSet.Empty
+        );
     }
 
     private static CollisionMask Block(CollisionMask mask, int x, int y, int width, int height)

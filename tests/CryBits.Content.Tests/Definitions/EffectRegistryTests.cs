@@ -1,7 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using Xunit;
 
 namespace CryBits.Content.Tests.Definitions;
 
@@ -40,7 +39,8 @@ public sealed class EffectRegistryTests
                 EffectTypes.TakeItem,
                 EffectTypes.Warp,
             ],
-            ContentVocabulary.BuiltIn.Names);
+            ContentVocabulary.BuiltIn.Names
+        );
         Assert.Equal(22, ContentVocabulary.BuiltIn.Count);
 
         Assert.True(ContentVocabulary.BuiltIn.TryGetType(EffectTypes.Damage, out var damageType));
@@ -126,7 +126,9 @@ public sealed class EffectRegistryTests
         Assert.Throws<ArgumentException>(() => ContentVocabulary.BuiltIn.Register<DamageEffect>("mygame.other"));
         Assert.Throws<ArgumentException>(() => ContentVocabulary.BuiltIn.Register<TestEffect>("MyGame Bad"));
         Assert.Throws<ArgumentException>(() => ContentVocabulary.BuiltIn.Register<TestEffect>(""));
-        Assert.Throws<ArgumentException>(() => ContentVocabulary.BuiltIn.Register("mygame.not-an-effect", typeof(string)));
+        Assert.Throws<ArgumentException>(() =>
+            ContentVocabulary.BuiltIn.Register("mygame.not-an-effect", typeof(string))
+        );
         Assert.Throws<ArgumentNullException>(() => ContentVocabulary.BuiltIn.Register(null!, typeof(TestEffect)));
         Assert.Throws<ArgumentNullException>(() => ContentVocabulary.BuiltIn.Register("mygame.test", null!));
     }

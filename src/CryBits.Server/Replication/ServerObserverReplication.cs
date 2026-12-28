@@ -36,7 +36,8 @@ internal sealed class ServerObserverReplication
         EntityHandle localPlayer,
         SnapshotSender sender,
         GameplayEventEmitter emitter,
-        ObserverInterest? observer = null)
+        ObserverInterest? observer = null
+    )
     {
         Session = session;
         Zone = zone;

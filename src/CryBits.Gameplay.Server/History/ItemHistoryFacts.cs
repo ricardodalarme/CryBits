@@ -1,8 +1,8 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
-using CryBits.Simulation.Scheduling;
 using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.History;
 
@@ -16,7 +16,7 @@ public static class ItemHistoryFacts
     /// <param name="content">The pinned content snapshot.</param>
     /// <param name="item">The item definition.</param>
     /// <returns><see langword="true"/> when the item is of kind <see cref="ItemKind.Currency"/>.</returns>
-    public static bool IsCurrency(in CryBits.Content.Catalogs.ContentSnapshot content, ContentId<ItemDefinition> item) =>
+    public static bool IsCurrency(in Content.Catalogs.ContentSnapshot content, ContentId<ItemDefinition> item) =>
         content.Definitions.Items.TryGet(item, out var definition) && definition.Kind == ItemKind.Currency;
 
     /// <summary>Counts one item across an inventory's slots.</summary>
@@ -63,7 +63,8 @@ public static class ItemHistoryFacts
         int after,
         EntityKey other = default,
         ulong reference = 0,
-        EntityKey groundKey = default)
+        EntityKey groundKey = default
+    )
     {
         if (journal is null || character.IsEmpty || item.IsEmpty || amount <= 0)
         {
@@ -82,7 +83,8 @@ public static class ItemHistoryFacts
             IsCurrency(context.Content, item),
             context.Tick.Tick,
             reference,
-            groundKey);
+            groundKey
+        );
         _ = journal.TryRecord(in fact);
     }
 
@@ -102,7 +104,8 @@ public static class ItemHistoryFacts
         EntityHandle actor,
         in InventoryState before,
         in InventoryState after,
-        ItemHistoryReason reason)
+        ItemHistoryReason reason
+    )
     {
         if (journal is null || !context.World.Entities.IsAlive(actor))
         {
@@ -142,7 +145,8 @@ public static class ItemHistoryFacts
                 items[index],
                 amount,
                 beforeTotals[index],
-                afterTotals[index]);
+                afterTotals[index]
+            );
         }
     }
 
@@ -151,7 +155,8 @@ public static class ItemHistoryFacts
         Span<ContentId<ItemDefinition>> items,
         Span<int> totals,
         ref int count,
-        bool after)
+        bool after
+    )
     {
         var slots = inventory.Slots;
         for (var slot = 0; slot < slots.Length; slot++)

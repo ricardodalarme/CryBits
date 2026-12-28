@@ -1,6 +1,6 @@
-using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Gameplay.Shared.Equipment;
 
 namespace CryBits.Gameplay.Server.Vitals;
 
@@ -31,22 +31,14 @@ public enum StatChangeSource : byte
 /// <param name="Key">The stat key, such as <c>luck</c> or <c>strength</c>.</param>
 /// <param name="Amount">The flat change or the percent change in per mille.</param>
 /// <param name="Percent">Whether <paramref name="Amount"/> is a percent change in per mille.</param>
-public readonly record struct StatChange(
-    StatChangeSource Source,
-    string Key,
-    int Amount,
-    bool Percent);
+public readonly record struct StatChange(StatChangeSource Source, string Key, int Amount, bool Percent);
 
 /// <summary>The result of resolving a stat in the written order.</summary>
 /// <param name="Base">The base value before any modifier.</param>
 /// <param name="Flat">The sum of every flat modifier.</param>
 /// <param name="PercentPerMille">The sum of every percent modifier in per mille.</param>
 /// <param name="Value">The final value after the percent change and the limits.</param>
-public readonly record struct ResolvedStat(
-    int Base,
-    int Flat,
-    int PercentPerMille,
-    int Value);
+public readonly record struct ResolvedStat(int Base, int Flat, int PercentPerMille, int Value);
 
 /// <summary>
 /// Applies flat and percent stat changes in the one written order: base, flat, percent, limits.
@@ -63,10 +55,7 @@ public static class StatPipeline
     /// <param name="target">The list the changes are appended to.</param>
     /// <param name="definition">The character's class, or <see langword="null"/> when missing.</param>
     /// <param name="level">The character level; per-level changes count levels above one.</param>
-    public static void AddClassChanges(
-        List<StatChange> target,
-        ClassDefinition? definition,
-        int level)
+    public static void AddClassChanges(ICollection<StatChange> target, ClassDefinition? definition, int level)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (definition is null)
@@ -100,10 +89,11 @@ public static class StatPipeline
     /// <param name="equipment">The equipment to inspect.</param>
     /// <param name="level">The character level; per-level item changes count levels above one.</param>
     public static void AddEquipmentChanges(
-        List<StatChange> target,
+        ICollection<StatChange> target,
         ContentSnapshot content,
         in EquipmentState equipment,
-        int level)
+        int level
+    )
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(content);
@@ -150,7 +140,8 @@ public static class StatPipeline
         int baseValue,
         IReadOnlyList<StatChange>? changes,
         int minimum,
-        int maximum)
+        int maximum
+    )
     {
         var flat = 0;
         var percent = 0;
@@ -185,12 +176,7 @@ public static class StatPipeline
     /// <param name="minimum">The smallest value the stat may have.</param>
     /// <param name="maximum">The largest value the stat may have.</param>
     /// <returns>The resolved value.</returns>
-    internal static ResolvedStat Resolve(
-        int baseValue,
-        int flat,
-        int percentPerMille,
-        int minimum,
-        int maximum)
+    internal static ResolvedStat Resolve(int baseValue, int flat, int percentPerMille, int minimum, int maximum)
     {
         var flatValue = DerivedVitals.SaturatingAdd(baseValue, flat);
         var scaled = ApplyPercent(flatValue, percentPerMille);
@@ -201,15 +187,16 @@ public static class StatPipeline
     /// <summary>Returns the stable key of one built-in attribute.</summary>
     /// <param name="kind">The attribute kind.</param>
     /// <returns>The lowercase key, such as <c>strength</c>.</returns>
-    public static string AttributeKey(AttributeKind kind) => kind switch
-    {
-        AttributeKind.Strength => "strength",
-        AttributeKind.Endurance => "endurance",
-        AttributeKind.Intelligence => "intelligence",
-        AttributeKind.Agility => "agility",
-        AttributeKind.Will => "will",
-        _ => kind.ToString().ToLowerInvariant(),
-    };
+    public static string AttributeKey(AttributeKind kind) =>
+        kind switch
+        {
+            AttributeKind.Strength => "strength",
+            AttributeKind.Endurance => "endurance",
+            AttributeKind.Intelligence => "intelligence",
+            AttributeKind.Agility => "agility",
+            AttributeKind.Will => "will",
+            _ => kind.ToString().ToLowerInvariant(),
+        };
 
     /// <summary>Applies a per-mille percent change to a flat value, saturating.</summary>
     private static int ApplyPercent(int flatValue, int perMille)
@@ -219,7 +206,7 @@ public static class StatPipeline
             return flatValue;
         }
 
-        var product = (long)flatValue * (1000L + perMille);
+        var product = flatValue * (1000L + perMille);
         var result = product / 1000;
         if (result > int.MaxValue)
         {

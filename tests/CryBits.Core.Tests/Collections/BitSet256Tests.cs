@@ -287,7 +287,5 @@ public sealed class BitSet256Tests
     }
 
     private static void AssertUnmanaged<T>()
-        where T : unmanaged
-    {
-    }
+        where T : unmanaged { }
 }

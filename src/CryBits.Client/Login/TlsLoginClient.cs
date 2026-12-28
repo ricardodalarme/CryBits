@@ -1,15 +1,13 @@
-using CryBits.Client;
-using CryBits.Client.Startup;
-using CryBits.Core.Hashing;
-using CryBits.Networking.Messages;
-using CryBits.Networking.Security;
-using CryBits.Networking.Udp;
-using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using CryBits.Client.Startup;
+using CryBits.Core.Hashing;
+using CryBits.Networking.Messages;
+using CryBits.Networking.Security;
+using CryBits.Networking.Udp;
 
 namespace CryBits.Client.Login;
 
@@ -26,7 +24,12 @@ public interface IClientLogin
     Task<PasswordResetRequested> RequestPasswordResetAsync(string username, string recoveryCode, CancellationToken ct);
 
     /// <summary>Sets a new password with a reset token.</summary>
-    Task<AccountActionResult> ResetPasswordAsync(string username, string resetToken, string newPassword, CancellationToken ct);
+    Task<AccountActionResult> ResetPasswordAsync(
+        string username,
+        string resetToken,
+        string newPassword,
+        CancellationToken ct
+    );
 
     /// <summary>Changes the password of an account after proving the current one.</summary>
     Task<AccountActionResult> ChangePasswordAsync(
@@ -34,20 +37,19 @@ public interface IClientLogin
         string currentPassword,
         string newPassword,
         Guid clientNonce,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     /// <summary>Deletes an account after proving its current password.</summary>
     Task<AccountActionResult> DeleteAccountAsync(
         string username,
         string password,
         Guid clientNonce,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     /// <summary>Deletes an account using a single-use reset token.</summary>
-    Task<AccountActionResult> DeleteAccountWithTokenAsync(
-        string username,
-        string resetToken,
-        CancellationToken ct);
+    Task<AccountActionResult> DeleteAccountWithTokenAsync(string username, string resetToken, CancellationToken ct);
 }
 
 /// <summary>Creates login clients for one connection configuration.</summary>
@@ -96,7 +98,8 @@ public sealed class TlsLoginClient : IClientLogin
         LoginTrustStore store,
         ContentHash contractHash,
         string clientVersion,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null
+    )
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _store = store ?? throw new ArgumentNullException(nameof(store));
@@ -109,52 +112,57 @@ public sealed class TlsLoginClient : IClientLogin
     public Task<LoginResult> SignInAsync(string username, string password, Guid clientNonce, CancellationToken ct) =>
         ExecuteAsync<LoginResult>(
             LoginPurpose.SignIn,
-            (frames, token) => frames.WriteAsync(
-                MessageIds.Authenticate,
-                new Authenticate(username, password, clientNonce),
-                token),
+            (frames, token) =>
+                frames.WriteAsync(MessageIds.Authenticate, new Authenticate(username, password, clientNonce), token),
             MessageIds.LoginResult,
-            ct);
+            ct
+        );
 
     /// <inheritdoc />
     public Task<RegisterResult> RegisterAsync(string username, string password, CancellationToken ct) =>
         ExecuteAsync<RegisterResult>(
             LoginPurpose.Recovery,
-            (frames, token) => frames.WriteAsync(
-                MessageIds.Register,
-                new Register(username, password),
-                token),
+            (frames, token) => frames.WriteAsync(MessageIds.Register, new Register(username, password), token),
             MessageIds.RegisterResult,
-            ct);
+            ct
+        );
 
     /// <inheritdoc />
     public Task<PasswordResetRequested> RequestPasswordResetAsync(
         string username,
         string recoveryCode,
-        CancellationToken ct) =>
+        CancellationToken ct
+    ) =>
         ExecuteAsync<PasswordResetRequested>(
             LoginPurpose.Recovery,
-            (frames, token) => frames.WriteAsync(
-                MessageIds.RequestPasswordReset,
-                new RequestPasswordReset(username, recoveryCode),
-                token),
+            (frames, token) =>
+                frames.WriteAsync(
+                    MessageIds.RequestPasswordReset,
+                    new RequestPasswordReset(username, recoveryCode),
+                    token
+                ),
             MessageIds.PasswordResetRequested,
-            ct);
+            ct
+        );
 
     /// <inheritdoc />
     public Task<AccountActionResult> ResetPasswordAsync(
         string username,
         string resetToken,
         string newPassword,
-        CancellationToken ct) =>
+        CancellationToken ct
+    ) =>
         ExecuteAsync<AccountActionResult>(
             LoginPurpose.Recovery,
-            (frames, token) => frames.WriteAsync(
-                MessageIds.ResetPassword,
-                new ResetPassword(username, resetToken, newPassword),
-                token),
+            (frames, token) =>
+                frames.WriteAsync(
+                    MessageIds.ResetPassword,
+                    new ResetPassword(username, resetToken, newPassword),
+                    token
+                ),
             MessageIds.AccountActionResult,
-            ct);
+            ct
+        );
 
     /// <inheritdoc />
     public Task<AccountActionResult> ChangePasswordAsync(
@@ -162,95 +170,109 @@ public sealed class TlsLoginClient : IClientLogin
         string currentPassword,
         string newPassword,
         Guid clientNonce,
-        CancellationToken ct) =>
+        CancellationToken ct
+    ) =>
         ExecuteAccountActionAsync(
             username,
             currentPassword,
             clientNonce,
-            (frames, token) => frames.WriteAsync(
-                MessageIds.ChangePassword,
-                new ChangePassword(currentPassword, newPassword),
-                token),
-            ct);
+            (frames, token) =>
+                frames.WriteAsync(MessageIds.ChangePassword, new ChangePassword(currentPassword, newPassword), token),
+            ct
+        );
 
     /// <inheritdoc />
     public Task<AccountActionResult> DeleteAccountAsync(
         string username,
         string password,
         Guid clientNonce,
-        CancellationToken ct) =>
+        CancellationToken ct
+    ) =>
         ExecuteAccountActionAsync(
             username,
             password,
             clientNonce,
-            (frames, token) => frames.WriteAsync(
-                MessageIds.DeleteAccount,
-                new DeleteAccount(password),
-                token),
-            ct);
+            (frames, token) => frames.WriteAsync(MessageIds.DeleteAccount, new DeleteAccount(password), token),
+            ct
+        );
 
     /// <inheritdoc />
     public Task<AccountActionResult> DeleteAccountWithTokenAsync(
         string username,
         string resetToken,
-        CancellationToken ct) =>
+        CancellationToken ct
+    ) =>
         ExecuteAsync<AccountActionResult>(
             LoginPurpose.Recovery,
-            (frames, token) => frames.WriteAsync(
-                MessageIds.DeleteAccountWithToken,
-                new DeleteAccountWithToken(username, resetToken),
-                token),
+            (frames, token) =>
+                frames.WriteAsync(
+                    MessageIds.DeleteAccountWithToken,
+                    new DeleteAccountWithToken(username, resetToken),
+                    token
+                ),
             MessageIds.AccountActionResult,
-            ct);
+            ct
+        );
 
     private async Task<T> ExecuteAsync<T>(
         LoginPurpose purpose,
         Func<ClientLoginFrames, CancellationToken, ValueTask> writeRequest,
         ushort expectedResponseId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         using var deadline = CreateDeadline(ct);
-        string targetHost = string.IsNullOrWhiteSpace(_options.LoginHost) ? _options.Host : _options.LoginHost.Trim();
-        int port = _options.LoginPort;
-        string endpointKey = LoginTrustStore.CanonicalEndpointKey(targetHost, port);
+        var targetHost = string.IsNullOrWhiteSpace(_options.LoginHost) ? _options.Host : _options.LoginHost.Trim();
+        var port = _options.LoginPort;
+        var endpointKey = LoginTrustStore.CanonicalEndpointKey(targetHost, port);
 
         return await WithValidatedConnectionAsync(
-            targetHost,
-            port,
-            endpointKey,
-            async stream =>
-            {
-                var frames = new ClientLoginFrames(stream);
-                await frames.WriteAsync(
-                    MessageIds.LoginHello,
-                    new LoginHello(Version, _contractHash, _clientVersion, purpose),
-                    deadline.Token).ConfigureAwait(false);
-                await writeRequest(frames, deadline.Token).ConfigureAwait(false);
-                (ushort MessageId, object Payload)? response = await frames.ReadAsync(deadline.Token).ConfigureAwait(false);
-                if (response is not { } reply)
+                targetHost,
+                port,
+                endpointKey,
+                async stream =>
                 {
-                    throw new LoginEndpointException(
-                        LoginEndpointErrorCode.Protocol,
-                        "The login server closed the connection before answering.");
-                }
+                    var frames = new ClientLoginFrames(stream);
+                    await frames
+                        .WriteAsync(
+                            MessageIds.LoginHello,
+                            new LoginHello(Version, _contractHash, _clientVersion, purpose),
+                            deadline.Token
+                        )
+                        .ConfigureAwait(false);
+                    await writeRequest(frames, deadline.Token).ConfigureAwait(false);
+                    var response = await frames.ReadAsync(deadline.Token).ConfigureAwait(false);
+                    if (response is not { } reply)
+                    {
+                        throw new LoginEndpointException(
+                            LoginEndpointErrorCode.Protocol,
+                            "The login server closed the connection before answering."
+                        );
+                    }
 
-                if (reply.MessageId == MessageIds.ProtocolError && reply.Payload is ProtocolError protocolError)
-                {
-                    throw new LoginEndpointException(
-                        LoginEndpointErrorCode.Protocol,
-                        "The login server refused the request (" + protocolError.Code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").");
-                }
+                    if (reply.MessageId == MessageIds.ProtocolError && reply.Payload is ProtocolError protocolError)
+                    {
+                        throw new LoginEndpointException(
+                            LoginEndpointErrorCode.Protocol,
+                            "The login server refused the request ("
+                                + protocolError.Code.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                                + ")."
+                        );
+                    }
 
-                if (reply.MessageId != expectedResponseId)
-                {
-                    throw new LoginEndpointException(
-                        LoginEndpointErrorCode.Protocol,
-                        "The login server sent an unexpected answer.");
-                }
+                    if (reply.MessageId != expectedResponseId)
+                    {
+                        throw new LoginEndpointException(
+                            LoginEndpointErrorCode.Protocol,
+                            "The login server sent an unexpected answer."
+                        );
+                    }
 
-                return (T)reply.Payload;
-            },
-            deadline.Token).ConfigureAwait(false);
+                    return (T)reply.Payload;
+                },
+                deadline.Token
+            )
+            .ConfigureAwait(false);
     }
 
     private async Task<AccountActionResult> ExecuteAccountActionAsync(
@@ -258,64 +280,85 @@ public sealed class TlsLoginClient : IClientLogin
         string password,
         Guid clientNonce,
         Func<ClientLoginFrames, CancellationToken, ValueTask> writeAction,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         using var deadline = CreateDeadline(ct);
-        string targetHost = string.IsNullOrWhiteSpace(_options.LoginHost) ? _options.Host : _options.LoginHost.Trim();
-        int port = _options.LoginPort;
-        string endpointKey = LoginTrustStore.CanonicalEndpointKey(targetHost, port);
+        var targetHost = string.IsNullOrWhiteSpace(_options.LoginHost) ? _options.Host : _options.LoginHost.Trim();
+        var port = _options.LoginPort;
+        var endpointKey = LoginTrustStore.CanonicalEndpointKey(targetHost, port);
 
         return await WithValidatedConnectionAsync(
-            targetHost,
-            port,
-            endpointKey,
-            async stream =>
-            {
-                var frames = new ClientLoginFrames(stream);
-                await frames.WriteAsync(
-                    MessageIds.LoginHello,
-                    new LoginHello(Version, _contractHash, _clientVersion, LoginPurpose.AccountAction),
-                    deadline.Token).ConfigureAwait(false);
-                await frames.WriteAsync(
-                    MessageIds.AccountActionAuthenticate,
-                    new AccountActionAuthenticate(username, password, clientNonce),
-                    deadline.Token).ConfigureAwait(false);
-                (ushort MessageId, object Payload)? authenticated = await frames.ReadAsync(deadline.Token).ConfigureAwait(false);
-                if (authenticated is not { } authReply)
+                targetHost,
+                port,
+                endpointKey,
+                async stream =>
                 {
-                    throw new LoginEndpointException(
-                        LoginEndpointErrorCode.Protocol,
-                        "The login server closed the account action before answering.");
-                }
+                    var frames = new ClientLoginFrames(stream);
+                    await frames
+                        .WriteAsync(
+                            MessageIds.LoginHello,
+                            new LoginHello(Version, _contractHash, _clientVersion, LoginPurpose.AccountAction),
+                            deadline.Token
+                        )
+                        .ConfigureAwait(false);
+                    await frames
+                        .WriteAsync(
+                            MessageIds.AccountActionAuthenticate,
+                            new AccountActionAuthenticate(username, password, clientNonce),
+                            deadline.Token
+                        )
+                        .ConfigureAwait(false);
+                    var authenticated = await frames.ReadAsync(deadline.Token).ConfigureAwait(false);
+                    if (authenticated is not { } authReply)
+                    {
+                        throw new LoginEndpointException(
+                            LoginEndpointErrorCode.Protocol,
+                            "The login server closed the account action before answering."
+                        );
+                    }
 
-                if (authReply.MessageId == MessageIds.ProtocolError)
-                {
-                    throw new LoginEndpointException(LoginEndpointErrorCode.Protocol, "The login server refused the account action.");
-                }
+                    if (authReply.MessageId == MessageIds.ProtocolError)
+                    {
+                        throw new LoginEndpointException(
+                            LoginEndpointErrorCode.Protocol,
+                            "The login server refused the account action."
+                        );
+                    }
 
-                if (authReply.MessageId != MessageIds.AccountActionAuthenticated
-                    || authReply.Payload is not AccountActionAuthenticated outcome)
-                {
-                    throw new LoginEndpointException(LoginEndpointErrorCode.Protocol, "The login server sent an unexpected answer.");
-                }
+                    if (
+                        authReply.MessageId != MessageIds.AccountActionAuthenticated
+                        || authReply.Payload is not AccountActionAuthenticated outcome
+                    )
+                    {
+                        throw new LoginEndpointException(
+                            LoginEndpointErrorCode.Protocol,
+                            "The login server sent an unexpected answer."
+                        );
+                    }
 
-                if (outcome.ErrorCode != 0)
-                {
-                    return new AccountActionResult(outcome.ErrorCode);
-                }
+                    if (outcome.ErrorCode != 0)
+                    {
+                        return new AccountActionResult(outcome.ErrorCode);
+                    }
 
-                await writeAction(frames, deadline.Token).ConfigureAwait(false);
-                (ushort MessageId, object Payload)? action = await frames.ReadAsync(deadline.Token).ConfigureAwait(false);
-                if (action is not { MessageId: MessageIds.AccountActionResult, Payload: AccountActionResult result })
-                {
-                    throw new LoginEndpointException(
-                        LoginEndpointErrorCode.Protocol,
-                        "The login server closed the account action before answering.");
-                }
+                    await writeAction(frames, deadline.Token).ConfigureAwait(false);
+                    var action = await frames.ReadAsync(deadline.Token).ConfigureAwait(false);
+                    if (
+                        action is not { MessageId: MessageIds.AccountActionResult, Payload: AccountActionResult result }
+                    )
+                    {
+                        throw new LoginEndpointException(
+                            LoginEndpointErrorCode.Protocol,
+                            "The login server closed the account action before answering."
+                        );
+                    }
 
-                return result;
-            },
-            deadline.Token).ConfigureAwait(false);
+                    return result;
+                },
+                deadline.Token
+            )
+            .ConfigureAwait(false);
     }
 
     private async Task<T> WithValidatedConnectionAsync<T>(
@@ -323,22 +366,26 @@ public sealed class TlsLoginClient : IClientLogin
         int port,
         string endpointKey,
         Func<Stream, Task<T>> action,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        LoginTrustMode mode = _options.TrustMode ?? LoginTrustMode.Pinned;
-        bool given = !string.IsNullOrWhiteSpace(_options.Pin);
+        var mode = _options.TrustMode ?? LoginTrustMode.Pinned;
+        var given = !string.IsNullOrWhiteSpace(_options.Pin);
 
         // A server on this computer needs no pin: whoever could answer in its place already runs here.
         if (_options.TrustMode is null && !given && UdpTransportListener.IsLoopbackHost(targetHost))
         {
-            return await ConnectValidatedAsync(targetHost, port, mode: null, pin: null, action, ct).ConfigureAwait(false);
+            return await ConnectValidatedAsync(targetHost, port, mode: null, pin: null, action, ct)
+                .ConfigureAwait(false);
         }
 
-        bool hasRecord = _store.TryGet(endpointKey, out LoginTrustRecord record);
+        var hasRecord = _store.TryGet(endpointKey, out var record);
         string? pin = null;
 
         // A pin the owner gave replaces the saved one: it is how a player follows a new certificate.
-        bool replaces = mode == LoginTrustMode.Pinned && given
+        var replaces =
+            mode == LoginTrustMode.Pinned
+            && given
             && !(hasRecord && LoginTrustStore.NormalizeEnteredPin(_options.Pin) == record.Pin);
         if (hasRecord && !replaces)
         {
@@ -346,48 +393,48 @@ public sealed class TlsLoginClient : IClientLogin
             {
                 throw new LoginEndpointException(
                     LoginEndpointErrorCode.TrustStoreConflict,
-                    $"The saved trust record for {endpointKey} is {record.Mode} but the connection is configured for {mode}. Reset it explicitly to change modes.");
+                    $"The saved trust record for {endpointKey} is {record.Mode} but the connection is configured for {mode}. Reset it explicitly to change modes."
+                );
             }
 
             pin = record.Pin;
         }
         else if (mode == LoginTrustMode.Pinned)
         {
-            (string Fingerprint, byte[] Der) observed = await ProbeCertificateAsync(targetHost, port, ct).ConfigureAwait(false);
-            string? entered = _options.Pin;
+            var observed = await ProbeCertificateAsync(targetHost, port, ct).ConfigureAwait(false);
+            var entered = _options.Pin;
             if (string.IsNullOrWhiteSpace(entered) && _options.PinEntry is { } prompt)
             {
-                entered = prompt(new LoginPinRequest(endpointKey, observed.Fingerprint));
-                if (entered is null)
-                {
-                    throw new LoginEndpointException(
+                entered = prompt(new LoginPinRequest(endpointKey, observed.Fingerprint))
+                    ?? throw new LoginEndpointException(
                         LoginEndpointErrorCode.PinEntryCancelled,
-                        "The server identity was not accepted. Nothing was saved.")
+                        "The server identity was not accepted. Nothing was saved."
+                    )
                     {
                         Fingerprint = observed.Fingerprint,
                         Endpoint = endpointKey,
                     };
-                }
             }
 
             if (string.IsNullOrWhiteSpace(entered))
             {
                 throw new LoginEndpointException(
                     LoginEndpointErrorCode.TrustRequired,
-                    $"No trust record exists for {endpointKey}. The server presented SHA-256 fingerprint {observed.Fingerprint}. Ask the server owner for the fingerprint and start the client with --pin <fingerprint>.")
+                    $"No trust record exists for {endpointKey}. The server presented SHA-256 fingerprint {observed.Fingerprint}. Ask the server owner for the fingerprint and start the client with --pin <fingerprint>."
+                )
                 {
                     Fingerprint = observed.Fingerprint,
                     Endpoint = endpointKey,
                 };
             }
 
-            string? normalized = LoginTrustStore.NormalizeEnteredPin(entered);
-            if (normalized is null
-                || !LoginTrustStore.FingerprintMatches(observed.Der, normalized))
+            var normalized = LoginTrustStore.NormalizeEnteredPin(entered);
+            if (normalized is null || !LoginTrustStore.FingerprintMatches(observed.Der, normalized))
             {
                 throw new LoginEndpointException(
                     LoginEndpointErrorCode.PinMismatch,
-                    "The entered fingerprint does not match the certificate the server presented. Nothing was saved.")
+                    "The entered fingerprint does not match the certificate the server presented. Nothing was saved."
+                )
                 {
                     Fingerprint = observed.Fingerprint,
                     Endpoint = endpointKey,
@@ -405,7 +452,8 @@ public sealed class TlsLoginClient : IClientLogin
     private async Task<(string Fingerprint, byte[] Der)> ProbeCertificateAsync(
         string targetHost,
         int port,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         string? observedFingerprint = null;
         byte[]? observedDer = null;
@@ -416,22 +464,18 @@ public sealed class TlsLoginClient : IClientLogin
         {
             using var client = new TcpClient();
             await client.ConnectAsync(targetHost, port, timeout.Token).ConfigureAwait(false);
-            using var ssl = new SslStream(
-                client.GetStream(),
-                leaveInnerStreamOpen: false,
-                (_, certificate, _, _) =>
+            using var ssl = new SslStream(client.GetStream(), leaveInnerStreamOpen: false, (_, certificate, _, _) =>
+            {
+                if (certificate is not null)
                 {
-                    if (certificate is not null)
-                    {
-                        observedDer = certificate.GetRawCertData();
-                        observedFingerprint = Convert.ToHexString(SHA256.HashData(observedDer)).ToLowerInvariant();
-                    }
+                    observedDer = certificate.GetRawCertData();
+                    observedFingerprint = Convert.ToHexString(SHA256.HashData(observedDer)).ToLowerInvariant();
+                }
 
-                    return false;
-                });
-            await ssl.AuthenticateAsClientAsync(
-                CreateClientOptions(targetHost, LoginTrustMode.Pinned, pin: null),
-                timeout.Token).ConfigureAwait(false);
+                return false;
+            });
+            await ssl.AuthenticateAsClientAsync(CreateClientOptions(targetHost, LoginTrustMode.Pinned), timeout.Token)
+                .ConfigureAwait(false);
         }
         catch (AuthenticationException)
         {
@@ -446,14 +490,16 @@ public sealed class TlsLoginClient : IClientLogin
             throw new LoginEndpointException(
                 LoginEndpointErrorCode.Network,
                 "The login endpoint could not be reached.",
-                exception);
+                exception
+            );
         }
 
         if (observedDer is null || observedFingerprint is null)
         {
             throw new LoginEndpointException(
                 LoginEndpointErrorCode.CertificateInvalid,
-                failure ?? "The login server did not present a certificate.");
+                failure ?? "The login server did not present a certificate."
+            );
         }
 
         return (observedFingerprint, observedDer);
@@ -465,7 +511,8 @@ public sealed class TlsLoginClient : IClientLogin
         LoginTrustMode? mode,
         string? pin,
         Func<Stream, Task<T>> action,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         using var timeout = CreateDeadline(ct);
         string? failure = null;
@@ -493,8 +540,7 @@ public sealed class TlsLoginClient : IClientLogin
                     }
 
                     X509Certificate2? owned = null;
-                    X509Certificate2 typed = certificate as X509Certificate2
-                        ?? (owned = new X509Certificate2(certificate));
+                    var typed = certificate as X509Certificate2 ?? (owned = new X509Certificate2(certificate));
                     try
                     {
                         failure = ValidateCertificate(typed, presented, targetHost, trust, pin, errors);
@@ -504,8 +550,13 @@ public sealed class TlsLoginClient : IClientLogin
                     {
                         owned?.Dispose();
                     }
-                });
-            await ssl.AuthenticateAsClientAsync(CreateClientOptions(targetHost, mode ?? LoginTrustMode.Pinned, pin), timeout.Token).ConfigureAwait(false);
+                }
+            );
+            await ssl.AuthenticateAsClientAsync(
+                    CreateClientOptions(targetHost, mode ?? LoginTrustMode.Pinned),
+                    timeout.Token
+                )
+                .ConfigureAwait(false);
             if (!LoginTlsProtocol.IsAcceptable(ssl.SslProtocol))
             {
                 throw new AuthenticationException("The login connection did not negotiate the required TLS protocol.");
@@ -515,18 +566,21 @@ public sealed class TlsLoginClient : IClientLogin
         }
         catch (AuthenticationException exception)
         {
-            string fingerprint = presented is null
+            var fingerprint = presented is null
                 ? string.Empty
                 : Convert.ToHexString(SHA256.HashData(presented)).ToLowerInvariant();
-            LoginEndpointErrorCode code = mode == LoginTrustMode.Pinned && failure is not null
-                ? LoginEndpointErrorCode.PinMismatch
-                : LoginEndpointErrorCode.CertificateInvalid;
-            if (failure?.Contains("validity", StringComparison.Ordinal) == true
+            var code =
+                mode == LoginTrustMode.Pinned && failure is not null
+                    ? LoginEndpointErrorCode.PinMismatch
+                    : LoginEndpointErrorCode.CertificateInvalid;
+            if (
+                failure?.Contains("validity", StringComparison.Ordinal) == true
                 || failure?.Contains("SAN", StringComparison.Ordinal) == true
                 || failure?.Contains("extended key", StringComparison.Ordinal) == true
                 || failure?.Contains("key usage", StringComparison.Ordinal) == true
                 || failure?.Contains("key must", StringComparison.Ordinal) == true
-                || failure?.Contains("not a certificate authority", StringComparison.Ordinal) == true)
+                || failure?.Contains("not a certificate authority", StringComparison.Ordinal) == true
+            )
             {
                 code = LoginEndpointErrorCode.CertificateInvalid;
             }
@@ -534,7 +588,8 @@ public sealed class TlsLoginClient : IClientLogin
             throw new LoginEndpointException(
                 code,
                 failure ?? "The login server certificate was not trusted.",
-                exception)
+                exception
+            )
             {
                 Fingerprint = fingerprint,
             };
@@ -548,7 +603,8 @@ public sealed class TlsLoginClient : IClientLogin
             throw new LoginEndpointException(
                 LoginEndpointErrorCode.Network,
                 "The login endpoint could not be reached.",
-                exception);
+                exception
+            );
         }
     }
 
@@ -558,13 +614,15 @@ public sealed class TlsLoginClient : IClientLogin
         string targetHost,
         LoginTrustMode mode,
         string? pin,
-        SslPolicyErrors errors)
+        SslPolicyErrors errors
+    )
     {
-        string? profileError = LoginCertificateProfile.Validate(
+        var profileError = LoginCertificateProfile.Validate(
             certificate,
             targetHost,
             _timeProvider.GetUtcNow().UtcDateTime,
-            requireNotCa: mode == LoginTrustMode.Pinned);
+            requireNotCa: mode == LoginTrustMode.Pinned
+        );
         if (profileError is not null)
         {
             return profileError;
@@ -603,19 +661,15 @@ public sealed class TlsLoginClient : IClientLogin
         return null;
     }
 
-    private static SslClientAuthenticationOptions CreateClientOptions(
-        string targetHost,
-        LoginTrustMode mode,
-        string? pin) =>
+    private static SslClientAuthenticationOptions CreateClientOptions(string targetHost, LoginTrustMode mode) =>
         new()
         {
             TargetHost = targetHost,
             EnabledSslProtocols = LoginTlsProtocol.EnabledProtocols,
             CipherSuitesPolicy = LoginTlsProtocol.CipherPolicy,
             AllowTlsResume = false,
-            CertificateRevocationCheckMode = mode == LoginTrustMode.Ca
-                ? X509RevocationMode.Online
-                : X509RevocationMode.NoCheck,
+            CertificateRevocationCheckMode =
+                mode == LoginTrustMode.Ca ? X509RevocationMode.Online : X509RevocationMode.NoCheck,
         };
 
     private CancellationTokenSource CreateDeadline(CancellationToken ct)

@@ -1,5 +1,5 @@
-using CryBits.Core.Ids;
 using CryBits.Content.Catalogs;
+using CryBits.Core.Ids;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 
@@ -34,7 +34,8 @@ public readonly record struct ZoneDefinition(
     ZoneId Zone,
     ulong WorldSeed,
     IReadOnlyList<SystemDescriptor> Systems,
-    Func<ContentSnapshot, ZoneState>? Factory)
+    Func<ContentSnapshot, ZoneState>? Factory
+)
 {
     /// <summary>Creates a definition, treating an omitted system sequence as an empty one.</summary>
     /// <param name="zone">The stable zone identity.</param>
@@ -53,7 +54,8 @@ public readonly record struct ZoneDefinition(
         ZoneId zone,
         ulong worldSeed = 0,
         IEnumerable<SystemDescriptor>? systems = null,
-        Func<ContentSnapshot, ZoneState>? factory = null)
+        Func<ContentSnapshot, ZoneState>? factory = null
+    )
     {
         if (zone.IsEmpty)
         {
@@ -64,7 +66,8 @@ public readonly record struct ZoneDefinition(
         {
             throw new ArgumentNullException(
                 nameof(factory),
-                "A composed zone definition must supply the zone builder; a bare zone registers no components and can host no entity.");
+                "A composed zone definition must supply the zone builder; a bare zone registers no components and can host no entity."
+            );
         }
 
         return new(zone, worldSeed, systems is null ? [] : [.. systems], factory);

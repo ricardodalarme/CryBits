@@ -36,8 +36,6 @@ public sealed class CharacterSaveQueue
     private readonly LinkedList<Entry> _disconnect = new();
     private readonly LinkedList<Entry> _dirty = new();
     private readonly LinkedList<Entry> _periodic = new();
-    private readonly int _capacity;
-    private readonly int _debounceTicks;
 
     /// <summary>Creates the queue.</summary>
     /// <param name="capacity">How many characters may wait for a routine save; must be positive.</param>
@@ -50,8 +48,8 @@ public sealed class CharacterSaveQueue
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         ArgumentOutOfRangeException.ThrowIfNegative(debounceTicks);
 
-        _capacity = capacity;
-        _debounceTicks = debounceTicks;
+        Capacity = capacity;
+        DebounceTicks = debounceTicks;
     }
 
     /// <summary>Whether a snapshot of the character is waiting.</summary>
@@ -65,10 +63,10 @@ public sealed class CharacterSaveQueue
     }
 
     /// <summary>How many characters may wait for a routine save.</summary>
-    public int Capacity => _capacity;
+    public int Capacity { get; }
 
     /// <summary>The debounce window, in ticks.</summary>
-    public int DebounceTicks => _debounceTicks;
+    public int DebounceTicks { get; }
 
     /// <summary>The number of characters with a pending snapshot.</summary>
     public int Count
@@ -151,8 +149,7 @@ public sealed class CharacterSaveQueue
     /// <param name="destination">The buffer the snapshots are copied to.</param>
     /// <returns>The number of snapshots collected.</returns>
     /// <remarks>This is the shutdown path: every queued snapshot becomes due immediately.</remarks>
-    public int CollectAll(Span<CharacterSaveRequest> destination) =>
-        Collect(long.MaxValue, destination, all: true);
+    public int CollectAll(Span<CharacterSaveRequest> destination) => Collect(long.MaxValue, destination, all: true);
 
     /// <summary>Returns the number of pending snapshots of one priority.</summary>
     /// <param name="priority">The priority bucket to count.</param>
@@ -220,7 +217,7 @@ public sealed class CharacterSaveQueue
     {
         var due = priority is CharacterSavePriority.Shutdown or CharacterSavePriority.Disconnect
             ? tick.Value
-            : tick.Value + _debounceTicks;
+            : tick.Value + DebounceTicks;
 
         return due;
     }
@@ -238,7 +235,7 @@ public sealed class CharacterSaveQueue
                 return true;
             }
 
-            if (_pending.Count >= _capacity && priority > CharacterSavePriority.Disconnect)
+            if (_pending.Count >= Capacity && priority > CharacterSavePriority.Disconnect)
             {
                 return false;
             }

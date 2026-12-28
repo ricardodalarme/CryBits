@@ -31,7 +31,8 @@ public interface ISessionFrames
     ValueTask SendProtocolErrorAsync(
         ProtocolErrorCode code,
         string detail,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Sends one framed <c>AuthResult</c> refusal on the control channel.</summary>
     /// <param name="errorCode">The rejection code carried in the result.</param>
@@ -53,7 +54,8 @@ public interface ISessionFrames
         ushort messageId,
         MessageChannel channel,
         ReadOnlyMemory<byte> payload,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Closes the transport session.</summary>
     /// <param name="reason">Why the session closes.</param>
@@ -86,20 +88,20 @@ public sealed class SessionFrames : ISessionFrames
     public ValueTask SendProtocolErrorAsync(
         ProtocolErrorCode code,
         string detail,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var message = new ProtocolRejection(code, detail).ToMessage();
         return SendPayloadAsync(
-            CryBits.Networking.Messages.MessageIds.ProtocolError,
+            MessageIds.ProtocolError,
             MessageChannel.Control,
             writer => MessageRegistry.TryWrite(MessageIds.ProtocolError, message, writer),
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     /// <inheritdoc />
-    public ValueTask SendAuthResultRefusalAsync(
-        ushort errorCode,
-        CancellationToken cancellationToken = default)
+    public ValueTask SendAuthResultRefusalAsync(ushort errorCode, CancellationToken cancellationToken = default)
     {
         // The schema declares a fixed eight-slot character list; a refusal carries eight empty slots.
         var characters = new CharacterSummary[8];
@@ -110,10 +112,11 @@ public sealed class SessionFrames : ISessionFrames
 
         var message = new AuthResult(Guid.Empty, [.. characters], errorCode);
         return SendPayloadAsync(
-            CryBits.Networking.Messages.MessageIds.AuthResult,
+            MessageIds.AuthResult,
             MessageChannel.Control,
             writer => MessageRegistry.TryWrite(MessageIds.AuthResult, message, writer),
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     /// <summary>Sends one already-encoded payload as a framed control message.</summary>
@@ -127,20 +130,23 @@ public sealed class SessionFrames : ISessionFrames
         ushort messageId,
         MessageChannel channel,
         ReadOnlyMemory<byte> payload,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var sequence = NextSequence(channel);
         var writer = new ArrayBufferWriter<byte>(FrameCodec.StreamHeaderLength + payload.Length);
         FrameCodec.Write(
             writer,
             FrameCodec.CreateHeader(messageId, FrameFlags.None, channel, sequence, payload.Span),
-            payload.Span);
+            payload.Span
+        );
 
         return _transport.SendAsync(
             writer.WrittenMemory,
             (ChannelKind)(byte)channel,
             DeliveryMode.ReliableOrdered,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     /// <inheritdoc />
@@ -155,14 +161,15 @@ public sealed class SessionFrames : ISessionFrames
             index = 0;
         }
 
-        return unchecked((uint)Interlocked.Increment(ref _sequences[index]) - 1);
+        return unchecked(Interlocked.Increment(ref _sequences[index]) - 1);
     }
 
     private ValueTask SendPayloadAsync(
         ushort messageId,
         MessageChannel channel,
         Action<IBufferWriter<byte>> writePayload,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var payload = new ArrayBufferWriter<byte>(64);
         writePayload(payload);

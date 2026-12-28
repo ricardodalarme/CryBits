@@ -19,11 +19,12 @@ internal sealed class EfWorldVariableRepository : IWorldVariableRepository
     /// <inheritdoc />
     public async Task<WorldVariableStateRecord?> GetAsync(
         string scopeKey,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(scopeKey);
-        var entity = await _context.WorldVariables
-            .AsNoTracking()
+        var entity = await _context
+            .WorldVariables.AsNoTracking()
             .FirstOrDefaultAsync(row => row.ScopeKey == scopeKey, cancellationToken)
             .ConfigureAwait(false);
 
@@ -37,24 +38,27 @@ internal sealed class EfWorldVariableRepository : IWorldVariableRepository
         string scopeKey,
         string stateJson,
         DateTimeOffset updatedAt,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(scopeKey);
         ArgumentNullException.ThrowIfNull(stateJson);
 
-        var existing = await _context.WorldVariables
-            .FirstOrDefaultAsync(row => row.ScopeKey == scopeKey, cancellationToken)
+        var existing = await _context
+            .WorldVariables.FirstOrDefaultAsync(row => row.ScopeKey == scopeKey, cancellationToken)
             .ConfigureAwait(false);
 
         if (existing is null)
         {
-            _context.WorldVariables.Add(new WorldVariableStateEntity
-            {
-                ScopeKey = scopeKey,
-                StateJson = stateJson,
-                Version = 1,
-                UpdatedAt = updatedAt,
-            });
+            _context.WorldVariables.Add(
+                new WorldVariableStateEntity
+                {
+                    ScopeKey = scopeKey,
+                    StateJson = stateJson,
+                    Version = 1,
+                    UpdatedAt = updatedAt,
+                }
+            );
         }
         else
         {

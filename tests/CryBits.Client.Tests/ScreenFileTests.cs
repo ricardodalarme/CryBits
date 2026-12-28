@@ -1,4 +1,4 @@
-using CryBits.Client;
+using System.Text.Json;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
@@ -6,13 +6,13 @@ using CryBits.Client.Startup;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
-using System.Text.Json;
 
 namespace CryBits.Client.Tests;
 
 public sealed class ScreenFileTests
 {
-    public static TheoryData<string> Screens => ["Login", "Register", "Recover", "Characters", "Account", "Hud", "Cutscene"];
+    public static TheoryData<string> Screens =>
+        ["Login", "Register", "Recover", "Characters", "Account", "Hud", "Cutscene"];
 
     [Theory]
     [MemberData(nameof(Screens))]
@@ -24,10 +24,12 @@ public sealed class ScreenFileTests
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,
             new ClientUiLocalPlayer(),
-            () => ContentSnapshot.Empty);
+            () => ContentSnapshot.Empty
+        );
 
-        using var file = JsonDocument.Parse(File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "ui", "Screens", screen + ".gusj")));
+        using var file = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", screen + ".gusj"))
+        );
         var unknown = new List<string>();
         var bound = 0;
         foreach (var variable in file.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray())
@@ -53,13 +55,16 @@ public sealed class ScreenFileTests
     [MemberData(nameof(Screens))]
     public void The_default_screens_type_every_unit_as_a_gum_unit(string screen)
     {
-        using var file = JsonDocument.Parse(File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "ui", "Screens", screen + ".gusj")));
+        using var file = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", screen + ".gusj"))
+        );
 
         // Gum throws while showing a screen whose unit variable is typed as a plain number.
         Assert.DoesNotContain(
             file.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray(),
-            variable => variable.GetProperty("Name").GetString()!.EndsWith("Units", StringComparison.Ordinal)
-                && variable.GetProperty("Type").GetString() == "int");
+            variable =>
+                variable.GetProperty("Name").GetString()!.EndsWith("Units", StringComparison.Ordinal)
+                && variable.GetProperty("Type").GetString() == "int"
+        );
     }
 }

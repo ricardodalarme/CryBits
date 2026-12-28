@@ -4,7 +4,7 @@ using CryBits.Networking.Security;
 using CryBits.Networking.Tests.Security;
 using CryBits.Networking.Udp;
 
-namespace CryBits.Networking.Tests;
+namespace CryBits.Networking.Tests.Transport;
 
 /// <summary>Runs the connect-token encrypted game transport over real loopback UDP sockets.</summary>
 public sealed class UdpSecurityTests
@@ -19,24 +19,23 @@ public sealed class UdpSecurityTests
             int lifetimeMs = 60_000,
             TimeSpan? handshakeTimeout = null,
             TimeSpan? clientHandshakeTimeout = null,
-            int maxSessions = 8)
+            int maxSessions = 8
+        )
         {
             _nowUtcMs = TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds();
             Authority = new ConnectTokenAuthority(
                 serverStartUtcMs: _nowUtcMs - 10_000,
                 lifetimeMilliseconds: lifetimeMs,
-                random: new CountingRandomSource(0x30));
-            TimeSpan serverTimeout = handshakeTimeout ?? TimeSpan.FromSeconds(2);
+                random: new CountingRandomSource(0x30)
+            );
+            var serverTimeout = handshakeTimeout ?? TimeSpan.FromSeconds(2);
             var serverOptions = new UdpTransportOptions
             {
                 MaxSessions = maxSessions,
                 SecureHandshakeTimeout = serverTimeout,
                 RandomSource = new CountingRandomSource(0x50),
             };
-            var clientOptions = serverOptions with
-            {
-                SecureHandshakeTimeout = clientHandshakeTimeout ?? serverTimeout,
-            };
+            var clientOptions = serverOptions with { SecureHandshakeTimeout = clientHandshakeTimeout ?? serverTimeout };
             Listener = new UdpTransportListener(new TransportAddress("127.0.0.1", 0), serverOptions, Authority);
             Client = new UdpTransportClient(clientOptions);
             ClientOptions = clientOptions;
@@ -55,7 +54,8 @@ public sealed class UdpSecurityTests
                 Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"),
                 credentialVersion,
                 CanonicalClientAddress.From(boundAddress),
-                TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds());
+                TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds()
+            );
 
         public async ValueTask DisposeAsync()
         {
@@ -72,12 +72,11 @@ public sealed class UdpSecurityTests
     public async Task Secure_connect_completes_the_token_handshake_and_round_trips_encrypted_payloads()
     {
         await using var rig = new Rig();
-        using IssuedConnectToken issued = rig.Issue(IPAddress.Loopback);
+        using var issued = rig.Issue(IPAddress.Loopback);
 
         var accepting = rig.Listener.AcceptAsync(Ct).AsTask();
-        await using ISessionChannel client = await rig.Client
-            .ConnectSecureAsync(rig.Listener.LocalAddress, Credential(issued), Ct);
-        await using ISessionChannel server = await accepting.WaitAsync(TestSessions.Timeout, Ct);
+        await using var client = await rig.Client.ConnectSecureAsync(rig.Listener.LocalAddress, Credential(issued), Ct);
+        await using var server = await accepting.WaitAsync(TestSessions.Timeout, Ct);
 
         Assert.NotNull(client);
         Assert.False(client.IsTrustedLoopback);
@@ -89,14 +88,14 @@ public sealed class UdpSecurityTests
 
         var secret = "meet at the fountain at dusk"u8.ToArray();
         await client.SendAsync(secret, new SendOptions(ChannelKind.Control, DeliveryMode.ReliableOrdered), Ct);
-        TransportReceiveResult received = await TestSessions.ReceiveAsync(server);
+        var received = await TestSessions.ReceiveAsync(server);
         Assert.True(received.Success);
         Assert.Equal(ChannelKind.Control, received.Channel);
         Assert.Equal(secret, received.Payload.ToArray());
 
         var answer = "on my way"u8.ToArray();
         await server.SendAsync(answer, new SendOptions(ChannelKind.Snapshots, DeliveryMode.Unreliable), Ct);
-        TransportReceiveResult response = await TestSessions.ReceiveAsync(client);
+        var response = await TestSessions.ReceiveAsync(client);
         Assert.True(response.Success);
         Assert.Equal(ChannelKind.Snapshots, response.Channel);
         Assert.Equal(answer, response.Payload.ToArray());
@@ -119,31 +118,41 @@ public sealed class UdpSecurityTests
     {
         await using var rig = new Rig(maxSessions: 2);
 
-        using IssuedConnectToken firstToken = rig.Issue(IPAddress.Loopback);
+        using var firstToken = rig.Issue(IPAddress.Loopback);
         var firstAccept = rig.Listener.AcceptAsync(Ct).AsTask();
-        await using ISessionChannel firstClient = await rig.Client
-            .ConnectSecureAsync(rig.Listener.LocalAddress, Credential(firstToken), Ct);
-        await using ISessionChannel firstServer = await firstAccept.WaitAsync(TestSessions.Timeout, Ct);
+        await using var firstClient = await rig.Client.ConnectSecureAsync(
+            rig.Listener.LocalAddress,
+            Credential(firstToken),
+            Ct
+        );
+        await using var firstServer = await firstAccept.WaitAsync(TestSessions.Timeout, Ct);
 
-        using IssuedConnectToken secondToken = rig.Issue(IPAddress.Loopback);
+        using var secondToken = rig.Issue(IPAddress.Loopback);
         var secondAccept = rig.Listener.AcceptAsync(Ct).AsTask();
-        await using ISessionChannel secondClient = await rig.Client
-            .ConnectSecureAsync(rig.Listener.LocalAddress, Credential(secondToken), Ct);
-        await using ISessionChannel secondServer = await secondAccept.WaitAsync(TestSessions.Timeout, Ct);
+        await using var secondClient = await rig.Client.ConnectSecureAsync(
+            rig.Listener.LocalAddress,
+            Credential(secondToken),
+            Ct
+        );
+        await using var secondServer = await secondAccept.WaitAsync(TestSessions.Timeout, Ct);
 
         // Both player slots are now full; one more peer with a valid token must be refused
         // without displacing existing players or being accepted.
-        using IssuedConnectToken thirdToken = rig.Issue(IPAddress.Loopback);
+        using var thirdToken = rig.Issue(IPAddress.Loopback);
         using var acceptDeadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         acceptDeadline.CancelAfter(TimeSpan.FromMilliseconds(400));
         var thirdAccept = rig.Listener.AcceptAsync(acceptDeadline.Token).AsTask();
 
-        await using ISessionChannel thirdClient = await rig.Client
-            .ConnectSecureAsync(rig.Listener.LocalAddress, Credential(thirdToken), Ct);
+        await using var thirdClient = await rig.Client.ConnectSecureAsync(
+            rig.Listener.LocalAddress,
+            Credential(thirdToken),
+            Ct
+        );
 
         Assert.True(SpinWait.SpinUntil(() => thirdClient.CloseReason is not null, TestSessions.Timeout));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            async () => await thirdAccept.WaitAsync(TestSessions.Timeout, Ct));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await thirdAccept.WaitAsync(TestSessions.Timeout, Ct)
+        );
         Assert.Null(firstClient.CloseReason);
         Assert.Null(secondClient.CloseReason);
     }
@@ -165,19 +174,21 @@ public sealed class UdpSecurityTests
     {
         await using var rig = new Rig(
             handshakeTimeout: TimeSpan.FromSeconds(5),
-            clientHandshakeTimeout: TimeSpan.FromMilliseconds(400));
-        using IssuedConnectToken issued = rig.Issue(IPAddress.Loopback);
-        ConnectTokenCredential credential = Credential(issued);
+            clientHandshakeTimeout: TimeSpan.FromMilliseconds(400)
+        );
+        using var issued = rig.Issue(IPAddress.Loopback);
+        var credential = Credential(issued);
 
         var accepting = rig.Listener.AcceptAsync(Ct).AsTask();
-        await using ISessionChannel first = await rig.Client.ConnectSecureAsync(rig.Listener.LocalAddress, credential, Ct);
-        await using ISessionChannel server = await accepting.WaitAsync(TestSessions.Timeout, Ct);
+        await using var first = await rig.Client.ConnectSecureAsync(rig.Listener.LocalAddress, credential, Ct);
+        await using var server = await accepting.WaitAsync(TestSessions.Timeout, Ct);
         var captured = ((SecureSessionChannel)server).SecureClaims;
         Assert.NotNull(captured);
 
         // Replaying the same token from the same address is refused silently; the handshake times out.
-        var error = await Assert.ThrowsAsync<TransportException>(
-            async () => await rig.Client.ConnectSecureAsync(rig.Listener.LocalAddress, credential, Ct));
+        var error = await Assert.ThrowsAsync<TransportException>(async () =>
+            await rig.Client.ConnectSecureAsync(rig.Listener.LocalAddress, credential, Ct)
+        );
         Assert.Equal(TransportErrorCode.Timeout, error.TransportErrorValue.Code);
     }
 
@@ -186,11 +197,13 @@ public sealed class UdpSecurityTests
     {
         await using var rig = new Rig(
             handshakeTimeout: TimeSpan.FromSeconds(5),
-            clientHandshakeTimeout: TimeSpan.FromMilliseconds(400));
-        using IssuedConnectToken issued = rig.Issue(IPAddress.Parse("198.51.100.24"));
+            clientHandshakeTimeout: TimeSpan.FromMilliseconds(400)
+        );
+        using var issued = rig.Issue(IPAddress.Parse("198.51.100.24"));
 
-        var error = await Assert.ThrowsAsync<TransportException>(
-            async () => await rig.Client.ConnectSecureAsync(rig.Listener.LocalAddress, Credential(issued), Ct));
+        var error = await Assert.ThrowsAsync<TransportException>(async () =>
+            await rig.Client.ConnectSecureAsync(rig.Listener.LocalAddress, Credential(issued), Ct)
+        );
         Assert.Equal(TransportErrorCode.Timeout, error.TransportErrorValue.Code);
     }
 
@@ -198,17 +211,15 @@ public sealed class UdpSecurityTests
     public async Task A_wrong_root_key_fails_the_challenge_before_the_session_exists()
     {
         await using var rig = new Rig(handshakeTimeout: TimeSpan.FromMilliseconds(600));
-        using IssuedConnectToken issued = rig.Issue(IPAddress.Loopback);
-        byte[] wrongRoot = issued.ServerToClientRootKey.ToArray();
+        using var issued = rig.Issue(IPAddress.Loopback);
+        var wrongRoot = issued.ServerToClientRootKey.ToArray();
         wrongRoot[0] ^= 0x55;
-        var altered = new ConnectTokenCredential(
-            issued.Token,
-            issued.ClientToServerRootKey,
-            wrongRoot);
+        var altered = new ConnectTokenCredential(issued.Token, issued.ClientToServerRootKey, wrongRoot);
 
         // The token decryption succeeds, but a client with a different root key cannot verify the challenge.
-        var error = await Assert.ThrowsAsync<TransportException>(
-            async () => await rig.Client.ConnectSecureAsync(rig.Listener.LocalAddress, altered, Ct));
+        var error = await Assert.ThrowsAsync<TransportException>(async () =>
+            await rig.Client.ConnectSecureAsync(rig.Listener.LocalAddress, altered, Ct)
+        );
         Assert.Equal(TransportErrorCode.Security, error.TransportErrorValue.Code);
     }
 
@@ -216,22 +227,24 @@ public sealed class UdpSecurityTests
     public async Task A_wrong_client_root_key_never_creates_a_server_session()
     {
         await using var rig = new Rig(handshakeTimeout: TimeSpan.FromMilliseconds(500));
-        using IssuedConnectToken issued = rig.Issue(IPAddress.Loopback);
-        byte[] wrongRoot = issued.ClientToServerRootKey.ToArray();
+        using var issued = rig.Issue(IPAddress.Loopback);
+        var wrongRoot = issued.ClientToServerRootKey.ToArray();
         wrongRoot[0] ^= 0x55;
-        var credential = new ConnectTokenCredential(
-            issued.Token,
-            wrongRoot,
-            issued.ServerToClientRootKey);
+        var credential = new ConnectTokenCredential(issued.Token, wrongRoot, issued.ServerToClientRootKey);
         using var acceptDeadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         acceptDeadline.CancelAfter(TimeSpan.FromMilliseconds(400));
         var accepting = rig.Listener.AcceptAsync(acceptDeadline.Token).AsTask();
 
-        await using ISessionChannel client = await rig.Client.ConnectSecureAsync(rig.Listener.LocalAddress, credential, Ct);
-        await client.SendAsync("hello"u8.ToArray(), new SendOptions(ChannelKind.Control, DeliveryMode.ReliableOrdered), Ct);
+        await using var client = await rig.Client.ConnectSecureAsync(rig.Listener.LocalAddress, credential, Ct);
+        await client.SendAsync(
+            "hello"u8.ToArray(),
+            new SendOptions(ChannelKind.Control, DeliveryMode.ReliableOrdered),
+            Ct
+        );
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            async () => await accepting.WaitAsync(TestSessions.Timeout, Ct));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await accepting.WaitAsync(TestSessions.Timeout, Ct)
+        );
     }
 
     [Fact]
@@ -239,17 +252,16 @@ public sealed class UdpSecurityTests
     {
         await using var rig = new Rig(
             handshakeTimeout: TimeSpan.FromSeconds(5),
-            clientHandshakeTimeout: TimeSpan.FromMilliseconds(400));
-        using IssuedConnectToken issued = rig.Issue(IPAddress.Loopback);
-        byte[] token = issued.Token.ToArray();
+            clientHandshakeTimeout: TimeSpan.FromMilliseconds(400)
+        );
+        using var issued = rig.Issue(IPAddress.Loopback);
+        var token = issued.Token.ToArray();
         token[100] ^= 0x10;
-        var credential = new ConnectTokenCredential(
-            token,
-            issued.ClientToServerRootKey,
-            issued.ServerToClientRootKey);
+        var credential = new ConnectTokenCredential(token, issued.ClientToServerRootKey, issued.ServerToClientRootKey);
 
-        var error = await Assert.ThrowsAsync<TransportException>(
-            async () => await rig.Client.ConnectSecureAsync(rig.Listener.LocalAddress, credential, Ct));
+        var error = await Assert.ThrowsAsync<TransportException>(async () =>
+            await rig.Client.ConnectSecureAsync(rig.Listener.LocalAddress, credential, Ct)
+        );
         Assert.Equal(TransportErrorCode.Timeout, error.TransportErrorValue.Code);
     }
 
@@ -258,8 +270,9 @@ public sealed class UdpSecurityTests
     {
         await using var rig = new Rig();
 
-        var error = await Assert.ThrowsAsync<TransportException>(
-            async () => await rig.Client.ConnectAsync(rig.Listener.LocalAddress, Ct));
+        var error = await Assert.ThrowsAsync<TransportException>(async () =>
+            await rig.Client.ConnectAsync(rig.Listener.LocalAddress, Ct)
+        );
         Assert.Equal(TransportErrorCode.Unsupported, error.TransportErrorValue.Code);
     }
 }

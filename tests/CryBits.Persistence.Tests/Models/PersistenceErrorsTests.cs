@@ -39,8 +39,7 @@ public sealed class PersistenceErrorsTests
     [Fact]
     public void Failed_value_result_exposes_only_the_error()
     {
-        Result<CharacterRecord> result =
-            Result<CharacterRecord>.Fail(PersistenceErrors.NotFoundError("no character"));
+        var result = Result<CharacterRecord>.Fail(PersistenceErrors.NotFoundError("no character"));
 
         Assert.True(result.IsFailure);
         Assert.False(result.IsSuccess);
@@ -54,7 +53,7 @@ public sealed class PersistenceErrorsTests
     [Fact]
     public void Failed_unit_result_exposes_the_error()
     {
-        Result result = Result.Fail(PersistenceErrors.UnavailableError("offline"));
+        var result = Result.Fail(PersistenceErrors.UnavailableError("offline"));
 
         Assert.True(result.IsFailure);
         Assert.False(result.IsSuccess);

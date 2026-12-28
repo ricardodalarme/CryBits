@@ -45,18 +45,17 @@ public interface ISessionPresenceSink
 /// </remarks>
 public sealed class PartySessionPresence : ISessionPresenceSink
 {
-    private readonly PartyRegistry _parties;
-
     /// <summary>Creates the seam over the world-scoped party registry.</summary>
     /// <param name="parties">The registry every zone's party system shares.</param>
     /// <exception cref="ArgumentNullException"><paramref name="parties"/> is <see langword="null"/>.</exception>
-    public PartySessionPresence(PartyRegistry parties) =>
-        _parties = parties ?? throw new ArgumentNullException(nameof(parties));
+    public PartySessionPresence(PartyRegistry parties)
+    {
+        Parties = parties ?? throw new ArgumentNullException(nameof(parties));
+    }
 
     /// <summary>The registry this seam reports to.</summary>
-    public PartyRegistry Parties => _parties;
+    public PartyRegistry Parties { get; }
 
     /// <inheritdoc />
-    public bool SessionReleased(EntityKey characterKey, Tick tick) =>
-        _parties.SetOffline(characterKey, tick);
+    public bool SessionReleased(EntityKey characterKey, Tick tick) => Parties.SetOffline(characterKey, tick);
 }

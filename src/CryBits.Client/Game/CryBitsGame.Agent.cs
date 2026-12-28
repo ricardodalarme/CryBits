@@ -1,11 +1,9 @@
-using CryBits.Client.Screens;
-using CryBits.Client.Interface;
-using CryBits.Client.Script;
-using CryBits.Content.Definitions;
-using CryBits.Rendering.Views;
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
+using CryBits.Client.Interface;
+using CryBits.Client.Screens;
+using CryBits.Client.Script;
 
 namespace CryBits.Client.Game;
 
@@ -117,20 +115,31 @@ internal sealed partial class CryBitsGame
         }
 
         var tile = self.Position.Tile;
-        text.Append(CultureInfo.InvariantCulture, $"you are at tile {tile.X},{tile.Y} with {self.Vitals.Hp}/{self.Vitals.MaxHp} hp")
+        text.Append(
+                CultureInfo.InvariantCulture,
+                $"you are at tile {tile.X},{tile.Y} with {self.Vitals.Hp}/{self.Vitals.MaxHp} hp"
+            )
             .AppendLine();
         var content = _graph.Game.Snapshot;
-        foreach (ReplicaEntity entity in _graph.World.Entities
-            .Where(entity => entity.Key != self.Key)
-            .OrderBy(entity => Math.Abs(entity.Position.Tile.X - tile.X) + Math.Abs(entity.Position.Tile.Y - tile.Y))
-            .Take(15))
+        foreach (
+            var entity in _graph
+                .World.Entities.Where(entity => entity.Key != self.Key)
+                .OrderBy(entity =>
+                    Math.Abs(entity.Position.Tile.X - tile.X) + Math.Abs(entity.Position.Tile.Y - tile.Y)
+                )
+                .Take(15)
+        )
         {
-            var name = entity.Npc is { } npc && content.Definitions.Npcs.TryGet(npc, out NpcDefinition? definition)
-                ? content.Localization.Get(definition.Name)
-                : entity.GroundItem is { } ground && content.Definitions.Items.TryGet(ground.Item, out ItemDefinition? item)
+            var name =
+                entity.Npc is { } npc && content.Definitions.Npcs.TryGet(npc, out var definition)
+                    ? content.Localization.Get(definition.Name)
+                : entity.GroundItem is { } ground && content.Definitions.Items.TryGet(ground.Item, out var item)
                     ? content.Localization.Get(item.Name)
-                    : entity.Profile?.Name ?? entity.Kind.ToString();
-            text.Append(CultureInfo.InvariantCulture, $"  {entity.Kind} {name}: {entity.Position.Tile.X - tile.X} right, {entity.Position.Tile.Y - tile.Y} down")
+                : entity.Profile?.Name ?? entity.Kind.ToString();
+            text.Append(
+                    CultureInfo.InvariantCulture,
+                    $"  {entity.Kind} {name}: {entity.Position.Tile.X - tile.X} right, {entity.Position.Tile.Y - tile.Y} down"
+                )
                 .AppendLine();
         }
     }

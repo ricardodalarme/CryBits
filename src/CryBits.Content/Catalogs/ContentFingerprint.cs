@@ -1,7 +1,7 @@
-using CryBits.Core.Hashing;
 using System.Buffers.Binary;
 using System.Reflection;
 using System.Text;
+using CryBits.Core.Hashing;
 
 namespace CryBits.Content.Catalogs;
 
@@ -24,7 +24,7 @@ public static class ContentFingerprint
         ArgumentNullException.ThrowIfNull(root);
         var lines = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var pending = new Stack<Type>([root]);
-        while (pending.TryPop(out Type? type))
+        while (pending.TryPop(out var type))
         {
             if (type.IsArray)
             {
@@ -32,7 +32,7 @@ public static class ContentFingerprint
                 continue;
             }
 
-            foreach (Type argument in type.GetGenericArguments())
+            foreach (var argument in type.GetGenericArguments())
             {
                 pending.Push(argument);
             }
@@ -43,7 +43,7 @@ public static class ContentFingerprint
                 continue;
             }
 
-            string name = Name(type);
+            var name = Name(type);
             if (lines.ContainsKey(name))
             {
                 continue;
@@ -53,12 +53,15 @@ public static class ContentFingerprint
             {
                 lines[name] = string.Join(
                     ',',
-                    Enum.GetNames(type).Select(value => $"{value}={Enum.Parse(type, value):D}").Order(StringComparer.Ordinal));
+                    Enum.GetNames(type)
+                        .Select(value => $"{value}={Enum.Parse(type, value):D}")
+                        .Order(StringComparer.Ordinal)
+                );
                 continue;
             }
 
             var members = new List<string>();
-            foreach (PropertyInfo property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
+            foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
             {
                 members.Add($"{property.Name}:{Name(property.PropertyType)}");
                 pending.Push(property.PropertyType);
@@ -70,7 +73,11 @@ public static class ContentFingerprint
             // A property typed as a base or an interface can hold any of its subtypes.
             if (!type.IsValueType && !type.IsSealed)
             {
-                foreach (Type derived in type.Assembly.GetTypes().Where(other => other != type && type.IsAssignableFrom(other)))
+                foreach (
+                    var derived in type
+                        .Assembly.GetTypes()
+                        .Where(other => other != type && type.IsAssignableFrom(other))
+                )
                 {
                     pending.Push(derived);
                 }
@@ -98,7 +105,8 @@ public static class ContentFingerprint
         return (BinaryPrimitives.ReadInt32LittleEndian(hash) & 0x3FFFFFFF) | 1;
     }
 
-    private static string Name(Type type) => type.IsGenericType
-        ? $"{type.Namespace}.{type.Name}<{string.Join(',', type.GetGenericArguments().Select(Name))}>"
-        : type.FullName ?? type.Name;
+    private static string Name(Type type) =>
+        type.IsGenericType
+            ? $"{type.Namespace}.{type.Name}<{string.Join(',', type.GetGenericArguments().Select(Name))}>"
+            : type.FullName ?? type.Name;
 }

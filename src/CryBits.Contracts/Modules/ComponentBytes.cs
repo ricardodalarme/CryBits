@@ -10,8 +10,7 @@ public static class ComponentBytes
 {
     /// <summary>The bytes to send. The span reads the value it was given, so it lives no longer than it.</summary>
     public static ReadOnlySpan<byte> Of<T>(ref readonly T value)
-        where T : unmanaged =>
-        MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in value)).TrimEnd((byte)0);
+        where T : unmanaged => MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in value)).TrimEnd((byte)0);
 
     /// <summary>Rebuilds a component.</summary>
     /// <returns>False when there are more bytes than the component holds.</returns>

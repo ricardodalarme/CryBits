@@ -1,9 +1,9 @@
+using System.Collections.Concurrent;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Accounts;
 using CryBits.Server.Operations;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using System.Collections.Concurrent;
 
 namespace CryBits.Server.Sessions;
 
@@ -29,7 +29,6 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
 
     private readonly ISessionActorFactory _factory;
     private readonly int _maxSessions;
-    private readonly IServerClock _clock;
     private readonly ILogger<SessionManager> _logger;
     private readonly ServerMetrics? _metrics;
     private readonly SessionReceiveRouter _receiveRouter;
@@ -65,12 +64,12 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
         ILogger<SessionManager>? logger = null,
         TimeSpan? pollInterval = null,
         ServerMetrics? metrics = null,
-        AccountSessionGate? accountGate = null)
+        AccountSessionGate? accountGate = null
+    )
     {
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxSessions);
         _maxSessions = maxSessions;
-        _clock = clock ?? new MonotonicServerClock();
         _logger = logger ?? NullLogger<SessionManager>.Instance;
         _metrics = metrics;
         _receiveRouter = new SessionReceiveRouter(_logger);
@@ -154,7 +153,10 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
     /// <inheritdoc />
     public async ValueTask StopAcceptingAsync()
     {
-        _acceptLifetime?.Cancel();
+        if (_acceptLifetime is { } acceptLifetime)
+        {
+            await acceptLifetime.CancelAsync().ConfigureAwait(false);
+        }
 
         await ObserveAsync(_acceptLoop, "accept").ConfigureAwait(false);
         _acceptLoop = null;
@@ -170,7 +172,10 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
     /// <inheritdoc />
     public async Task StopIngressAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
     {
-        _ingressLifetime?.Cancel();
+        if (_ingressLifetime is { } ingressLifetime)
+        {
+            await ingressLifetime.CancelAsync().ConfigureAwait(false);
+        }
 
         var sessions = Sessions;
         if (sessions.Count == 0)
@@ -198,7 +203,8 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
         {
             _logger.LogWarning(
                 "Session drain did not finish within {Timeout}; remaining sessions are being closed by the transport.",
-                timeout);
+                timeout
+            );
         }
         finally
         {
@@ -225,28 +231,27 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
             MaxDegreeOfParallelism = Math.Clamp(sessions.Count, 1, 8),
         };
 
-        await Parallel.ForEachAsync(
-                sessions,
-                options,
-                async (actor, token) =>
+        await Parallel
+            .ForEachAsync(sessions, options, async (actor, token) =>
+            {
+                try
                 {
-                    try
-                    {
-                        await actor.PollTimeoutAsync(token).ConfigureAwait(false);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        // Polling was cancelled; the session owner keeps its own state.
-                    }
-                    catch (Exception exception) when (exception is not OutOfMemoryException)
-                    {
-                        _logger.LogError(
-                            exception,
-                            "Polling the timeout for session {SessionId} failed; the session is being closed.",
-                            actor.Id);
-                        actor.RequestAbort(SessionCloseReason.InternalError);
-                    }
-                })
+                    await actor.PollTimeoutAsync(token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Polling was cancelled; the session owner keeps its own state.
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException)
+                {
+                    _logger.LogError(
+                        exception,
+                        "Polling the timeout for session {SessionId} failed; the session is being closed.",
+                        actor.Id
+                    );
+                    actor.RequestAbort(SessionCloseReason.InternalError);
+                }
+            })
             .ConfigureAwait(false);
     }
 
@@ -281,14 +286,16 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
         {
             _logger.LogWarning(
                 "The session timeout supervisor did not stop within {Grace}; it remains observed in the background.",
-                bound);
+                bound
+            );
         }
     }
 
     private async Task AcceptLoopAsync(
         ITransportListener listener,
         CancellationToken acceptToken,
-        CancellationToken ingressToken)
+        CancellationToken ingressToken
+    )
     {
         while (!acceptToken.IsCancellationRequested)
         {
@@ -311,7 +318,8 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
                 Volatile.Write(ref _acceptFaulted, 1);
                 _logger.LogCritical(
                     "The transport listener stopped accepting with {ErrorCode}; the server is unhealthy.",
-                    (int)exception.TransportErrorValue.Code);
+                    (int)exception.TransportErrorValue.Code
+                );
                 return;
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -325,7 +333,8 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
             {
                 _logger.LogWarning(
                     "Refusing a session because the {MaxSessions} session limit is reached.",
-                    _maxSessions);
+                    _maxSessions
+                );
                 await CloseQuietlyAsync(channel).ConfigureAwait(false);
                 continue;
             }
@@ -333,9 +342,7 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
             var actor = _factory.Create(channel);
             if (!_sessions.TryAdd(channel.Id, actor))
             {
-                _logger.LogWarning(
-                    "Refusing a duplicate session identity {SessionId}.",
-                    channel.Id);
+                _logger.LogWarning("Refusing a duplicate session identity {SessionId}.", channel.Id);
                 await actor.DisposeAsync().ConfigureAwait(false);
                 continue;
             }
@@ -355,7 +362,8 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
     private async Task ReceiveLoopAsync(
         SessionActor actor,
         ISessionChannel channel,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -406,7 +414,8 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
             _logger.LogError(
                 exception,
                 "The process loop for session {SessionId} faulted; the session is being drained.",
-                actor.Id);
+                actor.Id
+            );
             actor.RequestAbort(SessionCloseReason.InternalError);
 
             try
@@ -436,7 +445,10 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
                 // A poll failure is per-tick, not terminal: the next tick retries.
-                _logger.LogError(exception, "The session timeout supervisor faulted; polling continues on the next tick.");
+                _logger.LogError(
+                    exception,
+                    "The session timeout supervisor faulted; polling continues on the next tick."
+                );
             }
         }
     }

@@ -1,4 +1,3 @@
-using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
@@ -15,11 +14,11 @@ public sealed class ProgressionServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .View<ProgressionState>(Effective)
+            .View(Effective)
             // The stats a player sees include what is equipped, so new equipment is a new progression.
             .ResendWhenChanged<EquipmentState, ProgressionState>()
-            .SendEvent<ExperienceAwardedEvent>(static (in ExperienceAwardedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity))
-            .SendEvent<LevelUpEvent>(static (in LevelUpEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
+            .SendEvent(static (in ExperienceAwardedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity))
+            .SendEvent(static (in LevelUpEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
     }
 
     // Each attribute is the class base plus spent points plus equipment, which is what combat and the vital
@@ -38,9 +37,17 @@ public sealed class ProgressionServer : IServerModule
             return progression;
         }
 
-        var equipment = world.Has<EquipmentState>(context.Entity) ? world.Read<EquipmentState>(context.Entity) : default;
+        var equipment = world.Has<EquipmentState>(context.Entity)
+            ? world.Read<EquipmentState>(context.Entity)
+            : default;
         var profile = world.Read<PlayerProfile>(context.Entity);
-        return DerivedVitals.TryResolveAttributes(context.Zone.Content, profile, progression, equipment, out var attributes)
+        return DerivedVitals.TryResolveAttributes(
+            context.Zone.Content,
+            profile,
+            progression,
+            equipment,
+            out var attributes
+        )
             ? progression with
             {
                 Strength = attributes.Strength,

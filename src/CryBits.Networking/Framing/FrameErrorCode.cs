@@ -30,7 +30,7 @@ public enum FrameErrorCode : byte
     /// <summary>The CRC32C in the header does not match the payload.</summary>
     CrcMismatch = 4,
 
-    /// <summary>The channel byte is not a declared <see cref="CryBits.Networking.Messages.MessageChannel"/>.</summary>
+    /// <summary>The channel byte is not a declared <see cref="Messages.MessageChannel"/>.</summary>
     UnknownChannel = 5,
 
     /// <summary>The message id is not declared by the protocol schema.</summary>

@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Collections.Immutable;
 using CryBits.Content.Bundles;
 using CryBits.Content.Hashing;
 using CryBits.Content.Serialization;
@@ -13,19 +12,19 @@ internal static class BundleTestData
 {
     internal static readonly ContentHash SchemaHash = ContentHash.FromUtf8("crybits.test.schema.v1");
 
-    internal static readonly ContentRevision Revision =
-        new(Guid.Parse("11111111-2222-3333-4444-555555555555"));
+    internal static readonly ContentRevision Revision = new(Guid.Parse("11111111-2222-3333-4444-555555555555"));
 
     internal static ContentBundle CreateSample() =>
         new(
             Revision,
             SchemaHash,
-            ImmutableArray.Create(
+            [
                 new ContentSection(ContentSectionId.Definitions, 1, "definition-payload"u8.ToArray(), false),
-                new ContentSection(ContentSectionId.Assets, 3, Pattern(5000), false)));
+                new ContentSection(ContentSectionId.Assets, 3, Pattern(5000), false),
+            ]
+        );
 
-    internal static ContentBundle CreateSingle(ContentSection section) =>
-        new(Revision, SchemaHash, ImmutableArray.Create(section));
+    internal static ContentBundle CreateSingle(ContentSection section) => new(Revision, SchemaHash, [section]);
 
     internal static byte[] Pattern(int length)
     {
@@ -98,8 +97,7 @@ internal static class BundleTestData
     internal static byte[] BuildSynthetic(params SyntheticSection[] sections)
     {
         var ordered = sections.OrderBy(static section => section.Id).ToArray();
-        var tableEnd = ContentBundleFormat.HeaderSize +
-            (ordered.Length * ContentBundleFormat.SectionEntrySize);
+        var tableEnd = ContentBundleFormat.HeaderSize + (ordered.Length * ContentBundleFormat.SectionEntrySize);
         var payloadLength = ordered.Sum(static section => section.Stored.Length);
         var total = tableEnd + payloadLength + ContentBundleFormat.FooterSize;
         var bytes = new byte[total];
@@ -111,13 +109,16 @@ internal static class BundleTestData
         PatchRevision(bytes, Revision.Value);
         BinaryPrimitives.WriteUInt16LittleEndian(
             bytes.AsSpan(ContentBundleFormat.SectionCountOffset),
-            checked((ushort)ordered.Length));
+            checked((ushort)ordered.Length)
+        );
         BinaryPrimitives.WriteUInt16LittleEndian(
             bytes.AsSpan(ContentBundleFormat.SectionCountOffset + sizeof(ushort)),
-            0);
+            0
+        );
         BinaryPrimitives.WriteUInt32LittleEndian(
             bytes.AsSpan(ContentBundleFormat.SectionTableOffsetOffset),
-            ContentBundleFormat.HeaderSize);
+            ContentBundleFormat.HeaderSize
+        );
 
         var offset = tableEnd;
         for (var i = 0; i < ordered.Length; i++)
@@ -144,9 +145,7 @@ internal static class BundleTestData
         }
 
         ContentMerkle.ComputeDigest(hashes).WriteTo(bytes.AsSpan(offset, ContentHash.Size));
-        BinaryPrimitives.WriteUInt32LittleEndian(
-            bytes.AsSpan(offset + ContentHash.Size),
-            ContentBundleFormat.Magic);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset + ContentHash.Size), ContentBundleFormat.Magic);
 
         return bytes;
     }
@@ -164,7 +163,8 @@ internal static class BundleTestData
         byte[] Stored,
         uint UncompressedLength,
         ContentHash Hash,
-        ushort Version = 1)
+        ushort Version = 1
+    )
     {
         /// <summary>Creates a row whose hash matches its stored bytes.</summary>
         /// <param name="id">The section id.</param>
@@ -172,11 +172,7 @@ internal static class BundleTestData
         /// <param name="stored">The payload bytes exactly as they appear on disk.</param>
         /// <param name="uncompressedLength">The declared uncompressed length.</param>
         /// <returns>The row.</returns>
-        internal static SyntheticSection Create(
-            ushort id,
-            uint flags,
-            byte[] stored,
-            uint uncompressedLength) =>
+        internal static SyntheticSection Create(ushort id, uint flags, byte[] stored, uint uncompressedLength) =>
             new(id, flags, stored, uncompressedLength, ContentHash.From(stored));
     }
 }

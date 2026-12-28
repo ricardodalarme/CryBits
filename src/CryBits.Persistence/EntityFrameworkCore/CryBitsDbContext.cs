@@ -23,9 +23,7 @@ public abstract class CryBitsDbContext : DbContext
     /// <summary>Creates the context over provider options.</summary>
     /// <param name="options">The provider options.</param>
     protected CryBitsDbContext(DbContextOptions options)
-        : base(options)
-    {
-    }
+        : base(options) { }
 
     /// <summary>The durable accounts.</summary>
     public DbSet<AccountEntity> Accounts => Set<AccountEntity>();
@@ -68,7 +66,9 @@ public abstract class CryBitsDbContext : DbContext
         if (Provider == PersistenceProvider.Sqlite)
         {
             configurationBuilder.Properties<DateTimeOffset>().HaveConversion<Infrastructure.UtcTicksConverter>();
-            configurationBuilder.Properties<DateTimeOffset?>().HaveConversion<Infrastructure.NullableUtcTicksConverter>();
+            configurationBuilder
+                .Properties<DateTimeOffset?>()
+                .HaveConversion<Infrastructure.NullableUtcTicksConverter>();
         }
     }
 

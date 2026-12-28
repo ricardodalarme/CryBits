@@ -14,18 +14,16 @@ public sealed class SnapshotBandwidthTests
     [Fact]
     public void TheLocalPlayerIsAlwaysSentEvenOverBudget()
     {
-        var harness = new ReplicationHarness(
-            radiusChunks: 2,
-            budget: new SnapshotBandwidthPolicy(1, 1));
+        var harness = new ReplicationHarness(radiusChunks: 2, budget: new SnapshotBandwidthPolicy(1, 1));
         _ = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
 
-        SnapshotBuildResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(SnapshotBuildStatus.Keyframe, result.Status);
         Assert.Equal(1, result.SpawnCount);
         Assert.Equal(1, result.DeferredCount);
 
-        SnapshotReadResult decoded = ReplicationHarness.Decode(result);
+        var decoded = ReplicationHarness.Decode(result);
         Assert.Single(decoded.Spawns);
         Assert.Equal(harness.AliasOf(harness.LocalPlayer), decoded.Spawns[0].Id);
     }
@@ -33,42 +31,43 @@ public sealed class SnapshotBandwidthTests
     [Fact]
     public void ADeferredEntityIsRetriedUntilItFits()
     {
-        var harness = new ReplicationHarness(
-            radiusChunks: 2,
-            budget: new SnapshotBandwidthPolicy(1, 1));
-        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        var harness = new ReplicationHarness(radiusChunks: 2, budget: new SnapshotBandwidthPolicy(1, 1));
+        var npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
 
-        SnapshotBuildResult first = harness.Tick();
+        var first = harness.Tick();
         Assert.Equal(1, first.DeferredCount);
         Assert.DoesNotContain(
             harness.Zone.World.Entities.Key(npc),
-            ReplicationHarness.Decode(first).Spawns.Select(spawn => spawn.Key));
+            ReplicationHarness.Decode(first).Spawns.Select(spawn => spawn.Key)
+        );
 
         harness.Ack(first.SnapshotSequence);
-        harness.Interest.SetPolicy(harness.Session, new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(24 * 1024, 8 * 1024)));
+        harness.Interest.SetPolicy(
+            harness.Session,
+            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(24 * 1024, 8 * 1024))
+        );
 
-        SnapshotBuildResult second = harness.Tick();
+        var second = harness.Tick();
 
         Assert.Equal(0, second.DeferredCount);
         Assert.Equal(1, second.SpawnCount);
         Assert.Contains(
             harness.Zone.World.Entities.Key(npc),
-            ReplicationHarness.Decode(second).Spawns.Select(spawn => spawn.Key));
+            ReplicationHarness.Decode(second).Spawns.Select(spawn => spawn.Key)
+        );
     }
 
     [Fact]
     public void ADeferredSpawnThatLeavesBeforeItIsAcknowledgedProducesNoDespawn()
     {
-        var harness = new ReplicationHarness(
-            radiusChunks: 2,
-            budget: new SnapshotBandwidthPolicy(1, 1));
-        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        var harness = new ReplicationHarness(radiusChunks: 2, budget: new SnapshotBandwidthPolicy(1, 1));
+        var npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
 
-        SnapshotBuildResult first = harness.Tick();
+        var first = harness.Tick();
         Assert.Equal(1, first.DeferredCount);
         harness.Ack(first.SnapshotSequence);
 
-        SnapshotBuildResult second = harness.Tick(zone => ReplicationTestKit.Despawn(zone, npc));
+        var second = harness.Tick(zone => ReplicationTestKit.Despawn(zone, npc));
 
         Assert.Equal(0, second.DespawnCount);
         Assert.Equal(0, second.SpawnCount);
@@ -78,12 +77,12 @@ public sealed class SnapshotBandwidthTests
     public void DespawnsAreNeverBudgeted()
     {
         var harness = new ReplicationHarness(radiusChunks: 2);
-        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
-        SnapshotBuildResult first = harness.Tick();
+        var npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        var first = harness.Tick();
         harness.Ack(first.SnapshotSequence);
 
         harness.Interest.SetPolicy(harness.Session, new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(1, 1)));
-        SnapshotBuildResult second = harness.Tick(zone => ReplicationTestKit.Despawn(zone, npc));
+        var second = harness.Tick(zone => ReplicationTestKit.Despawn(zone, npc));
 
         Assert.Equal(1, second.DespawnCount);
         Assert.Single(ReplicationHarness.Decode(second).Despawns);
@@ -96,12 +95,12 @@ public sealed class SnapshotBandwidthTests
         _ = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
         _ = ReplicationTestKit.NewNpc(harness.Zone, 14, 10);
 
-        SnapshotBuildResult healthy = harness.Tick();
+        var healthy = harness.Tick();
         Assert.False(healthy.Flow.ReducedBudget);
         Assert.Equal(3, healthy.Flow.SuggestedRadiusChunks);
 
         harness.Interest.SetSlowClient(harness.Session, true);
-        SnapshotBuildResult slow = harness.Tick();
+        var slow = harness.Tick();
 
         Assert.True(slow.Flow.ReducedBudget);
         Assert.True(slow.Flow.SuggestedSlowClient);
@@ -114,7 +113,7 @@ public sealed class SnapshotBandwidthTests
     {
         var harness = new ReplicationHarness(radiusChunks: 2);
         _ = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
-        SnapshotBuildResult first = harness.Tick();
+        var first = harness.Tick();
         harness.Ack(first.SnapshotSequence);
 
         harness.Interest.SetSlowClient(harness.Session, true);
@@ -138,8 +137,13 @@ public sealed class SnapshotBandwidthTests
         for (var tick = 0; tick < 100; tick++)
         {
             // A synchronous build is the proof that no code path waits for an acknowledgement.
-            SnapshotBuildResult result = harness.Tick();
-            Assert.True(result.Status is SnapshotBuildStatus.Delta or SnapshotBuildStatus.Keyframe or SnapshotBuildStatus.Skipped);
+            var result = harness.Tick();
+            Assert.True(
+                result.Status
+                    is SnapshotBuildStatus.Delta
+                        or SnapshotBuildStatus.Keyframe
+                        or SnapshotBuildStatus.Skipped
+            );
         }
 
         Assert.True(harness.Builder.TryGetLedger(harness.Session, out var ledger));
@@ -150,7 +154,7 @@ public sealed class SnapshotBandwidthTests
     public void ALosingClientFallsBackToAKeyframeInsteadOfGrowingTheRing()
     {
         var harness = new ReplicationHarness();
-        SnapshotBuildResult first = harness.Tick();
+        var first = harness.Tick();
         harness.Ack(first.SnapshotSequence);
 
         var statuses = new List<SnapshotBuildStatus>();
@@ -167,15 +171,13 @@ public sealed class SnapshotBandwidthTests
     [Fact]
     public void NonLocalRecordsNeverExceedTheBudget()
     {
-        var harness = new ReplicationHarness(
-            radiusChunks: 2,
-            budget: new SnapshotBandwidthPolicy(800, 800));
+        var harness = new ReplicationHarness(radiusChunks: 2, budget: new SnapshotBandwidthPolicy(800, 800));
         for (var index = 0; index < 20; index++)
         {
             _ = ReplicationTestKit.NewNpc(harness.Zone, 10 + index, 10);
         }
 
-        SnapshotBuildResult result = harness.Tick();
+        var result = harness.Tick();
 
         // The local player is the only record guaranteed to fit; every other entity is subject to the
         // budget, so the local spawn plus the first neighbours fit and the rest is deferred.
@@ -189,14 +191,12 @@ public sealed class SnapshotBandwidthTests
     public void ADeferredUpdateIsRecoveredAfterTheSnapshotIsAcknowledged()
     {
         var harness = new ReplicationHarness(radiusChunks: 2);
-        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
-        SnapshotBuildResult first = harness.Tick();
+        var npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        var first = harness.Tick();
         harness.Ack(first.SnapshotSequence);
 
-        harness.Interest.SetPolicy(
-            harness.Session,
-            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(1, 1)));
-        SnapshotBuildResult second = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 3));
+        harness.Interest.SetPolicy(harness.Session, new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(1, 1)));
+        var second = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 3));
 
         Assert.Equal(0, second.UpdateCount);
         Assert.Equal(1, second.DeferredCount);
@@ -206,14 +206,20 @@ public sealed class SnapshotBandwidthTests
         harness.Ack(second.SnapshotSequence);
 
         harness.Interest.SetPolicy(harness.Session, new InterestPolicy(2));
-        SnapshotBuildResult third = harness.Tick();
+        var third = harness.Tick();
 
         Assert.Equal(1, third.UpdateCount);
-        EntityUpdateSnapshot update = ReplicationHarness.Decode(third).Updates.Single();
-        Assert.Equal([CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()], ReplicationTestKit.EntryIds(update.Components.Span));
-        Assert.True(CryBits.Contracts.Modules.ComponentBytes.TryRead(
-            update.Components.Span[4..],
-            out CryBits.Gameplay.Shared.Vitals.VitalPools vitals));
+        var update = ReplicationHarness.Decode(third).Updates.Single();
+        Assert.Equal(
+            [Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>()],
+            ReplicationTestKit.EntryIds(update.Components.Span)
+        );
+        Assert.True(
+            Contracts.Modules.ComponentBytes.TryRead(
+                update.Components.Span[4..],
+                out Gameplay.Shared.Vitals.VitalPools vitals
+            )
+        );
         Assert.Equal(3, vitals.Hp);
     }
 
@@ -221,41 +227,44 @@ public sealed class SnapshotBandwidthTests
     public void DeferralAcrossSeveralAcknowledgedSnapshotsStillConverges()
     {
         var harness = new ReplicationHarness(radiusChunks: 2);
-        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
-        SnapshotBuildResult first = harness.Tick();
+        var npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        var first = harness.Tick();
         harness.Ack(first.SnapshotSequence);
 
-        harness.Interest.SetPolicy(
-            harness.Session,
-            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(1, 1)));
+        harness.Interest.SetPolicy(harness.Session, new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(1, 1)));
 
-        SnapshotBuildResult second = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 9));
+        var second = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 9));
         harness.Ack(second.SnapshotSequence);
-        SnapshotBuildResult third = harness.Tick(zone => ReplicationTestKit.Move(zone, npc, 13, 10));
+        var third = harness.Tick(zone => ReplicationTestKit.Move(zone, npc, 13, 10));
         harness.Ack(third.SnapshotSequence);
 
         Assert.Equal(0, second.UpdateCount);
         Assert.Equal(0, third.UpdateCount);
 
         harness.Interest.SetPolicy(harness.Session, new InterestPolicy(2));
-        SnapshotBuildResult fourth = harness.Tick();
+        var fourth = harness.Tick();
 
-        EntityUpdateSnapshot update = ReplicationHarness.Decode(fourth).Updates.Single();
-        Assert.Equal(new[] { CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotComponentId.Position }.Order(), ReplicationTestKit.EntryIds(update.Components.Span));
+        var update = ReplicationHarness.Decode(fourth).Updates.Single();
+        Assert.Equal(
+            new[]
+            {
+                Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<Gameplay.Shared.Vitals.VitalPools>(),
+                SnapshotComponentId.Position,
+            }.Order(),
+            ReplicationTestKit.EntryIds(update.Components.Span)
+        );
     }
 
     [Fact]
     public void ABackloggedClientUsesTheReducedBudgetEvenWithoutTheSlowFlag()
     {
-        var harness = new ReplicationHarness(
-            radiusChunks: 2,
-            budget: new SnapshotBandwidthPolicy(24 * 1024, 200));
+        var harness = new ReplicationHarness(radiusChunks: 2, budget: new SnapshotBandwidthPolicy(24 * 1024, 200));
         _ = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
         _ = ReplicationTestKit.NewNpc(harness.Zone, 14, 10);
 
         harness.Interest.SetSlowClient(harness.Session, false);
 
-        SnapshotBuildResult latest = harness.Tick();
+        var latest = harness.Tick();
         for (var tick = 0; tick < 40 && !latest.Flow.SuggestedSlowClient; tick++)
         {
             latest = harness.Tick();
@@ -277,7 +286,7 @@ public sealed class SnapshotBandwidthTests
     {
         var harness = new ReplicationHarness(radiusChunks: 2);
         _ = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
-        SnapshotBuildResult first = harness.Tick();
+        var first = harness.Tick();
         harness.Ack(first.SnapshotSequence);
 
         harness.Interest.SetSlowClient(harness.Session, true);
@@ -286,7 +295,7 @@ public sealed class SnapshotBandwidthTests
         var hints = new List<SnapshotFlowHint>();
         for (var tick = 0; tick < 6; tick++)
         {
-            SnapshotBuildResult result = harness.Tick();
+            var result = harness.Tick();
             statuses.Add(result.Status);
             hints.Add(result.Flow);
         }
@@ -310,7 +319,7 @@ public sealed class SnapshotBandwidthTests
         }
 
         harness.Interest.SetSlowClient(harness.Session, true);
-        SnapshotBuildResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.Equal(SnapshotBuildStatus.Keyframe, result.Status);
         Assert.True(result.SpawnCount >= 1);
@@ -319,16 +328,14 @@ public sealed class SnapshotBandwidthTests
     [Fact]
     public void APartyMemberOutranksACloserNonPartyEntity()
     {
-        var harness = new ReplicationHarness(
-            radiusChunks: 2,
-            budget: new SnapshotBandwidthPolicy(540, 540));
-        EntityHandle partyMember = ReplicationTestKit.NewPlayer(harness.Zone, 40, 40, "Ally");
-        EntityHandle closerStringer = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        var harness = new ReplicationHarness(radiusChunks: 2, budget: new SnapshotBandwidthPolicy(540, 540));
+        var partyMember = ReplicationTestKit.NewPlayer(harness.Zone, 40, 40, "Ally");
+        var closerStringer = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
         harness.Sync();
         harness.Interest.SetParty(harness.Session, [harness.Zone.World.Entities.Key(partyMember)]);
         harness.Query();
 
-        SnapshotBuildResult result = harness.Tick();
+        var result = harness.Tick();
 
         Assert.True(result.DeferredCount >= 1);
         EntityKey[] keys = [.. ReplicationHarness.Decode(result).Spawns.Select(spawn => spawn.Key)];
@@ -341,15 +348,14 @@ public sealed class SnapshotBandwidthTests
     {
         var harness = new ReplicationHarness(
             radiusChunks: 2,
-            budget: new SnapshotBandwidthPolicy(24 * 1024, 24 * 1024));
-        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
-        SnapshotBuildResult first = harness.Tick();
+            budget: new SnapshotBandwidthPolicy(24 * 1024, 24 * 1024)
+        );
+        var npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        var first = harness.Tick();
         harness.Ack(first.SnapshotSequence);
 
-        harness.Interest.SetPolicy(
-            harness.Session,
-            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(1, 1)));
-        SnapshotBuildResult second = harness.Tick(zone =>
+        harness.Interest.SetPolicy(harness.Session, new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(1, 1)));
+        var second = harness.Tick(zone =>
         {
             ReplicationTestKit.SetVitals(zone, harness.LocalPlayer, 11);
             ReplicationTestKit.SetVitals(zone, npc, 1);
@@ -357,7 +363,7 @@ public sealed class SnapshotBandwidthTests
 
         Assert.Equal(1, second.UpdateCount);
         Assert.Equal(1, second.DeferredCount);
-        EntityUpdateSnapshot update = ReplicationHarness.Decode(second).Updates.Single();
+        var update = ReplicationHarness.Decode(second).Updates.Single();
         Assert.Equal(harness.AliasOf(harness.LocalPlayer), update.Id);
     }
 
@@ -371,7 +377,7 @@ public sealed class SnapshotBandwidthTests
 
         harness.State.AcknowledgeSnapshot(999);
         harness.Sync();
-        SnapshotBuildResult result = harness.Builder.Build(harness.Observer);
+        var result = harness.Builder.Build(harness.Observer);
 
         Assert.Equal(SnapshotBuildStatus.Keyframe, result.Status);
         Assert.True(result.SpawnCount >= 1);

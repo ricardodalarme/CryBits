@@ -16,7 +16,7 @@ public sealed class DropShutdownTests
     [Fact]
     public async Task The_host_shutdown_flush_writes_the_returned_drop()
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current.CancellationToken;
         using var harness = new RuntimeHarness();
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var loop = harness.Worker.RunAsync(lifetime.Token);
@@ -38,15 +38,15 @@ public sealed class DropShutdownTests
                 item,
                 1,
                 new Tick(1),
-                afterDrop)
+                afterDrop
+            )
             {
                 MaxStack = 10,
             };
             Assert.True(harness.Persistence.Ledger.TryRecordDrop(in drop));
 
             var spawn = TestSpawns.Spawn(owner, key);
-            Assert.True(harness.Persistence.RequestSave(
-                new CryBits.Server.Accounts.SessionCharacter(spawn), CharacterSavePriority.Disconnect));
+            Assert.True(harness.Persistence.RequestSave(new SessionCharacter(spawn), CharacterSavePriority.Disconnect));
 
             Assert.True(await harness.Host.FlushPersistenceAsync(TimeSpan.FromSeconds(10), ct));
 

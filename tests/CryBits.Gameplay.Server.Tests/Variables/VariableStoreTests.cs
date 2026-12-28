@@ -1,10 +1,9 @@
-using CryBits.Simulation.State;
 using CryBits.Content.Definitions;
 using CryBits.Content.Formulas;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Variables;
-using Xunit;
+using CryBits.Simulation.State;
 
 namespace CryBits.Gameplay.Server.Tests.Variables;
 
@@ -63,12 +62,16 @@ public sealed class VariableStoreTests
 
         for (var i = 0; i < 60; i++)
         {
-            Assert.True(store.ApplyOperation(VariableScope.World, Guid.Empty, "town.donated_logs", VariableOperation.Add, 1));
+            Assert.True(
+                store.ApplyOperation(VariableScope.World, Guid.Empty, "town.donated_logs", VariableOperation.Add, 1)
+            );
         }
 
         for (var i = 0; i < 40; i++)
         {
-            Assert.True(store.ApplyOperation(VariableScope.World, Guid.Empty, "town.donated_logs", VariableOperation.Add, 1));
+            Assert.True(
+                store.ApplyOperation(VariableScope.World, Guid.Empty, "town.donated_logs", VariableOperation.Add, 1)
+            );
         }
 
         Assert.Equal(100, store.GetWorldNumber("town.donated_logs"));
@@ -85,10 +88,26 @@ public sealed class VariableStoreTests
         var store = new VariableStore();
         var player = new EntityKey(Guid.Parse("33333333-3333-3333-3333-333333333333"));
 
-        store.ApplyOperation(VariableScope.Character, player.Value, "reputation", VariableOperation.Set, 150, minValue: 0, maxValue: 100);
+        store.ApplyOperation(
+            VariableScope.Character,
+            player.Value,
+            "reputation",
+            VariableOperation.Set,
+            150,
+            minValue: 0,
+            maxValue: 100
+        );
         Assert.Equal(100, store.GetCharacterNumber(player, "reputation"));
 
-        store.ApplyOperation(VariableScope.Character, player.Value, "reputation", VariableOperation.Subtract, 250, minValue: 0, maxValue: 100);
+        store.ApplyOperation(
+            VariableScope.Character,
+            player.Value,
+            "reputation",
+            VariableOperation.Subtract,
+            250,
+            minValue: 0,
+            maxValue: 100
+        );
         Assert.Equal(0, store.GetCharacterNumber(player, "reputation"));
 
         var storeA = new VariableStore();
@@ -118,13 +137,16 @@ public sealed class VariableStoreTests
         var shown = store.InterpolateText(
             "Bonus={var.bonus}, Tier={world.town_tier}, Secret={var.secret}",
             player,
-            isVisible: (scope, key) => key != "secret");
+            isVisible: (scope, key) => key != "secret"
+        );
         Assert.Equal("Bonus=7, Tier=3, Secret=", shown);
     }
 
     [Theory]
     [InlineData("not json")]
-    [InlineData("""{"gift":{"k":"s","v":true},"later":{"k":"z","v":1}}""")]
+    [InlineData( /*lang=json,strict*/
+        """{"gift":{"k":"s","v":true},"later":{"k":"z","v":1}}"""
+    )]
     public void A_save_section_that_cannot_be_read_whole_is_saved_back_as_it_was(string saved)
     {
         var store = new VariableStore();

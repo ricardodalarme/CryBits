@@ -1,12 +1,12 @@
+using CryBits.Content.Maps;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Server.Movement;
-using CryBits.Content.Maps;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Movement.Free;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Core;
 
@@ -90,10 +90,13 @@ public sealed class MovementSystemTests
     public void A_warp_happens_once()
     {
         var door = new TilePosition(3, 1);
-        var zone = CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(
-            includeWarpMap: true,
-            warps: [new WarpEdge(door, new WarpTarget(CoreSystemTestKit.WarpMap, door, Direction.Right))],
-            warpsBack: [new WarpEdge(door, new WarpTarget(CoreSystemTestKit.Map, door, Direction.Left))]));
+        var zone = CoreSystemTestKit.NewZone(
+            CoreSystemTestKit.NewContent(
+                includeWarpMap: true,
+                warps: [new WarpEdge(door, new WarpTarget(CoreSystemTestKit.WarpMap, door, Direction.Right))],
+                warpsBack: [new WarpEdge(door, new WarpTarget(CoreSystemTestKit.Map, door, Direction.Left))]
+            )
+        );
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 1));
         var warps = 0;
 

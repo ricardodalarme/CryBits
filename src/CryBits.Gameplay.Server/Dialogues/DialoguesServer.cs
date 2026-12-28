@@ -11,7 +11,13 @@ public sealed class DialoguesServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .SendEvent<DialogueShownEvent>(static (in DialogueShownEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity))
-            .SendEvent<DialogueClosedEvent>(static (in DialogueClosedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity));
+            .SendEvent(
+                static (in DialogueShownEvent f, IEventViewer viewer) =>
+                    f.Entity == viewer.Player && viewer.Sees(f.Entity)
+            )
+            .SendEvent(
+                static (in DialogueClosedEvent f, IEventViewer viewer) =>
+                    f.Entity == viewer.Player && viewer.Sees(f.Entity)
+            );
     }
 }

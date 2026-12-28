@@ -81,7 +81,8 @@ public readonly record struct DamageResult(
     int FinalDamage,
     int Healing,
     int ShieldAbsorbed,
-    ImmutableArray<DamageStep> Steps)
+    ImmutableArray<DamageStep> Steps
+)
 {
     /// <summary>Whether the hit was a critical strike.</summary>
     public bool IsCritical => Outcome == HitOutcome.Critical;
@@ -115,7 +116,8 @@ public static class DamagePipeline
         in CombatRules rules,
         Func<int, bool> rollPerMille,
         Func<int, int> rollSpread,
-        bool recordSteps = false)
+        bool recordSteps = false
+    )
     {
         var steps = recordSteps ? ImmutableArray.CreateBuilder<DamageStep>(12) : null;
 
@@ -132,11 +134,23 @@ public static class DamagePipeline
             var hitChance = Math.Clamp(rules.BaseHitChancePerMille, 0, PerMille);
             if (!rollPerMille(hitChance))
             {
-                steps?.Add(new DamageStep("Accuracy", string.Create(CultureInfo.InvariantCulture, $"Missed ({hitChance / 10}% hit chance)."), 0));
+                steps?.Add(
+                    new DamageStep(
+                        "Accuracy",
+                        string.Create(CultureInfo.InvariantCulture, $"Missed ({hitChance / 10}% hit chance)."),
+                        0
+                    )
+                );
                 return new DamageResult(HitOutcome.Miss, 0, 0, 0, steps?.ToImmutable() ?? []);
             }
 
-            steps?.Add(new DamageStep("Accuracy", string.Create(CultureInfo.InvariantCulture, $"Hit ({hitChance / 10}% hit chance)."), 0));
+            steps?.Add(
+                new DamageStep(
+                    "Accuracy",
+                    string.Create(CultureInfo.InvariantCulture, $"Hit ({hitChance / 10}% hit chance)."),
+                    0
+                )
+            );
         }
         else if (recordSteps)
         {
@@ -146,14 +160,30 @@ public static class DamagePipeline
         // 2. Dodge
         if (!input.BypassAvoidance && rules.EnableDodge)
         {
-            var dodgeChance = (int)Math.Clamp((long)Math.Max(0, input.TargetAgility) * rules.DodgePerAgilityPerMille, 0, MaxDodgePerMille);
+            var dodgeChance = (int)
+                Math.Clamp((long)Math.Max(0, input.TargetAgility) * rules.DodgePerAgilityPerMille, 0, MaxDodgePerMille);
             if (dodgeChance > 0 && rollPerMille(dodgeChance))
             {
-                steps?.Add(new DamageStep("Dodge", string.Create(CultureInfo.InvariantCulture, $"Dodged ({dodgeChance / 10}% from {input.TargetAgility} agility)."), 0));
+                steps?.Add(
+                    new DamageStep(
+                        "Dodge",
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"Dodged ({dodgeChance / 10}% from {input.TargetAgility} agility)."
+                        ),
+                        0
+                    )
+                );
                 return new DamageResult(HitOutcome.Dodge, 0, 0, 0, steps?.ToImmutable() ?? []);
             }
 
-            steps?.Add(new DamageStep("Dodge", string.Create(CultureInfo.InvariantCulture, $"Not dodged ({dodgeChance / 10}% chance)."), 0));
+            steps?.Add(
+                new DamageStep(
+                    "Dodge",
+                    string.Create(CultureInfo.InvariantCulture, $"Not dodged ({dodgeChance / 10}% chance)."),
+                    0
+                )
+            );
         }
         else if (recordSteps)
         {
@@ -164,17 +194,30 @@ public static class DamagePipeline
         var blocked = false;
         if (!input.BypassAvoidance && (rules.EnableBlock || input.TargetHoldingBlock))
         {
-            var blockChance = input.TargetHoldingBlock
-                ? PerMille
-                : Math.Clamp(rules.BlockChancePerMille, 0, PerMille);
+            var blockChance = input.TargetHoldingBlock ? PerMille : Math.Clamp(rules.BlockChancePerMille, 0, PerMille);
             if (blockChance > 0 && rollPerMille(blockChance))
             {
                 blocked = true;
-                steps?.Add(new DamageStep("Block", string.Create(CultureInfo.InvariantCulture, $"Blocked (-{rules.BlockReductionPerMille / 10}% damage)."), 0));
+                steps?.Add(
+                    new DamageStep(
+                        "Block",
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"Blocked (-{rules.BlockReductionPerMille / 10}% damage)."
+                        ),
+                        0
+                    )
+                );
             }
             else if (recordSteps)
             {
-                steps!.Add(new DamageStep("Block", string.Create(CultureInfo.InvariantCulture, $"Not blocked ({blockChance / 10}% chance)."), 0));
+                steps!.Add(
+                    new DamageStep(
+                        "Block",
+                        string.Create(CultureInfo.InvariantCulture, $"Not blocked ({blockChance / 10}% chance)."),
+                        0
+                    )
+                );
             }
         }
         else if (recordSteps)
@@ -187,24 +230,40 @@ public static class DamagePipeline
         if (input.UsePrecomputedBase)
         {
             damage = Math.Max(rules.MinimumDamage, input.BaseAmount);
-            steps?.Add(new DamageStep("Base", string.Create(CultureInfo.InvariantCulture, $"Precomputed base = {damage}."), ClampInt(damage)));
+            steps?.Add(
+                new DamageStep(
+                    "Base",
+                    string.Create(CultureInfo.InvariantCulture, $"Precomputed base = {damage}."),
+                    ClampInt(damage)
+                )
+            );
         }
         else
         {
-            long raw = (long)input.BaseAmount + input.AttackStat;
+            var raw = (long)input.BaseAmount + input.AttackStat;
             long defense = 0;
             if (input.Category != DamageCategory.Pure)
             {
-                var totalPen = Math.Clamp(rules.ArmorPenetrationPerMille + input.ExtraArmorPenetrationPerMille, 0, PerMille);
+                var totalPen = Math.Clamp(
+                    rules.ArmorPenetrationPerMille + input.ExtraArmorPenetrationPerMille,
+                    0,
+                    PerMille
+                );
                 var rawDef = (long)input.DefenseStat * rules.DefenseScale / PerMille;
                 defense = rawDef * (PerMille - totalPen) / PerMille;
             }
 
             damage = Math.Max(rules.MinimumDamage, raw - defense);
-            steps?.Add(new DamageStep(
-                "Attack & Defence",
-                string.Create(CultureInfo.InvariantCulture, $"{input.Category}: {input.BaseAmount} base + {input.AttackStat} atk - {defense} def = {damage}."),
-                ClampInt(damage)));
+            steps?.Add(
+                new DamageStep(
+                    "Attack & Defence",
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{input.Category}: {input.BaseAmount} base + {input.AttackStat} atk - {defense} def = {damage}."
+                    ),
+                    ClampInt(damage)
+                )
+            );
         }
 
         // 5. Random spread
@@ -212,42 +271,105 @@ public static class DamagePipeline
         {
             var delta = rollSpread(rules.RandomSpreadPerMille);
             damage = Math.Max(rules.MinimumDamage, damage * (PerMille + delta) / PerMille);
-            steps?.Add(new DamageStep("Spread", string.Create(CultureInfo.InvariantCulture, $"{(delta >= 0 ? "+" : "")}{delta / 10}% spread -> {damage}."), ClampInt(damage)));
+            steps?.Add(
+                new DamageStep(
+                    "Spread",
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{(delta >= 0 ? "+" : "")}{delta / 10}% spread -> {damage}."
+                    ),
+                    ClampInt(damage)
+                )
+            );
         }
 
         // 6. Back attack bonus
         if (input.IsBackAttack && rules.BackAttackBonusPerMille > 0)
         {
             damage = damage * (PerMille + rules.BackAttackBonusPerMille) / PerMille;
-            steps?.Add(new DamageStep("Back attack", string.Create(CultureInfo.InvariantCulture, $"+{rules.BackAttackBonusPerMille / 10}% from behind -> {damage}."), ClampInt(damage)));
+            steps?.Add(
+                new DamageStep(
+                    "Back attack",
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"+{rules.BackAttackBonusPerMille / 10}% from behind -> {damage}."
+                    ),
+                    ClampInt(damage)
+                )
+            );
         }
 
         // 7. Level difference
-        if (rules.LevelDifferenceScalePerMille > 0 && input.AttackerLevel > 0 && input.TargetLevel > 0
-            && input.AttackerLevel != input.TargetLevel)
+        if (
+            rules.LevelDifferenceScalePerMille > 0
+            && input.AttackerLevel > 0
+            && input.TargetLevel > 0
+            && input.AttackerLevel != input.TargetLevel
+        )
         {
-            var diff = Math.Clamp((input.AttackerLevel - input.TargetLevel) * rules.LevelDifferenceScalePerMille, -MaxLevelDiffPerMille, MaxLevelDiffPerMille);
+            var diff = Math.Clamp(
+                (input.AttackerLevel - input.TargetLevel) * rules.LevelDifferenceScalePerMille,
+                -MaxLevelDiffPerMille,
+                MaxLevelDiffPerMille
+            );
             damage = Math.Max(rules.MinimumDamage, damage * (PerMille + diff) / PerMille);
-            steps?.Add(new DamageStep("Level diff", string.Create(CultureInfo.InvariantCulture, $"Lv {input.AttackerLevel} vs {input.TargetLevel} ({(diff >= 0 ? "+" : "")}{diff / 10}%) -> {damage}."), ClampInt(damage)));
+            steps?.Add(
+                new DamageStep(
+                    "Level diff",
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Lv {input.AttackerLevel} vs {input.TargetLevel} ({(diff >= 0 ? "+" : "")}{diff / 10}%) -> {damage}."
+                    ),
+                    ClampInt(damage)
+                )
+            );
         }
 
         // 8. Critical hit
-        var critical = !input.BypassAvoidance && !blocked && rules.CriticalChancePerMille > 0 && rollPerMille(rules.CriticalChancePerMille);
+        var critical =
+            !input.BypassAvoidance
+            && !blocked
+            && rules.CriticalChancePerMille > 0
+            && rollPerMille(rules.CriticalChancePerMille);
         if (critical)
         {
             damage = Math.Min(damage, int.MaxValue) * rules.CriticalMultiplierPerMille / PerMille;
-            steps?.Add(new DamageStep("Critical", string.Create(CultureInfo.InvariantCulture, $"Critical x{rules.CriticalMultiplierPerMille / 1000}.{rules.CriticalMultiplierPerMille % 1000 / 100} -> {damage}."), ClampInt(damage)));
+            steps?.Add(
+                new DamageStep(
+                    "Critical",
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Critical x{rules.CriticalMultiplierPerMille / 1000}.{rules.CriticalMultiplierPerMille % 1000 / 100} -> {damage}."
+                    ),
+                    ClampInt(damage)
+                )
+            );
         }
         else if (recordSteps)
         {
-            steps!.Add(new DamageStep("Critical", string.Create(CultureInfo.InvariantCulture, $"Normal ({rules.CriticalChancePerMille / 10}% crit chance)."), ClampInt(damage)));
+            steps!.Add(
+                new DamageStep(
+                    "Critical",
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Normal ({rules.CriticalChancePerMille / 10}% crit chance)."
+                    ),
+                    ClampInt(damage)
+                )
+            );
         }
 
         // 9. Block mitigation
         if (blocked)
         {
             damage = Math.Max(rules.MinimumDamage, damage * (PerMille - rules.BlockReductionPerMille) / PerMille);
-            steps?.Add(new DamageStep("Block mitigation", string.Create(CultureInfo.InvariantCulture, $"Reduced to {damage}."), ClampInt(damage)));
+            steps?.Add(
+                new DamageStep(
+                    "Block mitigation",
+                    string.Create(CultureInfo.InvariantCulture, $"Reduced to {damage}."),
+                    ClampInt(damage)
+                )
+            );
         }
 
         // 10. Damage type & resistance
@@ -255,7 +377,16 @@ public static class DamagePipeline
         DamageMath.Apply(clamped, input.ResistancePerMille, out var afterResist, out var healing);
         if (healing > 0)
         {
-            steps?.Add(new DamageStep("Resistance", string.Create(CultureInfo.InvariantCulture, $"Absorbed as +{healing} heal (resist {input.ResistancePerMille}‰)."), healing));
+            steps?.Add(
+                new DamageStep(
+                    "Resistance",
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Absorbed as +{healing} heal (resist {input.ResistancePerMille}‰)."
+                    ),
+                    healing
+                )
+            );
             return new DamageResult(HitOutcome.Heal, 0, healing, 0, steps?.ToImmutable() ?? []);
         }
 
@@ -267,16 +398,33 @@ public static class DamagePipeline
 
         if (input.ResistancePerMille != 0)
         {
-            steps?.Add(new DamageStep("Resistance", string.Create(CultureInfo.InvariantCulture, $"Resist {input.ResistancePerMille}‰ -> {afterResist}."), afterResist));
+            steps?.Add(
+                new DamageStep(
+                    "Resistance",
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Resist {input.ResistancePerMille}‰ -> {afterResist}."
+                    ),
+                    afterResist
+                )
+            );
         }
 
         // 11. Fair Play scaling
-        var afterFairPlay = input.FairPlayPercent == 100
-            ? afterResist
-            : ClampInt((long)afterResist * input.FairPlayPercent / 100);
+        var afterFairPlay =
+            input.FairPlayPercent == 100 ? afterResist : ClampInt((long)afterResist * input.FairPlayPercent / 100);
         if (input.FairPlayPercent != 100)
         {
-            steps?.Add(new DamageStep("Fair Play", string.Create(CultureInfo.InvariantCulture, $"PvP scale {input.FairPlayPercent}% -> {afterFairPlay}."), afterFairPlay));
+            steps?.Add(
+                new DamageStep(
+                    "Fair Play",
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"PvP scale {input.FairPlayPercent}% -> {afterFairPlay}."
+                    ),
+                    afterFairPlay
+                )
+            );
         }
 
         // 12. Shield absorption
@@ -284,21 +432,36 @@ public static class DamagePipeline
         var finalDamage = afterFairPlay - shieldAbsorbed;
         if (shieldAbsorbed > 0)
         {
-            steps?.Add(new DamageStep("Shield", string.Create(CultureInfo.InvariantCulture, $"Shield absorbed {shieldAbsorbed}, remaining {finalDamage}."), finalDamage));
+            steps?.Add(
+                new DamageStep(
+                    "Shield",
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Shield absorbed {shieldAbsorbed}, remaining {finalDamage}."
+                    ),
+                    finalDamage
+                )
+            );
         }
 
-        var outcome = finalDamage == 0 && shieldAbsorbed > 0
-            ? HitOutcome.Absorbed
-            : critical
-                ? HitOutcome.Critical
-                : blocked
-                    ? HitOutcome.Block
-                    : HitOutcome.Normal;
+        var outcome =
+            finalDamage == 0 && shieldAbsorbed > 0 ? HitOutcome.Absorbed
+            : critical ? HitOutcome.Critical
+            : blocked ? HitOutcome.Block
+            : HitOutcome.Normal;
 
-        steps?.Add(new DamageStep("Final", string.Create(CultureInfo.InvariantCulture, $"{outcome}: {finalDamage} HP damage."), finalDamage));
+        steps?.Add(
+            new DamageStep(
+                "Final",
+                string.Create(CultureInfo.InvariantCulture, $"{outcome}: {finalDamage} HP damage."),
+                finalDamage
+            )
+        );
         return new DamageResult(outcome, finalDamage, 0, shieldAbsorbed, steps?.ToImmutable() ?? []);
     }
 
     private static int ClampInt(long value) =>
-        value > int.MaxValue ? int.MaxValue : value < 0 ? 0 : (int)value;
+        value > int.MaxValue ? int.MaxValue
+        : value < 0 ? 0
+        : (int)value;
 }

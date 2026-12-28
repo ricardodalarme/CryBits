@@ -1,7 +1,7 @@
-using CryBits.Contracts.Modules;
-using CryBits.Core.Ids;
 using System.Buffers;
 using System.Buffers.Binary;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
 namespace CryBits.Contracts.Movement;
@@ -14,7 +14,8 @@ namespace CryBits.Contracts.Movement;
 /// <param name="Facing">The direction the entity is facing.</param>
 /// <param name="Floor">The floor the entity is on; see <see cref="Floors"/>. A new place is on the ground.</param>
 [Component("rpg.position", SeenBy = Audience.Everyone)]
-public readonly record struct Position(MapId Map, WorldPosition World, Direction Facing, int Floor = 0) : IClientCodec<Position>
+public readonly record struct Position(MapId Map, WorldPosition World, Direction Facing, int Floor = 0)
+    : IClientCodec<Position>
 {
     // The snapshot header names the map and the client works out the tile: only x, y, facing and floor travel.
     // Facing and floor share the last byte, so height costs no bandwidth.
@@ -25,10 +26,10 @@ public readonly record struct Position(MapId Map, WorldPosition World, Direction
     public static void Write(IBufferWriter<byte> writer, in Position value, ulong parts)
     {
         ArgumentNullException.ThrowIfNull(writer);
-        Span<byte> body = writer.GetSpan(WireSize);
+        var body = writer.GetSpan(WireSize);
         BinaryPrimitives.WriteInt32LittleEndian(body, value.World.X);
         BinaryPrimitives.WriteInt32LittleEndian(body[sizeof(int)..], value.World.Y);
-        int facing = (int)(value.Facing <= Direction.Left ? value.Facing : Direction.None);
+        var facing = (int)(value.Facing <= Direction.Left ? value.Facing : Direction.None);
         body[2 * sizeof(int)] = (byte)((value.Floor << FloorShift) | (facing & 0x0F));
         writer.Advance(WireSize);
     }
@@ -41,15 +42,17 @@ public readonly record struct Position(MapId Map, WorldPosition World, Direction
             return false;
         }
 
-        byte last = body[2 * sizeof(int)];
-        int facing = last & 0x0F;
+        var last = body[2 * sizeof(int)];
+        var facing = last & 0x0F;
         value = new Position(
             MapId.Empty,
             new WorldPosition(
                 BinaryPrimitives.ReadInt32LittleEndian(body),
-                BinaryPrimitives.ReadInt32LittleEndian(body[sizeof(int)..])),
+                BinaryPrimitives.ReadInt32LittleEndian(body[sizeof(int)..])
+            ),
             facing <= (byte)Direction.Left ? (Direction)facing : Direction.None,
-            last >> FloorShift);
+            last >> FloorShift
+        );
         return true;
     }
 

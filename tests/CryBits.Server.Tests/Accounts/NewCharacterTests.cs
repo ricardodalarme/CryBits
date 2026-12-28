@@ -17,7 +17,8 @@ public sealed class NewCharacterTests
             TestData.ClassId.Value,
             "Aria",
             OnlineServerHarness.SecondLookId,
-            out var request);
+            out var request
+        );
 
         Assert.Equal(AccountError.None, error);
         Assert.NotNull(request);
@@ -31,12 +32,7 @@ public sealed class NewCharacterTests
         var content = OnlineServerHarness.BuildContent();
         var notOffered = Guid.Parse("c1000000-0000-4000-8000-000000000099");
 
-        var error = NewCharacter.TryCreate(
-            content,
-            TestData.ClassId.Value,
-            "Aria",
-            notOffered,
-            out var request);
+        var error = NewCharacter.TryCreate(content, TestData.ClassId.Value, "Aria", notOffered, out var request);
 
         Assert.Equal(AccountError.UnknownLook, error);
         Assert.Null(request);
@@ -47,12 +43,7 @@ public sealed class NewCharacterTests
     {
         var content = OnlineServerHarness.BuildContent();
 
-        var error = NewCharacter.TryCreate(
-            content,
-            TestData.ClassId.Value,
-            "Aria",
-            Guid.Empty,
-            out var request);
+        var error = NewCharacter.TryCreate(content, TestData.ClassId.Value, "Aria", Guid.Empty, out var request);
 
         Assert.Equal(AccountError.None, error);
         Assert.NotNull(request);
@@ -66,13 +57,14 @@ public sealed class NewCharacterTests
         var classWithoutLooks = content.Definitions.Classes.All[0] with { Looks = [] };
         var definitions = content.Definitions;
         var snapshot = content.WithDefinitions(
-            new CryBits.Content.Catalogs.DefinitionSet(
-                new CryBits.Content.Catalogs.DefinitionCatalog<CryBits.Content.Definitions.ClassDefinition>(
-                    [classWithoutLooks]),
+            new Content.Catalogs.DefinitionSet(
+                new Content.Catalogs.DefinitionCatalog<Content.Definitions.ClassDefinition>([classWithoutLooks]),
                 definitions.Items,
                 definitions.Npcs,
                 definitions.Shops,
-                definitions.Tilesets));
+                definitions.Tilesets
+            )
+        );
 
         var error = NewCharacter.TryCreate(snapshot, TestData.ClassId.Value, "Aria", Guid.Empty, out var request);
 

@@ -1,7 +1,7 @@
+using System.Text.Json.Nodes;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Collections;
 using CryBits.Gameplay.Shared.Components;
-using System.Text.Json.Nodes;
 
 namespace CryBits.Gameplay.Shared.Social;
 
@@ -17,12 +17,13 @@ public readonly record struct ProfileCard(FixedString256 About, bool HideLevel, 
     public const int MaxAbout = 120;
 
     /// <inheritdoc />
-    public static string Save(in ProfileCard value, in SaveScope scope) => new JsonObject
-    {
-        ["about"] = value.About.ToString() ?? string.Empty,
-        ["hideLevel"] = value.HideLevel,
-        ["hideEquipment"] = value.HideEquipment,
-    }.ToJsonString();
+    public static string Save(in ProfileCard value, in SaveScope scope) =>
+        new JsonObject
+        {
+            ["about"] = value.About.ToString() ?? string.Empty,
+            ["hideLevel"] = value.HideLevel,
+            ["hideEquipment"] = value.HideEquipment,
+        }.ToJsonString();
 
     /// <inheritdoc />
     public static ProfileCard Load(string data, ProfileCard current, in SaveScope scope)
@@ -31,6 +32,7 @@ public readonly record struct ProfileCard(FixedString256 About, bool HideLevel, 
         return new ProfileCard(
             FixedString256.From(SavedJson.Text(saved, "about")),
             SavedJson.Flag(saved, "hideLevel"),
-            SavedJson.Flag(saved, "hideEquipment"));
+            SavedJson.Flag(saved, "hideEquipment")
+        );
     }
 }

@@ -11,4 +11,5 @@ namespace CryBits.Content.Definitions;
 public readonly record struct ShopItem(
     [property: Form("Item")] ContentId<ItemDefinition> Item,
     [property: Form("Buy price", Min = 0, Start = 10)] int BuyPrice,
-    [property: Form("Sell price", Min = 0, Start = 5)] int SellPrice);
+    [property: Form("Sell price", Min = 0, Start = 5)] int SellPrice
+);

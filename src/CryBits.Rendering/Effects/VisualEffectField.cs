@@ -41,7 +41,8 @@ public static class VisualEffectField
         int thinning = 1,
         bool dimGlows = false,
         VisualSource? source = null,
-        VisualRepeat? repeat = null)
+        VisualRepeat? repeat = null
+    )
     {
         ArgumentNullException.ThrowIfNull(into);
         ArgumentNullException.ThrowIfNull(effect);
@@ -50,7 +51,18 @@ public static class VisualEffectField
         foreach (var picture in effect.Pictures)
         {
             var beam = picture.Follows ? source?.Now : source?.Origin;
-            AddPicture(into, picture, ageMs, picture.Follows ? now : origin, beam, origin.Angle, pixel, assets, dimGlows, repeat);
+            AddPicture(
+                into,
+                picture,
+                ageMs,
+                picture.Follows ? now : origin,
+                beam,
+                origin.Angle,
+                pixel,
+                assets,
+                dimGlows,
+                repeat
+            );
         }
 
         var drawn = 0;
@@ -58,9 +70,19 @@ public static class VisualEffectField
         {
             var group = effect.Particles[index];
             drawn += AddGroup(
-                into, group, Scramble(seed + (uint)(index * 7919)), ageMs, group.Follows ? now : origin,
-                group.Follows ? source?.Now : source?.Origin, origin.Angle, pixel, particleLimit - drawn, Math.Max(1, thinning), dimGlows,
-                repeat);
+                into,
+                group,
+                Scramble(seed + (uint)(index * 7919)),
+                ageMs,
+                group.Follows ? now : origin,
+                group.Follows ? source?.Now : source?.Origin,
+                origin.Angle,
+                pixel,
+                particleLimit - drawn,
+                Math.Max(1, thinning),
+                dimGlows,
+                repeat
+            );
         }
 
         return drawn;
@@ -109,7 +131,8 @@ public static class VisualEffectField
         int pixel,
         AssetCatalog? assets,
         bool dimGlows,
-        VisualRepeat? repeat)
+        VisualRepeat? repeat
+    )
     {
         var age = ageMs - picture.StartMs;
         // A lasting effect keeps its pictures going round and drops them the moment it stops.
@@ -153,7 +176,8 @@ public static class VisualEffectField
                 ((start.Center.X + anchor.X - length) / 2) + (picture.OffsetX * pixel),
                 ((start.Center.Y + anchor.Y - high) / 2f) + (picture.OffsetY * pixel),
                 length,
-                high);
+                high
+            );
         }
         else
         {
@@ -161,25 +185,34 @@ public static class VisualEffectField
                 Snap(anchor.X + (offsetX * pixel) - (wide / 2), pixel),
                 Snap(anchor.Y + (offsetY * pixel) - (high / 2), pixel),
                 wide,
-                high);
+                high
+            );
         }
 
-        var tint = new Rgba(picture.Tint.R, picture.Tint.G, picture.Tint.B, (byte)(picture.Additive && dimGlows ? picture.Tint.A / 2 : picture.Tint.A));
-        into.Add(new DrawSprite(picture.Picture, destination, source, layer, sort, tint, SpriteFlip.None)
-        {
-            Rotation = turned,
-            Additive = picture.Additive,
-        });
+        var tint = new Rgba(
+            picture.Tint.R,
+            picture.Tint.G,
+            picture.Tint.B,
+            (byte)(picture.Additive && dimGlows ? picture.Tint.A / 2 : picture.Tint.A)
+        );
+        into.Add(
+            new DrawSprite(picture.Picture, destination, source, layer, sort, tint, SpriteFlip.None)
+            {
+                Rotation = turned,
+                Additive = picture.Additive,
+            }
+        );
     }
 
     // Quarter turns only, so whole art pixels stay whole.
-    private static (int X, int Y) Turn(int x, int y, int degrees) => degrees switch
-    {
-        90 => (-y, x),
-        180 => (-x, -y),
-        270 => (y, -x),
-        _ => (x, y),
-    };
+    private static (int X, int Y) Turn(int x, int y, int degrees) =>
+        degrees switch
+        {
+            90 => (-y, x),
+            180 => (-x, -y),
+            270 => (y, -x),
+            _ => (x, y),
+        };
 
     // Above the dark no character can be in front, so all glowing pictures are drawn together and then all
     // glowing particles: each change between the two would cost a draw call.
@@ -211,7 +244,8 @@ public static class VisualEffectField
         int limit,
         int thinning,
         bool dimGlows,
-        VisualRepeat? repeat)
+        VisualRepeat? repeat
+    )
     {
         var drawn = 0;
         var beam = group.Anchor == VisualEffectAnchor.Beam;
@@ -227,9 +261,10 @@ public static class VisualEffectField
         var anchor = anchors.At(group.Anchor);
         var (layer, sort) = Place(group.Depth, group.GlowsInDark, anchors.Feet, GlowingParticleSort);
         // Lasting effects start their pieces again and again, never more often than they can all be kept.
-        double cycle = Math.Max(
+        var cycle = Math.Max(
             Math.Max(100, group.EmitMs > 0 ? group.EmitMs : life),
-            (double)count * life / VisualEffectDefinition.MaxAliveParticles);
+            (double)count * life / VisualEffectDefinition.MaxAliveParticles
+        );
         for (var index = 0; index < count && drawn < limit; index += thinning)
         {
             var birth = group.StartMs + (group.EmitMs <= 0 ? 0 : (double)index * group.EmitMs / count);
@@ -256,17 +291,24 @@ public static class VisualEffectField
                 }
 
                 var random = Scramble(seed + (uint)(index + (wave * count)));
-                var heading = (group.Direction + turned + ((Unit(ref random) - 0.5) * Math.Clamp(group.Spread, 0, 360))) * Math.PI / 180;
+                var heading =
+                    (group.Direction + turned + ((Unit(ref random) - 0.5) * Math.Clamp(group.Spread, 0, 360)))
+                    * Math.PI
+                    / 180;
                 var speed = group.Speed * (0.5 + (Unit(ref random) * 0.5));
                 var radius = Math.Sqrt(Unit(ref random)) * group.AreaRadius;
                 var around = Unit(ref random) * Math.Tau;
                 var seconds = age / 1000;
                 var x = offsetX + (Math.Cos(around) * radius) + (Math.Cos(heading) * speed * seconds);
-                var y = offsetY + (Math.Sin(around) * radius) + (Math.Sin(heading) * speed * seconds)
+                var y =
+                    offsetY
+                    + (Math.Sin(around) * radius)
+                    + (Math.Sin(heading) * speed * seconds)
                     + (0.5 * group.Gravity * seconds * seconds);
 
                 // A piece that stays behind a flying shot started where the shot was when it appeared.
-                double driftX = 0, driftY = 0;
+                double driftX = 0,
+                    driftY = 0;
                 if (repeat is { } moving && !group.Follows)
                 {
                     var flown = age - Math.Max(0, ageMs - moving.StopMs);
@@ -295,7 +337,8 @@ public static class VisualEffectField
                     var along = Unit(ref random);
                     at = new WorldPosition(
                         source.Center.X + (int)((anchor.X - source.Center.X) * along),
-                        source.Center.Y + (int)((anchor.Y - source.Center.Y) * along));
+                        source.Center.Y + (int)((anchor.Y - source.Center.Y) * along)
+                    );
                 }
 
                 var side = size * pixel;
@@ -303,10 +346,16 @@ public static class VisualEffectField
                     Snap(at.X + (long)((x * pixel) + driftX - (side / 2.0)), pixel),
                     Snap(at.Y + (long)((y * pixel) + driftY - (side / 2.0)), pixel),
                     side,
-                    side);
+                    side
+                );
                 if (group.Picture is { } picture)
                 {
-                    into.Add(new DrawSprite(picture, rect, null, layer, sort, color, SpriteFlip.None) { Additive = group.Additive });
+                    into.Add(
+                        new DrawSprite(picture, rect, null, layer, sort, color, SpriteFlip.None)
+                        {
+                            Additive = group.Additive,
+                        }
+                    );
                 }
                 else
                 {

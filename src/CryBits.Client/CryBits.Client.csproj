@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <ItemGroup>
     <PackageReference Include="Gum.MonoGame" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" />
@@ -7,8 +6,16 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="../../samples/StarterGame/ui/**/*" Link="ui/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../samples/StarterGame/audio/*.wav;../../samples/StarterGame/audio/*.ogg" Link="audio/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None
+      Include="../../samples/StarterGame/ui/**/*"
+      Link="ui/%(RecursiveDir)%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
+      Include="../../samples/StarterGame/audio/*.wav;../../samples/StarterGame/audio/*.ogg"
+      Link="audio/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
   </ItemGroup>
 
   <ItemGroup>
@@ -19,5 +26,4 @@
     <ProjectReference Include="../CryBits.Networking/CryBits.Networking.csproj" />
     <ProjectReference Include="../CryBits.Rendering/CryBits.Rendering.csproj" />
   </ItemGroup>
-
 </Project>

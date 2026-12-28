@@ -37,7 +37,8 @@ public sealed record ServerRuntimeStatus(
     long ProtocolErrors,
     long PersistenceFailures,
     int FaultedSessions,
-    bool Accepting)
+    bool Accepting
+)
 {
     /// <summary>The saves that are failing now and will be retried.</summary>
     public int FailingSaves { get; init; }
@@ -158,11 +159,9 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private readonly IWorldRuntime _world;
     private readonly ISnapshotService _snapshots;
     private readonly ICharacterPersistenceWorker _persistence;
-    private readonly IAdminService _admin;
     private readonly ServerMetrics _metrics;
     private readonly ILogger<ServerRuntime> _logger;
     private readonly ServerOptions _options;
-    private readonly TimeProvider _timeProvider;
     private readonly ITickHealth[] _tickHealth;
     private readonly ICommandMessageDecoder[] _commandDecoders;
     private readonly IServerTickHost? _tick;
@@ -249,18 +248,18 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         ServerTelemetry? telemetry = null,
         IBackupStatusSource? backups = null,
         IServerLoginEndpoint? loginEndpoint = null,
-        SavedStateService? savedStates = null)
+        SavedStateService? savedStates = null
+    )
     {
         _transportFactory = transportFactory ?? throw new ArgumentNullException(nameof(transportFactory));
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
-        _admin = admin ?? throw new ArgumentNullException(nameof(admin));
+        Admin = admin ?? throw new ArgumentNullException(nameof(admin));
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        _timeProvider = timeProvider ?? TimeProvider.System;
         _tickHealth = tickHealth is null ? [] : [.. tickHealth];
         _commandDecoders = commandDecoders is null ? [] : [.. commandDecoders];
         _tick = tick;
@@ -276,7 +275,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     }
 
     /// <summary>The admin command service.</summary>
-    public IAdminService Admin => _admin;
+    public IAdminService Admin { get; }
 
     /// <summary>The bound game listener address after startup, or <see langword="null"/> before it binds.</summary>
     public TransportAddress? GameAddress => _listener?.LocalAddress;
@@ -321,7 +320,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                 _metrics.ProtocolErrorCount,
                 _metrics.PersistenceFailureCount,
                 _sessions.FaultedSessions,
-                _started && !_stopping && !_sessions.HasFaulted)
+                _started && !_stopping && !_sessions.HasFaulted
+            )
             {
                 TickFaults = tickFaults,
                 FailingSaves = _persistence.FailingCount + (_savedStates?.IsFailing == true ? 1 : 0),
@@ -377,7 +377,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         if (_stopped)
         {
             throw new InvalidOperationException(
-                "The server runtime is single-use: it was stopped, and its persistence boundary, tick host, and zones were released. Compose a fresh runtime to start the server again.");
+                "The server runtime is single-use: it was stopped, and its persistence boundary, tick host, and zones were released. Compose a fresh runtime to start the server again."
+            );
         }
 
         using var startActivity = _telemetry?.StartRuntimeActivity("start");
@@ -388,7 +389,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         if (!_commandDecoderBound)
         {
             _logger.LogWarning(
-                "No gameplay command decoder is bound; the server will reject every command frame as an unknown message. Compose every frame except authentication and selection as unavailable.");
+                "No gameplay command decoder is bound; the server will reject every command frame as an unknown message. Compose every frame except authentication and selection as unavailable."
+            );
         }
 
         _workerLifetime = new CancellationTokenSource();
@@ -486,7 +488,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                         _commandIngress.Complete();
                         return Task.CompletedTask;
                     },
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
         }
 
@@ -507,10 +510,15 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                         await _tick.ReleaseSessionsAsync(CancellationToken.None).ConfigureAwait(false);
                     }
                 },
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
 
-        await RunStepAsync("drain snapshots", () => _snapshots.DrainAsync(cancellationToken).AsTask(), cancellationToken)
+        await RunStepAsync(
+                "drain snapshots",
+                () => _snapshots.DrainAsync(cancellationToken).AsTask(),
+                cancellationToken
+            )
             .ConfigureAwait(false);
 
         if (_tick is not null)
@@ -527,21 +535,25 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                             if (!flushed)
                             {
                                 MarkPersistenceFailed(
-                                    "The persistence boundary did not flush every character snapshot within {Timeout}.",
-                                    timeout);
+                                    FormattableString.Invariant(
+                                        $"The persistence boundary did not flush every character snapshot within {timeout}."
+                                    )
+                                );
                             }
                         }
                         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                         {
                             MarkPersistenceFailed(
-                                "The persistence flush was cancelled before every character snapshot was written.");
+                                "The persistence flush was cancelled before every character snapshot was written."
+                            );
                         }
                         catch (Exception exception) when (exception is not OutOfMemoryException)
                         {
                             MarkPersistenceFailed(exception, "The persistence flush threw during shutdown.");
                         }
                     },
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
         }
         else
@@ -558,21 +570,25 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                             if (!flushed)
                             {
                                 MarkPersistenceFailed(
-                                    "The persistence worker did not flush every character snapshot within {Timeout}.",
-                                    timeout);
+                                    FormattableString.Invariant(
+                                        $"The persistence worker did not flush every character snapshot within {timeout}."
+                                    )
+                                );
                             }
                         }
                         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                         {
                             MarkPersistenceFailed(
-                                "The persistence flush was cancelled before every character snapshot was written.");
+                                "The persistence flush was cancelled before every character snapshot was written."
+                            );
                         }
                         catch (Exception exception) when (exception is not OutOfMemoryException)
                         {
                             MarkPersistenceFailed(exception, "The persistence flush threw during shutdown.");
                         }
                     },
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
         }
 
@@ -581,19 +597,22 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
 
         if (_listener is not null)
         {
-            await RunStepAsync(
-                    "stop transport",
-                    () => _listener.DisposeAsync().AsTask(),
-                    cancellationToken)
+            await RunStepAsync("stop transport", () => _listener.DisposeAsync().AsTask(), cancellationToken)
                 .ConfigureAwait(false);
             _listener = null;
         }
 
-        _workerLifetime?.Cancel();
+        if (_workerLifetime is { } workerLifetime)
+        {
+            await workerLifetime.CancelAsync().ConfigureAwait(false);
+        }
         await ObserveBackgroundTaskAsync(_workerLoop, "persistence worker").ConfigureAwait(false);
         _workerLoop = null;
 
-        _lifetime?.Cancel();
+        if (_lifetime is { } lifetime)
+        {
+            await lifetime.CancelAsync().ConfigureAwait(false);
+        }
         await ObserveBackgroundTaskAsync(_acceptLoop, "session accept").ConfigureAwait(false);
         _acceptLoop = null;
 
@@ -630,24 +649,25 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
             await RunStepAsync(
                     "release sessions",
                     () => _tick.ReleaseSessionsAsync(CancellationToken.None).AsTask(),
-                    CancellationToken.None)
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false);
         }
 
-        _workerLifetime?.Cancel();
+        if (_workerLifetime is { } workerLifetime)
+        {
+            await workerLifetime.CancelAsync().ConfigureAwait(false);
+        }
         await ObserveBackgroundTaskAsync(_workerLoop, "persistence worker").ConfigureAwait(false);
         _workerLoop = null;
         _workerLifetime?.Dispose();
         _workerLifetime = null;
-
     }
 
     private TransportAddress ResolvePublicGameEndpoint(TransportAddress listenerAddress)
     {
-        string host = _options.Network.EffectivePublicGameHost;
-        int port = _options.Network.PublicGamePort != 0
-            ? _options.Network.PublicGamePort
-            : listenerAddress.Port;
+        var host = _options.Network.EffectivePublicGameHost;
+        var port = _options.Network.PublicGamePort != 0 ? _options.Network.PublicGamePort : listenerAddress.Port;
         return new TransportAddress(host, port);
     }
 
@@ -667,18 +687,18 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         }
     }
 
-    private void MarkPersistenceFailed(string message, params object?[] args)
+    private void MarkPersistenceFailed(string message)
     {
         _persistenceFailed = true;
         _metrics.PersistenceFailure();
-        _logger.LogError(message, args);
+        _logger.LogError("{PersistenceFailure}", message);
     }
 
     private void MarkPersistenceFailed(Exception exception, string message)
     {
         _persistenceFailed = true;
         _metrics.PersistenceFailure();
-        _logger.LogError(exception, message);
+        _logger.LogError(exception, "{PersistenceFailure}", message);
     }
 
     private async Task ObserveBackgroundTaskAsync(Task? task, string name)

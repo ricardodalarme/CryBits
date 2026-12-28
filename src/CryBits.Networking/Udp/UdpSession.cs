@@ -1,9 +1,9 @@
+using System.Buffers.Binary;
+using System.Threading.Channels;
 using CryBits.Core.Determinism;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Channels;
 using LiteNetLib;
-using System.Buffers.Binary;
-using System.Threading.Channels;
 
 namespace CryBits.Networking.Udp;
 
@@ -20,13 +20,14 @@ internal sealed class UdpSession : ISessionChannel
     private static readonly TimeSpan DrainPoll = TimeSpan.FromMilliseconds(20);
 
     private static readonly object[] ChannelTags = [0, 1, 2, 3, 4];
-    private static int _sessionOrdinal;
+    private static int SessionOrdinal;
 
     private readonly NetPeer _peer;
     private readonly UdpTransportOptions _options;
     private readonly Channel<(ChannelKind Channel, byte[] Payload)> _inbound;
     private readonly AsyncSignal _progress = new();
     private readonly Lock _gate = new();
+
     /// <summary>How many queues' worth of senders may wait on one channel before the peer is dropped.</summary>
     private const int MaxWaitingPerCapacity = 8;
 
@@ -47,7 +48,7 @@ internal sealed class UdpSession : ISessionChannel
     {
         _peer = peer;
         _options = options;
-        _inbound = System.Threading.Channels.Channel.CreateBounded<(ChannelKind, byte[])>(options.InboundCapacity);
+        _inbound = Channel.CreateBounded<(ChannelKind, byte[])>(options.InboundCapacity);
         Id = NextSessionId();
     }
 
@@ -75,14 +76,16 @@ internal sealed class UdpSession : ISessionChannel
         }
     }
 
-    public ConnectionMetrics Metrics => new(
-        Interlocked.Read(ref _bytesSent),
-        Interlocked.Read(ref _bytesReceived),
-        Interlocked.Read(ref _packetsSent),
-        Interlocked.Read(ref _packetsReceived),
-        _peer.Statistics.PacketLoss + Interlocked.Read(ref _dropped),
-        _peer.RoundTripTime,
-        JitterMilliseconds: 0);
+    public ConnectionMetrics Metrics =>
+        new(
+            Interlocked.Read(ref _bytesSent),
+            Interlocked.Read(ref _bytesReceived),
+            Interlocked.Read(ref _packetsSent),
+            Interlocked.Read(ref _packetsReceived),
+            _peer.Statistics.PacketLoss + Interlocked.Read(ref _dropped),
+            _peer.RoundTripTime,
+            JitterMilliseconds: 0
+        );
 
     public async ValueTask SendAsync(ReadOnlyMemory<byte> payload, SendOptions options, CancellationToken ct)
     {
@@ -93,7 +96,11 @@ internal sealed class UdpSession : ISessionChannel
 
         if (!SendOptions.IsDefined(options.Delivery))
         {
-            throw new ArgumentOutOfRangeException(nameof(options), options.Delivery, "The delivery mode is not defined.");
+            throw new ArgumentOutOfRangeException(
+                nameof(options),
+                options.Delivery,
+                "The delivery mode is not defined."
+            );
         }
 
         ct.ThrowIfCancellationRequested();
@@ -118,9 +125,10 @@ internal sealed class UdpSession : ISessionChannel
         if (SendOptions.IsReliable(options.Delivery))
         {
             await ReserveAsync(options.Channel, ct).ConfigureAwait(false);
-            var method = options.Delivery == DeliveryMode.ReliableOrdered
-                ? DeliveryMethod.ReliableOrdered
-                : DeliveryMethod.ReliableUnordered;
+            var method =
+                options.Delivery == DeliveryMode.ReliableOrdered
+                    ? DeliveryMethod.ReliableOrdered
+                    : DeliveryMethod.ReliableUnordered;
             _peer.SendWithDeliveryEvent(payload.Span, (byte)slot, method, ChannelTags[slot]);
         }
         else
@@ -143,9 +151,9 @@ internal sealed class UdpSession : ISessionChannel
             }
         }
 
-        return TransportReceiveResult.Fail(new TransportError(
-            TransportErrorCode.Closed,
-            $"The session closed. Reason: {CloseReason}."));
+        return TransportReceiveResult.Fail(
+            new TransportError(TransportErrorCode.Closed, $"The session closed. Reason: {CloseReason}.")
+        );
     }
 
     public ValueTask CloseAsync(TransportCloseReason reason)
@@ -249,16 +257,19 @@ internal sealed class UdpSession : ISessionChannel
         }
         catch (TooBigPacketException exception)
         {
-            var limit = delivery == DeliveryMode.UnreliableSequenced
-                ? _peer.GetMaxSinglePacketSize(DeliveryMethod.Sequenced)
-                : _peer.GetMaxSinglePacketSize(DeliveryMethod.Unreliable) - 1;
+            var limit =
+                delivery == DeliveryMode.UnreliableSequenced
+                    ? _peer.GetMaxSinglePacketSize(DeliveryMethod.Sequenced)
+                    : _peer.GetMaxSinglePacketSize(DeliveryMethod.Unreliable) - 1;
 
             throw new TransportException(
                 new TransportError(
                     TransportErrorCode.Unsupported,
-                    $"An unreliable message of {payload.Length} bytes does not fit one packet. " +
-                    $"This connection carries at most {limit} bytes unreliably. Send less, or use a reliable mode."),
-                exception);
+                    $"An unreliable message of {payload.Length} bytes does not fit one packet. "
+                        + $"This connection carries at most {limit} bytes unreliably. Send less, or use a reliable mode."
+                ),
+                exception
+            );
         }
     }
 
@@ -343,7 +354,8 @@ internal sealed class UdpSession : ISessionChannel
             }
 
             // A fragmented message raises no event until all of it arrived, so look again regularly.
-            await progress.WaitAsync(DrainPoll, TimeProvider.System)
+            await progress
+                .WaitAsync(DrainPoll, TimeProvider.System)
                 .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
@@ -354,7 +366,8 @@ internal sealed class UdpSession : ISessionChannel
         var count = 0;
         for (var slot = 0; slot < ChannelCount; slot++)
         {
-            count += Volatile.Read(ref _pending[slot])
+            count +=
+                Volatile.Read(ref _pending[slot])
                 + _peer.GetPacketsCountInReliableQueue((byte)slot, ordered: true)
                 + _peer.GetPacketsCountInReliableQueue((byte)slot, ordered: false);
         }
@@ -393,7 +406,7 @@ internal sealed class UdpSession : ISessionChannel
 
     private static SessionId NextSessionId()
     {
-        var ordinal = Interlocked.Increment(ref _sessionOrdinal);
+        var ordinal = Interlocked.Increment(ref SessionOrdinal);
         var random = DeterministicRandom.Create(unchecked(((ulong)Environment.ProcessId << 32) ^ (uint)ordinal));
 
         Span<byte> bytes = stackalloc byte[16];

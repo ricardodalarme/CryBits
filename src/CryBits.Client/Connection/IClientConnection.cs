@@ -1,5 +1,5 @@
-using CryBits.Client.Login;
 using System.Buffers;
+using CryBits.Client.Login;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
@@ -19,7 +19,8 @@ public readonly record struct ClientInboundFrame(
     ushort MessageId,
     MessageChannel Channel,
     uint Sequence,
-    ReadOnlyMemory<byte> Payload);
+    ReadOnlyMemory<byte> Payload
+);
 
 /// <summary>
 /// The outcome of one receive attempt.
@@ -27,10 +28,7 @@ public readonly record struct ClientInboundFrame(
 /// <param name="Success">Whether a frame arrived.</param>
 /// <param name="Frame">The frame, when <paramref name="Success"/> is set.</param>
 /// <param name="Error">A human-readable failure, or <see langword="null"/> on success.</param>
-public readonly record struct ClientReceiveResult(
-    bool Success,
-    ClientInboundFrame Frame,
-    string? Error)
+public readonly record struct ClientReceiveResult(bool Success, ClientInboundFrame Frame, string? Error)
 {
     /// <summary>Creates a successful receive.</summary>
     /// <param name="frame">The frame.</param>
@@ -187,18 +185,20 @@ public sealed class TransportClientConnection : IClientConnection
                     MessageId: 0,
                     MessageChannel.Snapshots,
                     Sequence: 0,
-                    received.Payload.ToArray()));
+                    received.Payload.ToArray()
+                )
+            );
         }
 
-        FrameReadResult frame = FrameCodec.Read(new ReadOnlySequence<byte>(received.Payload));
+        var frame = FrameCodec.Read(new ReadOnlySequence<byte>(received.Payload));
         if (!frame.Success)
         {
             return ClientReceiveResult.Fail(frame.Error?.Code.ToString() ?? "invalid frame");
         }
 
-        FrameHeader header = frame.Header;
+        var header = frame.Header;
         MessageChannel channel;
-        if (MessageChannels.TryGet(header.MessageId, out MessageChannel declared))
+        if (MessageChannels.TryGet(header.MessageId, out var declared))
         {
             channel = declared;
         }
@@ -213,9 +213,11 @@ public sealed class TransportClientConnection : IClientConnection
                 header.MessageId,
                 channel,
                 header.Sequence,
-                frame.Payload.IsEmpty
-                    ? ReadOnlyMemory<byte>.Empty
-                    : frame.Payload.IsSingleSegment ? frame.Payload.First : frame.Payload.ToArray()));
+                frame.Payload.IsEmpty ? ReadOnlyMemory<byte>.Empty
+                    : frame.Payload.IsSingleSegment ? frame.Payload.First
+                    : frame.Payload.ToArray()
+            )
+        );
     }
 
     /// <inheritdoc />
@@ -231,10 +233,7 @@ public sealed class TransportClientConnection : IClientConnection
         SendAsync(messageId, MessageChannel.Bulk, payload, ct);
 
     /// <inheritdoc />
-    public ValueTask SendFramedAsync(
-        ChannelKind channel,
-        ReadOnlyMemory<byte> framedPayload,
-        CancellationToken ct)
+    public ValueTask SendFramedAsync(ChannelKind channel, ReadOnlyMemory<byte> framedPayload, CancellationToken ct)
     {
         if (!IsConnected)
         {
@@ -243,8 +242,12 @@ public sealed class TransportClientConnection : IClientConnection
 
         return _channel.SendAsync(
             framedPayload,
-            new SendOptions(channel, channel == ChannelKind.Movement ? DeliveryMode.UnreliableSequenced : DeliveryMode.ReliableOrdered),
-            ct);
+            new SendOptions(
+                channel,
+                channel == ChannelKind.Movement ? DeliveryMode.UnreliableSequenced : DeliveryMode.ReliableOrdered
+            ),
+            ct
+        );
     }
 
     /// <inheritdoc />
@@ -273,7 +276,8 @@ public sealed class TransportClientConnection : IClientConnection
         ushort messageId,
         MessageChannel channel,
         ReadOnlyMemory<byte> payload,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!IsConnected)
         {
@@ -281,15 +285,17 @@ public sealed class TransportClientConnection : IClientConnection
         }
 
         var writer = new ArrayBufferWriter<byte>(FrameCodec.StreamHeaderLength + payload.Length);
-        uint sequence = unchecked((uint)Interlocked.Increment(ref _sequences[(int)channel]) - 1);
+        var sequence = unchecked(Interlocked.Increment(ref _sequences[(int)channel]) - 1);
         FrameCodec.Write(
             writer,
             FrameCodec.CreateHeader(messageId, FrameFlags.None, channel, sequence, payload.Span),
-            payload.Span);
+            payload.Span
+        );
 
         return _channel.SendAsync(
             writer.WrittenMemory,
             new SendOptions((ChannelKind)(byte)channel, DeliveryMode.ReliableOrdered),
-            ct);
+            ct
+        );
     }
 }

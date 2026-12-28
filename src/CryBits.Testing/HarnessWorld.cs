@@ -1,5 +1,5 @@
-using CryBits.Simulation.Game;
-using CryBits.Simulation.State;
+using System.Collections.Immutable;
+using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Movement;
@@ -29,15 +29,15 @@ using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.State;
 using CryBits.Simulation.Zones;
 using CryBits.Testing.Fakes;
 using CryBits.Testing.Hashing;
 using CryBits.Testing.Invariants;
 using CryBits.Testing.Scenarios;
-using System.Collections.Immutable;
-using System.Globalization;
 
 namespace CryBits.Testing;
 
@@ -65,12 +65,7 @@ namespace CryBits.Testing;
 /// </remarks>
 public sealed class HarnessWorld
 {
-    private readonly HarnessSchemaHashes _schemaHashes;
-    private readonly PartyRegistry _partyRegistry;
-    private readonly TradeRegistry _tradeRegistry;
-    private readonly ICharacterSaveSink _saveSink;
-
-    private ImmutableArray<ScenarioAction> _actions = ImmutableArray<ScenarioAction>.Empty;
+    private ImmutableArray<ScenarioAction> _actions = [];
     private int _actionIndex;
 
     /// <summary>Initializes a harness world.</summary>
@@ -85,7 +80,7 @@ public sealed class HarnessWorld
         Options = options;
         Content = options.Content;
         Zone = options.Zone;
-        _schemaHashes = HarnessSchemaHashes.Capture(options.Content);
+        SchemaHashes = HarnessSchemaHashes.Capture(options.Content);
 
         var server = (options.Model ?? RpgServer.CreateDefaultGame()).Server();
         var world = server.CreateWorld();
@@ -95,18 +90,19 @@ public sealed class HarnessWorld
         State = new ZoneState(options.Zone, world, options.Content, Spatial, options.WorldSeed);
         Clock = new HarnessClock(options.StartTick, options.Rate);
 
-        _partyRegistry = new PartyRegistry(PartyRules.Default, options.PartyIdSeed);
+        Party = new PartyRegistry(PartyRules.Default, options.PartyIdSeed);
         TradeJournal = options.TradeJournal ?? new InMemoryTradeJournal();
-        _tradeRegistry = new TradeRegistry(TradeRules.Default, options.Zone, TradeJournal, options.TradeIdSeed);
-        _saveSink = options.SnapshotSink ?? new RecordingCharacterSaveSink();
+        Trade = new TradeRegistry(TradeRules.Default, options.Zone, TradeJournal, options.TradeIdSeed);
+        SnapshotSink = options.SnapshotSink ?? new RecordingCharacterSaveSink();
 
         var zoneServices = new ZoneServiceProvider(
-            _tradeRegistry,
-            _partyRegistry,
-            _saveSink,
+            Trade,
+            Party,
+            SnapshotSink,
             server.EffectHandlers,
             groundItemOptions: new GroundItemOptions(options.GroundItemDespawnTicks),
-            saveOptions: options.SnapshotOptions);
+            saveOptions: options.SnapshotOptions
+        );
 
         Graph = server.CreateSystems(world, zoneServices, Boundary);
     }
@@ -139,22 +135,22 @@ public sealed class HarnessWorld
     public HarnessClock Clock { get; }
 
     /// <summary>Gets the world coordinator's party registry.</summary>
-    public PartyRegistry Party => _partyRegistry;
+    public PartyRegistry Party { get; }
 
     /// <summary>Gets the world coordinator's trade registry.</summary>
-    public TradeRegistry Trade => _tradeRegistry;
+    public TradeRegistry Trade { get; }
 
     /// <summary>Gets the trade journal port the registry writes through.</summary>
     public ITradeJournal TradeJournal { get; }
 
     /// <summary>Gets the character snapshot sink the extraction system enqueues to.</summary>
-    public ICharacterSaveSink SnapshotSink => _saveSink;
+    public ICharacterSaveSink SnapshotSink { get; }
 
     /// <summary>Gets the tick the zone currently represents.</summary>
     public Tick Tick => State.Tick;
 
     /// <summary>Gets the schema identity of the run.</summary>
-    public HarnessSchemaHashes SchemaHashes => _schemaHashes;
+    public HarnessSchemaHashes SchemaHashes { get; }
 
     /// <summary>Schedules the actions of a scenario on this world.</summary>
     /// <param name="scenario">The scenario to schedule.</param>
@@ -172,14 +168,16 @@ public sealed class HarnessWorld
         {
             throw new ArgumentException(
                 "The scheduled scenario must use the world's content snapshot instance.",
-                nameof(scenario));
+                nameof(scenario)
+            );
         }
 
         if (!scenario.Zone.Equals(Zone))
         {
             throw new ArgumentException(
                 $"The scheduled scenario is zone {scenario.Zone} but the world simulates zone {Zone}.",
-                nameof(scenario));
+                nameof(scenario)
+            );
         }
 
         if (scenario.WorldSeed != Options.WorldSeed)
@@ -187,8 +185,10 @@ public sealed class HarnessWorld
             throw new ArgumentException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The scheduled scenario uses seed {scenario.WorldSeed} but the world uses {Options.WorldSeed}."),
-                nameof(scenario));
+                    $"The scheduled scenario uses seed {scenario.WorldSeed} but the world uses {Options.WorldSeed}."
+                ),
+                nameof(scenario)
+            );
         }
 
         if (scenario.Rate.Hertz != Options.Rate.Hertz)
@@ -196,8 +196,10 @@ public sealed class HarnessWorld
             throw new ArgumentException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The scheduled scenario uses {scenario.Rate.Hertz} Hz but the world uses {Options.Rate.Hertz} Hz."),
-                nameof(scenario));
+                    $"The scheduled scenario uses {scenario.Rate.Hertz} Hz but the world uses {Options.Rate.Hertz} Hz."
+                ),
+                nameof(scenario)
+            );
         }
 
         if (scenario.StartTick != Options.StartTick)
@@ -205,8 +207,10 @@ public sealed class HarnessWorld
             throw new ArgumentException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The scheduled scenario starts at tick {scenario.StartTick.Value} but the world starts at {Options.StartTick.Value}."),
-                nameof(scenario));
+                    $"The scheduled scenario starts at tick {scenario.StartTick.Value} but the world starts at {Options.StartTick.Value}."
+                ),
+                nameof(scenario)
+            );
         }
 
         if (scenario.GroundItemDespawnTicks != Options.GroundItemDespawnTicks)
@@ -214,8 +218,10 @@ public sealed class HarnessWorld
             throw new ArgumentException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The scheduled scenario expires ground stacks after {scenario.GroundItemDespawnTicks} tick(s) but the world uses {Options.GroundItemDespawnTicks}."),
-                nameof(scenario));
+                    $"The scheduled scenario expires ground stacks after {scenario.GroundItemDespawnTicks} tick(s) but the world uses {Options.GroundItemDespawnTicks}."
+                ),
+                nameof(scenario)
+            );
         }
 
         if (scenario.PartyIdSeed != Options.PartyIdSeed)
@@ -223,8 +229,10 @@ public sealed class HarnessWorld
             throw new ArgumentException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The scheduled scenario seeds party identities at {scenario.PartyIdSeed} but the world uses {Options.PartyIdSeed}."),
-                nameof(scenario));
+                    $"The scheduled scenario seeds party identities at {scenario.PartyIdSeed} but the world uses {Options.PartyIdSeed}."
+                ),
+                nameof(scenario)
+            );
         }
 
         if (scenario.TradeIdSeed != Options.TradeIdSeed)
@@ -232,8 +240,10 @@ public sealed class HarnessWorld
             throw new ArgumentException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The scheduled scenario seeds trade identities at {scenario.TradeIdSeed} but the world uses {Options.TradeIdSeed}."),
-                nameof(scenario));
+                    $"The scheduled scenario seeds trade identities at {scenario.TradeIdSeed} but the world uses {Options.TradeIdSeed}."
+                ),
+                nameof(scenario)
+            );
         }
 
         _actions = scenario.Actions;
@@ -262,7 +272,8 @@ public sealed class HarnessWorld
                 State.Random,
                 Boundary.Commands,
                 Boundary.Events,
-                Boundary.Structural);
+                Boundary.Structural
+            );
 
             Graph.Execute(in context);
         }
@@ -331,7 +342,9 @@ public sealed class HarnessWorld
         throw new InvalidOperationException(
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"No live entity owns the key {key} at tick {State.Tick.Value}."));
+                $"No live entity owns the key {key} at tick {State.Tick.Value}."
+            )
+        );
     }
 
     /// <summary>Tries to find the live handle of a durable identity.</summary>
@@ -500,7 +513,10 @@ public sealed class HarnessWorld
 
         if (spawn.Item.IsEmpty || spawn.Amount <= 0)
         {
-            throw new ArgumentException("The ground-item spawn must name an item and a positive amount.", nameof(spawn));
+            throw new ArgumentException(
+                "The ground-item spawn must name an item and a positive amount.",
+                nameof(spawn)
+            );
         }
 
         var handle = World.Create(spawn.Key);
@@ -581,14 +597,14 @@ public sealed class HarnessWorld
         hasher.Append(Options.Rate.Hertz);
 
         Span<byte> schema = stackalloc byte[ContentHash.Size];
-        _schemaHashes.Combined.WriteTo(schema);
+        SchemaHashes.Combined.WriteTo(schema);
         hasher.Append(schema);
 
-        var states = new SavedStates([_partyRegistry]);
+        var states = new SavedStates([Party]);
         states.Capture();
         hasher.Append(ZoneStateHash.Compute(State));
         states.AppendTo(ref hasher);
-        AppendTrades(ref hasher, _tradeRegistry);
+        AppendTrades(ref hasher, Trade);
         return hasher.Value;
     }
 
@@ -657,7 +673,8 @@ public sealed class HarnessWorld
         {
             throw new ArgumentException(
                 "The harness content snapshot must carry a non-empty revision; a tick is pinned to one published revision.",
-                nameof(options));
+                nameof(options)
+            );
         }
 
         if (options.Zone.IsEmpty)
@@ -679,8 +696,8 @@ public sealed class HarnessWorld
         {
             throw new ArgumentException(
                 "The ground-item lifetime must be zero (no expiry) or positive.",
-                nameof(options));
+                nameof(options)
+            );
         }
-
     }
 }

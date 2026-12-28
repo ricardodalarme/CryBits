@@ -1,5 +1,4 @@
 using CryBits.Client.Statuses;
-using Xunit;
 
 namespace CryBits.Client.Tests.Statuses;
 

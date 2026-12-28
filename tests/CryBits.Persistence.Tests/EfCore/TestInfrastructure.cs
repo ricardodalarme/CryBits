@@ -5,9 +5,10 @@ using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Entities;
 using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.Models;
-using Microsoft.EntityFrameworkCore;
-
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
+
+using CryBits.Persistence.Tests.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace CryBits.Persistence.Tests.EfCore;
 
@@ -63,9 +64,8 @@ internal abstract class ProviderTestDatabase
     public async Task SeedAsync(CharacterRecord character, AccountRecord? account = null)
     {
         ArgumentNullException.ThrowIfNull(character);
-        var owner = account ?? TestData.Account(
-            usernameNormalized: $"owner-{character.AccountId:N}",
-            id: character.AccountId);
+        var owner = account
+            ?? TestData.Account(usernameNormalized: $"owner-{character.AccountId:N}", id: character.AccountId);
 
         await using var store = CreateStore();
         var existing = await store.Accounts.GetAsync(owner.Id).ConfigureAwait(false);
@@ -86,13 +86,28 @@ internal abstract class ProviderTestDatabase
     {
         var account = TestData.Account(
             usernameNormalized: $"party-{leaderId:N}",
-            id: Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001"));
+            id: Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001")
+        );
         await SeedAsync(
-            TestData.Character(id: leaderId, accountId: account.Id, nameNormalized: "leader", nameDisplay: "Leader"),
-            account).ConfigureAwait(false);
+                TestData.Character(
+                    id: leaderId,
+                    accountId: account.Id,
+                    nameNormalized: "leader",
+                    nameDisplay: "Leader"
+                ),
+                account
+            )
+            .ConfigureAwait(false);
         await SeedAsync(
-            TestData.Character(id: memberId, accountId: account.Id, nameNormalized: "member", nameDisplay: "Member"),
-            account).ConfigureAwait(false);
+                TestData.Character(
+                    id: memberId,
+                    accountId: account.Id,
+                    nameNormalized: "member",
+                    nameDisplay: "Member"
+                ),
+                account
+            )
+            .ConfigureAwait(false);
     }
 
     /// <summary>Seeds a content revision row directly, bypassing the promotion workflow.</summary>
@@ -102,18 +117,20 @@ internal abstract class ProviderTestDatabase
     {
         ArgumentNullException.ThrowIfNull(revision);
         await using var context = CreateDbContext();
-        context.ContentRevisions.Add(new ContentRevisionEntity
-        {
-            Id = revision.Id,
-            ParentId = revision.ParentId,
-            Status = revision.Status,
-            SchemaHash = revision.SchemaHash.ToHex(),
-            ManifestHash = revision.ManifestHash.ToHex(),
-            BundleUri = revision.BundleUri,
-            CreatedBy = revision.CreatedBy,
-            CreatedAt = revision.CreatedAt,
-            PromotedAt = revision.PromotedAt,
-        });
+        context.ContentRevisions.Add(
+            new ContentRevisionEntity
+            {
+                Id = revision.Id,
+                ParentId = revision.ParentId,
+                Status = revision.Status,
+                SchemaHash = revision.SchemaHash.ToHex(),
+                ManifestHash = revision.ManifestHash.ToHex(),
+                BundleUri = revision.BundleUri,
+                CreatedBy = revision.CreatedBy,
+                CreatedAt = revision.CreatedAt,
+                PromotedAt = revision.PromotedAt,
+            }
+        );
         await context.SaveChangesAsync().ConfigureAwait(false);
     }
 }
@@ -153,9 +170,7 @@ internal sealed class SqliteTestDatabase : ProviderTestDatabase, IAsyncDisposabl
     /// <returns>The empty database, which the caller disposes.</returns>
     public static SqliteTestDatabase CreateEmpty()
     {
-        var directory = System.IO.Path.Combine(
-            System.IO.Path.GetTempPath(),
-            "crybits-persistence-tests");
+        var directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "crybits-persistence-tests");
         Directory.CreateDirectory(directory);
         var path = System.IO.Path.Combine(directory, $"{Guid.NewGuid():N}.db");
         return new SqliteTestDatabase(path);
@@ -199,12 +214,10 @@ internal sealed class SqliteTestDatabase : ProviderTestDatabase, IAsyncDisposabl
 internal static class ProviderTestData
 {
     /// <summary>The first revision identity.</summary>
-    public static readonly ContentRevision RevisionA =
-        new(Guid.Parse("c0000000-0000-0000-0000-000000000001"));
+    public static readonly ContentRevision RevisionA = new(Guid.Parse("c0000000-0000-0000-0000-000000000001"));
 
     /// <summary>The second revision identity.</summary>
-    public static readonly ContentRevision RevisionB =
-        new(Guid.Parse("c0000000-0000-0000-0000-000000000002"));
+    public static readonly ContentRevision RevisionB = new(Guid.Parse("c0000000-0000-0000-0000-000000000002"));
 
     /// <summary>The content schema hash.</summary>
     public static readonly ContentHash SchemaHash = ContentHash.FromUtf8("schema-v1");
@@ -222,7 +235,8 @@ internal static class ProviderTestData
         ContentRevision revision,
         string status = ContentRevisionStatus.Validated,
         DateTimeOffset? createdAt = null,
-        Guid? parentId = null)
+        Guid? parentId = null
+    )
     {
         var created = createdAt ?? TestData.Created;
         return new ContentRevisionRecord(
@@ -236,7 +250,8 @@ internal static class ProviderTestData
             created,
             status is ContentRevisionStatus.Live or ContentRevisionStatus.Archived or ContentRevisionStatus.Published
                 ? created.AddMinutes(1)
-                : null);
+                : null
+        );
     }
 
     /// <summary>Creates a character state with something in every stored field.</summary>
@@ -249,7 +264,8 @@ internal static class ProviderTestData
                 new InventorySlotState(
                     7,
                     new ContentId<ItemDefinition>(Guid.Parse("88888888-0000-0000-0000-000000000002")),
-                    1),
+                    1
+                ),
                 new InventorySlotState(29, ContentId<ItemDefinition>.Empty, 0),
             ],
             equipment:
@@ -257,13 +273,23 @@ internal static class ProviderTestData
                 new EquipmentSlotState(EquipmentSlot.Weapon, TestData.ItemId),
                 new EquipmentSlotState(
                     EquipmentSlot.Accessory,
-                    new ContentId<ItemDefinition>(Guid.Parse("88888888-0000-0000-0000-000000000003"))),
+                    new ContentId<ItemDefinition>(Guid.Parse("88888888-0000-0000-0000-000000000003"))
+                ),
             ],
             sections:
             [
-                new ModuleSaveSection("mygame.mining", 1, "{\"level\":3,\"experience\":25}"),
-                new ModuleSaveSection("mygame.removed", 2, "{\"kept\":true}"),
-            ]) with
+                new ModuleSaveSection(
+                    "mygame.mining",
+                    1, /*lang=json,strict*/
+                    "{\"level\":3,\"experience\":25}"
+                ),
+                new ModuleSaveSection(
+                    "mygame.removed",
+                    2, /*lang=json,strict*/
+                    "{\"kept\":true}"
+                ),
+            ]
+        ) with
         {
             CustomEquipment = [new CustomEquipmentSlotState("ring", 1, TestData.ItemId)],
             Owed = [new OwedItemState(TestData.ItemId, 2, 10)],

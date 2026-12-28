@@ -1,3 +1,4 @@
+using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -12,7 +13,6 @@ using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Scheduling;
-using System.Globalization;
 
 namespace CryBits.Gameplay.Server.Events;
 
@@ -28,11 +28,18 @@ namespace CryBits.Gameplay.Server.Events;
     Name = "rpg.event_triggers",
     Phase = SystemPhase.GlobalDomain,
     Reads = [
-        typeof(EventViews), typeof(VitalPools), typeof(ProgressionState), typeof(InventoryState),
-        typeof(EquipmentState), typeof(QuestLog), typeof(NpcState), typeof(SummonState),
+        typeof(EventViews),
+        typeof(VitalPools),
+        typeof(ProgressionState),
+        typeof(InventoryState),
+        typeof(EquipmentState),
+        typeof(QuestLog),
+        typeof(NpcState),
+        typeof(SummonState),
     ],
     RunsAfter = ["rpg.quests", "rpg.trade"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class EventTriggerSystem : ISystem
 {
     // A jump of many levels at once asks for no more than this many runs.
@@ -52,7 +59,10 @@ public sealed class EventTriggerSystem : ISystem
 
     /// <summary>Initializes the system.</summary>
     /// <param name="variables">Where what was last seen and the waiting events are kept.</param>
-    public EventTriggerSystem(VariableStore? variables = null) => _variables = variables ?? new VariableStore();
+    public EventTriggerSystem(VariableStore? variables = null)
+    {
+        _variables = variables ?? new VariableStore();
+    }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -73,15 +83,18 @@ public sealed class EventTriggerSystem : ISystem
         {
             foreach (var death in events.Read<EntityDiedEvent>())
             {
-                if (death.Killer is { } killer
+                if (
+                    death.Killer is { } killer
                     && killer != death.Entity
                     && world.Entities.IsAlive(killer)
                     && !(world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(death.Entity))
-                    && world.Has<EventViews>(killer))
+                    && world.Has<EventViews>(killer)
+                )
                 {
-                    var about = world.Entities.IsAlive(death.Entity) && world.Has<NpcState>(death.Entity)
-                        ? world.Read<NpcState>(death.Entity).Definition.Value.ToString("D")
-                        : string.Empty;
+                    var about =
+                        world.Entities.IsAlive(death.Entity) && world.Has<NpcState>(death.Entity)
+                            ? world.Read<NpcState>(death.Entity).Definition.Value.ToString("D")
+                            : string.Empty;
                     Happened(context, world.Entities.Key(killer), EventTrigger.Kill, about);
                 }
             }
@@ -129,8 +142,10 @@ public sealed class EventTriggerSystem : ISystem
                 }
 
                 _watched.Add(page.Trigger);
-                if (page.Trigger == EventTrigger.VariableChanged
-                    && !_watchedVariables.Exists(one => one.Key == page.About))
+                if (
+                    page.Trigger == EventTrigger.VariableChanged
+                    && !_watchedVariables.Exists(one => one.Key == page.About)
+                )
                 {
                     var scope = VariableScope.Character;
                     foreach (var declared in content.Definitions.Variables.All)
@@ -188,8 +203,10 @@ public sealed class EventTriggerSystem : ISystem
 
     private void Death(in SystemContext context, EntityHandle actor, EntityKey key)
     {
-        if ((!_watched.Contains(EventTrigger.Death) && !_watched.Contains(EventTrigger.Respawn))
-            || !context.World.Has<VitalPools>(actor))
+        if (
+            (!_watched.Contains(EventTrigger.Death) && !_watched.Contains(EventTrigger.Respawn))
+            || !context.World.Has<VitalPools>(actor)
+        )
         {
             return;
         }
@@ -270,7 +287,12 @@ public sealed class EventTriggerSystem : ISystem
     }
 
     private void Gained(
-        in SystemContext context, EntityKey key, Cache cache, in InventoryState inventory, in EquipmentState equipment)
+        in SystemContext context,
+        EntityKey key,
+        Cache cache,
+        in InventoryState inventory,
+        in EquipmentState equipment
+    )
     {
         var totals = new SortedDictionary<Guid, long>();
         foreach (var stack in inventory.Slots)

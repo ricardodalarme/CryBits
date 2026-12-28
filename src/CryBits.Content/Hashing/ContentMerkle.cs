@@ -26,7 +26,7 @@ public static class ContentMerkle
     {
         if (sectionHashes.IsEmpty)
         {
-            return ComputeDigest(ReadOnlySpan<byte>.Empty);
+            return ComputeDigest([]);
         }
 
         var digests = new byte[sectionHashes.Length * ContentHash.Size];
@@ -52,7 +52,8 @@ public static class ContentMerkle
         {
             throw new ArgumentException(
                 $"A Merkle input must be a multiple of {ContentHash.Size} bytes.",
-                nameof(concatenatedDigests));
+                nameof(concatenatedDigests)
+            );
         }
 
         return ContentHash.From(concatenatedDigests);

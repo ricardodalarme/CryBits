@@ -29,14 +29,16 @@ public static class AreaGeometry
         int lengthTiles,
         int widthTiles,
         int heightTiles,
-        WorldPosition target) => shape switch
-    {
-        AreaShape.Circle => InCircle(anchor.World, target, radiusTiles),
-        AreaShape.Line => InLine(anchor.World, anchor.Facing, target, lengthTiles, widthTiles),
-        AreaShape.Cone => InCone(anchor.World, anchor.Facing, target, lengthTiles),
-        AreaShape.Rectangle => InRectangle(anchor.World, target, widthTiles, heightTiles),
-        _ => false,
-    };
+        WorldPosition target
+    ) =>
+        shape switch
+        {
+            AreaShape.Circle => InCircle(anchor.World, target, radiusTiles),
+            AreaShape.Line => InLine(anchor.World, anchor.Facing, target, lengthTiles, widthTiles),
+            AreaShape.Cone => InCone(anchor.World, anchor.Facing, target, lengthTiles),
+            AreaShape.Rectangle => InRectangle(anchor.World, target, widthTiles, heightTiles),
+            _ => false,
+        };
 
     /// <summary>Determines whether a target is inside a circle, including its edge.</summary>
     /// <param name="anchor">The circle centre.</param>
@@ -45,9 +47,9 @@ public static class AreaGeometry
     /// <returns><see langword="true"/> when the target is inside.</returns>
     public static bool InCircle(WorldPosition anchor, WorldPosition target, int radiusTiles)
     {
-        long radius = (long)radiusTiles * WorldUnits.PerTile;
-        long dx = (long)target.X - anchor.X;
-        long dy = (long)target.Y - anchor.Y;
+        var radius = (long)radiusTiles * WorldUnits.PerTile;
+        var dx = (long)target.X - anchor.X;
+        var dy = (long)target.Y - anchor.Y;
         return (dx * dx) + (dy * dy) <= radius * radius;
     }
 
@@ -58,7 +60,13 @@ public static class AreaGeometry
     /// <param name="lengthTiles">The strip length in tiles.</param>
     /// <param name="widthTiles">The strip width in tiles.</param>
     /// <returns><see langword="true"/> when the target is inside, including its edges.</returns>
-    public static bool InLine(WorldPosition anchor, Direction facing, WorldPosition target, int lengthTiles, int widthTiles)
+    public static bool InLine(
+        WorldPosition anchor,
+        Direction facing,
+        WorldPosition target,
+        int lengthTiles,
+        int widthTiles
+    )
     {
         if (!facing.IsCardinal())
         {
@@ -66,12 +74,12 @@ public static class AreaGeometry
         }
 
         var delta = facing.Delta();
-        long dx = (long)target.X - anchor.X;
-        long dy = (long)target.Y - anchor.Y;
-        long forward = (dx * delta.X) + (dy * delta.Y);
-        long side = (dx * delta.Y) - (dy * delta.X);
-        long length = (long)lengthTiles * WorldUnits.PerTile;
-        long width = (long)widthTiles * WorldUnits.PerTile;
+        var dx = (long)target.X - anchor.X;
+        var dy = (long)target.Y - anchor.Y;
+        var forward = (dx * delta.X) + (dy * delta.Y);
+        var side = (dx * delta.Y) - (dy * delta.X);
+        var length = (long)lengthTiles * WorldUnits.PerTile;
+        var width = (long)widthTiles * WorldUnits.PerTile;
         return forward >= 0 && forward <= length && Math.Abs(side) * 2 <= width;
     }
 
@@ -89,14 +97,12 @@ public static class AreaGeometry
         }
 
         var delta = facing.Delta();
-        long dx = (long)target.X - anchor.X;
-        long dy = (long)target.Y - anchor.Y;
-        long forward = (dx * delta.X) + (dy * delta.Y);
-        long side = (dx * delta.Y) - (dy * delta.X);
-        long length = (long)lengthTiles * WorldUnits.PerTile;
-        return forward >= 0
-            && (dx * dx) + (dy * dy) <= length * length
-            && side * side <= 3 * forward * forward;
+        var dx = (long)target.X - anchor.X;
+        var dy = (long)target.Y - anchor.Y;
+        var forward = (dx * delta.X) + (dy * delta.Y);
+        var side = (dx * delta.Y) - (dy * delta.X);
+        var length = (long)lengthTiles * WorldUnits.PerTile;
+        return forward >= 0 && (dx * dx) + (dy * dy) <= length * length && side * side <= 3 * forward * forward;
     }
 
     /// <summary>Determines whether a target is inside an axis-aligned rectangle centred on the anchor.</summary>
@@ -107,9 +113,8 @@ public static class AreaGeometry
     /// <returns><see langword="true"/> when the target is inside, including its edges.</returns>
     public static bool InRectangle(WorldPosition anchor, WorldPosition target, int widthTiles, int heightTiles)
     {
-        long dx = Math.Abs((long)target.X - anchor.X);
-        long dy = Math.Abs((long)target.Y - anchor.Y);
-        return dx * 2 <= (long)widthTiles * WorldUnits.PerTile
-            && dy * 2 <= (long)heightTiles * WorldUnits.PerTile;
+        var dx = Math.Abs((long)target.X - anchor.X);
+        var dy = Math.Abs((long)target.Y - anchor.Y);
+        return dx * 2 <= (long)widthTiles * WorldUnits.PerTile && dy * 2 <= (long)heightTiles * WorldUnits.PerTile;
     }
 }

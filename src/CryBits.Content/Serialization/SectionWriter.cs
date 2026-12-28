@@ -25,8 +25,10 @@ public sealed class SectionWriter
 
     /// <summary>Creates an empty writer.</summary>
     /// <param name="initialCapacity">The initial capacity hint.</param>
-    public SectionWriter(int initialCapacity = 256) =>
+    public SectionWriter(int initialCapacity = 256)
+    {
         _buffer = new ArrayBufferWriter<byte>(initialCapacity);
+    }
 
     /// <summary>The number of bytes written so far.</summary>
     public int Length => _buffer.WrittenCount;
@@ -96,7 +98,8 @@ public sealed class SectionWriter
         if (count > ushort.MaxValue)
         {
             throw new InvalidOperationException(
-                FormattableString.Invariant($"The string is {count} bytes, above the 16-bit length prefix."));
+                FormattableString.Invariant($"The string is {count} bytes, above the 16-bit length prefix.")
+            );
         }
 
         WriteUInt16(checked((ushort)count));
@@ -124,28 +127,27 @@ public sealed class SectionWriter
 public ref struct SectionReader
 {
     private readonly ReadOnlySpan<byte> _payload;
-    private int _offset;
 
     /// <summary>Creates a reader over a payload.</summary>
     /// <param name="payload">The payload to read.</param>
     public SectionReader(ReadOnlySpan<byte> payload)
     {
         _payload = payload;
-        _offset = 0;
+        Offset = 0;
     }
 
     /// <summary>The current read offset.</summary>
-    public readonly int Offset => _offset;
+    public int Offset { get; private set; }
 
     /// <summary>The number of bytes that have not been read.</summary>
-    public readonly int Remaining => _payload.Length - _offset;
+    public readonly int Remaining => _payload.Length - Offset;
 
     /// <summary>Reads one byte.</summary>
     public byte ReadByte()
     {
         Ensure(sizeof(byte));
-        var value = _payload[_offset];
-        _offset += sizeof(byte);
+        var value = _payload[Offset];
+        Offset += sizeof(byte);
         return value;
     }
 
@@ -156,8 +158,8 @@ public ref struct SectionReader
     public ushort ReadUInt16()
     {
         Ensure(sizeof(ushort));
-        var value = BinaryPrimitives.ReadUInt16LittleEndian(_payload[_offset..]);
-        _offset += sizeof(ushort);
+        var value = BinaryPrimitives.ReadUInt16LittleEndian(_payload[Offset..]);
+        Offset += sizeof(ushort);
         return value;
     }
 
@@ -165,8 +167,8 @@ public ref struct SectionReader
     public int ReadInt32()
     {
         Ensure(sizeof(int));
-        var value = BinaryPrimitives.ReadInt32LittleEndian(_payload[_offset..]);
-        _offset += sizeof(int);
+        var value = BinaryPrimitives.ReadInt32LittleEndian(_payload[Offset..]);
+        Offset += sizeof(int);
         return value;
     }
 
@@ -174,8 +176,8 @@ public ref struct SectionReader
     public uint ReadUInt32()
     {
         Ensure(sizeof(uint));
-        var value = BinaryPrimitives.ReadUInt32LittleEndian(_payload[_offset..]);
-        _offset += sizeof(uint);
+        var value = BinaryPrimitives.ReadUInt32LittleEndian(_payload[Offset..]);
+        Offset += sizeof(uint);
         return value;
     }
 
@@ -183,8 +185,8 @@ public ref struct SectionReader
     public ulong ReadUInt64()
     {
         Ensure(sizeof(ulong));
-        var value = BinaryPrimitives.ReadUInt64LittleEndian(_payload[_offset..]);
-        _offset += sizeof(ulong);
+        var value = BinaryPrimitives.ReadUInt64LittleEndian(_payload[Offset..]);
+        Offset += sizeof(ulong);
         return value;
     }
 
@@ -192,8 +194,8 @@ public ref struct SectionReader
     public Guid ReadGuid()
     {
         Ensure(16);
-        var value = new Guid(_payload.Slice(_offset, 16), bigEndian: true);
-        _offset += 16;
+        var value = new Guid(_payload.Slice(Offset, 16), bigEndian: true);
+        Offset += 16;
         return value;
     }
 
@@ -209,12 +211,12 @@ public ref struct SectionReader
         Span<char> text = stackalloc char[ContentHash.Size * 2];
         for (var i = 0; i < ContentHash.Size; i++)
         {
-            var value = _payload[_offset + i];
+            var value = _payload[Offset + i];
             text[i * 2] = Digits[value >> 4];
             text[(i * 2) + 1] = Digits[value & 0x0F];
         }
 
-        _offset += ContentHash.Size;
+        Offset += ContentHash.Size;
         return ContentHash.Parse(new string(text));
     }
 
@@ -223,8 +225,8 @@ public ref struct SectionReader
     {
         var length = ReadUInt16();
         Ensure(length);
-        var value = Encoding.UTF8.GetString(_payload.Slice(_offset, length));
-        _offset += length;
+        var value = Encoding.UTF8.GetString(_payload.Slice(Offset, length));
+        Offset += length;
         return value;
     }
 
@@ -233,8 +235,8 @@ public ref struct SectionReader
     {
         var length = ReadUInt32();
         Ensure(checked((int)length));
-        var value = _payload.Slice(_offset, checked((int)length)).ToArray();
-        _offset += checked((int)length);
+        var value = _payload.Slice(Offset, checked((int)length)).ToArray();
+        Offset += checked((int)length);
         return value;
     }
 
@@ -243,26 +245,26 @@ public ref struct SectionReader
     {
         var length = checked((int)ReadUInt32());
         Ensure(length);
-        var value = _payload.Slice(_offset, length);
-        _offset += length;
+        var value = _payload.Slice(Offset, length);
+        Offset += length;
         return value;
     }
 
     /// <summary>Returns a view of the unread payload bytes.</summary>
-    public readonly ReadOnlySpan<byte> RemainingSpan => _payload[_offset..];
+    public readonly ReadOnlySpan<byte> RemainingSpan => _payload[Offset..];
 
     /// <summary>Moves the offset forward by a number of bytes.</summary>
     /// <param name="count">The number of bytes to skip.</param>
     public void Skip(int count)
     {
         Ensure(count);
-        _offset += count;
+        Offset += count;
     }
 
     /// <summary>Ensures that a read stays inside the payload.</summary>
     private readonly void Ensure(int count)
     {
-        if (count < 0 || _offset < 0 || (long)_offset + count > _payload.Length)
+        if (count < 0 || Offset < 0 || (long)Offset + count > _payload.Length)
         {
             throw new InvalidDataException("The section payload ends before a declared field.");
         }

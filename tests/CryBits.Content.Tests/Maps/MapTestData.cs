@@ -1,10 +1,10 @@
+using System.Collections.Immutable;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Tests.Definitions;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Tests.Maps;
 
@@ -42,12 +42,25 @@ internal static class MapTestData
             Zone = ZoneId,
             Name = new LocalizationKey("map.test.name"),
             Bounds = Bounds,
-            Environment = new MapEnvironment(AssetId, 3, new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.WeatherDefinition>(Guid.Parse("5eaa0000-0000-4000-8000-000000000001")), null),
+            Environment = new MapEnvironment(
+                AssetId,
+                3,
+                new ContentId<Content.Definitions.WeatherDefinition>(
+                    Guid.Parse("5eaa0000-0000-4000-8000-000000000001")
+                ),
+                null
+            ),
             AssetPalette = [AssetId, OtherAssetId],
             Chunks = ChunkIndex.Empty,
             Spawns = [new SpawnPoint(1, new TilePosition(-10, -10), Direction.Down, SpawnKind.Player)],
             Npcs = [new NpcPlacement(DefinitionTestData.NpcId, new TilePosition(0, 0))],
-            Warps = [new WarpEdge(new TilePosition(-1, -1), new WarpTarget(OtherMapId, new TilePosition(1, -2), Direction.Up))],
+            Warps =
+            [
+                new WarpEdge(
+                    new TilePosition(-1, -1),
+                    new WarpTarget(OtherMapId, new TilePosition(1, -2), Direction.Up)
+                ),
+            ],
             Revision = 4,
         };
 
@@ -59,7 +72,8 @@ internal static class MapTestData
     public static MapChunk CreateChunk(
         ChunkCoord coord,
         ImmutableDictionary<int, TileAttribute>? attributes = null,
-        ContentHash? hash = null) =>
+        ContentHash? hash = null
+    ) =>
         new(
             coord,
             revision: 1,
@@ -67,7 +81,8 @@ internal static class MapTestData
             TileLayer.Empty,
             TileLayer.Empty,
             CollisionMask.Empty,
-            attributes);
+            attributes
+        );
 
     /// <summary>Creates the coordinate-derived content hash used by <see cref="CreateChunk"/>.</summary>
     /// <param name="coord">The chunk coordinate.</param>

@@ -1,5 +1,5 @@
-using CryBits.Core.Ids;
 using System.Collections.Immutable;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Definitions;
 
@@ -9,9 +9,6 @@ namespace CryBits.Content.Definitions;
 [Definition("tileset", List = "tilesets", Title = "Tilesets", OwnScreen = true)]
 public sealed record TilesetDefinition : Definition<TilesetDefinition>
 {
-    private readonly ImmutableArray<TilesetTile> _tiles = [];
-    private readonly ImmutableArray<AutotileDefinition> _autotiles = [];
-
     /// <summary>The asset that holds the tileset texture.</summary>
     public required AssetId Texture { get; init; }
 
@@ -24,16 +21,16 @@ public sealed record TilesetDefinition : Definition<TilesetDefinition>
     /// <summary>The tiles available in this tileset.</summary>
     public ImmutableArray<TilesetTile> Tiles
     {
-        get => _tiles;
-        init => _tiles = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>The autotile rules that resolve neighbour masks to tiles of this tileset.</summary>
     public ImmutableArray<AutotileDefinition> Autotiles
     {
-        get => _autotiles;
-        init => _autotiles = ContentArrays.Normalize(value);
-    }
+        get;
+        init => field = ContentArrays.Normalize(value);
+    } = [];
 
     /// <summary>Returns <see langword="true"/> when two tiles share the same <see cref="TilesetTile.Index"/>.</summary>
     /// <returns><see langword="true"/> when the tile indices are not unique.</returns>

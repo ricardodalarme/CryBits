@@ -41,11 +41,7 @@ public readonly record struct TileRect(int X, int Y, int Width, int Height)
     /// <param name="position">The tile to test.</param>
     /// <returns><see langword="true"/> when the tile is inside the half-open bounds.</returns>
     public bool Contains(TilePosition position) =>
-        !IsEmpty
-        && position.X >= X
-        && position.X < RightEdge
-        && position.Y >= Y
-        && position.Y < BottomEdge;
+        !IsEmpty && position.X >= X && position.X < RightEdge && position.Y >= Y && position.Y < BottomEdge;
 
     /// <summary>Determines whether two rectangles share at least one tile.</summary>
     /// <param name="other">The rectangle to test against.</param>
@@ -82,7 +78,6 @@ public readonly record struct TileRect(int X, int Y, int Width, int Height)
 
         var width = checked((int)(((long)max.X - min.X + 1) * ChunkCoord.SizeInTiles));
         var height = checked((int)(((long)max.Y - min.Y + 1) * ChunkCoord.SizeInTiles));
-
         checked
         {
             var x = min.X * ChunkCoord.SizeInTiles;

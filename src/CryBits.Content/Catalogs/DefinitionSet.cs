@@ -1,5 +1,5 @@
-using CryBits.Content.Definitions;
 using System.Collections.Immutable;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Content.Catalogs;
 
@@ -24,7 +24,8 @@ public sealed record DefinitionSet
         DefinitionCatalog<ItemDefinition> items,
         DefinitionCatalog<NpcDefinition> npcs,
         DefinitionCatalog<ShopDefinition> shops,
-        DefinitionCatalog<TilesetDefinition> tilesets)
+        DefinitionCatalog<TilesetDefinition> tilesets
+    )
     {
         Classes = classes;
         Items = items;
@@ -33,8 +34,7 @@ public sealed record DefinitionSet
         Tilesets = tilesets;
     }
 
-    private ImmutableDictionary<Type, IDefinitionCatalog> CatalogByType { get; init; } =
-        ImmutableDictionary<Type, IDefinitionCatalog>.Empty;
+    private ImmutableDictionary<Type, IDefinitionCatalog> CatalogByType { get; init; } = [];
 
     /// <summary>
     /// The module definitions the game bundle carries, not yet read into catalogs, or <see langword="null"/>
@@ -63,7 +63,6 @@ public sealed record DefinitionSet
         init => CatalogByType = Put(value);
     }
 
-
     /// <summary>The gathering spots.</summary>
     public DefinitionCatalog<GatheringDefinition> GatheringSpots
     {
@@ -77,7 +76,6 @@ public sealed record DefinitionSet
         get => Get<StaffRoleDefinition>();
         init => CatalogByType = Put(value);
     }
-
 
     /// <summary>The professions.</summary>
     public DefinitionCatalog<ProfessionDefinition> Professions
@@ -155,6 +153,7 @@ public sealed record DefinitionSet
         get => Get<WeatherDefinition>();
         init => CatalogByType = Put(value);
     }
+
     /// <summary>The catalog of named game variables and switches.</summary>
     public DefinitionCatalog<VariableDefinition> Variables
     {
@@ -196,6 +195,7 @@ public sealed record DefinitionSet
         get => Get<LootTableDefinition>();
         init => CatalogByType = Put(value);
     }
+
     /// <summary>Gets the map events.</summary>
     public DefinitionCatalog<EventDefinition> Events
     {
@@ -215,7 +215,9 @@ public sealed record DefinitionSet
     /// <returns>The catalog, empty when the content holds none of that type.</returns>
     public DefinitionCatalog<T> Get<T>()
         where T : Definition<T> =>
-        CatalogByType.TryGetValue(typeof(T), out var catalog) ? (DefinitionCatalog<T>)catalog : DefinitionCatalog<T>.Empty;
+        CatalogByType.TryGetValue(typeof(T), out var catalog)
+            ? (DefinitionCatalog<T>)catalog
+            : DefinitionCatalog<T>.Empty;
 
     /// <summary>The catalog of a definition type, or <see langword="null"/> when the set holds none.</summary>
     /// <param name="definitionType">The definition type.</param>
@@ -227,14 +229,14 @@ public sealed record DefinitionSet
 
     /// <summary>Every catalog the set holds, the engine's types first.</summary>
     public IEnumerable<IDefinitionCatalog> Catalogs =>
-        CatalogByType.Values
-            .OrderBy(static catalog => ContentType.Of(catalog.DefinitionType).Order)
+        CatalogByType
+            .Values.OrderBy(static catalog => ContentType.Of(catalog.DefinitionType).Order)
             .ThenBy(static catalog => catalog.DefinitionType.FullName, StringComparer.Ordinal);
 
     /// <summary>The catalogs of definition types modules add, in ordinal type-name order.</summary>
     public IEnumerable<IDefinitionCatalog> ModuleCatalogs =>
-        CatalogByType.Values
-            .Where(static catalog => !ContentType.Of(catalog.DefinitionType).IsBuiltIn)
+        CatalogByType
+            .Values.Where(static catalog => !ContentType.Of(catalog.DefinitionType).IsBuiltIn)
             .OrderBy(static catalog => catalog.DefinitionType.FullName, StringComparer.Ordinal);
 
     /// <summary>A copy of this set that holds one definition type's catalog.</summary>
@@ -261,12 +263,14 @@ public sealed record DefinitionSet
     }
 
     /// <summary>A set whose catalogs are all empty.</summary>
-    public static DefinitionSet Empty { get; } = new(
-        DefinitionCatalog<ClassDefinition>.Empty,
-        DefinitionCatalog<ItemDefinition>.Empty,
-        DefinitionCatalog<NpcDefinition>.Empty,
-        DefinitionCatalog<ShopDefinition>.Empty,
-        DefinitionCatalog<TilesetDefinition>.Empty);
+    public static DefinitionSet Empty { get; } =
+        new(
+            DefinitionCatalog<ClassDefinition>.Empty,
+            DefinitionCatalog<ItemDefinition>.Empty,
+            DefinitionCatalog<NpcDefinition>.Empty,
+            DefinitionCatalog<ShopDefinition>.Empty,
+            DefinitionCatalog<TilesetDefinition>.Empty
+        );
 
     /// <summary>The class catalog.</summary>
     public DefinitionCatalog<ClassDefinition> Classes

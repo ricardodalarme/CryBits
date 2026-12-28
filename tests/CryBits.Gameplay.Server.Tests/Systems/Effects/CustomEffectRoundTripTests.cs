@@ -1,8 +1,3 @@
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Gameplay.Shared.Effects;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Server.Inventory;
 using System.Text.Json.Nodes;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -11,21 +6,25 @@ using CryBits.Content.Reading;
 using CryBits.Content.Validation;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Inventory;
+using CryBits.Gameplay.Server.Requests;
+using CryBits.Gameplay.Shared.Effects;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Gameplay.Server.Effects;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Mining.Server;
 using Mining.Shared;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Requests;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Effects;
 
@@ -35,8 +34,9 @@ namespace CryBits.Gameplay.Server.Tests.Systems.Effects;
 /// </summary>
 public sealed class CustomEffectRoundTripTests
 {
-    private static readonly ContentId<ItemDefinition> SampleItem =
-        new(Guid.Parse("b1f3a2c4-5d6e-4f70-8a91-0b2c3d4e5f60"));
+    private static readonly ContentId<ItemDefinition> SampleItem = new(
+        Guid.Parse("b1f3a2c4-5d6e-4f70-8a91-0b2c3d4e5f60")
+    );
 
     /// <summary>The sample module item compiles with its custom effect, round-trips, validates, and knocks back.</summary>
     [Fact]
@@ -44,10 +44,12 @@ public sealed class CustomEffectRoundTripTests
     {
         var registry = new GameBuilder().Add<RpgShared>().Add<MiningShared>().Build().Effects;
         var sampleRoot = Path.Combine(AppContext.BaseDirectory, "content");
-        var sampleItems = JsonNode.Parse(
-            File.ReadAllText(Path.Combine(sampleRoot, "definitions", "items.json")))!["items"]!.AsArray();
-        var sampleLocalization = JsonNode.Parse(
-            File.ReadAllText(Path.Combine(sampleRoot, "localization", "en.json")))!["entries"]!.AsObject();
+        var sampleItems = JsonNode.Parse(File.ReadAllText(Path.Combine(sampleRoot, "definitions", "items.json")))![
+            "items"
+        ]!.AsArray();
+        var sampleLocalization = JsonNode.Parse(File.ReadAllText(Path.Combine(sampleRoot, "localization", "en.json")))![
+            "entries"
+        ]!.AsObject();
 
         using var workspace = CompilerTestWorkspace.Create(files =>
         {
@@ -61,12 +63,16 @@ public sealed class CustomEffectRoundTripTests
             files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
 
             var assets = JsonNode.Parse(files.Authoring["assets.json"])!.AsObject();
-            assets["assets"]!.AsArray().Add(new JsonObject
-            {
-                ["id"] = "3732bc89-e2cd-5f79-813c-d848c966c29f",
-                ["kind"] = "texture",
-                ["path"] = "textures/icon.png",
-            });
+            assets["assets"]!
+                .AsArray()
+                .Add(
+                    new JsonObject
+                    {
+                        ["id"] = "3732bc89-e2cd-5f79-813c-d848c966c29f",
+                        ["kind"] = "texture",
+                        ["path"] = "textures/icon.png",
+                    }
+                );
             files.Authoring["assets.json"] = assets.ToJsonString();
 
             var localization = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.LocalizationPath])!.AsObject();
@@ -88,17 +94,13 @@ public sealed class CustomEffectRoundTripTests
         Assert.True(read.Snapshot!.Definitions.Items.TryGet(SampleItem, out var item));
         Assert.Equal(new KnockbackEffect(2), Assert.Single(item.Effects));
 
-        var model = new GameBuilder()
-            .Add<RpgShared>()
-            .Add<MiningShared>()
-            .AddServer<MiningServer>()
-            .Build();
+        var model = new GameBuilder().Add<RpgShared>().Add<MiningShared>().AddServer<MiningServer>().Build();
         Assert.True(model.Server().EffectHandlers.Contains<KnockbackEffect>());
         Assert.Contains(typeof(Position), model.Server().EffectHandlers.Writes);
 
         var world = new World();
         world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<VitalPools>(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>());
+        world.Components.Register<VitalPools>(RpgShared.Model.Components.NumberOf<VitalPools>());
         world.Components.Register<InventoryState>(ComponentId.Inventory);
         var player = world.Create(new EntityKey(new Guid(1, 0, 0, new byte[8])));
         var map = new MapId(CompilerTestWorkspace.FirstMapId);
@@ -117,12 +119,14 @@ public sealed class CustomEffectRoundTripTests
                 new Tick(1),
                 new TickRate(30),
                 read.Snapshot.Revision,
-                CompilerTestWorkspace.ZoneId == Guid.Empty ? 1UL : 7UL),
+                CompilerTestWorkspace.ZoneId == Guid.Empty ? 1UL : 7UL
+            ),
             new ZoneSpatialIndex(),
             new ZoneRandomStreams(7, new ZoneId(CompilerTestWorkspace.ZoneId)),
             commands,
             events,
-            null);
+            null
+        );
 
         new InventorySystem().Execute(context);
         new EffectSystem(null, model.Server().EffectHandlers).Execute(context);
@@ -141,11 +145,7 @@ public sealed class CustomEffectRoundTripTests
     [Fact]
     public void Module_effect_handler_declares_its_component_write_for_enforced_graphs()
     {
-        var model = new GameBuilder()
-            .Add<RpgShared>()
-            .Add<StaggerShared>()
-            .AddServer(new StaggerServer())
-            .Build();
+        var model = new GameBuilder().Add<RpgShared>().Add<StaggerShared>().AddServer(new StaggerServer()).Build();
         var handlers = model.Server().EffectHandlers;
         var effectSystem = new EffectSystem(null, handlers);
         var descriptor = effectSystem.CreateDescriptor(enforceWrites: true);
@@ -153,10 +153,7 @@ public sealed class CustomEffectRoundTripTests
         Assert.Contains(typeof(Stagger), descriptor.Writes);
         var world = model.Server().CreateWorld();
         var player = world.CreateExternal();
-        world.Add(player, new Position(
-            CoreMap,
-            new TilePosition(1, 1).ToWorldCenter(),
-            Direction.Down));
+        world.Add(player, new Position(CoreMap, new TilePosition(1, 1).ToWorldCenter(), Direction.Down));
         world.Add(player, new Stagger(0));
         var commands = new CommandBuffer();
         commands.Add(new EffectRequest(player, player, new StaggerEffect(3)));
@@ -170,18 +167,23 @@ public sealed class CustomEffectRoundTripTests
                     SystemPhase.Simulation,
                     reads: [.. descriptor.Reads],
                     writes: [.. descriptor.Writes],
-                    enforceWrites: true),
-            ]);
+                    enforceWrites: true
+                ),
+            ]
+        );
         var content = ContentSnapshot.Empty.WithRevision(new ContentRevision(new Guid(2, 0, 0, new byte[8])));
-        graph.Execute(new SystemContext(
-            world,
-            content,
-            TickContext.Create(new Tick(1), new TickRate(30), content.Revision, 7),
-            new ZoneSpatialIndex(),
-            new ZoneRandomStreams(7, StaggerZone),
-            commands,
-            events,
-            null));
+        graph.Execute(
+            new SystemContext(
+                world,
+                content,
+                TickContext.Create(new Tick(1), new TickRate(30), content.Revision, 7),
+                new ZoneSpatialIndex(),
+                new ZoneRandomStreams(7, StaggerZone),
+                commands,
+                events,
+                null
+            )
+        );
         events.EndPhase();
 
         Assert.Equal(new Stagger(3), world.Read<Stagger>(player));
@@ -217,8 +219,6 @@ public sealed class CustomEffectRoundTripTests
     private sealed class StaggerServer : IServerModule
     {
         public void Configure(ServerBuilder server) =>
-            server.AddEffectHandler<StaggerEffect>(
-                new StaggerHandler(),
-                writes: [typeof(Stagger)]);
+            server.AddEffectHandler(new StaggerHandler(), writes: [typeof(Stagger)]);
     }
 }

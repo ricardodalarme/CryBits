@@ -1,14 +1,13 @@
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Chat;
-using CryBits.Gameplay.Shared.Death;
-using CryBits.Gameplay.Shared.Spawning;
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Registration;
 
 namespace CryBits.Gameplay.Shared.Tests.Events;
 
@@ -29,13 +28,15 @@ public sealed class EventImmutabilityTests
         {
             Assert.True(
                 type.IsDefined(typeof(IsReadOnlyAttribute), inherit: false),
-                $"{type.Name} must be declared readonly.");
+                $"{type.Name} must be declared readonly."
+            );
 
             foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
                 Assert.True(
                     property.SetMethod is null || IsInitOnly(property),
-                    $"{type.Name}.{property.Name} must be get-only or init-only.");
+                    $"{type.Name}.{property.Name} must be get-only or init-only."
+                );
             }
 
             foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
@@ -43,7 +44,8 @@ public sealed class EventImmutabilityTests
                 Assert.True(field.IsInitOnly, $"{type.Name}.{field.Name} must be readonly.");
                 Assert.False(
                     IsManagedCollection(field.FieldType),
-                    $"{type.Name}.{field.Name} must not be a managed collection.");
+                    $"{type.Name}.{field.Name} must not be a managed collection."
+                );
             }
         }
     }
@@ -56,9 +58,7 @@ public sealed class EventImmutabilityTests
         {
             foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             {
-                Assert.True(
-                    field.FieldType.IsValueType,
-                    $"{type.Name}.{field.Name} must be an inline value type.");
+                Assert.True(field.FieldType.IsValueType, $"{type.Name}.{field.Name} must be an inline value type.");
             }
         }
     }
@@ -74,7 +74,8 @@ public sealed class EventImmutabilityTests
         {
             Assert.False(
                 ContainsReferences(type),
-                $"{type.Name} must not contain a reference; events are buffered and replayed by value.");
+                $"{type.Name} must not contain a reference; events are buffered and replayed by value."
+            );
         }
     }
 
@@ -89,7 +90,9 @@ public sealed class EventImmutabilityTests
         {
             AssertNoSerializationAttribute(type);
 
-            foreach (var member in type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+            foreach (
+                var member in type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+            )
             {
                 AssertNoSerializationAttribute(member);
             }
@@ -115,22 +118,32 @@ public sealed class EventImmutabilityTests
             new EntityHandle(1, 1),
             ChatChannel.Local,
             FixedString256.From("inline"),
-            new Tick(1));
+            new Tick(1)
+        );
 
         Assert.Equal(6, fact.Message.Length);
         Assert.Equal("inline", fact.Message.ToString());
     }
 
     private static Type[] EventTypes() =>
-        new[] { typeof(EntityMovedEvent).Assembly, typeof(RpgShared).Assembly }.SelectMany(assembly => assembly.GetTypes())
-            .Where(type => type.IsPublic && type.Name.EndsWith("Event", StringComparison.Ordinal) && type.Namespace != "CryBits.Gameplay.Shared.Spells" && type.IsValueType && !type.IsEnum)
-            .ToArray();
+        [
+            .. new[] { typeof(EntityMovedEvent).Assembly, typeof(RpgShared).Assembly }
+                .SelectMany(assembly => assembly.GetTypes())
+                .Where(type =>
+                    type.IsPublic
+                    && type.Name.EndsWith("Event", StringComparison.Ordinal)
+                    && type.Namespace != "CryBits.Gameplay.Shared.Spells"
+                    && type.IsValueType
+                    && !type.IsEnum
+                ),
+        ];
 
     private static bool ContainsReferences(Type type) =>
-        (bool)typeof(RuntimeHelpers)
-            .GetMethod(nameof(RuntimeHelpers.IsReferenceOrContainsReferences))!
-            .MakeGenericMethod(type)
-            .Invoke(null, null)!;
+        (bool)
+            typeof(RuntimeHelpers)
+                .GetMethod(nameof(RuntimeHelpers.IsReferenceOrContainsReferences))!
+                .MakeGenericMethod(type)
+                .Invoke(null, null)!;
 
     private static void AssertNoSerializationAttribute(MemberInfo member)
     {
@@ -138,7 +151,8 @@ public sealed class EventImmutabilityTests
         {
             Assert.False(
                 IsSerializationAttribute(attribute),
-                $"{member.DeclaringType?.Name}.{member.Name} must not carry {attribute.GetType().Name}.");
+                $"{member.DeclaringType?.Name}.{member.Name} must not carry {attribute.GetType().Name}."
+            );
         }
     }
 
@@ -147,11 +161,13 @@ public sealed class EventImmutabilityTests
         var attributeType = attribute.GetType();
         var ns = attributeType.Namespace ?? string.Empty;
 
-        if (ns.StartsWith("System.Runtime.Serialization", StringComparison.Ordinal)
+        if (
+            ns.StartsWith("System.Runtime.Serialization", StringComparison.Ordinal)
             || ns.StartsWith("System.Text.Json", StringComparison.Ordinal)
             || ns.StartsWith("Newtonsoft", StringComparison.Ordinal)
             || ns.StartsWith("MemoryPack", StringComparison.Ordinal)
-            || ns.StartsWith("MessagePack", StringComparison.Ordinal))
+            || ns.StartsWith("MessagePack", StringComparison.Ordinal)
+        )
         {
             return true;
         }
@@ -175,7 +191,5 @@ public sealed class EventImmutabilityTests
     /// <param name="property">The property to inspect.</param>
     /// <returns><see langword="true"/> when the setter is the compiler-generated <c>init</c> accessor.</returns>
     private static bool IsInitOnly(PropertyInfo property) =>
-        property.SetMethod?.ReturnParameter
-            .GetRequiredCustomModifiers()
-            .Contains(typeof(IsExternalInit)) == true;
+        property.SetMethod?.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit)) == true;
 }

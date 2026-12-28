@@ -16,7 +16,8 @@ internal sealed record SavedCharacter(
     DateTimeOffset LastSeenAt,
     SavedGoods Goods,
     SavedSection[] Sections,
-    int Floor = 0);
+    int Floor = 0
+);
 
 internal sealed record SavedGoods(SavedStack[] Bag, SavedWorn[] Worn, SavedCustomWorn[] CustomWorn, SavedOwed[] Owed);
 
@@ -34,7 +35,8 @@ internal sealed record SavedSection(string Name, int Version, string Data);
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     RespectRequiredConstructorParameters = true,
     RespectNullableAnnotations = true,
-    WriteIndented = false)]
+    WriteIndented = false
+)]
 [JsonSerializable(typeof(SavedCharacter))]
 [JsonSerializable(typeof(SavedGoods))]
 [JsonSerializable(typeof(SavedSection[]))]

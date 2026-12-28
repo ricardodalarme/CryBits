@@ -1,11 +1,11 @@
-using CryBits.Content.Definitions;
-using CryBits.Contracts.Modules;
-using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Components;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Components;
 
 namespace CryBits.Gameplay.Shared.Inventory;
 
@@ -21,11 +21,14 @@ namespace CryBits.Gameplay.Shared.Inventory;
 public readonly struct InventoryState : IEquatable<InventoryState>, IClientCodec<InventoryState>
 {
     /// <summary>The most slots a bag can have. A game chooses its own size in its rules.</summary>
-    public const int Capacity = CryBits.Content.Rules.SizeRules.MaxBagSlots;
+    public const int Capacity = Content.Rules.SizeRules.MaxBagSlots;
 
     private readonly ItemStackBuffer _slots;
 
-    private InventoryState(ItemStackBuffer slots) => _slots = slots;
+    private InventoryState(ItemStackBuffer slots)
+    {
+        _slots = slots;
+    }
 
     /// <summary>Gets the empty inventory, in which every slot is empty.</summary>
     public static InventoryState Empty => default;
@@ -119,7 +122,8 @@ public readonly struct InventoryState : IEquatable<InventoryState>, IClientCodec
             if (amount > 0)
             {
                 throw new InvalidOperationException(
-                    $"Inventory slot {index} is empty, so it cannot be given an amount of {amount}.");
+                    $"Inventory slot {index} is empty, so it cannot be given an amount of {amount}."
+                );
             }
 
             return this;
@@ -154,7 +158,8 @@ public readonly struct InventoryState : IEquatable<InventoryState>, IClientCodec
         {
             throw new ArgumentException(
                 $"The destination must hold at least {Capacity} slots, but it holds {destination.Length}.",
-                nameof(destination));
+                nameof(destination)
+            );
         }
 
         Slots.CopyTo(destination);
@@ -239,7 +244,7 @@ public readonly struct InventoryState : IEquatable<InventoryState>, IClientCodec
 
         if (parts == ulong.MaxValue || changes >= whole)
         {
-            Span<byte> body = writer.GetSpan(whole);
+            var body = writer.GetSpan(whole);
             body[0] = WholeBag;
             body[1] = (byte)used;
             for (var index = 0; index < used; index++)
@@ -251,7 +256,7 @@ public readonly struct InventoryState : IEquatable<InventoryState>, IClientCodec
             return;
         }
 
-        Span<byte> delta = writer.GetSpan(changes);
+        var delta = writer.GetSpan(changes);
         delta[0] = ChangedSlots;
         delta[1] = (byte)count;
         var offset = HeaderSize;
@@ -376,7 +381,8 @@ public readonly struct InventoryState : IEquatable<InventoryState>, IClientCodec
             throw new ArgumentOutOfRangeException(
                 nameof(index),
                 index,
-                $"An inventory slot index must be smaller than {Capacity}.");
+                $"An inventory slot index must be smaller than {Capacity}."
+            );
         }
     }
 }

@@ -1,5 +1,5 @@
-using CryBits.Core.Ids;
 using System.Runtime.CompilerServices;
+using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Server.Party;
 
@@ -58,10 +58,7 @@ public readonly struct PartyView
     {
         if ((uint)index >= (uint)MemberCount)
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(index),
-                index,
-                $"The roster holds {MemberCount} members.");
+            throw new ArgumentOutOfRangeException(nameof(index), index, $"The roster holds {MemberCount} members.");
         }
 
         return _members[index];

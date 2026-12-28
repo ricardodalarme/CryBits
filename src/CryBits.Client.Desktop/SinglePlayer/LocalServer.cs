@@ -1,9 +1,9 @@
-using CryBits.Client.Startup;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using CryBits.Client.Startup;
 
 namespace CryBits.Client.Desktop.SinglePlayer;
 
@@ -33,7 +33,14 @@ public sealed class LocalServer : IAsyncDisposable
     private readonly DirectoryInfo _certificate;
     private bool _disposed;
 
-    private LocalServer(Process process, int port, int loginPort, DirectoryInfo certificate, string database, string serverProgram)
+    private LocalServer(
+        Process process,
+        int port,
+        int loginPort,
+        DirectoryInfo certificate,
+        string database,
+        string serverProgram
+    )
     {
         _process = process;
         _certificate = certificate;
@@ -110,14 +117,14 @@ public sealed class LocalServer : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        string game = Path.GetFullPath(options.Game);
-        string program = ResolveProgram(options.ServerProgram);
-        string database = ResolveDatabase(options.Database, game);
+        var game = Path.GetFullPath(options.Game);
+        var program = ResolveProgram(options.ServerProgram);
+        var database = ResolveDatabase(options.Database, game);
         Directory.CreateDirectory(Path.GetDirectoryName(database)!);
         EnsureDatabaseUnlocked(database);
-        int port = FreeUdpPort();
-        int loginPort = FreeTcpPort();
-        DirectoryInfo certificate = Directory.CreateTempSubdirectory("crybits-login-");
+        var port = FreeUdpPort();
+        var loginPort = FreeTcpPort();
+        var certificate = Directory.CreateTempSubdirectory("crybits-login-");
 
         var start = new ProcessStartInfo("dotnet")
         {
@@ -126,23 +133,32 @@ public sealed class LocalServer : IAsyncDisposable
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (string argument in (string[])
-        [
-            program,
-            "--game", game,
-            "--listen", "127.0.0.1",
-            "--port", port.ToString(CultureInfo.InvariantCulture),
-            "--database", "Data Source=" + database + ";Pooling=False",
-            "--urls", "http://127.0.0.1:0",
-            "--login-port", loginPort.ToString(CultureInfo.InvariantCulture),
-            "--Server:Network:LoginTls:DataDirectory", certificate.FullName,
-            "--exit-on-eof",
-        ])
+        foreach (
+            var argument in (string[])
+                [
+                    program,
+                    "--game",
+                    game,
+                    "--listen",
+                    "127.0.0.1",
+                    "--port",
+                    port.ToString(CultureInfo.InvariantCulture),
+                    "--database",
+                    "Data Source=" + database + ";Pooling=False",
+                    "--urls",
+                    "http://127.0.0.1:0",
+                    "--login-port",
+                    loginPort.ToString(CultureInfo.InvariantCulture),
+                    "--Server:Network:LoginTls:DataDirectory",
+                    certificate.FullName,
+                    "--exit-on-eof",
+                ]
+        )
         {
             start.ArgumentList.Add(argument);
         }
 
-        Process process = Process.Start(start) ?? throw new InvalidOperationException("The server program did not start.");
+        var process = Process.Start(start) ?? throw new InvalidOperationException("The server program did not start.");
         var server = new LocalServer(process, port, loginPort, certificate, database, program);
         try
         {
@@ -195,7 +211,12 @@ public sealed class LocalServer : IAsyncDisposable
                 }
             }
         }
-        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception or ObjectDisposedException)
+        catch (Exception exception)
+            when (exception
+                    is InvalidOperationException
+                        or System.ComponentModel.Win32Exception
+                        or ObjectDisposedException
+            )
         {
             // The server already stopped or cannot be stopped; the process is released below.
         }
@@ -245,7 +266,8 @@ public sealed class LocalServer : IAsyncDisposable
         string baseDirectory,
         string currentDirectory,
         string? environmentProgram = null,
-        bool preferRelease = false)
+        bool preferRelease = false
+    )
     {
         if (!string.IsNullOrWhiteSpace(configured))
         {
@@ -265,7 +287,7 @@ public sealed class LocalServer : IAsyncDisposable
         var searched = new List<string>();
         if (!string.IsNullOrWhiteSpace(baseDirectory))
         {
-            string beside = Path.Combine(baseDirectory, "CryBits.Server.App.dll");
+            var beside = Path.Combine(baseDirectory, "CryBits.Server.App.dll");
             searched.Add(beside);
             if (File.Exists(beside))
             {
@@ -275,7 +297,7 @@ public sealed class LocalServer : IAsyncDisposable
 
         string[] configurations = preferRelease ? ["release", "debug"] : ["debug", "release"];
         var seenRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string start in (string[])[baseDirectory, currentDirectory])
+        foreach (var start in (string[])[baseDirectory, currentDirectory])
         {
             if (string.IsNullOrWhiteSpace(start))
             {
@@ -291,15 +313,16 @@ public sealed class LocalServer : IAsyncDisposable
 
                 if (seenRoots.Add(folder.FullName))
                 {
-                    foreach (string configuration in configurations)
+                    foreach (var configuration in configurations)
                     {
-                        string built = Path.Combine(
+                        var built = Path.Combine(
                             folder.FullName,
                             "artifacts",
                             "bin",
                             "CryBits.Server.App",
                             configuration,
-                            "CryBits.Server.App.dll");
+                            "CryBits.Server.App.dll"
+                        );
                         searched.Add(built);
                         if (File.Exists(built))
                         {
@@ -314,12 +337,13 @@ public sealed class LocalServer : IAsyncDisposable
 
         throw new InvalidOperationException(
             "The server program (CryBits.Server.App.dll) was not found. Build the solution, pass --server-program <file> or set it in CRYBITS_SERVER."
-            + (searched.Count == 0 ? string.Empty : " Looked at: " + string.Join(", ", searched)));
+                + (searched.Count == 0 ? string.Empty : " Looked at: " + string.Join(", ", searched))
+        );
     }
 
     private static void EnsureDatabaseUnlocked(string database)
     {
-        string lockPath = Path.GetFullPath(database) + DatabaseLockSuffix;
+        var lockPath = Path.GetFullPath(database) + DatabaseLockSuffix;
         try
         {
             using var probe = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
@@ -327,13 +351,14 @@ public sealed class LocalServer : IAsyncDisposable
         catch (IOException)
         {
             throw new InvalidOperationException(
-                $"Another game or server is already using the save file '{database}'. Close it before starting single-player.");
+                $"Another game or server is already using the save file '{database}'. Close it before starting single-player."
+            );
         }
     }
 
     private static string ResolveDatabase(string? configured, string game)
     {
-        string path = string.IsNullOrWhiteSpace(configured)
+        var path = string.IsNullOrWhiteSpace(configured)
             ? Path.Combine(game, "single-player.db")
             : Path.GetFullPath(configured);
         return path;
@@ -355,9 +380,9 @@ public sealed class LocalServer : IAsyncDisposable
 
     private void ReadFingerprint()
     {
-        foreach (string line in _log)
+        foreach (var line in _log)
         {
-            int at = line.IndexOf(FingerprintLine, StringComparison.Ordinal);
+            var at = line.IndexOf(FingerprintLine, StringComparison.Ordinal);
             // An empty value would switch the certificate check off, so it is no fingerprint.
             if (at >= 0 && line[(at + FingerprintLine.Length)..].Trim() is { Length: > 0 } found)
             {
@@ -377,15 +402,17 @@ public sealed class LocalServer : IAsyncDisposable
             cancellationToken.ThrowIfCancellationRequested();
             if (_process.HasExited)
             {
-                string output = Log(30);
+                var output = Log(30);
                 if (output.Contains(ServerLockBusyLine, StringComparison.Ordinal))
                 {
                     throw new InvalidOperationException(
-                        $"Another game or server is already using the save file '{Database}'. Close it before starting single-player.");
+                        $"Another game or server is already using the save file '{Database}'. Close it before starting single-player."
+                    );
                 }
 
                 throw new InvalidOperationException(
-                    $"The server program stopped before it was ready (exit code {_process.ExitCode}):\n{output}");
+                    $"The server program stopped before it was ready (exit code {_process.ExitCode}):\n{output}"
+                );
             }
 
             if (waited.Elapsed > TimeSpan.FromSeconds(60))

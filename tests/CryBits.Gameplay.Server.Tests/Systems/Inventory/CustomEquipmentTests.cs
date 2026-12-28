@@ -1,55 +1,59 @@
-using CryBits.Contracts.Modules;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Progression;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Inventory;
 
 /// <summary>Covers content-defined equipment slots and stats.</summary>
 public sealed class CustomEquipmentTests
 {
-    private static readonly ContentId<EquipmentSlotDefinition> RingSlot =
-        new(Guid.Parse("90000000-0000-4000-8000-000000000001"));
+    private static readonly ContentId<EquipmentSlotDefinition> RingSlot = new(
+        Guid.Parse("90000000-0000-4000-8000-000000000001")
+    );
 
-    private static readonly ContentId<ItemCategoryDefinition> RingCategory =
-        new(Guid.Parse("90000000-0000-4000-8000-000000000002"));
+    private static readonly ContentId<ItemCategoryDefinition> RingCategory = new(
+        Guid.Parse("90000000-0000-4000-8000-000000000002")
+    );
 
-    private static readonly ContentId<ItemCategoryDefinition> WeaponCategory =
-        new(Guid.Parse("90000000-0000-4000-8000-000000000006"));
+    private static readonly ContentId<ItemCategoryDefinition> WeaponCategory = new(
+        Guid.Parse("90000000-0000-4000-8000-000000000006")
+    );
 
-    private static readonly ContentId<ItemCategoryDefinition> SwordCategory =
-        new(Guid.Parse("90000000-0000-4000-8000-000000000007"));
+    private static readonly ContentId<ItemCategoryDefinition> SwordCategory = new(
+        Guid.Parse("90000000-0000-4000-8000-000000000007")
+    );
 
-    private static readonly ContentId<ItemDefinition> Ring =
-        new(Guid.Parse("90000000-0000-4000-8000-000000000003"));
+    private static readonly ContentId<ItemDefinition> Ring = new(Guid.Parse("90000000-0000-4000-8000-000000000003"));
 
-    private static readonly ContentId<ItemDefinition> SecondRing =
-        new(Guid.Parse("90000000-0000-4000-8000-000000000004"));
+    private static readonly ContentId<ItemDefinition> SecondRing = new(
+        Guid.Parse("90000000-0000-4000-8000-000000000004")
+    );
 
-    private static readonly ContentId<ItemDefinition> Charm =
-        new(Guid.Parse("90000000-0000-4000-8000-000000000008"));
+    private static readonly ContentId<ItemDefinition> Charm = new(Guid.Parse("90000000-0000-4000-8000-000000000008"));
 
-    private static readonly ContentId<ItemDefinition> PlainShield =
-        new(Guid.Parse("90000000-0000-4000-8000-000000000009"));
+    private static readonly ContentId<ItemDefinition> PlainShield = new(
+        Guid.Parse("90000000-0000-4000-8000-000000000009")
+    );
 
-    private static readonly ContentId<StatDefinition> Luck =
-        new(Guid.Parse("90000000-0000-4000-8000-000000000005"));
+    private static readonly ContentId<StatDefinition> Luck = new(Guid.Parse("90000000-0000-4000-8000-000000000005"));
 
     private static ContentSnapshot Content(
         int requiredLevel = 0,
         bool categoryTree = false,
         bool itemInRingCategory = true,
         string? requiredStatKey = null,
-        int requiredStatValue = 0)
+        int requiredStatValue = 0
+    )
     {
         var baseContent = InventoryTestKit.NewContent();
         var slotCategory = categoryTree ? WeaponCategory : RingCategory;
@@ -103,8 +107,12 @@ public sealed class CustomEquipmentTests
             Price = 10,
             EquipSlotId = RingSlot,
             Category = categoryTree
-                ? itemInRingCategory ? SwordCategory : RingCategory
-                : itemInRingCategory ? RingCategory : WeaponCategory,
+                ? itemInRingCategory
+                    ? SwordCategory
+                    : RingCategory
+                : itemInRingCategory
+                    ? RingCategory
+                    : WeaponCategory,
             StatModifiers = [new StatModifier("luck", 2)],
         };
         var second = ring with { Id = SecondRing, Name = new LocalizationKey("item.ring2.name") };
@@ -112,17 +120,24 @@ public sealed class CustomEquipmentTests
         var shield = charm with { Id = PlainShield, StatModifiers = [] };
         var definitions = new DefinitionSet(
             baseContent.Definitions.Classes,
-            new DefinitionCatalog<ItemDefinition>([.. baseContent.Definitions.Items.Items, ring, second, charm, shield]),
+            new DefinitionCatalog<ItemDefinition>([
+                .. baseContent.Definitions.Items.Items,
+                ring,
+                second,
+                charm,
+                shield,
+            ]),
             baseContent.Definitions.Npcs,
             baseContent.Definitions.Shops,
-            baseContent.Definitions.Tilesets)
-            with
-            {
-                EquipmentSlots = new DefinitionCatalog<EquipmentSlotDefinition>([ringSlot]),
-                ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>(
-                    categoryTree ? [category, weapon, sword] : [category, weapon, sword]),
-                Stats = new DefinitionCatalog<StatDefinition>([luck]),
-            };
+            baseContent.Definitions.Tilesets
+        ) with
+        {
+            EquipmentSlots = new DefinitionCatalog<EquipmentSlotDefinition>([ringSlot]),
+            ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>(
+                categoryTree ? [category, weapon, sword] : [category, weapon, sword]
+            ),
+            Stats = new DefinitionCatalog<StatDefinition>([luck]),
+        };
         return new ContentSnapshot(
             baseContent.Revision,
             baseContent.SchemaVersion,
@@ -130,7 +145,8 @@ public sealed class CustomEquipmentTests
             baseContent.Maps,
             baseContent.Assets,
             baseContent.Rules,
-            baseContent.Localization);
+            baseContent.Localization
+        );
     }
 
     [Fact]
@@ -140,7 +156,8 @@ public sealed class CustomEquipmentTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 1)));
+            inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 2, new EquipItem(1)));
@@ -160,7 +177,8 @@ public sealed class CustomEquipmentTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 2)));
+            inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 2))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 2, new EquipItem(1)));
@@ -190,10 +208,7 @@ public sealed class CustomEquipmentTests
     {
         var content = Content(requiredLevel: 5);
         var zone = InventoryTestKit.NewZone(content);
-        var low = zone.AddPlayer(
-            1,
-            new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((Ring, 1)));
+        var low = zone.AddPlayer(1, new TilePosition(1, 1), inventory: InventoryTestKit.Inventory((Ring, 1)));
         zone.AddCommand(new PlayerCommand<EquipItem>(low, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
         Assert.True(zone.World.Read<EquipmentState>(low).Get(6).IsEmpty);
@@ -202,7 +217,8 @@ public sealed class CustomEquipmentTests
             2,
             new TilePosition(2, 2),
             inventory: InventoryTestKit.Inventory((Ring, 1)),
-            level: 5);
+            level: 5
+        );
         zone.AddCommand(new PlayerCommand<EquipItem>(high, 2, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 2);
         Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<EquipmentState>(high).Get(6));
@@ -213,18 +229,12 @@ public sealed class CustomEquipmentTests
     {
         var content = Content(requiredStatKey: "luck", requiredStatValue: 2);
         var zone = InventoryTestKit.NewZone(content);
-        var low = zone.AddPlayer(
-            1,
-            new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((Ring, 1)));
+        var low = zone.AddPlayer(1, new TilePosition(1, 1), inventory: InventoryTestKit.Inventory((Ring, 1)));
         zone.AddCommand(new PlayerCommand<EquipItem>(low, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
         Assert.True(zone.World.Read<EquipmentState>(low).Get(6).IsEmpty);
 
-        var ready = zone.AddPlayer(
-            2,
-            new TilePosition(2, 2),
-            inventory: InventoryTestKit.Inventory((Ring, 1)));
+        var ready = zone.AddPlayer(2, new TilePosition(2, 2), inventory: InventoryTestKit.Inventory((Ring, 1)));
         using (var write = zone.World.Write<ProgressionState>(ready))
         {
             write.Value = write.Value with { StatPoints = 1 };
@@ -244,7 +254,8 @@ public sealed class CustomEquipmentTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((Charm, 1), (Ring, 1), (PlainShield, 1)));
+            inventory: InventoryTestKit.Inventory((Charm, 1), (Ring, 1), (PlainShield, 1))
+        );
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 2, new EquipItem(1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -259,7 +270,8 @@ public sealed class CustomEquipmentTests
         Assert.Equal(worn, zone.World.Read<EquipmentState>(player));
         Assert.Equal(
             [CommandRejectionReason.RequirementNotMet, CommandRejectionReason.RequirementNotMet],
-            zone.Events<CommandRejectedEvent>().ToArray().Select(static rejected => rejected.Reason));
+            zone.Events<CommandRejectedEvent>().ToArray().Select(static rejected => rejected.Reason)
+        );
 
         zone.AddCommand(new PlayerCommand<UnequipItem>(player, 5, new UnequipItem(EquipmentSlot.Weapon, 6)));
         zone.AddCommand(new PlayerCommand<UnequipItem>(player, 6, new UnequipItem(EquipmentSlot.Weapon, shieldSlot)));
@@ -276,7 +288,9 @@ public sealed class CustomEquipmentTests
         var player = zone.AddPlayer(1, new TilePosition(1, 1), inventory: InventoryTestKit.Inventory((Ring, 1)));
         using (var write = zone.World.Write<EquipmentState>(player))
         {
-            write.Value = EquipmentState.Empty.With(6, new ItemStack(SecondRing, 1)).With(7, new ItemStack(SecondRing, 1));
+            write.Value = EquipmentState
+                .Empty.With(6, new ItemStack(SecondRing, 1))
+                .With(7, new ItemStack(SecondRing, 1));
         }
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
@@ -318,7 +332,9 @@ public sealed class CustomEquipmentTests
 
         for (var press = 1u; press <= 5; press++)
         {
-            zone.AddCommand(new PlayerCommand<AllocateStat>(player, press, new AllocateStat(AttributeKind.Strength, stat)));
+            zone.AddCommand(
+                new PlayerCommand<AllocateStat>(player, press, new AllocateStat(AttributeKind.Strength, stat))
+            );
         }
 
         zone.RunPhase(SystemPhase.PostSimulation, 1);
@@ -335,7 +351,8 @@ public sealed class CustomEquipmentTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 1)));
+            inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 1))
+        );
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 2, new EquipItem(1)));
@@ -352,10 +369,7 @@ public sealed class CustomEquipmentTests
     public void A_rule_for_weapon_covers_a_sword_item_in_the_slot()
     {
         var zone = InventoryTestKit.NewZone(Content(categoryTree: true));
-        var player = zone.AddPlayer(
-            1,
-            new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((Ring, 1)));
+        var player = zone.AddPlayer(1, new TilePosition(1, 1), inventory: InventoryTestKit.Inventory((Ring, 1)));
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -367,10 +381,7 @@ public sealed class CustomEquipmentTests
     public void An_item_category_that_does_not_fit_the_slot_is_rejected()
     {
         var zone = InventoryTestKit.NewZone(Content(categoryTree: true, itemInRingCategory: false));
-        var player = zone.AddPlayer(
-            1,
-            new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((Ring, 1)));
+        var player = zone.AddPlayer(1, new TilePosition(1, 1), inventory: InventoryTestKit.Inventory((Ring, 1)));
 
         zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
@@ -383,14 +394,8 @@ public sealed class CustomEquipmentTests
     public void Two_players_spend_points_and_wear_rings_in_the_same_tick()
     {
         var zone = InventoryTestKit.NewZone(Content());
-        var first = zone.AddPlayer(
-            1,
-            new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((Ring, 1)));
-        var second = zone.AddPlayer(
-            2,
-            new TilePosition(2, 2),
-            inventory: InventoryTestKit.Inventory((SecondRing, 1)));
+        var first = zone.AddPlayer(1, new TilePosition(1, 1), inventory: InventoryTestKit.Inventory((Ring, 1)));
+        var second = zone.AddPlayer(2, new TilePosition(2, 2), inventory: InventoryTestKit.Inventory((SecondRing, 1)));
         using (var write = zone.World.Write<ProgressionState>(first))
         {
             write.Value = write.Value with { StatPoints = 2 };
@@ -425,7 +430,8 @@ public sealed class CustomEquipmentTests
             var player = zone.AddPlayer(
                 1,
                 new TilePosition(1, 1),
-                inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 1)));
+                inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 1))
+            );
             using (var write = zone.World.Write<ProgressionState>(player))
             {
                 write.Value = write.Value with { StatPoints = 2 };
@@ -434,7 +440,9 @@ public sealed class CustomEquipmentTests
             zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
             zone.AddCommand(new PlayerCommand<EquipItem>(player, 2, new EquipItem(1)));
             zone.RunPhase(SystemPhase.Simulation, 1);
-            zone.AddCommand(new PlayerCommand<AllocateStat>(player, 3, new AllocateStat(AttributeKind.Strength, "luck")));
+            zone.AddCommand(
+                new PlayerCommand<AllocateStat>(player, 3, new AllocateStat(AttributeKind.Strength, "luck"))
+            );
             zone.RunPhase(SystemPhase.PostSimulation, 1);
             return TestStateHasher.Hash(zone.World);
         }

@@ -1,5 +1,5 @@
-using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 
@@ -50,4 +50,5 @@ public readonly record struct PlayerProfile(
     byte AccessLevel,
     FixedString64 Mark = default,
     uint Color = 0,
-    byte StaffFlags = 0);
+    byte StaffFlags = 0
+);

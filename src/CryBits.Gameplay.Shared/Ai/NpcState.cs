@@ -1,5 +1,5 @@
-using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Shared.Ai;
@@ -27,7 +27,8 @@ public readonly record struct NpcState(
     ContentId<NpcDefinition> Definition,
     EntityHandle Target,
     int SpawnIndex,
-    long RespawnTick) : IClientForm<NpcState>
+    long RespawnTick
+) : IClientForm<NpcState>
 {
     /// <summary>Clients learn only which NPC it is.</summary>
     public static NpcState ForClients(NpcState value) => new(value.Definition, EntityHandle.None, -1, 0);

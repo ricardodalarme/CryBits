@@ -1,5 +1,6 @@
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore.Infrastructure;
+using CryBits.Persistence.Models;
 using CryBits.Persistence.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -41,21 +42,20 @@ public sealed class EfUnitOfWork : IUnitOfWork
     }
 
     /// <inheritdoc />
-    public async Task<Result<ITransaction>> BeginTransactionAsync(
-        CancellationToken cancellationToken = default)
+    public async Task<Result<ITransaction>> BeginTransactionAsync(CancellationToken cancellationToken = default)
     {
         if (_transaction is not null || _context.Database.CurrentTransaction is not null)
         {
             return Result<ITransaction>.Fail(
                 PersistenceErrors.InvalidStateError(
-                    "A transaction is already open on this unit of work; nesting is unsupported."));
+                    "A transaction is already open on this unit of work; nesting is unsupported."
+                )
+            );
         }
 
         try
         {
-            var transaction = await _context.Database
-                .BeginTransactionAsync(cancellationToken)
-                .ConfigureAwait(false);
+            var transaction = await _context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             _transaction = transaction;
             return Result<ITransaction>.Ok(new EfTransaction(transaction, Completed));
         }
@@ -65,8 +65,7 @@ public sealed class EfUnitOfWork : IUnitOfWork
         }
         catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
         {
-            return Result<ITransaction>.Fail(
-                StorageErrors.Map(exception, "Beginning a transaction"));
+            return Result<ITransaction>.Fail(StorageErrors.Map(exception, "Beginning a transaction"));
         }
     }
 
@@ -86,7 +85,9 @@ public sealed class EfUnitOfWork : IUnitOfWork
         {
             return Result.Fail(
                 PersistenceErrors.ConflictError(
-                    $"A staged optimistic update lost to a newer stored version: {exception.Message}"));
+                    $"A staged optimistic update lost to a newer stored version: {exception.Message}"
+                )
+            );
         }
         catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
         {

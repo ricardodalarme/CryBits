@@ -45,7 +45,8 @@ public sealed record MapArea
         string? name = null,
         string? trigger = null,
         WarpTarget? warp = null,
-        ImmutableArray<Condition> conditions = default)
+        ImmutableArray<Condition> conditions = default
+    )
     {
         if (id < 1)
         {

@@ -49,21 +49,25 @@ public sealed class LiveEditorConnection : IEditorTransport
     public static async Task<(LiveEditorConnection Connection, JsonNode Snapshot)> AttachAsync(
         string project,
         string client,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(project);
-        string descriptorPath = DescriptorPath(project);
+        var descriptorPath = DescriptorPath(project);
         if (!File.Exists(descriptorPath))
         {
             throw new InvalidOperationException(
-                $"No open editor is accepting assistant connections for '{project}'. Open the project in CryBits Editor and click Assistant first.");
+                $"No open editor is accepting assistant connections for '{project}'. Open the project in CryBits Editor and click Assistant first."
+            );
         }
 
         string pipeName;
         string token;
         try
         {
-            using JsonDocument descriptor = JsonDocument.Parse(await File.ReadAllTextAsync(descriptorPath, ct).ConfigureAwait(false));
+            using var descriptor = JsonDocument.Parse(
+                await File.ReadAllTextAsync(descriptorPath, ct).ConfigureAwait(false)
+            );
             pipeName = descriptor.RootElement.TryGetProperty("pipe", out var pipeElement)
                 ? pipeElement.GetString() ?? string.Empty
                 : string.Empty;
@@ -73,7 +77,10 @@ public sealed class LiveEditorConnection : IEditorTransport
         }
         catch (Exception exception) when (exception is IOException or JsonException)
         {
-            throw new InvalidOperationException($"Could not read the open editor descriptor at '{descriptorPath}'.", exception);
+            throw new InvalidOperationException(
+                $"Could not read the open editor descriptor at '{descriptorPath}'.",
+                exception
+            );
         }
 
         if (string.IsNullOrWhiteSpace(pipeName) || string.IsNullOrWhiteSpace(token))
@@ -91,16 +98,25 @@ public sealed class LiveEditorConnection : IEditorTransport
             await pipe.DisposeAsync().ConfigureAwait(false);
             throw new InvalidOperationException(
                 $"Could not connect to the open editor for '{project}'. Make sure the editor is open and Assistant is turned on.",
-                exception);
+                exception
+            );
         }
 
         var connection = new LiveEditorConnection(pipe);
         try
         {
-            string label = string.IsNullOrWhiteSpace(client) ? "AI assistant" : client.Trim();
-            JsonNode snapshot = await connection.RequestAsync(
-                new JsonObject { ["command"] = "connect", ["token"] = token, ["client"] = label },
-                ct).ConfigureAwait(false);
+            var label = string.IsNullOrWhiteSpace(client) ? "AI assistant" : client.Trim();
+            var snapshot = await connection
+                .RequestAsync(
+                    new JsonObject
+                    {
+                        ["command"] = "connect",
+                        ["token"] = token,
+                        ["client"] = label,
+                    },
+                    ct
+                )
+                .ConfigureAwait(false);
             return (connection, snapshot);
         }
         catch
@@ -130,13 +146,10 @@ public sealed class LiveEditorConnection : IEditorTransport
             try
             {
                 await _writer.WriteLineAsync(request.ToJsonString().AsMemory(), deadline.Token).ConfigureAwait(false);
-                string? line = await _reader.ReadLineAsync(deadline.Token).ConfigureAwait(false);
-                if (line is null)
-                {
-                    throw new InvalidOperationException("The open editor disconnected the assistant.");
-                }
+                var line = await _reader.ReadLineAsync(deadline.Token).ConfigureAwait(false)
+                    ?? throw new InvalidOperationException("The open editor disconnected the assistant.");
 
-                JsonNode? reply = JsonNode.Parse(line);
+                var reply = JsonNode.Parse(line);
                 if (reply is not JsonObject answer)
                 {
                     throw new InvalidOperationException("The open editor sent an unreadable reply.");
@@ -144,7 +157,9 @@ public sealed class LiveEditorConnection : IEditorTransport
 
                 if (answer["ok"]?.GetValue<bool>() == false)
                 {
-                    throw new InvalidOperationException((string?)answer["error"] ?? "The open editor refused the request.");
+                    throw new InvalidOperationException(
+                        (string?)answer["error"] ?? "The open editor refused the request."
+                    );
                 }
 
                 return answer["result"]?.DeepClone() ?? new JsonObject();
@@ -177,21 +192,23 @@ public sealed class LiveEditorConnection : IEditorTransport
         {
             if (_pipe.IsConnected)
             {
-                await _writer.WriteLineAsync("{\"command\":\"disconnect\"}").ConfigureAwait(false);
+                await _writer
+                    .WriteLineAsync( /*lang=json,strict*/
+                        "{\"command\":\"disconnect\"}"
+                    )
+                    .ConfigureAwait(false);
             }
         }
-        catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidOperationException)
-        {
-        }
+        catch (Exception exception)
+            when (exception is IOException or ObjectDisposedException or InvalidOperationException) { }
 
         _reader.Dispose();
         try
         {
             await _writer.DisposeAsync().ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidOperationException)
-        {
-        }
+        catch (Exception exception)
+            when (exception is IOException or ObjectDisposedException or InvalidOperationException) { }
 
         await _pipe.DisposeAsync().ConfigureAwait(false);
         _turn.Dispose();
@@ -202,13 +219,11 @@ public sealed class LiveEditorConnection : IEditorTransport
     /// <returns>The absolute discovery descriptor path.</returns>
     public static string DescriptorPath(string project)
     {
-        string canonical = Path.TrimEndingDirectorySeparator(Path.GetFullPath(project));
-        string key = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
-            ? canonical.ToLowerInvariant()
-            : canonical;
-        string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))).ToLowerInvariant();
-        string? custom = Environment.GetEnvironmentVariable("CRYBITS_EDITOR_BRIDGE_DIR");
-        string folder = string.IsNullOrWhiteSpace(custom)
+        var canonical = Path.TrimEndingDirectorySeparator(Path.GetFullPath(project));
+        var key = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? canonical.ToLowerInvariant() : canonical;
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))).ToLowerInvariant();
+        var custom = Environment.GetEnvironmentVariable("CRYBITS_EDITOR_BRIDGE_DIR");
+        var folder = string.IsNullOrWhiteSpace(custom)
             ? Path.Combine(Path.GetTempPath(), "crybits-live-editors")
             : custom;
         return Path.Combine(folder, hash + ".json");

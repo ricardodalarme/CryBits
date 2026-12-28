@@ -24,7 +24,8 @@ public static class QuestRules
         VariableStore? variables = null,
         IPartyQuery? parties = null,
         TickContext? tick = null,
-        IGameDay? day = null)
+        IGameDay? day = null
+    )
     {
         if (!content.Definitions.Get<QuestDefinition>().TryGet(id, out var quest))
         {
@@ -49,7 +50,14 @@ public static class QuestRules
             if (!quest.CompleteConditions.IsDefaultOrEmpty)
             {
                 var condCtx = new ConditionContext(
-                    world, content, actor, variables: variables, parties: parties, tick: tick, day: day);
+                    world,
+                    content,
+                    actor,
+                    variables: variables,
+                    parties: parties,
+                    tick: tick,
+                    day: day
+                );
                 if (!ConditionEvaluator.EvaluateAll(in condCtx, quest.CompleteConditions).Passed)
                 {
                     return QuestState.Active;
@@ -59,7 +67,8 @@ public static class QuestRules
             return QuestState.Ready;
         }
 
-        var required = quest.Requires is not { } before
+        var required =
+            quest.Requires is not { } before
             || (log.IndexOf(before) is >= 0 and var index && log[index].Done)
             || variables?.GetNumber(VariableScope.Character, world.Entities.Key(actor).Value, EverKey(before)) > 0;
         if (!required || Level(world, actor) < quest.MinLevel)
@@ -70,7 +79,14 @@ public static class QuestRules
         if (!quest.StartConditions.IsDefaultOrEmpty)
         {
             var condCtx = new ConditionContext(
-                    world, content, actor, variables: variables, parties: parties, tick: tick, day: day);
+                world,
+                content,
+                actor,
+                variables: variables,
+                parties: parties,
+                tick: tick,
+                day: day
+            );
             if (!ConditionEvaluator.EvaluateAll(in condCtx, quest.StartConditions).Passed)
             {
                 return QuestState.Locked;
@@ -87,7 +103,11 @@ public static class QuestRules
     /// <param name="actor">The player who talked.</param>
     /// <param name="speaker">The NPC talked to.</param>
     public static void CountTalk(
-        World world, ContentSnapshot content, EntityHandle actor, ContentId<NpcDefinition> speaker)
+        World world,
+        ContentSnapshot content,
+        EntityHandle actor,
+        ContentId<NpcDefinition> speaker
+    )
     {
         if (!world.Has<QuestLog>(actor))
         {
@@ -99,9 +119,11 @@ public static class QuestRules
         for (var slot = 0; slot < QuestLog.Capacity; slot++)
         {
             var entry = next[slot];
-            if (entry.Quest.IsEmpty
+            if (
+                entry.Quest.IsEmpty
                 || entry.Done
-                || !content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out var quest))
+                || !content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out var quest)
+            )
             {
                 continue;
             }
@@ -140,10 +162,13 @@ public static class QuestRules
         VariableStore? variables = null,
         IPartyQuery? parties = null,
         TickContext? tick = null,
-        IGameDay? day = null) =>
+        IGameDay? day = null
+    ) =>
         Level(world, actor) >= condition.MinLevel
-        && (condition.Quest is not { } quest
-            || State(world, content, actor, quest, variables, parties, tick, day) == condition.Is);
+        && (
+            condition.Quest is not { } quest
+            || State(world, content, actor, quest, variables, parties, tick, day) == condition.Is
+        );
 
     /// <summary>How many of an item an entity carries.</summary>
     public static int Carried(World world, EntityHandle actor, ContentId<ItemDefinition> item)

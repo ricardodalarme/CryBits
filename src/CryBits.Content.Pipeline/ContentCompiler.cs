@@ -1,9 +1,9 @@
-using CryBits.Content.Catalogs;
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Assets;
 using CryBits.Content.Pipeline.Authoring;
-using CryBits.Content.Serialization;
 using CryBits.Content.Pipeline.Bundles;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Pipeline.Validation;
@@ -11,7 +11,6 @@ using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline;
 
@@ -58,7 +57,8 @@ public sealed record ContentCompileRequest(
     string? OutputPath = null,
     ContentVocabulary? Effects = null,
     IReadOnlyList<string>? Overlays = null,
-    IReadOnlyList<Type>? ModuleDefinitionTypes = null);
+    IReadOnlyList<Type>? ModuleDefinitionTypes = null
+);
 
 /// <summary>The outcome of one deterministic content compile.</summary>
 /// <param name="Success">Whether the bundle was emitted.</param>
@@ -76,7 +76,8 @@ public sealed record ContentCompileResult(
     ContentHash BundleHash,
     ContentHash SchemaHash,
     ImmutableArray<Diagnostic> Diagnostics,
-    string? BundlePath);
+    string? BundlePath
+);
 
 /// <summary>
 /// Compiles an authoring workspace and its source assets into one deterministic content bundle.
@@ -122,7 +123,8 @@ public static class ContentCompiler
                 request.AssetRoot,
                 diagnostics,
                 request.Effects ?? ContentVocabulary.BuiltIn,
-                request.Overlays);
+                request.Overlays
+            );
             if (authoring is null)
             {
                 return Failure(request, schemaHash, diagnostics);
@@ -132,10 +134,11 @@ public static class ContentCompiler
 
             compilation = ContentSnapshotFactory.Build(
                 authoring,
-                assets.Assets.Select(static asset => asset.Descriptor).ToImmutableArray(),
+                [.. assets.Assets.Select(static asset => asset.Descriptor)],
                 request.Revision,
                 request.SchemaVersion,
-                diagnostics);
+                diagnostics
+            );
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -143,7 +146,8 @@ public static class ContentCompiler
                 CompileDiagnosticCodes.BundleFailed,
                 "The authoring workspace or its assets cannot be compiled.",
                 CompileSources.Document("."),
-                "Report this as a compiler defect.");
+                "Report this as a compiler defect."
+            );
             return Failure(request, schemaHash, diagnostics);
         }
 
@@ -160,7 +164,8 @@ public static class ContentCompiler
                     [request.AuthoringRoot, .. request.Overlays ?? []],
                     moduleTypes,
                     compilation.Snapshot,
-                    diagnostics),
+                    diagnostics
+                ),
             };
         }
 
@@ -188,16 +193,19 @@ public static class ContentCompiler
                 schemaHash,
                 errorCount,
                 warningCount,
-                request.Effects ?? ContentVocabulary.BuiltIn);
+                request.Effects ?? ContentVocabulary.BuiltIn
+            );
         }
         catch (BundleSectionTooLargeException exception)
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.BundleFailed,
                 FormattableString.Invariant(
-                    $"The '{exception.SectionName}' section is {exception.Length} bytes, above the {exception.Limit}-byte bundle section limit."),
+                    $"The '{exception.SectionName}' section is {exception.Length} bytes, above the {exception.Limit}-byte bundle section limit."
+                ),
                 CompileSources.Document("."),
-                "Reduce the section content or raise the bundle format limit deliberately.");
+                "Reduce the section content or raise the bundle format limit deliberately."
+            );
             return Failure(request, schemaHash, diagnostics);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -206,7 +214,8 @@ public static class ContentCompiler
                 CompileDiagnosticCodes.BundleFailed,
                 "The bundle cannot be assembled.",
                 CompileSources.Document("."),
-                "Report this as a compiler defect.");
+                "Report this as a compiler defect."
+            );
             return Failure(request, schemaHash, diagnostics);
         }
 
@@ -224,7 +233,8 @@ public static class ContentCompiler
                     CompileDiagnosticCodes.WriteFailed,
                     "The bundle cannot be written.",
                     CompileSources.Output(Path.GetFileName(request.OutputPath)),
-                    "Check the output directory permissions and available space.");
+                    "Check the output directory permissions and available space."
+                );
                 return Failure(request, schemaHash, diagnostics);
             }
         }
@@ -235,7 +245,8 @@ public static class ContentCompiler
             bundleHash,
             schemaHash,
             diagnostics.ToImmutableSorted(),
-            bundlePath);
+            bundlePath
+        );
     }
 
     /// <summary>Computes the schema identity of a content model version.</summary>
@@ -318,7 +329,8 @@ public static class ContentCompiler
                 CompileDiagnosticCodes.InvalidRequest,
                 "The request has no authoring root.",
                 CompileSources.Document("."),
-                "Set AuthoringRoot to the authored content directory.");
+                "Set AuthoringRoot to the authored content directory."
+            );
             valid = false;
         }
 
@@ -328,7 +340,8 @@ public static class ContentCompiler
                 CompileDiagnosticCodes.InvalidRequest,
                 "The request has no asset root.",
                 CompileSources.Document("."),
-                "Set AssetRoot to the source asset directory.");
+                "Set AssetRoot to the source asset directory."
+            );
             valid = false;
         }
 
@@ -338,7 +351,8 @@ public static class ContentCompiler
                 CompileDiagnosticCodes.InvalidRequest,
                 "The request carries the empty content revision.",
                 CompileSources.Document("."),
-                "Supply the revision owned by the publisher or editor.");
+                "Supply the revision owned by the publisher or editor."
+            );
             valid = false;
         }
 
@@ -346,10 +360,10 @@ public static class ContentCompiler
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidRequest,
-                FormattableString.Invariant(
-                    $"The schema version {request.SchemaVersion.Value} is not positive."),
+                FormattableString.Invariant($"The schema version {request.SchemaVersion.Value} is not positive."),
                 CompileSources.Document("."),
-                $"Use a positive schema version, normally {ContentSchemaVersion.Current.Value}.");
+                $"Use a positive schema version, normally {ContentSchemaVersion.Current.Value}."
+            );
             valid = false;
         }
         else if (request.SchemaVersion != ContentSchemaVersion.Current)
@@ -357,9 +371,11 @@ public static class ContentCompiler
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidRequest,
                 FormattableString.Invariant(
-                    $"The schema version {request.SchemaVersion.Value} is not implemented by this compiler; only version {ContentSchemaVersion.Current.Value} is."),
+                    $"The schema version {request.SchemaVersion.Value} is not implemented by this compiler; only version {ContentSchemaVersion.Current.Value} is."
+                ),
                 CompileSources.Document("."),
-                $"Compile against schema version {ContentSchemaVersion.Current.Value}.");
+                $"Compile against schema version {ContentSchemaVersion.Current.Value}."
+            );
             valid = false;
         }
 
@@ -382,9 +398,11 @@ public static class ContentCompiler
         diagnostics.Error(
             CompileDiagnosticCodes.StrictWarning,
             FormattableString.Invariant(
-                $"Strict mode is enabled and the compile produced {diagnostics.WarningCount} warning(s)."),
+                $"Strict mode is enabled and the compile produced {diagnostics.WarningCount} warning(s)."
+            ),
             CompileSources.Document("."),
-            "Fix the warnings or compile with Strict disabled.");
+            "Fix the warnings or compile with Strict disabled."
+        );
         return true;
     }
 
@@ -392,12 +410,6 @@ public static class ContentCompiler
     private static ContentCompileResult Failure(
         ContentCompileRequest request,
         ContentHash schemaHash,
-        CompileDiagnosticBag diagnostics) =>
-        new(
-            false,
-            request.Revision,
-            ContentHash.Empty,
-            schemaHash,
-            diagnostics.ToImmutableSorted(),
-            null);
+        CompileDiagnosticBag diagnostics
+    ) => new(false, request.Revision, ContentHash.Empty, schemaHash, diagnostics.ToImmutableSorted(), null);
 }

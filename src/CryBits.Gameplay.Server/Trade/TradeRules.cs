@@ -1,4 +1,5 @@
 using CryBits.Core.Time;
+
 namespace CryBits.Gameplay.Server.Trade;
 
 /// <summary>
@@ -6,7 +7,7 @@ namespace CryBits.Gameplay.Server.Trade;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="CryBits.Content.Rules.GameRules"/> has no trade block yet, so this simulation-owned value
+/// <see cref="Content.Rules.GameRules"/> has no trade block yet, so this simulation-owned value
 /// carries the bounds the domain needs. A content package can replace it later without touching the state
 /// machine.
 /// </para>
@@ -40,7 +41,8 @@ public readonly record struct TradeRules
     public TradeRules(
         int inviteExpiryTicks,
         int offerTimeoutTicks = DefaultOfferTimeoutTicks,
-        int finishedRetentionTicks = DefaultFinishedRetentionTicks)
+        int finishedRetentionTicks = DefaultFinishedRetentionTicks
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(inviteExpiryTicks);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(offerTimeoutTicks);
@@ -52,10 +54,8 @@ public readonly record struct TradeRules
     }
 
     /// <summary>Gets the tunables a host uses when content does not carry a trade block.</summary>
-    public static TradeRules Default { get; } = new(
-        DefaultInviteExpiryTicks,
-        DefaultOfferTimeoutTicks,
-        DefaultFinishedRetentionTicks);
+    public static TradeRules Default { get; } =
+        new(DefaultInviteExpiryTicks, DefaultOfferTimeoutTicks, DefaultFinishedRetentionTicks);
 
     /// <summary>Gets how long an unanswered trade invite stays acceptable, in ticks.</summary>
     public int InviteExpiryTicks { get; }

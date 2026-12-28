@@ -1,7 +1,7 @@
 using CryBits.Client.Replication;
-using CryBits.Rendering.Views;
-using CryBits.Networking.Snapshots;
 using CryBits.Contracts.Movement;
+using CryBits.Networking.Snapshots;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Replication;
 
@@ -18,12 +18,12 @@ public sealed class ProtocolParityTests
     [Fact]
     public void PresentationMovementPace_MirrorsTheSimulationMode()
     {
-        MovementMode[] simulation = Enum.GetValues<MovementMode>();
-        MovementPace[] mirrored = Enum.GetValues<MovementPace>();
+        var simulation = Enum.GetValues<MovementMode>();
+        var mirrored = Enum.GetValues<MovementPace>();
 
         Assert.Equal(simulation.Length, mirrored.Length);
 
-        foreach (MovementMode mode in simulation)
+        foreach (var mode in simulation)
         {
             var copy = (MovementPace)(int)mode;
 
@@ -47,10 +47,11 @@ public sealed class ProtocolParityTests
     [Fact]
     public void Reader_DecodesMovementUnderTheDeclaredComponentId()
     {
-        byte[] components = SnapshotFactory.Set(
-            (SnapshotComponentId.Movement, SnapshotFactory.Movement(heading: 17, moving: true)));
+        var components = SnapshotFactory.Set(
+            (SnapshotComponentId.Movement, SnapshotFactory.Movement(heading: 17, moving: true))
+        );
 
-        ReplicaComponentSet set = ReplicaComponentReader.Default.Read(components);
+        var set = ReplicaComponentReader.Default.Read(components);
 
         Assert.True(set.Has<MovementState>());
         Assert.Equal(17, set.Find<MovementState>()!.Value.Heading);
@@ -64,8 +65,7 @@ public sealed class ProtocolParityTests
         // u8 heading, u8 pace, u8 moving, written by hand so a silent layout drift fails here.
         byte[] body = [17, 0x01, 0x01];
 
-        ReplicaComponentSet set = ReplicaComponentReader.Default.Read(
-            SnapshotFactory.Set((SnapshotComponentId.Movement, body)));
+        var set = ReplicaComponentReader.Default.Read(SnapshotFactory.Set((SnapshotComponentId.Movement, body)));
 
         Assert.True(set.Has<MovementState>());
         Assert.Equal(17, set.Find<MovementState>()!.Value.Heading);
@@ -76,32 +76,11 @@ public sealed class ProtocolParityTests
     [Fact]
     public void Reader_DropsAMalformedMovementBody()
     {
-        byte[] components = SnapshotFactory.Set(
-            (SnapshotComponentId.Movement, [0x01, 0x02]));
+        var components = SnapshotFactory.Set((SnapshotComponentId.Movement, [0x01, 0x02]));
 
-        ReplicaComponentSet set = ReplicaComponentReader.Default.Read(components);
+        var set = ReplicaComponentReader.Default.Read(components);
 
         Assert.False(set.Has<MovementState>());
         Assert.True(set.IsEmpty);
-    }
-
-    private static void AssertNumericParity<TContract, TEvent>()
-        where TContract : struct, Enum
-        where TEvent : struct, Enum
-    {
-        TContract[] contract = Enum.GetValues<TContract>();
-        TEvent[] mirrored = Enum.GetValues<TEvent>();
-
-        Assert.Equal(contract.Length, mirrored.Length);
-
-        foreach (TContract value in contract)
-        {
-            int numeric = Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture);
-            var copy = (TEvent)Enum.ToObject(typeof(TEvent), numeric);
-
-            Assert.True(Enum.IsDefined(copy), $"{typeof(TEvent).Name} is missing {value} ({numeric}).");
-            Assert.Equal(value.ToString(), copy.ToString());
-            Assert.Equal(numeric, Convert.ToInt32(copy, System.Globalization.CultureInfo.InvariantCulture));
-        }
     }
 }

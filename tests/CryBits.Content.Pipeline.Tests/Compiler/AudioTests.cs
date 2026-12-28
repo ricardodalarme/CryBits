@@ -1,8 +1,7 @@
-using CryBits.Content.Tests;
+using System.Buffers.Binary;
 using CryBits.Content.Assets;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using System.Buffers.Binary;
 
 namespace CryBits.Content.Pipeline.Tests.Compiler;
 
@@ -20,7 +19,7 @@ public sealed class AudioTests
         var sound = assets.Get(new AssetId(CompilerTestWorkspace.SoundAssetId));
         Assert.Equal(AssetKind.Sound, sound.Descriptor.Kind);
         Assert.NotNull(sound.Audio);
-        var audio = sound.Audio!.Value;
+        var audio = sound.Audio.Value;
         Assert.Equal(44100, audio.SampleRate);
         Assert.Equal(1, audio.Channels);
         Assert.Equal(16, audio.BitsPerSample);
@@ -35,7 +34,10 @@ public sealed class AudioTests
         Assert.Equal("WAVE"u8.ToArray(), blob[8..12].ToArray());
         Assert.Equal(44100u, BinaryPrimitives.ReadUInt32LittleEndian(blob[24..]));
         Assert.Equal(16, BinaryPrimitives.ReadUInt16LittleEndian(blob[34..]));
-        Assert.Equal((uint)(audio.FrameCount * audio.Channels * sizeof(short)), BinaryPrimitives.ReadUInt32LittleEndian(blob[40..]));
+        Assert.Equal(
+            (uint)(audio.FrameCount * audio.Channels * sizeof(short)),
+            BinaryPrimitives.ReadUInt32LittleEndian(blob[40..])
+        );
         Assert.Equal(ContentHash.From(blob), sound.Descriptor.ContentHash);
     }
 
@@ -53,7 +55,7 @@ public sealed class AudioTests
         Assert.Equal(source, music.Blob.ToArray());
         Assert.Equal(ContentHash.From(source), music.Descriptor.ContentHash);
         Assert.NotNull(music.Audio);
-        Assert.Equal(44100, music.Audio!.Value.SampleRate);
+        Assert.Equal(44100, music.Audio.Value.SampleRate);
         Assert.Equal(2, music.Audio.Value.Channels);
         Assert.Equal(1000, music.Audio.Value.DurationMs);
         Assert.Equal(44100, music.Audio.Value.FrameCount);
@@ -63,12 +65,11 @@ public sealed class AudioTests
     [Fact]
     public void Compile_reads_an_ogg_entry_without_metadata()
     {
-        using var workspace = CompilerTestWorkspace.Create(
-            static files => files.Authoring["assets.json"] =
-                files.Authoring["assets.json"].Replace(
-                    "\"loopEnd\": 44100",
-                    "\"unused\": 0",
-                    StringComparison.Ordinal));
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring["assets.json"] = files
+                .Authoring["assets.json"]
+                .Replace("\"loopEnd\": 44100", "\"unused\": 0", StringComparison.Ordinal)
+        );
 
         var result = workspace.Compile();
 

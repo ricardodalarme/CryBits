@@ -1,9 +1,9 @@
+using System.Collections.Immutable;
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Bank;
-using System.Collections.Immutable;
 
 namespace CryBits.Client.Inventory;
 
@@ -15,7 +15,13 @@ namespace CryBits.Client.Inventory;
 /// <param name="BoughtTabs">The tabs bought for it.</param>
 /// <param name="Items">Every occupied square.</param>
 public sealed record BankContents(
-    ContentId<BankDefinition> Bank, BankPlace Place, bool HasShared, int Money, int BoughtTabs, ImmutableArray<BankStack> Items);
+    ContentId<BankDefinition> Bank,
+    BankPlace Place,
+    bool HasShared,
+    int Money,
+    int BoughtTabs,
+    ImmutableArray<BankStack> Items
+);
 
 /// <summary>The bank the player has open, and how they look at it.</summary>
 public sealed class BankState(ScreenContext context) : ScreenPart(context)
@@ -24,16 +30,15 @@ public sealed class BankState(ScreenContext context) : ScreenPart(context)
     private static readonly int[] Steps = [0, 1000, 100, 10, 1];
 
     private readonly List<BankStack> _arriving = [];
-    private BankContents? _current;
     private int _step;
 
     /// <summary>The open bank's part, or <see langword="null"/> when none is open.</summary>
     public BankContents? Current
     {
-        get => _current;
+        get;
         private set
         {
-            _current = value;
+            field = value;
             Context.Changed();
         }
     }

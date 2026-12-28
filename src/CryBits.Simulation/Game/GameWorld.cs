@@ -2,7 +2,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.State;
 using CryBits.Simulation.Zones;
 
@@ -68,7 +67,8 @@ public sealed class GameWorld : IZoneTickSource
         TickRate rate,
         IZoneHost? host = null,
         Action<TickEventAccumulator>? captures = null,
-        int eventBatchCapacity = TickEventAccumulator.DefaultCapacity)
+        int eventBatchCapacity = TickEventAccumulator.DefaultCapacity
+    )
     {
         ArgumentNullException.ThrowIfNull(layout);
         Validate(layout);
@@ -109,7 +109,9 @@ public sealed class GameWorld : IZoneTickSource
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
-                (failures ??= []).Add(new InvalidOperationException($"The zone {definition.Zone} could not be built.", exception));
+                (failures ??= []).Add(
+                    new InvalidOperationException($"The zone {definition.Zone} could not be built.", exception)
+                );
             }
         }
 
@@ -214,7 +216,8 @@ public sealed class GameWorld : IZoneTickSource
         Tick tick,
         ContentSnapshot content,
         IZoneEffects? effects = null,
-        IReadOnlyList<ITickUndo>? shared = null)
+        IReadOnlyList<ITickUndo>? shared = null
+    )
     {
         ArgumentNullException.ThrowIfNull(content);
         List<(ZoneId Zone, ZoneFault Fault)> faults = [];
@@ -254,12 +257,16 @@ public sealed class GameWorld : IZoneTickSource
             {
                 throw new ArgumentException(
                     $"The composed zone {definition.Zone} declares no factory. A bare zone registers no components, so it could be entered but never replicated or saved; supply the zone builder that registers the systems' components.",
-                    nameof(layout));
+                    nameof(layout)
+                );
             }
 
             if (!seen.Add(definition.Zone))
             {
-                throw new ArgumentException($"The composed zone {definition.Zone} is declared more than once.", nameof(layout));
+                throw new ArgumentException(
+                    $"The composed zone {definition.Zone} is declared more than once.",
+                    nameof(layout)
+                );
             }
         }
     }

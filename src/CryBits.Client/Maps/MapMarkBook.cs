@@ -1,14 +1,13 @@
-using CryBits.Client.Screens;
-using CryBits.Gameplay.Shared.Maps;
+using System.Collections.Immutable;
 using CryBits.Client.Events;
+using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Networking.Messages;
 using CryBits.Rendering.Map;
-using CryBits.Rendering.Views;
-using System.Collections.Immutable;
 
 namespace CryBits.Client.Maps;
 
@@ -37,15 +36,16 @@ public sealed class MapMarkBook(ScreenContext context, int fogVersion = 0) : Scr
     {
         ForgetAnotherCharacter();
         return !HasFog
-            || (_exploredMap == Context.World.CurrentMap
+            || (
+                _exploredMap == Context.World.CurrentMap
                 && _explored.TryGetValue((ExploredCells.ChunkOf(cellX), ExploredCells.ChunkOf(cellY)), out var chunk)
-                && ExploredCells.IsSet(chunk, ExploredCells.IndexOf(cellX, cellY)));
+                && ExploredCells.IsSet(chunk, ExploredCells.IndexOf(cellX, cellY))
+            );
     }
 
     /// <summary>Whether the place may be shown on the current map.</summary>
-    public bool IsSeen(WorldPosition at) => IsCellSeen(
-        ExploredCells.CellOf(Tile(at.X)),
-        ExploredCells.CellOf(Tile(at.Y)));
+    public bool IsSeen(WorldPosition at) =>
+        IsCellSeen(ExploredCells.CellOf(Tile(at.X)), ExploredCells.CellOf(Tile(at.Y)));
 
     /// <summary>What the server told about the map the player stands on.</summary>
     public ImmutableArray<MapMark> Told
@@ -80,7 +80,7 @@ public sealed class MapMarkBook(ScreenContext context, int fogVersion = 0) : Scr
     public void AddNote(WorldPosition at, string text)
     {
         var count = 0;
-        foreach (MapMark mark in Told)
+        foreach (var mark in Told)
         {
             if (mark.Kind == MapMarkKind.Note && (mark.X != at.X || mark.Y != at.Y))
             {
@@ -90,8 +90,13 @@ public sealed class MapMarkBook(ScreenContext context, int fogVersion = 0) : Scr
 
         if (count >= SetMapNote.MaxPerMap)
         {
-            Context.Log.Announce(Context.Texts.Format(
-                "ui.map.notes_full", "This map holds {0} notes. Remove one first.", SetMapNote.MaxPerMap));
+            Context.Log.Announce(
+                Context.Texts.Format(
+                    "ui.map.notes_full",
+                    "This map holds {0} notes. Remove one first.",
+                    SetMapNote.MaxPerMap
+                )
+            );
             return;
         }
 
@@ -103,7 +108,7 @@ public sealed class MapMarkBook(ScreenContext context, int fogVersion = 0) : Scr
     {
         MapMark? near = null;
         var best = long.MaxValue;
-        foreach (MapMark mark in Told)
+        foreach (var mark in Told)
         {
             long dx = Math.Abs(mark.X - at.X);
             long dy = Math.Abs(mark.Y - at.Y);
@@ -123,11 +128,11 @@ public sealed class MapMarkBook(ScreenContext context, int fogVersion = 0) : Scr
     {
         ForgetAnotherCharacter();
         _marks.Clear();
-        MapId map = Context.World.CurrentMap;
+        var map = Context.World.CurrentMap;
         var npcs = Context.Content.Definitions.Npcs;
         if (_toldMap == map)
         {
-            foreach (MapMark mark in _told)
+            foreach (var mark in _told)
             {
                 var at = new WorldPosition(mark.X, mark.Y);
                 switch (mark.Kind)
@@ -143,7 +148,7 @@ public sealed class MapMarkBook(ScreenContext context, int fogVersion = 0) : Scr
                         break;
                     case MapMarkKind.Character:
                         var id = new ContentId<NpcDefinition>(mark.Subject);
-                        if (npcs.TryGet(id, out NpcDefinition? npc))
+                        if (npcs.TryGet(id, out var npc))
                         {
                             _marks.Add(new MinimapMark(KindOf(npc, questMark?.Invoke(id)), at));
                         }
@@ -156,16 +161,18 @@ public sealed class MapMarkBook(ScreenContext context, int fogVersion = 0) : Scr
         // Monsters are only those already on screen nearby, and only when the game allows it.
         if (Context.Content.Rules.Map.ShowEnemies)
         {
-            foreach (ReplicaEntity entity in Context.World.Entities)
+            foreach (var entity in Context.World.Entities)
             {
-                if (entity.Npc is { } kind
-                    && npcs.TryGet(kind, out NpcDefinition? npc)
+                if (
+                    entity.Npc is { } kind
+                    && npcs.TryGet(kind, out var npc)
                     && !npc.IsLandmark
-                    && !(entity.Vitals is { MaxHp: > 0, Hp: <= 0 }))
+                    && !(entity.Vitals is { MaxHp: > 0, Hp: <= 0 })
+                )
                 {
-                    _marks.Add(new MinimapMark(
-                        npc.Boss ? MinimapMarkKind.Boss : MinimapMarkKind.Enemy,
-                        entity.Position.World));
+                    _marks.Add(
+                        new MinimapMark(npc.Boss ? MinimapMarkKind.Boss : MinimapMarkKind.Enemy, entity.Position.World)
+                    );
                 }
             }
         }
@@ -192,7 +199,7 @@ public sealed class MapMarkBook(ScreenContext context, int fogVersion = 0) : Scr
                 _explored.Clear();
             }
 
-            foreach (ExploredChunk chunk in raised.Chunks)
+            foreach (var chunk in raised.Chunks)
             {
                 _explored[(chunk.X, chunk.Y)] = chunk.Cells;
             }
@@ -219,10 +226,11 @@ public sealed class MapMarkBook(ScreenContext context, int fogVersion = 0) : Scr
     private void Send(SetMapNote note) =>
         Context.Requests.Send(() => Context.Session.Commands.SendModuleCommandAsync(note));
 
-    private static MinimapMarkKind KindOf(NpcDefinition npc, string? quest) => quest switch
-    {
-        "?" => MinimapMarkKind.QuestReady,
-        "!" => MinimapMarkKind.QuestOffer,
-        _ => npc.Shop is not null ? MinimapMarkKind.Shop : MinimapMarkKind.Friendly,
-    };
+    private static MinimapMarkKind KindOf(NpcDefinition npc, string? quest) =>
+        quest switch
+        {
+            "?" => MinimapMarkKind.QuestReady,
+            "!" => MinimapMarkKind.QuestOffer,
+            _ => npc.Shop is not null ? MinimapMarkKind.Shop : MinimapMarkKind.Friendly,
+        };
 }

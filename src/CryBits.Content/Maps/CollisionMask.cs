@@ -41,8 +41,10 @@ public sealed class CollisionMask
         {
             throw new ArgumentException(
                 FormattableString.Invariant(
-                    $"A collision mask must contain exactly {WordCount} words, but it contains {words.Length}."),
-                nameof(words));
+                    $"A collision mask must contain exactly {WordCount} words, but it contains {words.Length}."
+                ),
+                nameof(words)
+            );
         }
 
         _words = words;
@@ -93,7 +95,7 @@ public sealed class CollisionMask
         var bit = 1UL << (localIndex % 64);
         var current = _words[wordIndex];
 
-        if (((current & bit) != 0) == blocked)
+        if ((current & bit) != 0 == blocked)
         {
             return this;
         }
@@ -113,7 +115,8 @@ public sealed class CollisionMask
         {
             throw new ArgumentException(
                 FormattableString.Invariant($"The destination must hold at least {WordCount} words."),
-                nameof(destination));
+                nameof(destination)
+            );
         }
 
         for (var i = 0; i < WordCount; i++)

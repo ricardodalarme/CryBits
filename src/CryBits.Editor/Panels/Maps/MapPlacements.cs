@@ -10,7 +10,10 @@ public sealed class MapPlacements
 {
     private readonly MapDraft _draft;
 
-    internal MapPlacements(MapDraft draft) => _draft = draft;
+    internal MapPlacements(MapDraft draft)
+    {
+        _draft = draft;
+    }
 
     /// <summary>Removes the spawn authored on a tile and its mirror.</summary>
     /// <param name="tile">The tile that hosts the spawn.</param>
@@ -63,8 +66,10 @@ public sealed class MapPlacements
             return false;
         }
 
-        if (MapEditFactory.FindNpc(_draft.Map.Definition, to) is not null
-            || MapEditFactory.FindSpawn(_draft.Map.Definition, to) is not null)
+        if (
+            MapEditFactory.FindNpc(_draft.Map.Definition, to) is not null
+            || MapEditFactory.FindSpawn(_draft.Map.Definition, to) is not null
+        )
         {
             _draft.Report("The destination tile already hosts a placement or spawn.");
             return false;

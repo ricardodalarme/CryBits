@@ -1,6 +1,6 @@
-using CryBits.Gameplay.Shared.Registration;
 using CryBits.Client.Screens;
 using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Shared.Registration;
 
 namespace CryBits.Client.Modules;
 
@@ -39,8 +39,7 @@ public sealed class ClientModuleHost
     /// <param name="value">The decoded event value.</param>
     /// <param name="sink">What the handler can do for the player.</param>
     /// <returns><see langword="true"/> when a handler ran; otherwise the caller may show a fallback.</returns>
-    public bool TryHandleEvent(object value, IClientEventSink sink) =>
-        Client.TryHandleEvent(value, sink);
+    public bool TryHandleEvent(object value, IClientEventSink sink) => Client.TryHandleEvent(value, sink);
 
     /// <summary>The warnings the model recorded while it was built.</summary>
     public IReadOnlyList<string> Warnings => Model.Warnings;
@@ -59,20 +58,21 @@ public sealed class ClientModuleHost
             "CryBits.Simulation",
             "CryBits.Gameplay.Server",
             "CryBits.Server",
-            "CryBits.Persistence");
+            "CryBits.Persistence"
+        );
         var builder = new GameBuilder().Add<RpgShared>();
-        foreach (IGameModule module in ModuleFolder.Create<IGameModule>(assemblies))
+        foreach (var module in ModuleFolder.Create<IGameModule>(assemblies))
         {
             builder.Add(module);
         }
 
-        foreach (IClientModule module in ModuleFolder.Create<IClientModule>(assemblies))
+        foreach (var module in ModuleFolder.Create<IClientModule>(assemblies))
         {
             builder.AddClient(module);
         }
 
         builder.AddClient(new BuiltInWindows());
-        GameModel model = builder.Build();
+        var model = builder.Build();
         foreach (var file in skipped)
         {
             model.Warn($"Skipped module assembly '{file}': it belongs to the server side.");

@@ -1,13 +1,13 @@
-using CryBits.Contracts.Modules;
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Gameplay.Server.Hotbar;
 
@@ -49,16 +49,12 @@ namespace CryBits.Gameplay.Server.Hotbar;
 [System(
     Name = "rpg.hotbar",
     Phase = SystemPhase.Simulation,
-    Reads = [
-        typeof(HotbarState),
-        typeof(InventoryState),
-        typeof(EquipmentState),
-        typeof(VitalPools),
-    ],
+    Reads = [typeof(HotbarState), typeof(InventoryState), typeof(EquipmentState), typeof(VitalPools)],
     Writes = [typeof(HotbarState)],
     RunsAfter = ["rpg.vitals_regen"],
     RunsBefore = ["rpg.inventory"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class HotbarSystem : ISystem
 {
     /// <inheritdoc />
@@ -104,7 +100,8 @@ public sealed class HotbarSystem : ISystem
         int hotbarSlot,
         ContentId<ItemDefinition> item,
         SlotType type,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason
+    )
     {
         reason = CommandRejectionReason.InvalidState;
 
@@ -129,9 +126,8 @@ public sealed class HotbarSystem : ISystem
             return false;
         }
 
-        var owned = type == SlotType.Inventory
-            ? HasInventoryItem(world, actor, item)
-            : HasEquipmentItem(world, actor, item);
+        var owned =
+            type == SlotType.Inventory ? HasInventoryItem(world, actor, item) : HasEquipmentItem(world, actor, item);
 
         if (!owned)
         {
@@ -162,11 +158,7 @@ public sealed class HotbarSystem : ISystem
     /// A dead actor is rejected with the same rule as <see cref="TryAssign"/>, and clearing an already
     /// empty position is a successful no-op that does not bump the component revision.
     /// </remarks>
-    public static bool TryUnassign(
-        World world,
-        EntityHandle actor,
-        int hotbarSlot,
-        out CommandRejectionReason reason)
+    public static bool TryUnassign(World world, EntityHandle actor, int hotbarSlot, out CommandRejectionReason reason)
     {
         reason = CommandRejectionReason.InvalidState;
 
@@ -212,9 +204,10 @@ public sealed class HotbarSystem : ISystem
             return;
         }
 
-        var item = world.Entities.IsAlive(command.Actor) && world.Has<InventoryState>(command.Actor)
-            ? world.Read<InventoryState>(command.Actor).GetSlot(command.Command.InventorySlot).Item
-            : default;
+        var item =
+            world.Entities.IsAlive(command.Actor) && world.Has<InventoryState>(command.Actor)
+                ? world.Read<InventoryState>(command.Actor).GetSlot(command.Command.InventorySlot).Item
+                : default;
 
         if (!TryAssign(world, command.Actor, command.Command.HotbarSlot, item, SlotType.Inventory, out reason))
         {
@@ -233,10 +226,12 @@ public sealed class HotbarSystem : ISystem
             return;
         }
 
-        if (!world.Has<HotbarState>(command.Actor)
+        if (
+            !world.Has<HotbarState>(command.Actor)
             || !world.Has<InventoryState>(command.Actor)
             || !world.Has<EquipmentState>(command.Actor)
-            || IsDead(world, command.Actor))
+            || IsDead(world, command.Actor)
+        )
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -265,30 +260,36 @@ public sealed class HotbarSystem : ISystem
         switch (binding.Type)
         {
             case SlotType.Inventory:
+            {
+                var inventorySlot = FindInventorySlot(world, command.Actor, binding.Item);
+                if (inventorySlot < 0)
                 {
-                    var inventorySlot = FindInventorySlot(world, command.Actor, binding.Item);
-                    if (inventorySlot < 0)
-                    {
-                        Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-                        return;
-                    }
-
-                    commands.Add(new PlayerCommand<UseItem>(command.Actor, command.Sequence, new UseItem(inventorySlot)));
+                    Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
                     return;
                 }
+
+                commands.Add(new PlayerCommand<UseItem>(command.Actor, command.Sequence, new UseItem(inventorySlot)));
+                return;
+            }
 
             case SlotType.Equipment:
+            {
+                var equipmentSlot = FindEquipmentSlot(world, command.Actor, binding.Item);
+                if (equipmentSlot is null)
                 {
-                    var equipmentSlot = FindEquipmentSlot(world, command.Actor, binding.Item);
-                    if (equipmentSlot is null)
-                    {
-                        Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-                        return;
-                    }
-
-                    commands.Add(new PlayerCommand<UnequipItem>(command.Actor, command.Sequence, new UnequipItem(equipmentSlot.Value, UnequipItem.NoSlotIndex)));
+                    Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
                     return;
                 }
+
+                commands.Add(
+                    new PlayerCommand<UnequipItem>(
+                        command.Actor,
+                        command.Sequence,
+                        new UnequipItem(equipmentSlot.Value, UnequipItem.NoSlotIndex)
+                    )
+                );
+                return;
+            }
 
             default:
                 Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
@@ -297,10 +298,7 @@ public sealed class HotbarSystem : ISystem
     }
 
     /// <summary>Finds the first inventory slot holding the bound item.</summary>
-    private static int FindInventorySlot(
-        World world,
-        EntityHandle actor,
-        ContentId<ItemDefinition> item)
+    private static int FindInventorySlot(World world, EntityHandle actor, ContentId<ItemDefinition> item)
     {
         var inventory = world.Read<InventoryState>(actor);
         var slots = inventory.Slots;
@@ -317,10 +315,7 @@ public sealed class HotbarSystem : ISystem
     }
 
     /// <summary>Finds the first equipment slot holding the bound item.</summary>
-    private static EquipmentSlot? FindEquipmentSlot(
-        World world,
-        EntityHandle actor,
-        ContentId<ItemDefinition> item)
+    private static EquipmentSlot? FindEquipmentSlot(World world, EntityHandle actor, ContentId<ItemDefinition> item)
     {
         var equipment = world.Read<EquipmentState>(actor);
         var slots = equipment.Slots;
@@ -337,10 +332,7 @@ public sealed class HotbarSystem : ISystem
     }
 
     /// <summary>Determines whether an inventory slot holds the item.</summary>
-    private static bool HasInventoryItem(
-        World world,
-        EntityHandle actor,
-        ContentId<ItemDefinition> item)
+    private static bool HasInventoryItem(World world, EntityHandle actor, ContentId<ItemDefinition> item)
     {
         if (!world.Has<InventoryState>(actor))
         {
@@ -351,10 +343,7 @@ public sealed class HotbarSystem : ISystem
     }
 
     /// <summary>Determines whether an equipment slot holds the item.</summary>
-    private static bool HasEquipmentItem(
-        World world,
-        EntityHandle actor,
-        ContentId<ItemDefinition> item)
+    private static bool HasEquipmentItem(World world, EntityHandle actor, ContentId<ItemDefinition> item)
     {
         if (!world.Has<EquipmentState>(actor))
         {
@@ -373,6 +362,6 @@ public sealed class HotbarSystem : ISystem
         in SystemContext context,
         EntityHandle actor,
         uint sequence,
-        CommandRejectionReason reason) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 }

@@ -15,9 +15,13 @@ public sealed class EditorShellOptions
     public EditorPlayOptions? Play { get; init; }
 
     /// <summary>The desktop default.</summary>
-    public static EditorShellOptions Default { get; } = new()
-    {
-        RecentProjectsFile = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CryBits", "recent-projects.txt"),
-    };
+    public static EditorShellOptions Default { get; } =
+        new()
+        {
+            RecentProjectsFile = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "CryBits",
+                "recent-projects.txt"
+            ),
+        };
 }

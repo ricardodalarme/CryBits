@@ -1,7 +1,7 @@
-using CryBits.Gameplay.Shared.Characters;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Characters;
 
 namespace CryBits.Gameplay.Shared.Events;
 
@@ -24,7 +24,8 @@ public readonly record struct EventCueEvent(
     int Page,
     int Step,
     Tick Tick,
-    TextValues Values = default)
+    TextValues Values = default
+)
 {
     /// <summary>The <see cref="Step"/> of a cue that lists the page's chat command for <c>/help</c>.</summary>
     public const int CommandListed = -1;

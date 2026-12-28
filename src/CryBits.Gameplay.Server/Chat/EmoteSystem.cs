@@ -1,10 +1,9 @@
-using CryBits.Core.Ids;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.Party;
@@ -22,7 +21,6 @@ using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Social;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Chat;
@@ -35,13 +33,23 @@ namespace CryBits.Gameplay.Server.Chat;
     Name = "rpg.emotes",
     Phase = SystemPhase.Simulation,
     Reads = [
-        typeof(MovementState), typeof(VitalPools), typeof(Casting), typeof(AttackState), typeof(Position),
-        typeof(PlayerProfile), typeof(Appearance), typeof(ProgressionState), typeof(InventoryState),
-        typeof(EquipmentState), typeof(QuestLog), typeof(CutsceneWatch),
+        typeof(MovementState),
+        typeof(VitalPools),
+        typeof(Casting),
+        typeof(AttackState),
+        typeof(Position),
+        typeof(PlayerProfile),
+        typeof(Appearance),
+        typeof(ProgressionState),
+        typeof(InventoryState),
+        typeof(EquipmentState),
+        typeof(QuestLog),
+        typeof(CutsceneWatch),
     ],
     Writes = [typeof(Emote)],
     RunsAfter = ["rpg.movement", "rpg.combat", "rpg.chat", "rpg.inventory", "rpg.equipment", "rpg.vitals_regen"],
-    Cadence = 1)]
+    Cadence = 1
+)]
 public sealed class EmoteSystem : ISystem
 {
     private readonly VariableStore? _variables;
@@ -67,12 +75,14 @@ public sealed class EmoteSystem : ISystem
         for (var index = 0; index < chat.Length; index++)
         {
             var command = chat[index];
-            if (world.Entities.IsAlive(command.Actor)
+            if (
+                world.Entities.IsAlive(command.Actor)
                 && world.Has<PlayerProfile>(command.Actor)
                 && ChatSystem.TrySanitize(FixedString256.From(command.Command.Message), out var said)
                 && said.ToString() is { } line
                 && !SlashLine.IsCommand(context.Content, line)
-                && Emotes.Named(context.Content, world, command.Actor, line) is { } name)
+                && Emotes.Named(context.Content, world, command.Actor, line) is { } name
+            )
             {
                 var gesture = Emotes.Defined(context.Content, line[1..].Trim().ToLowerInvariant());
                 Make(context, command.Actor, command.Sequence, gesture, name);
@@ -94,7 +104,7 @@ public sealed class EmoteSystem : ISystem
                 continue;
             }
 
-            Make(context, command.Actor, command.Sequence, gesture, FixedString32.From(gesture!.Animation));
+            Make(context, command.Actor, command.Sequence, gesture, FixedString32.From(gesture.Animation));
         }
 
         foreach (var handle in world.Query<Emote>())
@@ -105,11 +115,16 @@ public sealed class EmoteSystem : ISystem
                 continue;
             }
 
-            if ((world.Has<MovementState>(handle) && world.Read<MovementState>(handle).Moving)
+            if (
+                (world.Has<MovementState>(handle) && world.Read<MovementState>(handle).Moving)
                 || (world.Has<VitalPools>(handle) && world.Read<VitalPools>(handle).IsDead)
                 || (world.Has<Casting>(handle) && world.Read<Casting>(handle).IsCasting)
-                || (world.Has<AttackState>(handle) && world.Read<AttackState>(handle) is var fight
-                    && (fight.LastSwingTick >= emote.StartTick || fight.LastHitTick >= emote.StartTick)))
+                || (
+                    world.Has<AttackState>(handle)
+                    && world.Read<AttackState>(handle) is var fight
+                    && (fight.LastSwingTick >= emote.StartTick || fight.LastHitTick >= emote.StartTick)
+                )
+            )
             {
                 using var write = world.Write<Emote>(handle);
                 // The start tick stays, so ending a pose does not let the next gesture come sooner.
@@ -118,7 +133,13 @@ public sealed class EmoteSystem : ISystem
         }
     }
 
-    private void Make(in SystemContext context, EntityHandle actor, uint sequence, EmoteDefinition? gesture, FixedString32 animation)
+    private void Make(
+        in SystemContext context,
+        EntityHandle actor,
+        uint sequence,
+        EmoteDefinition? gesture,
+        FixedString32 animation
+    )
     {
         var world = context.World;
         if (!world.Has<Emote>(actor))
@@ -130,7 +151,8 @@ public sealed class EmoteSystem : ISystem
         var last = world.Read<Emote>(actor).StartTick;
         CommandRejectionReason? refusal =
             world.Has<VitalPools>(actor) && world.Read<VitalPools>(actor).IsDead ? CommandRejectionReason.InvalidState
-            : world.Has<CutsceneWatch>(actor) && world.Read<CutsceneWatch>(actor).IsWatching ? CommandRejectionReason.Busy
+            : world.Has<CutsceneWatch>(actor) && world.Read<CutsceneWatch>(actor).IsWatching
+                ? CommandRejectionReason.Busy
             : FightRules.InCombat(world, context.Tick, actor) ? CommandRejectionReason.InCombat
             : world.Has<Casting>(actor) && world.Read<Casting>(actor).IsCasting ? CommandRejectionReason.AlreadyCasting
             : last != 0 && now - last < context.Tick.Rate.Hertz ? CommandRejectionReason.OnCooldown
@@ -169,10 +191,15 @@ public sealed class EmoteSystem : ISystem
             parties: _parties,
             random: ConditionRandom.For(context, actor, 0),
             tick: context.Tick,
-            day: _day);
+            day: _day
+        );
         return ConditionEvaluator.EvaluateAll(in conditions, gesture.Conditions).Passed;
     }
 
-    private static void Refuse(in SystemContext context, EntityHandle actor, uint sequence, CommandRejectionReason reason) =>
-        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+    private static void Refuse(
+        in SystemContext context,
+        EntityHandle actor,
+        uint sequence,
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 }

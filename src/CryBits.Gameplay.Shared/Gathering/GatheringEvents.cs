@@ -13,4 +13,9 @@ namespace CryBits.Gameplay.Shared.Gathering;
 /// <param name="Tick">The tick.</param>
 [Event("rpg.gathered")]
 public readonly partial record struct GatheredEvent(
-    EntityHandle Entity, ContentId<GatheringDefinition> Spot, ContentId<ItemDefinition> Item, int Amount, Tick Tick);
+    EntityHandle Entity,
+    ContentId<GatheringDefinition> Spot,
+    ContentId<ItemDefinition> Item,
+    int Amount,
+    Tick Tick
+);

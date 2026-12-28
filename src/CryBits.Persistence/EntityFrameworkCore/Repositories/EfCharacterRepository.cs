@@ -1,9 +1,9 @@
+using System.Collections.Immutable;
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore.Mapping;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
-using System.Collections.Immutable;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Repositories;
 
@@ -34,20 +34,19 @@ public sealed class EfCharacterRepository : ICharacterRepository
     }
 
     /// <inheritdoc />
-    public async Task<Result<CharacterRecord>> GetAsync(
-        Guid characterId,
-        CancellationToken cancellationToken = default)
+    public async Task<Result<CharacterRecord>> GetAsync(Guid characterId, CancellationToken cancellationToken = default)
     {
         try
         {
-            var entity = await _context.Characters
-                .AsNoTracking()
+            var entity = await _context
+                .Characters.AsNoTracking()
                 .SingleOrDefaultAsync(character => character.Id == characterId, cancellationToken)
                 .ConfigureAwait(false);
 
             return entity is null
                 ? Result<CharacterRecord>.Fail(
-                    PersistenceErrors.NotFoundError($"Character {characterId} does not exist."))
+                    PersistenceErrors.NotFoundError($"Character {characterId} does not exist.")
+                )
                 : RecordMapping.ToRecord(entity);
         }
         catch (OperationCanceledException)
@@ -56,20 +55,20 @@ public sealed class EfCharacterRepository : ICharacterRepository
         }
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
-            return Result<CharacterRecord>.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Reading a character"));
+            return Result<CharacterRecord>.Fail(Infrastructure.StorageErrors.Map(exception, "Reading a character"));
         }
     }
 
     /// <inheritdoc />
     public async Task<Result<ImmutableArray<CharacterRecord>>> ListByAccountAsync(
         Guid accountId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
-            var entities = await _context.Characters
-                .AsNoTracking()
+            var entities = await _context
+                .Characters.AsNoTracking()
                 .Where(character => character.AccountId == accountId)
                 .OrderBy(character => character.NameNormalized)
                 .ThenBy(character => character.Id)
@@ -97,14 +96,16 @@ public sealed class EfCharacterRepository : ICharacterRepository
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
             return Result<ImmutableArray<CharacterRecord>>.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Listing an account's characters"));
+                Infrastructure.StorageErrors.Map(exception, "Listing an account's characters")
+            );
         }
     }
 
     /// <inheritdoc />
     public async Task<Result<CharacterRecord>> CreateAsync(
         CharacterRecord character,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(character);
 
@@ -124,8 +125,7 @@ public sealed class EfCharacterRepository : ICharacterRepository
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
             _context.Entry(entity).State = EntityState.Detached;
-            return Result<CharacterRecord>.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Creating a character"));
+            return Result<CharacterRecord>.Fail(Infrastructure.StorageErrors.Map(exception, "Creating a character"));
         }
     }
 
@@ -133,7 +133,8 @@ public sealed class EfCharacterRepository : ICharacterRepository
     public async Task<Result<CharacterRecord>> UpdateAsync(
         CharacterRecord record,
         long expectedVersion,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(record);
 
@@ -141,34 +142,38 @@ public sealed class EfCharacterRepository : ICharacterRepository
         {
             return Result<CharacterRecord>.Fail(
                 PersistenceErrors.InvalidStateError(
-                    $"Character {record.Id} carries version {record.Version} but the update expected {expectedVersion}."));
+                    $"Character {record.Id} carries version {record.Version} but the update expected {expectedVersion}."
+                )
+            );
         }
 
         var entity = RecordMapping.ToEntity(record);
         try
         {
-            var affected = await _context.Characters
-                .Where(stored => stored.Id == record.Id && stored.Version == expectedVersion)
+            var affected = await _context
+                .Characters.Where(stored => stored.Id == record.Id && stored.Version == expectedVersion)
                 .ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(stored => stored.NameNormalized, entity.NameNormalized)
-                        .SetProperty(stored => stored.NameDisplay, entity.NameDisplay)
-                        .SetProperty(stored => stored.ClassId, entity.ClassId)
-                        .SetProperty(stored => stored.ZoneId, entity.ZoneId)
-                        .SetProperty(stored => stored.MapId, entity.MapId)
-                        .SetProperty(stored => stored.WorldX, entity.WorldX)
-                        .SetProperty(stored => stored.WorldY, entity.WorldY)
-                        .SetProperty(stored => stored.Facing, entity.Facing)
-                        .SetProperty(stored => stored.Floor, entity.Floor)
-                        .SetProperty(stored => stored.Level, entity.Level)
-                        .SetProperty(stored => stored.PlayedTicks, entity.PlayedTicks)
-                        .SetProperty(stored => stored.GoodsJson, entity.GoodsJson)
-                        .SetProperty(stored => stored.SectionsJson, entity.SectionsJson)
-                        .SetProperty(stored => stored.ContentRevision, entity.ContentRevision)
-                        .SetProperty(stored => stored.UpdatedAt, entity.UpdatedAt)
-                        .SetProperty(stored => stored.LastSeenAt, entity.LastSeenAt)
-                        .SetProperty(stored => stored.Version, expectedVersion + 1),
-                    cancellationToken)
+                    setters =>
+                        setters
+                            .SetProperty(stored => stored.NameNormalized, entity.NameNormalized)
+                            .SetProperty(stored => stored.NameDisplay, entity.NameDisplay)
+                            .SetProperty(stored => stored.ClassId, entity.ClassId)
+                            .SetProperty(stored => stored.ZoneId, entity.ZoneId)
+                            .SetProperty(stored => stored.MapId, entity.MapId)
+                            .SetProperty(stored => stored.WorldX, entity.WorldX)
+                            .SetProperty(stored => stored.WorldY, entity.WorldY)
+                            .SetProperty(stored => stored.Facing, entity.Facing)
+                            .SetProperty(stored => stored.Floor, entity.Floor)
+                            .SetProperty(stored => stored.Level, entity.Level)
+                            .SetProperty(stored => stored.PlayedTicks, entity.PlayedTicks)
+                            .SetProperty(stored => stored.GoodsJson, entity.GoodsJson)
+                            .SetProperty(stored => stored.SectionsJson, entity.SectionsJson)
+                            .SetProperty(stored => stored.ContentRevision, entity.ContentRevision)
+                            .SetProperty(stored => stored.UpdatedAt, entity.UpdatedAt)
+                            .SetProperty(stored => stored.LastSeenAt, entity.LastSeenAt)
+                            .SetProperty(stored => stored.Version, expectedVersion + 1),
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
 
             if (affected == 0)
@@ -176,8 +181,8 @@ public sealed class EfCharacterRepository : ICharacterRepository
                 return await MissingOrConflictAsync(record.Id, cancellationToken).ConfigureAwait(false);
             }
 
-            var stored = await _context.Characters
-                .AsNoTracking()
+            var stored = await _context
+                .Characters.AsNoTracking()
                 .SingleAsync(character => character.Id == record.Id, cancellationToken)
                 .ConfigureAwait(false);
             return RecordMapping.ToRecord(stored);
@@ -188,27 +193,24 @@ public sealed class EfCharacterRepository : ICharacterRepository
         }
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
-            return Result<CharacterRecord>.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Updating a character"));
+            return Result<CharacterRecord>.Fail(Infrastructure.StorageErrors.Map(exception, "Updating a character"));
         }
     }
 
     /// <inheritdoc />
-    public async Task<Result> DeleteAsync(
-        Guid characterId,
-        CancellationToken cancellationToken = default)
+    public async Task<Result> DeleteAsync(Guid characterId, CancellationToken cancellationToken = default)
     {
         try
         {
-            var affected = await _context.Characters
-                .Where(character => character.Id == characterId)
+            var affected = await _context
+                .Characters.Where(character => character.Id == characterId)
                 .ExecuteDeleteAsync(cancellationToken)
                 .ConfigureAwait(false);
 
             // A crash in between leaves a row nobody can reach, never a character without its bank.
             var owner = BankRecord.CharacterOwner(characterId);
-            await _context.Banks
-                .Where(bank => bank.Owner == owner)
+            await _context
+                .Banks.Where(bank => bank.Owner == owner)
                 .ExecuteDeleteAsync(cancellationToken)
                 .ConfigureAwait(false);
 
@@ -222,24 +224,26 @@ public sealed class EfCharacterRepository : ICharacterRepository
         }
         catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
         {
-            return Result.Fail(
-                Infrastructure.StorageErrors.Map(exception, "Deleting a character"));
+            return Result.Fail(Infrastructure.StorageErrors.Map(exception, "Deleting a character"));
         }
     }
 
     private async Task<Result<CharacterRecord>> MissingOrConflictAsync(
         Guid characterId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        var exists = await _context.Characters
-            .AsNoTracking()
+        var exists = await _context
+            .Characters.AsNoTracking()
             .AnyAsync(character => character.Id == characterId, cancellationToken)
             .ConfigureAwait(false);
 
         return Result<CharacterRecord>.Fail(
             exists
                 ? PersistenceErrors.ConflictError(
-                    $"Character {characterId} was changed by another writer; reload it and retry.")
-                : PersistenceErrors.NotFoundError($"Character {characterId} does not exist."));
+                    $"Character {characterId} was changed by another writer; reload it and retry."
+                )
+                : PersistenceErrors.NotFoundError($"Character {characterId} does not exist.")
+        );
     }
 }

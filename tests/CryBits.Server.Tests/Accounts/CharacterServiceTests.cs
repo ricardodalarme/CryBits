@@ -1,11 +1,9 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Results;
-using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
 using CryBits.Server.Accounts;
 using CryBits.Server.Sessions;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Accounts;
 
@@ -41,7 +39,8 @@ public sealed class CharacterServiceTests
             new TilePosition(1, 2),
             new WorldPosition(WorldUnits.PerTile, 2 * WorldUnits.PerTile),
             Direction.Right,
-            TestData.Revision);
+            TestData.Revision
+        );
 
         var result = await service.CreateAsync(TestData.AccountId, request, TestContext.Current.CancellationToken);
 
@@ -67,7 +66,8 @@ public sealed class CharacterServiceTests
             new WorldPosition(WorldUnits.PerTile, 2 * WorldUnits.PerTile),
             Direction.Right,
             TestData.Revision,
-            LookId: lookId);
+            LookId: lookId
+        );
 
         var result = await service.CreateAsync(TestData.AccountId, request, TestContext.Current.CancellationToken);
 
@@ -87,7 +87,8 @@ public sealed class CharacterServiceTests
             TilePosition.Zero,
             WorldPosition.Zero,
             Direction.Down,
-            TestData.Revision);
+            TestData.Revision
+        );
 
         var result = await service.CreateAsync(TestData.AccountId, request, TestContext.Current.CancellationToken);
 
@@ -109,7 +110,8 @@ public sealed class CharacterServiceTests
             TilePosition.Zero,
             WorldPosition.Zero,
             Direction.Down,
-            TestData.Revision);
+            TestData.Revision
+        );
 
         var result = await service.CreateAsync(TestData.AccountId, request, TestContext.Current.CancellationToken);
 
@@ -125,7 +127,12 @@ public sealed class CharacterServiceTests
         repository.Characters[record.Id] = record;
         var service = Service(repository);
 
-        var result = await service.SelectAsync(Guid.CreateVersion7(), record.Id, 0, TestContext.Current.CancellationToken);
+        var result = await service.SelectAsync(
+            Guid.CreateVersion7(),
+            record.Id,
+            0,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal(CharacterErrors.NotOwned, result.Error.Code);
@@ -136,7 +143,12 @@ public sealed class CharacterServiceTests
     {
         var service = Service(new FakeCharacterRepository());
 
-        var result = await service.SelectAsync(TestData.AccountId, TestData.CharacterId, 0, TestContext.Current.CancellationToken);
+        var result = await service.SelectAsync(
+            TestData.AccountId,
+            TestData.CharacterId,
+            0,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal(CharacterErrors.NotFound, result.Error.Code);
@@ -148,8 +160,15 @@ public sealed class CharacterServiceTests
         var repository = new FakeCharacterRepository();
         repository.Characters[TestData.CharacterId] = TestData.Character();
         var service = Service(repository);
-        var spawn = (await service.SelectAsync(TestData.AccountId, TestData.CharacterId, 0, TestContext.Current.CancellationToken)).Value;
-        var snapshot = new CryBits.Server.Accounts.SessionCharacter(spawn);
+        var spawn = (
+            await service.SelectAsync(
+                TestData.AccountId,
+                TestData.CharacterId,
+                0,
+                TestContext.Current.CancellationToken
+            )
+        ).Value;
+        var snapshot = new SessionCharacter(spawn);
 
         var result = await service.SaveAsync(snapshot, TestContext.Current.CancellationToken);
 
@@ -175,20 +194,37 @@ public sealed class CharacterServiceTests
     {
         var service = Service(new FakeCharacterRepository());
         var request = new CreateCharacterRequest(
-            "Hero", TestData.ClassId, TestData.Zone, new MapId(Guid.CreateVersion7()),
-            default, default, default, new ContentRevision(Guid.CreateVersion7()));
+            "Hero",
+            TestData.ClassId,
+            TestData.Zone,
+            new MapId(Guid.CreateVersion7()),
+            default,
+            default,
+            default,
+            new ContentRevision(Guid.CreateVersion7())
+        );
 
-        var results = await Task.WhenAll(Enumerable.Range(0, CharacterService.MaxPerAccount * 2).Select(index =>
-            Task.Run(
-                () => service.CreateAsync(
-                    TestData.AccountId,
-                    request with { DisplayName = $"Hero{index}" },
-                    TestContext.Current.CancellationToken),
-                TestContext.Current.CancellationToken)));
+        var results = await Task.WhenAll(
+            Enumerable
+                .Range(0, CharacterService.MaxPerAccount * 2)
+                .Select(index =>
+                    Task.Run(
+                        () =>
+                            service.CreateAsync(
+                                TestData.AccountId,
+                                request with
+                                {
+                                    DisplayName = $"Hero{index}",
+                                },
+                                TestContext.Current.CancellationToken
+                            ),
+                        TestContext.Current.CancellationToken
+                    )
+                )
+        );
 
         Assert.Equal(CharacterService.MaxPerAccount, results.Count(result => result.IsSuccess));
     }
-
 
     [Fact]
     public async Task Staff_role_read_failure_fails_selection_and_is_logged()
@@ -198,23 +234,24 @@ public sealed class CharacterServiceTests
         characterRepository.Characters[record.Id] = record;
         var staffRoles = new FakeStaffRoleRepository
         {
-            GetFailure = CryBits.Persistence.PersistenceErrors.InvalidStateError("role store down"),
+            GetFailure = Persistence.Models.PersistenceErrors.InvalidStateError("role store down"),
         };
         var logger = new RecordingCharacterLogger();
         var service = new CharacterService(
             new FakePersistenceStoreFactory(new FakeAccountRepository(), characterRepository, staffRoles: staffRoles),
-            logger: logger);
+            logger: logger
+        );
 
-        var result = await service.SelectAsync(
-            TestData.AccountId,
-            record.Id,
-            0,
-            TestContext.Current.CancellationToken);
+        var result = await service.SelectAsync(TestData.AccountId, record.Id, 0, TestContext.Current.CancellationToken);
 
         Assert.True(result.IsFailure);
         Assert.Equal(CharacterErrors.PersistenceFailed, result.Error.Code);
-        Assert.Contains(logger.Messages, message => message.Contains(TestData.AccountId.ToString("D"), StringComparison.Ordinal));
-        Assert.Contains(logger.Messages, message => message.Contains(CryBits.Persistence.PersistenceErrors.InvalidState, StringComparison.Ordinal));
+        Assert.Contains(logger.Messages, message =>
+            message.Contains(TestData.AccountId.ToString("D"), StringComparison.Ordinal)
+        );
+        Assert.Contains(logger.Messages, message =>
+            message.Contains(Persistence.Models.PersistenceErrors.InvalidState, StringComparison.Ordinal)
+        );
     }
 
     private sealed class RecordingCharacterLogger : Microsoft.Extensions.Logging.ILogger<CharacterService>
@@ -231,13 +268,12 @@ public sealed class CharacterServiceTests
             Microsoft.Extensions.Logging.EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
+            Func<TState, Exception?, string> formatter
+        ) => Messages.Add(formatter(state, exception));
     }
 
-    private static CharacterService Service(
-        ICharacterRepository repository) =>
-        new(
-            new FakePersistenceStoreFactory(new FakeAccountRepository(), repository));
+    private static CharacterService Service(ICharacterRepository repository) =>
+        new(new FakePersistenceStoreFactory(new FakeAccountRepository(), repository));
 }
 
 /// <summary>Verifies the drain-time character save.</summary>
@@ -249,15 +285,17 @@ public sealed class SessionDrainerTests
         var characters = new FakeCharacterSessionPersistence();
         var drainer = new SessionDrainer(
             characters,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<SessionDrainer>.Instance);
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<SessionDrainer>.Instance
+        );
         var actor = TestActorFactory.Create();
         var spawn = TestSpawns.Spawn(TestData.Character(), EntityKey.New());
-        var context = new CryBits.Server.Sessions.SessionDrainContext(
+        var context = new SessionDrainContext(
             actor.Id,
-            CryBits.Server.Sessions.SessionCloseReason.ClientRequest,
+            SessionCloseReason.ClientRequest,
             TestData.AccountId,
-            new CryBits.Server.Accounts.SessionCharacter(spawn),
-            actor.Observer);
+            new SessionCharacter(spawn),
+            actor.Observer
+        );
 
         await drainer.EnqueueCharacterSnapshotAsync(context, TestContext.Current.CancellationToken);
 

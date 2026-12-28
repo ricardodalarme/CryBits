@@ -1,5 +1,5 @@
-using CryBits.Content.Localization;
 using System.Collections.Immutable;
+using CryBits.Content.Localization;
 
 namespace CryBits.Content.Definitions;
 
@@ -14,13 +14,14 @@ public static class TextCodes
 
     /// <summary>The words a command shows: a line, a notice, or a question and its answers.</summary>
     /// <param name="command">The command.</param>
-    public static ImmutableArray<LocalizationKey> Keys(EventCommand? command) => command switch
-    {
-        SayCommand say => [say.Text],
-        NoticeCommand notice => [notice.Text],
-        ChoicesCommand question => [question.Text, .. question.Choices.Select(static choice => choice.Text)],
-        _ => [],
-    };
+    public static ImmutableArray<LocalizationKey> Keys(EventCommand? command) =>
+        command switch
+        {
+            SayCommand say => [say.Text],
+            NoticeCommand notice => [notice.Text],
+            ChoicesCommand question => [question.Text, .. question.Choices.Select(static choice => choice.Text)],
+            _ => [],
+        };
 
     /// <summary>The words of one node of a conversation and its answers.</summary>
     /// <param name="node">The node.</param>
@@ -31,7 +32,9 @@ public static class TextCodes
         [
             node.Text,
             .. node.Choices.Select(static choice => choice.Text),
-            .. node.Choices.Where(static choice => !choice.LockedText.IsEmpty).Select(static choice => choice.LockedText),
+            .. node
+                .Choices.Where(static choice => !choice.LockedText.IsEmpty)
+                .Select(static choice => choice.LockedText),
         ];
     }
 
@@ -76,23 +79,25 @@ public static class TextCodes
 
     private static void Collect(string text, SortedSet<string> codes)
     {
-        for (var open = text.IndexOf('{', StringComparison.Ordinal); open >= 0;)
+        for (var open = text.IndexOf('{', StringComparison.Ordinal); open >= 0; )
         {
-            var close = text.IndexOf('}', open + 1);
+            var close = text.IndexOf('}', open + 1, StringComparison.Ordinal);
             if (close < 0)
             {
                 return;
             }
 
             var code = text[(open + 1)..close];
-            if (code == "time"
+            if (
+                code == "time"
                 || code.StartsWith("var.", StringComparison.Ordinal)
-                || code.StartsWith("world.", StringComparison.Ordinal))
+                || code.StartsWith("world.", StringComparison.Ordinal)
+            )
             {
                 codes.Add(code);
             }
 
-            open = text.IndexOf('{', open + 1);
+            open = text.IndexOf('{', open + 1, StringComparison.Ordinal);
         }
     }
 }

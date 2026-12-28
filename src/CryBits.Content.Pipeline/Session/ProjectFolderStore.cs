@@ -9,18 +9,16 @@ namespace CryBits.Content.Pipeline.Session;
 /// <summary>Saves a session into its game folder.</summary>
 public sealed class ProjectFolderStore : IContentStore
 {
-    private readonly ProjectFolder _folder;
-
     /// <summary>Creates the store of an open folder.</summary>
     /// <param name="folder">The folder.</param>
     public ProjectFolderStore(ProjectFolder folder)
     {
         ArgumentNullException.ThrowIfNull(folder);
-        _folder = folder;
+        Folder = folder;
     }
 
     /// <summary>The folder.</summary>
-    public ProjectFolder Folder => _folder;
+    public ProjectFolder Folder { get; }
 
     /// <summary>The files another program changed, after a save that was refused for them.</summary>
     public IReadOnlyList<string> ChangedFiles { get; private set; } = [];
@@ -40,14 +38,15 @@ public sealed class ProjectFolderStore : IContentStore
         WrittenFiles = [];
         try
         {
-            WrittenFiles = _folder.Save(draft, overwrite);
+            WrittenFiles = Folder.Save(draft, overwrite);
         }
         catch (ProjectFolderChangedException exception)
         {
             ChangedFiles = exception.Files;
             throw new ContentConflictException(exception.Message, exception);
         }
-        catch (Exception exception) when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
+        catch (Exception exception)
+            when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
         {
             throw new ContentStoreException(exception.Message, exception);
         }
@@ -57,7 +56,7 @@ public sealed class ProjectFolderStore : IContentStore
     public IReadOnlyList<Diagnostic> Check()
     {
         var diagnostics = new CompileDiagnosticBag();
-        UiProjectLoader.Validate(_folder.Path, diagnostics, _folder.Effects);
+        UiProjectLoader.Validate(Folder.Path, diagnostics, Folder.Effects);
         return diagnostics.ToImmutableSorted();
     }
 }

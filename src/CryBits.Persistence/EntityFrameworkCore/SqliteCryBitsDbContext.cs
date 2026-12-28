@@ -14,16 +14,12 @@ public sealed class SqliteCryBitsDbContext : CryBitsDbContext
     /// <summary>Creates the context over provider options.</summary>
     /// <param name="options">The SQLite provider options.</param>
     public SqliteCryBitsDbContext(DbContextOptions<SqliteCryBitsDbContext> options)
-        : base(options)
-    {
-    }
+        : base(options) { }
 
     /// <summary>Creates the context over a connection string.</summary>
     /// <param name="connectionString">The SQLite connection string.</param>
     public SqliteCryBitsDbContext(string connectionString)
-        : base(BuildOptions(connectionString))
-    {
-    }
+        : base(BuildOptions(connectionString)) { }
 
     /// <inheritdoc />
     public override PersistenceProvider Provider => PersistenceProvider.Sqlite;
@@ -35,8 +31,6 @@ public sealed class SqliteCryBitsDbContext : CryBitsDbContext
     public static DbContextOptions<SqliteCryBitsDbContext> BuildOptions(string connectionString)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
-        return new DbContextOptionsBuilder<SqliteCryBitsDbContext>()
-            .UseSqlite(connectionString)
-            .Options;
+        return new DbContextOptionsBuilder<SqliteCryBitsDbContext>().UseSqlite(connectionString).Options;
     }
 }

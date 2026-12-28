@@ -31,4 +31,5 @@ public enum CharacterSnapshotPriority
 public sealed record CharacterSnapshotWorkItem(
     Guid CharacterId,
     Models.CharacterRecord Snapshot,
-    CharacterSnapshotPriority Priority);
+    CharacterSnapshotPriority Priority
+);

@@ -1,8 +1,8 @@
+using System.Buffers.Binary;
+using System.Collections.Immutable;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Rendering.Views;
-using System.Buffers.Binary;
-using System.Collections.Immutable;
 
 namespace CryBits.Client.Replication;
 
@@ -43,8 +43,8 @@ public sealed class ReplicaComponentReader : IReplicaComponentReader
         var offset = 0;
         while (components.Length - offset >= EntryHeaderSize)
         {
-            ushort id = BinaryPrimitives.ReadUInt16LittleEndian(components[offset..]);
-            ushort length = BinaryPrimitives.ReadUInt16LittleEndian(components[(offset + sizeof(ushort))..]);
+            var id = BinaryPrimitives.ReadUInt16LittleEndian(components[offset..]);
+            var length = BinaryPrimitives.ReadUInt16LittleEndian(components[(offset + sizeof(ushort))..]);
             offset += EntryHeaderSize;
 
             if (length > components.Length - offset)
@@ -82,7 +82,7 @@ public sealed class ReplicaComponentReader : IReplicaComponentReader
         var kept = body.ToArray();
         return new ReplicaComponent(typeof(T), held =>
         {
-            T next = held is T current ? current : default;
+            var next = held is T current ? current : default;
             _ = wire.TryRead(kept, ref next);
             return next;
         });

@@ -1,8 +1,6 @@
 using CryBits.Contracts.Modules;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Xunit;
 
 namespace CryBits.CodeGen.Tests;
 
@@ -14,23 +12,40 @@ public sealed class ContractGeneratorTests
         public readonly partial record struct Say(string Text);
         """;
 
-    private static CSharpCompilation Compile(params string[] sources) => CSharpCompilation.Create(
-        "game",
-        sources.Select(s => CSharpSyntaxTree.ParseText(s, path: $"File{s.Length}.cs")),
-        MetadataReferences.All.Append(MetadataReference.CreateFromFile(typeof(CryBits.Contracts.Modules.CommandAttribute).Assembly.Location)),
-        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+    private static CSharpCompilation Compile(params string[] sources) =>
+        CSharpCompilation.Create(
+            "game",
+            sources.Select(s => CSharpSyntaxTree.ParseText(s, path: $"File{s.Length}.cs")),
+            MetadataReferences.All.Append(MetadataReference.CreateFromFile(typeof(CommandAttribute).Assembly.Location)),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
-    private static GeneratorDriver Driver() => CSharpGeneratorDriver.Create(
-        [new ContractGenerator().AsSourceGenerator()],
-        driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
+    private static CSharpGeneratorDriver Driver() =>
+        CSharpGeneratorDriver.Create(
+            [new ContractGenerator().AsSourceGenerator()],
+            driverOptions: new GeneratorDriverOptions(
+                IncrementalGeneratorOutputKind.None,
+                trackIncrementalGeneratorSteps: true
+            )
+        );
 
     [Fact]
     public void The_generated_serializer_compiles()
     {
-        Driver().RunGeneratorsAndUpdateCompilation(Compile(Good), out var output, out var diagnostics, TestContext.Current.CancellationToken);
+        Driver()
+            .RunGeneratorsAndUpdateCompilation(
+                Compile(Good),
+                out var output,
+                out var diagnostics,
+                TestContext.Current.CancellationToken
+            );
 
         Assert.Empty(diagnostics);
-        Assert.Empty(output.GetDiagnostics(TestContext.Current.CancellationToken).Where(d => d.Severity == DiagnosticSeverity.Error));
+        Assert.Empty(
+            output
+                .GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(d => d.Severity == DiagnosticSeverity.Error)
+        );
     }
 
     [Theory]
@@ -52,7 +67,11 @@ public sealed class ContractGeneratorTests
         var error = Assert.Single(result.Diagnostics);
         Assert.Equal(id, error.Id);
         Assert.Equal(4, error.Location.GetLineSpan().StartLinePosition.Line);
-        Assert.Contains(name, error.GetMessage(System.Globalization.CultureInfo.InvariantCulture), System.StringComparison.Ordinal);
+        Assert.Contains(
+            name,
+            error.GetMessage(System.Globalization.CultureInfo.InvariantCulture),
+            StringComparison.Ordinal
+        );
     }
 
     [Theory]
@@ -75,14 +94,21 @@ public sealed class ContractGeneratorTests
         var driver = Driver().RunGenerators(compilation, token);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees[1],
-            CSharpSyntaxTree.ParseText("class Other { int _x; }", path: compilation.SyntaxTrees[1].FilePath, cancellationToken: token));
+            CSharpSyntaxTree.ParseText(
+                "class Other { int _x; }",
+                path: compilation.SyntaxTrees[1].FilePath,
+                cancellationToken: token
+            )
+        );
 
         var result = driver.RunGenerators(edited, token).GetRunResult().Results.Single();
 
         var reasons = result.TrackedSteps[ContractGenerator.ModelStep].SelectMany(s => s.Outputs).Select(o => o.Reason);
-        Assert.All(reasons, r => Assert.True(r is IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged, r.ToString()));
-        Assert.All(
-            result.TrackedOutputSteps.SelectMany(s => s.Value).SelectMany(s => s.Outputs),
-            o => Assert.Equal(IncrementalStepRunReason.Cached, o.Reason));
+        Assert.All(reasons, r =>
+            Assert.True(r is IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged, r.ToString())
+        );
+        Assert.All(result.TrackedOutputSteps.SelectMany(s => s.Value).SelectMany(s => s.Outputs), o =>
+            Assert.Equal(IncrementalStepRunReason.Cached, o.Reason)
+        );
     }
 }

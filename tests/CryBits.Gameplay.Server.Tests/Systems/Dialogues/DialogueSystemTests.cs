@@ -1,20 +1,19 @@
-using CryBits.Contracts.Modules;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Server.Quests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Gameplay.Shared.Events;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Dialogues;
 
@@ -203,7 +202,8 @@ public sealed class DialogueSystemTests
         Assert.Equal(0, log[slot].Kills(0));
         Assert.Equal(
             QuestState.Active,
-            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.KillQuest));
+            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.KillQuest)
+        );
 
         // The active greeting condition now holds, so the next interaction selects the earlier node.
         Interact(zone, player, speaker, tick: 3);
@@ -267,7 +267,13 @@ public sealed class DialogueSystemTests
         var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
         Interact(zone, player, speaker, tick: 1);
 
-        zone.AddCommand(new PlayerCommand<ChooseDialogue>(player, 2, new ChooseDialogue(DialogueQuestTestKit.GreetNode, ChooseDialogue.Leave)));
+        zone.AddCommand(
+            new PlayerCommand<ChooseDialogue>(
+                player,
+                2,
+                new ChooseDialogue(DialogueQuestTestKit.GreetNode, ChooseDialogue.Leave)
+            )
+        );
         zone.RunPhase(SystemPhase.Simulation, 2);
 
         var closed = Assert.Single(zone.Events<DialogueClosedEvent>().ToArray());
@@ -291,7 +297,8 @@ public sealed class DialogueSystemTests
             write.Value = new DialogueSession(
                 speaker,
                 new ContentId<DialogueDefinition>(Guid.Parse("4fffffff-0000-4000-8000-000000000001")),
-                0);
+                0
+            );
         }
 
         zone.AddCommand(new PlayerCommand<ChooseDialogue>(player, 2, new ChooseDialogue(0, ChooseDialogue.Leave)));
@@ -331,17 +338,19 @@ public sealed class DialogueSystemTests
                         ],
                     },
                 ],
-            });
+            }
+        );
         var zone = new DialogueQuestZone(content);
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2)));
+            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2))
+        );
         var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
         zone.AcceptQuest(player, DialogueQuestTestKit.ItemQuest);
         var inventoryBefore = zone.World.Read<InventoryState>(player);
         var logBefore = zone.World.Read<QuestLog>(player);
-        var progressionBefore = zone.World.Read<CryBits.Gameplay.Shared.Progression.ProgressionState>(player);
+        var progressionBefore = zone.World.Read<Shared.Progression.ProgressionState>(player);
 
         Interact(zone, player, speaker, tick: 1);
         var shown = Assert.Single(zone.Events<DialogueShownEvent>().ToArray());
@@ -353,10 +362,10 @@ public sealed class DialogueSystemTests
         Assert.Empty(zone.Events<DialogueShownEvent>().ToArray());
         Assert.True(inventoryBefore.Equals(zone.World.Read<InventoryState>(player)));
         Assert.True(logBefore.Equals(zone.World.Read<QuestLog>(player)));
-        Assert.True(progressionBefore.Equals(zone.World.Read<CryBits.Gameplay.Shared.Progression.ProgressionState>(player)));
+        Assert.True(progressionBefore.Equals(zone.World.Read<Shared.Progression.ProgressionState>(player)));
         Assert.Equal(2, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Pelt));
         Assert.Equal(0, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Gold));
-        Assert.Equal(0, zone.World.Read<CryBits.Gameplay.Shared.Progression.ProgressionState>(player).Experience);
+        Assert.Equal(0, zone.World.Read<Shared.Progression.ProgressionState>(player).Experience);
         Assert.Equal(0, zone.World.Read<DialogueSession>(player).Node);
         Assert.True(zone.World.Read<DialogueSession>(player).IsOpen);
     }
@@ -372,7 +381,8 @@ public sealed class DialogueSystemTests
         for (var slot = 0; slot < QuestLog.Capacity; slot++)
         {
             var unknown = new ContentId<QuestDefinition>(
-                Guid.Parse(FormattableString.Invariant($"5fffffff-0000-4000-8000-{slot:D12}")));
+                Guid.Parse(FormattableString.Invariant($"5fffffff-0000-4000-8000-{slot:D12}"))
+            );
             log = log.With(slot, new QuestEntry(unknown, 0, 0, 0, 0, Done: false));
         }
 
@@ -382,7 +392,7 @@ public sealed class DialogueSystemTests
         }
 
         var inventoryBefore = zone.World.Read<InventoryState>(player);
-        var progressionBefore = zone.World.Read<CryBits.Gameplay.Shared.Progression.ProgressionState>(player);
+        var progressionBefore = zone.World.Read<Shared.Progression.ProgressionState>(player);
         Interact(zone, player, speaker, tick: 1);
         Choose(zone, player, DialogueQuestTestKit.GreetNode, DialogueQuestTestKit.AcceptKillChoice, tick: 2);
 
@@ -390,7 +400,7 @@ public sealed class DialogueSystemTests
         Assert.Empty(zone.Events<DialogueShownEvent>().ToArray());
         Assert.True(log.Equals(zone.World.Read<QuestLog>(player)));
         Assert.True(inventoryBefore.Equals(zone.World.Read<InventoryState>(player)));
-        Assert.True(progressionBefore.Equals(zone.World.Read<CryBits.Gameplay.Shared.Progression.ProgressionState>(player)));
+        Assert.True(progressionBefore.Equals(zone.World.Read<Shared.Progression.ProgressionState>(player)));
         Assert.True(zone.World.Read<DialogueSession>(player).IsOpen);
         Assert.Equal(DialogueQuestTestKit.GreetNode, zone.World.Read<DialogueSession>(player).Node);
     }
@@ -488,25 +498,17 @@ public sealed class DialogueSystemTests
             content.Maps,
             content.Assets,
             content.Rules,
-            content.Localization);
+            content.Localization
+        );
     }
 
-    private static void Interact(
-        DialogueQuestZone zone,
-        EntityHandle actor,
-        EntityHandle target,
-        long tick)
+    private static void Interact(DialogueQuestZone zone, EntityHandle actor, EntityHandle target, long tick)
     {
         zone.AddCommand(new PlayerCommand<Interact>(actor, 1, new Interact(target)));
         zone.RunPhase(SystemPhase.Simulation, tick);
     }
 
-    private static void Choose(
-        DialogueQuestZone zone,
-        EntityHandle actor,
-        int node,
-        int choice,
-        long tick)
+    private static void Choose(DialogueQuestZone zone, EntityHandle actor, int node, int choice, long tick)
     {
         zone.AddCommand(new PlayerCommand<ChooseDialogue>(actor, (uint)tick, new ChooseDialogue(node, choice)));
         zone.RunPhase(SystemPhase.Simulation, tick);

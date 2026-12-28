@@ -1,12 +1,10 @@
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
-using CryBits.Content.Serialization;
-using CryBits.Core.Ids;
 using System.Collections;
 using System.Collections.Immutable;
 using System.Reflection;
 using System.Text.Json;
-using Xunit;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Serialization;
 
 namespace CryBits.Content.Tests.Format;
 
@@ -19,9 +17,12 @@ public sealed class ContentJsonTests
     public static TheoryData<Type> Records()
     {
         var data = new TheoryData<Type>();
-        foreach (Type type in typeof(ItemDefinition).Assembly.GetTypes()
-            .Where(type => !type.IsAbstract && IsRecordOfContent(type))
-            .OrderBy(type => type.Name, StringComparer.Ordinal))
+        foreach (
+            var type in typeof(ItemDefinition)
+                .Assembly.GetTypes()
+                .Where(type => !type.IsAbstract && IsRecordOfContent(type))
+                .OrderBy(type => type.Name, StringComparer.Ordinal)
+        )
         {
             data.Add(type);
         }
@@ -33,12 +34,12 @@ public sealed class ContentJsonTests
     [MemberData(nameof(Records))]
     public void EveryFieldSurvivesAWriteAndARead(Type type)
     {
-        object written = Filled(type, Depth)!;
-        Type declared = Family(type) ?? type;
-        JsonSerializerOptions options = ContentJson.Options();
+        var written = Filled(type, Depth)!;
+        var declared = Family(type) ?? type;
+        var options = ContentJson.Options();
 
-        byte[] json = JsonSerializer.SerializeToUtf8Bytes(written, declared, options);
-        object read = JsonSerializer.Deserialize(json, declared, options)!;
+        var json = JsonSerializer.SerializeToUtf8Bytes(written, declared, options);
+        var read = JsonSerializer.Deserialize(json, declared, options)!;
 
         AssertSame(written, read, type.Name);
     }
@@ -46,27 +47,42 @@ public sealed class ContentJsonTests
     [Fact]
     public void AFieldAtItsDefaultIsNotWritten()
     {
-        string json = JsonSerializer.Serialize<Effect>(new HealEffect(5), ContentJson.Options());
+        var json = JsonSerializer.Serialize<Effect>(new HealEffect(5), ContentJson.Options());
 
-        Assert.Equal("""{"type":"heal","amount":5}""", json);
+        Assert.Equal( /*lang=json,strict*/
+            """{"type":"heal","amount":5}""",
+            json
+        );
     }
 
     // Each of these would otherwise load as something the writer did not say: a free item, a status with no
     // name, an NPC with no health.
     [Theory]
-    [InlineData(typeof(ShopItem), """{"item":"00000000-0000-4000-8000-000000000001","sellPrice":1}""")]
-    [InlineData(typeof(StatBlock), """{"strength":1}""")]
-    [InlineData(typeof(Effect), """{"type":"change_vital","amount":5}""")]
-    [InlineData(typeof(Condition), """{"type":"has_item"}""")]
+    [InlineData(
+        typeof(ShopItem), /*lang=json,strict*/
+        """{"item":"00000000-0000-4000-8000-000000000001","sellPrice":1}"""
+    )]
+    [InlineData(
+        typeof(StatBlock), /*lang=json,strict*/
+        """{"strength":1}"""
+    )]
+    [InlineData(
+        typeof(Effect), /*lang=json,strict*/
+        """{"type":"change_vital","amount":5}"""
+    )]
+    [InlineData(
+        typeof(Condition), /*lang=json,strict*/
+        """{"type":"has_item"}"""
+    )]
     public void AFieldWithoutADefaultMustBeWritten(Type type, string json) =>
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize(json, type, ContentJson.Options()));
 
     [Fact]
     public void AValueThatMayBeNullMayBeLeftOut()
     {
-        JsonSerializerOptions options = ContentJson.Options(ContentVocabulary.BuiltIn.Register<ShoutEffect>("test.shout"));
+        var options = ContentJson.Options(ContentVocabulary.BuiltIn.Register<ShoutEffect>("test.shout"));
 
-        string json = JsonSerializer.Serialize<Effect>(new ShoutEffect(null), options);
+        var json = JsonSerializer.Serialize<Effect>(new ShoutEffect(null), options);
 
         Assert.Equal(new ShoutEffect(null), JsonSerializer.Deserialize<Effect>(json, options));
     }
@@ -79,9 +95,11 @@ public sealed class ContentJsonTests
     [Fact]
     public void HideHidesUnlessItSaysOtherwise()
     {
-        var command = (HideNpcCommand)JsonSerializer.Deserialize<EventCommand>(
-            """{"do":"hide","npc":"00000000-0000-4000-8000-000000000001"}""",
-            ContentJson.Options())!;
+        var command = (HideNpcCommand)
+            JsonSerializer.Deserialize<EventCommand>(
+                """{"do":"hide","npc":"00000000-0000-4000-8000-000000000001"}""",
+                ContentJson.Options()
+            )!;
 
         Assert.True(command.Hidden);
     }
@@ -89,21 +107,37 @@ public sealed class ContentJsonTests
     [Fact]
     public void AnEmptyOptionalTextIsNoText()
     {
-        NpcDefinition npc = JsonSerializer.Deserialize<NpcDefinition>(
-            JsonSerializer.Serialize(new
-            {
-                dialogue = "",
-                id = Guid.NewGuid(),
-                name = "npc",
-                sprite = Guid.NewGuid(),
-                behavior = "idle",
-                stats = new { strength = 0, endurance = 0, intelligence = 0, agility = 0, will = 0 },
-                vitals = new { hp = 1, mp = 0, maxHp = 1, maxMp = 0 },
-                aggroRangeTiles = 0,
-                movementSpeed = 1,
-                respawnSeconds = 1,
-            }),
-            ContentJson.Options())!;
+        var npc = JsonSerializer.Deserialize<NpcDefinition>(
+            JsonSerializer.Serialize(
+                new
+                {
+                    dialogue = "",
+                    id = Guid.NewGuid(),
+                    name = "npc",
+                    sprite = Guid.NewGuid(),
+                    behavior = "idle",
+                    stats = new
+                    {
+                        strength = 0,
+                        endurance = 0,
+                        intelligence = 0,
+                        agility = 0,
+                        will = 0,
+                    },
+                    vitals = new
+                    {
+                        hp = 1,
+                        mp = 0,
+                        maxHp = 1,
+                        maxMp = 0,
+                    },
+                    aggroRangeTiles = 0,
+                    movementSpeed = 1,
+                    respawnSeconds = 1,
+                }
+            ),
+            ContentJson.Options()
+        )!;
 
         Assert.Null(npc.Dialogue);
     }
@@ -111,9 +145,9 @@ public sealed class ContentJsonTests
     [Fact]
     public void AnUnknownFieldIsAnError()
     {
-        JsonException error = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Effect>(
-            """{"type":"heal","amout":5}""",
-            ContentJson.Options()));
+        var error = Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize<Effect>("""{"type":"heal","amout":5}""", ContentJson.Options())
+        );
 
         Assert.Contains("amout", error.Message, StringComparison.Ordinal);
     }
@@ -122,7 +156,8 @@ public sealed class ContentJsonTests
     public void AListThatIsNotWrittenReadsAsAnEmptyList()
     {
         var command = Assert.IsType<IfCommand>(
-            JsonSerializer.Deserialize<EventCommand>("""{"do":"if"}""", ContentJson.Options()));
+            JsonSerializer.Deserialize<EventCommand>("""{"do":"if"}""", ContentJson.Options())
+        );
 
         Assert.Empty(command.Conditions);
         Assert.Empty(command.Then);
@@ -130,14 +165,23 @@ public sealed class ContentJsonTests
     }
 
     [Theory]
-    [InlineData("""{"do":"repeat","commands":[null]}""")]
-    [InlineData("""{"do":"say","text":null}""")]
-    [InlineData("""{"do":"walk","direction":"up, down"}""")]
-    [InlineData("""{"do":"walk","direction":1}""")]
+    [InlineData( /*lang=json,strict*/
+        """{"do":"repeat","commands":[null]}"""
+    )]
+    [InlineData( /*lang=json,strict*/
+        """{"do":"say","text":null}"""
+    )]
+    [InlineData( /*lang=json,strict*/
+        """{"do":"walk","direction":"up, down"}"""
+    )]
+    [InlineData( /*lang=json,strict*/
+        """{"do":"walk","direction":1}"""
+    )]
     public void WhatTheOldFormatCouldNotSayIsRefused(string json)
     {
-        Exception error = Assert.ThrowsAny<Exception>(
-            () => JsonSerializer.Deserialize<EventCommand>(json, ContentJson.Options()));
+        var error = Assert.ThrowsAny<Exception>(() =>
+            JsonSerializer.Deserialize<EventCommand>(json, ContentJson.Options())
+        );
 
         Assert.True(error is JsonException or ArgumentException or InvalidOperationException, error.ToString());
     }
@@ -147,16 +191,23 @@ public sealed class ContentJsonTests
     [MemberData(nameof(Records))]
     public void NoListTakesANullEntry(Type type)
     {
-        object record = Filled(type, depth: 1)!;
-        foreach (PropertyInfo property in Fields(type).Where(property =>
-            property.PropertyType is { IsGenericType: true } list
-            && list.GetGenericTypeDefinition() == typeof(ImmutableArray<>)
-            && !list.GetGenericArguments()[0].IsValueType))
+        var record = Filled(type, depth: 1)!;
+        foreach (
+            var property in Fields(type)
+                .Where(property =>
+                    property.PropertyType is { IsGenericType: true } list
+                    && list.GetGenericTypeDefinition() == typeof(ImmutableArray<>)
+                    && !list.GetGenericArguments()[0].IsValueType
+                )
+        )
         {
-            Array nulls = Array.CreateInstance(property.PropertyType.GetGenericArguments()[0], 1);
-            object withNull = typeof(ImmutableArray).GetMethods()
-                .Single(method => method.Name == nameof(ImmutableArray.ToImmutableArray)
-                    && method.GetParameters() is [{ ParameterType.Name: "IEnumerable`1" }])
+            var nulls = Array.CreateInstance(property.PropertyType.GetGenericArguments()[0], 1);
+            var withNull = typeof(ImmutableArray)
+                .GetMethods()
+                .Single(method =>
+                    method.Name == nameof(ImmutableArray.ToImmutableArray)
+                    && method.GetParameters() is [{ ParameterType.Name: "IEnumerable`1" }]
+                )
                 .MakeGenericMethod(property.PropertyType.GetGenericArguments()[0])
                 .Invoke(null, [nulls])!;
 
@@ -168,8 +219,7 @@ public sealed class ContentJsonTests
 
     private static bool IsRecordOfContent(Type type) =>
         Family(type) is not null
-        || type.BaseType is { IsGenericType: true } parent
-            && parent.GetGenericTypeDefinition() == typeof(Definition<>);
+        || type.BaseType is { IsGenericType: true } parent && parent.GetGenericTypeDefinition() == typeof(Definition<>);
 
     private static Type? Family(Type type) =>
         typeof(Effect).IsAssignableFrom(type) ? typeof(Effect)
@@ -217,16 +267,19 @@ public sealed class ContentJsonTests
 
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ImmutableArray<>))
         {
-            Type element = type.GetGenericArguments()[0];
+            var element = type.GetGenericArguments()[0];
             var list = Array.CreateInstance(element, depth > 0 ? 1 : 0);
             if (depth > 0)
             {
                 list.SetValue(Filled(Concrete(element), depth - 1), 0);
             }
 
-            return typeof(ImmutableArray).GetMethods()
-                .Single(method => method.Name == nameof(ImmutableArray.ToImmutableArray)
-                    && method.GetParameters() is [{ ParameterType.Name: "IEnumerable`1" }])
+            return typeof(ImmutableArray)
+                .GetMethods()
+                .Single(method =>
+                    method.Name == nameof(ImmutableArray.ToImmutableArray)
+                    && method.GetParameters() is [{ ParameterType.Name: "IEnumerable`1" }]
+                )
                 .MakeGenericMethod(element)
                 .Invoke(null, [list]);
         }
@@ -236,11 +289,13 @@ public sealed class ContentJsonTests
             return Filled(Concrete(type), depth);
         }
 
-        ConstructorInfo? constructor = type.GetConstructors().MaxBy(found => found.GetParameters().Length);
-        object record = constructor is null
-            ? Activator.CreateInstance(type)!
-            : constructor.Invoke([.. constructor.GetParameters().Select(parameter => Filled(parameter.ParameterType, depth - 1))]);
-        foreach (PropertyInfo property in Fields(type))
+        var constructor = type.GetConstructors().MaxBy(found => found.GetParameters().Length);
+        var record = constructor is null
+            ? Activator.CreateInstance(type)
+            : constructor.Invoke([
+                .. constructor.GetParameters().Select(parameter => Filled(parameter.ParameterType, depth - 1)),
+            ]);
+        foreach (var property in Fields(type))
         {
             if (depth <= 0 && Family(property.PropertyType) is not null)
             {
@@ -248,9 +303,12 @@ public sealed class ContentJsonTests
             }
 
             // A look layer's order names each of the four directions once.
-            property.SetValue(record, property.Name == "DirectionOrder"
-                ? ImmutableArray.Create(3, 2, 1, 0)
-                : Filled(property.PropertyType, depth - 1));
+            property.SetValue(
+                record,
+                property.Name == "DirectionOrder"
+                    ? ImmutableArray.Create(3, 2, 1, 0)
+                    : Filled(property.PropertyType, depth - 1)
+            );
         }
 
         return record;
@@ -276,8 +334,11 @@ public sealed class ContentJsonTests
             return;
         }
 
-        Assert.True(expected.GetType() == actual.GetType(), $"{path}: {expected.GetType().Name} became {actual.GetType().Name}");
-        Type type = expected.GetType();
+        Assert.True(
+            expected.GetType() == actual.GetType(),
+            $"{path}: {expected.GetType().Name} became {actual.GetType().Name}"
+        );
+        var type = expected.GetType();
         if (type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(Guid))
         {
             Assert.True(expected.Equals(actual), $"{path}: {expected} became {actual}");
@@ -287,15 +348,17 @@ public sealed class ContentJsonTests
             object?[] before = [.. list.Cast<object?>()];
             object?[] after = [.. ((IEnumerable)actual).Cast<object?>()];
             Assert.True(before.Length == after.Length, $"{path}: {before.Length} entries became {after.Length}");
-            for (int i = 0; i < before.Length; i++)
+            for (var i = 0; i < before.Length; i++)
             {
                 AssertSame(before[i], after[i], $"{path}[{i}]");
             }
         }
         else
         {
-            foreach (PropertyInfo property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                .Where(property => property.GetIndexParameters().Length == 0))
+            foreach (
+                var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                    .Where(property => property.GetIndexParameters().Length == 0)
+            )
             {
                 AssertSame(property.GetValue(expected), property.GetValue(actual), $"{path}.{property.Name}");
             }

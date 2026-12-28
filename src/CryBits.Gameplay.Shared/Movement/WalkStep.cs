@@ -1,7 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Math;
@@ -42,7 +41,8 @@ public static class WalkStep
         return new WalkModifiers(
             (int)Math.Clamp(percent, -95, 300),
             (restrictions & StatusRestriction.CannotMove) != 0,
-            (restrictions & StatusRestriction.CannotTurn) != 0);
+            (restrictions & StatusRestriction.CannotTurn) != 0
+        );
     }
 
     /// <summary>A speed in world units per tick with the modifiers applied; a moving speed stays at least one.</summary>
@@ -79,7 +79,8 @@ public static class WalkStep
         in Position origin,
         Heading heading,
         int speed,
-        in WalkModifiers modifiers)
+        in WalkModifiers modifiers
+    )
     {
         var moved = Carry(walls, origin, heading, speed, CharacterBody.CornerNudge);
         var facing = modifiers.CannotTurn ? Direction.None : heading.Facing;
@@ -109,16 +110,25 @@ public static class WalkStep
         return at;
     }
 
-    private static Position CarryOnce(IWallGrid walls, in Position origin, Heading heading, int distance, int cornerNudge)
+    private static Position CarryOnce(
+        IWallGrid walls,
+        in Position origin,
+        Heading heading,
+        int distance,
+        int cornerNudge
+    )
     {
         var standing = walls.FloorsAt(origin.Tile);
-        var world = FreeMovementKernel.Move(
-            new FloorWalls<IWallGrid>(walls, origin.Floor, standing),
-            origin.World,
-            CharacterBody.Box,
-            heading,
-            distance,
-            cornerNudge).Position;
+        var world = FreeMovementKernel
+            .Move(
+                new FloorWalls<IWallGrid>(walls, origin.Floor, standing),
+                origin.World,
+                CharacterBody.Box,
+                heading,
+                distance,
+                cornerNudge
+            )
+            .Position;
         var tile = world.ToTile();
         if (tile == origin.Tile)
         {
@@ -134,7 +144,11 @@ public static class WalkStep
             world = MoveClear(new FloorWalls<IWallGrid>(walls, floor, under), world);
         }
 
-        return origin with { World = world, Floor = floor };
+        return origin with
+        {
+            World = world,
+            Floor = floor,
+        };
     }
 
     /// <summary>Moves a body whose centre is on an open tile out of the walls around that tile.</summary>
@@ -151,8 +165,10 @@ public static class WalkStep
         var top = tile.Y * WorldUnits.PerTile;
 
         // Which neighbours the body reaches into, and by how much.
-        var overX = Math.Max(left - (at.X - halfWidth), 0) - Math.Max(at.X + halfWidth - (left + WorldUnits.PerTile), 0);
-        var overY = Math.Max(top - (at.Y - halfHeight), 0) - Math.Max(at.Y + halfHeight - (top + WorldUnits.PerTile), 0);
+        var overX =
+            Math.Max(left - (at.X - halfWidth), 0) - Math.Max(at.X + halfWidth - (left + WorldUnits.PerTile), 0);
+        var overY =
+            Math.Max(top - (at.Y - halfHeight), 0) - Math.Max(at.Y + halfHeight - (top + WorldUnits.PerTile), 0);
         var (x, y) = (at.X, at.Y);
         if (overY != 0 && walls.IsSolid(new TilePosition(tile.X, tile.Y - Math.Sign(overY))))
         {
@@ -164,8 +180,11 @@ public static class WalkStep
             (x, overX) = (x + overX, 0);
         }
 
-        if (overX != 0 && overY != 0
-            && walls.IsSolid(new TilePosition(tile.X - Math.Sign(overX), tile.Y - Math.Sign(overY))))
+        if (
+            overX != 0
+            && overY != 0
+            && walls.IsSolid(new TilePosition(tile.X - Math.Sign(overX), tile.Y - Math.Sign(overY)))
+        )
         {
             if (Math.Abs(overY) <= Math.Abs(overX))
             {

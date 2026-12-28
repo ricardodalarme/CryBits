@@ -74,4 +74,5 @@ public readonly record struct StructuralCommandRejected(
     EntityKey Key,
     ushort ComponentId,
     StructuralCommandRejectionReason Reason,
-    int Sequence);
+    int Sequence
+);

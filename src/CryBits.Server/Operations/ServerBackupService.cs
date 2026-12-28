@@ -1,6 +1,6 @@
 using CryBits.Core.Results;
-using CryBits.Persistence.Backup;
 using CryBits.Persistence.EntityFrameworkCore;
+using CryBits.Persistence.EntityFrameworkCore.Archive;
 using CryBits.Server.Setup;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
@@ -34,7 +34,8 @@ public sealed class ServerBackupService
         ServerOptions options,
         BackupStatusTracker? status = null,
         ILogger<ServerBackupService>? logger = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null
+    )
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _status = status;
@@ -53,15 +54,15 @@ public sealed class ServerBackupService
         }
 
         var folder = _options.Backup.ResolveFolder(_options);
-        var gameFolder = string.IsNullOrWhiteSpace(_options.Game) || !Directory.Exists(_options.Game)
-            ? null
-            : _options.Game;
+        var gameFolder =
+            string.IsNullOrWhiteSpace(_options.Game) || !Directory.Exists(_options.Game) ? null : _options.Game;
         return new BackupRequest
         {
             Database = _options.ResolveConnectionString(),
-            Provider = _options.Persistence.Provider == ServerPersistenceProvider.Sqlite
-                ? PersistenceProvider.Sqlite
-                : PersistenceProvider.Postgres,
+            Provider =
+                _options.Persistence.Provider == ServerPersistenceProvider.Sqlite
+                    ? PersistenceProvider.Sqlite
+                    : PersistenceProvider.Postgres,
             GameFolder = gameFolder,
             OutputFolder = folder,
             Keep = Math.Max(1, _options.Backup.Keep),
@@ -74,15 +75,12 @@ public sealed class ServerBackupService
     /// <param name="reason">Why the backup is being taken, for the log.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>The backup result, or a stable failure.</returns>
-    public async Task<Result<BackupResult>> CreateAsync(
-        string reason,
-        CancellationToken cancellationToken = default)
+    public async Task<Result<BackupResult>> CreateAsync(string reason, CancellationToken cancellationToken = default)
     {
         var request = BuildRequest();
         if (request is null)
         {
-            return Result<BackupResult>.Fail(
-                BackupErrors.InvalidRequestError("Automatic backups are disabled."));
+            return Result<BackupResult>.Fail(BackupErrors.InvalidRequestError("Automatic backups are disabled."));
         }
 
         Result<BackupResult> result;
@@ -93,7 +91,8 @@ public sealed class ServerBackupService
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             result = Result<BackupResult>.Fail(
-                BackupErrors.RestoreFailedError("The backup threw: " + exception.Message));
+                BackupErrors.RestoreFailedError("The backup threw: " + exception.Message)
+            );
         }
 
         if (result.IsSuccess)
@@ -105,7 +104,8 @@ public sealed class ServerBackupService
                 result.Value.Path,
                 result.Value.Bytes,
                 result.Value.Verification.Summary,
-                result.Value.Kept);
+                result.Value.Kept
+            );
         }
         else
         {
@@ -114,7 +114,8 @@ public sealed class ServerBackupService
                 "Backup failed ({Reason}) with {ErrorCode}: {Message}",
                 reason,
                 result.Error.Code,
-                result.Error.Message);
+                result.Error.Message
+            );
         }
 
         return result;
@@ -131,14 +132,13 @@ public sealed class ServerBackupService
             return Result<BackupResult?>.Ok(null);
         }
 
-        var hasData = await BackupService.HasDataAsync(request.Database, request.Provider, cancellationToken)
+        var hasData = await BackupService
+            .HasDataAsync(request.Database, request.Provider, cancellationToken)
             .ConfigureAwait(false);
         if (hasData.IsFailure)
         {
             _status?.RecordFailure($"{hasData.Error.Code}: {hasData.Error.Message}");
-            _logger.LogError(
-                "The pre-version backup could not check the database: {Message}",
-                hasData.Error.Message);
+            _logger.LogError("The pre-version backup could not check the database: {Message}", hasData.Error.Message);
             return Result<BackupResult?>.Fail(hasData.Error);
         }
 
@@ -153,40 +153,49 @@ public sealed class ServerBackupService
             exclusions.Add(request.CopyTo);
         }
 
-        var databaseFile = request.Provider == PersistenceProvider.Sqlite
-            ? new SqliteConnectionStringBuilder(request.Database).DataSource
-            : null;
+        var databaseFile =
+            request.Provider == PersistenceProvider.Sqlite
+                ? new SqliteConnectionStringBuilder(request.Database).DataSource
+                : null;
         var fingerprint = BackupService.FingerprintGameFolder(
             request.GameFolder ?? string.Empty,
             exclusions,
-            string.IsNullOrWhiteSpace(databaseFile) ? null : databaseFile);
+            string.IsNullOrWhiteSpace(databaseFile) ? null : databaseFile
+        );
         var existing = BackupService.List(request.OutputFolder);
         if (existing.Length > 0)
         {
             var newest = existing[0];
-            var manifest = await _backups.ReadManifestAsync(newest.Path, request.Password, cancellationToken)
+            var manifest = await _backups
+                .ReadManifestAsync(newest.Path, request.Password, cancellationToken)
                 .ConfigureAwait(false);
             if (manifest.IsSuccess)
             {
-                _status?.Seed(new BackupResult(
-                    newest.Path,
-                    newest.Bytes,
-                    manifest.Value.Files.Length > 0 && !string.IsNullOrEmpty(request.Password),
-                    0,
-                    0,
-                    null,
-                    new BackupVerification(
+                _status?.Seed(
+                    new BackupResult(
                         newest.Path,
                         newest.Bytes,
-                        false,
-                        manifest.Value,
+                        manifest.Value.Files.Length > 0 && !string.IsNullOrEmpty(request.Password),
                         0,
                         0,
-                        false,
-                        "existing backup")));
+                        null,
+                        new BackupVerification(
+                            newest.Path,
+                            newest.Bytes,
+                            false,
+                            manifest.Value,
+                            0,
+                            0,
+                            false,
+                            "existing backup"
+                        )
+                    )
+                );
 
-                if (string.Equals(manifest.Value.EngineVersion, BackupService.EngineVersion, StringComparison.Ordinal)
-                    && string.Equals(manifest.Value.GameFingerprint, fingerprint, StringComparison.Ordinal))
+                if (
+                    string.Equals(manifest.Value.EngineVersion, BackupService.EngineVersion, StringComparison.Ordinal)
+                    && string.Equals(manifest.Value.GameFingerprint, fingerprint, StringComparison.Ordinal)
+                )
                 {
                     return Result<BackupResult?>.Ok(null);
                 }
@@ -194,9 +203,7 @@ public sealed class ServerBackupService
         }
 
         var created = await CreateAsync("before a version or game change", cancellationToken).ConfigureAwait(false);
-        return created.IsFailure
-            ? Result<BackupResult?>.Fail(created.Error)
-            : Result<BackupResult?>.Ok(created.Value);
+        return created.IsFailure ? Result<BackupResult?>.Fail(created.Error) : Result<BackupResult?>.Ok(created.Value);
     }
 
     /// <summary>Takes a backup before pending migrations change the database schema, reporting only the file path.</summary>
@@ -205,9 +212,7 @@ public sealed class ServerBackupService
     public async Task<Result<string?>> BeforeMigrationPathAsync(CancellationToken cancellationToken = default)
     {
         var result = await BeforeMigrationAsync(cancellationToken).ConfigureAwait(false);
-        return result.IsFailure
-            ? Result<string?>.Fail(result.Error)
-            : Result<string?>.Ok(result.Value?.Path);
+        return result.IsFailure ? Result<string?>.Fail(result.Error) : Result<string?>.Ok(result.Value?.Path);
     }
 
     /// <summary>Takes a backup before pending migrations change the database schema.</summary>
@@ -221,7 +226,8 @@ public sealed class ServerBackupService
             return Result<BackupResult?>.Ok(null);
         }
 
-        var hasData = await BackupService.HasDataAsync(request.Database, request.Provider, cancellationToken)
+        var hasData = await BackupService
+            .HasDataAsync(request.Database, request.Provider, cancellationToken)
             .ConfigureAwait(false);
         if (hasData.IsFailure)
         {
@@ -234,8 +240,6 @@ public sealed class ServerBackupService
         }
 
         var created = await CreateAsync("before database migration", cancellationToken).ConfigureAwait(false);
-        return created.IsFailure
-            ? Result<BackupResult?>.Fail(created.Error)
-            : Result<BackupResult?>.Ok(created.Value);
+        return created.IsFailure ? Result<BackupResult?>.Fail(created.Error) : Result<BackupResult?>.Ok(created.Value);
     }
 }

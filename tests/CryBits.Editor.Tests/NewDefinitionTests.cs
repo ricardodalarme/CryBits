@@ -1,8 +1,7 @@
+using System.Text.Json;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Serialization;
 using CryBits.Editor.Panels.Definitions.Forms;
-using System.Text.Json;
-using Xunit;
 
 namespace CryBits.Editor.Tests;
 

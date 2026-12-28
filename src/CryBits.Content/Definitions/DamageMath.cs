@@ -55,7 +55,7 @@ public static class DamageMath
             return;
         }
 
-        var result = (long)damage * factor / 1000;
+        var result = damage * factor / 1000;
         if (result < 1)
         {
             result = 1;
@@ -70,7 +70,8 @@ public static class DamageMath
     /// <returns>The first matching resistance, or <see cref="NeutralPerMille"/>.</returns>
     public static int ResistanceOf(
         ImmutableArray<DamageResistance> resistances,
-        CryBits.Core.Ids.ContentId<DamageTypeDefinition>? type)
+        Core.Ids.ContentId<DamageTypeDefinition>? type
+    )
     {
         if (type is not { } wanted || resistances.IsDefaultOrEmpty)
         {

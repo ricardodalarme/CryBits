@@ -22,4 +22,5 @@ public readonly partial record struct ChatLine(
     string Command,
     EntityKey From,
     string FromName,
-    string ToName);
+    string ToName
+);

@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Definitions;
 
@@ -188,28 +188,42 @@ public static class BehaviorRules
 
     /// <summary>The rules of a ready list.</summary>
     /// <param name="preset">The list.</param>
-    public static ImmutableArray<BehaviorRule> Preset(BehaviorPreset preset) => preset switch
-    {
-        BehaviorPreset.Coward => [Rule(BehaviorWhen.HealthBelow, BehaviorDo.Flee, value: 50), Fight, Stroll],
-        BehaviorPreset.Brawler => [Fight, Stroll],
-        BehaviorPreset.Archer => [Rule(BehaviorWhen.Fighting, BehaviorDo.KeepDistance, amount: 4), Stroll],
-        BehaviorPreset.Healer =>
-        [
-            Rule(BehaviorWhen.AllyHurt, BehaviorDo.HealAlly, value: 70, cooldown: 3),
-            Rule(BehaviorWhen.Fighting, BehaviorDo.KeepDistance, amount: 4),
-        ],
-        BehaviorPreset.Guard => [Fight, Home],
-        BehaviorPreset.PackHunter =>
-        [
-            Rule(BehaviorWhen.Fighting, BehaviorDo.CallForHelp, amount: 8, cooldown: 10),
-            Fight,
-            Stroll,
-        ],
-        BehaviorPreset.Wanderer => Wandering,
-        BehaviorPreset.ShopOwner => [Home],
-        _ => [],
-    };
+    public static ImmutableArray<BehaviorRule> Preset(BehaviorPreset preset) =>
+        preset switch
+        {
+            BehaviorPreset.Coward => [Rule(BehaviorWhen.HealthBelow, BehaviorDo.Flee, value: 50), Fight, Stroll],
+            BehaviorPreset.Brawler => [Fight, Stroll],
+            BehaviorPreset.Archer => [Rule(BehaviorWhen.Fighting, BehaviorDo.KeepDistance, amount: 4), Stroll],
+            BehaviorPreset.Healer =>
+            [
+                Rule(BehaviorWhen.AllyHurt, BehaviorDo.HealAlly, value: 70, cooldown: 3),
+                Rule(BehaviorWhen.Fighting, BehaviorDo.KeepDistance, amount: 4),
+            ],
+            BehaviorPreset.Guard => [Fight, Home],
+            BehaviorPreset.PackHunter =>
+            [
+                Rule(BehaviorWhen.Fighting, BehaviorDo.CallForHelp, amount: 8, cooldown: 10),
+                Fight,
+                Stroll,
+            ],
+            BehaviorPreset.Wanderer => Wandering,
+            BehaviorPreset.ShopOwner => [Home],
+            _ => [],
+        };
 
-    private static BehaviorRule Rule(BehaviorWhen when, BehaviorDo does, int value = 0, int amount = 0, int cooldown = 0) =>
-        new() { When = when, Do = does, Value = value, Amount = amount, CooldownSeconds = cooldown };
+    private static BehaviorRule Rule(
+        BehaviorWhen when,
+        BehaviorDo does,
+        int value = 0,
+        int amount = 0,
+        int cooldown = 0
+    ) =>
+        new()
+        {
+            When = when,
+            Do = does,
+            Value = value,
+            Amount = amount,
+            CooldownSeconds = cooldown,
+        };
 }

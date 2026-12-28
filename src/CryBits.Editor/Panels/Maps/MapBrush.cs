@@ -1,11 +1,11 @@
+using System.Collections.ObjectModel;
 using CryBits.Content.Maps;
-using CryBits.Core.Ids;
 using CryBits.Content.Pipeline.Folders;
+using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Text;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.ViewModels;
 using CryBits.Rendering.Assets;
-using System.Collections.ObjectModel;
 
 namespace CryBits.Editor.Panels.Maps;
 
@@ -26,9 +26,6 @@ public sealed class MapBrush : ViewModelBase
 
     private readonly ObservableCollection<MapPaletteEntry> _palette = [];
     private int _selectedPaletteIndex;
-    private int _paintSourceX;
-    private int _paintSourceY;
-    private TileFlags _paintFlags;
 
     /// <summary>The map palette entries, in index order.</summary>
     public IReadOnlyList<MapPaletteEntry> Entries => _palette;
@@ -49,9 +46,7 @@ public sealed class MapBrush : ViewModelBase
 
     /// <summary>The image file the tile picker shows, or <see langword="null"/>.</summary>
     public string? Image =>
-        Entry is { } entry && _assetImages is EditorAssetImageSource images
-            ? images.FileOf(entry.Asset)
-            : null;
+        Entry is { } entry && _assetImages is EditorAssetImageSource images ? images.FileOf(entry.Asset) : null;
 
     /// <summary>The selected palette entry, or <see langword="null"/> when there is nothing to paint with.</summary>
     public MapPaletteEntry? Entry
@@ -63,7 +58,7 @@ public sealed class MapBrush : ViewModelBase
                 return null;
             }
 
-            MapPaletteEntry entry = _palette[_selectedPaletteIndex];
+            var entry = _palette[_selectedPaletteIndex];
             return entry.Autotile is not null
                 ? entry.WithCell(SourceX, SourceY, TileFlags.Autotile)
                 : entry.WithCell(SourceX, SourceY, Flags);
@@ -73,10 +68,10 @@ public sealed class MapBrush : ViewModelBase
     /// <summary>The source X cell the paint tool writes inside the selected palette asset.</summary>
     public int SourceX
     {
-        get => _paintSourceX;
+        get;
         set
         {
-            if (SetProperty(ref _paintSourceX, Math.Clamp(value, 0, ushort.MaxValue)))
+            if (SetProperty(ref field, Math.Clamp(value, 0, ushort.MaxValue)))
             {
                 OnPropertyChanged(nameof(Entry));
                 OnPropertyChanged(nameof(Summary));
@@ -87,10 +82,10 @@ public sealed class MapBrush : ViewModelBase
     /// <summary>The source Y cell the paint tool writes inside the selected palette asset.</summary>
     public int SourceY
     {
-        get => _paintSourceY;
+        get;
         set
         {
-            if (SetProperty(ref _paintSourceY, Math.Clamp(value, 0, ushort.MaxValue)))
+            if (SetProperty(ref field, Math.Clamp(value, 0, ushort.MaxValue)))
             {
                 OnPropertyChanged(nameof(Entry));
                 OnPropertyChanged(nameof(Summary));
@@ -101,10 +96,10 @@ public sealed class MapBrush : ViewModelBase
     /// <summary>The flags the paint tool writes on the tile.</summary>
     public TileFlags Flags
     {
-        get => _paintFlags;
+        get;
         set
         {
-            if (SetProperty(ref _paintFlags, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(Entry));
                 OnPropertyChanged(nameof(Summary));
@@ -115,16 +110,10 @@ public sealed class MapBrush : ViewModelBase
 
     /// <summary>The paint flag choices the picker shows.</summary>
     public static IReadOnlyList<TileFlags> FlagChoices { get; } =
-    [
-        TileFlags.None,
-        TileFlags.FlipX,
-        TileFlags.FlipY,
-        TileFlags.Rotate90,
-        TileFlags.Autotile,
-        TileFlags.Animated,
-    ];
+    [TileFlags.None, TileFlags.FlipX, TileFlags.FlipY, TileFlags.Rotate90, TileFlags.Autotile, TileFlags.Animated];
 
     /// <summary>The paint flag choices exposed to the view.</summary>
+#pragma warning disable CA1822 // Public API keeps its instance signature.
     public IReadOnlyList<TileFlags> FlagOptions => FlagChoices;
 
     /// <summary>The selected paint flag index.</summary>
@@ -133,21 +122,22 @@ public sealed class MapBrush : ViewModelBase
         get => Math.Max(0, MapText.IndexOfChoice(FlagChoices, Flags));
         set => Flags = FlagChoices[Math.Clamp(value, 0, FlagChoices.Count - 1)];
     }
+#pragma warning restore CA1822
 
     /// <summary>A readable active palette summary.</summary>
-    public string Summary => Entry is { } entry
-        ? entry.Autotile is { } autotile
-            ? FormattableString.Invariant($"{entry.DisplayText} · {autotile.Tiles.Length} tiles")
-            : FormattableString.Invariant(
-                $"{entry.DisplayText} · cell {SourceX},{SourceY} · {Flags}")
-        : "No palette entry";
+    public string Summary =>
+        Entry is { } entry
+            ? entry.Autotile is { } autotile
+                ? FormattableString.Invariant($"{entry.DisplayText} · {autotile.Tiles.Length} tiles")
+                : FormattableString.Invariant($"{entry.DisplayText} · cell {SourceX},{SourceY} · {Flags}")
+            : "No palette entry";
 
     /// <summary>
     /// What can be painted: the images this map already uses, then every other tileset of the game.
     /// </summary>
     internal void Rebuild()
     {
-        MapPaletteEntry? selectedEntry = Entry;
+        var selectedEntry = Entry;
         var selected = selectedEntry?.Asset;
         var selectedAutotile = selectedEntry?.Autotile;
         var selectedTileset = selectedEntry?.Tileset;
@@ -183,12 +173,14 @@ public sealed class MapBrush : ViewModelBase
                     }
 
                     _draft.Assets.TryGet(tileset.Texture, out var descriptor);
-                    _palette.Add(new MapPaletteEntry(index, tileset.Texture, descriptor)
-                    {
-                        Name = GameText.Read(_draft.Localization, tileset.Name),
-                        Tileset = tileset,
-                        Autotile = autotile,
-                    });
+                    _palette.Add(
+                        new MapPaletteEntry(index, tileset.Texture, descriptor)
+                        {
+                            Name = GameText.Read(_draft.Localization, tileset.Name),
+                            Tileset = tileset,
+                            Autotile = autotile,
+                        }
+                    );
                 }
             }
         }
@@ -198,10 +190,12 @@ public sealed class MapBrush : ViewModelBase
         {
             for (var i = 0; i < _palette.Count; i++)
             {
-                if (_palette[i].Asset == selected &&
-                    _palette[i].Autotile is { } candidate &&
-                    candidate.Name == selectedAutotile.Name &&
-                    _palette[i].Tileset?.Id == selectedTileset?.Id)
+                if (
+                    _palette[i].Asset == selected
+                    && _palette[i].Autotile is { } candidate
+                    && candidate.Name == selectedAutotile.Name
+                    && _palette[i].Tileset?.Id == selectedTileset?.Id
+                )
                 {
                     kept = i;
                     break;
@@ -220,7 +214,8 @@ public sealed class MapBrush : ViewModelBase
             }
         }
 
-        _selectedPaletteIndex = kept >= 0 ? kept : Math.Clamp(_selectedPaletteIndex, 0, Math.Max(0, _palette.Count - 1));
+        _selectedPaletteIndex =
+            kept >= 0 ? kept : Math.Clamp(_selectedPaletteIndex, 0, Math.Max(0, _palette.Count - 1));
         OnPropertyChanged(nameof(SelectedIndex));
         OnPropertyChanged(nameof(Image));
         OnPropertyChanged(nameof(Entry));
@@ -230,10 +225,12 @@ public sealed class MapBrush : ViewModelBase
         {
             _draft.Assets.TryGet(asset, out var descriptor);
             var tileset = _draft.Definitions.Tilesets.Items.FirstOrDefault(candidate => candidate.Texture == asset);
-            _palette.Add(new MapPaletteEntry(index, asset, descriptor)
-            {
-                Name = tileset is null ? null : GameText.Read(_draft.Localization, tileset.Name),
-            });
+            _palette.Add(
+                new MapPaletteEntry(index, asset, descriptor)
+                {
+                    Name = tileset is null ? null : GameText.Read(_draft.Localization, tileset.Name),
+                }
+            );
         }
     }
 

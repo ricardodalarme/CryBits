@@ -1,18 +1,17 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Pipeline.Maps;
-using CryBits.Content.Maps;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Validation;
 
 /// <summary>The snapshot and compiled maps produced by one compile pass.</summary>
 /// <param name="Snapshot">The immutable snapshot handed to content validation.</param>
-internal sealed record SnapshotCompilation(
-    ContentSnapshot Snapshot);
+internal sealed record SnapshotCompilation(ContentSnapshot Snapshot);
 
 /// <summary>
 /// Builds the immutable <see cref="ContentSnapshot"/> the validator and the bundle writers consume.
@@ -43,7 +42,8 @@ internal static class ContentSnapshotFactory
         ImmutableArray<AssetDescriptor> assets,
         ContentRevision revision,
         ContentSchemaVersion schemaVersion,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics
+    )
     {
         ArgumentNullException.ThrowIfNull(authoring);
         ArgumentNullException.ThrowIfNull(diagnostics);
@@ -69,9 +69,11 @@ internal static class ContentSnapshotFactory
                 diagnostics.Error(
                     CompileDiagnosticCodes.DuplicateId,
                     FormattableString.Invariant(
-                        $"The map identity '{compiled.Definition.Id.Value:D}' is authored twice."),
+                        $"The map identity '{compiled.Definition.Id.Value:D}' is authored twice."
+                    ),
                     CompileSources.Map(compiled.Definition.Id.Value),
-                    "Keep one map document per map identity.");
+                    "Keep one map document per map identity."
+                );
                 continue;
             }
 
@@ -87,7 +89,8 @@ internal static class ContentSnapshotFactory
                 new MapCatalog(maps),
                 new AssetCatalog(assets),
                 authoring.Rules,
-                authoring.Localization);
+                authoring.Localization
+            );
 
             return new SnapshotCompilation(snapshot);
         }
@@ -97,12 +100,17 @@ internal static class ContentSnapshotFactory
                 CompileDiagnosticCodes.InvalidDocument,
                 "The content snapshot cannot be constructed.",
                 CompileSources.Document("definitions"),
-                "Correct the duplicate or empty identity and recompile.");
+                "Correct the duplicate or empty identity and recompile."
+            );
             return null;
         }
     }
 
-    private static List<object> Unique(ContentType list, IEnumerable<object> definitions, CompileDiagnosticBag diagnostics)
+    private static List<object> Unique(
+        ContentType list,
+        IEnumerable<object> definitions,
+        CompileDiagnosticBag diagnostics
+    )
     {
         var unique = new List<object>();
         var seen = new HashSet<Guid>();
@@ -115,7 +123,8 @@ internal static class ContentSnapshotFactory
                     CompileDiagnosticCodes.DuplicateId,
                     FormattableString.Invariant($"Two entries of '{list.ListName}' share the identity '{id:D}'."),
                     FormattableString.Invariant($"{list.ListName}/{id:D}"),
-                    "Keep one definition per identity.");
+                    "Keep one definition per identity."
+                );
                 continue;
             }
 

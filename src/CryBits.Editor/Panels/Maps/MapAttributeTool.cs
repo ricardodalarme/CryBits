@@ -21,29 +21,24 @@ public sealed class MapAttributeTool : ViewModelBase
     /// <summary>The command that stages the inspector's attribute values on the selected tile.</summary>
     public RelayCommand ApplyCommand { get; }
 
-    private bool _attributeBlocked;
-    private bool _attributeBridge;
-    private bool _attributeStairs;
-    private int _attributeLight;
-    private string _attributeTrigger = string.Empty;
-
     private static readonly LookTint?[] LightColors =
     [
-        null, new LookTint(255, 244, 220), new LookTint(120, 170, 255), new LookTint(110, 220, 130),
-        new LookTint(255, 90, 70), new LookTint(180, 110, 255),
+        null,
+        new LookTint(255, 244, 220),
+        new LookTint(120, 170, 255),
+        new LookTint(110, 220, 130),
+        new LookTint(255, 90, 70),
+        new LookTint(180, 110, 255),
     ];
-
-    private int _attributeLightColorIndex;
     private LookTint? _customLightColor;
-    private bool _attributeLightFlickers;
 
     /// <summary>Whether the attribute tool writes the blocked marker.</summary>
     public bool Blocked
     {
-        get => _attributeBlocked;
+        get;
         set
         {
-            if (SetProperty(ref _attributeBlocked, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(Summary));
             }
@@ -53,10 +48,10 @@ public sealed class MapAttributeTool : ViewModelBase
     /// <summary>Whether the attribute tool writes a bridge over the tile.</summary>
     public bool Bridge
     {
-        get => _attributeBridge;
+        get;
         set
         {
-            if (SetProperty(ref _attributeBridge, value))
+            if (SetProperty(ref field, value))
             {
                 Stairs &= !value;
                 OnPropertyChanged(nameof(Summary));
@@ -67,10 +62,10 @@ public sealed class MapAttributeTool : ViewModelBase
     /// <summary>Whether the attribute tool writes stairs up to the bridge tiles that touch the tile.</summary>
     public bool Stairs
     {
-        get => _attributeStairs;
+        get;
         set
         {
-            if (SetProperty(ref _attributeStairs, value))
+            if (SetProperty(ref field, value))
             {
                 Bridge &= !value;
                 OnPropertyChanged(nameof(Summary));
@@ -81,10 +76,10 @@ public sealed class MapAttributeTool : ViewModelBase
     /// <summary>The light the attribute tool writes. Zero emits no light.</summary>
     public int Light
     {
-        get => _attributeLight;
+        get;
         set
         {
-            if (SetProperty(ref _attributeLight, Math.Clamp(value, 0, TileAttribute.MaxLightRadius)))
+            if (SetProperty(ref field, Math.Clamp(value, 0, TileAttribute.MaxLightRadius)))
             {
                 OnPropertyChanged(nameof(Summary));
             }
@@ -93,39 +88,40 @@ public sealed class MapAttributeTool : ViewModelBase
 
     /// <summary>The names of the light colours the attribute tool offers.</summary>
     public IReadOnlyList<string> LightColorOptions { get; } =
-        ["Warm lamp", "White", "Cold blue", "Green", "Red", "Purple", "Keep the authored colour"];
+    ["Warm lamp", "White", "Cold blue", "Green", "Red", "Purple", "Keep the authored colour"];
 
     /// <summary>The chosen entry of <see cref="LightColorOptions"/>.</summary>
     public int LightColorIndex
     {
-        get => _attributeLightColorIndex;
-        set => SetProperty(ref _attributeLightColorIndex, Math.Clamp(value, 0, LightColors.Length));
+        get;
+        set => SetProperty(ref field, Math.Clamp(value, 0, LightColors.Length));
     }
 
     /// <summary>Whether the light the attribute tool writes wavers like a flame.</summary>
     public bool LightFlickers
     {
-        get => _attributeLightFlickers;
-        set => SetProperty(ref _attributeLightFlickers, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
     /// <summary>The trigger name the attribute tool writes, or the empty string for none.</summary>
     public string Trigger
     {
-        get => _attributeTrigger;
+        get;
         set
         {
-            if (SetProperty(ref _attributeTrigger, value ?? string.Empty))
+            if (SetProperty(ref field, value ?? string.Empty))
             {
                 OnPropertyChanged(nameof(Summary));
             }
         }
-    }
+    } = string.Empty;
 
     /// <summary>The attribute values the attribute tool and inspector will stage.</summary>
     public string Summary =>
         FormattableString.Invariant(
-            $"attribute editor: blocked {Blocked} · bridge {Bridge} · stairs {Stairs} · light {Light} · trigger {(Trigger.Length == 0 ? "—" : Trigger)}");
+            $"attribute editor: blocked {Blocked} · bridge {Bridge} · stairs {Stairs} · light {Light} · trigger {(Trigger.Length == 0 ? "—" : Trigger)}"
+        );
 
     /// <summary>Stages the inspector's attribute values on the selected tile.</summary>
     /// <returns><see langword="true"/> when an edit was staged.</returns>
@@ -149,21 +145,22 @@ public sealed class MapAttributeTool : ViewModelBase
 
         // Merge into the authored attribute: Spawn, Warp, and the NPC mirror are authored data, so a
         // blocked/light/trigger edit must not erase them.
-        TileAttribute current = MapEditFactory.ReadAttribute(_draft.Map, tile) ?? TileAttribute.Empty;
-        TileAttribute merged = current with
+        var current = MapEditFactory.ReadAttribute(_draft.Map, tile) ?? TileAttribute.Empty;
+        var merged = current with
         {
             Blocked = Blocked,
             Bridge = Bridge,
             Stairs = Stairs,
             Light = Light,
-            LightColor = Light == 0
-                ? null
-                : LightColorIndex < LightColors.Length ? LightColors[LightColorIndex] : _customLightColor,
+            LightColor =
+                Light == 0 ? null
+                : LightColorIndex < LightColors.Length ? LightColors[LightColorIndex]
+                : _customLightColor,
             LightFlickers = Light != 0 && LightFlickers,
             Trigger = Trigger,
         };
 
-        TileAttribute? value = merged.IsEmpty ? null : merged;
+        var value = merged.IsEmpty ? null : merged;
         return _draft.Apply(MapEditFactory.SetAttribute(_draft.Map.Definition.Id, tile, value), coalesce: false);
     }
 

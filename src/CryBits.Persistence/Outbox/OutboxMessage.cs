@@ -36,7 +36,8 @@ public sealed record OutboxMessage(
     int Attempts,
     DateTimeOffset? NextAttemptAt = null,
     string? LastError = null,
-    DateTimeOffset? DeadLetteredAt = null)
+    DateTimeOffset? DeadLetteredAt = null
+)
 {
     /// <summary>The number of failed attempts after which a message is dead-lettered.</summary>
     public const int MaxAttempts = 10;
@@ -49,51 +50,45 @@ public sealed record OutboxMessage(
     /// <summary>Banks written with this change, in the same transaction.</summary>
     public ImmutableArray<BankRecord> Banks { get; init; } = [];
 
-    private readonly Guid _id = ModelValidation.RequireId(Id, nameof(Id));
-    private readonly string _type = ModelValidation.RequireText(Type, nameof(Type));
-    private readonly string _payloadJson = ModelValidation.RequireText(PayloadJson, nameof(PayloadJson));
-    private readonly int _attempts = ValidateAttempts(Attempts);
-    private readonly string? _lastError = OptionalText(LastError, nameof(LastError));
-
     /// <summary>The message identity used for idempotency.</summary>
     /// <exception cref="ArgumentException">The identity is empty.</exception>
     public Guid Id
     {
-        get => _id;
-        init => _id = ModelValidation.RequireId(value, nameof(Id));
-    }
+        get;
+        init => field = ModelValidation.RequireId(value, nameof(Id));
+    } = ModelValidation.RequireId(Id, nameof(Id));
 
     /// <summary>The stable message type name.</summary>
     /// <exception cref="ArgumentException">The value is blank.</exception>
     public string Type
     {
-        get => _type;
-        init => _type = ModelValidation.RequireText(value, nameof(Type));
-    }
+        get;
+        init => field = ModelValidation.RequireText(value, nameof(Type));
+    } = ModelValidation.RequireText(Type, nameof(Type));
 
     /// <summary>The opaque message payload.</summary>
     /// <exception cref="ArgumentException">The value is blank.</exception>
     public string PayloadJson
     {
-        get => _payloadJson;
-        init => _payloadJson = ModelValidation.RequireText(value, nameof(PayloadJson));
-    }
+        get;
+        init => field = ModelValidation.RequireText(value, nameof(PayloadJson));
+    } = ModelValidation.RequireText(PayloadJson, nameof(PayloadJson));
 
     /// <summary>The number of failed delivery attempts.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
     public int Attempts
     {
-        get => _attempts;
-        init => _attempts = ValidateAttempts(value);
-    }
+        get;
+        init => field = ValidateAttempts(value);
+    } = ValidateAttempts(Attempts);
 
     /// <summary>The last delivery failure detail, or <see langword="null"/>.</summary>
     /// <exception cref="ArgumentException">The value is present but blank.</exception>
     public string? LastError
     {
-        get => _lastError;
-        init => _lastError = OptionalText(value, nameof(LastError));
-    }
+        get;
+        init => field = OptionalText(value, nameof(LastError));
+    } = OptionalText(LastError, nameof(LastError));
 
     /// <summary>Returns <see langword="true"/> when the message has already been processed.</summary>
     public bool IsProcessed => ProcessedAt is not null;
@@ -138,7 +133,8 @@ public sealed record OutboxMessage(
     public OutboxMessage RecordFailedAttempt(
         DateTimeOffset failedAt,
         DateTimeOffset? nextAttemptAt = null,
-        string? lastError = null)
+        string? lastError = null
+    )
     {
         EnsureCanFail();
 

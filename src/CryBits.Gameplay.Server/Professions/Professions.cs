@@ -14,12 +14,19 @@ internal static class ProfessionPractice
 {
     /// <summary>Whether the character is good enough. Something with no profession asks nothing.</summary>
     public static bool Reaches(
-        World world, ContentSnapshot content, EntityHandle actor, ContentId<ProfessionDefinition>? profession, int needed) =>
+        World world,
+        ContentSnapshot content,
+        EntityHandle actor,
+        ContentId<ProfessionDefinition>? profession,
+        int needed
+    ) =>
         profession is not { } id
         || needed <= 1
-        || (content.Definitions.Professions.TryGet(id, out var definition)
+        || (
+            content.Definitions.Professions.TryGet(id, out var definition)
             && world.Has<ProfessionBook>(actor)
-            && ProfessionRules.Level(definition, world.Read<ProfessionBook>(actor).Experience(id)) >= needed);
+            && ProfessionRules.Level(definition, world.Read<ProfessionBook>(actor).Experience(id)) >= needed
+        );
 
     /// <summary>Gives the experience of one thing done, and tells of a new level.</summary>
     public static void Practise(
@@ -27,13 +34,16 @@ internal static class ProfessionPractice
         EntityHandle actor,
         ContentId<ProfessionDefinition>? profession,
         int needed,
-        int experience)
+        int experience
+    )
     {
         var world = context.World;
-        if (profession is not { } id
+        if (
+            profession is not { } id
             || experience <= 0
             || !context.Content.Definitions.Professions.TryGet(id, out var definition)
-            || !world.Has<ProfessionBook>(actor))
+            || !world.Has<ProfessionBook>(actor)
+        )
         {
             return;
         }
@@ -74,7 +84,9 @@ public sealed class ProfessionServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server.SendEvent<ProfessionLevelEvent>(static (in ProfessionLevelEvent f, IEventViewer viewer) =>
-            f.Entity == viewer.Player && viewer.Sees(f.Entity));
+        server.SendEvent(
+            static (in ProfessionLevelEvent f, IEventViewer viewer) =>
+                f.Entity == viewer.Player && viewer.Sees(f.Entity)
+        );
     }
 }

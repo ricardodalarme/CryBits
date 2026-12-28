@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Workspace.Diffs;
@@ -6,8 +8,6 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Content.Pipeline.Session;
 
@@ -37,10 +37,7 @@ public enum SaveOutcome
 /// <param name="Outcome">How it ended.</param>
 /// <param name="Diagnostics">The problems found, when the draft was checked.</param>
 /// <param name="Message">What to tell the game maker.</param>
-public sealed record SaveResult(
-    SaveOutcome Outcome,
-    ImmutableArray<Diagnostic> Diagnostics,
-    string Message);
+public sealed record SaveResult(SaveOutcome Outcome, ImmutableArray<Diagnostic> Diagnostics, string Message);
 
 /// <summary>One open game being edited: edit, undo, check and save.</summary>
 public interface IProjectSession : IDisposable

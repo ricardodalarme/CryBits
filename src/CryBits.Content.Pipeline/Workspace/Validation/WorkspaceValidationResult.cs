@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Pipeline.Workspace.Validation;
 
@@ -23,12 +23,11 @@ public sealed record WorkspaceValidationResult
     public ImmutableArray<Diagnostic> Diagnostics { get; }
 
     /// <summary>The number of blocking diagnostics.</summary>
-    public int ErrorCount => Diagnostics.Count(static diagnostic =>
-        diagnostic.Severity == DiagnosticSeverity.Error);
+    public int ErrorCount => Diagnostics.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 
     /// <summary>The number of warning diagnostics.</summary>
-    public int WarningCount => Diagnostics.Count(static diagnostic =>
-        diagnostic.Severity == DiagnosticSeverity.Warning);
+    public int WarningCount =>
+        Diagnostics.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning);
 
     /// <summary>Returns <see langword="true"/> when the draft has a blocking diagnostic.</summary>
     public bool HasErrors => ErrorCount > 0;
@@ -42,7 +41,7 @@ public sealed record WorkspaceValidationResult
     internal static WorkspaceValidationResult FromReport(ValidationReport report)
     {
         ArgumentNullException.ThrowIfNull(report);
-        return new WorkspaceValidationResult(report, ImmutableArray.CreateRange(report.Diagnostics));
+        return new WorkspaceValidationResult(report, [.. report.Diagnostics]);
     }
 
     /// <summary>Adds diagnostics from a check outside the snapshot, such as the interface folder.</summary>
@@ -51,6 +50,6 @@ public sealed record WorkspaceValidationResult
     /// <returns>The combined result.</returns>
     internal static WorkspaceValidationResult WithDiagnostics(
         WorkspaceValidationResult result,
-        ImmutableArray<Diagnostic> extra) =>
-        extra.IsEmpty ? result : new WorkspaceValidationResult(result.Report, result.Diagnostics.AddRange(extra));
+        ImmutableArray<Diagnostic> extra
+    ) => extra.IsEmpty ? result : new WorkspaceValidationResult(result.Report, result.Diagnostics.AddRange(extra));
 }

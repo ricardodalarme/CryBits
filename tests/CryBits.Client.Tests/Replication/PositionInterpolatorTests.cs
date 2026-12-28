@@ -14,7 +14,7 @@ public sealed class PositionInterpolatorTests
     {
         var history = History();
 
-        PositionView position = PositionInterpolator.Interpolate(history, 10 * Units, out int fraction);
+        var position = PositionInterpolator.Interpolate(history, 10 * Units, out var fraction);
 
         Assert.Equal(0, fraction);
         Assert.Equal(new TilePosition(2, 2), position.Tile);
@@ -27,7 +27,7 @@ public sealed class PositionInterpolatorTests
     {
         var history = History();
 
-        PositionView position = PositionInterpolator.Interpolate(history, (10 * Units) + (Units / 2), out int fraction);
+        var position = PositionInterpolator.Interpolate(history, (10 * Units) + (Units / 2), out var fraction);
 
         Assert.Equal(PositionInterpolator.FractionScale / 2, fraction);
         Assert.Equal(new WorldPosition(3072, 2560), position.World);
@@ -40,7 +40,7 @@ public sealed class PositionInterpolatorTests
     {
         var history = History();
 
-        PositionView position = PositionInterpolator.Interpolate(history, 11 * Units, out int fraction);
+        var position = PositionInterpolator.Interpolate(history, 11 * Units, out var fraction);
 
         Assert.Equal(PositionInterpolator.FractionScale, fraction);
         Assert.Equal(new WorldPosition(3584, 2560), position.World);
@@ -52,7 +52,7 @@ public sealed class PositionInterpolatorTests
     {
         var history = History();
 
-        PositionView position = PositionInterpolator.Interpolate(history, 0);
+        var position = PositionInterpolator.Interpolate(history, 0);
 
         Assert.Equal(history[0].Value, position);
     }
@@ -62,7 +62,7 @@ public sealed class PositionInterpolatorTests
     {
         var history = History();
 
-        PositionView position = PositionInterpolator.Interpolate(history, 1_000 * Units);
+        var position = PositionInterpolator.Interpolate(history, 1_000 * Units);
 
         Assert.Equal(history[^1].Value, position);
     }
@@ -70,8 +70,7 @@ public sealed class PositionInterpolatorTests
     [Fact]
     public void Interpolate_WithOneSample_ReturnsIt()
     {
-        IReadOnlyList<SnapshotSample<PositionView>> samples =
-            [new SnapshotSample<PositionView>(4, 1, Sample(1, 1))];
+        IReadOnlyList<SnapshotSample<PositionView>> samples = [new SnapshotSample<PositionView>(4, 1, Sample(1, 1))];
 
         Assert.Equal(samples[0].Value, PositionInterpolator.Interpolate(samples, 0));
         Assert.Equal(samples[0].Value, PositionInterpolator.Interpolate(samples, 4 * Units));
@@ -94,7 +93,7 @@ public sealed class PositionInterpolatorTests
             new SnapshotSample<PositionView>(12, 3, Sample(1, 1)),
         ];
 
-        PositionView position = PositionInterpolator.Interpolate(samples, (11 * Units) + (Units / 2), out int fraction);
+        var position = PositionInterpolator.Interpolate(samples, (11 * Units) + (Units / 2), out var fraction);
 
         Assert.Equal(PositionInterpolator.FractionScale / 2, fraction);
         Assert.Equal(new TilePosition(1, 0), position.Tile);
@@ -144,7 +143,7 @@ public sealed class PositionInterpolatorTests
     public void HugeTicks_SaturateInsteadOfThrowing()
     {
         // The tick comes from the wire: a hostile value must clamp the render window, not fault a frame.
-        long saturated = PositionInterpolator.TickToUnits(ulong.MaxValue);
+        var saturated = PositionInterpolator.TickToUnits(ulong.MaxValue);
 
         Assert.True(saturated <= long.MaxValue);
         Assert.Equal(PositionInterpolator.TickToUnits(PositionInterpolator.MaxTick), saturated);
@@ -156,7 +155,7 @@ public sealed class PositionInterpolatorTests
             new SnapshotSample<PositionView>(ulong.MaxValue, 2, Sample(4, 4)),
         ];
 
-        PositionView clamped = PositionInterpolator.Interpolate(samples, long.MaxValue);
+        var clamped = PositionInterpolator.Interpolate(samples, long.MaxValue);
         Assert.Equal(samples[^1].Value, clamped);
 
         var clock = new InterpolationClock(delayTicks: 1);
@@ -190,6 +189,7 @@ public sealed class PositionInterpolatorTests
         return new PositionView(
             new TilePosition(tileX, tileY),
             new WorldPosition((tileX * WorldUnits.PerTile) + 512, (tileY * WorldUnits.PerTile) + 512),
-            Direction.Right);
+            Direction.Right
+        );
     }
 }

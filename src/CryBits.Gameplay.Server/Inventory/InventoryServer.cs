@@ -10,7 +10,6 @@ public sealed class InventoryServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server
-            .SendEvent<ItemUsedEvent>(static (in ItemUsedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
+        server.SendEvent(static (in ItemUsedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
     }
 }

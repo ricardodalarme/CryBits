@@ -8,13 +8,42 @@ namespace CryBits.Client.Shops;
 public sealed class ShopsClient : IClientModule
 {
     /// <inheritdoc />
-    public void Configure(ClientBuilder client) => client
-        .HandleEvent<ShopOpenedEvent>(static (opened, events) => events.Publish(
-            ClientEvent.ShopOpened((ulong)opened.Tick.Value, events.KeyOf(opened.Entity), opened.Shop)))
-        .HandleEvent<ShopClosedEvent>(static (closed, events) => events.Publish(
-            ClientEvent.ShopClosed((ulong)closed.Tick.Value, events.KeyOf(closed.Entity))))
-        .HandleEvent<ShopPurchaseEvent>(static (sale, events) => events.Publish(ClientEvent.Shop(
-            (ulong)sale.Tick.Value, events.KeyOf(sale.Entity), sale.Item, sale.Amount, sale.TotalPrice, bought: true)))
-        .HandleEvent<ShopSaleEvent>(static (sale, events) => events.Publish(ClientEvent.Shop(
-            (ulong)sale.Tick.Value, events.KeyOf(sale.Entity), sale.Item, sale.Amount, sale.TotalPrice, bought: false)));
+    public void Configure(ClientBuilder client) =>
+        client
+            .HandleEvent<ShopOpenedEvent>(
+                static (opened, events) =>
+                    events.Publish(
+                        ClientEvent.ShopOpened((ulong)opened.Tick.Value, events.KeyOf(opened.Entity), opened.Shop)
+                    )
+            )
+            .HandleEvent<ShopClosedEvent>(
+                static (closed, events) =>
+                    events.Publish(ClientEvent.ShopClosed((ulong)closed.Tick.Value, events.KeyOf(closed.Entity)))
+            )
+            .HandleEvent<ShopPurchaseEvent>(
+                static (sale, events) =>
+                    events.Publish(
+                        ClientEvent.Shop(
+                            (ulong)sale.Tick.Value,
+                            events.KeyOf(sale.Entity),
+                            sale.Item,
+                            sale.Amount,
+                            sale.TotalPrice,
+                            bought: true
+                        )
+                    )
+            )
+            .HandleEvent<ShopSaleEvent>(
+                static (sale, events) =>
+                    events.Publish(
+                        ClientEvent.Shop(
+                            (ulong)sale.Tick.Value,
+                            events.KeyOf(sale.Entity),
+                            sale.Item,
+                            sale.Amount,
+                            sale.TotalPrice,
+                            bought: false
+                        )
+                    )
+            );
 }

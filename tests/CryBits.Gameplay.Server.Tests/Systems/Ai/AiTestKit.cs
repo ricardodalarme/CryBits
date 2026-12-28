@@ -1,30 +1,29 @@
-using CryBits.Gameplay.Server.Registration;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Server.Ai;
-using CryBits.Gameplay.Server.Movement;
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Buffers;
+using CryBits.Gameplay.Server.Ai;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Server.Tests.Systems.Core;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using System.Collections.Immutable;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Ai;
 
@@ -56,20 +55,20 @@ internal static class AiTestKit
     internal static readonly ContentId<ClassDefinition> HeroClass = CoreSystemTestKit.ClassId;
 
     /// <summary>An aggressive NPC with a four-tile aggro range.</summary>
-    internal static readonly ContentId<NpcDefinition> AggressiveNpc =
-        new(Guid.Parse("33333333-4444-4555-8666-777777777701"));
+    internal static readonly ContentId<NpcDefinition> AggressiveNpc = new(
+        Guid.Parse("33333333-4444-4555-8666-777777777701")
+    );
 
     /// <summary>A wandering NPC.</summary>
-    internal static readonly ContentId<NpcDefinition> WanderNpc =
-        new(Guid.Parse("33333333-4444-4555-8666-777777777702"));
+    internal static readonly ContentId<NpcDefinition> WanderNpc = new(
+        Guid.Parse("33333333-4444-4555-8666-777777777702")
+    );
 
     /// <summary>A fleeing NPC.</summary>
-    internal static readonly ContentId<NpcDefinition> FleeNpc =
-        new(Guid.Parse("33333333-4444-4555-8666-777777777703"));
+    internal static readonly ContentId<NpcDefinition> FleeNpc = new(Guid.Parse("33333333-4444-4555-8666-777777777703"));
 
     /// <summary>An idle NPC.</summary>
-    internal static readonly ContentId<NpcDefinition> IdleNpc =
-        new(Guid.Parse("33333333-4444-4555-8666-777777777704"));
+    internal static readonly ContentId<NpcDefinition> IdleNpc = new(Guid.Parse("33333333-4444-4555-8666-777777777704"));
 
     /// <summary>The tile the map is centred on for most fixtures.</summary>
     internal static readonly TilePosition Center = new(4, 4);
@@ -102,10 +101,10 @@ internal static class AiTestKit
         ZoneId? secondMapZone = null,
         ClockRules clock = default,
         NpcPresence aggressiveAppears = NpcPresence.Always,
-        Func<TilePosition, TileAttribute?>? attributes = null)
+        Func<TilePosition, TileAttribute?>? attributes = null
+    )
     {
-        var classes = new DefinitionCatalog<ClassDefinition>(
-        [
+        var classes = new DefinitionCatalog<ClassDefinition>([
             new ClassDefinition
             {
                 Id = HeroClass,
@@ -120,9 +119,11 @@ internal static class AiTestKit
             },
         ]);
 
-        var npcs = new DefinitionCatalog<NpcDefinition>(
-        [
-            Npc(AggressiveNpc, NpcBehavior.Aggressive, npcSpeed, aggroRangeTiles) with { Appears = aggressiveAppears },
+        var npcs = new DefinitionCatalog<NpcDefinition>([
+            Npc(AggressiveNpc, NpcBehavior.Aggressive, npcSpeed, aggroRangeTiles) with
+            {
+                Appears = aggressiveAppears,
+            },
             Npc(WanderNpc, NpcBehavior.Wander),
             Npc(FleeNpc, NpcBehavior.Flee),
             Npc(IdleNpc, NpcBehavior.Idle),
@@ -134,7 +135,8 @@ internal static class AiTestKit
             new VitalsRules(0, 0, 0),
             GameRules.Default.Progression,
             GameRules.Default.Loot,
-            GameRules.Default.Shops)
+            GameRules.Default.Shops
+        )
         {
             Clock = clock,
         };
@@ -147,11 +149,21 @@ internal static class AiTestKit
                 DefinitionCatalog<ItemDefinition>.Empty,
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
-                DefinitionCatalog<TilesetDefinition>.Empty),
-            NewMapCatalog(blocked, placements, includeSecondMap, secondPlacements, bounds, secondMapZone, attributes: attributes),
+                DefinitionCatalog<TilesetDefinition>.Empty
+            ),
+            NewMapCatalog(
+                blocked,
+                placements,
+                includeSecondMap,
+                secondPlacements,
+                bounds,
+                secondMapZone,
+                attributes: attributes
+            ),
             AssetCatalog.Empty,
             rules,
-            LocalizationSet.Empty);
+            LocalizationSet.Empty
+        );
     }
 
     /// <summary>Creates one NPC definition with the requested behaviour.</summary>
@@ -159,19 +171,21 @@ internal static class AiTestKit
         ContentId<NpcDefinition> id,
         NpcBehavior behavior,
         int speed = 64,
-        int aggroRangeTiles = 4) => new()
-    {
-        Id = id,
-        Name = new LocalizationKey("npc.ai.name"),
-        Sprite = CoreSystemTestKit.Asset,
-        Behavior = behavior,
-        Stats = new StatBlock(1, 1, 1, 1, 1),
-        Vitals = new Content.Definitions.Vitals(20, 0, 20, 0),
-        AggroRangeTiles = aggroRangeTiles,
-        MovementSpeed = speed,
-        ExperienceReward = 10,
-        RespawnSeconds = 2,
-    };
+        int aggroRangeTiles = 4
+    ) =>
+        new()
+        {
+            Id = id,
+            Name = new LocalizationKey("npc.ai.name"),
+            Sprite = CoreSystemTestKit.Asset,
+            Behavior = behavior,
+            Stats = new StatBlock(1, 1, 1, 1, 1),
+            Vitals = new Content.Definitions.Vitals(20, 0, 20, 0),
+            AggroRangeTiles = aggroRangeTiles,
+            MovementSpeed = speed,
+            ExperienceReward = 10,
+            RespawnSeconds = 2,
+        };
 
     /// <summary>Creates a single-chunk map catalog over an eight-by-eight map.</summary>
     /// <param name="blocked">The statically blocked tiles, or <see langword="null"/>.</param>
@@ -191,9 +205,13 @@ internal static class AiTestKit
         ImmutableArray<NpcPlacement>? secondPlacements = null,
         TileRect? bounds = null,
         ZoneId? secondMapZone = null,
-        Func<TilePosition, TileAttribute?>? attributes = null)
+        Func<TilePosition, TileAttribute?>? attributes = null
+    )
     {
-        var maps = new List<MapContent> { CreateMap(Map, Zone, "ai-kit-chunk", blocked, placements, bounds, attributes) };
+        var maps = new List<MapContent>
+        {
+            CreateMap(Map, Zone, "ai-kit-chunk", blocked, placements, bounds, attributes),
+        };
 
         if (includeSecondMap)
         {
@@ -204,7 +222,9 @@ internal static class AiTestKit
                     "ai-kit-chunk-2",
                     blocked: null,
                     secondPlacements,
-                    bounds));
+                    bounds
+                )
+            );
         }
 
         return new MapCatalog(maps);
@@ -212,7 +232,9 @@ internal static class AiTestKit
 
     /// <summary>Creates one published eight-by-eight map with a single chunk.</summary>
     private static ImmutableDictionary<int, TileAttribute> Attributes(
-        ChunkCoord coordinate, Func<TilePosition, TileAttribute?>? attributes)
+        ChunkCoord coordinate,
+        Func<TilePosition, TileAttribute?>? attributes
+    )
     {
         var authored = ImmutableDictionary.CreateBuilder<int, TileAttribute>();
         for (var y = 0; attributes is not null && y < TileGeometry.ChunkSizeInTiles; y++)
@@ -236,7 +258,8 @@ internal static class AiTestKit
         Func<TilePosition, bool>? blocked,
         ImmutableArray<NpcPlacement>? placements,
         TileRect? mapBounds,
-        Func<TilePosition, TileAttribute?>? attributes = null)
+        Func<TilePosition, TileAttribute?>? attributes = null
+    )
     {
         var bounds = mapBounds ?? new TileRect(0, 0, 8, 8);
         var coordinate = new ChunkCoord(0, 0);
@@ -261,7 +284,8 @@ internal static class AiTestKit
             TileLayer.Empty,
             TileLayer.Empty,
             collision,
-            Attributes(coordinate, attributes));
+            Attributes(coordinate, attributes)
+        );
 
         var definition = new MapDefinition
         {
@@ -301,7 +325,13 @@ internal static class AiTestKit
         AddPlayer(zone.World, zone.Spatial, key, tile, hp);
 
     /// <summary>Adds an idle player to a world and indexes it.</summary>
-    internal static EntityHandle AddPlayer(World world, ZoneSpatialIndex spatial, int key, TilePosition tile, int hp = 100)
+    internal static EntityHandle AddPlayer(
+        World world,
+        ZoneSpatialIndex spatial,
+        int key,
+        TilePosition tile,
+        int hp = 100
+    )
     {
         var handle = world.Create(Key(key));
         var position = new Position(Map, tile.ToWorldCenter(), Direction.Down);
@@ -321,8 +351,8 @@ internal static class AiTestKit
         int key,
         TilePosition tile,
         ContentId<NpcDefinition> definition,
-        int hp = 20) =>
-        AddNpc(zone.World, zone.Spatial, key, tile, definition, hp);
+        int hp = 20
+    ) => AddNpc(zone.World, zone.Spatial, key, tile, definition, hp);
 
     /// <summary>Adds an NPC to a world and indexes it.</summary>
     internal static EntityHandle AddNpc(
@@ -332,7 +362,8 @@ internal static class AiTestKit
         TilePosition tile,
         ContentId<NpcDefinition> definition,
         int hp = 20,
-        MapId? map = null)
+        MapId? map = null
+    )
     {
         var handle = world.Create(Key(key));
         var position = new Position(map ?? Map, tile.ToWorldCenter(), Direction.Down);
@@ -363,12 +394,7 @@ internal sealed class AiZone
         Boundary = new BuffersPhaseBoundary(World);
         Random = new ZoneRandomStreams(AiTestKit.WorldSeed, AiTestKit.Zone);
 
-        ISystem[] systems =
-        [
-            new AggroSystem(),
-            Brain,
-            new MovementSystem(),
-        ];
+        ISystem[] systems = [new AggroSystem(), Brain, new MovementSystem()];
 
         var descriptors = new SystemDescriptor[systems.Length];
         for (var index = 0; index < systems.Length; index++)
@@ -422,14 +448,11 @@ internal sealed class AiZone
         new(
             World,
             Content,
-            new TickContext(
-                new Tick(tick),
-                new TickRate(30),
-                AiTestKit.Revision,
-                AiTestKit.WorldSeed),
+            new TickContext(new Tick(tick), new TickRate(30), AiTestKit.Revision, AiTestKit.WorldSeed),
             Spatial,
             Random,
             Boundary.Commands,
             Boundary.Events,
-            Boundary.Structural);
+            Boundary.Structural
+        );
 }

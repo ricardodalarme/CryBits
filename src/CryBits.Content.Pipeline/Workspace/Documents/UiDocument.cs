@@ -1,5 +1,5 @@
-using CryBits.Core.Hashing;
 using System.Collections.Immutable;
+using CryBits.Core.Hashing;
 
 namespace CryBits.Content.Pipeline.Workspace.Documents;
 
@@ -28,8 +28,6 @@ namespace CryBits.Content.Pipeline.Workspace.Documents;
 /// </remarks>
 public sealed record UiDocument
 {
-    private readonly ImmutableArray<byte> _payload;
-
     /// <summary>Creates a UI document.</summary>
     /// <param name="id">The document identity. It must not be empty.</param>
     /// <param name="payload">The canonical encoded document payload.</param>
@@ -38,20 +36,18 @@ public sealed record UiDocument
     {
         if (id.IsEmpty)
         {
-            throw new ArgumentException(
-                "A UI document requires a non-empty identity.",
-                nameof(id));
+            throw new ArgumentException("A UI document requires a non-empty identity.", nameof(id));
         }
 
         Id = id;
-        _payload = payload.IsDefault ? [] : payload;
+        Payload = payload.IsDefault ? [] : payload;
     }
 
     /// <summary>The document identity.</summary>
     public UiDocumentId Id { get; }
 
     /// <summary>The canonical encoded document payload.</summary>
-    public ImmutableArray<byte> Payload => _payload;
+    public ImmutableArray<byte> Payload { get; }
 
     /// <inheritdoc />
     public bool Equals(UiDocument? other) =>

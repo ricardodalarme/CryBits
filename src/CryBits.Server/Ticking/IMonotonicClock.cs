@@ -8,7 +8,7 @@ namespace CryBits.Server.Ticking;
 /// <remarks>
 /// <para>
 /// The tick driver is the only component allowed to read a clock. Simulation systems read the tick number
-/// from <see cref="CryBits.Core.Time.TickContext"/> and never a timestamp, so authority stays replayable
+/// from <see cref="Core.Time.TickContext"/> and never a timestamp, so authority stays replayable
 /// while the driver still has an exact, monotonic deadline.
 /// </para>
 /// <para>
@@ -58,9 +58,7 @@ public sealed class StopwatchMonotonicClock : IMonotonicClock
 
     /// <inheritdoc />
     public Task WaitAsync(TimeSpan duration, CancellationToken cancellationToken) =>
-        duration <= TimeSpan.Zero
-            ? Task.CompletedTask
-            : Task.Delay(duration, cancellationToken);
+        duration <= TimeSpan.Zero ? Task.CompletedTask : Task.Delay(duration, cancellationToken);
 }
 
 /// <summary>
@@ -82,7 +80,10 @@ public sealed class ManualMonotonicClock : IMonotonicClock
 
     /// <summary>Creates the clock at a starting time.</summary>
     /// <param name="startMicroseconds">The initial monotonic time in microseconds.</param>
-    public ManualMonotonicClock(long startMicroseconds = 1_000_000) => _now = startMicroseconds;
+    public ManualMonotonicClock(long startMicroseconds = 1_000_000)
+    {
+        _now = startMicroseconds;
+    }
 
     /// <inheritdoc />
     public long NowMicroseconds => Interlocked.Read(ref _now);

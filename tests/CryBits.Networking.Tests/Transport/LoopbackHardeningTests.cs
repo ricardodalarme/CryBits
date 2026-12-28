@@ -1,10 +1,9 @@
+using System.Text;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Channels;
-using CryBits.Networking.Diagnostics;
 using CryBits.Networking.Loopback;
-using System.Text;
 
-namespace CryBits.Networking.Tests;
+namespace CryBits.Networking.Tests.Transport;
 
 /// <summary>
 /// Cross-cutting loopback behaviour: resequencing, close semantics, dispose, and determinism.
@@ -25,14 +24,15 @@ public sealed class LoopbackHardeningTests
         };
 
         await using var fixture = await LoopbackFixture.CreateAsync(options);
-        const int count = 20;
+        const int Count = 20;
 
-        for (var value = 0; value < count; value++)
+        for (var value = 0; value < Count; value++)
         {
             await fixture.Client.SendAsync(
                 TestSessions.Payload(value),
                 TestSessions.Send(ChannelKind.Commands, DeliveryMode.ReliableOrdered),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         for (var pump = 0; pump < 60; pump++)
@@ -43,10 +43,8 @@ public sealed class LoopbackHardeningTests
         await fixture.Client.CloseAsync(TransportCloseReason.Normal);
         var received = await TestSessions.DrainAsync(fixture.Server);
 
-        Assert.Equal(count, received.Count);
-        Assert.Equal(
-            Enumerable.Range(0, count),
-            received.Select(result => TestSessions.ReadValue(result.Payload)));
+        Assert.Equal(Count, received.Count);
+        Assert.Equal(Enumerable.Range(0, Count), received.Select(result => TestSessions.ReadValue(result.Payload)));
         Assert.Equal(0, fixture.Client.Metrics.PacketsLost);
         Assert.Equal(0, fixture.Server.Metrics.PacketsLost);
     }
@@ -82,11 +80,13 @@ public sealed class LoopbackHardeningTests
         Assert.False(receive.Success);
         Assert.Equal(TransportErrorCode.Closed, receive.Error!.Value.Code);
 
-        var error = await Assert.ThrowsAsync<TransportException>(
-            async () => await client.SendAsync(
+        var error = await Assert.ThrowsAsync<TransportException>(async () =>
+            await client.SendAsync(
                 TestSessions.Payload(1),
                 TestSessions.Send(ChannelKind.Control),
-                TestContext.Current.CancellationToken));
+                TestContext.Current.CancellationToken
+            )
+        );
 
         Assert.Equal(TransportErrorCode.Closed, error.TransportErrorValue.Code);
     }
@@ -134,7 +134,8 @@ public sealed class LoopbackHardeningTests
             await fixture.Client.SendAsync(
                 TestSessions.Payload(value),
                 TestSessions.Send(ChannelKind.Commands, DeliveryMode.ReliableUnordered),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         }
 
         for (var pump = 0; pump < 120; pump++)
@@ -152,7 +153,8 @@ public sealed class LoopbackHardeningTests
 
         foreach (var entry in fixture.Network.Trace.Entries)
         {
-            projection.Append(entry.Time.Ticks)
+            projection
+                .Append(entry.Time.Ticks)
                 .Append('|')
                 .Append(entry.Channel)
                 .Append('|')

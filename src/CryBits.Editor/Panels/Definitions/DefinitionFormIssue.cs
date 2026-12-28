@@ -6,7 +6,7 @@ namespace CryBits.Editor.Panels.Definitions;
 /// <remarks>
 /// A form issue describes what the author still has to supply before the typed edit can be staged, such
 /// as a missing name key or a missing asset selection. It never restates a
-/// <see cref="CryBits.Content.Validation.ContentValidator"/> rule: reference integrity, ranges, and
+/// <see cref="Content.Validation.ContentValidator"/> rule: reference integrity, ranges, and
 /// content rules stay the validator's job and reach the panel through the workspace validation pass.
 /// </remarks>
 /// <param name="Code">The stable editor issue code.</param>

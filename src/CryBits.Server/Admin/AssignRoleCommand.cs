@@ -1,8 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
 using CryBits.Core.Results;
-using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Server.Saving;
 using CryBits.Server.Zones;
@@ -21,7 +19,8 @@ internal sealed class AssignRoleCommand : AdminCommandHandler
         AdminPlayers players,
         IPersistenceStoreFactory? store,
         ContentHost? content,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider
+    )
     {
         _players = players;
         _store = store;
@@ -35,40 +34,40 @@ internal sealed class AssignRoleCommand : AdminCommandHandler
 
     public override async Task<Result<AdminResult>> RunAsync(AdminCommand command, CancellationToken cancellationToken)
     {
-        if (command.Arguments.Count != 2
+        if (
+            command.Arguments.Count != 2
             || string.IsNullOrWhiteSpace(command.Arguments[0])
-            || string.IsNullOrWhiteSpace(command.Arguments[1]))
+            || string.IsNullOrWhiteSpace(command.Arguments[1])
+        )
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError("Usage: assign-role <account> <role>."));
+            return Result<AdminResult>.Fail(AdminErrors.InvalidArgumentsError("Usage: assign-role <account> <role>."));
         }
 
         if (_store is null)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.UnavailableError("Staff role persistence is not configured."));
+            return Result<AdminResult>.Fail(AdminErrors.UnavailableError("Staff role persistence is not configured."));
         }
 
         var content = _content?.Snapshot;
         if (content is null)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.UnavailableError("Live content is not ready."));
+            return Result<AdminResult>.Fail(AdminErrors.UnavailableError("Live content is not ready."));
         }
 
         var username = command.Arguments[0].Trim();
-        AccountRecord? account = await _players.FindAccountAsync(username, cancellationToken).ConfigureAwait(false);
+        var account = await _players.FindAccountAsync(username, cancellationToken).ConfigureAwait(false);
         if (account is null)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.NotFoundError($"No account matches '{username}'."));
+            return Result<AdminResult>.Fail(AdminErrors.NotFoundError($"No account matches '{username}'."));
         }
 
-        var ranked = await _players.CheckRankAsync(
+        var ranked = await _players
+            .CheckRankAsync(
                 command,
                 account.Id,
                 (byte)Math.Clamp((int)account.Access, 0, byte.MaxValue),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         if (ranked.IsFailure)
         {
@@ -76,22 +75,20 @@ internal sealed class AssignRoleCommand : AdminCommandHandler
         }
 
         var selector = command.Arguments[1].Trim();
-        StaffRoleDefinition? role = FindRole(content, selector);
+        var role = FindRole(content, selector);
         if (role is null)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.NotFoundError($"No staff role matches '{selector}'."));
+            return Result<AdminResult>.Fail(AdminErrors.NotFoundError($"No staff role matches '{selector}'."));
         }
 
-        AdminPermission roleRights = AdminPermissions.ForRights(role.Rights);
-        AdminPermission requesterRights = AdminPermissions.RightsOf(command);
-        AdminPermission extra = roleRights & ~requesterRights;
+        var roleRights = AdminPermissions.ForRights(role.Rights);
+        var requesterRights = AdminPermissions.RightsOf(command);
+        var extra = roleRights & ~requesterRights;
         if (!command.IsOwner && command.RequestedBy != HostAdminAuthorization.HostRequester)
         {
             if (extra != AdminPermission.None)
             {
-                return Result<AdminResult>.Fail(
-                    AdminRefusals.GrantRight(command, extra, content));
+                return Result<AdminResult>.Fail(AdminRefusals.GrantRight(command, extra, content));
             }
 
             if (ExceedsLimitsOrRules(command, role))
@@ -104,19 +101,22 @@ internal sealed class AssignRoleCommand : AdminCommandHandler
             account.Id,
             role.Id.Value,
             command.RequestedBy,
-            _timeProvider.GetUtcNow());
+            _timeProvider.GetUtcNow()
+        );
         await using var scope = await _store.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
         var stored = await scope.StaffRoles.AssignAsync(assignment, cancellationToken).ConfigureAwait(false);
         if (stored.IsFailure)
         {
             return Result<AdminResult>.Fail(
-                AdminErrors.PersistenceFailedError($"The staff role could not be stored: {stored.Error.Code}."));
+                AdminErrors.PersistenceFailedError($"The staff role could not be stored: {stored.Error.Code}.")
+            );
         }
 
         var nameKey = role.Name;
-        var roleName = content.Localization.TryGet(nameKey, out var localized) && !string.IsNullOrWhiteSpace(localized)
-            ? localized
-            : nameKey.Value;
+        var roleName =
+            content.Localization.TryGet(nameKey, out var localized) && !string.IsNullOrWhiteSpace(localized)
+                ? localized
+                : nameKey.Value;
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["account"] = account.Id.ToString("D"),
@@ -125,21 +125,18 @@ internal sealed class AssignRoleCommand : AdminCommandHandler
             ["roleName"] = roleName,
         };
         return Result<AdminResult>.Ok(
-            new AdminResult($"Assigned the staff role '{roleName}' to account '{account.UsernameDisplay}'.", values));
+            new AdminResult($"Assigned the staff role '{roleName}' to account '{account.UsernameDisplay}'.", values)
+        );
     }
 
     private static bool ExceedsLimitsOrRules(AdminCommand command, StaffRoleDefinition role)
     {
-        if (role.Rights.HasFlag(StaffRight.Ban)
-            && command.MaxBanHours is { } maxBan
-            && role.MaxBanHours > maxBan)
+        if (role.Rights.HasFlag(StaffRight.Ban) && command.MaxBanHours is { } maxBan && role.MaxBanHours > maxBan)
         {
             return true;
         }
 
-        if (role.Rights.HasFlag(StaffRight.Mute)
-            && command.MaxMuteHours is { } maxMute
-            && role.MaxMuteHours > maxMute)
+        if (role.Rights.HasFlag(StaffRight.Mute) && command.MaxMuteHours is { } maxMute && role.MaxMuteHours > maxMute)
         {
             return true;
         }
@@ -187,8 +184,10 @@ internal sealed class AssignRoleCommand : AdminCommandHandler
                 return role;
             }
 
-            if (content.Localization.TryGet(role.Name, out var localized)
-                && string.Equals(localized, selector, StringComparison.OrdinalIgnoreCase))
+            if (
+                content.Localization.TryGet(role.Name, out var localized)
+                && string.Equals(localized, selector, StringComparison.OrdinalIgnoreCase)
+            )
             {
                 return role;
             }
@@ -218,29 +217,28 @@ internal sealed class RevokeRoleCommand : AdminCommandHandler
     {
         if (command.Arguments.Count != 1 || string.IsNullOrWhiteSpace(command.Arguments[0]))
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError("Usage: revoke-role <account>."));
+            return Result<AdminResult>.Fail(AdminErrors.InvalidArgumentsError("Usage: revoke-role <account>."));
         }
 
         if (_store is null)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.UnavailableError("Staff role persistence is not configured."));
+            return Result<AdminResult>.Fail(AdminErrors.UnavailableError("Staff role persistence is not configured."));
         }
 
         var username = command.Arguments[0].Trim();
-        AccountRecord? account = await _players.FindAccountAsync(username, cancellationToken).ConfigureAwait(false);
+        var account = await _players.FindAccountAsync(username, cancellationToken).ConfigureAwait(false);
         if (account is null)
         {
-            return Result<AdminResult>.Fail(
-                AdminErrors.NotFoundError($"No account matches '{username}'."));
+            return Result<AdminResult>.Fail(AdminErrors.NotFoundError($"No account matches '{username}'."));
         }
 
-        var ranked = await _players.CheckRankAsync(
+        var ranked = await _players
+            .CheckRankAsync(
                 command,
                 account.Id,
                 (byte)Math.Clamp((int)account.Access, 0, byte.MaxValue),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         if (ranked.IsFailure)
         {
@@ -254,7 +252,8 @@ internal sealed class RevokeRoleCommand : AdminCommandHandler
             return Result<AdminResult>.Fail(
                 revoked.Error.Code == PersistenceErrors.NotFound
                     ? AdminErrors.NotFoundError($"Account '{account.UsernameDisplay}' holds no staff role.")
-                    : AdminErrors.PersistenceFailedError($"The staff role could not be revoked: {revoked.Error.Code}."));
+                    : AdminErrors.PersistenceFailedError($"The staff role could not be revoked: {revoked.Error.Code}.")
+            );
         }
 
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -263,6 +262,7 @@ internal sealed class RevokeRoleCommand : AdminCommandHandler
             ["username"] = account.UsernameDisplay,
         };
         return Result<AdminResult>.Ok(
-            new AdminResult($"Revoked the staff role of account '{account.UsernameDisplay}'.", values));
+            new AdminResult($"Revoked the staff role of account '{account.UsernameDisplay}'.", values)
+        );
     }
 }

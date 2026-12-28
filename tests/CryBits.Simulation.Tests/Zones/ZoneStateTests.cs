@@ -5,7 +5,6 @@ using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Gameplay.Server.Saving;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Zones;
@@ -29,12 +28,7 @@ public sealed class ZoneStateTests
     {
         var world = new World();
         world.Components.Register<Position>(ComponentId.Position);
-        return new ZoneState(
-            Zone,
-            world,
-            ContentSnapshot.Empty,
-            new ZoneSpatialIndex(),
-            worldSeed);
+        return new ZoneState(Zone, world, ContentSnapshot.Empty, new ZoneSpatialIndex(), worldSeed);
     }
 
     /// <summary>Draws a sequence of values from one zone stream.</summary>
@@ -86,8 +80,9 @@ public sealed class ZoneStateTests
     [Fact]
     public void The_constructor_rejects_an_empty_zone_id()
     {
-        Assert.Throws<ArgumentException>(
-            () => new ZoneState(ZoneId.Empty, new World(), ContentSnapshot.Empty, new ZoneSpatialIndex()));
+        Assert.Throws<ArgumentException>(() =>
+            new ZoneState(ZoneId.Empty, new World(), ContentSnapshot.Empty, new ZoneSpatialIndex())
+        );
     }
 
     /// <summary>BeginTick advances the zone and the world and pins the supplied content.</summary>
@@ -130,7 +125,7 @@ public sealed class ZoneStateTests
         zone.EndTick();
 
         Assert.NotNull(zone.Changes.Latest);
-        Assert.Equal(3, zone.Changes.Latest!.Value.Tick.Value);
+        Assert.Equal(3, zone.Changes.Latest.Value.Tick.Value);
         Assert.Equal(0, zone.World.Changes.DirtyCount);
         Assert.Empty(zone.World.Changes.StructuralChanges.ToArray());
         Assert.False(zone.IsTickOpen);
@@ -169,7 +164,7 @@ public sealed class ZoneStateTests
     {
         var zone = NewZone();
 
-        Assert.Throws<InvalidOperationException>(() => zone.EndTick());
+        Assert.Throws<InvalidOperationException>(zone.EndTick);
         Assert.Null(zone.Changes.Latest);
     }
 
@@ -192,8 +187,7 @@ public sealed class ZoneStateTests
         zone.BeginTick(new Tick(5), ContentSnapshot.Empty);
         zone.EndTick();
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => zone.BeginTick(new Tick(4), ContentSnapshot.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(() => zone.BeginTick(new Tick(4), ContentSnapshot.Empty));
         Assert.Equal(5, zone.Tick.Value);
     }
 
@@ -234,8 +228,7 @@ public sealed class ZoneStateTests
         zone.BeginTick(new Tick(4), ContentSnapshot.Empty);
         zone.EndTick();
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => zone.BeginTick(new Tick(4), ContentSnapshot.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(() => zone.BeginTick(new Tick(4), ContentSnapshot.Empty));
         Assert.False(zone.IsTickOpen);
         Assert.Equal(4, zone.Tick.Value);
         Assert.NotNull(zone.Changes.Latest);
@@ -249,8 +242,7 @@ public sealed class ZoneStateTests
         zone.BeginTick(Tick.Zero, ContentSnapshot.Empty);
         zone.EndTick();
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => zone.BeginTick(Tick.Zero, ContentSnapshot.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(() => zone.BeginTick(Tick.Zero, ContentSnapshot.Empty));
         Assert.Equal(0, zone.Tick.Value);
         Assert.NotNull(zone.Changes.Latest);
     }
@@ -331,7 +323,7 @@ public sealed class ZoneStateTests
         zone.BeginTick(new Tick(3), ContentSnapshot.Empty);
         _ = zone.World.Create(Key);
 
-        Assert.Throws<ArgumentException>(() => zone.EndTick());
+        Assert.Throws<ArgumentException>(zone.EndTick);
         Assert.True(zone.IsTickOpen);
 
         zone.AbortTick();
@@ -361,8 +353,7 @@ public sealed class ZoneStateTests
 
         Assert.Equal(2, zone.Changes.Epoch);
         Assert.Null(zone.Changes.Latest);
-        Assert.Throws<ArgumentException>(
-            () => zone.Changes.Commit(new ReplicationFrame(new Tick(3), [], [])));
+        Assert.Throws<ArgumentException>(() => zone.Changes.Commit(new ReplicationFrame(new Tick(3), [], [])));
     }
 
     /// <summary>Aborting without an open tick is a caller error, like ending one.</summary>
@@ -371,7 +362,7 @@ public sealed class ZoneStateTests
     {
         var zone = NewZone();
 
-        Assert.Throws<InvalidOperationException>(() => zone.AbortTick());
+        Assert.Throws<InvalidOperationException>(zone.AbortTick);
     }
 
     /// <summary>Aborting consumes the tick: the zone never rewinds time.</summary>
@@ -384,8 +375,7 @@ public sealed class ZoneStateTests
         zone.AbortTick();
 
         Assert.Equal(2, zone.Tick.Value);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => zone.BeginTick(new Tick(2), ContentSnapshot.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(() => zone.BeginTick(new Tick(2), ContentSnapshot.Empty));
 
         zone.BeginTick(new Tick(3), ContentSnapshot.Empty);
         zone.EndTick();
@@ -400,9 +390,7 @@ public sealed class ZoneStateTests
         var second = NewZone(worldSeed: 42);
         var tick = new Tick(9);
 
-        Assert.Equal(
-            Draw(first, tick, RandomStream.Loot, 4),
-            Draw(second, tick, RandomStream.Loot, 4));
+        Assert.Equal(Draw(first, tick, RandomStream.Loot, 4), Draw(second, tick, RandomStream.Loot, 4));
         Assert.Equal(first.Random.Seed(tick, RandomStream.Loot), second.Random.Seed(tick, RandomStream.Loot));
     }
 
@@ -421,7 +409,8 @@ public sealed class ZoneStateTests
             new World(),
             ContentSnapshot.Empty,
             new ZoneSpatialIndex(),
-            worldSeed: 1);
+            worldSeed: 1
+        );
         Assert.NotEqual(baseline, Draw(otherZone, tick, RandomStream.Loot, 4));
     }
 
@@ -476,7 +465,8 @@ public sealed class ZoneStateTests
             entity,
             new Position(Map(), WorldPosition.Zero, Direction.Left),
             zone.World.Read<Position>(entity),
-            collidable: false);
+            collidable: false
+        );
 
         zone.EndTick();
         zone.Spatial.Validate(zone.World);

@@ -1,8 +1,8 @@
+using System.Reflection;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Scheduling;
-using System.Reflection;
 
 namespace CryBits.Simulation.Tests.Ecs;
 
@@ -168,7 +168,7 @@ public sealed class WorldTests
         Assert.Equal(0, world.Entities.AliveCount);
 
         var changes = world.Changes.StructuralChanges;
-        var despawn = changes[changes.Length - 1];
+        var despawn = changes[^1];
         Assert.Equal(StructuralChangeKind.Despawned, despawn.Kind);
         Assert.Equal(handle, despawn.Entity);
         Assert.Equal(key, despawn.Key);
@@ -493,7 +493,7 @@ public sealed class WorldTests
     [Fact]
     public void World_exposes_its_tick()
     {
-        var world = new World(new CryBits.Core.Time.Tick(42));
+        var world = new World(new Core.Time.Tick(42));
 
         Assert.Equal(42, world.Tick.Value);
     }
@@ -502,15 +502,14 @@ public sealed class WorldTests
     [Fact]
     public void AdvanceTick_moves_forward_and_rejects_going_backwards()
     {
-        var world = new World(new CryBits.Core.Time.Tick(7));
+        var world = new World(new Core.Time.Tick(7));
         var advance = typeof(World).GetMethod("AdvanceTick", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(advance);
 
-        _ = advance.Invoke(world, [new CryBits.Core.Time.Tick(8)]);
+        _ = advance.Invoke(world, [new Core.Time.Tick(8)]);
         Assert.Equal(8, world.Tick.Value);
 
-        var backwards = Assert.Throws<TargetInvocationException>(
-            () => advance.Invoke(world, [new CryBits.Core.Time.Tick(7)]));
+        var backwards = Assert.Throws<TargetInvocationException>(() => advance.Invoke(world, [new Core.Time.Tick(7)]));
         Assert.IsType<ArgumentOutOfRangeException>(backwards.InnerException);
         Assert.Equal(8, world.Tick.Value);
     }
@@ -546,7 +545,7 @@ public sealed class WorldTests
         var handle = source.Create(key);
         Assert.True(source.Add(handle, new TestPosition(4, 5)));
         var existing = target.Create(key);
-        int changesBefore = target.Changes.StructuralChanges.Length;
+        var changesBefore = target.Changes.StructuralChanges.Length;
 
         var error = Assert.Throws<InvalidOperationException>(() => source.CopyTo(handle, target));
 
@@ -581,7 +580,7 @@ public sealed class WorldTests
         var source = NewWorld();
         var target = NewWorld();
         var existing = target.Create(EntityKey.New());
-        int changesBefore = target.Changes.StructuralChanges.Length;
+        var changesBefore = target.Changes.StructuralChanges.Length;
 
         var handle = source.Create(EntityKey.New());
         Assert.True(source.Add(handle, new TestPosition(4, 5)));
@@ -590,7 +589,15 @@ public sealed class WorldTests
         // The target system declares only TestPosition: copying TestVelocity fails its write guard mid-copy.
         var graph = SystemGraph.Build(
             target.Components,
-            [SystemDescriptor.FromInstance(new CopyToSystem(source, handle), name: null, stage: null, enforceWrites: true)]);
+            [
+                SystemDescriptor.FromInstance(
+                    new CopyToSystem(source, handle),
+                    name: null,
+                    stage: null,
+                    enforceWrites: true
+                ),
+            ]
+        );
         var context = SchedulingTestKit.NewContext(target, tick: 1);
 
         InvalidOperationException? error = null;
@@ -620,8 +627,8 @@ public sealed class WorldTests
         var world = NewWorld();
         var existing = world.Create(EntityKey.New());
         _ = world.Add(existing, new TestPosition(1, 2));
-        int structuralStart = world.Changes.StructuralChanges.Length;
-        ulong revisionStart = world.Revision;
+        var structuralStart = world.Changes.StructuralChanges.Length;
+        var revisionStart = world.Revision;
 
         var handle = world.Create(EntityKey.New());
         _ = world.Add(handle, new TestHealth(9));
@@ -656,9 +663,7 @@ public sealed class WorldTests
     }
 
     private static void AcceptsUnmanaged<T>()
-        where T : unmanaged
-    {
-    }
+        where T : unmanaged { }
 
     private static void AssertScopeRejected(WriteScope<TestPosition> scope)
     {

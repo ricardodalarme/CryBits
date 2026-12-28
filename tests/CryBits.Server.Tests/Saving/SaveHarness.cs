@@ -27,7 +27,8 @@ internal sealed class SaveHarness : IAsyncDisposable
     {
         var harness = new SaveHarness();
         var context = new SqliteCryBitsDbContext(
-            $"Data Source={Path.Combine(harness._directory, "save.db")};Pooling=False");
+            $"Data Source={Path.Combine(harness._directory, "save.db")};Pooling=False"
+        );
         await context.Database.MigrateAsync(cancellationToken);
         harness._store = new EfPersistenceStore(context);
         var created = await harness._store.Accounts.CreateAsync(account, cancellationToken);
@@ -55,7 +56,8 @@ internal sealed class SaveHarness : IAsyncDisposable
         ContentSnapshot content,
         ZoneState zone,
         CharacterRecord loaded,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var sink = new Sink();
         var context = new SystemContext(
@@ -63,13 +65,21 @@ internal sealed class SaveHarness : IAsyncDisposable
             content,
             TickContext.Create(new Tick(1), new TickRate(30), content.Revision, 7),
             zone.Spatial,
-            zone.Random);
+            zone.Random
+        );
         new CharacterSaveSystem(sink).Execute(in context);
         var snapshot = Assert.Single(sink.Snapshots);
         Assert.True(
             CharacterSaves.TryApply(
-                loaded, in snapshot, DateTimeOffset.UtcNow, loaded.State.PlayedTicks, out var saved, out var error),
-            error);
+                loaded,
+                in snapshot,
+                DateTimeOffset.UtcNow,
+                loaded.State.PlayedTicks,
+                out var saved,
+                out var error
+            ),
+            error
+        );
         var updated = await _store.Characters.UpdateAsync(saved, loaded.Version, cancellationToken);
         Assert.True(updated.IsSuccess, updated.IsSuccess ? null : updated.Error.Message);
         var read = await _store.Characters.GetAsync(loaded.Id, cancellationToken);

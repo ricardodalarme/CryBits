@@ -1,6 +1,6 @@
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Common;
 
@@ -22,4 +22,5 @@ public readonly partial record struct CommandRejectedEvent(
     uint Sequence,
     CommandRejectionReason Reason,
     Tick Tick,
-    RefusalText Text = default);
+    RefusalText Text = default
+);
