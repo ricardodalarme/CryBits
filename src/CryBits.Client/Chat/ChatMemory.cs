@@ -1,8 +1,8 @@
-namespace CryBits.Client.Screens.Shared;
+namespace CryBits.Client.Chat;
 
 /// <summary>
-/// What the chat box remembers of the character being played. It is a part of the
-/// <see cref="GameSession"/>, so the next character starts without it.
+/// What the chat box remembers of the character being played. It is remade for each world, so the next
+/// character starts without it.
 /// </summary>
 public sealed class ChatMemory
 {
