@@ -1,4 +1,4 @@
-namespace CryBits.Client.Game;
+namespace CryBits.Client.Settings;
 
 /// <summary>
 /// How large the world and the interface are drawn in a window. Both factors are whole numbers, so art

@@ -78,7 +78,7 @@ public sealed class ServerModuleLoadingTests : IDisposable
         );
         var content = ReplicationTestKit.NewContent();
         var server = ServerGameState.LoadModules(_folder.FullName, content, out _);
-        var client = ClientModuleHost.Load(_folder.FullName);
+        var client = ClientModuleHost.Load(_folder.FullName, new CryBits.Client.Startup.BuiltInWindows());
 
         Assert.Equal(NetworkContract.HashFor(server), NetworkContract.HashFor(client.Model));
         Assert.NotEqual(NetworkContract.HashFor(RpgShared.Model), NetworkContract.HashFor(server));

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 
 namespace CryBits.Client.Chat;
@@ -21,7 +22,7 @@ public enum ChatTab
 }
 
 /// <summary>The newest lines of the chat box, its tabs, and the large notice in the middle of the screen.</summary>
-public sealed class ChatLog(Action changed)
+public sealed class ChatLog(Action changed) : IScreenMessages
 {
     // The HUD chat label holds eight lines of about 30 characters in the starter screen.
     private const int LineBudget = 8;

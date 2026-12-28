@@ -1,4 +1,4 @@
-using CryBits.Client.Game;
+using CryBits.Client.Settings;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.DrawLists;

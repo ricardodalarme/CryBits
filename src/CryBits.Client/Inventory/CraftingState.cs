@@ -1,3 +1,4 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
@@ -82,14 +83,16 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
         {
             case ProfessionLevelRaised
                 when Context.Content.Definitions.Professions.TryGet(raised.ProfessionId, out var profession):
-                Context.Log.Add(
-                    Context.Texts.Format(
-                        "ui.profession.up",
-                        "{0} is now level {1}.",
-                        Context.Texts.Text(profession.Name),
-                        raised.Amount
-                    )
-                );
+                Context
+                    .State<ChatLog>()
+                    .Add(
+                        Context.Texts.Format(
+                            "ui.profession.up",
+                            "{0} is now level {1}.",
+                            Context.Texts.Text(profession.Name),
+                            raised.Amount
+                        )
+                    );
                 Context.Changed();
                 break;
             case RecipeLearnedRaised when Context.Content.Definitions.Recipes.TryGet(raised.RecipeId, out var taught):
@@ -98,8 +101,8 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
                     "You learned how to make {0}.",
                     Context.Texts.Text(taught.Name)
                 );
-                Context.Log.Add(lesson);
-                Context.Log.Announce(lesson);
+                Context.State<ChatLog>().Add(lesson);
+                Context.State<ChatLog>().Announce(lesson);
                 Check();
                 break;
             case RecipeCheckedRaised:
@@ -118,15 +121,17 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
                 Current = null;
                 break;
             case CraftedRaised when Context.Content.Definitions.Recipes.TryGet(raised.RecipeId, out var recipe):
-                Context.Log.Add(
-                    Context.Texts.Format("ui.crafting.made", "You made {0}.", Context.Texts.Text(recipe.Name))
-                );
+                Context
+                    .State<ChatLog>()
+                    .Add(Context.Texts.Format("ui.crafting.made", "You made {0}.", Context.Texts.Text(recipe.Name)));
                 Check();
                 break;
             case CraftFailedRaised when Context.Content.Definitions.Recipes.TryGet(raised.RecipeId, out var recipe):
-                Context.Log.Add(
-                    Context.Texts.Format("ui.crafting.failed", "{0} did not work.", Context.Texts.Text(recipe.Name))
-                );
+                Context
+                    .State<ChatLog>()
+                    .Add(
+                        Context.Texts.Format("ui.crafting.failed", "{0} did not work.", Context.Texts.Text(recipe.Name))
+                    );
                 break;
         }
     }

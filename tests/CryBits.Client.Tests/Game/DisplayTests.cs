@@ -1,4 +1,4 @@
-using CryBits.Client.Game;
+using CryBits.Client.Settings;
 
 namespace CryBits.Client.Tests.Game;
 

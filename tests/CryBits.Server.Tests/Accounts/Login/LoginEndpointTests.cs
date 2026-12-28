@@ -5,8 +5,8 @@ using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
+using CryBits.Client.Connection;
 using CryBits.Client.Login;
-using CryBits.Client.Startup;
 using CryBits.Core.Hashing;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
@@ -112,13 +112,16 @@ public sealed class LoginEndpointTests
                 PinEntry = pinEntry,
             };
 
-        public TlsLoginClient LoginClient(ClientConnectionOptions? options = null, ContentHash? contract = null) =>
-            new(
-                options ?? ClientOptions(Endpoint.Fingerprint!),
-                new LoginTrustStore(options?.PinStorePath),
+        public TlsLoginClient LoginClient(ClientConnectionOptions? options = null, ContentHash? contract = null)
+        {
+            options ??= ClientOptions(Endpoint.Fingerprint!);
+            return new(
+                options.Login(),
+                new LoginTrustStore(options.PinStorePath),
                 contract ?? NetworkContract.HashFor(RpgShared.Model),
                 "test-client"
             );
+        }
 
         public async ValueTask DisposeAsync()
         {
@@ -714,7 +717,7 @@ public sealed class LoginEndpointTests
             ct
         );
         var login = new TlsLoginClient(
-            new ClientConnectionOptions { LoginPort = ((IPEndPoint)listener.LocalEndpoint).Port },
+            new CryBits.Client.Login.LoginOptions { LoginPort = ((IPEndPoint)listener.LocalEndpoint).Port },
             new LoginTrustStore(),
             NetworkContract.HashFor(RpgShared.Model),
             "test-client"

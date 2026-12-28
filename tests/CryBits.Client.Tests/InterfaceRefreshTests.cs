@@ -1,6 +1,6 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Interface;
 using CryBits.Client.Replication;
-using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Content.Catalogs;
@@ -143,7 +143,7 @@ public sealed class InterfaceRefreshTests
             refresh.AddVisible(reader, static _ => { });
         }
 
-        screens.Context.Log.Announce("Level 2!", seconds: 10);
+        screens.Context.State<ChatLog>().Announce("Level 2!", seconds: 10);
         screens.Update();
         refresh.Run(screens.Bindings.Version);
 

@@ -1,4 +1,3 @@
-using CryBits.Client.Chat;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
@@ -36,10 +35,9 @@ public sealed class ScreenContext
         _added = added;
         Bindings = bindings;
         Texts = new ScreenTexts(content);
-        Log = new ChatLog(Changed);
         Options = new ClientPreferences(options, Texts, player);
         Names = new EntityNames(world, content, Texts);
-        Requests = new ScreenRequests(Log, Changed);
+        Requests = new ScreenRequests(State<IScreenMessages>, Changed);
     }
 
     /// <summary>Where the player is: a menu, the character choice or the world.</summary>
@@ -51,7 +49,6 @@ public sealed class ScreenContext
     // Entering and leaving the world both start from nothing; the window list recreates the states.
     internal void NewGame()
     {
-        Log.Clear();
         StatesChanged?.Invoke();
         Changed();
     }
@@ -123,9 +120,6 @@ public sealed class ScreenContext
 
     /// <summary>The game's texts.</summary>
     public ScreenTexts Texts { get; }
-
-    /// <summary>The chat log and the large notices.</summary>
-    public ChatLog Log { get; }
 
     /// <summary>The names of the items and characters.</summary>
     public EntityNames Names { get; }

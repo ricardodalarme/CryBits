@@ -1,4 +1,5 @@
 using CryBits.Client.Script;
+using CryBits.Client.Settings;
 using Gum;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CryBits.Client.Chat;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
@@ -382,17 +383,17 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
             var after = now[slot];
             if (before.Quest.IsEmpty && !after.Quest.IsEmpty)
             {
-                Context.Log.Add(
-                    Context.Texts.Format("ui.quest.accepted", "Quest accepted: {0}", QuestName(after.Quest))
-                );
+                Context
+                    .State<ChatLog>()
+                    .Add(Context.Texts.Format("ui.quest.accepted", "Quest accepted: {0}", QuestName(after.Quest)));
                 continue;
             }
 
             if (!before.Quest.IsEmpty && after.Quest.IsEmpty)
             {
-                Context.Log.Add(
-                    Context.Texts.Format("ui.quest.removed", "Quest removed: {0}", QuestName(before.Quest))
-                );
+                Context
+                    .State<ChatLog>()
+                    .Add(Context.Texts.Format("ui.quest.removed", "Quest removed: {0}", QuestName(before.Quest)));
                 continue;
             }
 
@@ -403,21 +404,23 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
 
             if (!before.Done && after.Done)
             {
-                Context.Log.Add(
-                    Context.Texts.Format("ui.quest.complete", "Quest complete: {0}", QuestName(after.Quest))
-                );
-                Context.Log.Announce(
-                    Context.Texts.Format("ui.quest.complete", "Quest complete: {0}", QuestName(after.Quest))
-                );
+                Context
+                    .State<ChatLog>()
+                    .Add(Context.Texts.Format("ui.quest.complete", "Quest complete: {0}", QuestName(after.Quest)));
+                Context
+                    .State<ChatLog>()
+                    .Announce(Context.Texts.Format("ui.quest.complete", "Quest complete: {0}", QuestName(after.Quest)));
             }
             else if (!before.Done && !after.Done && !IsReady(before) && IsReady(after))
             {
-                Context.Log.Add(
-                    Context.Texts.Format("ui.quest.ready", "Quest ready to hand in: {0}", QuestName(after.Quest))
-                );
-                Context.Log.Announce(
-                    Context.Texts.Format("ui.quest.ready_notice", "Quest ready: {0}", QuestName(after.Quest))
-                );
+                Context
+                    .State<ChatLog>()
+                    .Add(Context.Texts.Format("ui.quest.ready", "Quest ready to hand in: {0}", QuestName(after.Quest)));
+                Context
+                    .State<ChatLog>()
+                    .Announce(
+                        Context.Texts.Format("ui.quest.ready_notice", "Quest ready: {0}", QuestName(after.Quest))
+                    );
             }
         }
     }

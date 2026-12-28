@@ -1,6 +1,5 @@
 using System.Buffers;
 using CryBits.Client.Connection;
-using CryBits.Client.Startup;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;

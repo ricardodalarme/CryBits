@@ -1,8 +1,8 @@
 using CryBits.Client.Events;
-using CryBits.Client.Game;
 using CryBits.Client.Modules;
 using CryBits.Client.MonoGame;
 using CryBits.Client.Prediction;
+using CryBits.Client.Settings;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;

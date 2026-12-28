@@ -3,7 +3,6 @@ using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using CryBits.Client.Startup;
 using CryBits.Core.Hashing;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Security;
@@ -81,7 +80,7 @@ public sealed class TlsLoginClient : IClientLogin
 {
     private static readonly ProtocolVersion Version = ProtocolVersion.Current;
 
-    private readonly ClientConnectionOptions _options;
+    private readonly LoginOptions _options;
     private readonly LoginTrustStore _store;
     private readonly ContentHash _contractHash;
     private readonly string _clientVersion;
@@ -94,7 +93,7 @@ public sealed class TlsLoginClient : IClientLogin
     /// <param name="clientVersion">The client build string.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     public TlsLoginClient(
-        ClientConnectionOptions options,
+        LoginOptions options,
         LoginTrustStore store,
         ContentHash contractHash,
         string clientVersion,

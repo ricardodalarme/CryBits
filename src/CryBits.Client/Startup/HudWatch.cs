@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Client.Combat;
+using CryBits.Client.Screens;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Hotbar;
@@ -8,7 +9,7 @@ using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Screens;
+namespace CryBits.Client.Startup;
 
 // Says whether a new snapshot changed anything the screen shows, so it is only redrawn then.
 internal sealed class HudWatch(ScreenContext context)

@@ -3,11 +3,12 @@ using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
 using CryBits.Client.Login;
+using CryBits.Client.Menus;
 using CryBits.Client.Screens;
-using CryBits.Client.Screens.Menus;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests;
+using CryBits.Client.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline;
@@ -323,16 +324,24 @@ public sealed partial class OnlineTwoPlayerTests
             ct
         );
 
-        Assert.True(alice.Game.Trade.Invite(second.LocalPlayer.Key));
-        await WaitUntilAsync(() => bruno.Game.Trade.IsOpen && !alice.Game.Trade.Waiting, Frame, ct);
-        Assert.True(alice.Game.Trade.Offer(SlotOf(first, gold), 20));
-        await WaitUntilAsync(() => bruno.Game.Trade.PartnerOffers.Count == 1 && !alice.Game.Trade.Waiting, Frame, ct);
-        Assert.True(bruno.Game.Trade.Offer(SlotOf(second, potion), 2));
-        await WaitUntilAsync(() => alice.Game.Trade.PartnerOffers.Count == 1 && !bruno.Game.Trade.Waiting, Frame, ct);
+        Assert.True(alice.State<TradeState>().Invite(second.LocalPlayer.Key));
+        await WaitUntilAsync(() => bruno.State<TradeState>().IsOpen && !alice.State<TradeState>().Waiting, Frame, ct);
+        Assert.True(alice.State<TradeState>().Offer(SlotOf(first, gold), 20));
+        await WaitUntilAsync(
+            () => bruno.State<TradeState>().PartnerOffers.Count == 1 && !alice.State<TradeState>().Waiting,
+            Frame,
+            ct
+        );
+        Assert.True(bruno.State<TradeState>().Offer(SlotOf(second, potion), 2));
+        await WaitUntilAsync(
+            () => alice.State<TradeState>().PartnerOffers.Count == 1 && !bruno.State<TradeState>().Waiting,
+            Frame,
+            ct
+        );
 
-        Assert.True(alice.Game.Trade.Confirm());
-        await WaitUntilAsync(() => bruno.Game.Trade.PartnerConfirmed, Frame, ct);
-        Assert.True(bruno.Game.Trade.Confirm());
+        Assert.True(alice.State<TradeState>().Confirm());
+        await WaitUntilAsync(() => bruno.State<TradeState>().PartnerConfirmed, Frame, ct);
+        Assert.True(bruno.State<TradeState>().Confirm());
 
         await WaitUntilAsync(
             () =>
@@ -343,9 +352,13 @@ public sealed partial class OnlineTwoPlayerTests
             Frame,
             ct
         );
-        await WaitUntilAsync(() => alice.Game.Trade.Partner.IsEmpty && bruno.Game.Trade.Partner.IsEmpty, Frame, ct);
-        Assert.False(alice.Game.Trade.IsOpen);
-        Assert.False(bruno.Game.Trade.IsOpen);
+        await WaitUntilAsync(
+            () => alice.State<TradeState>().Partner.IsEmpty && bruno.State<TradeState>().Partner.IsEmpty,
+            Frame,
+            ct
+        );
+        Assert.False(alice.State<TradeState>().IsOpen);
+        Assert.False(bruno.State<TradeState>().IsOpen);
     }
 
     [Fact]
@@ -742,7 +755,7 @@ public sealed partial class OnlineTwoPlayerTests
             Pin = server.LoginFingerprint,
         };
         var login = new TlsLoginClient(
-            clientOptions,
+            clientOptions.Login(),
             new LoginTrustStore(),
             NetworkContract.HashFor(RpgShared.Model),
             "test-client"

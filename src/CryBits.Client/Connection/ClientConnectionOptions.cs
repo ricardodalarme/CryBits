@@ -1,13 +1,6 @@
 using CryBits.Client.Login;
 
-namespace CryBits.Client.Startup;
-
-/// <summary>What a player's program needs to know to reach a game.</summary>
-public sealed record ClientCompositionOptions
-{
-    /// <summary>The server to connect to.</summary>
-    public ClientConnectionOptions Connection { get; init; } = new();
-}
+namespace CryBits.Client.Connection;
 
 /// <summary>The outbound server connection: a TLS login, then encrypted UDP.</summary>
 public sealed record ClientConnectionOptions
@@ -56,4 +49,18 @@ public sealed record ClientConnectionOptions
 
     /// <summary>How long connecting to and completing the login TLS handshake may take, in seconds.</summary>
     public int LoginTimeoutSeconds { get; init; } = 10;
+
+    /// <summary>The login endpoint and trust settings of this connection.</summary>
+    /// <returns>The login options.</returns>
+    public LoginOptions Login() =>
+        new()
+        {
+            Host = Host,
+            LoginHost = LoginHost,
+            LoginPort = LoginPort,
+            TrustMode = TrustMode,
+            Pin = Pin,
+            PinEntry = PinEntry,
+            LoginTimeoutSeconds = LoginTimeoutSeconds,
+        };
 }

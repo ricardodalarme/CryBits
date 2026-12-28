@@ -84,7 +84,7 @@ public sealed class ClientGraph : IAsyncDisposable
     {
         try
         {
-            return ClientModuleHost.Load(gameFolder);
+            return ClientModuleHost.Load(gameFolder, new BuiltInWindows());
         }
         catch (ModuleException exception)
         {

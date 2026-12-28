@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using CryBits.Client.Input;
 using CryBits.Client.Modules;
+using CryBits.Client.Startup;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Modules;
@@ -118,7 +119,7 @@ public sealed class ClientModuleTests
         var host = new ClientModuleHost(new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().Build());
         var session = HostTestKit.Session(HostTestKit.OnlineOptions(), host);
 
-        ((ICommandSink)session.Commands).Send(new Mine(EntityHandle.None));
+        new ModuleCommandSink(session.Commands).Send(new Mine(EntityHandle.None));
 
         Assert.Equal(1, session.Commands.ModuleCommandFailures);
     }
@@ -135,7 +136,7 @@ public sealed class ClientModuleTests
                 File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(modules.FullName, name));
             }
 
-            var host = ClientModuleHost.Load(folder.FullName);
+            var host = ClientModuleHost.Load(folder.FullName, new BuiltInWindows());
 
             Assert.True(host.Model.Components.Contains(typeof(MiningSkill)));
             Assert.True(host.Model.Commands.Contains(typeof(Mine)));
@@ -160,7 +161,7 @@ public sealed class ClientModuleTests
             type.CreateType();
             probe.Save(Path.Combine(folder.CreateSubdirectory(ModuleFolder.Name).FullName, "Probe.Server.dll"));
 
-            var host = ClientModuleHost.Load(folder.FullName);
+            var host = ClientModuleHost.Load(folder.FullName, new BuiltInWindows());
 
             Assert.Contains(host.Warnings, warning => warning.Contains("Probe.Server.dll", StringComparison.Ordinal));
         }
@@ -176,7 +177,7 @@ public sealed class ClientModuleTests
         var folder = Directory.CreateTempSubdirectory("crybits-client-no-modules");
         try
         {
-            var host = ClientModuleHost.Load(folder.FullName);
+            var host = ClientModuleHost.Load(folder.FullName, new BuiltInWindows());
 
             Assert.Empty(host.Client.Bindings);
             Assert.Equal(NetworkContract.HashFor(RpgShared.Model), NetworkContract.HashFor(host.Model));

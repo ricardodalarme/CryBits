@@ -1,12 +1,14 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Combat;
 using CryBits.Client.Interface;
+using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Networking.Errors;
 using Gum.DataTypes;
 using Gum.GueDeriving;
 using Gum.Managers;
 
-namespace CryBits.Client.Screens.Menus;
+namespace CryBits.Client.Menus;
 
 /// <summary>The sign-in, sign-up, recovery, account and character screens.</summary>
 public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
@@ -290,8 +292,8 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
                     "In combat: wait {0}s before logging out.",
                     Combat.SecondsLeft
                 );
-                Context.Log.Add(why);
-                Context.Log.Announce(why);
+                Context.State<ChatLog>().Add(why);
+                Context.State<ChatLog>().Announce(why);
                 return;
             }
 

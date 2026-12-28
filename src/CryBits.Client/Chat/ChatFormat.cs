@@ -2,11 +2,12 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using CryBits.Client.Events;
+using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Chat;
 
-namespace CryBits.Client.Screens.Shared;
+namespace CryBits.Client.Chat;
 
 /// <summary>How a chat line reads.</summary>
 internal static partial class ChatFormat

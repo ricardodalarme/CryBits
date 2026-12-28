@@ -1,12 +1,8 @@
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
-using CryBits.Client.Modules;
-using CryBits.Client.Startup;
-using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Versioning;
 
 namespace CryBits.Client.Session;
@@ -53,7 +49,7 @@ public sealed class LiveClientSession : IAsyncDisposable
     /// <param name="clock">A monotonic millisecond clock, or <see langword="null"/> for the default.</param>
     /// <param name="cache">The in-memory content cache to stage and activate, or <see langword="null"/> for one.</param>
     /// <param name="activeContent">The active content catalog the UI reads, or <see langword="null"/> for one.</param>
-    /// <param name="modules">The game's loaded modules, or <see langword="null"/> when none were loaded.</param>
+    /// <param name="modules">The game's loaded modules.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public LiveClientSession(
         IClientConnectionFactory connections,
@@ -61,10 +57,10 @@ public sealed class LiveClientSession : IAsyncDisposable
         ClientRuntime runtime,
         ClientUiLocalPlayer localPlayer,
         ClientCompositionOptions options,
+        ISessionModules modules,
         Func<long>? clock = null,
         ContentCache? cache = null,
-        ActiveContent? activeContent = null,
-        ClientModuleHost? modules = null
+        ActiveContent? activeContent = null
     )
     {
         ArgumentNullException.ThrowIfNull(connections);
@@ -74,10 +70,7 @@ public sealed class LiveClientSession : IAsyncDisposable
         LocalPlayer = localPlayer ?? throw new ArgumentNullException(nameof(localPlayer));
         cache ??= new ContentCache();
         activeContent ??= new ActiveContent();
-        // Without a game's modules the engine's own commands, such as map notes, still have to be sent.
-        modules ??= new ClientModuleHost(
-            new GameBuilder().Add<RpgShared>().AddClient(new Screens.BuiltInWindows()).Build()
-        );
+        ArgumentNullException.ThrowIfNull(modules);
 
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         clock ??= () => stopwatch.ElapsedMilliseconds;
@@ -86,7 +79,7 @@ public sealed class LiveClientSession : IAsyncDisposable
         var login = connections.CreateLogin(contractHash, options.Connection.ClientVersion);
 
         Decoder = new ClientFrameDecoder();
-        Link = new ClientLink(connections, options, modules, contractHash, Session, Decoder, clock);
+        Link = new ClientLink(connections, options, contractHash, Session, Decoder, clock);
         Replication = new ClientReplication(Link, Session, Runtime, Decoder, _moves, modules.Model);
         Messages = new ClientControlReader(Runtime, activeContent, modules, Decoder, Replication);
         Commands = new ClientCommands(Link, Session, Runtime, LocalPlayer, modules, _moves);

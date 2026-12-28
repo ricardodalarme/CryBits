@@ -11,6 +11,7 @@ public sealed class ChatClient : IClientModule
     public void Configure(ClientBuilder client) =>
         client
             .AddState(static () => new ChatMemory())
+            .AddState<ChatLog>(context => new ChatLog(context.Changed))
             .HandleEvent<ChatLine>(
                 static (line, events) =>
                     events.Publish(

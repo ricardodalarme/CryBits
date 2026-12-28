@@ -1,4 +1,4 @@
-using CryBits.Client.Startup;
+using CryBits.Client.Connection;
 using CryBits.Core.Processes;
 
 namespace CryBits.Client.Desktop.SinglePlayer;

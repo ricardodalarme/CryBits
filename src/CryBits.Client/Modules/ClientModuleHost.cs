@@ -1,11 +1,15 @@
-using CryBits.Client.Screens;
+using CryBits.Client.Events;
+using CryBits.Client.Session;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Registration;
 
 namespace CryBits.Client.Modules;
 
 /// <summary>The client's frozen module parts: values, bindings, command encoder and event decoder.</summary>
-public sealed class ClientModuleHost
+public sealed class ClientModuleHost : ISessionModules
 {
     /// <summary>Builds the host over a frozen game model.</summary>
     /// <param name="model">The game model with its client part attached.</param>
@@ -41,14 +45,33 @@ public sealed class ClientModuleHost
     /// <returns><see langword="true"/> when a handler ran; otherwise the caller may show a fallback.</returns>
     public bool TryHandleEvent(object value, IClientEventSink sink) => Client.TryHandleEvent(value, sink);
 
+    /// <inheritdoc />
+    public bool TryEncodeCommand(Type type, object value, out ushort number, out byte[] payload) =>
+        Commands.TryEncode(type, value, out number, out payload);
+
+    /// <inheritdoc />
+    public bool TryDecodeEvent(ushort number, ReadOnlySpan<byte> payload, out object? value) =>
+        Events.TryDecode(number, payload, null, out value);
+
+    /// <inheritdoc />
+    public bool HandleEvent(object value, ISessionEventSink sink)
+    {
+        ArgumentNullException.ThrowIfNull(sink);
+        return Client.TryHandleEvent(value, new SessionEventSink(sink));
+    }
+
+    /// <inheritdoc />
+    public IEnumerable<AssetId> EventSounds(object value) => Bridge.EventSounds(value);
+
     /// <summary>The warnings the model recorded while it was built.</summary>
     public IReadOnlyList<string> Warnings => Model.Warnings;
 
     /// <summary>Loads the shared and client module parts of a game folder.</summary>
     /// <param name="gameFolder">The game folder that holds <c>modules</c>.</param>
+    /// <param name="builtIn">The engine's own client windows.</param>
     /// <returns>The frozen module host.</returns>
     /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
-    public static ClientModuleHost Load(string gameFolder)
+    public static ClientModuleHost Load(string gameFolder, IClientModule builtIn)
     {
         ArgumentException.ThrowIfNullOrEmpty(gameFolder);
         var skipped = new List<string>();
@@ -71,7 +94,8 @@ public sealed class ClientModuleHost
             builder.AddClient(module);
         }
 
-        builder.AddClient(new BuiltInWindows());
+        ArgumentNullException.ThrowIfNull(builtIn);
+        builder.AddClient(builtIn);
         var model = builder.Build();
         foreach (var file in skipped)
         {
@@ -79,5 +103,19 @@ public sealed class ClientModuleHost
         }
 
         return new ClientModuleHost(model);
+    }
+
+    private sealed class SessionEventSink(ISessionEventSink sink) : IClientEventSink
+    {
+        public void Log(string message) => sink.Log(message);
+
+        public EntityKey KeyOf(EntityHandle entity) => sink.KeyOf(entity);
+
+        public void Publish(ClientEvent raised) => sink.Publish(raised);
+
+        public string Text(LocalizationKey key) => sink.Text(key);
+
+        public string NameOf<T>(ContentId<T> id)
+            where T : Definition<T> => sink.NameOf(id);
     }
 }

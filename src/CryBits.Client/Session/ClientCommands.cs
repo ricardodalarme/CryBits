@@ -4,8 +4,6 @@ using System.Text;
 using CryBits.Client.Commands;
 using CryBits.Client.Connection;
 using CryBits.Client.Events;
-using CryBits.Client.Modules;
-using CryBits.Client.Startup;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Free;
@@ -38,13 +36,13 @@ namespace CryBits.Client.Session;
 /// The requests of the local player: movement, gameplay, chat, administration and module commands. The server
 /// decides every one of them; the next snapshot or event shows the result.
 /// </summary>
-public sealed class ClientCommands : ICommandSink
+public sealed class ClientCommands
 {
     private readonly ClientLink _link;
     private readonly ClientSession _session;
     private readonly ClientRuntime _runtime;
     private readonly ClientUiLocalPlayer _localPlayer;
-    private readonly ClientModuleHost _modules;
+    private readonly ISessionModules _modules;
     private readonly MoveInputHistory _moves;
     private readonly FrameSequence _commandSequences = new(initialSequence: 1);
 
@@ -53,7 +51,7 @@ public sealed class ClientCommands : ICommandSink
         ClientSession session,
         ClientRuntime runtime,
         ClientUiLocalPlayer localPlayer,
-        ClientModuleHost modules,
+        ISessionModules modules,
         MoveInputHistory moves
     )
     {
@@ -531,7 +529,7 @@ public sealed class ClientCommands : ICommandSink
                 return ClientCommandResult.Fail("The session has no placed local player yet.");
             }
 
-            if (!_modules.Commands.TryEncode(typeof(T), command, out var contract, out var payload))
+            if (!_modules.TryEncodeCommand(typeof(T), command, out var contract, out var payload))
             {
                 return ClientCommandResult.Fail("The module command could not be encoded.");
             }
@@ -573,8 +571,11 @@ public sealed class ClientCommands : ICommandSink
         }
     }
 
-    /// <inheritdoc />
-    void ICommandSink.Send<T>(in T command) => _ = SendModuleCommandObservedAsync(command);
+    /// <summary>Sends one module command and counts a failure instead of throwing.</summary>
+    /// <typeparam name="T">The module command type.</typeparam>
+    /// <param name="command">The command value.</param>
+    public void SendModuleCommand<T>(T command)
+        where T : struct => _ = SendModuleCommandObservedAsync(command);
 
     private async Task SendModuleCommandObservedAsync<T>(T command)
         where T : struct

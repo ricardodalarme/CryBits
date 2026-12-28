@@ -1,8 +1,6 @@
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
-using CryBits.Client.Modules;
-using CryBits.Client.Startup;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Common;
@@ -20,14 +18,14 @@ public sealed class ClientControlReader
 {
     private readonly ClientRuntime _runtime;
     private readonly ActiveContent _activeContent;
-    private readonly ClientModuleHost _modules;
+    private readonly ISessionModules _modules;
     private readonly ClientFrameDecoder _decoder;
     private readonly ClientReplication _replication;
 
     internal ClientControlReader(
         ClientRuntime runtime,
         ActiveContent activeContent,
-        ClientModuleHost modules,
+        ISessionModules modules,
         ClientFrameDecoder decoder,
         ClientReplication replication
     )
@@ -152,7 +150,7 @@ public sealed class ClientControlReader
                     }
 
                     if (
-                        _modules.Events.TryDecode(module.Contract, module.Payload.Span, null, out var decoded)
+                        _modules.TryDecodeEvent(module.Contract, module.Payload.Span, out var decoded)
                         && decoded is not null
                     )
                     {
@@ -169,7 +167,7 @@ public sealed class ClientControlReader
 
                         try
                         {
-                            if (!_modules.TryHandleEvent(decoded, sink))
+                            if (!_modules.HandleEvent(decoded, sink))
                             {
                                 sink.Log(decoded.ToString() ?? "Module event");
                             }
@@ -180,7 +178,7 @@ public sealed class ClientControlReader
                             sink.Log($"A module could not show an event: {failure.Message}");
                         }
 
-                        foreach (var sound in _modules.Bridge.EventSounds(decoded))
+                        foreach (var sound in _modules.EventSounds(decoded))
                         {
                             _runtime.Publish(new SoundRaised { ServerTick = module.Tick, Sound = sound });
                         }
@@ -200,7 +198,7 @@ public sealed class ClientControlReader
         }
     }
 
-    private sealed class ModuleEventSink(ClientControlReader reader, ulong tick, EntityKey subject) : IClientEventSink
+    private sealed class ModuleEventSink(ClientControlReader reader, ulong tick, EntityKey subject) : ISessionEventSink
     {
         public EntityKey KeyOf(EntityHandle entity) => entity.IsNone ? EntityKey.Empty : reader.KeyFor(entity.Index);
 

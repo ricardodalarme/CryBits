@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using CryBits.Client.Game;
+using CryBits.Client.Settings;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

@@ -1,6 +1,5 @@
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
-using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;

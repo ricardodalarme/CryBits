@@ -1,10 +1,9 @@
 using System.Text.Json;
 using CryBits.Client.Combat;
 using CryBits.Client.Events;
+using CryBits.Client.Menus;
 using CryBits.Client.Party;
 using CryBits.Client.Replication;
-using CryBits.Client.Screens;
-using CryBits.Client.Screens.Menus;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;

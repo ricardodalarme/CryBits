@@ -1,3 +1,4 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
@@ -9,13 +10,19 @@ namespace CryBits.Client.Inventory;
 /// The item grids as one: only one request changes them at a time, each shows why it waits or what went
 /// wrong, and an item dragged from one to another reaches whoever takes that move.
 /// </summary>
-public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
+public sealed class ItemGrids(ScreenContext context) : ScreenPart(context), IGridKeysTarget
 {
     private readonly Dictionary<ItemGridKind, GridState> _gridStates = [];
     private readonly Dictionary<(string From, string To), Func<ItemGridDrop, bool>> _moves = [];
 
     /// <summary>The one of this window list.</summary>
     public static ItemGrids Of(ScreenContext context) => context.Shared(static c => new ItemGrids(c));
+
+    /// <inheritdoc />
+    string IGridKeysTarget.InventoryGrid => ItemGridNames.Inventory;
+
+    /// <inheritdoc />
+    string IGridKeysTarget.HotbarGrid => ItemGridNames.Hotbar;
 
     /// <summary>Raised when a request ended, one way or the other.</summary>
     public event Action? Settled;
@@ -84,7 +91,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
     {
         if (OnRefused(message))
         {
-            Context.Log.Add(message);
+            Context.State<ChatLog>().Add(message);
         }
         else
         {
@@ -249,7 +256,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
 
         if (log && message.Length > 0)
         {
-            Context.Log.Add(message);
+            Context.State<ChatLog>().Add(message);
         }
     }
 

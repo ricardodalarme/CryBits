@@ -1,7 +1,5 @@
 using System.Buffers;
 using CryBits.Client.Connection;
-using CryBits.Client.Modules;
-using CryBits.Client.Startup;
 using CryBits.Core.Hashing;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Handshake;
@@ -17,14 +15,12 @@ public sealed class ClientLink
     private readonly Func<long> _clock;
     private readonly IClientConnectionFactory _connections;
     private readonly ClientCompositionOptions _options;
-    private readonly ClientModuleHost _modules;
     private readonly ContentHash _contractHash;
     private CancellationTokenSource? _lifetime;
 
     internal ClientLink(
         IClientConnectionFactory connections,
         ClientCompositionOptions options,
-        ClientModuleHost modules,
         ContentHash contractHash,
         ClientSession session,
         ClientFrameDecoder decoder,
@@ -33,7 +29,6 @@ public sealed class ClientLink
     {
         _connections = connections;
         _options = options;
-        _modules = modules;
         _contractHash = contractHash;
         _session = session;
         _decoder = decoder;

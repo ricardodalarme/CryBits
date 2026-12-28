@@ -1,6 +1,5 @@
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
-using CryBits.Client.Startup;
 using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
 

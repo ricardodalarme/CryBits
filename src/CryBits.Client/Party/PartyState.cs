@@ -1,3 +1,4 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Shared;
@@ -204,7 +205,7 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
             _partyPendingTarget = EntityKey.Empty;
             _partyPendingInvite = EntityKey.Empty;
             SetPartyMessage(Context.Texts.Friendly(result.Error!));
-            Context.Log.Add(_partyMessage);
+            Context.State<ChatLog>().Add(_partyMessage);
             return;
         }
 
@@ -321,17 +322,19 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
                 );
 
                 // The window may be closed, and an invitation runs out.
-                Context.Log.Add(_partyMessage);
-                Context.Log.Announce(
-                    _partyInviteLeader.IsEmpty
-                        ? Context.Texts.Local("ui.party.notice_unknown", "Party invitation. Open Party to answer.")
-                        : Context.Texts.Format(
-                            "ui.party.notice",
-                            "{0} invited you to a party. Open Party to answer.",
-                            _names.Name(_partyInviteLeader)
-                        ),
-                    seconds: 6
-                );
+                Context.State<ChatLog>().Add(_partyMessage);
+                Context
+                    .State<ChatLog>()
+                    .Announce(
+                        _partyInviteLeader.IsEmpty
+                            ? Context.Texts.Local("ui.party.notice_unknown", "Party invitation. Open Party to answer.")
+                            : Context.Texts.Format(
+                                "ui.party.notice",
+                                "{0} invited you to a party. Open Party to answer.",
+                                _names.Name(_partyInviteLeader)
+                            ),
+                        seconds: 6
+                    );
                 break;
 
             case PartyChangeKind.Joined when self:

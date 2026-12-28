@@ -4,7 +4,7 @@ using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Inventory;
-using CryBits.Client.Screens.Shared;
+using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
@@ -14,7 +14,7 @@ using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Vitals;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
-namespace CryBits.Client.Screens.Hud;
+namespace CryBits.Client.Hud;
 
 /// <summary>
 /// What is always on screen while playing: the character's bars, the chat box, the map name, the large
@@ -79,38 +79,44 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                 var plain = (HitOutcome)raised.Detail is HitOutcome.Normal or HitOutcome.Critical;
                 if (raised.Subject == self && raised.Target != self)
                 {
-                    Context.Log.Add(
-                        plain
-                            ? Context.Texts.Format(
-                                "ui.chat.hit_dealt",
-                                "You hit {0} for {1}.",
-                                Context.Names.Of(raised.Target),
-                                raised.Amount
-                            )
-                            : HitText.Of(Context, raised)
-                    );
+                    Context
+                        .State<ChatLog>()
+                        .Add(
+                            plain
+                                ? Context.Texts.Format(
+                                    "ui.chat.hit_dealt",
+                                    "You hit {0} for {1}.",
+                                    Context.Names.Of(raised.Target),
+                                    raised.Amount
+                                )
+                                : HitText.Of(Context, raised)
+                        );
                 }
                 else if (raised.Target == self)
                 {
-                    Context.Log.Add(
-                        plain
-                            ? Context.Texts.Format(
-                                "ui.chat.hit_taken",
-                                "{0} hits you for {1}.",
-                                Context.Names.Of(raised.Subject),
-                                raised.Amount
-                            )
-                            : HitText.Of(Context, raised)
-                    );
+                    Context
+                        .State<ChatLog>()
+                        .Add(
+                            plain
+                                ? Context.Texts.Format(
+                                    "ui.chat.hit_taken",
+                                    "{0} hits you for {1}.",
+                                    Context.Names.Of(raised.Subject),
+                                    raised.Amount
+                                )
+                                : HitText.Of(Context, raised)
+                        );
                 }
 
                 break;
             case ExperienceRaised when raised.Subject == self:
-                Context.Log.Add(Context.Texts.Format("ui.chat.experience", "You gain {0} experience.", raised.Amount));
+                Context
+                    .State<ChatLog>()
+                    .Add(Context.Texts.Format("ui.chat.experience", "You gain {0} experience.", raised.Amount));
                 break;
             case EntityDiedRaised when raised.Subject == self:
-                Context.Log.Add(Context.Texts.Local("ui.chat.defeated", "You were defeated."));
-                Context.Log.Announce(DeathNotice(), 6);
+                Context.State<ChatLog>().Add(Context.Texts.Local("ui.chat.defeated", "You were defeated."));
+                Context.State<ChatLog>().Announce(DeathNotice(), 6);
                 break;
         }
     }
@@ -124,7 +130,7 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         );
         if (raised.Channel == ChatChannel.System)
         {
-            Context.Log.Add(message);
+            Context.State<ChatLog>().Add(message);
         }
         else
         {
@@ -132,17 +138,19 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
             var channel = ChatFormat.Channel(Context, raised);
             var line = ChatFormat.Line(Context, raised, channel, message, mine);
             var tab = raised.Channel == ChatChannel.Private ? ChatTab.Private : ChatTab.Talk;
-            Context.Log.Add(
-                tab,
-                line,
-                raised.Channel == ChatChannel.Private ? ChatFormat.PrivateColor : channel?.Color ?? LookTint.White,
-                [
-                    .. ChatText
-                        .Parts(raised.Message ?? string.Empty)
-                        .Select(static part => part.Item)
-                        .Where(static item => item != Guid.Empty),
-                ]
-            );
+            Context
+                .State<ChatLog>()
+                .Add(
+                    tab,
+                    line,
+                    raised.Channel == ChatChannel.Private ? ChatFormat.PrivateColor : channel?.Color ?? LookTint.White,
+                    [
+                        .. ChatText
+                            .Parts(raised.Message ?? string.Empty)
+                            .Select(static part => part.Item)
+                            .Where(static item => item != Guid.Empty),
+                    ]
+                );
             if (raised.Channel == ChatChannel.Private)
             {
                 var chat = Context.State<ChatMemory>();
@@ -164,14 +172,16 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                 && message.Contains(Context.Player.Name, StringComparison.OrdinalIgnoreCase)
             )
             {
-                Context.Log.Announce(Context.Texts.Format("ui.chat.named", "{0} mentioned you", raised.FromName));
+                Context
+                    .State<ChatLog>()
+                    .Announce(Context.Texts.Format("ui.chat.named", "{0} mentioned you", raised.FromName));
             }
         }
 
         // What a boss shouts or refuses is a warning, so it is not left to scroll away with the hits.
         if (IsBoss(raised.Subject))
         {
-            Context.Log.Announce(message);
+            Context.State<ChatLog>().Announce(message);
         }
     }
 
@@ -243,11 +253,13 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
             var night = Context.Content.Rules.Clock.IsNight(now);
             if (night != Context.Content.Rules.Clock.IsNight(before))
             {
-                Context.Log.Add(
-                    night
-                        ? Context.Texts.Local("ui.clock.night", "Night falls.")
-                        : Context.Texts.Local("ui.clock.day", "Day breaks.")
-                );
+                Context
+                    .State<ChatLog>()
+                    .Add(
+                        night
+                            ? Context.Texts.Local("ui.clock.night", "Night falls.")
+                            : Context.Texts.Local("ui.clock.day", "Day breaks.")
+                    );
             }
         }
 
@@ -278,8 +290,8 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         var text = danger
             ? Context.Texts.Local("ui.fight.danger", "Danger: players can attack you here")
             : Context.Texts.Local("ui.fight.safe", "Safe area");
-        Context.Log.Add(text);
-        Context.Log.Announce(text);
+        Context.State<ChatLog>().Add(text);
+        Context.State<ChatLog>().Announce(text);
     }
 
     /// <inheritdoc />
@@ -304,13 +316,13 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
             Context.Self is { } p ? Percent(p.Vitals.Hp, p.Vitals.MaxHp) : 0;
         bindings.Percents["player.mana_percent"] = () =>
             Context.Self is { } p ? Percent(p.Vitals.Mp, p.Vitals.MaxMp) : 0;
-        bindings.Values["chat.log"] = Context.Log.Text;
+        bindings.Values["chat.log"] = Context.State<ChatLog>().Text;
         bindings.Lists["chat.tabs"] = TabRows;
         bindings.Lists["chat.links"] = LinkRows;
 
         bindings.Values["map.name"] = MapName;
         bindings.Values["game.hint"] = () => string.Empty;
-        bindings.Values["game.notice"] = () => Context.Log.Notice;
+        bindings.Values["game.notice"] = () => Context.State<ChatLog>().Notice;
         bindings.Values["hud.chat_placeholder"] = () =>
             Context.Texts.Local("ui.hud.chat_placeholder", "Press Enter to chat");
         bindings.Values["hud.help"] = () =>
@@ -330,18 +342,18 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                 .Select(tab => new ListEntry(
                     // The mark is a sign, not a colour.
                     (
-                        Context.Log.Tab == tab ? ">"
-                        : Context.Log.IsUnread(tab) ? "*"
+                        Context.State<ChatLog>().Tab == tab ? ">"
+                        : Context.State<ChatLog>().IsUnread(tab) ? "*"
                         : string.Empty
                     ) + Context.Texts.Local("ui.chat.tab." + tab.ToString().ToLowerInvariant(), tab.ToString()),
-                    () => Context.Log.Tab = tab
+                    () => Context.State<ChatLog>().Tab = tab
                 )),
         ];
 
     private List<ListEntry> LinkRows()
     {
         var rows = new List<ListEntry>();
-        foreach (var id in Context.Log.Linked().Take(3))
+        foreach (var id in Context.State<ChatLog>().Linked().Take(3))
         {
             if (Context.Content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(id), out var item))
             {

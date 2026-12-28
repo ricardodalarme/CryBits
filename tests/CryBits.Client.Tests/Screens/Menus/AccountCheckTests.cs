@@ -1,4 +1,4 @@
-using CryBits.Client.Screens.Menus;
+using CryBits.Client.Menus;
 
 namespace CryBits.Client.Tests.Screens.Menus;
 

@@ -1,6 +1,6 @@
 using CryBits.Client.Chat;
 using CryBits.Client.Events;
-using CryBits.Client.Screens.Hud;
+using CryBits.Client.Hud;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Testing;
 
@@ -13,13 +13,13 @@ public sealed class ChatScreenTests
     {
         await using var fixture = await SocialScreenFixture.StartAsync();
         var screens = fixture.Screens;
-        screens.Context.Log.Tab = ChatTab.Private;
+        screens.Context.State<ChatLog>().Tab = ChatTab.Private;
 
         screens.Get<HudWindow>().Say("my secret");
 
         Assert.Contains(
             "Write to someone first",
-            screens.Context.Log.Text().Replace('\n', ' '),
+            screens.Context.State<ChatLog>().Text().Replace('\n', ' '),
             StringComparison.Ordinal
         );
         Assert.Empty(screens.State<ChatMemory>().Partner);
@@ -39,7 +39,11 @@ public sealed class ChatScreenTests
         );
         screens.Update();
         // A typed name in angle brackets does not pass for a link.
-        Assert.Contains("(Short sword)", screens.Context.Log.Text().Replace('\n', ' '), StringComparison.Ordinal);
+        Assert.Contains(
+            "(Short sword)",
+            screens.Context.State<ChatLog>().Text().Replace('\n', ' '),
+            StringComparison.Ordinal
+        );
         screens.Get<HudWindow>().Say("my secret");
 
         var sent = ModuleFrames.ReadCommand<SendChat>((await fixture.SingleSentAsync<SendChat>()).Payload);

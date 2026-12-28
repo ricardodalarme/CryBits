@@ -1,7 +1,6 @@
 using CryBits.Client.Content;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;
-using CryBits.Client.Startup;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
@@ -71,6 +70,7 @@ public sealed class StaffLoginWireTests
             runtime,
             new ClientUiLocalPlayer(),
             HostTestKit.OnlineOptions(),
+            modules: HostTestKit.DefaultModules(),
             cache: cache,
             activeContent: active
         );

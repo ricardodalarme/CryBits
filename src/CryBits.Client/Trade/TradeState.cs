@@ -1,3 +1,4 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Shared;
@@ -340,7 +341,7 @@ public sealed class TradeState(ScreenContext context, PlayerNames names) : Scree
             }
 
             _tradeMessage = Context.Texts.Friendly(result.Error!);
-            Context.Log.Add(_tradeMessage);
+            Context.State<ChatLog>().Add(_tradeMessage);
             return;
         }
 
@@ -468,8 +469,8 @@ public sealed class TradeState(ScreenContext context, PlayerNames names) : Scree
                     );
                 if (!invitedByMe)
                 {
-                    Context.Log.Add(_tradeMessage);
-                    Context.Log.Announce(_tradeMessage, seconds: 6);
+                    Context.State<ChatLog>().Add(_tradeMessage);
+                    Context.State<ChatLog>().Announce(_tradeMessage, seconds: 6);
                 }
 
                 break;
@@ -533,7 +534,7 @@ public sealed class TradeState(ScreenContext context, PlayerNames names) : Scree
         var partnerName = partner.IsEmpty ? _names.Name(Partner) : _names.Name(partner);
         ClearTradeState(Context.Texts.Format("ui.trade.complete", "Trade complete with {0}.", partnerName));
         IsOpen = false;
-        Context.Log.Add(_tradeMessage);
+        Context.State<ChatLog>().Add(_tradeMessage);
     }
 
     private void CompleteTradeRefusal(string message)

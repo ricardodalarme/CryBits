@@ -1,18 +1,19 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Inventory;
 using CryBits.Client.Modules;
+using CryBits.Client.Screens;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
-using CryBits.Client.Startup;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Common;
 using CryBits.Rendering.Views;
 using Microsoft.Xna.Framework.Input;
 
-namespace CryBits.Client.Screens;
+namespace CryBits.Client.Startup;
 
 /// <summary>
 /// The windows of one client. It feeds them frames and events and puts their names together for the
@@ -29,6 +30,7 @@ public sealed class ScreenList
     private readonly ClientEventReader _events;
     private readonly HudWatch _hud;
     private readonly LiveClientSession _session;
+    private readonly ICommandSink _commands;
 
     /// <summary>Creates the windows.</summary>
     /// <param name="session">The session the actions use.</param>
@@ -51,6 +53,7 @@ public sealed class ScreenList
         ArgumentNullException.ThrowIfNull(runtime);
         var model = modules ?? BuiltInWindows.Alone();
         _session = session;
+        _commands = new ModuleCommandSink(session.Commands);
         _events = runtime.Events.Subscribe();
         _stateFactories = model.States;
         Context = new ScreenContext(session, world, player, content, options, Bindings, Add);
@@ -171,7 +174,7 @@ public sealed class ScreenList
         var modalOpen = HasModalOpen();
         var modalChanged = modalOpen != Context.IsModalOpen;
         Context.IsModalOpen = modalOpen;
-        var noticeExpired = Context.Log.Expire();
+        var noticeExpired = Context.State<ChatLog>().Expire();
         var snapshotChanged = _hud.Changed(snapshots, ShowsNearbyPlayers());
         if (eventsRead || snapshotChanged || noticeExpired || modalChanged)
         {
@@ -278,7 +281,7 @@ public sealed class ScreenList
 
         if (waiting || why is not null)
         {
-            Context.Log.Tell(told);
+            Context.State<ChatLog>().Tell(told);
         }
     }
 
@@ -335,7 +338,7 @@ public sealed class ScreenList
 
         foreach (var binding in modules?.Bindings ?? [])
         {
-            bindings.Actions.TryAdd(binding.Name, () => binding.TryRun(new InputContext(default), _session.Commands));
+            bindings.Actions.TryAdd(binding.Name, () => binding.TryRun(new InputContext(default), _commands));
         }
     }
 

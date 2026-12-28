@@ -1,14 +1,28 @@
 using CryBits.Client.Interface;
-using CryBits.Client.Inventory;
 using Microsoft.Xna.Framework.Input;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
 namespace CryBits.Client.Screens;
 
+/// <summary>The item grids the base grid keys move and activate.</summary>
+public interface IGridKeysTarget
+{
+    /// <summary>The list name of the bag's grid.</summary>
+    string InventoryGrid { get; }
+
+    /// <summary>The list name of the quick-access bar's grid.</summary>
+    string HotbarGrid { get; }
+
+    /// <summary>Applies one drag between grids.</summary>
+    /// <param name="drop">The source and target cells.</param>
+    /// <returns><see langword="true"/> when a request or local change was started.</returns>
+    bool Apply(ItemGridDrop drop);
+}
+
 // Moves between the item squares of the open item windows with the keyboard and gamepad.
 internal static class GridKeys
 {
-    public static void Read(ScreenKeys keys, ItemGrids grids)
+    public static void Read(ScreenKeys keys, IGridKeysTarget grids)
     {
         var ui = keys.Ui;
         if (keys.Pressed(Keys.Tab) || keys.PadPressed(Buttons.RightShoulder))
@@ -66,16 +80,10 @@ internal static class GridKeys
 
         // A number key over a bag square binds it to that hotbar slot.
         var hotbarSlot = keys.PressedHotbarSlot();
-        if (hotbarSlot >= 0 && ui.ActiveGridName == ItemGridNames.Inventory && ui.SelectedCell >= 0)
+        if (hotbarSlot >= 0 && ui.ActiveGridName == grids.InventoryGrid && ui.SelectedCell >= 0)
         {
             grids.Apply(
-                new ItemGridDrop(
-                    ItemGridNames.Inventory,
-                    ui.SelectedCell,
-                    ItemGridNames.Hotbar,
-                    hotbarSlot,
-                    Split: false
-                )
+                new ItemGridDrop(grids.InventoryGrid, ui.SelectedCell, grids.HotbarGrid, hotbarSlot, Split: false)
             );
         }
     }

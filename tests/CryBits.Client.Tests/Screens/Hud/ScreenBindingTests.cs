@@ -1,7 +1,6 @@
 using CryBits.Client.Chat;
+using CryBits.Client.Hud;
 using CryBits.Client.Replication;
-using CryBits.Client.Screens;
-using CryBits.Client.Screens.Hud;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
@@ -82,7 +81,7 @@ public sealed class ScreenBindingTests
             player,
             () => content
         );
-        var log = screens.Context.Log;
+        var log = screens.Context.State<ChatLog>();
         log.Tab = ChatTab.Game;
 
         log.Add(ChatTab.Talk, "Bruna: hello", new LookTint(1, 2, 3, 255), []);
@@ -107,7 +106,7 @@ public sealed class ScreenBindingTests
 
         for (var index = 1; index <= 10; index++)
         {
-            screens.Context.Log.Add("line " + index);
+            screens.Context.State<ChatLog>().Add("line " + index);
         }
 
         var shown = screens.Bindings.Values["chat.log"]();

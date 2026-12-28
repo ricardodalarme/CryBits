@@ -2,9 +2,9 @@ using CryBits.Client.Combat;
 using CryBits.Client.Commands;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
+using CryBits.Client.Menus;
 using CryBits.Client.Modules;
 using CryBits.Client.Screens;
-using CryBits.Client.Screens.Menus;
 using CryBits.Client.Startup;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
@@ -21,6 +21,7 @@ namespace CryBits.Client.Game;
 // What the keys do that is not a window's: walking, fighting, picking up and talking.
 internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKeys keys)
 {
+    private readonly ICommandSink _commands = new ModuleCommandSink(graph.Session.Commands);
     private const int NearbyReachUnits = 2 * 1024;
 
     private readonly ClientGraph _graph = graph;
@@ -305,11 +306,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
 
         foreach (var binding in bindings)
         {
-            if (
-                TryKey(binding.Key, out var key)
-                && _keys.Pressed(key)
-                && binding.TryRun(in context, _graph.Session.Commands)
-            )
+            if (TryKey(binding.Key, out var key) && _keys.Pressed(key) && binding.TryRun(in context, _commands))
             {
                 consumedInteract |= key == Keys.E;
             }

@@ -1,16 +1,18 @@
 using CryBits.Client.Combat;
+using CryBits.Client.Cutscenes;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Events;
 using CryBits.Client.Hotbar;
+using CryBits.Client.Hud;
 using CryBits.Client.Inventory;
 using CryBits.Client.Maps;
+using CryBits.Client.Menus;
 using CryBits.Client.Modules;
 using CryBits.Client.Party;
 using CryBits.Client.Progression;
 using CryBits.Client.Quests;
-using CryBits.Client.Screens.Hud;
+using CryBits.Client.Screens;
 using CryBits.Client.Screens.KeyBindings;
-using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Settings;
 using CryBits.Client.Shops;
 using CryBits.Client.Spells;
@@ -25,7 +27,7 @@ using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Spells;
 
-namespace CryBits.Client.Screens;
+namespace CryBits.Client.Startup;
 
 /// <summary>
 /// The engine's windows: one line each. Their order is the order they read keys in, so whoever takes the
@@ -105,7 +107,7 @@ public sealed class BuiltInWindows : IClientModule
             .HandleEvent<AreaEffectEvent>(static (_, _) => { })
             .HandleEvent<Gameplay.Shared.Summons.SummonSpawnedEvent>(static (_, _) => { })
             .HandleEvent<Gameplay.Shared.Summons.SummonEndedEvent>(static (_, _) => { })
-            .AddWindow("rpg.cutscene", context => new Cutscene.CutsceneWindow(context))
+            .AddWindow("rpg.cutscene", context => new CutsceneWindow(context))
             .AddWindow("rpg.menus", context => new MenusWindow(context))
             .AddWindow("rpg.combat_log", context => new CombatLogWindow(context))
             .AddWindow("rpg.statuses", context => new StatusesWindow(context))

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using CryBits.Client.Session;
+using CryBits.Client.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Core.Ids;
@@ -75,9 +76,9 @@ public sealed partial class OnlineTwoPlayerTests
                     brunoScreens.Update();
                 }
 
-                Assert.True(aliceScreens.Game.Trade.Invite(again.LocalPlayer.Key));
+                Assert.True(aliceScreens.State<TradeState>().Invite(again.LocalPlayer.Key));
                 await WaitUntilAsync(
-                    () => brunoScreens.Game.Trade.IsOpen && !aliceScreens.Game.Trade.Waiting,
+                    () => brunoScreens.State<TradeState>().IsOpen && !aliceScreens.State<TradeState>().Waiting,
                     () =>
                     {
                         Frame();
@@ -97,7 +98,7 @@ public sealed partial class OnlineTwoPlayerTests
                 );
                 Assert.Equal(CaveMap, carla.Runtime.Synchronizer.World.CurrentMap);
                 await WaitUntilAsync(
-                    () => !aliceScreens.Game.Trade.IsOpen && !brunoScreens.Game.Trade.IsOpen,
+                    () => !aliceScreens.State<TradeState>().IsOpen && !brunoScreens.State<TradeState>().IsOpen,
                     () =>
                     {
                         Frame();
@@ -105,8 +106,8 @@ public sealed partial class OnlineTwoPlayerTests
                     },
                     ct
                 );
-                Assert.True(aliceScreens.Game.Trade.Partner.IsEmpty);
-                Assert.True(brunoScreens.Game.Trade.Partner.IsEmpty);
+                Assert.True(aliceScreens.State<TradeState>().Partner.IsEmpty);
+                Assert.True(brunoScreens.State<TradeState>().Partner.IsEmpty);
             }
 
             // Carla was inside when the server stopped. Her copy is gone, so she returns outside the door.

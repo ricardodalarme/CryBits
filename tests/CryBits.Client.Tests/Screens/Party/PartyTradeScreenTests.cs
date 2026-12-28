@@ -1,7 +1,8 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Events;
 using CryBits.Client.Inventory;
 using CryBits.Client.Party;
-using CryBits.Client.Screens;
+using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Client.Trade;
@@ -166,10 +167,10 @@ public sealed class PartyTradeScreenTests
         );
         screens.Update();
 
-        Assert.Contains("invited you to a party", screens.Context.Log.Notice, StringComparison.Ordinal);
+        Assert.Contains("invited you to a party", screens.Context.State<ChatLog>().Notice, StringComparison.Ordinal);
         Assert.Contains(
             "invited you to a party",
-            screens.Context.Log.Text().Replace('\n', ' '),
+            screens.Context.State<ChatLog>().Text().Replace('\n', ' '),
             StringComparison.Ordinal
         );
         screens.Get<PartyWindow>().IsOpen = true;
@@ -178,8 +179,8 @@ public sealed class PartyTradeScreenTests
 
         // Logging out from the world starts the screens over.
         await fixture.PumpUntilAsync(() => !screens.Get<PartyWindow>().IsOpen, "the window stayed open");
-        Assert.Empty(screens.Context.Log.Text());
-        Assert.Empty(screens.Context.Log.Notice);
+        Assert.Empty(screens.Context.State<ChatLog>().Text());
+        Assert.Empty(screens.Context.State<ChatLog>().Notice);
     }
 
     [Fact]

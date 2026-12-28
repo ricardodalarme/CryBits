@@ -53,7 +53,6 @@ public sealed class ClientStateTests
             .. from type in types
             where
                 StateFolders.Any(folder => type.FullName.StartsWith($"{Client}.{folder}.", StringComparison.Ordinal))
-                || type.FullName == Client + ".Startup.ClientRuntime"
                 || registered.Any(state =>
                     type.FullName == state || type.FullName.StartsWith(state + "+", StringComparison.Ordinal)
                 )

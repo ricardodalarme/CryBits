@@ -1,10 +1,12 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Interface;
+using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Gameplay.Shared.Cutscenes;
 using Microsoft.Xna.Framework.Input;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
-namespace CryBits.Client.Screens.Cutscene;
+namespace CryBits.Client.Cutscenes;
 
 /// <summary>
 /// The player's side of watching a cutscene: it takes the keyboard so nothing else happens, and skips. The
@@ -79,7 +81,7 @@ public sealed class CutsceneWindow(ScreenContext context) : ClientWindow(context
             var result = await Context.Session.Commands.SkipCutsceneAsync();
             if (!result.Succeeded)
             {
-                Context.Log.Add(result.Error!);
+                Context.State<ChatLog>().Add(result.Error!);
             }
         });
 

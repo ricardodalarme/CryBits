@@ -1,9 +1,6 @@
 using CryBits.Client.Connection;
 using CryBits.Client.Login;
-using CryBits.Client.Modules;
-using CryBits.Client.Startup;
 using CryBits.Core.Hashing;
-using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
@@ -23,7 +20,7 @@ public sealed class ClientAccounts
     private readonly IClientLogin _login;
     private readonly IClientConnectionFactory _connections;
     private readonly ContentHash _contractHash;
-    private readonly ClientModuleHost _modules;
+    private readonly ISessionModules _modules;
     private readonly ClientCharacters _characters;
     private readonly Func<CancellationToken, Task<ClientCommandResult>> _disconnect;
     private string? _rememberedUsername;
@@ -35,7 +32,7 @@ public sealed class ClientAccounts
         IClientLogin login,
         IClientConnectionFactory connections,
         ContentHash contractHash,
-        ClientModuleHost modules,
+        ISessionModules modules,
         ClientCharacters characters,
         Func<CancellationToken, Task<ClientCommandResult>> disconnect
     )
@@ -104,7 +101,7 @@ public sealed class ClientAccounts
                     Guid.Empty,
                     Capabilities: (ulong)ProtocolCapabilities.Snapshots,
                     RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
-                    Contract: NetworkContract.DevelopmentSummaryFor(_modules?.Model ?? RpgShared.Model)
+                    Contract: NetworkContract.DevelopmentSummaryFor(_modules.Model)
                 )
             );
 

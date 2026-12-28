@@ -3,7 +3,6 @@ using CryBits.Client.Content;
 using CryBits.Client.Desktop;
 using CryBits.Client.Desktop.SinglePlayer;
 using CryBits.Client.Session;
-using CryBits.Client.Startup;
 using CryBits.Client.Tests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;

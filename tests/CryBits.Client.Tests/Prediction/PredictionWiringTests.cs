@@ -4,7 +4,6 @@ using CryBits.Client.Events;
 using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;
-using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Common;
@@ -304,6 +303,7 @@ public sealed class PredictionWiringTests
                 runtime,
                 new ClientUiLocalPlayer(),
                 HostTestKit.OnlineOptions(),
+                modules: HostTestKit.DefaultModules(),
                 cache: cache,
                 activeContent: active
             );

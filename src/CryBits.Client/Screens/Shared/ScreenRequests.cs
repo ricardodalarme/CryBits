@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using CryBits.Client.Chat;
 using CryBits.Client.Session;
 
 namespace CryBits.Client.Screens.Shared;
@@ -12,7 +11,7 @@ namespace CryBits.Client.Screens.Shared;
 /// Start every async screen flow with <see cref="Run"/>, and never use <c>ConfigureAwait(false)</c>
 /// inside one: that would move it off the game thread again.
 /// </remarks>
-public sealed class ScreenRequests(ChatLog log, Action changed)
+public sealed class ScreenRequests(Func<IScreenMessages> messages, Action changed)
 {
     private readonly GameThreadQueue _queue = new();
 
@@ -41,7 +40,7 @@ public sealed class ScreenRequests(ChatLog log, Action changed)
             var result = await request();
             if (!result.Succeeded)
             {
-                log.Add(result.Error!);
+                messages().Add(result.Error!);
             }
         });
 

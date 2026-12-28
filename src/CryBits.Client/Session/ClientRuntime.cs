@@ -13,7 +13,7 @@ using CryBits.Gameplay.Shared.Movement;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Startup;
+namespace CryBits.Client.Session;
 
 /// <summary>
 /// The client runtime façade: one object the host composes the zone loop around.

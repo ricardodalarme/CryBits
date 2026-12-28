@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CryBits.Client.Chat;
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
@@ -422,7 +423,7 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
         if (!result.Succeeded)
         {
             Waiting = false;
-            Context.Log.Add(result.Error!);
+            Context.State<ChatLog>().Add(result.Error!);
         }
     }
 
@@ -442,7 +443,7 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
                 if (raised.CueCommand(Context.Content) is NoticeCommand notice)
                 {
                     var codes = TextCodes.Of(Context.Content.Localization, TextCodes.Keys(notice));
-                    Context.Log.Add(Line(notice.Text, codes, raised.TextValues));
+                    Context.State<ChatLog>().Add(Line(notice.Text, codes, raised.TextValues));
                 }
 
                 break;
@@ -464,7 +465,7 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
         {
             var page = definition.Pages[raised.Amount];
             var values = string.Concat(page.Values.Select(static value => $" <{value}>"));
-            Context.Log.Add($"/{page.About}{values} - {Context.Texts.Text(page.Help)}");
+            Context.State<ChatLog>().Add($"/{page.About}{values} - {Context.Texts.Text(page.Help)}");
         }
     }
 

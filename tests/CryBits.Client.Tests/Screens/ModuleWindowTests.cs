@@ -1,8 +1,8 @@
+using CryBits.Client.Hud;
 using CryBits.Client.Interface;
 using CryBits.Client.Modules;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
-using CryBits.Client.Screens.Hud;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;

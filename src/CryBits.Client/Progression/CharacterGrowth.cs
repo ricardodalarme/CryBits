@@ -1,3 +1,4 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Events;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
@@ -49,16 +50,16 @@ public sealed class CharacterGrowth(ScreenContext context) : ScreenPart(context)
         }
 
         Context.Player.Level = raised.Amount;
-        Context.Log.Add(Context.Texts.Format("ui.chat.level_up", "You reached level {0}!", raised.Amount));
+        Context.State<ChatLog>().Add(Context.Texts.Format("ui.chat.level_up", "You reached level {0}!", raised.Amount));
         var notice = Context.Texts.Format("ui.notice.level_up", "Level {0}!", raised.Amount);
         var gained = OwnClass is { } own ? Summary.Gained(own, raised.Amount) : string.Empty;
         if (gained.Length > 0)
         {
-            Context.Log.Add(gained);
+            Context.State<ChatLog>().Add(gained);
             notice += "\n" + gained;
         }
 
-        Context.Log.Announce(notice);
+        Context.State<ChatLog>().Announce(notice);
     }
 
     private long ExperienceFor(int level) => Summary.ExperienceFor(OwnClass, level);

@@ -5,7 +5,6 @@ using CryBits.Client.Interface;
 using CryBits.Client.Inventory;
 using CryBits.Client.Progression;
 using CryBits.Client.Replication;
-using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Shops;
 using CryBits.Client.Startup;
@@ -719,6 +718,7 @@ public sealed class ItemGridScreenTests
                 runtime,
                 player,
                 HostTestKit.OnlineOptions(),
+                modules: HostTestKit.DefaultModules(),
                 cache: cache,
                 activeContent: active
             );

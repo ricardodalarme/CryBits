@@ -10,8 +10,10 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Rendering.Views;
 
@@ -27,6 +29,9 @@ internal static class HostTestKit
     internal static ClientCompositionOptions OnlineOptions() =>
         new() { Connection = new ClientConnectionOptions { ZoneId = Zone } };
 
+    internal static ClientModuleHost DefaultModules() =>
+        new(new GameBuilder().Add<RpgShared>().AddClient(new BuiltInWindows()).Build());
+
     internal static LiveClientSession Session(ClientCompositionOptions options, ClientModuleHost? modules = null)
     {
         var runtime = new ClientRuntime(new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty));
@@ -36,7 +41,7 @@ internal static class HostTestKit
             runtime,
             new ClientUiLocalPlayer(),
             options,
-            modules: modules
+            modules: modules ?? DefaultModules()
         );
     }
 
@@ -58,7 +63,7 @@ internal static class HostTestKit
             options,
             cache: cache,
             activeContent: activeContent,
-            modules: modules
+            modules: modules ?? DefaultModules()
         );
     }
 

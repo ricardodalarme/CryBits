@@ -1,7 +1,6 @@
 using CryBits.Client.Combat;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
-using CryBits.Client.Screens;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;

@@ -1,3 +1,4 @@
+using CryBits.Client.Settings;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
@@ -179,11 +180,11 @@ internal sealed partial class WorldView
             width,
             height,
             id => _content.Assets.TryGet(id, out var image) ? (image.Width, image.Height) : null,
-            Game.Display.WorldScale(width, height, _content.Rules.TileSize)
+            Display.WorldScale(width, height, _content.Rules.TileSize)
         );
         _renderer.Draw(curtains.Build(), new CameraView(0, 0, 1, 1, width, height));
 
-        var scale = Game.Display.InterfaceScale(width, height) * 2;
+        var scale = Display.InterfaceScale(width, height) * 2;
         var titles = new DrawListBuilder();
         CutsceneStage.AddTitles(
             titles,

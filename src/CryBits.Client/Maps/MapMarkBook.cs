@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CryBits.Client.Chat;
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
@@ -89,13 +90,15 @@ public sealed class MapMarkBook(ScreenContext context, FogVersion fog) : ScreenP
 
         if (count >= SetMapNote.MaxPerMap)
         {
-            Context.Log.Announce(
-                Context.Texts.Format(
-                    "ui.map.notes_full",
-                    "This map holds {0} notes. Remove one first.",
-                    SetMapNote.MaxPerMap
-                )
-            );
+            Context
+                .State<ChatLog>()
+                .Announce(
+                    Context.Texts.Format(
+                        "ui.map.notes_full",
+                        "This map holds {0} notes. Remove one first.",
+                        SetMapNote.MaxPerMap
+                    )
+                );
             return;
         }
 

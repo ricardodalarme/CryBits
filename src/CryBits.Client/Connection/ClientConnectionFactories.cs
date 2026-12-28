@@ -1,5 +1,4 @@
 using CryBits.Client.Login;
-using CryBits.Client.Startup;
 using CryBits.Core.Hashing;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Udp;
@@ -34,7 +33,7 @@ public sealed class UdpClientConnectionFactory : IClientConnectionFactory
 
     /// <inheritdoc />
     public IClientLogin CreateLogin(ContentHash contractHash, string clientVersion) =>
-        new TlsLoginClient(_options, _trustStore, contractHash, clientVersion);
+        new TlsLoginClient(_options.Login(), _trustStore, contractHash, clientVersion);
 
     /// <inheritdoc />
     public async ValueTask<IClientConnection> ConnectAsync(ConnectTokenCredential credential, CancellationToken ct)

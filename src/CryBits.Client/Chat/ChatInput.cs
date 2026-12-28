@@ -1,9 +1,9 @@
-using CryBits.Client.Chat;
+using CryBits.Client.Screens;
 using CryBits.Gameplay.Shared.Chat;
 using Gum.Forms.Controls;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
-namespace CryBits.Client.Screens.Shared;
+namespace CryBits.Client.Chat;
 
 /// <summary>What the player types in the chat box: sending, earlier lines, reply and item links.</summary>
 public sealed class ChatInput(ScreenContext context) : ScreenPart(context)
@@ -97,11 +97,13 @@ public sealed class ChatInput(ScreenContext context) : ScreenPart(context)
         {
             var unfiltered = !Context.Options.Current.UnfilteredChat;
             Context.Options.Apply(Context.Options.Current with { UnfilteredChat = unfiltered });
-            Context.Log.Tell(
-                unfiltered
-                    ? Context.Texts.Local("ui.chat.filter_off", "Chat filter off.")
-                    : Context.Texts.Local("ui.chat.filter_on", "Chat filter on.")
-            );
+            Context
+                .State<ChatLog>()
+                .Tell(
+                    unfiltered
+                        ? Context.Texts.Local("ui.chat.filter_off", "Chat filter off.")
+                        : Context.Texts.Local("ui.chat.filter_on", "Chat filter on.")
+                );
             return;
         }
 
@@ -115,26 +117,28 @@ public sealed class ChatInput(ScreenContext context) : ScreenPart(context)
             to = Memory.LastWhisperer;
             if (to.Length == 0)
             {
-                Context.Log.Tell(Context.Texts.Local("ui.chat.nobody_to_reply", "Nobody has written to you yet."));
+                Context
+                    .State<ChatLog>()
+                    .Tell(Context.Texts.Local("ui.chat.nobody_to_reply", "Nobody has written to you yet."));
                 return;
             }
 
             text = trimmed[2..].Trim();
             if (text.Length == 0)
             {
-                Context.Log.Tell(Context.Texts.Local("ui.chat.reply_empty", "Write your words after /r."));
+                Context.State<ChatLog>().Tell(Context.Texts.Local("ui.chat.reply_empty", "Write your words after /r."));
                 return;
             }
         }
-        else if (!trimmed.StartsWith('/', StringComparison.Ordinal) && Context.Log.Tab == ChatTab.Private)
+        else if (!trimmed.StartsWith('/', StringComparison.Ordinal) && Context.State<ChatLog>().Tab == ChatTab.Private)
         {
             // What is written on the private tab is never said aloud.
             to = Memory.Partner;
             if (to.Length == 0)
             {
-                Context.Log.Tell(
-                    Context.Texts.Local("ui.chat.nobody_to_write", "Write to someone first: /w name words.")
-                );
+                Context
+                    .State<ChatLog>()
+                    .Tell(Context.Texts.Local("ui.chat.nobody_to_write", "Write to someone first: /w name words."));
                 return;
             }
         }

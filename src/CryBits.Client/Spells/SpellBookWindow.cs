@@ -1,4 +1,5 @@
 using System.Globalization;
+using CryBits.Client.Chat;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
@@ -154,9 +155,9 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
             }
         }
 
-        Context.Log.Add(
-            Context.Texts.Local("ui.spells.hotbar_full", "The hotbar is full. Press a number to replace one.")
-        );
+        Context
+            .State<ChatLog>()
+            .Add(Context.Texts.Local("ui.spells.hotbar_full", "The hotbar is full. Press a number to replace one."));
     }
 
     /// <inheritdoc />
@@ -177,11 +178,13 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
         {
             case SpellEventKind.Learned:
                 var learned = Context.Texts.Format("ui.spells.learned", "You learned {0}.", name);
-                Context.Log.Add(learned);
-                Context.Log.Announce(learned);
+                Context.State<ChatLog>().Add(learned);
+                Context.State<ChatLog>().Announce(learned);
                 break;
             case SpellEventKind.Interrupted:
-                Context.Log.Add(Context.Texts.Format("ui.spells.interrupted", "{0} was interrupted.", name));
+                Context
+                    .State<ChatLog>()
+                    .Add(Context.Texts.Format("ui.spells.interrupted", "{0} was interrupted.", name));
                 break;
         }
     }

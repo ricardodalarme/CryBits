@@ -1,3 +1,4 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Gameplay.Shared.Gathering;
@@ -18,15 +19,17 @@ public sealed class GatheringState(ScreenContext context) : ScreenPart(context)
             return;
         }
 
-        Context.Log.Add(
-            Context.Content.Definitions.Items.TryGet(raised.ItemId, out var item)
-                ? Context.Texts.Format(
-                    "ui.gathering.got",
-                    "You got {0} x{1}.",
-                    Context.Texts.Text(item.Name),
-                    raised.Amount
-                )
-                : Context.Texts.Local("ui.gathering.nothing", "You found nothing this time.")
-        );
+        Context
+            .State<ChatLog>()
+            .Add(
+                Context.Content.Definitions.Items.TryGet(raised.ItemId, out var item)
+                    ? Context.Texts.Format(
+                        "ui.gathering.got",
+                        "You got {0} x{1}.",
+                        Context.Texts.Text(item.Name),
+                        raised.Amount
+                    )
+                    : Context.Texts.Local("ui.gathering.nothing", "You found nothing this time.")
+            );
     }
 }

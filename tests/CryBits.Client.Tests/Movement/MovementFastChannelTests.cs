@@ -4,7 +4,6 @@ using CryBits.Client.Content;
 using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;
-using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Hashing;
@@ -51,6 +50,7 @@ public sealed class MovementFastChannelTests
             runtime,
             new ClientUiLocalPlayer(),
             HostTestKit.OnlineOptions(),
+            modules: HostTestKit.DefaultModules(),
             cache: cache,
             activeContent: active
         );

@@ -1,8 +1,9 @@
 using CryBits.Client.Interface;
 using CryBits.Client.Progression;
+using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 
-namespace CryBits.Client.Screens.Menus;
+namespace CryBits.Client.Menus;
 
 /// <summary>The class and look chosen for a new character. Locked classes are not offered.</summary>
 public sealed class ClassPicker(ScreenContext context) : ScreenPart(context)

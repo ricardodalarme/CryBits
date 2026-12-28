@@ -1,6 +1,5 @@
 using CryBits.Client.Content;
 using CryBits.Client.Replication;
-using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
 using CryBits.Client.Startup;
@@ -145,6 +144,7 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
             runtime,
             player,
             HostTestKit.OnlineOptions(),
+            modules: HostTestKit.DefaultModules(),
             cache: cache,
             activeContent: active
         );

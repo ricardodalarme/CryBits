@@ -2,7 +2,7 @@ using CryBits.Client.Commands;
 using CryBits.Client.Events;
 using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
-using CryBits.Client.Startup;
+using CryBits.Client.Session;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Common;

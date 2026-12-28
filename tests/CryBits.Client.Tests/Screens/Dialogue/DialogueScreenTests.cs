@@ -2,7 +2,6 @@ using CryBits.Client.Content;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
-using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
@@ -308,6 +307,7 @@ public sealed class DialogueScreenTests
                 runtime,
                 player,
                 HostTestKit.OnlineOptions(),
+                modules: HostTestKit.DefaultModules(),
                 cache: cache,
                 activeContent: active
             );
