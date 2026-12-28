@@ -392,7 +392,7 @@ internal sealed class RuntimeHarness : IDisposable
 
         var composed = layout ?? new TestServerZoneLayout([.. definitions], (definition, _) => definition);
 
-        Host = new TickLoop(
+        Host = TickLoopBuilder.Build(
             Sessions,
             World,
             Readiness,
@@ -421,6 +421,10 @@ internal sealed class RuntimeHarness : IDisposable
             variables: null,
             states: new SavedStates([]),
             game: RpgServer.CreateDefaultGame().Server(),
+            deletedCharacters: null,
+            online: null,
+            staffProfiles: null,
+            moderation: null,
             tuning: new TickTuning
             {
                 FlowPolicy = flowPolicy,

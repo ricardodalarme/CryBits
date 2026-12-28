@@ -433,7 +433,7 @@ public static class ServerCompositionExtensions
         {
             var loggerFactory = provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>();
             var server = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
-            return new TickLoop(
+            return TickLoopBuilder.Build(
                 provider.GetRequiredService<ISessionManager>(),
                 provider.GetRequiredService<IWorldRuntime>(),
                 provider.GetRequiredService<ContentHost>(),

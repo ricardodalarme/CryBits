@@ -131,6 +131,7 @@ public sealed class ArchitectureRules
         "Setup/ServerGameState.cs",
         "Setup/UtcGameDay.cs",
         "Setup/TickLoop.cs",
+        "Setup/TickLoopBuilder.cs",
         "Zones/MapCopySet.cs",
         "Replication/MapGuide.cs",
     ];

@@ -388,7 +388,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
                     )
             );
 
-        Host = new TickLoop(
+        Host = TickLoopBuilder.Build(
             Manager,
             World,
             Readiness,
@@ -416,6 +416,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             states: new SavedStates([]),
             game: RpgServer.CreateDefaultGame().Server(),
             deletedCharacters: Deleted,
+            online: null,
             staffProfiles: StaffProfiles,
             moderation: Moderation
         );

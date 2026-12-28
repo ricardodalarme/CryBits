@@ -171,7 +171,7 @@ public sealed class TickLoopLifecycleTests
         var interest = new InterestManager();
         var worker = new LoopbackPersistenceWorker();
 
-        return new TickLoop(
+        return TickLoopBuilder.Build(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             new ContentHost(),
@@ -197,7 +197,11 @@ public sealed class TickLoopLifecycleTests
             claims: null,
             variables: null,
             states: new SavedStates([]),
-            game: RpgServer.CreateDefaultGame().Server()
+            game: RpgServer.CreateDefaultGame().Server(),
+            deletedCharacters: null,
+            online: null,
+            staffProfiles: null,
+            moderation: null
         );
     }
 }

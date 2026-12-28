@@ -272,7 +272,7 @@ internal sealed class LoadWorld : IAsyncDisposable
         var decoder = new GameplayCommandMessageDecoder(interest);
         var spawnRequests = new CharacterSpawnQueue(Math.Max(512, scenario.Players * 2));
         var spawner = new CharacterSpawner(parties);
-        Host = new TickLoop(
+        Host = TickLoopBuilder.Build(
             _sessions,
             world,
             readiness,
@@ -298,7 +298,11 @@ internal sealed class LoadWorld : IAsyncDisposable
             claims: null,
             variables: null,
             states: new SavedStates([]),
-            game: RpgServer.CreateDefaultGame().Server()
+            game: RpgServer.CreateDefaultGame().Server(),
+            deletedCharacters: null,
+            online: null,
+            staffProfiles: null,
+            moderation: null
         );
 
         // The first tick builds the production zone before any session or character exists.
