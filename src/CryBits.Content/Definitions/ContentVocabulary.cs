@@ -168,6 +168,7 @@ public sealed partial class ContentVocabulary
             .Register<ChangeClassEffect>(EffectTypes.ChangeClass)
             .Register<ResetStatsEffect>(EffectTypes.ResetStats)
             .Register<PlayVisualEffect>(EffectTypes.PlayVisual)
+            .Register<SummonEffect>(EffectTypes.Summon)
             .Register<LevelCondition>(ConditionTypes.Level)
             .Register<ClassCondition>(ConditionTypes.Class)
             .Register<StatCondition>(ConditionTypes.Stat)

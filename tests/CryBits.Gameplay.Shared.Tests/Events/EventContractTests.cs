@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Social;
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Registration;
@@ -17,6 +18,7 @@ using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Shared.Trade;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
@@ -264,10 +266,11 @@ public sealed class EventContractTests
     {
         Assert.Equal(0, (int)EntityKind.Player);
         Assert.Equal(3, (int)EntityKind.Effect);
+        Assert.Equal(4, (int)EntityKind.Area);
         Assert.Equal(0, (int)PartyChangeKind.Invited);
         Assert.Equal(5, (int)PartyChangeKind.Disbanded);
         Assert.Equal(6, (int)PartyChangeKind.Declined);
-        Assert.Equal(4, Enum.GetValues<EntityKind>().Length);
+        Assert.Equal(5, Enum.GetValues<EntityKind>().Length);
         Assert.Equal(7, Enum.GetValues<PartyChangeKind>().Length);
         Assert.Equal(6, Enum.GetValues<TradeChangeKind>().Length);
     }
@@ -304,6 +307,8 @@ public sealed class EventContractTests
         new EntityWarpedEvent(Entity, Map, Map, new TilePosition(1, 1), Tick),
         new DamageDealtEvent(Entity, Other, 1, Critical: false, Tick),
         new SwungEvent(Entity, Tick),
+        new SummonSpawnedEvent(Entity, Other, default, 600, Map, WorldPosition.Zero, Tick),
+        new SummonEndedEvent(Entity, Other, default, SummonEndReason.Expired, Tick),
         new EntityDiedEvent(Entity, Other, Tick),
         new EntityRespawnedEvent(Entity, TilePosition.Zero, Tick),
         new ExperienceAwardedEvent(Entity, 1, Tick),
@@ -340,5 +345,7 @@ public sealed class EventContractTests
         CreateTradeUpdate(),
         new EffectAppliedEvent(Entity, Other, FixedString64.From("heal"), 5, 0, Tick),
         new StatusChangedEvent(Entity, Other, new ContentId<StatusDefinition>(Guid.Parse("018f0000-0000-7000-8000-000000000003")), StatusChangeKind.Applied, 1, Tick),
+        new AreaSpawnedEvent(Entity, Other, default, Map, default, Direction.Down, 0, Tick),
+        new AreaEffectEvent(Entity, Other, Other, default, AreaEffectPhase.Entered, Tick),
     ];
 }

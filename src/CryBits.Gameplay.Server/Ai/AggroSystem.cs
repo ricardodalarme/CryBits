@@ -5,6 +5,7 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Summons;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
@@ -51,6 +52,7 @@ namespace CryBits.Gameplay.Server.Ai;
         typeof(NpcMind),
         typeof(Spawn),
         typeof(CutsceneWatch),
+        typeof(SummonState),
     ],
     Writes = [typeof(Aggro), typeof(NpcMind), typeof(VitalPools)],
     Cadence = 1)]
@@ -71,6 +73,11 @@ public sealed class AggroSystem : ISystem
         foreach (var handle in world.Query<NpcState, Position>())
         {
             var npc = world.Read<NpcState>(handle);
+            if (world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(handle))
+            {
+                continue;
+            }
+
             var aggro = world.Has<Aggro>(handle)
                 ? world.Read<Aggro>(handle)
                 : new Aggro(EntityHandle.None, 0, 0);

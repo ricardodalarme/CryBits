@@ -71,7 +71,9 @@ public sealed class CommandEnumStabilityTests
         Assert.Equal(41, (int)CommandRejectionReason.Occupied);
         Assert.Equal(42, (int)CommandRejectionReason.ProfessionTooLow);
         Assert.Equal(43, (int)CommandRejectionReason.AlreadyKnown);
-        Assert.Equal(44, Enum.GetValues<CommandRejectionReason>().Length);
+        Assert.Equal(44, (int)CommandRejectionReason.TrapLimit);
+        Assert.Equal(45, (int)CommandRejectionReason.SummonLimit);
+        Assert.Equal(46, Enum.GetValues<CommandRejectionReason>().Length);
     }
 
     /// <summary>The reasons stay distinct, so no two causes share one wire value.</summary>

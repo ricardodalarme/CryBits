@@ -1,4 +1,5 @@
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Combat;
@@ -50,6 +51,10 @@ public sealed class ComponentSchemaTests
         AssertUnmanaged<QuestLog>();
         AssertUnmanaged<CustomVitals>();
         AssertUnmanaged<MapAreaContact>();
+        AssertUnmanaged<AreaState>();
+        AssertUnmanaged<AreaContact>();
+        AssertUnmanaged<AreaView>();
+        AssertUnmanaged<AreaFriends>();
         AssertUnmanaged<QuestEntry>();
         AssertUnmanaged<ItemStack>();
         AssertUnmanaged<HotbarSlot>();

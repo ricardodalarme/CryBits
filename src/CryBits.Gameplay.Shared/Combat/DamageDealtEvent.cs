@@ -22,6 +22,10 @@ namespace CryBits.Gameplay.Shared.Combat;
 /// <param name="Outcome">The visible outcome of the hit.</param>
 /// <param name="ShieldAbsorbed">How much damage was absorbed by shields on the victim.</param>
 /// <param name="Source">What did it.</param>
+/// <param name="Credit">
+/// The entity credited for the hit when it differs from <paramref name="Attacker"/>, such as the owner of a
+/// summon, or <see langword="null"/> when the attacker itself is credited.
+/// </param>
 [Event("rpg.damage_dealt")]
 public readonly partial record struct DamageDealtEvent(
     EntityHandle Attacker,
@@ -31,4 +35,5 @@ public readonly partial record struct DamageDealtEvent(
     Tick Tick,
     HitOutcome Outcome = HitOutcome.Normal,
     int ShieldAbsorbed = 0,
-    DamageSource Source = DamageSource.Swing);
+    DamageSource Source = DamageSource.Swing,
+    EntityHandle? Credit = null);

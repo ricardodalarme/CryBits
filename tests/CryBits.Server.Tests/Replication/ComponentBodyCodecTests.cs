@@ -1,10 +1,12 @@
 using CryBits.Client.Replication;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Equipment;
@@ -90,6 +92,55 @@ public sealed class ComponentBodyCodecTests
         Assert.Equal(1, body[1]);
         Assert.Equal(ReplicationTestKit.ItemId.Value.ToByteArray(), body.AsSpan(2, 16).ToArray());
         Assert.Equal(5, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(18)));
+    }
+
+    [Fact]
+    public void AreaView_RoundTripsThroughItsBody()
+    {
+        var definition = new ContentId<AreaDefinition>(Guid.Parse("a2200000-0000-4000-8000-000000000001"));
+        var view = new AreaView(
+            definition,
+            AreaShape.Cone,
+            2,
+            3,
+            4,
+            5,
+            StartTick: 10,
+            WarningUntilTick: 40,
+            NextPulseTick: 70,
+            PulseIntervalTicks: 30,
+            PulsesLeft: 2,
+            AreaTargets.Allies);
+
+        byte[] body = WireSets.Body(view);
+        Assert.True(WireSets.TryRead(body, out AreaView decoded));
+        Assert.Equal(view, decoded);
+
+        var writer = new SnapshotComponentSetWriter();
+        writer.Write(view);
+        ReplicaComponentSet set = ReplicaComponentReader.Default.Read(writer.ToMemory().Span);
+        Assert.Equal(view, Assert.NotNull(set.Find<AreaView>()));
+    }
+
+    [Fact]
+    public void AreaFriends_RoundTripsCompactlyAndRejectsMalformedBodies()
+    {
+        var first = new EntityKey(Guid.Parse("a2200003-0000-4000-8000-000000000001"));
+        var second = new EntityKey(Guid.Parse("a2200003-0000-4000-8000-000000000002"));
+        AreaFriends friends = AreaFriends.Empty.With(first).With(second);
+
+        Assert.Single(WireSets.Body(AreaFriends.Empty));
+        Assert.Equal(1 + (2 * 16), WireSets.Body(friends).Length);
+        Assert.True(WireSets.TryRead(WireSets.Body(friends), out AreaFriends decoded));
+        Assert.Equal(friends, decoded);
+        Assert.Equal(first, decoded.Areas[0]);
+        Assert.Equal(second, decoded.Areas[1]);
+
+        AreaFriends kept = friends;
+        Assert.False(ClientWire<AreaFriends>.Instance.TryRead([], ref kept));
+        Assert.Equal(friends, kept);
+        Assert.False(ClientWire<AreaFriends>.Instance.TryRead([2], ref kept));
+        Assert.False(ClientWire<AreaFriends>.Instance.TryRead([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ref kept));
     }
 
     [Fact]

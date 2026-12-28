@@ -191,3 +191,11 @@ public sealed record PlayVisualEffect(ContentId<VisualEffectDefinition> Visual) 
     /// <inheritdoc />
     public override string Type => EffectTypes.PlayVisual;
 }
+
+/// <summary>Calls a temporary summon owned by the applying source near it.</summary>
+/// <param name="Summon">The summon definition to call.</param>
+public sealed record SummonEffect(ContentId<SummonDefinition> Summon) : Effect
+{
+    /// <inheritdoc />
+    public override string Type => EffectTypes.Summon;
+}

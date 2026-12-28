@@ -2,6 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 
 namespace CryBits.Content.Validation;
 
@@ -39,7 +40,18 @@ internal static class IdentityRules
                     source);
             }
 
-            ValidateEnum(context, definition.StartDirection, source, "start direction");
+            if (definition.StartDirection == Direction.None)
+            {
+                context.Error(
+                    ValidationCodes.UndefinedEnum,
+                    "The start direction cannot be None; choose Up, Right, Down or Left so directional areas know which way the character faces.",
+                    source);
+            }
+            else
+            {
+                ValidateEnum(context, definition.StartDirection, source, "start direction");
+            }
+
             ValidateLooks(context, definition, source);
         }
 

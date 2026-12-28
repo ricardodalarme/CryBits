@@ -1,6 +1,7 @@
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Server.Ai;
+using CryBits.Gameplay.Server.Areas;
 using CryBits.Gameplay.Server.Bank;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Combat;
@@ -23,6 +24,7 @@ using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Shops;
 using CryBits.Gameplay.Server.Spawning;
 using CryBits.Gameplay.Server.Spells;
+using CryBits.Gameplay.Server.Summons;
 using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Server.Variables;
@@ -263,9 +265,11 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem(
                 services => new CombatSystem(Require<PartyRegistry>(services), Optional<VariableStore>(services))),
             static s => s.Game.AddServer<SpellsServer>(),
+            static s => s.AddSystem(services => new AreaSystem(Require<PartyRegistry>(services))),
             static s => s.AddSystem<AggroSystem>(),
-            static s => s.AddSystem<NpcBrainSystem>(),
+            static s => s.AddSystem(services => new NpcBrainSystem(Require<PartyRegistry>(services))),
             static s => s.AddSystem<ThreatSystem>(),
+            static s => s.AddSystem<SummonSystem>(),
             static s => s.AddSystem<VitalsRegenSystem>(),
             static s => s.AddSystem<CustomVitalsSystem>(),
             static s => s.AddSystem<HotbarSystem>(),
@@ -369,6 +373,8 @@ public sealed class RpgServer : IServerModule
         server.Game.AddServer<ChatServer>();
         server.Game.AddServer<CombatServer>();
         server.Game.AddServer<CommonServer>();
+        server.Game.AddServer<AreasServer>();
+        server.Game.AddServer<SummonsServer>();
         server.Game.AddServer<EffectsServer>();
         server.Game.AddServer<DeathServer>();
         server.Game.AddServer<DialoguesServer>();

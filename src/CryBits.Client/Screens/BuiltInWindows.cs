@@ -1,4 +1,5 @@
 using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Client.Combat;
 using CryBits.Client.Dialogues;
@@ -67,6 +68,10 @@ public sealed class BuiltInWindows : IClientModule
             events.KeyOf(spell.Target),
             spell.SpellId.Value,
             spell.Kind)))
+        .HandleEvent<AreaSpawnedEvent>(static (_, _) => { })
+        .HandleEvent<AreaEffectEvent>(static (_, _) => { })
+        .HandleEvent<CryBits.Gameplay.Shared.Summons.SummonSpawnedEvent>(static (_, _) => { })
+        .HandleEvent<CryBits.Gameplay.Shared.Summons.SummonEndedEvent>(static (_, _) => { })
         .AddWindow("rpg.cutscene", context => new Cutscene.CutsceneWindow(context))
         .AddWindow("rpg.menus", context => new MenusWindow(context))
         .AddWindow("rpg.combat_log", context => new CombatLogWindow(context))

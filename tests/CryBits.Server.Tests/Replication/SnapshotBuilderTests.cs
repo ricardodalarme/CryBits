@@ -7,6 +7,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
@@ -80,6 +81,7 @@ public sealed class SnapshotBuilderTests
         Assert.Contains(SnapshotComponentId.Equipment, ids);
         Assert.Contains(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Hotbar.HotbarState>(), ids);
         Assert.Contains(SnapshotComponentId.Progression, ids);
+        Assert.DoesNotContain(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<AreaFriends>(), ids);
         Assert.DoesNotContain(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Combat.AttackState>(), ids);
         Assert.DoesNotContain(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Ai.Aggro>(), ids);
         Assert.DoesNotContain(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Ai.PathFollow>(), ids);
@@ -103,6 +105,7 @@ public sealed class SnapshotBuilderTests
         ushort[] ids = ReplicationTestKit.EntryIds(spawn.Components.Span);
         Assert.Contains(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), ids);
         Assert.Contains(SnapshotComponentId.Equipment, ids);
+        Assert.DoesNotContain(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<AreaFriends>(), ids);
         Assert.DoesNotContain(SnapshotComponentId.Inventory, ids);
         Assert.DoesNotContain(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Hotbar.HotbarState>(), ids);
         Assert.DoesNotContain(SnapshotComponentId.Progression, ids);

@@ -15,6 +15,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Summons;
 
 namespace CryBits.Gameplay.Server.Vitals;
 
@@ -25,8 +26,37 @@ namespace CryBits.Gameplay.Server.Vitals;
 public static class FightRules
 {
     /// <summary>
+    /// Resolves the entity credited for an action. A live summon is credited to its live owner, verified by the
+    /// durable owner key; every other entity credits itself.
+    /// </summary>
+    /// <param name="world">The world of the entity.</param>
+    /// <param name="entity">The acting entity.</param>
+    /// <returns>The owner when the entity is a summon with a valid owner, otherwise the entity itself.</returns>
+    public static EntityHandle Credit(World world, EntityHandle entity)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (entity.IsNone
+            || !world.Entities.IsAlive(entity)
+            || !world.Components.TryGet<SummonState>(out _)
+            || !world.Has<SummonState>(entity))
+        {
+            return entity;
+        }
+
+        var summon = world.Read<SummonState>(entity);
+        if (!summon.HasOwner
+            || !world.Entities.IsAlive(summon.Owner)
+            || (!summon.OwnerKey.IsEmpty && !world.Entities.Key(summon.Owner).Equals(summon.OwnerKey)))
+        {
+            return entity;
+        }
+
+        return summon.Owner;
+    }
+
+    /// <summary>
     /// Whether one entity may hurt another. Only pairs of players are ever refused; monsters follow no
-    /// protection.
+    /// protection. A player's summon follows the same rule as its owner.
     /// </summary>
     /// <param name="content">The content that carries the maps and rules.</param>
     /// <param name="world">The world of both entities.</param>
@@ -60,7 +90,15 @@ public static class FightRules
             return false;
         }
 
-        if (attacker == target || !IsPlayer(world, attacker) || !IsPlayer(world, target))
+        var creditedAttacker = Credit(world, attacker);
+        var creditedTarget = Credit(world, target);
+        if (attacker != target && creditedAttacker == creditedTarget)
+        {
+            reason = CommandRejectionReason.InvalidState;
+            return false;
+        }
+
+        if (attacker == target || !IsPlayerEntity(world, creditedAttacker) || !IsPlayerEntity(world, creditedTarget))
         {
             return true;
         }
@@ -68,21 +106,21 @@ public static class FightRules
         var rules = content.Rules.FairPlay;
 
         // Someone who attacked a player loses the cover of safe places and maps, and of their protection.
-        var aggressor = IsAggressor(rules, world, tick, target);
-        if (!aggressor && IsSheltered(content, world, attacker, target))
+        var aggressor = IsAggressor(rules, world, tick, creditedTarget);
+        if (!aggressor && IsSheltered(content, world, attacker, creditedAttacker, target, creditedTarget))
         {
             return false;
         }
 
         reason = CommandRejectionReason.SameParty;
-        if (!rules.PartyCanHurt && InSameParty(world, parties, attacker, target))
+        if (!rules.PartyCanHurt && InSameParty(world, parties, creditedAttacker, creditedTarget))
         {
             return false;
         }
 
         reason = CommandRejectionReason.TargetProtected;
-        if (IsUnderLevel(rules, world, attacker) || IsUnderLevel(rules, world, target)
-            || IsTooFarApart(rules, world, attacker, target))
+        if (IsUnderLevel(rules, world, creditedAttacker) || IsUnderLevel(rules, world, creditedTarget)
+            || IsTooFarApart(rules, world, creditedAttacker, creditedTarget))
         {
             return false;
         }
@@ -93,13 +131,13 @@ public static class FightRules
         }
 
         // Talking or shopping protects only someone who is not fighting.
-        if (rules.ProtectWhileBusy && IsBusy(world, target) && !InCombat(world, tick, target))
+        if (rules.ProtectWhileBusy && IsBusy(world, creditedTarget) && !InCombat(world, tick, creditedTarget))
         {
             return false;
         }
 
-        return !world.Has<AttackState>(target)
-            || world.Read<AttackState>(target).ProtectedUntilTick <= tick.Tick.Value;
+        return !world.Has<AttackState>(creditedTarget)
+            || world.Read<AttackState>(creditedTarget).ProtectedUntilTick <= tick.Tick.Value;
     }
 
     /// <summary>Whether an NPC cannot be harmed at all: by its definition, or while it walks back.</summary>
@@ -129,6 +167,8 @@ public static class FightRules
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(world);
+        attacker = Credit(world, attacker);
+        target = Credit(world, target);
         if (damage <= 0 || attacker == target || !IsPlayer(world, attacker) || !IsPlayer(world, target))
         {
             return damage;
@@ -164,41 +204,69 @@ public static class FightRules
         EntityHandle target)
     {
         var now = tick.Tick.Value;
-        var pvp = attacker != target && IsPlayer(world, attacker) && IsPlayer(world, target);
+        var creditedAttacker = Credit(world, attacker);
+        var creditedTarget = Credit(world, target);
+        var pvp = attacker != target && IsPlayer(world, creditedAttacker) && IsPlayer(world, creditedTarget);
         var rules = content.Rules.FairPlay;
         // Whoever hits out of safety can be answered, even when the target had it coming.
         var unprovoked = pvp
-            && (!IsAggressor(rules, world, tick, target) || IsSheltered(content, world, attacker, target));
+            && (!IsAggressor(rules, world, tick, creditedTarget)
+                || IsSheltered(content, world, attacker, creditedAttacker, target, creditedTarget));
         var seconds = pvp ? rules.PlayerCombatSeconds : rules.CombatSeconds;
         var until = seconds > 0 ? now + ((long)seconds * tick.Rate.Hertz) : 0;
 
-        if (!attacker.IsNone && world.Entities.IsAlive(attacker) && world.Has<AttackState>(attacker))
+        MarkAttacker(world, attacker, until, unprovoked ? now : null, pvp);
+        if (creditedAttacker != attacker)
         {
-            var state = world.Read<AttackState>(attacker);
-            using var write = world.Write<AttackState>(attacker);
-            write.Value = state with
-            {
-                FightUntilTick = Math.Max(state.FightUntilTick, until),
-                AggressionTick = unprovoked ? now : state.AggressionTick,
-                // Attacking a player gives up one's own protection.
-                ProtectedUntilTick = pvp ? 0 : state.ProtectedUntilTick,
-            };
+            MarkAttacker(world, creditedAttacker, until, unprovoked ? now : null, pvp);
         }
 
-        if (world.Has<AttackState>(target))
+        MarkTarget(world, target, until, now);
+        if (creditedTarget != target)
         {
-            using var write = world.Write<AttackState>(target);
-            write.Value = write.Value with
-            {
-                FightUntilTick = Math.Max(write.Value.FightUntilTick, until),
-                LastHitTick = now,
-            };
+            MarkTarget(world, creditedTarget, until, now);
         }
+    }
+
+    private static void MarkAttacker(World world, EntityHandle handle, long until, long? aggression, bool pvp)
+    {
+        if (handle.IsNone || !world.Entities.IsAlive(handle) || !world.Has<AttackState>(handle))
+        {
+            return;
+        }
+
+        var state = world.Read<AttackState>(handle);
+        using var write = world.Write<AttackState>(handle);
+        write.Value = state with
+        {
+            FightUntilTick = Math.Max(state.FightUntilTick, until),
+            AggressionTick = aggression ?? state.AggressionTick,
+            // Attacking a player gives up one's own protection.
+            ProtectedUntilTick = pvp ? 0 : state.ProtectedUntilTick,
+        };
+    }
+
+    private static void MarkTarget(World world, EntityHandle handle, long until, long now)
+    {
+        if (handle.IsNone || !world.Entities.IsAlive(handle) || !world.Has<AttackState>(handle))
+        {
+            return;
+        }
+
+        var state = world.Read<AttackState>(handle);
+        using var write = world.Write<AttackState>(handle);
+        write.Value = state with
+        {
+            FightUntilTick = Math.Max(state.FightUntilTick, until),
+            LastHitTick = now,
+        };
     }
 
     /// <summary>Records help: healing a player who is fighting puts the helper in that fight.</summary>
     internal static void RecordAid(World world, TickContext tick, EntityHandle helper, EntityHandle target)
     {
+        helper = Credit(world, helper);
+        target = Credit(world, target);
         if (helper == target || !IsPlayer(world, helper) || !IsPlayer(world, target)
             || !InCombat(world, tick, target) || !world.Has<AttackState>(helper))
         {
@@ -213,6 +281,7 @@ public static class FightRules
 
     private static bool IsAggressor(FairPlayRules rules, World world, TickContext tick, EntityHandle entity)
     {
+        entity = Credit(world, entity);
         if (!world.Has<AttackState>(entity))
         {
             return false;
@@ -231,14 +300,29 @@ public static class FightRules
     private static bool IsPlayer(World world, EntityHandle entity) =>
         !entity.IsNone && world.Entities.IsAlive(entity) && world.Has<PlayerProfile>(entity) && world.Has<Position>(entity);
 
+    private static bool IsPlayerEntity(World world, EntityHandle entity) => IsPlayer(world, entity);
+
     /// <summary>Whether a safe place or the map's rule would keep two players from hurting each other.</summary>
-    private static bool IsSheltered(ContentSnapshot content, World world, EntityHandle attacker, EntityHandle target) =>
+    private static bool IsSheltered(
+        ContentSnapshot content,
+        World world,
+        EntityHandle attacker,
+        EntityHandle creditedAttacker,
+        EntityHandle target,
+        EntityHandle creditedTarget) =>
         IsSafePlace(content, world, attacker)
+        || IsSafePlace(content, world, creditedAttacker)
         || IsSafePlace(content, world, target)
+        || IsSafePlace(content, world, creditedTarget)
         || !IsFightingAllowed(content, world.Read<Position>(target).Map);
 
     private static bool IsSafePlace(ContentSnapshot content, World world, EntityHandle entity)
     {
+        if (entity.IsNone || !world.Has<Position>(entity))
+        {
+            return false;
+        }
+
         var position = world.Read<Position>(entity);
         return content.Maps.TryGet(position.Map, out var map) && SafePlaces.Contains(map.Definition, position.World);
     }
@@ -248,20 +332,29 @@ public static class FightRules
             ? SafePlaces.AllowsFighting(found.Definition, content.Rules.FairPlay)
             : content.Rules.FairPlay.PlayersCanFight;
 
-    private static bool IsUnderLevel(FairPlayRules rules, World world, EntityHandle entity) =>
-        rules.ProtectedBelowLevel > 0
-        && world.Has<ProgressionState>(entity)
-        && world.Read<ProgressionState>(entity).Level < rules.ProtectedBelowLevel;
+    private static bool IsUnderLevel(FairPlayRules rules, World world, EntityHandle entity)
+    {
+        entity = Credit(world, entity);
+        return rules.ProtectedBelowLevel > 0
+            && world.Has<ProgressionState>(entity)
+            && world.Read<ProgressionState>(entity).Level < rules.ProtectedBelowLevel;
+    }
 
-    private static bool IsTooFarApart(FairPlayRules rules, World world, EntityHandle left, EntityHandle right) =>
-        rules.MaxLevelDifference > 0
-        && world.Has<ProgressionState>(left)
-        && world.Has<ProgressionState>(right)
-        && Math.Abs(world.Read<ProgressionState>(left).Level - world.Read<ProgressionState>(right).Level)
-            > rules.MaxLevelDifference;
+    private static bool IsTooFarApart(FairPlayRules rules, World world, EntityHandle left, EntityHandle right)
+    {
+        left = Credit(world, left);
+        right = Credit(world, right);
+        return rules.MaxLevelDifference > 0
+            && world.Has<ProgressionState>(left)
+            && world.Has<ProgressionState>(right)
+            && Math.Abs(world.Read<ProgressionState>(left).Level - world.Read<ProgressionState>(right).Level)
+                > rules.MaxLevelDifference;
+    }
 
     private static bool InSameParty(World world, IPartyQuery? parties, EntityHandle left, EntityHandle right)
     {
+        left = Credit(world, left);
+        right = Credit(world, right);
         if (parties is null || !parties.TryGetParty(world.Entities.Key(left), out var party))
         {
             return false;

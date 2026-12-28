@@ -180,11 +180,12 @@ public static class SimulationFormulaContext
             return false;
         }
 
+        var credited = FightRules.Credit(world, entity);
         if (field.Equals("level", StringComparison.Ordinal))
         {
-            if (world.Has<ProgressionState>(entity))
+            if (world.Has<ProgressionState>(credited))
             {
-                value = world.Read<ProgressionState>(entity).Level;
+                value = world.Read<ProgressionState>(credited).Level;
                 return true;
             }
 
@@ -219,11 +220,11 @@ public static class SimulationFormulaContext
             }
         }
 
-        if (world.Has<PlayerProfile>(entity) && world.Has<ProgressionState>(entity))
+        if (world.Has<PlayerProfile>(credited) && world.Has<ProgressionState>(credited))
         {
-            var profile = world.Read<PlayerProfile>(entity);
-            var progression = world.Read<ProgressionState>(entity);
-            var equipment = world.Has<EquipmentState>(entity) ? world.Read<EquipmentState>(entity) : default;
+            var profile = world.Read<PlayerProfile>(credited);
+            var progression = world.Read<ProgressionState>(credited);
+            var equipment = world.Has<EquipmentState>(credited) ? world.Read<EquipmentState>(credited) : default;
             if (DerivedVitals.TryResolveAttributes(content, in profile, in progression, in equipment, out var attrs))
             {
                 if (field.Equals("strength", StringComparison.Ordinal) || field.Equals("attack", StringComparison.Ordinal))
@@ -257,8 +258,8 @@ public static class SimulationFormulaContext
                 }
             }
         }
-        else if (world.Has<NpcState>(entity)
-            && content.Definitions.Npcs.TryGet(world.Read<NpcState>(entity).Definition, out var npc))
+        else if (world.Has<NpcState>(credited)
+            && content.Definitions.Npcs.TryGet(world.Read<NpcState>(credited).Definition, out var npc))
         {
             var stats = npc.Stats;
             if (field.Equals("strength", StringComparison.Ordinal) || field.Equals("attack", StringComparison.Ordinal))

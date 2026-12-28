@@ -12,10 +12,12 @@ public static class Refusals
 
     /// <summary>The localized words for a refused request, or <see langword="null"/> to stay quiet.</summary>
     public static string? Text(ScreenTexts texts, CommandRejectionReason reason) =>
-        RefusalKey(reason) is { } key ? texts.Local(key, RefusalFallback(reason)!) : null;
+        Key(reason) is { } key ? texts.Local(key, RefusalFallback(reason)!) : null;
 
-    // ui.refusal.<the reason in snake case>, for every reason that has words.
-    private static string? RefusalKey(CommandRejectionReason reason) =>
+    /// <summary>The localization key for a refused request, or <see langword="null"/> when it stays quiet.</summary>
+    /// <param name="reason">Why the server refused.</param>
+    /// <returns>The <c>ui.refusal.</c> key, or <see langword="null"/>.</returns>
+    public static string? Key(CommandRejectionReason reason) =>
         RefusalFallback(reason) is null
             ? null
             : "ui.refusal." + JsonNamingPolicy.SnakeCaseLower.ConvertName(reason.ToString());
@@ -64,6 +66,8 @@ public static class Refusals
         CommandRejectionReason.SpotEmpty => "There is nothing left here yet.",
         CommandRejectionReason.SpotInUse => "Someone else is using that.",
         CommandRejectionReason.AlreadyKnown => "You already know that.",
+        CommandRejectionReason.TrapLimit => "You have already placed as many traps of that kind as you can.",
+        CommandRejectionReason.SummonLimit => "You already have as many summons of that kind as you can.",
         _ => null,
     };
 }

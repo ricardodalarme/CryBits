@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -106,6 +107,9 @@ public sealed class ZoneInterest
     /// fixed empty revision.
     /// </remarks>
     public ContentRevision ContentRevision => _zoneState?.Content.Revision ?? _fixedRevision;
+
+    /// <summary>The pinned content of the zone, or <see langword="null"/> for a zone created from loose parts.</summary>
+    internal ContentSnapshot? PinnedContent => _zoneState?.Content;
 
     /// <summary>Replaces the zone's policy.</summary>
     /// <param name="policy">The new policy.</param>

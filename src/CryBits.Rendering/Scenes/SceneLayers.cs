@@ -13,6 +13,9 @@ public static class SceneLayers
     /// <summary>The map ground tiles.</summary>
     public const int Ground = 0;
 
+    /// <summary>Ground area warnings and markers painted over the tiles.</summary>
+    public const int GroundWarnings = 50;
+
     /// <summary>Items and effects lying on the ground.</summary>
     public const int GroundEntities = 100;
 
@@ -24,6 +27,9 @@ public static class SceneLayers
 
     /// <summary>The map fringe tiles, drawn above every character.</summary>
     public const int Fringe = 300;
+
+    /// <summary>Ground area warnings on a raised floor, above the fringe and below the characters.</summary>
+    public const int RaisedWarnings = 305;
 
     /// <summary>Those on a bridge, whose art is painted on the fringe.</summary>
     public const int RaisedCharacters = 310;

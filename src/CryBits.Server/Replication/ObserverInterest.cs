@@ -23,11 +23,12 @@ namespace CryBits.Server.Replication;
 /// </para>
 /// <para>
 /// The visible set is the base chunk square <see cref="BaseChunks"/> <b>union</b> the party members
-/// that resolve inside <see cref="PartyChunks"/> (the extension ring). Every entity in that union is
-/// reported by <see cref="InterestManager.Query"/>; <see cref="IsVisible"/> is the authoritative
-/// membership test. Party membership is keyed by <see cref="EntityKey"/> and resolved inside the
-/// observer's current zone, so a member of another zone can never widen visibility or lend its handle
-/// to a local entity.
+/// that resolve inside <see cref="PartyChunks"/> (the extension ring), restricted to entities that
+/// carry a replication marker component. Every classified entity in that union is reported by
+/// <see cref="InterestManager.Query"/>; <see cref="IsVisible"/> is the authoritative membership test.
+/// Server-only entities without a wire kind stay out of the alias table. Party membership is keyed by
+/// <see cref="EntityKey"/> and resolved inside the observer's current zone, so a member of another zone
+/// can never widen visibility or lend its handle to a local entity.
 /// </para>
 /// <para>
 /// <see cref="Entered"/> and <see cref="Left"/> are a <b>one-shot diff</b> of the last query: the next
@@ -258,6 +259,10 @@ public sealed class ObserverInterest
     /// <param name="handle">The entity handle.</param>
     /// <returns><see langword="true"/> when the handle was resolved from a party key in this zone.</returns>
     public bool IsPartyMember(EntityHandle handle) => _partyHandles.BinarySearch(handle) >= 0;
+
+    /// <summary>The durable keys of the observer's party members, sorted ascending.</summary>
+    /// <remarks>Meant for world-scoped checks such as trap visibility, where the owner's handle may not be in this zone or interest set.</remarks>
+    public ReadOnlySpan<EntityKey> PartyKeys => CollectionsMarshal.AsSpan(_partyKeys);
 
     /// <summary>Returns the chunk distance between the observer and an alias's entity.</summary>
     /// <param name="id">The session-scoped alias.</param>

@@ -1,0 +1,42 @@
+{
+  "areas": [
+    {
+      "id": "e2202000-0000-4000-8000-000000000001",
+      "name": "area.cyclops_slam.name",
+      "description": "area.cyclops_slam.description",
+      "shape": "circle",
+      "radiusTiles": 2,
+      "warningTicks": 30,
+      "pulses": 1,
+      "stayEffects": [
+        {
+          "type": "damage",
+          "amount": 34
+        }
+      ]
+    },
+    {
+      "id": "e2202000-0000-4000-8000-000000000002",
+      "name": "area.hunters_snare.name",
+      "description": "area.hunters_snare.description",
+      "isTrap": true,
+      "shape": "circle",
+      "radiusTiles": 1,
+      "warningTicks": 5,
+      "pulses": 1,
+      "pulseIntervalTicks": 30,
+      "targets": "enemies",
+      "maxPerOwner": 2,
+      "detectionStatusKey": "detect_traps",
+      "perceptionStatKey": "will",
+      "perceptionDifficulty": 12,
+      "detectionRadiusTiles": 6,
+      "enterEffects": [
+        {
+          "type": "damage",
+          "amount": 18
+        }
+      ]
+    }
+  ]
+}

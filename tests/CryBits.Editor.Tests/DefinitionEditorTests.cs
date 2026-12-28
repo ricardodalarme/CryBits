@@ -484,6 +484,8 @@ public sealed class DefinitionEditorTests
                 ContentType.Of<VariableDefinition>(),
                 ContentType.Of<StatusDefinition>(),
                 ContentType.Of<SpellDefinition>(),
+                ContentType.Of<AreaDefinition>(),
+                ContentType.Of<CryBits.Content.Definitions.SummonDefinition>(),
                 ContentType.Of<LootTableDefinition>(),
                 ContentType.Of<VisualEffectDefinition>(),
                 ContentType.Of<BankDefinition>(),
@@ -520,7 +522,7 @@ public sealed class DefinitionEditorTests
         Assert.Equal(ContentType.Of<QuestDefinition>(), module.SelectedKind);
         Assert.NotEqual(Guid.Empty, module.Form<QuestDefinition>().Id);
 
-        module.SelectedKindIndex = 26;
+        module.SelectedKindIndex = 28;
         Assert.Equal(ContentType.Of<StaffRoleDefinition>(), module.SelectedKind);
         Assert.NotEqual(Guid.Empty, module.Form<StaffRoleDefinition>().Id);
     }
@@ -674,6 +676,85 @@ public sealed class DefinitionEditorTests
         narrowed.SelectedKind = ContentType.Of<ItemDefinition>();
         Assert.Single(narrowed.Form<ItemDefinition>().Fields);
         Assert.Equal("Name", narrowed.Form<ItemDefinition>().Fields[0].Name);
+    }
+
+    [Fact]
+    public void AreaForm_ShowsAndEditsTrapFields()
+    {
+        var baseSnapshot = EditorTestData.DefinitionBase();
+        var id = new ContentId<AreaDefinition>(Guid.Parse("abab0000-0000-4000-8000-000000000001"));
+        var trap = new AreaDefinition
+        {
+            Id = id,
+            Name = new LocalizationKey("area.trap.test"),
+            Description = new LocalizationKey("area.trap.test.description"),
+            IsTrap = true,
+            MaxPerOwner = 2,
+            DetectionStatusKey = "detect_traps",
+            PerceptionStatKey = "will",
+            PerceptionDifficulty = 12,
+            DetectionRadiusTiles = 6,
+            EnterEffects = [new DamageEffect(8)],
+        };
+        var snapshot = baseSnapshot.WithDefinitions(
+            baseSnapshot.Definitions.With(new DefinitionCatalog<AreaDefinition>([trap])));
+        using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedKind = ContentType.Of<AreaDefinition>();
+        module.SelectedDefinition = module.Definitions.First(entry => entry.Id == id.Value);
+
+        DefinitionForm form = module.Form<AreaDefinition>();
+        Assert.Equal(true, form.GetValue("IsTrap"));
+        Assert.Equal(2, form.GetValue("MaxPerOwner"));
+        Assert.Equal("detect_traps", form.GetValue("DetectionStatusKey"));
+        Assert.Equal("will", form.GetValue("PerceptionStatKey"));
+        Assert.Equal(12, form.GetValue("PerceptionDifficulty"));
+        Assert.Equal(6, form.GetValue("DetectionRadiusTiles"));
+
+        form.SetValue("MaxPerOwner", 4);
+        form.SetValue("IsTrap", false);
+        Assert.True(session.TryGetDraftSnapshot(out var draft));
+        Assert.Equal(4, draft!.Definitions.Areas.Get(id).MaxPerOwner);
+        Assert.False(draft.Definitions.Areas.Get(id).IsTrap);
+    }
+
+    [Fact]
+    public void SummonForm_ShowsAndEditsSummonFields()
+    {
+        var baseSnapshot = EditorTestData.DefinitionBase();
+        var id = new ContentId<SummonDefinition>(Guid.Parse("cdcd0000-0000-4000-8000-000000000001"));
+        var summon = new SummonDefinition
+        {
+            Id = id,
+            Name = new LocalizationKey("summon.test.name"),
+            Description = new LocalizationKey("summon.test.description"),
+            Npc = EditorTestData.NpcId,
+            DurationTicks = 900,
+            MaxPerOwner = 2,
+            Order = SummonOrder.Stay,
+            AttacksOwnerTarget = false,
+        };
+        var snapshot = baseSnapshot.WithDefinitions(
+            baseSnapshot.Definitions.With(new DefinitionCatalog<SummonDefinition>([summon])));
+        using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedKind = ContentType.Of<SummonDefinition>();
+        module.SelectedDefinition = module.Definitions.First(entry => entry.Id == id.Value);
+
+        DefinitionForm form = module.Form<SummonDefinition>();
+        Assert.Equal(900, form.GetValue("DurationTicks"));
+        Assert.Equal(2, form.GetValue("MaxPerOwner"));
+        Assert.Equal(SummonOrder.Stay, form.GetValue("Order"));
+        Assert.Equal(false, form.GetValue("AttacksOwnerTarget"));
+        Assert.Equal(EditorTestData.NpcId.Value.ToString("D"), Assert.IsType<ReferenceChoice>(form.GetValue("Npc")).Id);
+
+        form.SetValue("DurationTicks", 1200);
+        form.SetValue("Order", SummonOrder.Follow);
+        Assert.True(session.TryGetDraftSnapshot(out var draft));
+        Assert.Equal(1200, draft!.Definitions.Get<SummonDefinition>().Get(id).DurationTicks);
+        Assert.Equal(SummonOrder.Follow, draft.Definitions.Get<SummonDefinition>().Get(id).Order);
     }
 
     private static ProjectSession CreateSession(out FakeContentStore gateway)

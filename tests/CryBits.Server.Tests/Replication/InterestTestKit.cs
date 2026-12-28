@@ -4,6 +4,7 @@ using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Replication;
 using CryBits.Simulation.Zones;
@@ -41,6 +42,7 @@ internal static class InterestTestKit
             : ContentSnapshot.Empty;
         var zone = new ZoneState(new ZoneId(zoneId), content);
         zone.World.Components.Register<Position>(ComponentId.Position);
+        zone.World.Components.Register<Appearance>(ComponentId.Appearance);
         return zone;
     }
 
@@ -63,6 +65,7 @@ internal static class InterestTestKit
     {
         var handle = zone.World.Create(EntityKey.New());
         _ = zone.World.Add(handle, Place(x, y, map));
+        _ = zone.World.Add(handle, default(Appearance));
         return handle;
     }
 

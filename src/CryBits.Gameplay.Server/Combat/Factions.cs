@@ -5,6 +5,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Summons;
 
 namespace CryBits.Gameplay.Server.Combat;
 
@@ -36,6 +37,20 @@ internal static class Factions
         if (NpcSight.Apart(world, npc, target))
         {
             return false;
+        }
+
+        if (world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(npc))
+        {
+            var credit = FightRules.Credit(world, npc);
+            if (credit != npc)
+            {
+                if (world.Has<PlayerProfile>(credit))
+                {
+                    return target != credit && (world.Has<PlayerProfile>(target) || world.Has<NpcState>(target));
+                }
+
+                return MayStrike(content, world, credit, target);
+            }
         }
 
         if (world.Has<PlayerProfile>(target))

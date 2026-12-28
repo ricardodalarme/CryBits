@@ -70,6 +70,17 @@
       "resistStatKey": "will",
       "resistPerPointPerMille": 15,
       "diminishingReturns": true
+    },
+    {
+      "id": "e2203000-0000-4000-8000-000000000005",
+      "name": "status.detect_traps.name",
+      "description": "status.detect_traps.description",
+      "key": "detect_traps",
+      "icon": "6dfbfefe-61eb-5582-bd32-7021a60f1618",
+      "polarity": "positive",
+      "category": "blessing",
+      "tint": "#A0F0FF",
+      "durationTicks": 600
     }
   ]
 }

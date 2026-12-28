@@ -11,6 +11,7 @@ using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Areas;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Death;
@@ -27,6 +28,7 @@ using CryBits.Gameplay.Server.Spawning;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Combat;
@@ -109,6 +111,7 @@ public sealed class ProductionZoneLayoutTests
         Assert.Contains(typeof(PartySystem), scheduled);
         Assert.Contains(typeof(TradeSystem), scheduled);
         Assert.Contains(typeof(CharacterSaveSystem), scheduled);
+        Assert.Contains(typeof(CryBits.Gameplay.Server.Summons.SummonSystem), scheduled);
 
         // The shared writers are ordered, not left to the phase plan's incidental order.
         Assert.True(IndexOf(plan, typeof(MovementSystem)) < IndexOf(plan, typeof(CombatSystem)));
@@ -117,6 +120,7 @@ public sealed class ProductionZoneLayoutTests
         Assert.True(IndexOf(plan, typeof(LevelingSystem)) < IndexOf(plan, typeof(DeathSystem)));
         Assert.True(IndexOf(plan, typeof(PartySystem)) > IndexOf(plan, typeof(GroundItemSystem)));
         Assert.True(IndexOf(plan, typeof(TradeSystem)) > IndexOf(plan, typeof(NpcSpawnSystem)));
+        Assert.True(IndexOf(plan, typeof(AreaSystem)) < IndexOf(plan, typeof(EffectSystem)));
 
         Assert.All(
             plan.Graph.Systems,
@@ -992,6 +996,11 @@ public sealed class ProductionZoneLayoutTests
         CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spawning.HiddenNpcs>(),
         CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.NameStyle>(),
         CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.TextValues>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Areas.AreaState>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Areas.AreaContact>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Areas.AreaView>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Areas.AreaFriends>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Summons.SummonState>(),
     ];
 
     /// <summary>Creates a player with every component the production systems read.</summary>

@@ -35,6 +35,30 @@ public static class DeterministicEntityKeys
     /// <summary>The loot-stream domain used for ground-item spawns.</summary>
     public const uint GroundItemDomain = RandomStream.Loot;
 
+    /// <summary>The area-stream domain used for persistent ground-area spawns.</summary>
+    public const uint AreaDomain = RandomStream.Area;
+
+    /// <summary>The domain used for summon spawns, distinct from placed NPCs, areas and ground items.</summary>
+    public const uint SummonDomain = 12;
+
+    /// <summary>Derives the key of one persistent ground area.</summary>
+    /// <param name="worldSeed">The world seed of the zone.</param>
+    /// <param name="zone">The zone the entity is created in.</param>
+    /// <param name="tick">The tick that creates the entity.</param>
+    /// <param name="spawnIndex">The zero-based area created in that tick.</param>
+    /// <returns>A non-empty, deterministic key.</returns>
+    public static EntityKey ForArea(ulong worldSeed, ZoneId zone, Tick tick, int spawnIndex) =>
+        Derive(worldSeed, zone, tick, AreaDomain, spawnIndex);
+
+    /// <summary>Derives the key of one summoned creature.</summary>
+    /// <param name="worldSeed">The world seed of the zone.</param>
+    /// <param name="zone">The zone the entity is created in.</param>
+    /// <param name="tick">The tick that creates the entity.</param>
+    /// <param name="spawnIndex">The zero-based summon created in that tick.</param>
+    /// <returns>A non-empty, deterministic key.</returns>
+    public static EntityKey ForSummon(ulong worldSeed, ZoneId zone, Tick tick, int spawnIndex) =>
+        Derive(worldSeed, zone, tick, SummonDomain, spawnIndex);
+
     /// <summary>Derives the key of one NPC spawn slot.</summary>
     /// <param name="worldSeed">The world seed of the zone.</param>
     /// <param name="zone">The zone the entity is created in.</param>

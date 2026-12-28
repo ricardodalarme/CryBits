@@ -83,7 +83,193 @@ internal static class EffectRules
 
         ValidateVariables(context);
         ValidateStatuses(context);
+        ValidateAreas(context);
+        ValidateSummons(context);
         ValidateSpells(context);
+    }
+
+    private static void ValidateAreas(ValidationContext context)
+    {
+        foreach (var area in context.Definitions.Get<AreaDefinition>().All)
+        {
+            var source = ValidationSources.Definition("area", area.Id.Value);
+            void Fail(string message) =>
+                context.Error(ValidationCodes.InvalidLimit, FormattableString.Invariant($"Area '{area.Id.Value:D}' {message}"), source);
+
+            if (!Enum.IsDefined(area.Shape))
+            {
+                context.Error(ValidationCodes.UndefinedEnum, FormattableString.Invariant($"Area '{area.Id.Value:D}' has an unknown shape."), source);
+            }
+
+            if (area.RadiusTiles is < 1 or > AreaDefinition.MaxTiles
+                || area.LengthTiles is < 1 or > AreaDefinition.MaxTiles
+                || area.WidthTiles is < 1 or > AreaDefinition.MaxTiles
+                || area.HeightTiles is < 1 or > AreaDefinition.MaxTiles)
+            {
+                Fail(FormattableString.Invariant($"sizes must be 1 to {AreaDefinition.MaxTiles} tiles."));
+            }
+
+            if (area.WarningTicks < 0 || area.WarningTicks > AreaDefinition.MaxTicks
+                || area.PulseIntervalTicks < 0 || area.PulseIntervalTicks > AreaDefinition.MaxTicks
+                || area.Pulses is < 0 or > AreaDefinition.MaxPulses
+                || area.GrowPerPulseTiles is < 0 or > AreaDefinition.MaxTiles
+                || area.MovePerPulseTiles is < 0 or > AreaDefinition.MaxTiles)
+            {
+                Fail("has a timing, growth or movement value outside its allowed range.");
+            }
+
+            if ((area.Pulses == 0 || area.Pulses > 1) && area.PulseIntervalTicks < 1)
+            {
+                Fail("needs a pulse interval of at least one tick when it pulses more than once or never stops.");
+            }
+
+            if (area.FollowCaster && area.MovePerPulseTiles > 0)
+            {
+                Fail("cannot both follow its caster and move on its own.");
+            }
+
+            if (!Enum.IsDefined(area.Targets))
+            {
+                context.Error(ValidationCodes.UndefinedEnum, FormattableString.Invariant($"Area '{area.Id.Value:D}' has an unknown target side."), source);
+            }
+
+            ValidateAreaEffects(context, area.EnterEffects, source, "enterEffects");
+            ValidateAreaEffects(context, area.StayEffects, source, "stayEffects");
+            ValidateAreaEffects(context, area.LeaveEffects, source, "leaveEffects");
+
+            if (area.IsTrap)
+            {
+                if (area.MaxPerOwner is < 1 or > 32)
+                {
+                    Fail("must allow 1 to 32 traps per owner.");
+                }
+
+                if (area.Targets != AreaTargets.Enemies)
+                {
+                    Fail("is a trap, so its targets must stay Enemies: traps are set off by enemies.");
+                }
+
+                if (!area.StayEffects.IsDefaultOrEmpty || !area.LeaveEffects.IsDefaultOrEmpty)
+                {
+                    Fail("is a trap, so stayEffects and leaveEffects are ignored; put what the trap does in enterEffects.");
+                }
+
+                if (area.GrowPerPulseTiles != 0 || area.MovePerPulseTiles != 0 || area.FollowCaster)
+                {
+                    Fail("is a trap, so it must stay where it is placed: growPerPulseTiles and movePerPulseTiles must be 0 and followCaster off.");
+                }
+
+                if (area.EnterEffects.IsDefaultOrEmpty)
+                {
+                    Fail("is a trap with no enterEffects; add at least one effect so triggering it does something.");
+                }
+
+                if (area.DetectionRadiusTiles is < 1 or > AreaDefinition.MaxTiles)
+                {
+                    Fail(FormattableString.Invariant($"detectionRadiusTiles must be 1 to {AreaDefinition.MaxTiles} tiles."));
+                }
+
+                if (area.DetectionStatusKey.Length > 0
+                    && !context.Definitions.Statuses.Items.Any(status =>
+                        string.Equals(status.Key, area.DetectionStatusKey, StringComparison.Ordinal)))
+                {
+                    context.Error(
+                        ValidationCodes.InvalidDefinition,
+                        FormattableString.Invariant(
+                            $"Area '{area.Id.Value:D}' detectionStatusKey names the status '{area.DetectionStatusKey}', which does not exist."),
+                        source);
+                }
+
+                if (area.PerceptionDifficulty > 0)
+                {
+                    if (string.IsNullOrWhiteSpace(area.PerceptionStatKey))
+                    {
+                        Fail("needs a perceptionStatKey when perceptionDifficulty is above zero.");
+                    }
+                    else if (!BuiltInStats.IsBuiltIn(area.PerceptionStatKey)
+                        && !context.Definitions.Stats.Items.Any(stat =>
+                            string.Equals(stat.Key, area.PerceptionStatKey, StringComparison.Ordinal)))
+                    {
+                        context.Error(
+                            ValidationCodes.InvalidDefinition,
+                            FormattableString.Invariant(
+                                $"Area '{area.Id.Value:D}' perceptionStatKey names the stat '{area.PerceptionStatKey}', which does not exist."),
+                            source);
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(area.DetectionStatusKey) && area.PerceptionDifficulty <= 0)
+                {
+                    Fail("is a trap with no way to be detected: set detectionStatusKey or a positive perceptionDifficulty.");
+                }
+            }
+        }
+    }
+
+    private static void ValidateAreaEffects(
+        ValidationContext context,
+        System.Collections.Immutable.ImmutableArray<Effect> effects,
+        string source,
+        string field)
+    {
+        ValidateEffectList(context, effects, source, field);
+        for (var index = 0; index < effects.Length; index++)
+        {
+            if (effects[index].Target != EffectTarget.Target)
+            {
+                context.Error(
+                    ValidationCodes.InvalidEffect,
+                    FormattableString.Invariant(
+                        $"The field '{field}[{index}].target' must stay Target, because the area chooses the target."),
+                    source);
+            }
+        }
+    }
+
+    private static void ValidateSummons(ValidationContext context)
+    {
+        foreach (var summon in context.Definitions.Get<SummonDefinition>().All)
+        {
+            var source = ValidationSources.Definition("summon", summon.Id.Value);
+            void Fail(string message) =>
+                context.Error(ValidationCodes.InvalidLimit, FormattableString.Invariant($"Summon '{summon.Id.Value:D}' {message}"), source);
+
+            if (summon.Npc.IsEmpty || !context.Definitions.Npcs.TryGet(summon.Npc, out var npc))
+            {
+                context.Error(
+                    ValidationCodes.MissingNpc,
+                    FormattableString.Invariant(
+                        $"Summon '{summon.Id.Value:D}' needs an npc: choose the NPC template it looks like and attacks with."),
+                    source);
+            }
+            else if (npc.Unattackable)
+            {
+                context.Error(
+                    ValidationCodes.InvalidDefinition,
+                    FormattableString.Invariant(
+                        $"Summon '{summon.Id.Value:D}' uses the unattackable NPC '{npc.Id.Value:D}'; choose an attackable NPC so enemies can fight the summon."),
+                    source);
+            }
+
+            if (summon.DurationTicks is < 1 or > SummonDefinition.MaxDurationTicks)
+            {
+                Fail(FormattableString.Invariant(
+                    $"durationTicks must be 1 to {SummonDefinition.MaxDurationTicks} (30 ticks = 1 second)."));
+            }
+
+            if (summon.MaxPerOwner is < 1 or > SummonDefinition.MaxPerOwnerLimit)
+            {
+                Fail(FormattableString.Invariant($"maxPerOwner must be 1 to {SummonDefinition.MaxPerOwnerLimit}."));
+            }
+
+            if (!Enum.IsDefined(summon.Order))
+            {
+                context.Error(
+                    ValidationCodes.UndefinedEnum,
+                    FormattableString.Invariant($"Summon '{summon.Id.Value:D}' has an unknown order."),
+                    source);
+            }
+        }
     }
 
     private static void ValidateSpells(ValidationContext context)
@@ -125,6 +311,24 @@ internal static class EffectRules
                 Refuse("can follow a target only as a projectile aimed at an enemy.");
             }
 
+            if (spell.Area is not null)
+            {
+                if (!spell.Effects.IsDefaultOrEmpty)
+                {
+                    Refuse("leaves an area, so put its effects on the area and leave the spell effects empty.");
+                }
+
+                if (spell.ProjectileSpeed > 0)
+                {
+                    Refuse("cannot both fly as a projectile and leave an area.");
+                }
+
+                if (spell.RadiusTiles > 0)
+                {
+                    Refuse("leaves an area, so set the size on the area and leave radiusTiles at zero.");
+                }
+            }
+
             if (spell.CostItem is { } item)
             {
                 ValidateItemReference(context, item, source, "cost");
@@ -142,8 +346,8 @@ internal static class EffectRules
                 }
             }
 
-            ValidateEffectList(context, spell.Effects, source, "effects");
-            ValidateEffectList(context, spell.CasterEffects, source, "casterEffects");
+            ValidateEffectList(context, spell.Effects, source, "effects", allowSummon: true);
+            ValidateEffectList(context, spell.CasterEffects, source, "casterEffects", allowSummon: true);
             ConditionRules.Validate(context, spell.Conditions, source, "conditions");
         }
     }
@@ -211,7 +415,8 @@ internal static class EffectRules
         ValidationContext context,
         System.Collections.Immutable.ImmutableArray<Effect> effects,
         string source,
-        string field)
+        string field,
+        bool allowSummon = false)
     {
         if (effects.IsDefaultOrEmpty)
         {
@@ -220,7 +425,7 @@ internal static class EffectRules
 
         for (var i = 0; i < effects.Length; i++)
         {
-            ValidateEffect(context, effects[i], source, FormattableString.Invariant($"{field}[{i}]"));
+            ValidateEffect(context, effects[i], source, FormattableString.Invariant($"{field}[{i}]"), allowSummon);
         }
     }
 
@@ -323,7 +528,8 @@ internal static class EffectRules
         ValidationContext context,
         Effect effect,
         string source,
-        string field)
+        string field,
+        bool allowSummon = false)
     {
         ConditionRules.Validate(context, effect.Conditions, source, field + ".conditions");
         if (!context.Effects.TryGetName(effect.GetType(), out var typeName))
@@ -334,6 +540,15 @@ internal static class EffectRules
                     $"The field '{field}' holds the unknown effect type '{effect.Type}'. Register it or use a built-in effect."),
                 source);
             return;
+        }
+
+        if (effect is SummonEffect && !allowSummon)
+        {
+            context.Error(
+                ValidationCodes.InvalidEffect,
+                FormattableString.Invariant(
+                    $"The field '{field}' uses '{EffectTypes.Summon}', which is only allowed on a spell's effects or casterEffects; put it on a spell so the per-owner limit is refused before any cost."),
+                source);
         }
 
         if (!string.IsNullOrWhiteSpace(effect.AmountFormula)
@@ -575,6 +790,17 @@ internal static class EffectRules
 
             case GiveStatPointsEffect statPoints:
                 Positive(context, statPoints.Amount, source, $"{field}.amount", typeName);
+                break;
+
+            case SummonEffect summon:
+                if (summon.Summon.IsEmpty || !context.Definitions.Summons.TryGet(summon.Summon, out _))
+                {
+                    context.Error(
+                        ValidationCodes.InvalidEffect,
+                        FormattableString.Invariant($"The field '{field}.summon' names a summon that does not exist."),
+                        source);
+                }
+
                 break;
 
             case PlayVisualEffect visual:

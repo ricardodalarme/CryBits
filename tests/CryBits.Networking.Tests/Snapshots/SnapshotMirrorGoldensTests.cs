@@ -20,6 +20,7 @@ public sealed class SnapshotMirrorGoldensTests
     [InlineData(EntityKind.Npc, 1)]
     [InlineData(EntityKind.GroundItem, 2)]
     [InlineData(EntityKind.Effect, 3)]
+    [InlineData(EntityKind.Area, 4)]
     public void EntityKind_NumericValuesArePinned(EntityKind kind, byte expected)
     {
         Assert.Equal(expected, (byte)kind);

@@ -3,6 +3,7 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
@@ -59,6 +60,7 @@ namespace CryBits.Gameplay.Server.Spawning;
         typeof(Position),
         typeof(Spawn),
         typeof(PlayerProfile),
+        typeof(SummonState),
     ],
     Writes = [
         typeof(NpcState),
@@ -88,7 +90,8 @@ public sealed class NpcRespawnSystem : ISystem
 
         foreach (var handle in world.Query<NpcState, VitalPools>())
         {
-            if (world.Has<PlayerProfile>(handle))
+            if (world.Has<PlayerProfile>(handle)
+                || (world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(handle)))
             {
                 continue;
             }

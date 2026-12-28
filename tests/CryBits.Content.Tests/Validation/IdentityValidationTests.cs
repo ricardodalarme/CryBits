@@ -64,6 +64,23 @@ public sealed class IdentityValidationTests
             FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
     }
 
+    /// <summary>A class starting with no facing is rejected with a clear reason.</summary>
+    [Fact]
+    public void A_class_starting_with_no_direction_is_reported()
+    {
+        var hero = ValidationTestData.CreateClass() with { StartDirection = Direction.None };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(classes: [hero]));
+        var diagnostic = ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.UndefinedEnum,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"class/{ValidationTestData.ClassId.Value:D}"));
+
+        Assert.Contains("None", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("directional area", diagnostic.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>A non-positive NPC movement speed is rejected.</summary>
     [Fact]
     public void Non_positive_limit_is_reported()

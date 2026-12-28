@@ -155,6 +155,7 @@ public sealed class EffectHandlerRegistry
             [typeof(ChangeClassEffect)] = new TypedHandler<ChangeClassEffect>(new ChangeClassEffectHandler()),
             [typeof(PlayVisualEffect)] = new TypedHandler<PlayVisualEffect>(new PlayVisualEffectHandler()),
             [typeof(ResetStatsEffect)] = new TypedHandler<ResetStatsEffect>(new ResetStatsEffectHandler()),
+            [typeof(SummonEffect)] = new TypedHandler<SummonEffect>(new SummonEffectHandler()),
         },
         [],
         []);

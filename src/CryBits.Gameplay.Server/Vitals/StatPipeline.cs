@@ -175,10 +175,27 @@ public static class StatPipeline
             }
         }
 
+        return Resolve(baseValue, flat, percent, minimum, maximum);
+    }
+
+    /// <summary>Resolves one stat from already summed flat and percent changes.</summary>
+    /// <param name="baseValue">The base value before modifiers.</param>
+    /// <param name="flat">The summed flat changes.</param>
+    /// <param name="percentPerMille">The summed percent changes in per mille.</param>
+    /// <param name="minimum">The smallest value the stat may have.</param>
+    /// <param name="maximum">The largest value the stat may have.</param>
+    /// <returns>The resolved value.</returns>
+    internal static ResolvedStat Resolve(
+        int baseValue,
+        int flat,
+        int percentPerMille,
+        int minimum,
+        int maximum)
+    {
         var flatValue = DerivedVitals.SaturatingAdd(baseValue, flat);
-        var scaled = ApplyPercent(flatValue, percent);
+        var scaled = ApplyPercent(flatValue, percentPerMille);
         var value = Math.Clamp(scaled, minimum, maximum);
-        return new ResolvedStat(baseValue, flat, percent, value);
+        return new ResolvedStat(baseValue, flat, percentPerMille, value);
     }
 
     /// <summary>Returns the stable key of one built-in attribute.</summary>

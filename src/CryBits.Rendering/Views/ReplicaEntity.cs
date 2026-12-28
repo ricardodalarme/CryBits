@@ -1,5 +1,6 @@
 using CryBits.Gameplay.Shared.Movement;
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
@@ -119,6 +120,12 @@ public sealed class ReplicaEntity
 
     /// <summary>The stack a ground item holds.</summary>
     public GroundItem? GroundItem => TryGet<GroundItem>(out var ground) ? ground : null;
+
+    /// <summary>The public view of a persistent ground area, or <see langword="null"/> for another entity.</summary>
+    public AreaView? Area => TryGet<AreaView>(out var area) ? area : null;
+
+    /// <summary>The friendly ground areas of the local player, or an empty list for any other entity.</summary>
+    public AreaFriends FriendlyAreas => TryGet<AreaFriends>(out var friends) ? friends : AreaFriends.Empty;
 
     /// <summary>The owner's quest slots; all empty until the first quest.</summary>
     public ImmutableArray<QuestEntry> QuestLog =>

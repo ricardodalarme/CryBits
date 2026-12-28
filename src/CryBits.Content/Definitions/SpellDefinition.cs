@@ -24,7 +24,7 @@ public enum SpellTarget : byte
 [FormType(TextKey = "spell",
     NameHelp = "The name players read in the spell book and on the hotbar.",
     DescriptionHelp = "A sentence that says what the spell does.",
-    Groups = ["General", "Targeting", "Cost", "Timing", "Learning", "Effects", "Projectile", "Presentation"])]
+    Groups = ["General", "Targeting", "Cost", "Timing", "Learning", "Effects", "Area", "Projectile", "Presentation"])]
 [Definition("spell", List = "spells", Title = "Spells")]
 public sealed partial record SpellDefinition : Definition<SpellDefinition>
 {
@@ -129,6 +129,13 @@ public sealed partial record SpellDefinition : Definition<SpellDefinition>
     /// <summary>What happens to the caster.</summary>
     [Form("On the caster", "What happens to the caster, such as a dash.", Group = "Effects")]
     public ImmutableArray<Effect> CasterEffects { get; init => field = ContentArrays.Normalize(value); } = [];
+
+    /// <summary>
+    /// An area left on the ground when the spell goes off, or <see langword="null"/> for a spell that
+    /// applies its effects at once.
+    /// </summary>
+    [Form("Leaves an area", "The area left on the ground after the spell goes off; leave empty to apply the effects once.", Group = "Area")]
+    public ContentId<AreaDefinition>? Area { get; init; }
 
     /// <summary>What the caster needs to cast.</summary>
     [Form("Casting requires", "What the caster needs before casting.", Group = "Effects")]

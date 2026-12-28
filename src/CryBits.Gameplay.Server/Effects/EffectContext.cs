@@ -75,6 +75,7 @@ public readonly ref struct EffectContext
         TickContext tick,
         ZoneSpatialIndex spatial,
         EventBuffer? events,
+        CommandBuffer? commands,
         IInventoryReservationQuery? reservations,
         EffectDispatch dispatch,
         CryBits.Core.Ids.EntityHandle source,
@@ -94,6 +95,7 @@ public readonly ref struct EffectContext
         Tick = tick;
         Spatial = spatial;
         Events = events;
+        Commands = commands;
         Reservations = reservations;
         _dispatch = dispatch;
         Source = source;
@@ -121,6 +123,9 @@ public readonly ref struct EffectContext
 
     /// <summary>The event buffer of the tick, or <see langword="null"/> when the graph has no boundary.</summary>
     public EventBuffer? Events { get; }
+
+    /// <summary>The command buffer of the tick, or <see langword="null"/> when the graph has no boundary.</summary>
+    public CommandBuffer? Commands { get; }
 
     /// <summary>The trade reservation seam used when an effect moves inventory items.</summary>
     public IInventoryReservationQuery? Reservations { get; }

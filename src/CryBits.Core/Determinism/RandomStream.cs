@@ -49,4 +49,7 @@ public static class RandomStream
 
     /// <summary>Effect chance rolls, formula randomness and random variable operations.</summary>
     public const uint Effects = 10;
+
+    /// <summary>Deterministic identities of persistent ground areas.</summary>
+    public const uint Area = 11;
 }

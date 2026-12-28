@@ -105,19 +105,95 @@
       "icon": "5f58d055-b5f5-506f-9cdc-3785a31fca5a",
       "school": "wind",
       "rangeTiles": 0,
-      "radiusTiles": 2,
       "manaCost": 10,
       "castTicks": 45,
       "cooldownTicks": 300,
+      "castSound": "ee3218d5-f2f4-5a04-b8f2-1b7da3147c05",
+      "castingVisual": "e27f0000-0000-4000-8000-000000000004",
+      "impactVisual": "e27f0000-0000-4000-8000-000000000010",
+      "area": "e2202000-0000-4000-8000-000000000001"
+    },
+    {
+      "id": "e2201000-0000-4000-8000-000000000005",
+      "name": "spell.detect_traps.name",
+      "description": "spell.detect_traps.description",
+      "key": "detect_traps",
+      "icon": "528eb526-4d1a-57af-bbe8-528f31121d28",
+      "school": "wild",
+      "target": "self",
+      "rangeTiles": 0,
+      "manaCost": 5,
+      "castTicks": 15,
+      "cooldownTicks": 180,
+      "learnAtLevel": 1,
       "effects": [
         {
-          "type": "damage",
-          "amount": 34
+          "type": "apply_status",
+          "status": "detect_traps",
+          "durationTicks": 600
+        }
+      ],
+      "castSound": "ee3218d5-f2f4-5a04-b8f2-1b7da3147c05"
+    },
+    {
+      "id": "e2201000-0000-4000-8000-000000000006",
+      "name": "spell.hunters_snare.name",
+      "description": "spell.hunters_snare.description",
+      "key": "hunters_snare",
+      "icon": "5f58d055-b5f5-506f-9cdc-3785a31fca5a",
+      "school": "wild",
+      "target": "self",
+      "rangeTiles": 0,
+      "manaCost": 8,
+      "castTicks": 20,
+      "cooldownTicks": 90,
+      "learnAtLevel": 1,
+      "area": "e2202000-0000-4000-8000-000000000002",
+      "castSound": "ee3218d5-f2f4-5a04-b8f2-1b7da3147c05"
+    },
+    {
+      "id": "e2201000-0000-4000-8000-000000000007",
+      "name": "spell.summon_wolf.name",
+      "description": "spell.summon_wolf.description",
+      "key": "summon_wolf",
+      "icon": "5f58d055-b5f5-506f-9cdc-3785a31fca5a",
+      "school": "wild",
+      "target": "self",
+      "rangeTiles": 0,
+      "manaCost": 12,
+      "castTicks": 20,
+      "cooldownTicks": 120,
+      "learnAtLevel": 1,
+      "effects": [
+        {
+          "type": "summon",
+          "summon": "e2205000-0000-4000-8000-000000000001"
         }
       ],
       "castSound": "ee3218d5-f2f4-5a04-b8f2-1b7da3147c05",
-      "castingVisual": "e27f0000-0000-4000-8000-000000000004",
-      "impactVisual": "e27f0000-0000-4000-8000-000000000010"
+      "castingVisual": "e27f0000-0000-4000-8000-000000000004"
+    },
+    {
+      "id": "e2201000-0000-4000-8000-000000000008",
+      "name": "spell.summon_turret.name",
+      "description": "spell.summon_turret.description",
+      "key": "summon_turret",
+      "icon": "528eb526-4d1a-57af-bbe8-528f31121d28",
+      "school": "wild",
+      "target": "self",
+      "rangeTiles": 0,
+      "manaCost": 14,
+      "castTicks": 20,
+      "cooldownTicks": 120,
+      "learnAtLevel": 1,
+      "effects": [
+        {
+          "type": "summon",
+          "summon": "e2205000-0000-4000-8000-000000000002"
+        }
+      ],
+      "castSound": "ee3218d5-f2f4-5a04-b8f2-1b7da3147c05",
+      "castingVisual": "e27f0000-0000-4000-8000-000000000004"
     }
   ]
 }

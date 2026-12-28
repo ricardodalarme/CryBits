@@ -176,6 +176,20 @@ public sealed record DefinitionSet
         init => CatalogByType = Put(value);
     }
 
+    /// <summary>The persistent ground areas spells and effects leave behind.</summary>
+    public DefinitionCatalog<AreaDefinition> Areas
+    {
+        get => Get<AreaDefinition>();
+        init => CatalogByType = Put(value);
+    }
+
+    /// <summary>The temporary summons spells and effects call.</summary>
+    public DefinitionCatalog<SummonDefinition> Summons
+    {
+        get => Get<SummonDefinition>();
+        init => CatalogByType = Put(value);
+    }
+
     /// <summary>The loot tables NPCs share.</summary>
     public DefinitionCatalog<LootTableDefinition> LootTables
     {

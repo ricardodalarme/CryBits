@@ -1,0 +1,55 @@
+{
+  "npcs": [
+    {
+      "id": "e2206000-0000-4000-8000-000000000001",
+      "name": "npc.spirit_wolf.name",
+      "description": "npc.spirit_wolf.description",
+      "sprite": "579c909b-0ed6-549b-9f09-c2278498f5e5",
+      "tint": "#B8C8E8",
+      "behavior": "idle",
+      "stats": {
+        "strength": 10,
+        "endurance": 10,
+        "intelligence": 10,
+        "agility": 10,
+        "will": 10
+      },
+      "vitals": {
+        "hp": 120,
+        "mp": 40,
+        "maxHp": 120,
+        "maxMp": 40
+      },
+      "aggroRangeTiles": 0,
+      "movementSpeed": 80,
+      "respawnSeconds": 0
+    },
+    {
+      "id": "e2206000-0000-4000-8000-000000000002",
+      "name": "npc.stone_turret.name",
+      "description": "npc.stone_turret.description",
+      "sprite": "c4a70000-0000-4000-8000-0000000000a1",
+      "behavior": "idle",
+      "weapon": {
+        "shape": "target",
+        "rangeTiles": 4
+      },
+      "stats": {
+        "strength": 10,
+        "endurance": 10,
+        "intelligence": 10,
+        "agility": 10,
+        "will": 10
+      },
+      "vitals": {
+        "hp": 150,
+        "mp": 0,
+        "maxHp": 150,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 0,
+      "movementSpeed": 1,
+      "respawnSeconds": 0
+    }
+  ]
+}

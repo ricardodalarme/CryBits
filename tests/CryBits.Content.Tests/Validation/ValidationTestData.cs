@@ -160,6 +160,10 @@ internal static class ValidationTestData
     /// <param name="lootTables">The loot tables, none by default.</param>
     /// <param name="variables">The declared variables, none by default.</param>
     /// <param name="recipes">The recipes; none by default.</param>
+    /// <param name="areas">The persistent ground areas, none by default.</param>
+    /// <param name="spells">The spells, none by default.</param>
+    /// <param name="summons">The summons, none by default.</param>
+    /// <param name="statuses">The statuses, none by default.</param>
     /// <returns>A published snapshot carrying the supplied or default content.</returns>
     public static ContentSnapshot CreateSnapshot(
         IEnumerable<ClassDefinition>? classes = null,
@@ -176,7 +180,11 @@ internal static class ValidationTestData
         LocalizationSet? localization = null,
         IEnumerable<LootTableDefinition>? lootTables = null,
         IEnumerable<VariableDefinition>? variables = null,
-        IEnumerable<RecipeDefinition>? recipes = null) =>
+        IEnumerable<RecipeDefinition>? recipes = null,
+        IEnumerable<AreaDefinition>? areas = null,
+        IEnumerable<SpellDefinition>? spells = null,
+        IEnumerable<SummonDefinition>? summons = null,
+        IEnumerable<StatusDefinition>? statuses = null) =>
         new(
             Revision,
             ContentSchemaVersion.Current,
@@ -193,6 +201,10 @@ internal static class ValidationTestData
                 LootTables = new DefinitionCatalog<LootTableDefinition>(lootTables ?? []),
                 Variables = new DefinitionCatalog<VariableDefinition>(variables ?? []),
                 Recipes = new DefinitionCatalog<RecipeDefinition>(recipes ?? []),
+                Areas = new DefinitionCatalog<AreaDefinition>(areas ?? []),
+                Spells = new DefinitionCatalog<SpellDefinition>(spells ?? []),
+                Summons = new DefinitionCatalog<SummonDefinition>(summons ?? []),
+                Statuses = new DefinitionCatalog<StatusDefinition>(statuses ?? []),
                 Weathers = new DefinitionCatalog<WeatherDefinition>(
                     [new WeatherDefinition { Id = WeatherId, Name = FirstMapNameKey }]),
             },

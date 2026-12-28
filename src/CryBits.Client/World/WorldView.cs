@@ -1,5 +1,7 @@
 using CryBits.Client.Modules;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Movement;
+using CryBits.Gameplay.Shared.Areas;
 using CryBits.Client.Events;
 using CryBits.Client.Game;
 using CryBits.Client.MonoGame;
@@ -37,6 +39,7 @@ internal sealed partial class WorldView : IDisposable
     private readonly MinimapRenderer _minimap;
     private readonly PortraitRenderer _portraits;
     private readonly Dictionary<EntityKey, WorldPosition> _shown = [];
+    private readonly List<ReplicaEntity> _areaOrder = [];
     private readonly WorldAnimationCues _animationCues = new();
     private readonly VisualStage _visuals;
     private readonly LastingVisuals _lasting;
@@ -241,6 +244,7 @@ internal sealed partial class WorldView : IDisposable
             }
         }
 
+        AddGroundAreas(overlays);
         AddModuleVisuals(overlays);
         AddTargetMark(overlays);
         AddEvents(overlays, map);
@@ -272,6 +276,37 @@ internal sealed partial class WorldView : IDisposable
         else
         {
             DrawLabels(camera, player, width, height);
+        }
+    }
+
+    private void AddGroundAreas(DrawListBuilder overlays)
+    {
+        _areaOrder.Clear();
+        foreach (ReplicaEntity entity in _replica.Entities)
+        {
+            if (entity.Area is not null)
+            {
+                _areaOrder.Add(entity);
+            }
+        }
+
+        _areaOrder.Sort(static (left, right) => left.Key.Value.CompareTo(right.Key.Value));
+        var now = _replica.LastServerTick > (ulong)long.MaxValue
+            ? long.MaxValue
+            : (long)_replica.LastServerTick;
+        AreaFriends friends = _replica.TryGet(_player, out ReplicaEntity? self)
+            ? self.FriendlyAreas
+            : AreaFriends.Empty;
+        foreach (ReplicaEntity entity in _areaOrder)
+        {
+            if (entity.Area is not { } area)
+            {
+                continue;
+            }
+
+            var anchor = new Position(default, Placement(entity), entity.Position.Facing, entity.Position.Floor);
+            var friendly = GroundAreaOverlay.IsFriendly(friends, entity.Key);
+            GroundAreaOverlay.Draw(overlays, anchor, area, friendly, now);
         }
     }
 

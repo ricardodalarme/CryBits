@@ -20,6 +20,7 @@ using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
@@ -85,6 +86,7 @@ namespace CryBits.Gameplay.Server.Death;
         typeof(CustomVitals),
         typeof(PendingLevelReward),
         typeof(EventViews),
+        typeof(SummonState),
     ],
     Writes = [
         typeof(CustomVitals),
@@ -319,11 +321,13 @@ public sealed class DeathSystem : ISystem
             : default;
         var hasSpawn = world.Has<Spawn>(handle);
         var tick = context.Tick.Tick.Value;
-        var respawnAt = RespawnTick(tick, spawn.RespawnSeconds, context.Tick.Rate.Hertz);
+        var isSummon = npc.SpawnIndex == SummonState.SpawnIndex
+            || (world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(handle));
+        var respawnAt = isSummon ? long.MaxValue : RespawnTick(tick, spawn.RespawnSeconds, context.Tick.Rate.Hertz);
 
         var killer = ResolveDeath(context, world, handle, damage);
-        // Helpers come again and again, so they are worth nothing.
-        if (killer is { } attacker && npc.SpawnIndex != NpcKit.HelperSpawnIndex)
+        // Helpers come again and again, and summons are their owner's tool, so neither is worth a kill.
+        if (killer is { } attacker && npc.SpawnIndex != NpcKit.HelperSpawnIndex && !isSummon)
         {
             AwardKill(context, world, attacker, npc);
         }
@@ -472,22 +476,36 @@ public sealed class DeathSystem : ISystem
     // A player who helped bring an NPC down is not robbed of the kill by another NPC landing the last blow.
     private static EntityHandle? CreditPlayer(World world, EntityHandle victim, EntityHandle? killer)
     {
-        if (killer is not { } last || !world.Entities.IsAlive(last) || !world.Has<NpcState>(last)
-            || !world.Components.TryGet<NpcMind>(out _) || !world.Has<NpcMind>(victim))
+        if (killer is not { } last0 || !world.Entities.IsAlive(last0))
         {
             return killer;
         }
 
-        var found = killer;
+        var last = FightRules.Credit(world, last0);
+        if (!world.Has<NpcState>(last)
+            || !world.Components.TryGet<NpcMind>(out _) || !world.Has<NpcMind>(victim))
+        {
+            return last;
+        }
+
+        var found = last;
         var most = 0;
         var mind = world.Read<NpcMind>(victim);
         for (var slot = 0; slot < NpcMind.ThreatCapacity; slot++)
         {
             var entry = mind.Threat[slot];
-            if (mind.HarmedBy(slot) && entry.Amount > most && !entry.Foe.IsNone && world.Entities.IsAlive(entry.Foe)
-                && world.Has<PlayerProfile>(entry.Foe))
+            if (!mind.HarmedBy(slot)
+                || entry.Amount <= most
+                || entry.Foe.IsNone
+                || !world.Entities.IsAlive(entry.Foe))
             {
-                (found, most) = (entry.Foe, entry.Amount);
+                continue;
+            }
+
+            var credited = FightRules.Credit(world, entry.Foe);
+            if (world.Entities.IsAlive(credited) && world.Has<PlayerProfile>(credited))
+            {
+                (found, most) = (credited, entry.Amount);
             }
         }
 
@@ -957,13 +975,18 @@ public sealed class DeathSystem : ISystem
         for (var i = damage.Length - 1; i >= 0; i--)
         {
             var hit = damage[i];
-            if (hit.Victim != victim || hit.Attacker == victim || hit.Amount <= 0 || hit.Outcome == HitOutcome.Heal
-                || !world.Entities.IsAlive(hit.Attacker))
+            if (hit.Victim != victim || hit.Attacker == victim || hit.Amount <= 0 || hit.Outcome == HitOutcome.Heal)
             {
                 continue;
             }
 
-            return hit.Attacker;
+            var credit = hit.Credit ?? FightRules.Credit(world, hit.Attacker);
+            if (!world.Entities.IsAlive(credit))
+            {
+                continue;
+            }
+
+            return credit;
         }
 
         return null;

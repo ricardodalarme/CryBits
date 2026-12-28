@@ -218,7 +218,7 @@ public sealed class ShellHeadlessTests
         var view = Assert.IsType<DefinitionModuleView>(FindModuleHost(window)!.Presenter?.Child);
         var tabs = view.GetVisualDescendants().OfType<TabControl>().First();
         Assert.Equal(
-            ["Classes", "Items", "NPCs", "Shops", "Dialogues", "Quests", "Stats", "Vitals", "Slots", "Categories", "Damage", "Rarities", "Weather", "Variables", "Statuses", "Spells", "Loot", "Effects", "Banks", "Cutscenes", "Gestures", "Chat channels", "Crafting places", "Professions", "Recipes", "Gathering spots", "Staff roles", "Events"],
+            ["Classes", "Items", "NPCs", "Shops", "Dialogues", "Quests", "Stats", "Vitals", "Slots", "Categories", "Damage", "Rarities", "Weather", "Variables", "Statuses", "Spells", "Areas", "Summons", "Loot", "Effects", "Banks", "Cutscenes", "Gestures", "Chat channels", "Crafting places", "Professions", "Recipes", "Gathering spots", "Staff roles", "Events"],
             tabs.Items.OfType<TabItem>().Select(static tab => tab.Header?.ToString()).ToArray());
 
         var module = Assert.IsType<DefinitionEditorViewModel>(
@@ -243,9 +243,9 @@ public sealed class ShellHeadlessTests
                 FormattableString.Invariant($"tab {index} selected kind {module.SelectedKind}; expected {expectedId:D}"));
         }
 
-        tabs.SelectedIndex = 26;
+        tabs.SelectedIndex = 28;
         AvaloniaTestHost.Pump();
-        Assert.Equal(26, module.SelectedKindIndex);
+        Assert.Equal(28, module.SelectedKindIndex);
         Assert.Equal(ContentType.Of<StaffRoleDefinition>(), module.SelectedKind);
         Assert.NotNull(module.CurrentGeneratedForm);
 

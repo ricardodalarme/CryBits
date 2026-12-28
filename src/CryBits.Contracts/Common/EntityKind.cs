@@ -20,4 +20,7 @@ public enum EntityKind
 
     /// <summary>A purely visual effect entity.</summary>
     Effect = 3,
+
+    /// <summary>A persistent ground area or warning drawn on the map.</summary>
+    Area = 4,
 }

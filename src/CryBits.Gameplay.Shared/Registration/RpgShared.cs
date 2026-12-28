@@ -1,5 +1,6 @@
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
@@ -17,6 +18,7 @@ using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Contracts.Components;
@@ -73,7 +75,12 @@ public sealed class RpgShared : IGameModule
         game.AddComponent<TextValues>();
         game.AddComponent<Spellbook>();
         game.AddComponent<Casting>();
+        game.AddComponent<AreaState>();
+        game.AddComponent<AreaContact>();
+        game.AddComponent<AreaView>();
         game.AddComponent<Cutscenes.CutsceneWatch>();
+        game.AddComponent<AreaFriends>();
+        game.AddComponent<SummonState>();
         game.AddCommand<SetMapNote>();
         game.Add<Spells.SpellsModule>();
         game.Add<Bank.BankModule>();
@@ -87,6 +94,8 @@ public sealed class RpgShared : IGameModule
         game.Add<Death.DeathModule>();
         game.Add<Dialogues.DialoguesModule>();
         game.Add<Effects.EffectsModule>();
+        game.Add<Areas.AreasModule>();
+        game.Add<Summons.SummonsModule>();
         game.Add<Equipment.EquipmentModule>();
         game.Add<Events.EventsModule>();
         game.Add<GroundItems.GroundItemsModule>();

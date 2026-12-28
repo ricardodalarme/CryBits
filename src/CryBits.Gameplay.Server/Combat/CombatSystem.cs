@@ -29,6 +29,8 @@ using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Server.Summons;
+using CryBits.Gameplay.Shared.Summons;
 
 namespace CryBits.Gameplay.Server.Combat;
 
@@ -71,6 +73,7 @@ namespace CryBits.Gameplay.Server.Combat;
         typeof(ShopSession),
         typeof(ActiveStatuses),
         typeof(Casting),
+        typeof(SummonState),
     ],
     Writes = [typeof(VitalPools), typeof(AttackState), typeof(Position), typeof(ActiveStatuses), typeof(Casting)],
     RunsAfter = ["rpg.movement"],
@@ -149,6 +152,13 @@ public sealed class CombatSystem : ISystem
 
         foreach (var npc in world.Query<NpcState, Position>())
         {
+            if (world.Components.TryGet<SummonState>(out _)
+                && world.Has<SummonState>(npc)
+                && !SummonRules.IsActive(world, npc, world.Read<SummonState>(npc), context.Tick.Tick.Value))
+            {
+                continue;
+            }
+
             var target = world.Read<NpcState>(npc).Target;
             if (!target.IsNone
                 && TryValidate(context, world, new PlayerCommand<Attack>(npc, NpcSequence, new Attack(target)), rules, out _))
@@ -488,6 +498,7 @@ public sealed class CombatSystem : ISystem
             var other = world.Read<Position>(target);
             if (!opponent
                 || FightRules.IsUntouchable(context.Content, world, target)
+                || !FightRules.MayHurt(context.Content, world, context.Tick, attacker, target, _parties, out _)
                 || NpcSight.Apart(world, attacker, target)
                 || other.Map != position.Map
                 || !AttackGeometry.InShape(shape, position, other.World, reach)
@@ -842,13 +853,15 @@ public sealed class CombatSystem : ISystem
                 onBlow: attack is not { Shape: WeaponShape.Projectile });
         }
 
+        var credit = FightRules.Credit(world, attacker);
         DamageResolver.Emit(
             context.Events,
             attacker,
             target,
             context.Tick.Tick,
             in resolved,
-            attack is { Shape: WeaponShape.Projectile } ? DamageSource.Shot : DamageSource.Swing);
+            attack is { Shape: WeaponShape.Projectile } ? DamageSource.Shot : DamageSource.Swing,
+            credit == attacker ? null : credit);
     }
 
     private enum CombatStat

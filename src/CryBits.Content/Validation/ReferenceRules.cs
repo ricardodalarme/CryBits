@@ -145,7 +145,7 @@ internal static class ReferenceRules
         _ when target == typeof(ShopDefinition) => ValidationCodes.MissingShop,
         _ when target == typeof(DialogueDefinition) => ValidationCodes.MissingDialogue,
         _ when target == typeof(QuestDefinition) => ValidationCodes.MissingQuest,
-        _ when target == typeof(SpellDefinition) => ValidationCodes.InvalidEffect,
+        _ when target == typeof(SpellDefinition) || target == typeof(SummonDefinition) => ValidationCodes.InvalidEffect,
         _ => ValidationCodes.InvalidDefinition,
     };
 

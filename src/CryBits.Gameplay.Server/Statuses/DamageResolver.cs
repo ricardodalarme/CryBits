@@ -55,10 +55,14 @@ public static class DamageResolver
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(world);
 
+        var creditedAttacker = FightRules.Credit(world, attacker);
+        var creditedTarget = FightRules.Credit(world, target);
         var shield = shieldAvailable >= 0
             ? shieldAvailable
             : StatusRules.HasComponent(world, target) ? world.Read<ActiveStatuses>(target).TotalShield : 0;
-        var fairPlay = attacker != target && world.Has<PlayerProfile>(attacker) && world.Has<PlayerProfile>(target)
+        var fairPlay = attacker != target
+            && world.Has<PlayerProfile>(creditedAttacker)
+            && world.Has<PlayerProfile>(creditedTarget)
             ? content.Rules.FairPlay.PlayerDamagePercent
             : 100;
 
@@ -67,15 +71,15 @@ public static class DamageResolver
             BaseAmount = amount,
             UsePrecomputedBase = true,
             BypassAvoidance = periodic,
-            TargetAgility = AgilityOf(content, world, target),
-            AttackerLevel = LevelOf(world, attacker),
-            TargetLevel = LevelOf(world, target),
+            TargetAgility = AgilityOf(content, world, creditedTarget),
+            AttackerLevel = LevelOf(world, creditedAttacker),
+            TargetLevel = LevelOf(world, creditedTarget),
             IsBackAttack = !periodic && IsBackAttack(world, attacker, target),
             TargetInvulnerable = StatusRules.HasRestriction(content, world, target, StatusRestriction.Invulnerable)
                 || FightRules.IsUntouchable(content, world, target)
                 || NpcSight.Apart(world, attacker, target),
             Category = CategoryOf(content, damageType),
-            ResistancePerMille = ResistanceOf(content, world, target, damageType),
+            ResistancePerMille = ResistanceOf(content, world, creditedTarget, damageType),
             ShieldAvailable = shield,
             FairPlayPercent = fairPlay,
         };
@@ -150,13 +154,15 @@ public static class DamageResolver
     /// <param name="tick">The running tick.</param>
     /// <param name="result">What the pipeline decided.</param>
     /// <param name="source">What did it.</param>
+    /// <param name="credit">The entity credited when it differs from the attacker, or <see langword="null"/>.</param>
     public static void Emit(
         EventBuffer? events,
         EntityHandle attacker,
         EntityHandle target,
         Tick tick,
         in DamageResult result,
-        DamageSource source)
+        DamageSource source,
+        EntityHandle? credit = null)
     {
         if (events is null)
         {
@@ -164,7 +170,8 @@ public static class DamageResolver
         }
 
         var amount = result.Outcome == HitOutcome.Heal ? result.Healing : result.FinalDamage;
-        events.Emit(new DamageDealtEvent(attacker, target, amount, result.IsCritical, tick, result.Outcome, result.ShieldAbsorbed, source));
+        events.Emit(new DamageDealtEvent(
+            attacker, target, amount, result.IsCritical, tick, result.Outcome, result.ShieldAbsorbed, source, credit));
     }
 
     private static DamageCategory CategoryOf(ContentSnapshot content, ContentId<DamageTypeDefinition>? type) =>
@@ -173,18 +180,25 @@ public static class DamageResolver
             : DamageCategory.Physical;
 
     /// <summary>Does nothing when nothing was restored.</summary>
-    internal static void EmitHeal(EventBuffer? events, EntityHandle healer, EntityHandle target, Tick tick, int restored)
+    internal static void EmitHeal(
+        EventBuffer? events,
+        EntityHandle healer,
+        EntityHandle target,
+        Tick tick,
+        int restored,
+        EntityHandle? credit = null)
     {
         if (restored > 0)
         {
             // A healer who is gone still leaves a number over the one healed.
             events?.Emit(new DamageDealtEvent(
-                healer.IsNone ? target : healer, target, restored, false, tick, HitOutcome.Heal, 0, DamageSource.Effect));
+                healer.IsNone ? target : healer, target, restored, false, tick, HitOutcome.Heal, 0, DamageSource.Effect, credit));
         }
     }
 
     internal static int AgilityOf(ContentSnapshot content, World world, EntityHandle handle)
     {
+        handle = FightRules.Credit(world, handle);
         if (TryEffectiveAttributes(content, world, handle, out var attributes))
         {
             return attributes.Agility;
@@ -204,8 +218,11 @@ public static class DamageResolver
         return 0;
     }
 
-    internal static int LevelOf(World world, EntityHandle handle) =>
-        world.Has<ProgressionState>(handle) ? Math.Max(1, world.Read<ProgressionState>(handle).Level) : 0;
+    internal static int LevelOf(World world, EntityHandle handle)
+    {
+        handle = FightRules.Credit(world, handle);
+        return world.Has<ProgressionState>(handle) ? Math.Max(1, world.Read<ProgressionState>(handle).Level) : 0;
+    }
 
     internal static bool IsBackAttack(World world, EntityHandle attacker, EntityHandle target)
     {
@@ -234,6 +251,7 @@ public static class DamageResolver
         EntityHandle target,
         ContentId<DamageTypeDefinition>? type)
     {
+        target = FightRules.Credit(world, target);
         if (type is null)
         {
             return DamageMath.NeutralPerMille;
@@ -284,32 +302,6 @@ public static class DamageResolver
         ContentSnapshot content,
         World world,
         EntityHandle handle,
-        out StatBlock attributes)
-    {
-        attributes = default;
-
-        if (!world.Has<PlayerProfile>(handle) || !world.Has<ProgressionState>(handle))
-        {
-            return false;
-        }
-
-        var progression = world.Read<ProgressionState>(handle);
-        var profile = world.Read<PlayerProfile>(handle);
-        var equipment = world.Has<EquipmentState>(handle)
-            ? world.Read<EquipmentState>(handle)
-            : EquipmentState.Empty;
-
-        List<StatChange>? statusChanges = null;
-        if (StatusRules.HasComponent(world, handle))
-        {
-            var statuses = world.Read<ActiveStatuses>(handle);
-            if (!statuses.IsEmpty)
-            {
-                statusChanges = [];
-                StatusRules.AddStatusChanges(statusChanges, content, in statuses);
-            }
-        }
-
-        return DerivedVitals.TryResolveAttributes(content, profile, progression, equipment, out attributes, statusChanges);
-    }
+        out StatBlock attributes) =>
+        DerivedVitals.TryResolveAttributes(content, world, handle, out attributes);
 }

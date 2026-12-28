@@ -4,9 +4,11 @@ using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Networking.Snapshots;
+using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Zones;
 
@@ -100,26 +102,43 @@ public sealed class SnapshotProjection
     public bool TryClassify(ZoneState zone, EntityHandle handle, out EntityKind kind)
     {
         ArgumentNullException.ThrowIfNull(zone);
+        return TryClassify(zone.World, handle, out kind);
+    }
 
-        if (Has<PlayerProfile>(zone, handle))
+    /// <summary>Classifies an entity by the marker component it owns.</summary>
+    /// <param name="world">The world that owns the entity.</param>
+    /// <param name="handle">The entity handle.</param>
+    /// <param name="kind">The wire kind when the entity is classified.</param>
+    /// <returns><see langword="true"/> when the entity has a replication kind.</returns>
+    internal static bool TryClassify(World world, EntityHandle handle, out EntityKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+
+        if (Has<PlayerProfile>(world, handle))
         {
             kind = EntityKind.Player;
             return true;
         }
 
-        if (Has<NpcState>(zone, handle))
+        if (Has<NpcState>(world, handle))
         {
             kind = EntityKind.Npc;
             return true;
         }
 
-        if (Has<GroundItem>(zone, handle))
+        if (Has<GroundItem>(world, handle))
         {
             kind = EntityKind.GroundItem;
             return true;
         }
 
-        if (Has<Appearance>(zone, handle))
+        if (Has<AreaView>(world, handle))
+        {
+            kind = EntityKind.Area;
+            return true;
+        }
+
+        if (Has<Appearance>(world, handle))
         {
             kind = EntityKind.Effect;
             return true;
@@ -254,10 +273,10 @@ public sealed class SnapshotProjection
 
     /// <summary>Returns whether a live entity owns a registered component.</summary>
     /// <typeparam name="T">The unmanaged component type.</typeparam>
-    /// <param name="zone">The zone that owns the entity.</param>
+    /// <param name="world">The world that owns the entity.</param>
     /// <param name="handle">The entity handle.</param>
     /// <returns><see langword="true"/> when the component is registered and present.</returns>
-    private static bool Has<T>(ZoneState zone, EntityHandle handle)
+    private static bool Has<T>(World world, EntityHandle handle)
         where T : unmanaged =>
-        zone.World.Components.TryGet<T>(out var column) && column.Has(handle);
+        world.Components.TryGet<T>(out var column) && column.Has(handle);
 }

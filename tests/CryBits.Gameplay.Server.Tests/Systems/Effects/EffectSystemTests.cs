@@ -65,6 +65,19 @@ public sealed class EffectSystemTests
         Assert.Equal(player, died.Killer);
     }
 
+    /// <summary>An effect with no source still reaches its explicit target.</summary>
+    [Fact]
+    public void Damage_without_a_source_still_applies()
+    {
+        var zone = InventoryTestKit.NewZone(InventoryTestKit.NewContent());
+        var npc = zone.AddNpc(2, new TilePosition(2, 1), InventoryTestKit.PlainNpc, hp: 10);
+
+        zone.AddCommand(new EffectRequest(EntityHandle.None, npc, new DamageEffect(3)));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Assert.Equal(7, zone.World.Read<VitalPools>(npc).Hp);
+    }
+
     /// <summary>Showing an effect reports where the target is, once, and only for an effect that exists.</summary>
     [Fact]
     public void Play_visual_reports_a_cue_at_the_target()

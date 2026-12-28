@@ -2,6 +2,7 @@ using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Death;
 using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Content.Definitions;
@@ -18,7 +19,7 @@ namespace CryBits.Gameplay.Server.Quests;
 [System(
     Name = "rpg.quests",
     Phase = SystemPhase.GlobalDomain,
-    Reads = [typeof(QuestLog), typeof(NpcState), typeof(CryBits.Gameplay.Shared.Spawning.Spawn), typeof(Position), typeof(VitalPools)],
+    Reads = [typeof(QuestLog), typeof(NpcState), typeof(CryBits.Gameplay.Shared.Spawning.Spawn), typeof(Position), typeof(VitalPools), typeof(SummonState)],
     Writes = [typeof(QuestLog)],
     RunsAfter = ["rpg.ground_items", "rpg.npc_spawn"],
     Cadence = 1)]
@@ -59,6 +60,7 @@ public sealed class QuestSystem : ISystem
             if (death.Killer is not { } killer
                 || !world.Entities.IsAlive(death.Entity)
                 || !world.Has<NpcState>(death.Entity)
+                || (world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(death.Entity))
                 || !world.Entities.IsAlive(killer)
                 || !world.Has<QuestLog>(killer)
                 || !world.Has<VitalPools>(killer)

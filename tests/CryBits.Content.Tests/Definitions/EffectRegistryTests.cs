@@ -36,11 +36,12 @@ public sealed class EffectRegistryTests
                 EffectTypes.Revive,
                 EffectTypes.SetRespawn,
                 EffectTypes.SetVariable,
+                EffectTypes.Summon,
                 EffectTypes.TakeItem,
                 EffectTypes.Warp,
             ],
             ContentVocabulary.BuiltIn.Names);
-        Assert.Equal(21, ContentVocabulary.BuiltIn.Count);
+        Assert.Equal(22, ContentVocabulary.BuiltIn.Count);
 
         Assert.True(ContentVocabulary.BuiltIn.TryGetType(EffectTypes.Damage, out var damageType));
         Assert.Equal(typeof(DamageEffect), damageType);
@@ -65,6 +66,7 @@ public sealed class EffectRegistryTests
             new LearnRecipeEffect(default),
             new ApplyStatusEffect("status", 1),
             new RemoveStatusEffect("status"),
+            new SummonEffect(ContentId<SummonDefinition>.Empty),
         ];
 
         foreach (var effect in effects)

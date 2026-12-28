@@ -9,6 +9,7 @@ using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Scheduling;
 using System.Globalization;
@@ -28,7 +29,7 @@ namespace CryBits.Gameplay.Server.Events;
     Phase = SystemPhase.GlobalDomain,
     Reads = [
         typeof(EventViews), typeof(VitalPools), typeof(ProgressionState), typeof(InventoryState),
-        typeof(EquipmentState), typeof(QuestLog), typeof(NpcState),
+        typeof(EquipmentState), typeof(QuestLog), typeof(NpcState), typeof(SummonState),
     ],
     RunsAfter = ["rpg.quests", "rpg.trade"],
     Cadence = 1)]
@@ -75,6 +76,7 @@ public sealed class EventTriggerSystem : ISystem
                 if (death.Killer is { } killer
                     && killer != death.Entity
                     && world.Entities.IsAlive(killer)
+                    && !(world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(death.Entity))
                     && world.Has<EventViews>(killer))
                 {
                     var about = world.Entities.IsAlive(death.Entity) && world.Has<NpcState>(death.Entity)

@@ -645,6 +645,7 @@ public sealed class EffectSystem : IDescribedSystem
             context.Tick,
             context.Spatial,
             context.Events,
+            context.Commands,
             _reservations,
             _dispatch,
             request.Source,

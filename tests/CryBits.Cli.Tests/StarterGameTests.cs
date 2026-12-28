@@ -1,4 +1,6 @@
 using CryBits.Cli.Services;
+using CryBits.Client.Screens.Shared;
+using CryBits.Contracts.Common;
 using CryBits.Content.Definitions;
 using CryBits.Content.Reading;
 using CryBits.Content.Pipeline;
@@ -49,8 +51,23 @@ public sealed class StarterGameTests
             Assert.NotNull(storm.Thunder);
             Assert.Equal(4, game.Definitions.Classes.Items.Count);
             Assert.Equal(31, game.Definitions.Items.Items.Count);
-            Assert.Equal(5, game.Definitions.Spells.Items.Count);
-            Assert.Equal(4, game.Definitions.Statuses.Items.Count);
+            Assert.Equal(9, game.Definitions.Spells.Items.Count);
+            Assert.Equal(5, game.Definitions.Statuses.Items.Count);
+            Assert.Contains(game.Definitions.Statuses.Items, status => status.Key == "detect_traps");
+            var snare = Assert.Single(game.Definitions.Areas.Items, area => area.Name.Value == "area.hunters_snare.name");
+            Assert.True(snare.IsTrap);
+            Assert.Equal(2, snare.MaxPerOwner);
+            Assert.Equal("detect_traps", snare.DetectionStatusKey);
+            Assert.Equal(2, game.Definitions.Summons.Items.Count);
+            var wolf = Assert.Single(game.Definitions.Summons.Items, summon => summon.Name.Value == "summon.spirit_wolf.name");
+            Assert.Equal(SummonOrder.Follow, wolf.Order);
+            Assert.Equal(1, wolf.MaxPerOwner);
+            Assert.Equal(900, wolf.DurationTicks);
+            var turret = Assert.Single(game.Definitions.Summons.Items, summon => summon.Name.Value == "summon.stone_turret.name");
+            Assert.Equal(SummonOrder.Stay, turret.Order);
+            var wolfSpell = Assert.Single(game.Definitions.Spells.Items, spell => spell.Key == "summon_wolf");
+            var summonEffect = Assert.IsType<SummonEffect>(Assert.Single(wolfSpell.Effects));
+            Assert.Equal(wolf.Id, summonEffect.Summon);
             Assert.Single(game.Definitions.Shops.Items);
             Assert.Equal(8, game.Definitions.Npcs.Items.Count(npc => npc.Behavior == NpcBehavior.Aggressive));
             Assert.Single(game.Definitions.Npcs.Items, npc => npc.Shop is not null);
@@ -93,6 +110,44 @@ public sealed class StarterGameTests
         finally
         {
             Directory.Delete(output, recursive: true);
+        }
+    }
+
+    /// <summary>Every refusal with player words has English and Portuguese text in the sample game.</summary>
+    [Fact]
+    public void Every_refusal_with_words_has_sample_text_in_both_locales()
+    {
+        var sample = SampleRoot();
+        var locales = new[] { "en", "pt-BR" }
+            .Select(locale => System.Text.Json.JsonDocument.Parse(
+                File.ReadAllText(Path.Combine(sample, "localization", locale + ".json"))))
+            .ToArray();
+        try
+        {
+            foreach (var reason in Enum.GetValues<CommandRejectionReason>())
+            {
+                if (Refusals.Refusal(reason) is null)
+                {
+                    continue;
+                }
+
+                var key = Refusals.Key(reason)!;
+                Assert.False(string.IsNullOrWhiteSpace(key));
+                foreach (var locale in locales)
+                {
+                    Assert.True(
+                        locale.RootElement.GetProperty("entries").TryGetProperty(key, out var text)
+                            && !string.IsNullOrWhiteSpace(text.GetString()),
+                        $"Missing sample localization key '{key}' for {reason}.");
+                }
+            }
+        }
+        finally
+        {
+            foreach (var locale in locales)
+            {
+                locale.Dispose();
+            }
         }
     }
 

@@ -45,6 +45,8 @@ public abstract class ContentType
         Engine<VariableDefinition>(),
         Engine<StatusDefinition>(),
         Engine<SpellDefinition>(),
+        Engine<AreaDefinition>(),
+        Engine<SummonDefinition>(),
         Engine<LootTableDefinition>(),
         Engine<EventDefinition>(),
         Engine<VisualEffectDefinition>(),

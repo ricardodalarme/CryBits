@@ -46,6 +46,7 @@ public sealed class SnapshotCodecTests
     [InlineData(EntityKind.Npc)]
     [InlineData(EntityKind.GroundItem)]
     [InlineData(EntityKind.Effect)]
+    [InlineData(EntityKind.Area)]
     public void SpawnOnly_RoundTripsEachKind(EntityKind kind)
     {
         EntitySpawnSnapshot spawn = Spawn(7, KeyOne, kind);

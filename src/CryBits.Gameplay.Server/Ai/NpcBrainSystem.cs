@@ -3,6 +3,8 @@ using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Server.Spells;
 using CryBits.Gameplay.Shared.Spells;
 using System.Collections.Immutable;
@@ -17,6 +19,9 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Summons;
+using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Statuses;
 
@@ -47,6 +52,8 @@ namespace CryBits.Gameplay.Server.Ai;
         typeof(Spawn),
         typeof(Spellbook),
         typeof(ActiveStatuses),
+        typeof(SummonState),
+        typeof(AttackState),
     ],
     Writes = [typeof(NpcState), typeof(PathFollow), typeof(NpcMind), typeof(VitalPools)],
     RunsAfter = ["rpg.aggro"],
@@ -84,8 +91,16 @@ public sealed class NpcBrainSystem : ISystem
     private MapCatalogCollision? _collision;
     private MapCatalogCollision? _sight;
     private ContentSnapshot? _collisionContent;
+    private readonly IPartyQuery? _parties;
     private int _searches;
     private long _tick;
+
+    /// <summary>Initializes the brain system.</summary>
+    /// <param name="parties">The parties used by the PvP rules of summoned creatures, or <see langword="null"/>.</param>
+    public NpcBrainSystem(IPartyQuery? parties = null)
+    {
+        _parties = parties;
+    }
 
     /// <summary>Rejects a heading count the 64-bit chase slot mask cannot represent.</summary>
     static NpcBrainSystem()
@@ -135,6 +150,12 @@ public sealed class NpcBrainSystem : ISystem
 
             var casting = world.Components.TryGet<Casting>(out _) && world.Has<Casting>(handle) && world.Read<Casting>(handle).IsCasting;
             var position = world.Read<Position>(handle);
+            if (world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(handle))
+            {
+                StepSummon(context, world, handle, npc, definition, position);
+                continue;
+            }
+
             var mind = world.Has<NpcMind>(handle) ? world.Read<NpcMind>(handle) : NpcMind.Empty;
 
             if (mind.Returning)
@@ -224,6 +245,168 @@ public sealed class NpcBrainSystem : ISystem
                     break;
             }
         }
+    }
+
+    private void StepSummon(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        in NpcState npc,
+        NpcDefinition template,
+        in Position position)
+    {
+        var state = world.Read<SummonState>(handle);
+        if (!SummonRules.IsActive(world, handle, state, context.Tick.Tick.Value)
+            || !context.Content.Definitions.Summons.TryGet(state.Definition, out var definition))
+        {
+            Aim(world, handle, npc, EntityHandle.None);
+            ClearPath(world, handle);
+            return;
+        }
+
+        var target = SummonTarget(context, world, handle, state, definition, template, position);
+        Aim(world, handle, npc, target);
+        if (definition.Order == SummonOrder.Stay || template.MovementSpeed <= 0)
+        {
+            ClearPath(world, handle);
+            return;
+        }
+
+        var due = (context.Tick.Tick.Value + handle.Index) % ReplanInterval == 0;
+        if (!target.IsNone)
+        {
+            Chase(world, handle, position, target, template, due);
+            return;
+        }
+
+        var owner = state.Owner;
+        if (!world.Has<Position>(owner) || world.Read<Position>(owner).Map != position.Map)
+        {
+            ClearPath(world, handle);
+            return;
+        }
+
+        const long FollowDistance = 2 * WorldUnits.PerTile;
+        if (position.World.DistanceSquared(world.Read<Position>(owner).World) <= FollowDistance * FollowDistance)
+        {
+            ClearPath(world, handle);
+            return;
+        }
+
+        Chase(world, handle, position, owner, template, due);
+    }
+
+    private EntityHandle SummonTarget(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        in SummonState state,
+        SummonDefinition definition,
+        NpcDefinition template,
+        in Position position)
+    {
+        var owner = state.Owner;
+        if (definition.AttacksOwnerTarget)
+        {
+            var ownerTarget = EntityHandle.None;
+            if (world.Has<AttackState>(owner))
+            {
+                ownerTarget = world.Read<AttackState>(owner).Target;
+            }
+
+            if (ownerTarget.IsNone && world.Has<NpcState>(owner))
+            {
+                ownerTarget = world.Read<NpcState>(owner).Target;
+            }
+
+            if (SummonCanAttack(context, world, handle, owner, ownerTarget, position))
+            {
+                return ownerTarget;
+            }
+        }
+
+        if (world.Has<NpcMind>(handle))
+        {
+            var found = EntityHandle.None;
+            var most = 0;
+            foreach (var entry in world.Read<NpcMind>(handle).Threat)
+            {
+                if (entry.Foe.IsNone
+                    || !SummonCanAttack(context, world, handle, owner, entry.Foe, position)
+                    || (entry.Amount < most)
+                    || (entry.Amount == most && !found.IsNone && entry.Foe.Index >= found.Index))
+                {
+                    continue;
+                }
+
+                (found, most) = (entry.Foe, entry.Amount);
+            }
+
+            if (!found.IsNone)
+            {
+                return found;
+            }
+        }
+
+        if (template.Enemies.IsDefaultOrEmpty && template.Faction.Length == 0)
+        {
+            return EntityHandle.None;
+        }
+
+        var reach = template.AggroRangeTiles > 0 ? template.AggroRangeTiles : 4;
+        var best = EntityHandle.None;
+        var bestDistance = long.MaxValue;
+        foreach (var other in world.Query<NpcState, Position>())
+        {
+            if (other == handle
+                || world.Read<NpcState>(other).RespawnTick != 0
+                || !Factions.Hostile(context.Content, world, handle, other))
+            {
+                continue;
+            }
+
+            var at = world.Read<Position>(other);
+            if (at.Map != position.Map
+                || !Floors.Meet(context.Content.Maps, position, at)
+                || !SummonCanAttack(context, world, handle, owner, other, position))
+            {
+                continue;
+            }
+
+            var distance = Math.Max(Math.Abs((long)position.Tile.X - at.Tile.X), Math.Abs((long)position.Tile.Y - at.Tile.Y));
+            if (distance <= reach && (distance < bestDistance || (distance == bestDistance && other.Index < best.Index)))
+            {
+                (best, bestDistance) = (other, distance);
+            }
+        }
+
+        return best;
+    }
+
+    private bool SummonCanAttack(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        EntityHandle owner,
+        EntityHandle target,
+        in Position position)
+    {
+        if (target.IsNone
+            || target == handle
+            || target == owner
+            || !world.Entities.IsAlive(target)
+            || !world.Has<Position>(target)
+            || !world.Has<VitalPools>(target)
+            || world.Read<VitalPools>(target).IsDead)
+        {
+            return false;
+        }
+
+        var at = world.Read<Position>(target);
+        return at.Map == position.Map
+            && Floors.Meet(context.Content.Maps, position, at)
+            && !StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable)
+            && FightRules.MayHurt(context.Content, world, context.Tick, owner, target, _parties, out _);
     }
 
     /// <summary>The rule an NPC follows this tick and the spell it asks for.</summary>

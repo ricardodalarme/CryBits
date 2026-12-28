@@ -235,7 +235,15 @@ public sealed class StatusSystem : ISystem
             DamageResolver.ApplyToTarget(world, target, in result, drainShields: false);
             vitals = world.Read<VitalPools>(target);
             FightRules.RecordHit(context.Content, world, context.Tick, casterHandle, target);
-            DamageResolver.Emit(context.Events, casterHandle, target, context.Tick.Tick, in result, DamageSource.Effect);
+            var credit = FightRules.Credit(context.World, casterHandle);
+            DamageResolver.Emit(
+                context.Events,
+                casterHandle,
+                target,
+                context.Tick.Tick,
+                in result,
+                DamageSource.Effect,
+                credit == casterHandle ? null : credit);
         }
 
         if (def.PeriodicHeal > 0 && !vitals.IsDead)
@@ -249,7 +257,14 @@ public sealed class StatusSystem : ISystem
                     write.Value = vitals with { Hp = nextHp };
                 }
 
-                DamageResolver.EmitHeal(context.Events, casterHandle, target, context.Tick.Tick, nextHp - vitals.Hp);
+                var healCredit = FightRules.Credit(context.World, casterHandle);
+                DamageResolver.EmitHeal(
+                    context.Events,
+                    casterHandle,
+                    target,
+                    context.Tick.Tick,
+                    nextHp - vitals.Hp,
+                    healCredit == casterHandle ? null : healCredit);
             }
         }
     }

@@ -1,0 +1,24 @@
+{
+  "summons": [
+    {
+      "id": "e2205000-0000-4000-8000-000000000001",
+      "name": "summon.spirit_wolf.name",
+      "description": "summon.spirit_wolf.description",
+      "npc": "e2206000-0000-4000-8000-000000000001",
+      "durationTicks": 900,
+      "maxPerOwner": 1,
+      "order": "follow",
+      "attacksOwnerTarget": true
+    },
+    {
+      "id": "e2205000-0000-4000-8000-000000000002",
+      "name": "summon.stone_turret.name",
+      "description": "summon.stone_turret.description",
+      "npc": "e2206000-0000-4000-8000-000000000002",
+      "durationTicks": 900,
+      "maxPerOwner": 1,
+      "order": "stay",
+      "attacksOwnerTarget": true
+    }
+  ]
+}

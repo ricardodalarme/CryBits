@@ -11,6 +11,7 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.GroundItems;
@@ -210,6 +211,7 @@ internal static class ReplicationTestKit
         _ = zone.World.Add(handle, InventoryState.Empty.WithSlot(0, new ItemStack(ItemId, 3)));
         _ = zone.World.Add(handle, EquipmentState.Empty);
         _ = zone.World.Add(handle, HotbarState.Empty);
+        _ = zone.World.Add(handle, AreaFriends.Empty);
         Index(zone, handle);
         return handle;
     }

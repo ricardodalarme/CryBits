@@ -22,9 +22,10 @@ namespace CryBits.Networking.Snapshots;
 /// avatar from <c>NpcDefinition.Sprite</c> before encoding the spawn, so requiring
 /// <c>Appearance</c> here would reject every authoritative NPC spawn. A ground-item
 /// spawn carries <c>Position</c> and <c>GroundItem</c>; the projection derives the
-/// icon and label from the referenced <c>ItemDefinition</c>. Player and effect spawns
-/// still require <c>Appearance</c>, because neither resolves a definition the client
-/// could render from.
+/// icon and label from the referenced <c>ItemDefinition</c>. A ground-area spawn
+/// carries <c>Position</c>; its public view component carries the shape and timing.
+/// Player and effect spawns still require <c>Appearance</c>, because neither resolves
+/// a definition the client could render from.
 /// </para>
 /// </remarks>
 public record SnapshotSpawnPolicy
@@ -38,7 +39,7 @@ public record SnapshotSpawnPolicy
     public virtual BitSet256 Required(EntityKind kind)
     {
         var required = default(BitSet256);
-        if (kind is EntityKind.Player or EntityKind.Npc or EntityKind.GroundItem or EntityKind.Effect)
+        if (kind is EntityKind.Player or EntityKind.Npc or EntityKind.GroundItem or EntityKind.Effect or EntityKind.Area)
         {
             required.Set(SnapshotComponentId.Position);
         }

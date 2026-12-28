@@ -23,6 +23,7 @@ using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Spells;
+using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs.Spatial;
 
@@ -93,7 +94,15 @@ internal sealed class DamageEffectHandler : IEffectHandler<DamageEffect>
 
         // Effect damage reports the hit points it removed, not the overkill.
         var applied = result with { FinalDamage = removed };
-        DamageResolver.Emit(context.Events, context.Source, context.Target, context.Tick.Tick, in applied, DamageSource.Effect);
+        var credit = FightRules.Credit(world, context.Source);
+        DamageResolver.Emit(
+            context.Events,
+            context.Source,
+            context.Target,
+            context.Tick.Tick,
+            in applied,
+            DamageSource.Effect,
+            credit == context.Source ? null : credit);
         return true;
     }
 }
@@ -118,8 +127,14 @@ internal sealed class HealEffectHandler : IEffectHandler<HealEffect>
             write.Value = vitals with { Hp = (int)raised };
         }
 
+        var healCredit = FightRules.Credit(world, context.Source);
         DamageResolver.EmitHeal(
-            context.Events, context.Source, context.Target, context.Tick.Tick, (int)Math.Max(0, raised - vitals.Hp));
+            context.Events,
+            context.Source,
+            context.Target,
+            context.Tick.Tick,
+            (int)Math.Max(0, raised - vitals.Hp),
+            healCredit == context.Source ? null : healCredit);
         FightRules.RecordAid(world, context.Tick, context.Source, context.Target);
         return true;
     }
@@ -748,5 +763,34 @@ internal sealed class DashEffectHandler : IEffectHandler<DashEffect>
         }
 
         return moved;
+    }
+}
+
+/// <summary>Queues a summon request at the effect source's place.</summary>
+internal sealed class SummonEffectHandler : IEffectHandler<SummonEffect>
+{
+    /// <inheritdoc />
+    public bool Apply(EffectContext context, SummonEffect effect)
+    {
+        var world = context.World;
+        if (context.Commands is null
+            || effect.Summon.IsEmpty
+            || !context.Content.Definitions.Summons.TryGet(effect.Summon, out _)
+            || context.Source.IsNone
+            || !world.Entities.IsAlive(context.Source)
+            || !world.Has<Position>(context.Source))
+        {
+            return false;
+        }
+
+        var position = world.Read<Position>(context.Source);
+        context.Commands.Add(new SummonRequest(
+            effect.Summon,
+            context.Source,
+            position.Map,
+            position.World,
+            position.Facing,
+            position.Floor));
+        return true;
     }
 }

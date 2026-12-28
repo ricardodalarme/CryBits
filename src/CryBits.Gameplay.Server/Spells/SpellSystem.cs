@@ -7,6 +7,7 @@ using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Areas;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Conditions;
@@ -16,10 +17,12 @@ using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Statuses;
+using CryBits.Gameplay.Server.Summons;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Dialogues;
@@ -30,6 +33,7 @@ using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Modules;
@@ -314,12 +318,105 @@ public sealed class SpellSystem : ISystem
             return false;
         }
 
+        if (spell.Area is { } areaId
+            && context.Content.Definitions.Areas.TryGet(areaId, out var areaDefinition)
+            && areaDefinition.IsTrap)
+        {
+            var pending = context.Commands is { } commands
+                ? commands.Get<AreaSpawnRequest>()
+                : ReadOnlySpan<AreaSpawnRequest>.Empty;
+            if (TrapRules.AtLimit(world, areaId, caster, areaDefinition.MaxPerOwner, pending))
+            {
+                reason = CommandRejectionReason.TrapLimit;
+                return false;
+            }
+        }
+
+        if (CheckSummonLimit(context, world, caster, spell, out reason))
+        {
+            return false;
+        }
+
         if (!CanPay(context, world, caster, spell, out reason))
         {
             return false;
         }
 
         return CheckTarget(context, world, caster, spell, ref target, out reason);
+    }
+
+    private static bool CheckSummonLimit(
+        in SystemContext context,
+        World world,
+        EntityHandle caster,
+        SpellDefinition spell,
+        out CommandRejectionReason reason)
+    {
+        reason = CommandRejectionReason.SummonLimit;
+        if (spell.Effects.IsDefaultOrEmpty && spell.CasterEffects.IsDefaultOrEmpty)
+        {
+            return false;
+        }
+
+        var pendingRequests = context.Commands is { } commands
+            ? commands.Get<SummonRequest>()
+            : ReadOnlySpan<SummonRequest>.Empty;
+        var pendingEffects = context.Commands is { } queued
+            ? queued.Get<EffectRequest>()
+            : ReadOnlySpan<EffectRequest>.Empty;
+        var tick = context.Tick.Tick.Value;
+
+        return CheckSummonEffects(context, world, caster, spell.Effects, tick, pendingEffects, pendingRequests)
+            || CheckSummonEffects(context, world, caster, spell.CasterEffects, tick, pendingEffects, pendingRequests);
+    }
+
+    private static bool CheckSummonEffects(
+        in SystemContext context,
+        World world,
+        EntityHandle caster,
+        System.Collections.Immutable.ImmutableArray<Effect> effects,
+        long tick,
+        ReadOnlySpan<EffectRequest> pendingEffects,
+        ReadOnlySpan<SummonRequest> pendingRequests)
+    {
+        if (effects.IsDefaultOrEmpty)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < effects.Length; index++)
+        {
+            if (effects[index] is not SummonEffect summon
+                || !context.Content.Definitions.Summons.TryGet(summon.Summon, out var definition))
+            {
+                continue;
+            }
+
+            var queued = 0;
+            for (var effect = 0; effect < pendingEffects.Length; effect++)
+            {
+                if (pendingEffects[effect].Source == caster
+                    && pendingEffects[effect].Effect is SummonEffect queuedSummon
+                    && queuedSummon.Summon == summon.Summon)
+                {
+                    queued++;
+                }
+            }
+
+            if (SummonRules.AtLimit(
+                    world,
+                    summon.Summon,
+                    caster,
+                    definition.MaxPerOwner,
+                    tick,
+                    pendingEffects: queued,
+                    pendingRequests: pendingRequests))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool CanPay(
@@ -570,6 +667,15 @@ public sealed class SpellSystem : ISystem
         var position = Face(world, caster, target);
         context.Events?.Emit(new ToZone<SpellEvent>(new SpellEvent(caster, target, spell.Id, SpellEventKind.Cast, context.Tick.Tick)));
         Enqueue(context, caster, caster, spell.CasterEffects);
+
+        if (spell.Area is { } areaId)
+        {
+            var anchor = target.IsNone ? position : world.Read<Position>(target);
+            var at = new Position(anchor.Map, anchor.World, position.Facing, anchor.Floor);
+            context.Commands?.Add(new AreaSpawnRequest(areaId, caster, at.Map, at.World, at.Facing, at.Floor));
+            ImpactCues.At(context, spell.ImpactVisual, at.Map, at.World, caster);
+            return;
+        }
 
         if (spell.ProjectileSpeed > 0)
         {

@@ -71,4 +71,7 @@ public static class EffectTypes
 
     /// <summary>Shows a visual effect on the target.</summary>
     public const string PlayVisual = "play_visual";
+
+    /// <summary>Calls a temporary summon owned by the applying source.</summary>
+    public const string Summon = "summon";
 }

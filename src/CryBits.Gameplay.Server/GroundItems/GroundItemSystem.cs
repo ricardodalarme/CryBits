@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Summons;
 using CryBits.Core.Time;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Ai;
@@ -82,6 +83,7 @@ namespace CryBits.Gameplay.Server.GroundItems;
         typeof(EquipmentState),
         typeof(PlayerProfile),
         typeof(NpcMind),
+        typeof(SummonState),
     ],
     Writes = [typeof(InventoryState), typeof(GroundItem), typeof(Position)],
     Cadence = 1)]
@@ -503,6 +505,8 @@ public sealed class GroundItemSystem : ISystem
 
             var npc = world.Read<NpcState>(death.Entity);
             if (npc.SpawnIndex == NpcKit.HelperSpawnIndex
+                || npc.SpawnIndex == SummonState.SpawnIndex
+                || (world.Components.TryGet<SummonState>(out _) && world.Has<SummonState>(death.Entity))
                 || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
             {
                 continue;

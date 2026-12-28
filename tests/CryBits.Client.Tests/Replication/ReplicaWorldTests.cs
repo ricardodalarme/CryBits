@@ -1,7 +1,10 @@
+using CryBits.Client.World;
 using CryBits.Rendering.Tests;
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Areas;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Replication;
@@ -30,6 +33,65 @@ public sealed class ReplicaWorldTests
         Assert.Equal(new TilePosition(3, 4), byWire.Position.Tile);
         Assert.Equal(new CryBits.Gameplay.Shared.Vitals.VitalPools(90, 20, 100, 40), byWire.Vitals);
         Assert.Equal(1, byWire.PositionHistory.Count);
+    }
+
+    [Fact]
+    public void Apply_Spawn_ExposesTheAreaPublicView()
+    {
+        var world = new ReplicaWorld();
+        var view = new AreaView(
+            new ContentId<AreaDefinition>(Guid.Parse("a2200000-0000-4000-8000-000000000001")),
+            AreaShape.Cone,
+            RadiusTiles: 2,
+            LengthTiles: 3,
+            WidthTiles: 1,
+            HeightTiles: 1,
+            StartTick: 10,
+            WarningUntilTick: 40,
+            NextPulseTick: 70,
+            PulseIntervalTicks: 30,
+            PulsesLeft: 2,
+            AreaTargets.Enemies);
+        var spawn = new ReplicaSpawn(
+            new WireEntityId(7),
+            KeyA,
+            EntityKind.Area,
+            ReplicaSets.Of(Position(11, 10)).With(view));
+
+        ReplicaApplyResult result = world.Apply(Keyframe(1, [spawn]));
+
+        Assert.True(result.Applied);
+        Assert.True(world.TryGet(KeyA, out ReplicaEntity? entity));
+        Assert.Equal(EntityKind.Area, entity!.Kind);
+        Assert.Equal(view, entity.Area);
+    }
+
+    [Fact]
+    public void Apply_Keyframe_RestoresOwnerFriendlyAreasAfterReconnect()
+    {
+        var areaKey = SnapshotFactory.NewKey(0xD4);
+        AreaFriends friends = AreaFriends.Empty.With(areaKey);
+        var spawn = new ReplicaSpawn(
+            new WireEntityId(7),
+            KeyA,
+            EntityKind.Player,
+            ReplicaSets.Of(Position(3, 4)).With(friends));
+        var world = new ReplicaWorld();
+
+        Assert.True(world.Apply(Keyframe(1, [spawn])).Applied);
+        Assert.True(world.TryGet(KeyA, out ReplicaEntity? self));
+        Assert.True(GroundAreaOverlay.IsFriendly(self!.FriendlyAreas, areaKey));
+
+        world.Reset();
+        var reconnected = new ReplicaSpawn(
+            new WireEntityId(21),
+            KeyA,
+            EntityKind.Player,
+            ReplicaSets.Of(Position(3, 4)).With(AreaFriends.Empty.With(areaKey)));
+        Assert.True(world.Apply(Keyframe(2, [reconnected])).Applied);
+        Assert.True(world.TryGet(KeyA, out self));
+        Assert.True(GroundAreaOverlay.IsFriendly(self!.FriendlyAreas, areaKey));
+        Assert.False(GroundAreaOverlay.IsFriendly(AreaFriends.Empty, areaKey));
     }
 
     [Fact]

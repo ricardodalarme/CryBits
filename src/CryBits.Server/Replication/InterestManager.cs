@@ -1,5 +1,6 @@
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Areas;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Sessions;
@@ -391,9 +392,12 @@ public sealed class InterestManager
     /// <exception cref="ArgumentNullException"><paramref name="results"/> is <see langword="null"/>.</exception>
     /// <remarks>
     /// This is the per-tick path. The visible set is the base chunk square union the party members
-    /// resolved inside the extension ring; both are restricted to the observer's map. It reuses the
-    /// observer's and the manager's buffers, so it does not allocate once the sets have grown, and it
-    /// never returns an entity outside the base square, outside the party ring, or on another map.
+    /// resolved inside the extension ring, restricted to the observer's map and to entities that carry
+    /// a replication marker component. Entities that only exist on the server, such as persistent
+    /// ground areas, stay out of the alias table and the snapshot builder until they have a wire kind.
+    /// It reuses the observer's and the manager's buffers, so it does not allocate once the sets have
+    /// grown, and it never returns an entity outside the base square, outside the party ring, or on
+    /// another map.
     /// </remarks>
     public int Query(SessionId session, List<EntityHandle> results)
     {
@@ -425,10 +429,27 @@ public sealed class InterestManager
             next.Sort();
         }
 
+        for (var i = next.Count - 1; i >= 0; i--)
+        {
+            if (!SnapshotProjection.TryClassify(zone.World, next[i], out _))
+            {
+                next.RemoveAt(i);
+            }
+        }
+
         var local = observer.LocalPlayerHandle;
         for (var i = next.Count - 1; i >= 0; i--)
         {
             if (NpcSight.Apart(zone.World, local, next[i]))
+            {
+                next.RemoveAt(i);
+            }
+        }
+
+        var partyKeys = observer.PartyKeys;
+        for (var i = next.Count - 1; i >= 0; i--)
+        {
+            if (TrapSight.Hidden(zone.PinnedContent, zone.World, local, partyKeys, next[i]))
             {
                 next.RemoveAt(i);
             }
