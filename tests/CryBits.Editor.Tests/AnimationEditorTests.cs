@@ -382,7 +382,7 @@ public sealed class AnimationEditorTests : IDisposable
             module.DeleteClipCommand.Execute(null);
             module.SelectedClip = "attack";
             Assert.Equal("Nothing", module.SelectedNext);
-            Directory.Delete(game, recursive: true);
+            DeleteWhenFree(game);
         });
 
     [Fact]
@@ -571,5 +571,18 @@ public sealed class AnimationEditorTests : IDisposable
         var provider = services.BuildServiceProvider();
         shell = provider.GetRequiredService<ShellViewModel>();
         return provider;
+    }
+
+    // Windows can still hold a copied interface file for a moment; a leftover temporary folder is harmless.
+    private static void DeleteWhenFree(string folder)
+    {
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The system clears its temporary folder.
+        }
     }
 }

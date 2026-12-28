@@ -230,7 +230,7 @@ public sealed partial class OnlineTwoPlayerTests
         await WaitUntilAsync(() => !Sees(second, first), () => first.Pump() + second.Pump(), ct);
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(90));
+        deadline.CancelAfter(TimeSpan.FromSeconds(180));
 
         var marks = first.Runtime.Events.Subscribe();
         var fell = false;

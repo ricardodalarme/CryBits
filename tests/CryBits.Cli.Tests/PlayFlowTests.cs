@@ -194,6 +194,12 @@ public sealed class PlayFlowTests
             Assert.Contains("[Helper] Alice", marked, StringComparison.Ordinal);
 
             var muted = await tools.Mute("Alice", "Bruna", "1h", "spam chat", ct);
+            if (!muted.Contains("Muted", StringComparison.Ordinal))
+            {
+                // Another message can answer first; the server's reply follows.
+                muted = await tools.WaitFor("Alice", "Muted", cancellationToken: ct);
+            }
+
             Assert.Contains("Muted", muted, StringComparison.Ordinal);
             Assert.Contains("spam chat", muted, StringComparison.Ordinal);
 
