@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Globalization;
 using System.Text;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Hashing;
@@ -106,7 +107,7 @@ internal static class DocumentFingerprint
             case Enum enumeration:
                 builder
                     .Append("enum:")
-                    .Append(enumeration.GetType().FullName)
+                    .Append(ContentFingerprint.Name(enumeration.GetType()))
                     .Append(':')
                     .Append(
                         Convert
@@ -163,7 +164,7 @@ internal static class DocumentFingerprint
 
     private static void WriteObject(StringBuilder builder, object value, int depth)
     {
-        builder.Append("obj:").Append(value.GetType().FullName).Append('{');
+        builder.Append("obj:").Append(ContentFingerprint.Name(value.GetType())).Append('{');
 
         var properties = value
             .GetType()

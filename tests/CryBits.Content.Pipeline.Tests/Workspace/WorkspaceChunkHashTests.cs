@@ -113,7 +113,7 @@ public sealed class WorkspaceChunkHashTests
 
         var change = Assert.Single(workspace.Diff().Changes);
 
-        Assert.Equal("0de9a6065d143276e1616fdccfcf8af15ba24fd84000689afe2e176246b088b6", change.After!.Value.ToHex());
+        Assert.Equal("beaf0e0b70de7b066b616216fa0f3679e95d79c6008b0c7661e5b9870504b691", change.After!.Value.ToHex());
     }
 
     /// <summary>An equal-content definition instance produces no diff.</summary>

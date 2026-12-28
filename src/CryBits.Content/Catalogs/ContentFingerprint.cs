@@ -105,8 +105,16 @@ public static class ContentFingerprint
         return (BinaryPrimitives.ReadInt32LittleEndian(hash) & 0x3FFFFFFF) | 1;
     }
 
-    private static string Name(Type type) =>
-        type.IsGenericType
+    /// <summary>A name for a type that does not change with the version of its assembly.</summary>
+    /// <param name="type">The type to name.</param>
+    /// <returns>The namespace and name, with the names of any generic arguments.</returns>
+    /// <remarks><see cref="Type.FullName"/> of a generic type carries its arguments' assembly versions.</remarks>
+    public static string Name(Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+
+        return type.IsGenericType
             ? $"{type.Namespace}.{type.Name}<{string.Join(',', type.GetGenericArguments().Select(Name))}>"
             : type.FullName ?? type.Name;
+    }
 }
