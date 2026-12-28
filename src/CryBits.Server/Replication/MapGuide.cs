@@ -14,9 +14,9 @@ using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
-using CryBits.Server.Replication;
+using CryBits.Server.Zones;
 
-namespace CryBits.Server.Zones;
+namespace CryBits.Server.Replication;
 
 /// <summary>
 /// Tells each player what guides them on their map: explored fog, their party, landmarks and notes.

@@ -11,7 +11,6 @@ using CryBits.Server.Replication.Snapshots;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
 using CryBits.Server.Sessions.Drain;
-using CryBits.Server.Zones;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Zones;

@@ -132,7 +132,7 @@ public sealed class ArchitectureRules
         "Setup/UtcGameDay.cs",
         "Setup/TickLoop.cs",
         "Zones/MapCopySet.cs",
-        "Zones/MapGuide.cs",
+        "Replication/MapGuide.cs",
     ];
 
     [Fact]
