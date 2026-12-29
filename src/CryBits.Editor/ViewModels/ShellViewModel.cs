@@ -1,15 +1,12 @@
-using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
-using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Core.Diagnostics;
-using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using CryBits.Core.Processes;
 using CryBits.Editor.Panels.Animations;
 using CryBits.Editor.Panels.Assets;
 using CryBits.Editor.Panels.Definitions;
@@ -20,33 +17,25 @@ using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Services;
 using CryBits.Editor.Services.Play;
+using CryBits.Editor.Views;
 
 namespace CryBits.Editor.ViewModels;
 
-/// <summary>The shell view model: the open game, its edits, diagnostics and saving.</summary>
+/// <summary>
+/// The shell view model: the open game, its panels, edits, validation and commands.
+/// </summary>
 /// <remarks>
-/// The shell owns one <see cref="IProjectSession"/> at a time. Validation runs through
-/// <see cref="EditorValidationCoordinator"/>, so only the newest pass reaches the panel.
+/// The shell owns one <see cref="IProjectSession"/> at a time. Opening and saving, checking and
+/// navigation, playing, and the assistant each live in their own class; the shell forwards their
+/// public surface to the window.
 /// </remarks>
-public sealed partial class ShellViewModel : ViewModelBase, IDisposable
+public sealed class ShellViewModel : ViewModelBase, IDisposable
 {
-    private readonly IEditorDialogs _dialogs;
-    private readonly EditorShellOptions _options;
-    private readonly IEditorPlayService _play;
-    private readonly SynchronizationContext? _uiContext;
     private readonly EditorAssetImageSource _images = new();
-    private readonly EditorValidationCoordinator _validation = new();
-    private readonly DefinitionEditorViewModel _definitionModule;
-    private readonly TilesetEditorViewModel _tilesetModule;
     private readonly RulesEditorViewModel _rulesModule = new();
-    private readonly AnimationsViewModel _animationsModule;
-    private readonly LocalizationEditorViewModel _localizationModule;
-    private ImmutableArray<Diagnostic> _workspaceDiagnostics = [];
-    private IProjectSession? _session;
+    private readonly ShellPlay _playing;
+    private readonly ShellAssistant _assistant;
     private EditorModuleViewModel? _selectedModule;
-    private int _validationInFlight;
-    private int _validationGeneration;
-    private bool _disposed;
 
     /// <summary>Creates the shell view model.</summary>
     /// <param name="dialogs">The blocking interaction port.</param>
@@ -57,67 +46,48 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(options);
 
-        _dialogs = dialogs;
-        _options = options;
-        _play = play
-            ?? new EditorPlayService(
-                options.Play ?? new EditorPlayOptions(),
-                new SystemProcessRunner(),
-                new EditorPlayGameBuilder()
-            );
-        _uiContext = SynchronizationContext.Current;
-        _play.Changed += OnPlayChanged;
+        Projects = new ShellProjects(this, dialogs, options, _images);
         MapModule = new MapEditorViewModel(_images)
         {
-            Explorer = { BlankTile = EnsureBlankTile },
+            Explorer = { BlankTile = Projects.EnsureBlankTile },
             Draft = { AssetName = _images.NameOf },
         };
-        MapModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
         MapModule.Objects.EditEventRequested += OnEditEventRequested;
-        _definitionModule = new DefinitionEditorViewModel(
+        DefinitionModule = new DefinitionEditorViewModel(
             _images.NameOf,
             assetThumbnail: id => _images.FileOf(id),
             images: _images,
             projectFolder: () => ProjectPath
         );
-        _definitionModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
-        _definitionModule.EditStaged += OnModuleEditStaged;
-        _tilesetModule = new TilesetEditorViewModel(_images);
-        _tilesetModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
-        _tilesetModule.EditStaged += OnModuleEditStaged;
-        _animationsModule = new AnimationsViewModel(_images) { ImportPictures = ImportPicturesAsync };
-        _animationsModule.EditStaged += OnModuleEditStaged;
-        _localizationModule = new LocalizationEditorViewModel();
-        _localizationModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
-        _localizationModule.EditStaged += OnModuleEditStaged;
+        TilesetModule = new TilesetEditorViewModel(_images);
+        AnimationsModule = new AnimationsViewModel(_images) { ImportPictures = ImportPicturesAsync };
+        LocalizationModule = new LocalizationEditorViewModel();
         AssetsModule = new AssetsViewModel(_images, ImportAssetAsync, RemoveAssetAsync);
 
         Modules =
         [
             MapModule,
-            _definitionModule,
-            _tilesetModule,
+            DefinitionModule,
+            TilesetModule,
             AssetsModule,
-            _animationsModule,
-            _localizationModule,
+            AnimationsModule,
+            LocalizationModule,
             _rulesModule,
             new ValidationModuleViewModel(this),
         ];
 
         _selectedModule = Modules[0];
+        Checking = new ShellValidation(this, options);
+        _playing = new ShellPlay(this, options, play);
+        _assistant = new ShellAssistant(this, dialogs);
+        Projects.PropertyChanged += OnHelperChanged;
+        Checking.PropertyChanged += OnHelperChanged;
+        _playing.PropertyChanged += OnHelperChanged;
+        _assistant.PropertyChanged += OnHelperChanged;
 
-        UndoCommand = new RelayCommand(Undo, () => _session?.CanUndo == true);
-        RedoCommand = new RelayCommand(Redo, () => _session?.CanRedo == true);
-        RevertCommand = new RelayCommand(Revert, () => _session?.HasChanges == true);
-        ValidateCommand = new AsyncRelayCommand(
-            () => ValidateAsync(),
-            () => _session is not null && !IsBusy,
-            Fault("Validate")
-        );
-        NavigateDiagnosticCommand = new RelayCommand(NavigateSelectedDiagnostic);
-        InitializeProjectCommands();
-        InitializePlayCommands();
-        InitializeAssistantCommands();
+        UndoCommand = new RelayCommand(Undo, () => Session?.CanUndo == true);
+        RedoCommand = new RelayCommand(Redo, () => Session?.CanRedo == true);
+        RevertCommand = new RelayCommand(Revert, () => Session?.HasChanges == true);
     }
 
     /// <summary>The images and sounds of the open game.</summary>
@@ -126,11 +96,30 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     /// <summary>The navigation modules in shell order.</summary>
     public IReadOnlyList<EditorModuleViewModel> Modules { get; }
 
+    /// <summary>The map editor module, used by editor agents.</summary>
+    internal MapEditorViewModel MapModule { get; }
+
+    internal DefinitionEditorViewModel DefinitionModule { get; }
+
+    internal TilesetEditorViewModel TilesetModule { get; }
+
+    internal AnimationsViewModel AnimationsModule { get; }
+
+    internal LocalizationEditorViewModel LocalizationModule { get; }
+
+    internal ShellProjects Projects { get; }
+
+    internal ShellValidation Checking { get; }
+
+    internal IProjectSession? Session { get; private set; }
+
+    internal bool IsDisposed { get; private set; }
+
     /// <summary>The validation diagnostics of the current draft.</summary>
-    public ObservableCollection<DiagnosticItemViewModel> Diagnostics { get; } = [];
+    public ObservableCollection<DiagnosticItemViewModel> Diagnostics => Checking.Diagnostics;
 
     /// <summary>The document diff of the current draft.</summary>
-    public ObservableCollection<DiffItemViewModel> DiffChanges { get; } = [];
+    public ObservableCollection<DiffItemViewModel> DiffChanges => Checking.DiffChanges;
 
     /// <summary>The undo command.</summary>
     public RelayCommand UndoCommand { get; }
@@ -142,65 +131,37 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     public RelayCommand RevertCommand { get; }
 
     /// <summary>The background validation command.</summary>
-    public AsyncRelayCommand ValidateCommand { get; }
+    public AsyncRelayCommand ValidateCommand => Checking.ValidateCommand;
 
     /// <summary>The command that opens the selected diagnostic's source document.</summary>
-    public RelayCommand NavigateDiagnosticCommand { get; }
+    public RelayCommand NavigateDiagnosticCommand => Checking.NavigateDiagnosticCommand;
 
     /// <summary>The workspace title line.</summary>
-    public string WorkspaceTitle
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    } = "No project open";
+    public string WorkspaceTitle => Checking.WorkspaceTitle;
 
     /// <summary>The dirty-state summary.</summary>
-    public string DirtySummary
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    } = "No project open";
+    public string DirtySummary => Checking.DirtySummary;
 
     /// <summary>Whether the draft has changes.</summary>
-    public bool IsDirty
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    }
+    public bool IsDirty => Checking.IsDirty;
 
     /// <summary>The validation summary line.</summary>
-    public string ValidationSummary
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    } = "Not run";
+    public string ValidationSummary => Checking.ValidationSummary;
 
     /// <summary>The number of blocking diagnostics.</summary>
-    public int ErrorCount
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    }
+    public int ErrorCount => Checking.ErrorCount;
 
     /// <summary>The number of warning diagnostics.</summary>
-    public int WarningCount
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    }
+    public int WarningCount => Checking.WarningCount;
 
     /// <summary>Whether a validation pass is running.</summary>
-    public bool IsValidating
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    }
+    public bool IsValidating => Checking.IsValidating;
 
     /// <summary>Whether a workspace operation is running.</summary>
     public bool IsBusy
     {
         get;
-        private set
+        internal set
         {
             if (SetProperty(ref field, value))
             {
@@ -218,7 +179,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>Whether a workspace is open.</summary>
-    public bool IsWorkspaceOpen => _session is not null;
+    public bool IsWorkspaceOpen => Session is not null;
 
     /// <summary>The shell status line.</summary>
     public string StatusMessage
@@ -228,18 +189,10 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     } = "Open a game folder to begin.";
 
     /// <summary>The last document the author navigated to.</summary>
-    public string NavigationTarget
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    } = string.Empty;
+    public string NavigationTarget => Checking.NavigationTarget;
 
     /// <summary>The diff summary line.</summary>
-    public string DiffSummary
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    } = "No project open";
+    public string DiffSummary => Checking.DiffSummary;
 
     /// <summary>The selected navigation module.</summary>
     public EditorModuleViewModel? SelectedModule
@@ -251,15 +204,67 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     /// <summary>The selected diagnostic.</summary>
     public DiagnosticItemViewModel? SelectedDiagnostic
     {
-        get;
-        set
-        {
-            if (SetProperty(ref field, value))
-            {
-                NavigateDiagnosticCommand.RaiseCanExecuteChanged();
-            }
-        }
+        get => Checking.SelectedDiagnostic;
+        set => Checking.SelectedDiagnostic = value;
     }
+
+    /// <summary>The command that picks an empty folder and writes a starter game into it.</summary>
+    public AsyncRelayCommand NewProjectCommand => Projects.NewProjectCommand;
+
+    /// <summary>The command that picks and opens a project folder.</summary>
+    public AsyncRelayCommand OpenProjectCommand => Projects.OpenProjectCommand;
+
+    /// <summary>The command that saves the open project folder.</summary>
+    public AsyncRelayCommand SaveCommand => Projects.SaveCommand;
+
+    /// <summary>The folders opened last, newest first.</summary>
+    public IReadOnlyList<string> RecentProjects => Projects.RecentProjects;
+
+    /// <summary>Choosing a recent folder opens it. The picker then shows nothing again.</summary>
+    public string? SelectedRecentProject
+    {
+        get => Projects.SelectedRecentProject;
+        set => Projects.SelectedRecentProject = value;
+    }
+
+    /// <summary>The open project folder, or <see langword="null"/>.</summary>
+    public string? ProjectPath => Projects.ProjectPath;
+
+    /// <summary>The command that saves, builds and starts the game.</summary>
+    public AsyncRelayCommand PlayCommand => _playing.PlayCommand;
+
+    /// <summary>The command that stops the game and server the Play button started.</summary>
+    public RelayCommand StopPlayCommand => _playing.StopPlayCommand;
+
+    /// <summary>Whether a Play session is running.</summary>
+    public bool IsPlaying => _playing.IsPlaying;
+
+    /// <summary>The Play status line.</summary>
+    public string PlayStatus => _playing.PlayStatus;
+
+    /// <summary>The captured server, client and problem output of Play.</summary>
+    public string PlayOutput => _playing.PlayOutput;
+
+    /// <summary>Enables or disables listening for an AI assistant on the open project.</summary>
+    public RelayCommand ToggleAssistantCommand => _assistant.ToggleAssistantCommand;
+
+    /// <summary>Stops the active AI assistant connection and ends its undo group.</summary>
+    public RelayCommand StopAssistantCommand => _assistant.StopAssistantCommand;
+
+    /// <summary>Whether the open editor is waiting for or serving an AI assistant.</summary>
+    public bool IsAssistantListening => _assistant.IsAssistantListening;
+
+    /// <summary>Whether an AI assistant is currently connected to this editor window.</summary>
+    public bool IsAssistantConnected => _assistant.IsAssistantConnected;
+
+    /// <summary>Whether the assistant activity bar should be shown.</summary>
+    public bool IsAssistantBannerVisible => _assistant.IsAssistantBannerVisible;
+
+    /// <summary>The label on the toolbar assistant button.</summary>
+    public string AssistantButtonText => _assistant.AssistantButtonText;
+
+    /// <summary>What the connected AI assistant is currently doing.</summary>
+    public string AssistantActivity => _assistant.AssistantActivity;
 
     /// <summary>Edits one session, replacing the current one.</summary>
     /// <param name="session">The session; the shell disposes it.</param>
@@ -268,27 +273,28 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     public async Task ShowAsync(IProjectSession session, string title, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(session);
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        _folder = null;
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        Projects.ClearFolder();
         _images.Open(null);
-        Attach(session);
-        WorkspaceTitle = title;
+        AttachSession(session);
+        SetWorkspaceTitle(title);
         await ValidateAsync(ct).ConfigureAwait(true);
     }
 
-    private void Attach(IProjectSession session)
+    /// <summary>Attaches a session after a project open or reload.</summary>
+    internal void AttachSession(IProjectSession session)
     {
-        _session?.Dispose();
-        _session = session;
+        Session?.Dispose();
+        Session = session;
         session.StateChanged += OnSessionStateChanged;
-        AssetsModule.Show(_folder?.Folder, session);
+        AssetsModule.Show(Projects.Folder?.Folder, session);
         MapModule.AttachSession(session);
-        _definitionModule.AttachSession(session);
-        _tilesetModule.AttachSession(session);
-        _animationsModule.AttachSession(session);
-        _localizationModule.AttachSession(session);
+        DefinitionModule.AttachSession(session);
+        TilesetModule.AttachSession(session);
+        AnimationsModule.AttachSession(session);
+        LocalizationModule.AttachSession(session);
         _rulesModule.AttachSession(session);
-        RefreshFromSession();
+        Checking.RefreshFromSession();
         OnPropertyChanged(nameof(IsWorkspaceOpen));
         OnPropertyChanged(nameof(ProjectPath));
     }
@@ -302,7 +308,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     public void ApplyEdit(WorkspaceEdit edit, bool coalesceWithPrevious = false)
     {
         ArgumentNullException.ThrowIfNull(edit);
-        if (_session is null)
+        if (Session is null)
         {
             StatusMessage = "Open a workspace before editing.";
             return;
@@ -310,7 +316,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 
         try
         {
-            _session.Apply(edit, coalesceWithPrevious);
+            Session.Apply(edit, coalesceWithPrevious);
             StatusMessage = "Edit staged.";
         }
         catch (ArgumentException exception)
@@ -319,220 +325,157 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        _ = ValidateAfterEditAsync();
+        _ = Checking.ValidateAfterEditAsync();
     }
 
     /// <summary>Reverts the most recent edit.</summary>
     public void Undo()
     {
-        if (_session is null || !_session.CanUndo)
+        if (Session is null || !Session.CanUndo)
         {
             return;
         }
 
-        _session.Undo();
+        Session.Undo();
         StatusMessage = "Undo applied.";
-        _ = ValidateAfterEditAsync();
+        _ = Checking.ValidateAfterEditAsync();
     }
 
     /// <summary>Reapplies the most recently undone edit.</summary>
     public void Redo()
     {
-        if (_session is null || !_session.CanRedo)
+        if (Session is null || !Session.CanRedo)
         {
             return;
         }
 
-        _session.Redo();
+        Session.Redo();
         StatusMessage = "Redo applied.";
-        _ = ValidateAfterEditAsync();
+        _ = Checking.ValidateAfterEditAsync();
     }
 
     /// <summary>Removes every staged change.</summary>
     public void Revert()
     {
-        if (_session is null || !_session.HasChanges)
+        if (Session is null || !Session.HasChanges)
         {
             return;
         }
 
-        _session.RevertAll();
+        Session.RevertAll();
         StatusMessage = "All changes reverted.";
-        _ = ValidateAfterEditAsync();
+        _ = Checking.ValidateAfterEditAsync();
     }
 
     /// <summary>Runs validation on the current draft.</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>A task that completes when the newest result is published.</returns>
-    public Task ValidateAsync(CancellationToken ct = default) => ValidateCoreAsync(TimeSpan.Zero, ct);
+    public Task ValidateAsync(CancellationToken ct = default) => Checking.ValidateAsync(ct);
 
-    private async Task ValidateCoreAsync(TimeSpan debounce, CancellationToken ct)
-    {
-        var session = _session;
-        if (session is null)
-        {
-            ValidationSummary = "No project open";
-            return;
-        }
+    /// <summary>Records the window hosting the shell so the Assistant button can start the bridge.</summary>
+    /// <param name="window">The hosting window.</param>
+    public void AttachWindow(ShellWindow window) => _assistant.AttachWindow(window);
 
-        _validationInFlight++;
-        var generation = Interlocked.Increment(ref _validationGeneration);
-        IsValidating = true;
-        ValidationSummary = "Validating…";
-        try
-        {
-            var result = await _validation.ValidateAsync(session.ValidateAsync, debounce, ct).ConfigureAwait(true);
+    /// <summary>Starts listening for a local AI assistant on the open project.</summary>
+    /// <param name="window">The shell window to drive, or <see langword="null"/> to use the attached window.</param>
+    /// <param name="headless">Whether the window runs on the Avalonia headless platform (tests).</param>
+    /// <returns>The running bridge.</returns>
+    public Agent.EditorLiveAgentBridge EnableAssistant(ShellWindow? window = null, bool headless = false) =>
+        _assistant.Enable(window, headless);
 
-            // A newer pass may have started after this one completed but before its continuation ran.
-            // Only the newest request may touch the panel, so a finished stale pass is dropped.
-            if (result is not null && generation == Volatile.Read(ref _validationGeneration))
-            {
-                ApplyValidationResult(session, result);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // A newer edit or the caller cancelled this pass; the newest pass owns the summary.
-        }
-        finally
-        {
-            _validationInFlight--;
-            IsValidating = _validationInFlight > 0;
-        }
-    }
+    /// <summary>Stops the connected AI assistant and disables incoming assistant connections.</summary>
+    public void StopAssistant() => _assistant.StopAssistant();
+
+    internal Task<bool> RequestAssistantConsentAsync(string clientName, CancellationToken ct) =>
+        _assistant.RequestConsentAsync(clientName, ct);
+
+    internal void OnAssistantConnected(string clientName) => _assistant.OnConnected(clientName);
+
+    internal void OnAssistantDisconnected() => _assistant.OnDisconnected();
+
+    internal void SetAssistantActivity(string activity) => _assistant.SetActivity(activity);
+
+    internal void BeginAssistantUndoGroup(string? label = null) => _assistant.BeginUndoGroup(label);
+
+    internal void EndAssistantUndoGroup() => _assistant.EndUndoGroup();
+
+    /// <summary>Opens a project folder.</summary>
+    public Task OpenProjectAsync(string path, CancellationToken ct = default) => Projects.OpenProjectAsync(path, ct);
+
+    /// <summary>Writes a starter game into an empty folder and opens it.</summary>
+    public Task NewProjectAsync(string path, CancellationToken ct = default) => Projects.NewProjectAsync(path, ct);
+
+    /// <summary>Saves the open project folder, asking before writing into files another program changed.</summary>
+    public Task SaveAsync(CancellationToken ct = default) => Projects.SaveAsync(ct);
+
+    /// <summary>Reads the open project again when another program changed its files.</summary>
+    public Task ReloadIfChangedOutsideAsync(CancellationToken ct = default) => Projects.ReloadIfChangedOutsideAsync(ct);
+
+    /// <summary>Whether the window may close: there is nothing unsaved, or the author gives it up.</summary>
+    public Task<bool> ConfirmCloseAsync(CancellationToken ct = default) => Projects.ConfirmCloseAsync(ct);
+
+    /// <summary>Copies an image or sound into the open folder and lists it in the game.</summary>
+    public Task ImportAssetAsync(string file, AssetUse use) => Projects.ImportAssetAsync(file, use);
+
+    /// <summary>Puts single pictures together into one character sheet and adds it to the game.</summary>
+    public Task ImportPicturesAsync(IReadOnlyList<string> files) => Projects.ImportPicturesAsync(files);
+
+    /// <summary>Removes an image or sound nothing uses, after asking.</summary>
+    public Task RemoveAssetAsync(AssetId id) => Projects.RemoveAssetAsync(id);
+
+    /// <summary>Saves the open project, builds a game folder, starts its server and client.</summary>
+    /// <param name="ct">Cancels the start.</param>
+    /// <returns>A task that completes when the game is running or the start failed.</returns>
+    public Task PlayAsync(CancellationToken ct = default) => _playing.PlayAsync(ct);
+
+    /// <summary>Stops the game and server the Play button started.</summary>
+    public void StopPlayback() => _playing.StopPlayback();
 
     /// <inheritdoc />
     public void Dispose()
     {
-        if (_disposed)
+        if (IsDisposed)
         {
             return;
         }
 
-        _disposed = true;
-        StopAssistant();
-        _play.Changed -= OnPlayChanged;
-        _play.Dispose();
-        _validation.Dispose();
-        MapModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
+        IsDisposed = true;
+        _assistant.Dispose();
+        _playing.Dispose();
+        Checking.Dispose();
         MapModule.Objects.EditEventRequested -= OnEditEventRequested;
         MapModule.DetachSession();
         MapModule.Dispose();
-        _definitionModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
-        _definitionModule.EditStaged -= OnModuleEditStaged;
-        _definitionModule.Dispose();
-        _tilesetModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
-        _tilesetModule.EditStaged -= OnModuleEditStaged;
-        _tilesetModule.Dispose();
-        _animationsModule.EditStaged -= OnModuleEditStaged;
-        _animationsModule.DetachSession();
-        _localizationModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
-        _localizationModule.EditStaged -= OnModuleEditStaged;
-        _localizationModule.Dispose();
-        if (_session is not null)
+        DefinitionModule.Dispose();
+        TilesetModule.Dispose();
+        AnimationsModule.DetachSession();
+        LocalizationModule.Dispose();
+        if (Session is not null)
         {
-            _session.StateChanged -= OnSessionStateChanged;
-            _session.Dispose();
-            _session = null;
+            Session.StateChanged -= OnSessionStateChanged;
+            Session.Dispose();
+            Session = null;
         }
     }
 
-    private Action<Exception> Fault(string operation) =>
+    internal Action<Exception> Fault(string operation) =>
         exception => StatusMessage = FormattableString.Invariant($"{operation} failed: {exception.Message}");
 
+    internal void SetWorkspaceTitle(string title) => Checking.SetWorkspaceTitle(title);
+
+    internal void RefreshFromSession() => Checking.RefreshFromSession();
+
+    internal void ApplyDiagnostics(IEnumerable<Diagnostic> diagnostics) => Checking.ApplyDiagnostics(diagnostics);
+
+    private void OnHelperChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not null)
+        {
+            OnPropertyChanged(e.PropertyName);
+        }
+    }
+
     private void OnSessionStateChanged(object? sender, EventArgs e) => RefreshFromSession();
-
-    private void RefreshFromSession()
-    {
-        var session = _session;
-        if (session is null)
-        {
-            WorkspaceTitle = "No project open";
-            DirtySummary = "No project open";
-            DiffSummary = "No project open";
-            IsDirty = false;
-            _workspaceDiagnostics = [];
-            Diagnostics.Clear();
-            DiffChanges.Clear();
-            RaiseCommandStates();
-            return;
-        }
-
-        IsDirty = session.HasChanges;
-        DirtySummary = session.HasChanges
-            ? FormattableString.Invariant($"{session.DirtyDocuments.Count} dirty document(s)")
-            : "Clean";
-
-        var diff = session.Diff();
-        DiffChanges.Clear();
-        foreach (var change in diff.Changes)
-        {
-            DiffChanges.Add(
-                new DiffItemViewModel(
-                    change.Path,
-                    change.Kind.ToString(),
-                    ShortHash(change.Before),
-                    ShortHash(change.After)
-                )
-            );
-        }
-
-        DiffSummary = diff.HasChanges
-            ? FormattableString.Invariant($"{diff.Changes.Length} document(s) changed")
-            : "No document changes";
-        RaiseCommandStates();
-    }
-
-    private void ApplyValidationResult(IProjectSession session, WorkspaceValidationResult result)
-    {
-        if (!ReferenceEquals(_session, session))
-        {
-            return;
-        }
-
-        ApplyDiagnostics(result.Diagnostics);
-    }
-
-    private void ApplyDiagnostics(IEnumerable<Diagnostic> diagnostics)
-    {
-        _workspaceDiagnostics = [.. diagnostics];
-        RefreshDiagnostics();
-    }
-
-    private void OnModuleDiagnosticsChanged(object? sender, EventArgs e) => RefreshDiagnostics();
-
-    private void OnModuleEditStaged(object? sender, EventArgs e) => _ = ValidateAfterEditAsync();
-
-    private void RefreshDiagnostics()
-    {
-        var combined = _workspaceDiagnostics
-            .AddRange(MapModule.EditorDiagnostics)
-            .AddRange(_definitionModule.EditorDiagnostics)
-            .AddRange(_tilesetModule.EditorDiagnostics)
-            .AddRange(_localizationModule.EditorDiagnostics);
-        ShowDiagnostics(combined);
-        ErrorCount = combined.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        WarningCount = combined.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning);
-        ValidationSummary =
-            ErrorCount > 0 ? FormattableString.Invariant($"{ErrorCount} error(s) · {WarningCount} warning(s)")
-            : WarningCount > 0 ? FormattableString.Invariant($"Valid · {WarningCount} warning(s)")
-            : "Valid";
-    }
-
-    private void ShowDiagnostics(IEnumerable<Diagnostic> diagnostics)
-    {
-        Diagnostics.Clear();
-        foreach (var diagnostic in diagnostics)
-        {
-            var session = _session;
-            // The session does not know the localization editor's own sources, so ask that editor first.
-            DocumentPath? target =
-                _localizationModule.TryResolveDiagnostic(diagnostic, out var localizationPath) ? localizationPath
-                : session is not null && session.TryResolveDiagnostic(diagnostic, out var sessionPath) ? sessionPath
-                : null;
-            Diagnostics.Add(new DiagnosticItemViewModel(diagnostic, target, NavigateToDiagnostic));
-        }
-    }
 
     private void OnEditEventRequested(ContentId<EventDefinition> id)
     {
@@ -540,49 +483,18 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         SelectedModule = Modules.FirstOrDefault(module =>
             string.Equals(module.Id, ModuleFor(path), StringComparison.Ordinal)
         ) ?? SelectedModule;
-        _ = _definitionModule.Select(path);
+        _ = DefinitionModule.Select(path);
     }
 
-    private void NavigateToDiagnostic(DiagnosticItemViewModel item)
+    internal void RaiseCommandStates()
     {
-        if (item.Target is not { } path)
-        {
-            StatusMessage = "This diagnostic has no editable source.";
-            return;
-        }
-
-        var moduleId = ModuleFor(path);
-        var module = Modules.FirstOrDefault(candidate =>
-            string.Equals(candidate.Id, moduleId, StringComparison.Ordinal)
-        );
-        if (module is not null)
-        {
-            SelectedModule = module;
-        }
-
-        switch (path.Kind)
-        {
-            case DocumentKind.Definition when path.Type == ContentType.Of<TilesetDefinition>():
-                _tilesetModule.Select(path);
-                break;
-            case DocumentKind.Definition:
-                _definitionModule.Select(path);
-                break;
-            case DocumentKind.Localization:
-                _localizationModule.Select(path);
-                break;
-        }
-
-        NavigationTarget = path.ToString();
-        StatusMessage = FormattableString.Invariant($"Navigate to {path}.");
-    }
-
-    private void NavigateSelectedDiagnostic()
-    {
-        if (SelectedDiagnostic is { } item)
-        {
-            NavigateToDiagnostic(item);
-        }
+        UndoCommand.RaiseCanExecuteChanged();
+        RedoCommand.RaiseCanExecuteChanged();
+        RevertCommand.RaiseCanExecuteChanged();
+        Checking.RaiseStates();
+        Projects.RaiseStates();
+        _playing.RaiseStates();
+        _assistant.RaiseStates();
     }
 
     private static string ModuleFor(DocumentPath path) =>
@@ -595,33 +507,4 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
             DocumentKind.Asset => "animations",
             _ => "validation",
         };
-
-    private static string? ShortHash(ContentHash? hash) => hash is { } value ? value.ToHex()[..8] : null;
-
-    private async Task ValidateAfterEditAsync()
-    {
-        try
-        {
-            await ValidateCoreAsync(_options.ValidationDebounce, CancellationToken.None).ConfigureAwait(true);
-        }
-        catch (Exception exception)
-        {
-            StatusMessage = FormattableString.Invariant($"Validation failed: {exception.Message}");
-        }
-    }
-
-    private void RaiseCommandStates()
-    {
-        UndoCommand.RaiseCanExecuteChanged();
-        RedoCommand.RaiseCanExecuteChanged();
-        RevertCommand.RaiseCanExecuteChanged();
-        ValidateCommand.RaiseCanExecuteChanged();
-        NewProjectCommand.RaiseCanExecuteChanged();
-        OpenProjectCommand.RaiseCanExecuteChanged();
-        SaveCommand.RaiseCanExecuteChanged();
-        PlayCommand.RaiseCanExecuteChanged();
-        StopPlayCommand.RaiseCanExecuteChanged();
-        ToggleAssistantCommand.RaiseCanExecuteChanged();
-        StopAssistantCommand.RaiseCanExecuteChanged();
-    }
 }

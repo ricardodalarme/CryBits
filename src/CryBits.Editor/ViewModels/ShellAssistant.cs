@@ -1,21 +1,32 @@
 using CryBits.Editor.Agent;
-using CryBits.Editor.Panels.Maps;
+using CryBits.Editor.Services;
 using CryBits.Editor.Views;
 
 namespace CryBits.Editor.ViewModels;
 
-public sealed partial class ShellViewModel
+/// <summary>The AI assistant connection of the open editor window.</summary>
+public sealed class ShellAssistant : ViewModelBase, IDisposable
 {
+    private readonly ShellViewModel _shell;
+    private readonly IEditorDialogs _dialogs;
     private ShellWindow? _window;
-    private EditorLiveAgentBridge? _assistantBridge;
-    private IDisposable? _assistantUndoGroup;
-    private string _assistantClient = "AI assistant";
+    private EditorLiveAgentBridge? _bridge;
+    private IDisposable? _undoGroup;
+    private string _client = "AI assistant";
+
+    internal ShellAssistant(ShellViewModel shell, IEditorDialogs dialogs)
+    {
+        _shell = shell;
+        _dialogs = dialogs;
+        ToggleAssistantCommand = new RelayCommand(ToggleAssistant, () => _shell.IsWorkspaceOpen && _window is not null);
+        StopAssistantCommand = new RelayCommand(StopAssistant, () => IsAssistantListening || IsAssistantConnected);
+    }
 
     /// <summary>Enables or disables listening for an AI assistant on the open project.</summary>
-    public RelayCommand ToggleAssistantCommand { get; private set; } = null!;
+    public RelayCommand ToggleAssistantCommand { get; }
 
     /// <summary>Stops the active AI assistant connection and ends its undo group.</summary>
-    public RelayCommand StopAssistantCommand { get; private set; } = null!;
+    public RelayCommand StopAssistantCommand { get; }
 
     /// <summary>Whether the open editor is waiting for or serving an AI assistant.</summary>
     public bool IsAssistantListening
@@ -27,7 +38,7 @@ public sealed partial class ShellViewModel
             {
                 OnPropertyChanged(nameof(IsAssistantBannerVisible));
                 OnPropertyChanged(nameof(AssistantButtonText));
-                RaiseCommandStates();
+                RaiseStates();
             }
         }
     }
@@ -41,7 +52,7 @@ public sealed partial class ShellViewModel
             if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(IsAssistantBannerVisible));
-                RaiseCommandStates();
+                RaiseStates();
             }
         }
     }
@@ -59,9 +70,6 @@ public sealed partial class ShellViewModel
         private set => SetProperty(ref field, value);
     } = string.Empty;
 
-    /// <summary>The map editor module, used by editor agents.</summary>
-    internal MapEditorViewModel MapModule { get; }
-
     /// <summary>Records the shell window hosting this view model so the Assistant button can start the bridge.</summary>
     /// <param name="window">The hosting window.</param>
     public void AttachWindow(ShellWindow window)
@@ -74,29 +82,29 @@ public sealed partial class ShellViewModel
     /// <param name="window">The shell window to drive, or <see langword="null"/> to use the attached window.</param>
     /// <param name="headless">Whether the window runs on the Avalonia headless platform (tests).</param>
     /// <returns>The running bridge.</returns>
-    public EditorLiveAgentBridge EnableAssistant(ShellWindow? window = null, bool headless = false)
+    public EditorLiveAgentBridge Enable(ShellWindow? window = null, bool headless = false)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(_shell.IsDisposed, _shell);
         var host = window ?? _window ?? throw new InvalidOperationException("No editor window is attached.");
-        var project = ProjectPath
+        var project = _shell.ProjectPath
             ?? throw new InvalidOperationException("Open a project before allowing an AI assistant.");
 
         StopAssistant();
-        _assistantBridge = new EditorLiveAgentBridge(host, this, project, headless);
+        _bridge = new EditorLiveAgentBridge(host, _shell, project, headless);
         IsAssistantListening = true;
         AssistantActivity = "Assistant ready. Waiting for connection (you will be asked to confirm).";
-        StatusMessage = "Assistant access enabled for this project.";
-        return _assistantBridge;
+        _shell.StatusMessage = "Assistant access enabled for this project.";
+        return _bridge;
     }
 
     /// <summary>Stops the connected AI assistant and disables incoming assistant connections.</summary>
     public void StopAssistant()
     {
         var wasActive = IsAssistantConnected || IsAssistantListening;
-        EndAssistantUndoGroup();
+        EndUndoGroup();
 
-        var bridge = _assistantBridge;
-        _assistantBridge = null;
+        var bridge = _bridge;
+        _bridge = null;
         bridge?.Dispose();
 
         IsAssistantConnected = false;
@@ -104,14 +112,14 @@ public sealed partial class ShellViewModel
         AssistantActivity = string.Empty;
         if (wasActive)
         {
-            StatusMessage = "AI assistant stopped.";
+            _shell.StatusMessage = "AI assistant stopped.";
         }
     }
 
     /// <summary>Asks the user to approve an incoming AI assistant connection.</summary>
-    internal Task<bool> RequestAssistantConsentAsync(string clientName, CancellationToken ct)
+    internal Task<bool> RequestConsentAsync(string clientName, CancellationToken ct)
     {
-        var projectName = ProjectPath is { Length: > 0 } path ? Path.GetFileName(path) : "this project";
+        var projectName = _shell.ProjectPath is { Length: > 0 } path ? Path.GetFileName(path) : "this project";
         return _dialogs.ConfirmAsync(
             "Connect AI assistant",
             $"{clientName} wants to connect to the open editor for '{projectName}'. Allow it to view and edit this project beside you?",
@@ -120,18 +128,19 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>Marks the assistant as connected and opens its grouped undo scope.</summary>
-    internal void OnAssistantConnected(string clientName)
+    internal void OnConnected(string clientName)
     {
-        _assistantClient = clientName;
+        _client = clientName;
         IsAssistantConnected = true;
-        BeginAssistantUndoGroup("Connected");
-        StatusMessage = $"{clientName} connected. Press Undo once to revert its changes, or click Stop assistant.";
+        BeginUndoGroup("Connected");
+        _shell.StatusMessage =
+            $"{clientName} connected. Press Undo once to revert its changes, or click Stop assistant.";
     }
 
     /// <summary>Marks the assistant as disconnected and closes its grouped undo scope.</summary>
-    internal void OnAssistantDisconnected()
+    internal void OnDisconnected()
     {
-        EndAssistantUndoGroup();
+        EndUndoGroup();
         IsAssistantConnected = false;
         if (IsAssistantListening)
         {
@@ -144,44 +153,45 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>Updates what the activity banner shows for the assistant.</summary>
-    internal void SetAssistantActivity(string activity)
+    internal void SetActivity(string activity)
     {
-        if (_assistantUndoGroup is null && _session is not null)
+        if (_undoGroup is null && _shell.Session is not null)
         {
-            _assistantUndoGroup = _session.BeginUndoGroup();
+            _undoGroup = _shell.Session.BeginUndoGroup();
         }
 
-        AssistantActivity = $"{_assistantClient}: {activity}";
-        StatusMessage = AssistantActivity;
+        AssistantActivity = $"{_client}: {activity}";
+        _shell.StatusMessage = AssistantActivity;
     }
 
     /// <summary>Starts a fresh single-step undo group for the assistant's upcoming edits.</summary>
-    internal void BeginAssistantUndoGroup(string? label = null)
+    internal void BeginUndoGroup(string? label = null)
     {
-        EndAssistantUndoGroup();
-        if (_session is not null)
+        EndUndoGroup();
+        if (_shell.Session is not null)
         {
-            _assistantUndoGroup = _session.BeginUndoGroup();
+            _undoGroup = _shell.Session.BeginUndoGroup();
         }
 
-        AssistantActivity = string.IsNullOrWhiteSpace(label)
-            ? $"{_assistantClient}: working"
-            : $"{_assistantClient}: {label}";
+        AssistantActivity = string.IsNullOrWhiteSpace(label) ? $"{_client}: working" : $"{_client}: {label}";
     }
 
     /// <summary>Closes the assistant's current undo group.</summary>
-    internal void EndAssistantUndoGroup()
+    internal void EndUndoGroup()
     {
-        var group = _assistantUndoGroup;
-        _assistantUndoGroup = null;
+        var group = _undoGroup;
+        _undoGroup = null;
         group?.Dispose();
     }
 
-    private void InitializeAssistantCommands()
+    internal void RaiseStates()
     {
-        ToggleAssistantCommand = new RelayCommand(ToggleAssistant, () => IsWorkspaceOpen && _window is not null);
-        StopAssistantCommand = new RelayCommand(StopAssistant, () => IsAssistantListening || IsAssistantConnected);
+        ToggleAssistantCommand.RaiseCanExecuteChanged();
+        StopAssistantCommand.RaiseCanExecuteChanged();
     }
+
+    /// <inheritdoc />
+    public void Dispose() => StopAssistant();
 
     private void ToggleAssistant()
     {
@@ -191,7 +201,7 @@ public sealed partial class ShellViewModel
         }
         else
         {
-            EnableAssistant();
+            Enable();
         }
     }
 }

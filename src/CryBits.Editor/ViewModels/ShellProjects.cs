@@ -2,22 +2,56 @@ using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Tilesets;
+using CryBits.Editor.Rendering;
 using CryBits.Editor.Services;
 
 namespace CryBits.Editor.ViewModels;
 
-public sealed partial class ShellViewModel
+/// <summary>Opening and saving the game folder, its assets and its recent list.</summary>
+public sealed class ShellProjects : ViewModelBase
 {
-    private ProjectFolderStore? _folder;
+    private readonly ShellViewModel _shell;
+    private readonly IEditorDialogs _dialogs;
+    private readonly EditorShellOptions _options;
+    private readonly EditorAssetImageSource _images;
+
+    internal ShellProjects(
+        ShellViewModel shell,
+        IEditorDialogs dialogs,
+        EditorShellOptions options,
+        EditorAssetImageSource images
+    )
+    {
+        _shell = shell;
+        _dialogs = dialogs;
+        _options = options;
+        _images = images;
+        RecentProjects = Services.RecentProjects.Load(_options.RecentProjectsFile);
+        NewProjectCommand = new AsyncRelayCommand(
+            () => PickAsync("New project: choose an empty folder", NewProjectAsync),
+            () => !_shell.IsBusy,
+            _shell.Fault("New project")
+        );
+        OpenProjectCommand = new AsyncRelayCommand(
+            () => PickAsync("Open project folder", OpenProjectAsync),
+            () => !_shell.IsBusy,
+            _shell.Fault("Open project")
+        );
+        SaveCommand = new AsyncRelayCommand(
+            () => SaveAsync(),
+            () => Folder is not null && _shell.Session?.HasChanges == true && !_shell.IsBusy,
+            _shell.Fault("Save")
+        );
+    }
 
     /// <summary>The command that picks an empty folder and writes a starter game into it.</summary>
-    public AsyncRelayCommand NewProjectCommand { get; private set; } = null!;
+    public AsyncRelayCommand NewProjectCommand { get; }
 
     /// <summary>The command that picks and opens a project folder.</summary>
-    public AsyncRelayCommand OpenProjectCommand { get; private set; } = null!;
+    public AsyncRelayCommand OpenProjectCommand { get; }
 
     /// <summary>The command that saves the open project folder.</summary>
-    public AsyncRelayCommand SaveCommand { get; private set; } = null!;
+    public AsyncRelayCommand SaveCommand { get; }
 
     /// <summary>The folders opened last, newest first.</summary>
     public IReadOnlyList<string> RecentProjects
@@ -40,7 +74,24 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>The open project folder, or <see langword="null"/>.</summary>
-    public string? ProjectPath => _folder?.Folder.Path;
+    public string? ProjectPath => Folder?.Folder.Path;
+
+    internal ProjectFolderStore? Folder { get; private set; }
+
+    /// <summary>Clears the open folder without closing the session, as the shell shows another session.</summary>
+    internal void ClearFolder()
+    {
+        Folder = null;
+        OnPropertyChanged(nameof(ProjectPath));
+    }
+
+    /// <summary>Sets the open folder and raises the project path change.</summary>
+    /// <param name="folder">The folder store, or <see langword="null"/>.</param>
+    internal void SetFolder(ProjectFolderStore? folder)
+    {
+        Folder = folder;
+        OnPropertyChanged(nameof(ProjectPath));
+    }
 
     /// <summary>Opens a project folder.</summary>
     public Task OpenProjectAsync(string path, CancellationToken ct = default) =>
@@ -55,20 +106,20 @@ public sealed partial class ShellViewModel
     /// </summary>
     public async Task SaveAsync(CancellationToken ct = default)
     {
-        var session = _session;
-        var folder = _folder;
+        var session = _shell.Session;
+        var folder = Folder;
         if (session is null || folder is null)
         {
-            StatusMessage = "Open a project before saving.";
+            _shell.StatusMessage = "Open a project before saving.";
             return;
         }
 
-        if (IsBusy)
+        if (_shell.IsBusy)
         {
             return;
         }
 
-        IsBusy = true;
+        _shell.IsBusy = true;
         try
         {
             var result = await session.SaveAsync(ct).ConfigureAwait(true);
@@ -88,33 +139,33 @@ public sealed partial class ShellViewModel
                 result = await session.SaveAsync(ct).ConfigureAwait(true);
             }
 
-            RefreshFromSession();
+            _shell.RefreshFromSession();
             switch (result.Outcome)
             {
                 case SaveOutcome.Saved:
-                    ApplyDiagnostics(result.Diagnostics);
-                    StatusMessage = "Saved.";
+                    _shell.ApplyDiagnostics(result.Diagnostics);
+                    _shell.StatusMessage = "Saved.";
                     break;
                 case SaveOutcome.NothingToSave:
-                    StatusMessage = "Nothing to save.";
+                    _shell.StatusMessage = "Nothing to save.";
                     break;
                 case SaveOutcome.ValidationBlocked:
-                    ApplyDiagnostics(result.Diagnostics);
-                    StatusMessage = "Not saved: fix the errors listed under Validation.";
+                    _shell.ApplyDiagnostics(result.Diagnostics);
+                    _shell.StatusMessage = "Not saved: fix the errors listed under Validation.";
                     break;
                 case SaveOutcome.Conflict:
-                    StatusMessage = $"Not saved. {result.Message}";
+                    _shell.StatusMessage = $"Not saved. {result.Message}";
                     break;
                 default:
-                    StatusMessage = result.Message;
+                    _shell.StatusMessage = result.Message;
                     await _dialogs.ShowBlockingErrorAsync("Not saved", result.Message, ct).ConfigureAwait(true);
                     break;
             }
         }
         finally
         {
-            IsBusy = false;
-            RaiseCommandStates();
+            _shell.IsBusy = false;
+            _shell.RaiseCommandStates();
         }
     }
 
@@ -124,8 +175,8 @@ public sealed partial class ShellViewModel
     /// </summary>
     public async Task ReloadIfChangedOutsideAsync(CancellationToken ct = default)
     {
-        var store = _folder;
-        if (store is null || _session is null || IsBusy)
+        var store = Folder;
+        if (store is null || _shell.Session is null || _shell.IsBusy)
         {
             return;
         }
@@ -137,50 +188,51 @@ public sealed partial class ShellViewModel
                 return;
             }
 
-            if (_session.HasChanges)
+            if (_shell.Session.HasChanges)
             {
-                StatusMessage = "Files changed outside the editor. Saving will ask before writing into them.";
+                _shell.StatusMessage = "Files changed outside the editor. Saving will ask before writing into them.";
                 return;
             }
 
-            IsBusy = true;
+            _shell.IsBusy = true;
             var folder = new ProjectFolderStore(
                 await Task.Run(() => EditorProjects.Open(store.Folder.Path, store.Folder.Effects), ct)
                     .ConfigureAwait(true)
             );
             // The author stays on the document they were looking at.
-            var kind = _definitionModule.SelectedKind;
-            var definition = _definitionModule.SelectedDefinition?.Id;
-            var map = MapModule.Explorer.SelectedEntry?.Id;
+            var kind = _shell.DefinitionModule.SelectedKind;
+            var definition = _shell.DefinitionModule.SelectedDefinition?.Id;
+            var map = _shell.MapModule.Explorer.SelectedEntry?.Id;
 
-            _folder = folder;
+            Folder = folder;
             _images.Open(folder.Folder.Path);
-            Attach(new ProjectSession(folder.Folder.Snapshot, folder, folder.Folder.Effects));
-            _definitionModule.SelectedKind = kind;
-            _definitionModule.SelectedDefinition = _definitionModule.Definitions.FirstOrDefault(entry =>
+            _shell.AttachSession(new ProjectSession(folder.Folder.Snapshot, folder, folder.Folder.Effects));
+            _shell.DefinitionModule.SelectedKind = kind;
+            _shell.DefinitionModule.SelectedDefinition = _shell.DefinitionModule.Definitions.FirstOrDefault(entry =>
                 entry.Id == definition
-            ) ?? _definitionModule.SelectedDefinition;
-            MapModule.Explorer.SelectedEntry = MapModule.Explorer.FilteredMaps.FirstOrDefault(entry => entry.Id == map)
-                ?? MapModule.Explorer.SelectedEntry;
-            WorkspaceTitle = folder.Folder.Path;
-            StatusMessage = "Read the project again: its files changed outside the editor.";
-            await ValidateAsync(ct).ConfigureAwait(true);
+            ) ?? _shell.DefinitionModule.SelectedDefinition;
+            _shell.MapModule.Explorer.SelectedEntry = _shell.MapModule.Explorer.FilteredMaps.FirstOrDefault(entry =>
+                entry.Id == map
+            ) ?? _shell.MapModule.Explorer.SelectedEntry;
+            _shell.SetWorkspaceTitle(folder.Folder.Path);
+            _shell.StatusMessage = "Read the project again: its files changed outside the editor.";
+            await _shell.ValidateAsync(ct).ConfigureAwait(true);
         }
         catch (Exception exception)
             when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
         {
-            StatusMessage = $"Files changed outside the editor and cannot be read: {exception.Message}";
+            _shell.StatusMessage = $"Files changed outside the editor and cannot be read: {exception.Message}";
         }
         finally
         {
-            IsBusy = false;
-            RaiseCommandStates();
+            _shell.IsBusy = false;
+            _shell.RaiseCommandStates();
         }
     }
 
     /// <summary>Whether the window may close: there is nothing unsaved, or the author gives it up.</summary>
     public async Task<bool> ConfirmCloseAsync(CancellationToken ct = default) =>
-        _session?.HasChanges != true
+        _shell.Session?.HasChanges != true
         || await _dialogs
             .ConfirmAsync("Unsaved changes", "Close the editor and lose the unsaved changes?", ct)
             .ConfigureAwait(true);
@@ -203,54 +255,16 @@ public sealed partial class ShellViewModel
             .ConfigureAwait(true);
         if (!made.IsEmpty)
         {
-            _animationsModule.Choose(made, notes);
-        }
-    }
-
-    private async Task ImportAsync(Func<ProjectFolder, (Content.Assets.AssetCatalog Assets, string What)> import)
-    {
-        var session = _session;
-        var store = _folder;
-        if (session is null || store is null)
-        {
-            StatusMessage = "Open a project before importing.";
-            return;
-        }
-
-        if (IsBusy)
-        {
-            StatusMessage = "Wait for the current operation to finish, then import again.";
-            return;
-        }
-
-        IsBusy = true;
-        try
-        {
-            var (assets, what) = await Task.Run(() => import(store.Folder)).ConfigureAwait(true);
-            _images.Open(store.Folder.Path);
-            session.ReplaceAssets(assets);
-            AssetsModule.Show(store.Folder, session);
-            StatusMessage = $"Imported {what}.";
-            _ = ValidateAfterEditAsync();
-        }
-        catch (Exception exception)
-            when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
-        {
-            StatusMessage = "Not imported.";
-            await _dialogs.ShowBlockingErrorAsync("Cannot import", exception.Message).ConfigureAwait(true);
-        }
-        finally
-        {
-            IsBusy = false;
+            _shell.AnimationsModule.Choose(made, notes);
         }
     }
 
     /// <summary>Removes an image or sound nothing uses, after asking.</summary>
     public async Task RemoveAssetAsync(AssetId id)
     {
-        var session = _session;
-        var store = _folder;
-        if (session is null || store is null || IsBusy || !session.TryGetDraftSnapshot(out var draft))
+        var session = _shell.Session;
+        var store = Folder;
+        if (session is null || store is null || _shell.IsBusy || !session.TryGetDraftSnapshot(out var draft))
         {
             return;
         }
@@ -261,7 +275,7 @@ public sealed partial class ShellViewModel
             var decision = AssetRemovalPolicy.Evaluate(id, AssetUsageIndex.Build(content));
             if (!decision.CanRemove)
             {
-                StatusMessage = decision.Message;
+                _shell.StatusMessage = decision.Message;
                 return;
             }
         }
@@ -281,9 +295,9 @@ public sealed partial class ShellViewModel
             var assets = store.Folder.Remove(id);
             _images.Open(store.Folder.Path);
             session.ReplaceAssets(assets);
-            AssetsModule.Show(store.Folder, session);
-            StatusMessage = $"Removed {name}.";
-            _ = ValidateAfterEditAsync();
+            _shell.AssetsModule.Show(store.Folder, session);
+            _shell.StatusMessage = $"Removed {name}.";
+            _ = _shell.Checking.ValidateAfterEditAsync();
         }
         catch (Exception exception)
             when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
@@ -292,9 +306,9 @@ public sealed partial class ShellViewModel
         }
     }
 
-    private AssetId? EnsureBlankTile()
+    internal AssetId? EnsureBlankTile()
     {
-        if (_session is not { } session || _folder is not { } store)
+        if (_shell.Session is not { } session || Folder is not { } store)
         {
             return null;
         }
@@ -306,7 +320,7 @@ public sealed partial class ShellViewModel
                 var assets = store.Folder.EnsureBlankTile();
                 _images.Open(store.Folder.Path);
                 session.ReplaceAssets(assets);
-                AssetsModule.Show(store.Folder, session);
+                _shell.AssetsModule.Show(store.Folder, session);
             }
 
             return BlankTileAsset.Id;
@@ -314,29 +328,55 @@ public sealed partial class ShellViewModel
         catch (Exception exception)
             when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
         {
-            StatusMessage = exception.Message;
+            _shell.StatusMessage = exception.Message;
             return null;
         }
     }
 
-    private void InitializeProjectCommands()
+    internal void RaiseStates()
     {
-        RecentProjects = Services.RecentProjects.Load(_options.RecentProjectsFile);
-        NewProjectCommand = new AsyncRelayCommand(
-            () => PickAsync("New project: choose an empty folder", NewProjectAsync),
-            () => !IsBusy,
-            Fault("New project")
-        );
-        OpenProjectCommand = new AsyncRelayCommand(
-            () => PickAsync("Open project folder", OpenProjectAsync),
-            () => !IsBusy,
-            Fault("Open project")
-        );
-        SaveCommand = new AsyncRelayCommand(
-            () => SaveAsync(),
-            () => _folder is not null && _session?.HasChanges == true && !IsBusy,
-            Fault("Save")
-        );
+        NewProjectCommand.RaiseCanExecuteChanged();
+        OpenProjectCommand.RaiseCanExecuteChanged();
+        SaveCommand.RaiseCanExecuteChanged();
+    }
+
+    private async Task ImportAsync(Func<ProjectFolder, (Content.Assets.AssetCatalog Assets, string What)> import)
+    {
+        var session = _shell.Session;
+        var store = Folder;
+        if (session is null || store is null)
+        {
+            _shell.StatusMessage = "Open a project before importing.";
+            return;
+        }
+
+        if (_shell.IsBusy)
+        {
+            _shell.StatusMessage = "Wait for the current operation to finish, then import again.";
+            return;
+        }
+
+        _shell.IsBusy = true;
+        try
+        {
+            var (assets, what) = await Task.Run(() => import(store.Folder)).ConfigureAwait(true);
+            _images.Open(store.Folder.Path);
+            session.ReplaceAssets(assets);
+            _shell.AssetsModule.Show(store.Folder, session);
+            _shell.StatusMessage = $"Imported {what}.";
+            _ = _shell.Checking.ValidateAfterEditAsync();
+        }
+        catch (Exception exception)
+            when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
+        {
+            _shell.StatusMessage = "Not imported.";
+            await _dialogs.ShowBlockingErrorAsync("Cannot import", exception.Message).ConfigureAwait(true);
+        }
+        finally
+        {
+            _shell.IsBusy = false;
+            _shell.RaiseCommandStates();
+        }
     }
 
     private async Task OpenRecentProjectAsync(string path)
@@ -359,9 +399,9 @@ public sealed partial class ShellViewModel
 
     private async Task LoadProjectAsync(string path, Func<string, ProjectFolder> load, CancellationToken ct)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(_shell.IsDisposed, _shell);
         if (
-            _session?.HasChanges == true
+            _shell.Session?.HasChanges == true
             && !await _dialogs
                 .ConfirmAsync("Unsaved changes", "Discard the unsaved changes and open another project?", ct)
                 .ConfigureAwait(true)
@@ -370,34 +410,34 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        StopAssistant();
-        IsBusy = true;
-        StatusMessage = "Opening project…";
+        _shell.StopAssistant();
+        _shell.IsBusy = true;
+        _shell.StatusMessage = "Opening project…";
         try
         {
             var folder = new ProjectFolderStore(await Task.Run(() => load(path), ct).ConfigureAwait(true));
-            _folder = folder;
+            Folder = folder;
             _images.Open(folder.Folder.Path);
-            Attach(new ProjectSession(folder.Folder.Snapshot, folder, folder.Folder.Effects));
-            WorkspaceTitle = folder.Folder.Path;
+            _shell.AttachSession(new ProjectSession(folder.Folder.Snapshot, folder, folder.Folder.Effects));
+            _shell.SetWorkspaceTitle(folder.Folder.Path);
             RecentProjects = Services.RecentProjects.Add(
                 _options.RecentProjectsFile,
                 RecentProjects,
                 folder.Folder.Path
             );
-            StatusMessage = "Project opened.";
-            await ValidateAsync(ct).ConfigureAwait(true);
+            _shell.StatusMessage = "Project opened.";
+            await _shell.ValidateAsync(ct).ConfigureAwait(true);
         }
         catch (Exception exception)
             when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
         {
-            StatusMessage = "Could not open the project.";
+            _shell.StatusMessage = "Could not open the project.";
             await _dialogs.ShowBlockingErrorAsync("Cannot open project", exception.Message, ct).ConfigureAwait(true);
         }
         finally
         {
-            IsBusy = false;
-            RaiseCommandStates();
+            _shell.IsBusy = false;
+            _shell.RaiseCommandStates();
         }
     }
 }

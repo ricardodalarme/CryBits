@@ -1,14 +1,47 @@
+using CryBits.Core.Processes;
+using CryBits.Editor.Services;
 using CryBits.Editor.Services.Play;
 
 namespace CryBits.Editor.ViewModels;
 
-public sealed partial class ShellViewModel
+/// <summary>Playing the open project: save, build, start the server and client, and stop them.</summary>
+public sealed class ShellPlay : ViewModelBase, IDisposable
 {
+    private readonly ShellViewModel _shell;
+    private readonly IEditorPlayService _play;
+    private readonly SynchronizationContext? _uiContext;
+    private bool _disposed;
+
+    internal ShellPlay(ShellViewModel shell, EditorShellOptions options, IEditorPlayService? play)
+    {
+        _shell = shell;
+        _play = play
+            ?? new EditorPlayService(
+                options.Play ?? new EditorPlayOptions(),
+                new SystemProcessRunner(),
+                new EditorPlayGameBuilder()
+            );
+        _uiContext = SynchronizationContext.Current;
+        _play.Changed += OnPlayChanged;
+        PlayCommand = new AsyncRelayCommand(
+            () => PlayAsync(),
+            () =>
+                _shell.Projects.Folder is not null
+                && _shell.Session is not null
+                && !_shell.IsBusy
+                && !IsPlayStarting
+                && !_play.IsActive,
+            _shell.Fault("Play")
+        );
+        StopPlayCommand = new RelayCommand(StopPlayback, () => IsPlaying || IsPlayStarting);
+        RefreshPlayState();
+    }
+
     /// <summary>The command that saves, builds and starts the game.</summary>
-    public AsyncRelayCommand PlayCommand { get; private set; } = null!;
+    public AsyncRelayCommand PlayCommand { get; }
 
     /// <summary>The command that stops the game and server the Play button started.</summary>
-    public RelayCommand StopPlayCommand { get; private set; } = null!;
+    public RelayCommand StopPlayCommand { get; }
 
     /// <summary>Whether a Play session is running.</summary>
     public bool IsPlaying
@@ -45,11 +78,11 @@ public sealed partial class ShellViewModel
     /// <returns>A task that completes when the game is running or the start failed.</returns>
     public async Task PlayAsync(CancellationToken ct = default)
     {
-        var session = _session;
-        var folder = _folder;
+        var session = _shell.Session;
+        var folder = _shell.Projects.Folder;
         if (session is null || folder is null)
         {
-            StatusMessage = "Open a project before playing.";
+            _shell.StatusMessage = "Open a project before playing.";
             return;
         }
 
@@ -63,7 +96,7 @@ public sealed partial class ShellViewModel
         try
         {
             string? mapName = null;
-            if (MapModule.Draft.Map is { } map)
+            if (_shell.MapModule.Draft.Map is { } map)
             {
                 mapName =
                     session.TryGetDraftSnapshot(out var draft)
@@ -77,13 +110,13 @@ public sealed partial class ShellViewModel
                     new EditorPlayRequest(
                         folder.Folder.Path,
                         SaveForPlayAsync,
-                        MapModule.Draft.Map?.Definition.Id,
+                        _shell.MapModule.Draft.Map?.Definition.Id,
                         mapName
                     ),
                     ct
                 )
                 .ConfigureAwait(true);
-            StatusMessage = outcome.Message;
+            _shell.StatusMessage = outcome.Message;
         }
         finally
         {
@@ -99,21 +132,29 @@ public sealed partial class ShellViewModel
         RefreshPlayState();
     }
 
-    private void InitializePlayCommands()
+    internal void RaiseStates()
     {
-        PlayCommand = new AsyncRelayCommand(
-            () => PlayAsync(),
-            () => _folder is not null && _session is not null && !IsBusy && !IsPlayStarting && !_play.IsActive,
-            Fault("Play")
-        );
-        StopPlayCommand = new RelayCommand(StopPlayback, () => IsPlaying || IsPlayStarting);
-        RefreshPlayState();
+        PlayCommand.RaiseCanExecuteChanged();
+        StopPlayCommand.RaiseCanExecuteChanged();
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _play.Changed -= OnPlayChanged;
+        _play.Dispose();
     }
 
     private async Task<bool> SaveForPlayAsync(CancellationToken ct)
     {
-        await SaveAsync(ct).ConfigureAwait(true);
-        return _session is not null && !_session.HasChanges;
+        await _shell.SaveAsync(ct).ConfigureAwait(true);
+        return _shell.Session is not null && !_shell.Session.HasChanges;
     }
 
     private void OnPlayChanged(object? sender, EventArgs e)
