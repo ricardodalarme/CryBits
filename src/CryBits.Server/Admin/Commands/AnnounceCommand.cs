@@ -8,6 +8,7 @@ using CryBits.Server.Admin.Roles;
 using CryBits.Server.Sessions;
 using CryBits.Server.Zones;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CryBits.Server.Admin.Commands;
 
@@ -18,11 +19,15 @@ internal sealed class AnnounceCommand : AdminCommandHandler
     private readonly ContentHost? _content;
     private readonly ILogger _logger;
 
-    public AnnounceCommand(ISessionManager sessions, ContentHost? content, ILogger logger)
+    public AnnounceCommand(
+        ISessionManager sessions,
+        ContentHost? content = null,
+        ILogger<AnnounceCommand>? logger = null
+    )
     {
         _sessions = sessions;
         _content = content;
-        _logger = logger;
+        _logger = logger ?? NullLogger<AnnounceCommand>.Instance;
     }
 
     public override string Name => "announce";

@@ -1,6 +1,8 @@
 using CryBits.Core.Results;
 using CryBits.Server.Admin.Roles;
+using CryBits.Server.Options;
 using CryBits.Server.Ticking;
+using Microsoft.Extensions.Options;
 
 namespace CryBits.Server.Admin.Commands;
 
@@ -10,10 +12,10 @@ internal abstract class TickCommandHandler : AdminCommandHandler
     private readonly bool _development;
     private readonly ITickControl? _tickControl;
 
-    protected TickCommandHandler(ITickControl? tickControl, bool development)
+    protected TickCommandHandler(ITickControl? tickControl = null, IOptions<ServerOptions>? options = null)
     {
         _tickControl = tickControl;
-        _development = development;
+        _development = options?.Value.Development ?? false;
     }
 
     public sealed override AdminPermission Permission => AdminPermission.Development;

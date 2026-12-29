@@ -1,4 +1,5 @@
 using CryBits.Networking.Abstractions;
+using CryBits.Networking.Messages;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin;
@@ -79,6 +80,32 @@ public sealed class ServerCompositionTests
         // The Try* registration keeps composition idempotent.
         Assert.Same(host, Assert.Single(provider.GetServices<ITickHealth>()));
         Assert.Equal(host.FaultedTickCount, provider.GetRequiredService<ServerRuntime>().Status.TickFaults);
+    }
+
+    [Fact]
+    public async Task Staff_commands_dispatch_to_admin_service_without_resolving_runtime()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddCryBitsServer(BuildConfiguration());
+        services.AddSingleton<IPersistenceStoreFactory>(
+            new FakePersistenceStoreFactory(new FakeAccountRepository(), new FakeCharacterRepository())
+        );
+
+        await using var provider = services.BuildServiceProvider();
+
+        _ = provider.GetRequiredService<IAdminService>();
+        var staffCommands = provider.GetRequiredService<IStaffCommands>();
+
+        var reply = await staffCommands.ExecuteAsync(
+            new AdminCommandRequest(AdminActionKind.Announce, string.Empty, "Hello", Guid.Empty, 0, 0),
+            HostAdminAuthorization.HostRequester,
+            Guid.Empty,
+            0,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(0, reply.ErrorCode);
     }
 
     [Fact]

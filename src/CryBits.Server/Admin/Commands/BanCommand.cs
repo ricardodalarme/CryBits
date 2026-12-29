@@ -20,15 +20,15 @@ internal sealed class BanCommand : AdminCommandHandler
     public BanCommand(
         ISessionManager sessions,
         AdminPlayers players,
-        IBanService? bans,
-        TimeProvider timeProvider,
-        ContentHost? content
+        IBanService? bans = null,
+        TimeProvider? timeProvider = null,
+        ContentHost? content = null
     )
     {
         _sessions = sessions;
         _players = players;
         _bans = bans;
-        _timeProvider = timeProvider;
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _content = content;
     }
 

@@ -10,7 +10,7 @@ internal sealed class UnbanCommand : AdminCommandHandler
     private readonly AdminPlayers _players;
     private readonly IBanService? _bans;
 
-    public UnbanCommand(AdminPlayers players, IBanService? bans)
+    public UnbanCommand(AdminPlayers players, IBanService? bans = null)
     {
         _players = players;
         _bans = bans;

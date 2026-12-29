@@ -17,7 +17,6 @@ using CryBits.Server.Accounts;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin;
-using CryBits.Server.Admin.Roles;
 using CryBits.Server.Metrics;
 using CryBits.Server.Moderation;
 using CryBits.Server.Operations;
@@ -256,25 +255,11 @@ public static class ServerCompositionExtensions
             provider.GetService<Microsoft.Extensions.Logging.ILogger<LoginEndpoint>>()
         ));
         services.TryAddSingleton<IServerLoginEndpoint>(provider => provider.GetRequiredService<LoginEndpoint>());
-        services.TryAddSingleton<ISessionActorFactory>(provider => new ServerSessionActorFactory(
-            provider.GetRequiredService<IServerClock>(),
-            provider.GetRequiredService<ISessionDrainSteps>(),
-            provider.GetRequiredService<ISessionCommandSink>(),
-            provider.GetRequiredService<IWorldEntryGate>(),
-            provider.GetRequiredService<ICharacterService>(),
-            provider.GetRequiredService<IWorldRuntime>(),
-            provider.GetRequiredService<IContentReadiness>(),
-            provider.GetRequiredService<ICharacterSpawnRequestSink>(),
-            provider.GetRequiredService<IOptions<ServerOptions>>(),
-            provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>(),
-            provider.GetRequiredService<ServerMetrics>(),
-            provider.GetRequiredService<CharacterClaims>(),
-            provider.GetRequiredService<GameModel>(),
-            provider.GetRequiredService<AccountSessionGate>(),
-            () => provider.GetRequiredService<IAdminService>(),
-            provider.GetRequiredService<IBanService>(),
-            provider.GetRequiredService<IPersistenceStoreFactory>()
-        ));
+        services.TryAddSingleton<StaffCommandDispatcher>();
+        services.TryAddSingleton<IStaffCommands>(static provider =>
+            provider.GetRequiredService<StaffCommandDispatcher>()
+        );
+        services.TryAddSingleton<ISessionActorFactory, ServerSessionActorFactory>();
         services.TryAddSingleton(provider =>
         {
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
@@ -295,7 +280,6 @@ public static class ServerCompositionExtensions
         ));
         services.TryAddSingleton<ISessionManager>(provider => provider.GetRequiredService<SessionManager>());
         services.TryAddSingleton<IAccountSessionTerminator>(provider => provider.GetRequiredService<SessionManager>());
-        services.TryAddSingleton<IAdminAuthorization, RoleAdminAuthorization>();
         services.TryAddSingleton<IContentReloadSource>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
@@ -305,29 +289,7 @@ public static class ServerCompositionExtensions
                 provider.GetService<Microsoft.Extensions.Logging.ILogger<GameContentReloadSource>>()
             );
         });
-        services.TryAddSingleton<IAdminService>(provider =>
-        {
-            var content = provider.GetRequiredService<ContentHost>();
-            return new AdminService(
-                provider.GetRequiredService<ISessionManager>(),
-                provider.GetRequiredService<IWorldRuntime>(),
-                provider.GetRequiredService<IAccountRecoveryService>(),
-                provider.GetRequiredService<IAdminAuthorization>(),
-                provider.GetService<Microsoft.Extensions.Logging.ILogger<AdminService>>(),
-                provider.GetRequiredService<IPersistenceStoreFactory>(),
-                provider.GetRequiredService<IBanService>(),
-                provider.GetRequiredService<ModerationCache>(),
-                provider.GetRequiredService<AdminTeleportQueue>(),
-                provider.GetRequiredService<TickCharacterPersistence>(),
-                content,
-                provider.GetRequiredService<IContentReloadSource>(),
-                provider.GetRequiredService<ServerTelemetry>(),
-                provider.GetRequiredService<TimeProvider>(),
-                tickControl: provider.GetRequiredService<TickLoop>(),
-                development: provider.GetRequiredService<IOptions<ServerOptions>>().Value.Development,
-                staffProfiles: provider.GetRequiredService<StaffProfileRefreshQueue>()
-            );
-        });
+        services.AddCryBitsAdmin();
 
         // The tick graph. The gameplay decoder is the real generated adapter (ADR-056): it resolves the
         // actor from the observer's reverse alias map and enforces the sequenced decode overload. The

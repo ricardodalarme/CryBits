@@ -301,7 +301,7 @@ public sealed class StaffRoleAssignmentWireTests
             new StaffRoleAssignmentRecord(accountId, roleId, "host", DateTimeOffset.UnixEpoch);
 
     private static AdminService CreateAdmin(OnlineServerHarness harness) =>
-        new(
+        TestAdmin.Create(
             harness.Manager,
             harness.World,
             authorization: new RoleAdminAuthorization(harness.Readiness),

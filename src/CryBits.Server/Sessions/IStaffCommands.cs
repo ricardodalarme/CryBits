@@ -32,3 +32,36 @@ public readonly record struct StaffReply(ushort ErrorCode, string Message, Admin
     /// <summary>The code a failed persistence read or write answers with.</summary>
     public const ushort PersistenceFailed = 5;
 }
+
+/// <summary>
+/// Dispatches in-game staff commands to the bound administrative handler without coupling session creation to
+/// the administrative graph.
+/// </summary>
+public sealed class StaffCommandDispatcher : IStaffCommands
+{
+    private IStaffCommands? _target;
+
+    /// <summary>Binds the handler that executes staff commands.</summary>
+    /// <param name="target">The command handler.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="target"/> is <see langword="null"/>.</exception>
+    public void Bind(IStaffCommands target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        Volatile.Write(ref _target, target);
+    }
+
+    /// <inheritdoc />
+    public Task<StaffReply> ExecuteAsync(
+        AdminCommandRequest request,
+        string requestedBy,
+        Guid accountId,
+        byte accessLevel,
+        CancellationToken cancellationToken
+    )
+    {
+        var target = Volatile.Read(ref _target);
+        return target is null
+            ? Task.FromResult(new StaffReply(4, "Administration is not available on this server."))
+            : target.ExecuteAsync(request, requestedBy, accountId, accessLevel, cancellationToken);
+    }
+}

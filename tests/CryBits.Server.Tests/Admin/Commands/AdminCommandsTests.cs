@@ -737,7 +737,7 @@ public sealed class AdminCommandsTests
             new FakeCharacterRepository(),
             adminAudit: audits
         );
-        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
+        var admin = TestAdmin.Create(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
         var requesterAccount = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000001");
 
         for (var index = 0; index < 40; index++)
@@ -778,7 +778,7 @@ public sealed class AdminCommandsTests
             new FakeCharacterRepository(),
             adminAudit: audits
         );
-        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
+        var admin = TestAdmin.Create(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
 
         var result = await admin.ExecuteAsync(new AdminCommand("kick", ["Alice", "spam", "reason"]), ct);
 
@@ -797,7 +797,7 @@ public sealed class AdminCommandsTests
             new FakeCharacterRepository(),
             adminAudit: new FailingAdminAuditRepository()
         );
-        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
+        var admin = TestAdmin.Create(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
 
         var result = await admin.ExecuteAsync(new AdminCommand("status", []), ct);
 
@@ -830,7 +830,7 @@ public sealed class AdminCommandsTests
         IContentReloadSource? reloadSource = null,
         AccountRecoveryService? recovery = null
     ) =>
-        new(
+        TestAdmin.Create(
             harness.Manager,
             harness.World,
             recovery: recovery,

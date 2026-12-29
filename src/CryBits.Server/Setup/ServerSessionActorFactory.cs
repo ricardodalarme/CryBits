@@ -2,7 +2,6 @@ using CryBits.Contracts.Modules;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Accounts.Login;
-using CryBits.Server.Admin;
 using CryBits.Server.Metrics;
 using CryBits.Server.Moderation;
 using CryBits.Server.Options;
@@ -40,7 +39,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     private readonly CharacterClaims? _claims;
     private readonly GameModel? _game;
     private readonly AccountSessionGate _accountGate;
-    private readonly Func<IAdminService?> _admin;
+    private readonly IStaffCommands? _staffCommands;
     private readonly IBanService? _bans;
     private readonly IPersistenceStoreFactory? _stores;
 
@@ -62,9 +61,8 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     /// The gate shared with the session manager that serializes identity publication against credential
     /// changes, or <see langword="null"/> to create a private gate.
     /// </param>
-    /// <param name="admin">
-    /// Resolves the administrative command service when a session is created, or <see langword="null"/> when
-    /// in-game administration is unavailable.
+    /// <param name="staffCommands">
+    /// The staff command dispatcher for in-game administration, or <see langword="null"/> when unavailable.
     /// </param>
     /// <param name="bans">The persistent ban checker, or <see langword="null"/> when bans are not enforced.</param>
     /// <param name="stores">The persistence seam used to validate connect-token claims, or <see langword="null"/> in tests.</param>
@@ -82,15 +80,15 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         IOptions<ServerOptions> options,
         ILoggerFactory loggerFactory,
         ServerMetrics metrics,
-        CharacterClaims? claims,
-        GameModel? game,
-        AccountSessionGate? accountGate,
-        Func<IAdminService?>? admin,
-        IBanService? bans,
-        IPersistenceStoreFactory? stores
+        CharacterClaims? claims = null,
+        GameModel? game = null,
+        AccountSessionGate? accountGate = null,
+        IStaffCommands? staffCommands = null,
+        IBanService? bans = null,
+        IPersistenceStoreFactory? stores = null
     )
     {
-        _admin = admin ?? (static () => null);
+        _staffCommands = staffCommands;
         _bans = bans;
         _stores = stores;
         _claims = claims;
@@ -150,7 +148,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
             _spawnRequests,
             _accountGate,
             remoteAddress,
-            _admin()
+            _staffCommands
         );
 
         _metrics.SessionAccepted();

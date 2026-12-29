@@ -450,7 +450,7 @@ public sealed class StaffRoleEnforcementTests
         TimeProvider? timeProvider = null,
         ModerationCache? moderation = null
     ) =>
-        new(
+        TestAdmin.Create(
             harness.Manager,
             harness.World,
             authorization: new RoleAdminAuthorization(harness.Readiness),

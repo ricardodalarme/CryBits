@@ -18,15 +18,15 @@ internal sealed class AssignRoleCommand : AdminCommandHandler
 
     public AssignRoleCommand(
         AdminPlayers players,
-        IPersistenceStoreFactory? store,
-        ContentHost? content,
-        TimeProvider timeProvider
+        IPersistenceStoreFactory? store = null,
+        ContentHost? content = null,
+        TimeProvider? timeProvider = null
     )
     {
         _players = players;
         _store = store;
         _content = content;
-        _timeProvider = timeProvider;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public override string Name => "assign-role";
@@ -206,7 +206,7 @@ internal sealed class RevokeRoleCommand : AdminCommandHandler
     private readonly AdminPlayers _players;
     private readonly IPersistenceStoreFactory? _store;
 
-    public RevokeRoleCommand(AdminPlayers players, IPersistenceStoreFactory? store)
+    public RevokeRoleCommand(AdminPlayers players, IPersistenceStoreFactory? store = null)
     {
         _players = players;
         _store = store;

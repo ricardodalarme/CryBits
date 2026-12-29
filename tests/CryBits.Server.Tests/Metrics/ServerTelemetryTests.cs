@@ -87,7 +87,7 @@ public sealed class ServerTelemetryTests
         using var activityListener = Listen(activities);
         using var meterListener = ListenMeter(_ => { });
         using var telemetry = new ServerTelemetry(new ServerTelemetryOptions { Enabled = true });
-        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), telemetry: telemetry);
+        var admin = Admin.TestAdmin.Create(new FakeSessionManager(), new RecordingWorldRuntime(), telemetry: telemetry);
 
         var result = await admin.ExecuteAsync(new AdminCommand("status", []), ct);
 

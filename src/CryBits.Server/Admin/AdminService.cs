@@ -3,15 +3,11 @@ using System.Text;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Networking.Messages;
-using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin.Commands;
-using CryBits.Server.Admin.Reports;
 using CryBits.Server.Admin.Roles;
 using CryBits.Server.Metrics;
-using CryBits.Server.Moderation;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
-using CryBits.Server.Ticking;
 using CryBits.Server.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -293,87 +289,44 @@ public sealed class AdminService : IAdminService
     private readonly Dictionary<string, AdminCommandHandler> _commands;
     private readonly IAdminAuthorization _authorization;
     private readonly StaffRoleResolver _roles;
-    private readonly ReportBoard _reports;
     private readonly ILogger<AdminService> _logger;
     private readonly ServerTelemetry? _telemetry;
     private readonly StaffProfileRefreshQueue? _staffProfiles;
 
     /// <summary>Creates the service.</summary>
-    /// <param name="sessions">The session manager.</param>
-    /// <param name="world">The world runtime.</param>
-    /// <param name="recovery">The account recovery service, or <see langword="null"/> when admin resets are unavailable.</param>
+    /// <param name="commands">The registered administrative command handlers.</param>
     /// <param name="authorization">The authorization policy, or <see langword="null"/> for the role-based policy.</param>
     /// <param name="logger">The audit logger, or <see langword="null"/> for a null logger.</param>
     /// <param name="store">The persistence scope factory, or <see langword="null"/> when audit persistence is disabled.</param>
-    /// <param name="bans">The durable ban service, or <see langword="null"/> when bans are unavailable.</param>
-    /// <param name="moderation">The in-memory mute state, or <see langword="null"/> when mutes are unavailable.</param>
-    /// <param name="teleports">The tick-boundary teleport queue, or <see langword="null"/> when teleports are unavailable.</param>
-    /// <param name="tickPersistence">The character persistence boundary, or <see langword="null"/> when save-all is unavailable.</param>
     /// <param name="content">The server's content, or <see langword="null"/> when there is none.</param>
-    /// <param name="reloadSource">The content reload loader, or <see langword="null"/> when reload is unavailable.</param>
     /// <param name="telemetry">The optional OpenTelemetry-compatible telemetry, or <see langword="null"/> when off.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
-    /// <param name="tickControl">The development tick control, or <see langword="null"/> when unavailable.</param>
-    /// <param name="development">Whether development-only commands are allowed.</param>
     /// <param name="staffProfiles">The tick-boundary queue that refreshes online profiles after a role change, or <see langword="null"/>.</param>
-    /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
-    // Every admin command dependency meets here so the command table, approvals and audit share one composition.
+    /// <param name="staffCommands">The session-side staff command dispatcher to bind to this service, or <see langword="null"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="commands"/> is <see langword="null"/>.</exception>
     public AdminService(
-        ISessionManager sessions,
-        IWorldRuntime world,
-        IAccountRecoveryService? recovery = null,
+        IEnumerable<AdminCommandHandler> commands,
         IAdminAuthorization? authorization = null,
         ILogger<AdminService>? logger = null,
         IPersistenceStoreFactory? store = null,
-        IBanService? bans = null,
-        ModerationCache? moderation = null,
-        AdminTeleportQueue? teleports = null,
-        TickCharacterPersistence? tickPersistence = null,
         ContentHost? content = null,
-        IContentReloadSource? reloadSource = null,
         ServerTelemetry? telemetry = null,
         TimeProvider? timeProvider = null,
-        ITickControl? tickControl = null,
-        bool development = false,
-        StaffProfileRefreshQueue? staffProfiles = null
+        StaffProfileRefreshQueue? staffProfiles = null,
+        StaffCommandDispatcher? staffCommands = null
     )
     {
-        ArgumentNullException.ThrowIfNull(sessions);
-        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(commands);
         _authorization = authorization ?? new RoleAdminAuthorization(content);
         _logger = logger ?? NullLogger<AdminService>.Instance;
         _telemetry = telemetry;
         _staffProfiles = staffProfiles;
         _roles = new StaffRoleResolver(store, content);
-        _reports = new ReportBoard();
         var resolvedTime = timeProvider ?? TimeProvider.System;
         _approvals = new AdminApprovals(resolvedTime, content);
         _audit = new AdminAuditLog(_logger, store, content, resolvedTime);
-
-        var players = new AdminPlayers(sessions, store, content);
-        AdminCommandHandler[] commands =
-        [
-            new StatusCommand(sessions, world),
-            new SessionsCommand(sessions),
-            new ResetAccountCommand(recovery, players, _logger),
-            new KickCommand(sessions, players),
-            new BanCommand(sessions, players, bans, resolvedTime, content),
-            new UnbanCommand(players, bans),
-            new MuteCommand(players, moderation, store, resolvedTime, muted: true, content),
-            new MuteCommand(players, moderation, store, resolvedTime, muted: false, content),
-            new TeleportCommand(sessions, players, teleports, content, world),
-            new AnnounceCommand(sessions, content, _logger),
-            new SaveAllCommand(sessions, tickPersistence),
-            new ReloadContentCommand(content, reloadSource),
-            new PauseCommand(tickControl, development),
-            new ResumeCommand(tickControl, development),
-            new StepCommand(tickControl, development),
-            new ReportCommand(_reports, resolvedTime, content),
-            new ReportsCommand(_reports, resolvedTime, content),
-            new AssignRoleCommand(players, store, content, resolvedTime),
-            new RevokeRoleCommand(players, store),
-        ];
         _commands = commands.ToDictionary(static command => command.Name, StringComparer.OrdinalIgnoreCase);
+        staffCommands?.Bind(this);
     }
 
     /// <inheritdoc />

@@ -5,6 +5,7 @@ using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin.Roles;
 using CryBits.Server.Moderation;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CryBits.Server.Admin.Commands;
 
@@ -15,11 +16,15 @@ internal sealed class ResetAccountCommand : AdminCommandHandler
     private readonly AdminPlayers _players;
     private readonly ILogger _logger;
 
-    public ResetAccountCommand(IAccountRecoveryService? recovery, AdminPlayers players, ILogger logger)
+    public ResetAccountCommand(
+        AdminPlayers players,
+        IAccountRecoveryService? recovery = null,
+        ILogger<ResetAccountCommand>? logger = null
+    )
     {
         _recovery = recovery;
         _players = players;
-        _logger = logger;
+        _logger = logger ?? NullLogger<ResetAccountCommand>.Instance;
     }
 
     public override string Name => "reset-account";

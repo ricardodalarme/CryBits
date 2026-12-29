@@ -26,7 +26,7 @@ public sealed class AdminConsoleTests
     [Fact]
     public async Task Console_executes_host_commands_and_prints_results()
     {
-        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime());
+        var admin = TestAdmin.Create(new FakeSessionManager(), new RecordingWorldRuntime());
         var input = new StringReader("status\nkick Nobody\n");
         var output = new StringWriter();
         var console = new ServerConsole(admin, input, output);
@@ -44,7 +44,7 @@ public sealed class AdminConsoleTests
     public async Task Console_command_is_audited_as_a_host_action()
     {
         var store = new FakePersistenceStoreFactory(new FakeAccountRepository(), new FakeCharacterRepository());
-        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
+        var admin = TestAdmin.Create(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
         var output = new StringWriter();
         var console = new ServerConsole(admin, new StringReader("status\n"), output);
 
@@ -62,7 +62,7 @@ public sealed class AdminConsoleTests
     public async Task Stopping_does_not_wait_for_a_read_that_blocks_the_thread()
     {
         var ct = TestContext.Current.CancellationToken;
-        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime());
+        var admin = TestAdmin.Create(new FakeSessionManager(), new RecordingWorldRuntime());
         using var input = new BlockingReader();
         var console = new ServerConsole(admin, input, new StringWriter());
 

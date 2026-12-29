@@ -11,7 +11,7 @@ internal sealed class ReloadContentCommand : AdminCommandHandler
     private readonly ContentHost? _content;
     private readonly IContentReloadSource? _reloadSource;
 
-    public ReloadContentCommand(ContentHost? content, IContentReloadSource? reloadSource)
+    public ReloadContentCommand(ContentHost? content = null, IContentReloadSource? reloadSource = null)
     {
         _content = content;
         _reloadSource = reloadSource;

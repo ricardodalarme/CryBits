@@ -106,7 +106,7 @@ public sealed class ReportCommandsTests
             adminAudit: audit,
             staffRoles: staffRoles
         );
-        return new AdminService(
+        return TestAdmin.Create(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             store: store,

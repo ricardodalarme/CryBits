@@ -15,7 +15,7 @@ public sealed class DevelopmentCommandsTests
     {
         var ct = TestContext.Current.CancellationToken;
         var control = new RecordingTickControl();
-        var admin = new AdminService(
+        var admin = TestAdmin.Create(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             tickControl: control,
@@ -46,7 +46,7 @@ public sealed class DevelopmentCommandsTests
     {
         var ct = TestContext.Current.CancellationToken;
         var control = new RecordingTickControl();
-        var admin = new AdminService(
+        var admin = TestAdmin.Create(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             tickControl: control,
@@ -78,7 +78,7 @@ public sealed class DevelopmentCommandsTests
     {
         var ct = TestContext.Current.CancellationToken;
         var control = new RecordingTickControl();
-        var admin = new AdminService(
+        var admin = TestAdmin.Create(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             tickControl: control,

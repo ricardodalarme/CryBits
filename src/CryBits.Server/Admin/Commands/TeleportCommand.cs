@@ -20,9 +20,9 @@ internal sealed class TeleportCommand : AdminCommandHandler
     public TeleportCommand(
         ISessionManager sessions,
         AdminPlayers players,
-        AdminTeleportQueue? teleports,
-        ContentHost? content,
-        IWorldRuntime world
+        IWorldRuntime world,
+        AdminTeleportQueue? teleports = null,
+        ContentHost? content = null
     )
     {
         _sessions = sessions;

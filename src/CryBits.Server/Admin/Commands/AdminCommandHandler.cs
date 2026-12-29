@@ -4,7 +4,7 @@ using CryBits.Server.Admin.Roles;
 namespace CryBits.Server.Admin.Commands;
 
 /// <summary>One administrative command: its name, the permission it needs, and what it does.</summary>
-internal abstract class AdminCommandHandler
+public abstract class AdminCommandHandler
 {
     /// <summary>The name an operator types.</summary>
     public abstract string Name { get; }
@@ -16,5 +16,8 @@ internal abstract class AdminCommandHandler
     public virtual bool IsStrongAction => false;
 
     /// <summary>Runs the command for an authorized requester.</summary>
+    /// <param name="command">The authorized command.</param>
+    /// <param name="cancellationToken">Cancels the command.</param>
+    /// <returns>The command result, or a stable failure.</returns>
     public abstract Task<Result<AdminResult>> RunAsync(AdminCommand command, CancellationToken cancellationToken);
 }

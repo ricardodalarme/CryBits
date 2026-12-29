@@ -24,7 +24,7 @@ public sealed class AdminServiceTests
         };
         accounts.Accounts[account.Id] = account;
         var recovery = new AccountRecoveryService(store, hasher, new RecordingSessionTerminator());
-        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), recovery);
+        var admin = TestAdmin.Create(new FakeSessionManager(), new RecordingWorldRuntime(), recovery);
 
         var result = await admin.ExecuteAsync(new AdminCommand("reset-account", ["ALICE"]), ct);
 
@@ -54,7 +54,7 @@ public sealed class AdminServiceTests
         var store = new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository());
         var hasher = new Argon2IdPasswordHasher(Fast);
         var recovery = new AccountRecoveryService(store, hasher, new RecordingSessionTerminator());
-        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), recovery);
+        var admin = TestAdmin.Create(new FakeSessionManager(), new RecordingWorldRuntime(), recovery);
 
         var missingArgument = await admin.ExecuteAsync(new AdminCommand("reset-account", []), ct);
         Assert.True(missingArgument.IsFailure);
@@ -64,7 +64,7 @@ public sealed class AdminServiceTests
         Assert.True(unknown.IsFailure);
         Assert.Equal(RecoveryErrors.AccountNotFound, unknown.Error.Code);
 
-        var noRecovery = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime());
+        var noRecovery = TestAdmin.Create(new FakeSessionManager(), new RecordingWorldRuntime());
         var unavailable = await noRecovery.ExecuteAsync(new AdminCommand("reset-account", ["alice"]), ct);
         Assert.True(unavailable.IsFailure);
         Assert.Equal(AdminErrors.InvalidArguments, unavailable.Error.Code);
@@ -84,7 +84,7 @@ public sealed class AdminServiceTests
         accounts.Accounts[account.Id] = account;
         var recovery = new AccountRecoveryService(store, hasher, new RecordingSessionTerminator());
         var logger = new RecordingLogger();
-        var admin = new AdminService(
+        var admin = TestAdmin.Create(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             recovery,
@@ -98,7 +98,7 @@ public sealed class AdminServiceTests
         Assert.Contains(logger.Messages, message => message.Contains("remote-operator", StringComparison.Ordinal));
         Assert.True((await accounts.GetAsync(account.Id, ct)).Value.PasswordResetTokenHash is null);
 
-        var denyAll = new AdminService(
+        var denyAll = TestAdmin.Create(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             recovery,

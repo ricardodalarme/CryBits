@@ -10,7 +10,7 @@ using CryBits.Server.Zones;
 namespace CryBits.Server.Admin.Commands;
 
 /// <summary>Silences an account, or lifts the mute.</summary>
-internal sealed class MuteCommand : AdminCommandHandler
+internal class MuteCommand : AdminCommandHandler
 {
     private readonly AdminPlayers _players;
     private readonly ModerationCache? _moderation;
@@ -21,9 +21,18 @@ internal sealed class MuteCommand : AdminCommandHandler
 
     public MuteCommand(
         AdminPlayers players,
+        ModerationCache? moderation = null,
+        IPersistenceStoreFactory? store = null,
+        TimeProvider? timeProvider = null,
+        ContentHost? content = null
+    )
+        : this(players, moderation, store, timeProvider, muted: true, content) { }
+
+    protected MuteCommand(
+        AdminPlayers players,
         ModerationCache? moderation,
         IPersistenceStoreFactory? store,
-        TimeProvider timeProvider,
+        TimeProvider? timeProvider,
         bool muted,
         ContentHost? content
     )
@@ -31,7 +40,7 @@ internal sealed class MuteCommand : AdminCommandHandler
         _players = players;
         _moderation = moderation;
         _store = store;
-        _timeProvider = timeProvider;
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _content = content;
         _muted = muted;
     }
@@ -235,4 +244,17 @@ internal sealed class MuteCommand : AdminCommandHandler
                 .Replace("{target}", target, StringComparison.Ordinal);
         return Result<AdminResult>.Ok(new AdminResult(message, values));
     }
+}
+
+/// <summary>Lifts a mute from an account.</summary>
+internal sealed class UnmuteCommand : MuteCommand
+{
+    public UnmuteCommand(
+        AdminPlayers players,
+        ModerationCache? moderation = null,
+        IPersistenceStoreFactory? store = null,
+        TimeProvider? timeProvider = null,
+        ContentHost? content = null
+    )
+        : base(players, moderation, store, timeProvider, muted: false, content) { }
 }

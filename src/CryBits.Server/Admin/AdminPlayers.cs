@@ -19,7 +19,7 @@ internal sealed class AdminPlayers
     private readonly ContentHost? _content;
     private readonly StaffRoleResolver _roles;
 
-    public AdminPlayers(ISessionManager sessions, IPersistenceStoreFactory? store, ContentHost? content)
+    public AdminPlayers(ISessionManager sessions, IPersistenceStoreFactory? store = null, ContentHost? content = null)
     {
         _sessions = sessions;
         _store = store;

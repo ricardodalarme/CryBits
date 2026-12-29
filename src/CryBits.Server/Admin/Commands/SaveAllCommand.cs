@@ -12,7 +12,7 @@ internal sealed class SaveAllCommand : AdminCommandHandler
     private readonly ISessionManager _sessions;
     private readonly TickCharacterPersistence? _tickPersistence;
 
-    public SaveAllCommand(ISessionManager sessions, TickCharacterPersistence? tickPersistence)
+    public SaveAllCommand(ISessionManager sessions, TickCharacterPersistence? tickPersistence = null)
     {
         _sessions = sessions;
         _tickPersistence = tickPersistence;

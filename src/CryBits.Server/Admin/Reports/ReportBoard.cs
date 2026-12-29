@@ -183,10 +183,10 @@ internal sealed class ReportCommand : AdminCommandHandler
     private readonly TimeProvider _timeProvider;
     private readonly ContentHost? _content;
 
-    public ReportCommand(ReportBoard board, TimeProvider timeProvider, ContentHost? content)
+    public ReportCommand(ReportBoard board, TimeProvider? timeProvider = null, ContentHost? content = null)
     {
         _board = board;
-        _timeProvider = timeProvider;
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _content = content;
     }
 
@@ -299,10 +299,10 @@ internal sealed class ReportsCommand : AdminCommandHandler
     private readonly TimeProvider _timeProvider;
     private readonly ContentHost? _content;
 
-    public ReportsCommand(ReportBoard board, TimeProvider timeProvider, ContentHost? content = null)
+    public ReportsCommand(ReportBoard board, TimeProvider? timeProvider = null, ContentHost? content = null)
     {
         _board = board;
-        _timeProvider = timeProvider;
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _content = content;
     }
 
