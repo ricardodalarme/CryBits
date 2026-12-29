@@ -31,6 +31,9 @@ public sealed class MiningClient : IClientModule
 
     public void Configure(ClientBuilder client) =>
         client
+            .AddState(static () => new MiningState())
+            .AddInputAction("mygame.mining_window", InputControl.U)
+            .AddWindow("mygame.mining", context => new MiningWindow(context))
             .AddValue("mining.level", (MiningSkill skill) => skill.Level)
             .BindCommand(
                 "mygame.mine",
