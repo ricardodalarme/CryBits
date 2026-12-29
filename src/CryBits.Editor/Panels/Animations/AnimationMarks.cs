@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Folders;
+using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.ViewModels;
 
 namespace CryBits.Editor.Panels.Animations;
 
@@ -15,14 +17,20 @@ public sealed record MarkChoice(Guid Id, string Name)
 }
 
 /// <summary>What follows an animation and what happens at its steps.</summary>
-public sealed partial class AnimationsViewModel
+public sealed class AnimationMarks : ViewModelBase
 {
     private const string Nothing = "Nothing";
 
+    private readonly AnimationsViewModel _owner;
     private readonly ObservableCollection<string> _nextChoices = [Nothing];
     private readonly ObservableCollection<MarkChoice> _sounds = [];
     private readonly ObservableCollection<MarkChoice> _effects = [];
     private bool _nextDropped;
+
+    internal AnimationMarks(AnimationsViewModel owner)
+    {
+        _owner = owner;
+    }
 
     /// <summary>The animations that can follow the chosen one.</summary>
     public IReadOnlyList<string> NextChoices => _nextChoices;
@@ -40,9 +48,9 @@ public sealed partial class AnimationsViewModel
         set
         {
             var next = value == Nothing ? null : value;
-            if (!_reloading && value is not null && Clip() is { } current && current.Next != next)
+            if (!_owner.Reloading && value is not null && Clip() is { } current && current.Next != next)
             {
-                ChangeClip(
+                _owner.ClipEditor.ChangeClip(
                     clip => clip with { Next = next },
                     next is null ? "Nothing follows." : $"Goes on with {next}."
                 );
@@ -95,13 +103,98 @@ public sealed partial class AnimationsViewModel
         }
     }
 
+    internal static string MarkText(SheetClip clip, int step)
+    {
+        if (clip.Marks.IsDefault)
+        {
+            return string.Empty;
+        }
+
+        return string.Join(
+            ", ",
+            clip.Marks.Where(mark => mark.Step == step)
+                .OrderBy(static mark => mark.Kind)
+                .Select(static mark => mark.Kind.ToString().ToLowerInvariant())
+        );
+    }
+
+    internal void ShowMarkChoices(ContentSnapshot draft)
+    {
+        var was = _owner.Reloading;
+        _owner.Reloading = true;
+        Refill(
+            _sounds,
+            [
+                new MarkChoice(Guid.Empty, "The map's step sound"),
+                .. draft
+                    .Assets.Items.Where(static asset => asset.Kind == AssetKind.Sound)
+                    .Select(asset => new MarkChoice(
+                        asset.Id.Value,
+                        Path.GetFileName(_owner.Images.FileOf(asset.Id)) ?? asset.Id.Value.ToString("D")
+                    ))
+                    .OrderBy(static choice => choice.Name, StringComparer.OrdinalIgnoreCase),
+            ]
+        );
+        Refill(
+            _effects,
+            [
+                new MarkChoice(Guid.Empty, "No effect"),
+                .. draft
+                    .Definitions.VisualEffects.Items.Select(effect => new MarkChoice(
+                        effect.Id.Value,
+                        DefinitionLabel.For(effect.Id.Value, effect.Name, draft.Localization)
+                    ))
+                    .OrderBy(static choice => choice.Name, StringComparer.OrdinalIgnoreCase),
+            ]
+        );
+        _owner.Reloading = was;
+    }
+
+    internal void ShowNextChoices()
+    {
+        string[] choices = [Nothing, .. _owner.ClipEditor.Clips.Where(name => name != _owner.ClipEditor.SelectedClip)];
+        if (!choices.SequenceEqual(_nextChoices))
+        {
+            _nextChoices.Clear();
+            foreach (var choice in choices)
+            {
+                _nextChoices.Add(choice);
+            }
+        }
+    }
+
+    internal void RaiseMarkStates()
+    {
+        // A refilled box has dropped its choice. Saying "none" first makes it take the same name again.
+        _nextDropped = true;
+        OnPropertyChanged(nameof(SelectedNext));
+        _nextDropped = false;
+        OnPropertyChanged(nameof(SelectedNext));
+        OnPropertyChanged(nameof(CanHaveNext));
+        OnPropertyChanged(nameof(HitHere));
+        OnPropertyChanged(nameof(SoundHere));
+        OnPropertyChanged(nameof(SelectedSound));
+        OnPropertyChanged(nameof(SelectedEffect));
+        _owner.ClipEditor.RaiseAnchorStatesPublic();
+    }
+
+    internal void Clear()
+    {
+        _sounds.Clear();
+        _effects.Clear();
+        _nextChoices.Clear();
+        _nextChoices.Add(Nothing);
+    }
+
+    private SheetClip? Clip() => _owner.ClipEditor.CurrentClip();
+
     private AnimationMark? MarkAt(AnimationMarkKind kind)
     {
         if (Clip() is { Marks: { IsDefault: false } marks })
         {
             foreach (var mark in marks)
             {
-                if (mark.Step == _step && mark.Kind == kind)
+                if (mark.Step == _owner.ClipEditor.StepIndex && mark.Kind == kind)
                 {
                     return mark;
                 }
@@ -114,13 +207,13 @@ public sealed partial class AnimationsViewModel
     // One mark of each kind per step; no reference takes it away.
     private void Mark(AnimationMarkKind kind, Guid? reference)
     {
-        if (_reloading || Clip() is null || MarkAt(kind)?.Reference == reference)
+        if (_owner.Reloading || Clip() is null || MarkAt(kind)?.Reference == reference)
         {
             return;
         }
 
-        var step = _step;
-        ChangeClip(
+        var step = _owner.ClipEditor.StepIndex;
+        _owner.ClipEditor.ChangeClip(
             clip =>
                 clip with
                 {
@@ -136,53 +229,6 @@ public sealed partial class AnimationsViewModel
         );
     }
 
-    private static string MarkText(SheetClip clip, int step)
-    {
-        if (clip.Marks.IsDefault)
-        {
-            return string.Empty;
-        }
-
-        return string.Join(
-            ", ",
-            clip.Marks.Where(mark => mark.Step == step)
-                .OrderBy(static mark => mark.Kind)
-                .Select(static mark => mark.Kind.ToString().ToLowerInvariant())
-        );
-    }
-
-    private void ShowMarkChoices(ContentSnapshot draft)
-    {
-        var was = _reloading;
-        _reloading = true;
-        Refill(
-            _sounds,
-            [
-                new MarkChoice(Guid.Empty, "The map's step sound"),
-                .. draft
-                    .Assets.Items.Where(static asset => asset.Kind == AssetKind.Sound)
-                    .Select(asset => new MarkChoice(
-                        asset.Id.Value,
-                        Path.GetFileName(_images.FileOf(asset.Id)) ?? asset.Id.Value.ToString("D")
-                    ))
-                    .OrderBy(static choice => choice.Name, StringComparer.OrdinalIgnoreCase),
-            ]
-        );
-        Refill(
-            _effects,
-            [
-                new MarkChoice(Guid.Empty, "No effect"),
-                .. draft
-                    .Definitions.VisualEffects.Items.Select(effect => new MarkChoice(
-                        effect.Id.Value,
-                        Definitions.DefinitionLabel.For(effect.Id.Value, effect.Name, draft.Localization)
-                    ))
-                    .OrderBy(static choice => choice.Name, StringComparer.OrdinalIgnoreCase),
-            ]
-        );
-        _reloading = was;
-    }
-
     private static void Refill(ObservableCollection<MarkChoice> into, IReadOnlyList<MarkChoice> choices)
     {
         if (into.SequenceEqual(choices))
@@ -195,33 +241,5 @@ public sealed partial class AnimationsViewModel
         {
             into.Add(choice);
         }
-    }
-
-    private void ShowNextChoices()
-    {
-        string[] choices = [Nothing, .. _clips.Where(name => name != SelectedClip)];
-        if (!choices.SequenceEqual(_nextChoices))
-        {
-            _nextChoices.Clear();
-            foreach (var choice in choices)
-            {
-                _nextChoices.Add(choice);
-            }
-        }
-    }
-
-    private void RaiseMarkStates()
-    {
-        // A refilled box has dropped its choice. Saying "none" first makes it take the same name again.
-        _nextDropped = true;
-        OnPropertyChanged(nameof(SelectedNext));
-        _nextDropped = false;
-        OnPropertyChanged(nameof(SelectedNext));
-        OnPropertyChanged(nameof(CanHaveNext));
-        OnPropertyChanged(nameof(HitHere));
-        OnPropertyChanged(nameof(SoundHere));
-        OnPropertyChanged(nameof(SelectedSound));
-        OnPropertyChanged(nameof(SelectedEffect));
-        RaiseAnchorStates();
     }
 }

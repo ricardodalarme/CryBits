@@ -3,6 +3,7 @@ using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Folders;
+using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.ViewModels;
 
@@ -56,12 +57,18 @@ public sealed class WearChoice : ViewModelBase
 }
 
 /// <summary>The preview with body, clothes, hair and weapons on top of each other.</summary>
-public sealed partial class AnimationsViewModel
+public sealed class AnimationWardrobe : ViewModelBase
 {
+    private readonly AnimationsViewModel _owner;
     private readonly ObservableCollection<LookChoice> _looks = [];
     private readonly ObservableCollection<WearChoice> _wearables = [];
     private DefinitionSet? _definitions;
     private LookChoice? _look;
+
+    internal AnimationWardrobe(AnimationsViewModel owner)
+    {
+        _owner = owner;
+    }
 
     /// <summary>The class looks of the game, after no look at all.</summary>
     public IReadOnlyList<LookChoice> Looks => _looks;
@@ -75,7 +82,7 @@ public sealed partial class AnimationsViewModel
         get => _look;
         set
         {
-            if (!_reloading && value is not null && SetProperty(ref _look, value))
+            if (!_owner.Reloading && value is not null && SetProperty(ref _look, value))
             {
                 Dress();
             }
@@ -96,13 +103,13 @@ public sealed partial class AnimationsViewModel
         private set => SetProperty(ref field, value);
     } = [];
 
-    private void ShowWearables(DefinitionSet definitions, Content.Localization.LocalizationSet text)
+    internal void ShowWearables(DefinitionSet definitions, Content.Localization.LocalizationSet text)
     {
         _definitions = definitions;
         var worn = _wearables.Where(static choice => choice.IsWorn).Select(static choice => choice.Id).ToHashSet();
         var chosen = _look?.Look?.Id;
 
-        _reloading = true;
+        _owner.Reloading = true;
         _looks.Clear();
         _looks.Add(new LookChoice(null, "No class look"));
         foreach (var characterClass in definitions.Classes.Items)
@@ -139,13 +146,13 @@ public sealed partial class AnimationsViewModel
             }
         }
 
-        _reloading = false;
+        _owner.Reloading = false;
         OnPropertyChanged(nameof(SelectedLook));
     }
 
-    private void Dress()
+    internal void Dress()
     {
-        if (SelectedSheet is not { } entry || Shown is not { } body)
+        if (_owner.Cutter.SelectedSheet is not { } entry || _owner.Preview.Shown is not { } body)
         {
             Layers = [];
             Report = [];
@@ -161,13 +168,44 @@ public sealed partial class AnimationsViewModel
         [
             .. layers
                 .Select(layer =>
-                    layer.Sheet == entry.Id ? new PreviewLayer(ImagePath, body, layer)
-                    : AsPlayed(layer.Sheet) is { } asset ? new PreviewLayer(_images.FileOf(layer.Sheet), asset, layer)
+                    layer.Sheet == entry.Id ? new PreviewLayer(_owner.Preview.ImagePath, body, layer)
+                    : AsPlayed(layer.Sheet) is { } asset
+                        ? new PreviewLayer(_owner.Images.FileOf(layer.Sheet), asset, layer)
                     : null
                 )
                 .OfType<PreviewLayer>(),
         ];
         Report = BuildReport(entry, body, layers);
+    }
+
+    internal void Clear()
+    {
+        _definitions = null;
+        _looks.Clear();
+        _wearables.Clear();
+        _look = null;
+        Layers = [];
+        Report = [];
+        OnPropertyChanged(nameof(SelectedLook));
+    }
+
+    // An uncut 3 by 4 sheet is played as the game plays it.
+    internal AssetDescriptor? AsPlayed(AssetId id)
+    {
+        if (!_owner.Assets.TryGet(id, out var asset))
+        {
+            return null;
+        }
+
+        // A plain image is one held picture, never a sheet to cut.
+        if (asset.SpriteSheet is not null || asset.Kind == AssetKind.Texture)
+        {
+            return asset;
+        }
+
+        return AnimationSheetCutter.TryCut(asset, new SheetCutOptions(SheetPatternKind.Walk3x4), out var cut)
+            ? AnimationSheetCutter.With(asset, cut!, asset.PivotX, asset.PivotY)
+            : null;
     }
 
     // Everything that can be worn with this sheet, whether the preview wears it now or not.
@@ -212,7 +250,7 @@ public sealed partial class AnimationsViewModel
             .ToArray();
         foreach (var other in others)
         {
-            var file = Path.GetFileName(_images.FileOf(other.Sheet)) ?? "a missing file";
+            var file = Path.GetFileName(_owner.Images.FileOf(other.Sheet)) ?? "a missing file";
             var problems = AsPlayed(other.Sheet) is { } asset
                 ? LayerPreview.Mismatches(body, asset)
                 : ["it is not cut yet, so it does not show."];
@@ -232,24 +270,5 @@ public sealed partial class AnimationsViewModel
         }
 
         return lines;
-    }
-
-    // An uncut 3 by 4 sheet is played as the game plays it.
-    private AssetDescriptor? AsPlayed(Core.Ids.AssetId id)
-    {
-        if (!_assets.TryGet(id, out var asset))
-        {
-            return null;
-        }
-
-        // A plain image is one held picture, never a sheet to cut.
-        if (asset.SpriteSheet is not null || asset.Kind == AssetKind.Texture)
-        {
-            return asset;
-        }
-
-        return TryCut(asset, new SheetCutOptions(SheetPatternKind.Walk3x4), out var cut)
-            ? With(asset, cut!, asset.PivotX, asset.PivotY)
-            : null;
     }
 }
