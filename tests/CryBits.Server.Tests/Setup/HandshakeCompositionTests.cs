@@ -9,7 +9,6 @@ using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
-using CryBits.Networking.Security;
 using CryBits.Networking.Versioning;
 using CryBits.Persistence.Records;
 using CryBits.Server.Accounts;

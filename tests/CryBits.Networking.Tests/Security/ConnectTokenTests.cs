@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using CryBits.Networking.Abstractions;
 using CryBits.Networking.Security;
 
 namespace CryBits.Networking.Tests.Security;

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 
-namespace CryBits.Networking.Security;
+namespace CryBits.Networking.Abstractions;
 
 /// <summary>
 /// The address family and network prefix a connect token is bound to.

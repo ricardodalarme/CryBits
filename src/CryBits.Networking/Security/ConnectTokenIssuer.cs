@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using CryBits.Networking.Abstractions;
 
 namespace CryBits.Networking.Security;
 

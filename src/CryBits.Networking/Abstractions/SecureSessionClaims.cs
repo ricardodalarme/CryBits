@@ -1,5 +1,3 @@
-using CryBits.Networking.Security;
-
 namespace CryBits.Networking.Abstractions;
 
 /// <summary>The verified identity a secure session was admitted with.</summary>

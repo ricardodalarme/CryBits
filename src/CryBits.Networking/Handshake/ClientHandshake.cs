@@ -377,7 +377,7 @@ public sealed class ClientHandshake
     /// a peer <c>ProtocolError</c> with another one.
     /// </para>
     /// <para>
-    /// The reason is preserved through <see cref="ProtocolRejection.FromMessage"/>,
+    /// The reason is preserved through <c>ProtocolRejection.FromMessage</c>,
     /// but the first recorded reason always wins: a local violation or timeout
     /// that closed the session first is not reclassified as a peer reply. An
     /// unknown wire code becomes <see cref="ProtocolErrorCode.Internal"/> with the
@@ -385,7 +385,7 @@ public sealed class ClientHandshake
     /// </para>
     /// <para>
     /// Peer detail is untrusted: it is sanitized and bounded by
-    /// <see cref="ProtocolRejection.FromMessage"/> and must never be logged
+    /// <c>ProtocolRejection.FromMessage</c> and must never be logged
     /// verbatim.
     /// </para>
     /// </remarks>

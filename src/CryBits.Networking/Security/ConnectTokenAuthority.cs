@@ -1,3 +1,5 @@
+using CryBits.Networking.Abstractions;
+
 namespace CryBits.Networking.Security;
 
 /// <summary>

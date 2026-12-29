@@ -1,6 +1,3 @@
-using System.Globalization;
-using CryBits.Networking.Messages;
-
 namespace CryBits.Networking.Errors;
 
 /// <summary>
@@ -64,10 +61,10 @@ public enum ProtocolErrorCode : ushort
 /// <remarks>
 /// <para>
 /// This is the typed domain form of the generated wire message
-/// <see cref="ProtocolError"/>. The domain name is
+/// <c>ProtocolError</c>. The domain name is
 /// deliberately different from the generated message type so a file that imports
 /// both namespaces cannot silently bind to the wrong one; use
-/// <see cref="ToMessage"/> and <see cref="FromMessage"/> to cross the boundary.
+/// <c>ToMessage</c> and <c>FromMessage</c> to cross the boundary.
 /// </para>
 /// <para>
 /// A locally produced detail is diagnostic text that a peer may display and a
@@ -76,7 +73,7 @@ public enum ProtocolErrorCode : ushort
 /// into an error.
 /// </para>
 /// <para>
-/// A detail received from a peer is untrusted. <see cref="FromMessage"/> sanitizes
+/// A detail received from a peer is untrusted. <c>FromMessage</c> sanitizes
 /// control characters and caps the retained text at
 /// <see cref="MaxPeerDetailLength"/> characters, and <see cref="ToString"/> applies
 /// the same bound, so the "never log a peer detail verbatim" rule is self-enforcing
@@ -88,7 +85,7 @@ public enum ProtocolErrorCode : ushort
 public readonly record struct ProtocolRejection(ProtocolErrorCode Code, string Detail)
 {
     /// <summary>
-    /// Longest peer-supplied detail retained by <see cref="FromMessage"/> and
+    /// Longest peer-supplied detail retained by <c>FromMessage</c> and
     /// re-emitted by <see cref="ToString"/>, in characters.
     /// </summary>
     public const int MaxPeerDetailLength = 200;
@@ -97,76 +94,6 @@ public readonly record struct ProtocolRejection(ProtocolErrorCode Code, string D
 
     /// <summary>The numeric value written into the wire message.</summary>
     public ushort WireCode => (ushort)Code;
-
-    /// <summary>Builds a rejection from a fatal framing failure.</summary>
-    /// <param name="error">Framing failure to translate.</param>
-    /// <returns>A rejection whose code classifies the framing failure.</returns>
-    /// <remarks>
-    /// Only fatal frame failures are accepted. <see cref="Framing.FrameErrorCode.TruncatedHeader"/>
-    /// and <see cref="Framing.FrameErrorCode.TruncatedPayload"/> mean "the input is
-    /// incomplete, read more bytes and retry", so translating them into a rejection
-    /// would turn a partial read into a connection failure.
-    /// </remarks>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="error"/> is not a fatal framing failure.
-    /// </exception>
-    public static ProtocolRejection FromFrame(in Framing.FrameError error)
-    {
-        var code = error.Code switch
-        {
-            Framing.FrameErrorCode.UnknownMessage => ProtocolErrorCode.UnknownMessage,
-            Framing.FrameErrorCode.UnknownChannel => ProtocolErrorCode.BadFrame,
-            Framing.FrameErrorCode.OversizePayload => ProtocolErrorCode.BadFrame,
-            Framing.FrameErrorCode.CrcMismatch => ProtocolErrorCode.BadFrame,
-            Framing.FrameErrorCode.UnknownFlags => ProtocolErrorCode.BadFrame,
-            Framing.FrameErrorCode.TrailingBytes => ProtocolErrorCode.BadFrame,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(error),
-                error.Code,
-                "Only fatal framing failures can be reported to the peer; truncated input means read more bytes."
-            ),
-        };
-
-        return new ProtocolRejection(code, error.Detail);
-    }
-
-    /// <summary>Projects this rejection onto the generated wire message.</summary>
-    /// <returns>The payload to send to the peer.</returns>
-    public ProtocolError ToMessage()
-    {
-        return new ProtocolError(WireCode, Detail ?? string.Empty);
-    }
-
-    /// <summary>Reads a rejection received from a peer.</summary>
-    /// <param name="message">Wire payload received from the peer.</param>
-    /// <returns>
-    /// The typed rejection. A code this build does not know is reported as
-    /// <see cref="ProtocolErrorCode.Internal"/> and the raw wire value is kept at
-    /// the start of <see cref="Detail"/>, so the peer's value is never lost or
-    /// mistaken for a known failure.
-    /// </returns>
-    /// <remarks>
-    /// The peer detail is sanitized and bounded here, at the boundary: control
-    /// characters become <c>?</c> and only
-    /// <see cref="MaxPeerDetailLength"/> characters survive, followed by
-    /// <c>...</c> when the peer sent more. The numeric code is kept exactly as
-    /// received. The result is still untrusted and must not be logged verbatim.
-    /// </remarks>
-    public static ProtocolRejection FromMessage(in ProtocolError message)
-    {
-        var wire = message.Code;
-        var detail = SanitizeDetail(message.Detail);
-
-        if (wire is >= 1 and <= (ushort)ProtocolErrorCode.Internal)
-        {
-            return new ProtocolRejection((ProtocolErrorCode)wire, detail);
-        }
-
-        return new ProtocolRejection(
-            ProtocolErrorCode.Internal,
-            SanitizeDetail("Unknown peer error code " + wire.ToString(CultureInfo.InvariantCulture) + ": " + detail)
-        );
-    }
 
     /// <summary>Returns the code and a bounded, sanitized detail.</summary>
     /// <returns>A deterministic description of the rejection.</returns>
@@ -179,7 +106,7 @@ public readonly record struct ProtocolRejection(ProtocolErrorCode Code, string D
         return Code.ToString() + ": " + SanitizeDetail(Detail);
     }
 
-    private static string SanitizeDetail(string? detail)
+    internal static string SanitizeDetail(string? detail)
     {
         if (string.IsNullOrEmpty(detail))
         {

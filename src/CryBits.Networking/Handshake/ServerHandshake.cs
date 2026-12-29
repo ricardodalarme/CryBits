@@ -366,7 +366,7 @@ public sealed class ServerHandshake
     /// peer error that echoes it is only recorded.
     /// </para>
     /// <para>
-    /// The reason is preserved through <see cref="ProtocolRejection.FromMessage"/>,
+    /// The reason is preserved through <c>ProtocolRejection.FromMessage</c>,
     /// but the first recorded reason always wins: a local refusal, violation, or
     /// timeout that closed the session first is not reclassified as a peer reply.
     /// An unknown wire code becomes <see cref="ProtocolErrorCode.Internal"/> with
@@ -374,7 +374,7 @@ public sealed class ServerHandshake
     /// </para>
     /// <para>
     /// Peer detail is untrusted: it is sanitized and bounded by
-    /// <see cref="ProtocolRejection.FromMessage"/> and must never be logged
+    /// <c>ProtocolRejection.FromMessage</c> and must never be logged
     /// verbatim.
     /// </para>
     /// </remarks>
