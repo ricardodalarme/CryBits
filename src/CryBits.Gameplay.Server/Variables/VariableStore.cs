@@ -71,10 +71,20 @@ public readonly record struct VariableChange(
 /// concurrent players changing the same world variable never lose an update.
 /// </para>
 /// </remarks>
-public sealed class VariableStore : ISavedState, ITickUndo
+public sealed class VariableStore : ISavedState, ICharacterSaveState, ITickUndo
 {
     /// <summary>The key the world-scoped variables are saved under.</summary>
     public const string SavedKey = "world";
+
+    /// <inheritdoc />
+    public string SectionName => CharacterSectionName;
+
+    /// <inheritdoc />
+    void ICharacterSaveState.ClearOwner(Guid characterId) => ClearOwner(VariableScope.Character, characterId);
+
+    /// <summary>Returns <see langword="true"/> when a key uses a prefix reserved for engine features.</summary>
+    public static bool IsReservedKey(string key) =>
+        key.StartsWith("sys.", StringComparison.Ordinal) || key.StartsWith("rpg.", StringComparison.Ordinal);
 
     string ISavedState.Key => SavedKey;
 
@@ -278,7 +288,7 @@ public sealed class VariableStore : ISavedState, ITickUndo
         long? maxValue = null
     )
     {
-        if (!VariableDefinition.IsValidKey(key))
+        if (!VariableDefinition.IsValidKey(key) || IsReservedKey(key))
         {
             return false;
         }
@@ -480,11 +490,10 @@ public sealed class VariableStore : ISavedState, ITickUndo
         var map = GetOrCreateScoped(VariableScope.Character, character.Value);
         _serialized.Remove(character.Value);
         map.Clear();
-        var aboutMaps = 0;
-        var others = 0;
+        var count = 0;
         foreach (var (key, value) in entries)
         {
-            if (IsAboutMaps(key) ? aboutMaps++ < MaxMapVariablesPerOwner : others++ < MaxVariablesPerOwner)
+            if (count++ < MaxVariablesPerOwner)
             {
                 map[key] = value;
             }
@@ -554,7 +563,7 @@ public sealed class VariableStore : ISavedState, ITickUndo
 
     private bool SetRaw(VariableScope scope, Guid ownerId, string key, VariableValue next)
     {
-        if (!VariableDefinition.IsValidKey(key))
+        if (!VariableDefinition.IsValidKey(key) || IsReservedKey(key))
         {
             return false;
         }
@@ -591,7 +600,7 @@ public sealed class VariableStore : ISavedState, ITickUndo
         }
 
         var map = GetOrCreateScoped(scope, ownerId);
-        if (!map.ContainsKey(key) && IsFull(map, IsAboutMaps(key)))
+        if (!map.ContainsKey(key) && map.Count >= MaxVariablesPerOwner)
         {
             return false;
         }
@@ -608,12 +617,6 @@ public sealed class VariableStore : ISavedState, ITickUndo
             _serialized.Remove(ownerId);
         }
 
-        // Explored ground changes as characters walk, and is nothing quests or events react to.
-        if (key.StartsWith(Maps.Explored.KeyPrefix, StringComparison.Ordinal))
-        {
-            return true;
-        }
-
         if (!previous.Equals(next))
         {
             _changes.Add(new VariableChange(scope, ownerId, key, previous, next));
@@ -623,31 +626,6 @@ public sealed class VariableStore : ISavedState, ITickUndo
     }
 
     private readonly record struct Replaced(VariableScope Scope, Guid OwnerId, string Key, VariableValue? Previous);
-
-    private static bool IsAboutMaps(string key) =>
-        key.StartsWith(Maps.Explored.KeyPrefix, StringComparison.Ordinal)
-        || key.StartsWith(Maps.MapNotes.KeyPrefix, StringComparison.Ordinal);
-
-    // Only a new key asks, and only a store near its limit has to count.
-    private static bool IsFull(Dictionary<string, VariableValue> map, bool aboutMaps)
-    {
-        var limit = aboutMaps ? MaxMapVariablesPerOwner : MaxVariablesPerOwner;
-        if (map.Count < limit)
-        {
-            return false;
-        }
-
-        var held = 0;
-        foreach (var key in map.Keys)
-        {
-            if (IsAboutMaps(key) == aboutMaps)
-            {
-                held++;
-            }
-        }
-
-        return held >= limit;
-    }
 
     private Dictionary<string, VariableValue> GetOrCreateScoped(VariableScope scope, Guid ownerId)
     {

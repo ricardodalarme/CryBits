@@ -291,23 +291,13 @@ internal static class EventCharacterStyle
             return;
         }
 
-        var key = context.Key;
-        var variables = context.Variables;
         var next = world.Read<NameStyle>(actor);
-        if (
-            title is { } words
-            && variables.SetText(
-                VariableScope.Character,
-                key.Value,
-                NameStyle.TitleVariable,
-                words.Value ?? string.Empty
-            )
-        )
+        if (title is { } words)
         {
             next = next with { Title = FixedString64.From(words.Value ?? string.Empty) };
         }
 
-        if (color is { } tint && variables.SetNumber(VariableScope.Character, key.Value, NameStyle.ColorVariable, tint))
+        if (color is { } tint)
         {
             next = next with { Color = tint };
         }
@@ -342,7 +332,8 @@ internal sealed class QuestCommandHandler : IEventCommandHandler<QuestCommand>
                     context.Parties,
                     out var started,
                     out _,
-                    context.Day
+                    context.Day,
+                    context.QuestHistory
                 )
             )
             {
@@ -364,7 +355,8 @@ internal sealed class QuestCommandHandler : IEventCommandHandler<QuestCommand>
                 out var log,
                 out var experience,
                 out var reason,
-                context.Day
+                context.Day,
+                context.QuestHistory
             )
         )
         {
@@ -464,7 +456,7 @@ internal sealed class CutsceneCommandHandler : IEventCommandHandler<CutsceneComm
                 context.Actor,
                 command.Cutscene,
                 context.Parties,
-                context.Variables,
+                context.Cutscenes,
                 once: !command.EveryTime
             );
         }
@@ -712,7 +704,7 @@ internal sealed class EffectsCommandHandler : IEventCommandHandler<EffectsComman
         }
 
         var run = context.Run;
-        var variables = context.Variables;
+        var state = context.EventState;
         var key = context.Key;
         var session = context.Session;
         var owner = context.Owner;
@@ -730,9 +722,9 @@ internal sealed class EffectsCommandHandler : IEventCommandHandler<EffectsComman
                 if (typedCommand)
                 {
                     // A command is not kept for later: the player types it again.
-                    if (!run.Applied && !variables.GetSwitch(VariableScope.Character, key.Value, ChatCommands.Shown))
+                    if (!run.Applied && !state.GetSwitch(key.Value, ChatCommands.Shown))
                     {
-                        variables.SetNumber(VariableScope.Character, key.Value, ChatCommands.CooldownKey(run.Event), 0);
+                        state.Remove(key.Value, ChatCommands.CooldownKey(run.Event));
                     }
                 }
                 else if (placementIsEvent)
@@ -741,7 +733,7 @@ internal sealed class EffectsCommandHandler : IEventCommandHandler<EffectsComman
                     // charged long after what caused it.
                     if (OnlyGives(command))
                     {
-                        EventTriggers.Hold(variables, key, run.Write());
+                        EventTriggers.Hold(state, key, run.Write());
                     }
                     else
                     {
@@ -750,12 +742,7 @@ internal sealed class EffectsCommandHandler : IEventCommandHandler<EffectsComman
                 }
                 else if (run.Applied)
                 {
-                    variables.SetText(
-                        VariableScope.Character,
-                        key.Value,
-                        EventRun.ParkedKey(run.Placement),
-                        run.Write()
-                    );
+                    state.SetText(key.Value, EventRun.ParkedKey(run.Placement), run.Write());
                 }
 
                 owner.EndRun(key, session);

@@ -49,6 +49,10 @@ public sealed class StoredSaveTests
             """{"about":"hi","hideLevel":true,"hideEquipment":false}""",
         [("rpg.level_reward", 1)] = /*lang=json,strict*/
             """{"level":3,"told":true,"rewarded":2}""",
+        [("rpg.name_style", 1)] = /*lang=json,strict*/
+            """{"title":"event.title","color":4294956800}""",
+        [("rpg.death_place", 1)] = $$"""{"map":{"value":"{{Content}}"},"tile":{"x":4,"y":7},"hasPlace":true}""",
+        [("rpg.respawn_place", 1)] = $$"""{"map":{"value":"{{Content}}"},"tile":{"x":7,"y":1},"hasPlace":true}""",
     };
 
     [Fact]
@@ -100,5 +104,17 @@ public sealed class StoredSaveTests
         Assert.Equal(new SpellSlot(new(item), new Tick(Now.Value + 45)), world.Read<Spellbook>(handle).Slots[0]);
         Assert.Equal(new PendingLevelReward(3, true, 2), world.Read<PendingLevelReward>(handle));
         Assert.True(world.Read<RecipeBook>(handle).Knows(new(item)));
+        Assert.Equal(
+            new NameStyle(Core.Collections.FixedString64.From("event.title"), 4294956800u),
+            world.Read<NameStyle>(handle)
+        );
+        Assert.Equal(
+            new Gameplay.Shared.Death.DeathLocation(new MapId(item), new Core.Math.TilePosition(4, 7), true),
+            world.Read<Gameplay.Shared.Death.DeathLocation>(handle)
+        );
+        Assert.Equal(
+            new Gameplay.Shared.Death.RespawnLocation(new MapId(item), new Core.Math.TilePosition(7, 1), true),
+            world.Read<Gameplay.Shared.Death.RespawnLocation>(handle)
+        );
     }
 }

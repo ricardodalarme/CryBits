@@ -3,9 +3,8 @@ using System.Globalization;
 namespace CryBits.Gameplay.Server.Events;
 
 /// <summary>
-/// Where a player is in an event. It is kept as a character variable, so it is saved in the same snapshot
-/// as the items and switches it changed and a restart or a lost connection can neither repeat nor lose a
-/// reward.
+/// Where a player is in an event. It is kept in <see cref="EventStateStore"/> so a restart or a lost
+/// connection can neither repeat nor lose a reward.
 /// </summary>
 /// <param name="Event">The event.</param>
 /// <param name="Placement">The copy it was started from.</param>
@@ -25,14 +24,14 @@ internal readonly record struct EventRun(
     string State = ""
 )
 {
-    /// <summary>The variable that holds the running event.</summary>
-    internal const string Key = "rpg.event";
+    /// <summary>The entry that holds the running event.</summary>
+    internal const string Key = "run";
 
     /// <summary>The most characters a waiting command may keep between ticks.</summary>
     internal const int MaxStateLength = 96;
 
-    /// <summary>The variable that holds a copy a refusal stopped halfway.</summary>
-    internal static string ParkedKey(Guid placement) => $"e.{placement:N}.parked";
+    /// <summary>The entry that holds a copy a refusal stopped halfway.</summary>
+    internal static string ParkedKey(Guid placement) => $"parked.{placement:N}";
 
     internal string Write()
     {

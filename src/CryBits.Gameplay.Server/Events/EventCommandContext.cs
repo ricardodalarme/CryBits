@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Determinism;
@@ -7,6 +6,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Cutscenes;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Movement;
@@ -36,6 +36,7 @@ public readonly ref struct EventCommandContext
         EntityKey key,
         EventDefinition definition,
         VariableStore variables,
+        EventStateStore state,
         IPartyQuery? parties,
         EventStage stage,
         IGameDay? day,
@@ -48,12 +49,15 @@ public readonly ref struct EventCommandContext
         EventViews views,
         EventSystem owner,
         EventSession session,
-        PlaceRegistry places
+        PlaceRegistry places,
+        CutsceneHistoryStore? cutscenes = null,
+        QuestHistoryStore? questHistory = null
     )
     {
         _system = system;
         Definition = definition;
         Variables = variables;
+        EventState = state;
         Parties = parties;
         Stage = stage;
         Day = day;
@@ -69,12 +73,23 @@ public readonly ref struct EventCommandContext
         Owner = owner;
         Session = session;
         Places = places;
+        Cutscenes = cutscenes;
+        QuestHistory = questHistory;
     }
 
     internal SystemContext SystemContext => _system;
 
     /// <summary>The registered places a command can open (shops, banks, crafting and game places).</summary>
     public PlaceRegistry Places { get; }
+
+    /// <summary>Where cutscenes remember who has seen them and which one is unfinished.</summary>
+    public CutsceneHistoryStore? Cutscenes { get; }
+
+    /// <summary>Where completed and repeatable quest history is kept.</summary>
+    public QuestHistoryStore? QuestHistory { get; }
+
+    /// <summary>Where running/parked events, trigger queues, and chat command cooldowns are kept.</summary>
+    public EventStateStore EventState { get; }
 
     /// <summary>The world the event changes.</summary>
     public World World => _system.World;
@@ -187,16 +202,9 @@ public readonly ref struct EventCommandContext
 
     internal void EndRun() => Owner.EndRun(Key, Session);
 
-    internal void Park(string run) =>
-        Variables.SetText(VariableScope.Character, Key.Value, EventRun.ParkedKey(Placement), run);
+    internal void Park(string run) => EventState.SetText(Key.Value, EventRun.ParkedKey(Placement), run);
 
-    internal void ClearCooldown(Guid definition) =>
-        Variables.SetNumber(
-            VariableScope.Character,
-            Key.Value,
-            string.Create(CultureInfo.InvariantCulture, $"rpg.cd.{definition:N}"),
-            0
-        );
+    internal void ClearCooldown(Guid definition) => EventState.Remove(Key.Value, ChatCommands.CooldownKey(definition));
 
-    internal bool Shown => Variables.GetSwitch(VariableScope.Character, Key.Value, "rpg.cmd.shown");
+    internal bool Shown => EventState.GetSwitch(Key.Value, ChatCommands.Shown);
 }

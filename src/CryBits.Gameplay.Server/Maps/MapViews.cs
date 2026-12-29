@@ -6,7 +6,6 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Death;
 using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Maps;
@@ -23,8 +22,9 @@ public sealed class MapViews
     private const int MapMarkTicks = 15;
 
     private readonly IMapObservers _observers;
-    private readonly VariableStore? _variables;
     private readonly PartyRegistry? _parties;
+    private readonly MapNotesStore? _notes;
+    private readonly ExploredStore? _explored;
     private readonly Dictionary<Guid, ulong> _mapMarks = [];
     private readonly Dictionary<Guid, ToldFog> _mapFog = [];
     private readonly List<MapMark> _markScratch = [];
@@ -32,13 +32,20 @@ public sealed class MapViews
 
     /// <summary>Creates the map view producer.</summary>
     /// <param name="observers">The live observers of the host.</param>
-    /// <param name="variables">The world variable store, or <see langword="null"/>.</param>
     /// <param name="parties">The world-scoped party registry, or <see langword="null"/>.</param>
-    public MapViews(IMapObservers observers, VariableStore? variables, PartyRegistry? parties)
+    /// <param name="notes">The per-character map notes store, or <see langword="null"/>.</param>
+    /// <param name="explored">The per-character explored map fog store, or <see langword="null"/>.</param>
+    public MapViews(
+        IMapObservers observers,
+        PartyRegistry? parties,
+        MapNotesStore? notes = null,
+        ExploredStore? explored = null
+    )
     {
         _observers = observers ?? throw new ArgumentNullException(nameof(observers));
-        _variables = variables;
         _parties = parties;
+        _notes = notes;
+        _explored = explored;
     }
 
     /// <summary>
@@ -77,7 +84,7 @@ public sealed class MapViews
             UpdateMapFog(entry, map, content, tick);
             _markScratch.Clear();
             AddNoteMarks(entry, map);
-            AddDeathMark(entry, map);
+            AddDeathMark(entry, world, map);
             AddPartyMarks(entry, map, content);
             AddCharacterMarks(entry, world, map, content);
 
@@ -106,24 +113,20 @@ public sealed class MapViews
     // Notes go first, so a crowded map never hides what the player wrote.
     private void AddNoteMarks(MapObserver entry, MapId map)
     {
-        if (_variables is null)
+        if (_notes is null)
         {
             return;
         }
 
-        foreach (var note in MapNotes.On(_variables, entry.Character, map))
+        foreach (var note in MapNotes.On(_notes, entry.Character, map))
         {
             _markScratch.Add(new MapMark(MapMarkKind.Note, Guid.Empty, note.Position.X, note.Position.Y, note.Text));
         }
     }
 
-    private void AddDeathMark(MapObserver entry, MapId map)
+    private void AddDeathMark(MapObserver entry, World world, MapId map)
     {
-        if (
-            _variables is not null
-            && DeathPlace.TryGet(_variables, entry.Character, out var deathMap, out var tile)
-            && deathMap == map
-        )
+        if (DeathPlace.TryGet(world, entry.LocalPlayer, out var deathMap, out var tile) && deathMap == map)
         {
             AddMark(MapMarkKind.Death, Guid.Empty, tile);
         }
@@ -189,10 +192,10 @@ public sealed class MapViews
     }
 
     private bool IsUnderFog(EntityKey character, MapId map, TilePosition tile, ContentSnapshot content) =>
-        _variables is not null
+        _explored is not null
         && content.Maps.TryGet(map, out var found)
         && found.Definition.Minimap is { Enabled: true, Fog: true }
-        && !Explored.Has(_variables, character, map, tile);
+        && !Explored.Has(_explored, character, map, tile);
 
     private static bool IsInvisible(World world, EntityHandle handle, ContentSnapshot content)
     {
@@ -239,7 +242,7 @@ public sealed class MapViews
     private void UpdateMapFog(MapObserver entry, MapId map, ContentSnapshot content, Tick tick)
     {
         if (
-            _variables is null
+            _explored is null
             || !content.Maps.TryGet(map, out var found)
             || found.Definition.Minimap is not { Enabled: true, Fog: true }
         )
@@ -260,7 +263,7 @@ public sealed class MapViews
         {
             for (var x = ChunkAt(bounds.X); x <= ChunkAt(bounds.X + bounds.Width - 1); x++)
             {
-                var cells = Explored.Chunk(_variables, character, map, x, y);
+                var cells = Explored.Chunk(_explored, character, map, x, y);
                 if (cells.Length > 0 && (!told.Chunks.TryGetValue((x, y), out var before) || before != cells))
                 {
                     told.Chunks[(x, y)] = cells;

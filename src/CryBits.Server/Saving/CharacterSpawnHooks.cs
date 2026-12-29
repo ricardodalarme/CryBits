@@ -12,6 +12,7 @@ using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.State;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 
@@ -64,20 +65,27 @@ public static class CharacterSpawnHooks
     /// <summary>Builds the hooks over the world-scoped services a host provides.</summary>
     /// <param name="parties">The world-scoped party registry, or <see langword="null"/>.</param>
     /// <param name="variables">The variable store, or <see langword="null"/>.</param>
+    /// <param name="characterStates">The per-character saved stores, or <see langword="null"/>.</param>
     /// <returns>The ordered hooks.</returns>
     public static IReadOnlyList<ICharacterSpawnHook> Create(
         PartyRegistry? parties = null,
-        VariableStore? variables = null
-    ) =>
+        VariableStore? variables = null,
+        IReadOnlyList<ICharacterSaveState>? characterStates = null
+    )
+    {
+        var eventState = characterStates?.OfType<EventStateStore>().FirstOrDefault();
+        return
         [
             new VitalsHook(),
             new LookHook(),
             new EquipmentHook(),
             new DeathHook(),
             new VariablesHook(variables),
-            new EventsHook(variables),
+            new CharacterStatesHook(characterStates),
+            new EventsHook(eventState),
             new PartyHook(parties),
         ];
+    }
 
     internal static void Warn(ILogger logger, string message) => logger.LogWarning("{Message}", message);
 
@@ -196,12 +204,7 @@ public static class CharacterSpawnHooks
             var key = new EntityKey(context.Spawn.CharacterId);
             var logger = context.Logger;
             CharacterVariables.Restore(variables, key, section, message => Warn(logger, message));
-            return context.Zone.World.Add(
-                context.Handle,
-                CharacterVariables.ReadNameStyle(variables, context.Spawn.CharacterId)
-            )
-                ? null
-                : "player components";
+            return null;
         }
 
         public void Entered(in CharacterSpawnContext context) { }
@@ -209,7 +212,52 @@ public static class CharacterSpawnHooks
         public void Returned(ContentSnapshot content, CharacterSpawnRequest spawn) { }
     }
 
-    private sealed class EventsHook(VariableStore? variables) : ICharacterSpawnHook
+    private sealed class CharacterStatesHook(IReadOnlyList<ICharacterSaveState>? states) : ICharacterSpawnHook
+    {
+        public string? Prepare(in CharacterSpawnContext context) => null;
+
+        public string? Restore(in CharacterSpawnContext context)
+        {
+            if (states is null)
+            {
+                return null;
+            }
+
+            var key = new EntityKey(context.Spawn.CharacterId);
+            foreach (var state in states)
+            {
+                if (state is VariableStore)
+                {
+                    continue;
+                }
+
+                state.ClearOwner(context.Spawn.CharacterId);
+                foreach (var saved in context.Spawn.State.Sections)
+                {
+                    if (string.Equals(saved.Name, state.SectionName, StringComparison.Ordinal))
+                    {
+                        if (!state.TryRestoreCharacterSection(key, saved.Data))
+                        {
+                            Warn(
+                                context.Logger,
+                                $"Character section '{state.SectionName}' of {context.Spawn.CharacterId} could not be fully read."
+                            );
+                        }
+
+                        break;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        public void Entered(in CharacterSpawnContext context) { }
+
+        public void Returned(ContentSnapshot content, CharacterSpawnRequest spawn) { }
+    }
+
+    private sealed class EventsHook(EventStateStore? state) : ICharacterSpawnHook
     {
         public string? Prepare(in CharacterSpawnContext context) => null;
 
@@ -223,10 +271,10 @@ public static class CharacterSpawnHooks
 
         public void Returned(ContentSnapshot content, CharacterSpawnRequest spawn)
         {
-            if (variables is not null)
+            if (state is not null)
             {
                 EventTriggers.LoggedIn(
-                    variables,
+                    state,
                     content,
                     new EntityKey(spawn.CharacterId),
                     isNew: spawn.State.PlayedTicks == 0
@@ -236,10 +284,10 @@ public static class CharacterSpawnHooks
 
         private void LoggedIn(in CharacterSpawnContext context)
         {
-            if (variables is not null)
+            if (state is not null)
             {
                 EventTriggers.LoggedIn(
-                    variables,
+                    state,
                     context.Content,
                     new EntityKey(context.Spawn.CharacterId),
                     isNew: context.Spawn.State.PlayedTicks == 0

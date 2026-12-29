@@ -87,6 +87,8 @@ namespace CryBits.Gameplay.Server.Death;
         typeof(PendingLevelReward),
         typeof(EventViews),
         typeof(SummonState),
+        typeof(DeathLocation),
+        typeof(RespawnLocation),
     ],
     Writes = [
         typeof(CustomVitals),
@@ -101,6 +103,7 @@ namespace CryBits.Gameplay.Server.Death;
         typeof(ZoneTransfer),
         typeof(Spawn),
         typeof(NpcState),
+        typeof(DeathLocation),
     ],
     RunsAfter = ["rpg.progression"],
     Cadence = 1
@@ -187,15 +190,14 @@ public sealed class DeathSystem : ISystem
         }
     }
 
-    private void ForgetReachedDeathPlace(World world, EntityHandle handle)
+    private static void ForgetReachedDeathPlace(World world, EntityHandle handle)
     {
-        if (_variables is null || !world.Has<PlayerProfile>(handle))
+        if (!world.Has<PlayerProfile>(handle))
         {
             return;
         }
 
-        var key = world.Entities.Key(handle);
-        if (!DeathPlace.TryGet(_variables, key, out var map, out var tile))
+        if (!DeathPlace.TryGet(world, handle, out var map, out var tile))
         {
             return;
         }
@@ -207,7 +209,7 @@ public sealed class DeathSystem : ISystem
             && Math.Abs((long)at.Tile.Y - tile.Y) <= DeathPlace.ReachTiles
         )
         {
-            DeathPlace.Forget(_variables, key);
+            DeathPlace.Forget(world, handle);
         }
     }
 
@@ -386,11 +388,8 @@ public sealed class DeathSystem : ISystem
         var respawnAt = RespawnTick(tick, context.Content.Rules.Death.RespawnSeconds, context.Tick.Rate.Hertz);
 
         ResolveDeath(context, world, handle, damage);
-        if (_variables is not null)
-        {
-            var at = world.Read<Position>(handle);
-            DeathPlace.Record(_variables, world.Entities.Key(handle), at.Map, at.Tile);
-        }
+        var at = world.Read<Position>(handle);
+        DeathPlace.Record(world, handle, at.Map, at.Tile);
 
         TakeExperience(context, world, handle);
         SchedulePlayerRespawn(context, world, handle, respawnAt);
@@ -639,7 +638,12 @@ public sealed class DeathSystem : ISystem
     }
 
     /// <summary>Writes or stages the player respawn binding.</summary>
-    private void SchedulePlayerRespawn(in SystemContext context, World world, EntityHandle handle, long respawnAt)
+    private static void SchedulePlayerRespawn(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        long respawnAt
+    )
     {
         // Decided here: a return place in another zone is reached after the map that chose it is left behind.
         var position = world.Read<Position>(handle);
@@ -840,7 +844,7 @@ public sealed class DeathSystem : ISystem
         context.Structural?.AddComponent(new AddComponentCommand<ZoneTransfer>(handle, transfer));
     }
 
-    private WarpTarget ResolveReturnPlace(in SystemContext context, World world, EntityHandle handle)
+    private static WarpTarget ResolveReturnPlace(in SystemContext context, World world, EntityHandle handle)
     {
         var position = world.Read<Position>(handle);
         if (!context.Content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(handle).Class, out var definition))
@@ -855,8 +859,7 @@ public sealed class DeathSystem : ISystem
         }
 
         if (
-            _variables is not null
-            && RespawnPlace.TryGet(_variables, world.Entities.Key(handle), out var boundMap, out var boundTile)
+            RespawnPlace.TryGet(world, handle, out var boundMap, out var boundTile)
             && context.Content.Maps.TryGet(boundMap, out var target)
             && target.Definition.Contains(boundTile)
             && target.Definition.Copy.IsShared

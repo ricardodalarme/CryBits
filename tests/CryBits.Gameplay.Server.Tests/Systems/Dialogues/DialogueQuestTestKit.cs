@@ -510,6 +510,9 @@ internal sealed class DialogueQuestZone
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
         Parties = new PartyRegistry(PartyRules.Default);
         Variables = new VariableStore();
+        EventState = new Server.Events.EventStateStore();
+        CutsceneHistory = new Cutscenes.CutsceneHistoryStore();
+        QuestHistory = new Server.Conditions.QuestHistoryStore();
         var stage = new EventStage();
         var places = RpgServer.CreateBuiltInPlaces(Variables, Parties, day, stage);
 
@@ -527,11 +530,27 @@ internal sealed class DialogueQuestZone
             new EquipmentSystem(reservations),
             new ShopSystem(reservations, stage: stage),
             new MapAreaSystem(Variables, Parties),
-            new Server.Events.EventSystem(Variables, Parties, stage, day: day, commands: commands, places: places),
-            new DialogueSystem(reservations, variables: Variables, parties: Parties, places: places),
+            new Server.Events.EventSystem(
+                Variables,
+                Parties,
+                stage,
+                day: day,
+                commands: commands,
+                places: places,
+                state: EventState,
+                cutscenes: CutsceneHistory,
+                questHistory: QuestHistory
+            ),
+            new DialogueSystem(
+                reservations,
+                variables: Variables,
+                parties: Parties,
+                places: places,
+                questHistory: QuestHistory
+            ),
             new EffectSystem(reservations, variables: Variables, parties: Parties, day: day, places: places),
-            new Server.Events.EventTriggerSystem(Variables),
-            new QuestSystem(Parties, Variables, day),
+            new Server.Events.EventTriggerSystem(Variables, EventState),
+            new QuestSystem(Parties, Variables, day, QuestHistory),
             new Trade.TradeSystem(
                 new Trade.TradeRegistry(
                     Trade.TradeRules.Default,
@@ -542,7 +561,7 @@ internal sealed class DialogueQuestZone
             new ChatSystem(),
             new GroundItemSystem(reservations),
             new NpcSpawnSystem(stage: stage),
-            new Cutscenes.CutsceneSystem(Variables),
+            new Cutscenes.CutsceneSystem(CutsceneHistory),
         ];
 
         var descriptors = new SystemDescriptor[systems.Length];
@@ -573,6 +592,15 @@ internal sealed class DialogueQuestZone
 
     /// <summary>The variables the dialogue and its effects share.</summary>
     internal VariableStore Variables { get; }
+
+    /// <summary>The per-character event runtime state store.</summary>
+    internal Server.Events.EventStateStore EventState { get; }
+
+    /// <summary>The per-character cutscene history store.</summary>
+    internal Cutscenes.CutsceneHistoryStore CutsceneHistory { get; }
+
+    /// <summary>The per-character quest history store.</summary>
+    internal Server.Conditions.QuestHistoryStore QuestHistory { get; }
 
     /// <summary>The party registry shared with the quest system.</summary>
     internal PartyRegistry Parties { get; }
@@ -625,6 +653,8 @@ internal sealed class DialogueQuestZone
         World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCycleTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
+        World.Add(handle, default(Shared.Death.DeathLocation));
+        World.Add(handle, default(Shared.Death.RespawnLocation));
 
         Spatial.Add(handle, position, collidable: false);
         return handle;

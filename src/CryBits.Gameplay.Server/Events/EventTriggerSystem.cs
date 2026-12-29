@@ -45,23 +45,26 @@ public sealed class EventTriggerSystem : ISystem
     // A jump of many levels at once asks for no more than this many runs.
     private const int MaxLevelsAtOnce = 8;
 
-    private const string LevelKey = "rpg.t.level";
-    private const string DeadKey = "rpg.t.dead";
-    private const string WornKey = "rpg.t.worn";
-    private const string HasKey = "rpg.t.has";
-    private const string DoneKey = "rpg.t.done";
+    private const string LevelKey = "t.level";
+    private const string DeadKey = "t.dead";
+    private const string WornKey = "t.worn";
+    private const string HasKey = "t.has";
+    private const string DoneKey = "t.done";
 
     private readonly VariableStore _variables;
+    private readonly EventStateStore _state;
     private readonly Dictionary<EntityKey, Cache> _players = [];
     private readonly HashSet<EventTrigger> _watched = [];
     private readonly List<(string Key, string Marker, VariableScope Scope)> _watchedVariables = [];
     private ContentSnapshot? _content;
 
     /// <summary>Initializes the system.</summary>
-    /// <param name="variables">Where what was last seen and the waiting events are kept.</param>
-    public EventTriggerSystem(VariableStore? variables = null)
+    /// <param name="variables">The game maker's variables that variable-changed triggers watch.</param>
+    /// <param name="state">Where what was last seen and the waiting events are kept.</param>
+    public EventTriggerSystem(VariableStore? variables = null, EventStateStore? state = null)
     {
         _variables = variables ?? new VariableStore();
+        _state = state ?? new EventStateStore();
     }
 
     /// <inheritdoc />
@@ -156,7 +159,7 @@ public sealed class EventTriggerSystem : ISystem
                         }
                     }
 
-                    _watchedVariables.Add((page.About, Marker("rpg.t.var.", page.About), scope));
+                    _watchedVariables.Add((page.About, Marker("t.var.", page.About), scope));
                 }
             }
         }
@@ -175,10 +178,9 @@ public sealed class EventTriggerSystem : ISystem
     }
 
     private void Happened(in SystemContext context, EntityKey key, EventTrigger trigger, string about) =>
-        EventTriggers.Happened(_variables, context.Content, key, trigger, about);
+        EventTriggers.Happened(_state, context.Content, key, trigger, about);
 
-    private bool Known(EntityKey key, string variable) =>
-        _variables.TryGet(VariableScope.Character, key.Value, variable, out _);
+    private bool Known(EntityKey key, string variable) => _state.TryGet(key.Value, variable, out _);
 
     private void Level(in SystemContext context, EntityHandle actor, EntityKey key)
     {
@@ -188,13 +190,13 @@ public sealed class EventTriggerSystem : ISystem
         }
 
         var level = context.World.Read<ProgressionState>(actor).Level;
-        var before = _variables.GetCharacterNumber(key, LevelKey);
+        var before = _state.GetNumber(key.Value, LevelKey);
         if (before == level)
         {
             return;
         }
 
-        _variables.SetNumber(VariableScope.Character, key.Value, LevelKey, level);
+        _state.SetNumber(key.Value, LevelKey, level);
         for (var gained = 0; before > 0 && gained < Math.Min(level - before, MaxLevelsAtOnce); gained++)
         {
             Happened(context, key, EventTrigger.LevelUp, string.Empty);
@@ -212,9 +214,9 @@ public sealed class EventTriggerSystem : ISystem
         }
 
         var dead = context.World.Read<VitalPools>(actor).IsDead;
-        if (dead != _variables.GetSwitch(VariableScope.Character, key.Value, DeadKey))
+        if (dead != _state.GetSwitch(key.Value, DeadKey))
         {
-            _variables.SetSwitch(VariableScope.Character, key.Value, DeadKey, dead);
+            _state.SetSwitch(key.Value, DeadKey, dead);
             Happened(context, key, dead ? EventTrigger.Death : EventTrigger.Respawn, string.Empty);
         }
     }
@@ -243,7 +245,7 @@ public sealed class EventTriggerSystem : ISystem
         cache.Equipment = equipment;
 
         // A change to the bag may make room for what an event could not give.
-        EventTriggers.Retry(_variables, key);
+        EventTriggers.Retry(_state, key);
         if (worn)
         {
             Worn(context, key, equipment);
@@ -265,12 +267,12 @@ public sealed class EventTriggerSystem : ISystem
             var item = equipment.Get(slot);
             var now = item.IsEmpty ? string.Empty : item.Item.Value.ToString("D");
             var marker = string.Create(CultureInfo.InvariantCulture, $"{WornKey}.{slot}");
-            if (now == _variables.GetText(VariableScope.Character, key.Value, marker))
+            if (now == _state.GetText(key.Value, marker))
             {
                 continue;
             }
 
-            _variables.SetText(VariableScope.Character, key.Value, marker, now);
+            _state.SetText(key.Value, marker, now);
             changed = true;
             if (known && now.Length > 0)
             {
@@ -279,7 +281,7 @@ public sealed class EventTriggerSystem : ISystem
             }
         }
 
-        _variables.SetSwitch(VariableScope.Character, key.Value, WornKey, true);
+        _state.SetSwitch(key.Value, WornKey, true);
         if (known && changed && putOn == 0)
         {
             Happened(context, key, EventTrigger.Equipment, string.Empty);
@@ -316,7 +318,7 @@ public sealed class EventTriggerSystem : ISystem
         foreach (var (item, total) in totals)
         {
             var marker = string.Create(CultureInfo.InvariantCulture, $"{HasKey}.{item:N}");
-            var before = _variables.GetCharacterNumber(key, marker);
+            var before = _state.GetNumber(key.Value, marker);
             if (total > 0)
             {
                 cache.Items.Add(item);
@@ -327,14 +329,14 @@ public sealed class EventTriggerSystem : ISystem
                 continue;
             }
 
-            _variables.SetNumber(VariableScope.Character, key.Value, marker, total);
+            _state.SetNumber(key.Value, marker, total);
             if (known && total > before)
             {
                 Happened(context, key, EventTrigger.ItemGained, item.ToString("D"));
             }
         }
 
-        _variables.SetSwitch(VariableScope.Character, key.Value, HasKey, true);
+        _state.SetSwitch(key.Value, HasKey, true);
 
         static void Count(SortedDictionary<Guid, long> totals, ItemStack stack)
         {
@@ -370,19 +372,19 @@ public sealed class EventTriggerSystem : ISystem
             }
 
             var marker = string.Create(CultureInfo.InvariantCulture, $"{DoneKey}.{entry.Quest.Value:N}");
-            if (entry.Done == _variables.GetSwitch(VariableScope.Character, key.Value, marker))
+            if (entry.Done == _state.GetSwitch(key.Value, marker))
             {
                 continue;
             }
 
-            _variables.SetSwitch(VariableScope.Character, key.Value, marker, entry.Done);
+            _state.SetSwitch(key.Value, marker, entry.Done);
             if (known && entry.Done)
             {
                 Happened(context, key, EventTrigger.QuestFinished, entry.Quest.Value.ToString("D"));
             }
         }
 
-        _variables.SetSwitch(VariableScope.Character, key.Value, DoneKey, true);
+        _state.SetSwitch(key.Value, DoneKey, true);
     }
 
     private void Variables(in SystemContext context, EntityKey key)
@@ -391,13 +393,13 @@ public sealed class EventTriggerSystem : ISystem
         {
             var owner = scope == VariableScope.World ? Guid.Empty : key.Value;
             var now = _variables.TryGet(scope, owner, watched, out var value) ? value.ToDisplayString() : string.Empty;
-            var known = _variables.TryGet(VariableScope.Character, key.Value, marker, out var before);
+            var known = _state.TryGet(key.Value, marker, out var before);
             if (known && before.TextValue == now)
             {
                 continue;
             }
 
-            _variables.SetText(VariableScope.Character, key.Value, marker, now);
+            _state.SetText(key.Value, marker, now);
             if (known)
             {
                 Happened(context, key, EventTrigger.VariableChanged, watched);

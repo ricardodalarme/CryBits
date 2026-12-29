@@ -3,7 +3,6 @@ using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Server.Variables;
 
 namespace CryBits.Gameplay.Server.Events;
 
@@ -12,47 +11,47 @@ namespace CryBits.Gameplay.Server.Events;
 /// they stand on.
 /// </summary>
 /// <remarks>
-/// The list is kept in the character's variables, so it is saved in the same snapshot as what caused it and
-/// as what the event gives: a lost connection or a restart neither repeats nor forgets an occurrence.
+/// The list is kept in <see cref="EventStateStore"/>, so a lost connection or a restart neither repeats nor
+/// forgets an occurrence.
 /// </remarks>
 public static class EventTriggers
 {
-    // Text variables are short, so each waiting event has its own. Past this many, new ones are dropped.
+    // Text entries are short, so each waiting event has its own. Past this many, new ones are dropped.
     private const int Capacity = 32;
     private const int HeldCapacity = 8;
 
-    private const string Head = "rpg.q.head";
-    private const string Count = "rpg.q.count";
-    private const string HeldCount = "rpg.q.held";
-    private const string Seen = "rpg.t.seen";
+    private const string Head = "q.head";
+    private const string Count = "q.count";
+    private const string HeldCount = "q.held";
+    private const string Seen = "t.seen";
 
     // Set when a player joins, until the event system has noted it.
-    internal const string Fresh = "rpg.q.fresh";
+    internal const string Fresh = "q.fresh";
 
-    private static readonly string[] Slots = Names("rpg.q.", Capacity);
-    private static readonly string[] Held = Names("rpg.q.held.", HeldCapacity);
+    private static readonly string[] Slots = Names("q.", Capacity);
+    private static readonly string[] Held = Names("q.held.", HeldCapacity);
 
     /// <summary>Records that a player joined the game, and the first time they ever did.</summary>
-    /// <param name="variables">Where the character's variables are.</param>
+    /// <param name="state">Where the character's event state is kept.</param>
     /// <param name="content">The loaded content.</param>
     /// <param name="character">The character.</param>
     /// <param name="isNew">Whether the character has never played.</param>
-    public static void LoggedIn(VariableStore variables, ContentSnapshot content, EntityKey character, bool isNew)
+    public static void LoggedIn(EventStateStore state, ContentSnapshot content, EntityKey character, bool isNew)
     {
-        ArgumentNullException.ThrowIfNull(variables);
+        ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(content);
 
-        variables.SetSwitch(VariableScope.Character, character.Value, Fresh, true);
-        if (!variables.GetSwitch(VariableScope.Character, character.Value, Seen))
+        state.SetSwitch(character.Value, Fresh, true);
+        if (!state.GetSwitch(character.Value, Seen))
         {
-            variables.SetSwitch(VariableScope.Character, character.Value, Seen, true);
+            state.SetSwitch(character.Value, Seen, true);
             if (isNew)
             {
-                Happened(variables, content, character, EventTrigger.FirstLogin, string.Empty);
+                Happened(state, content, character, EventTrigger.FirstLogin, string.Empty);
             }
         }
 
-        Happened(variables, content, character, EventTrigger.Login, string.Empty);
+        Happened(state, content, character, EventTrigger.Login, string.Empty);
     }
 
     /// <summary>Whether a page waits for something that happens to a player rather than for a place.</summary>
@@ -65,7 +64,7 @@ public static class EventTriggers
 
     /// <summary>Puts every event that waits for this on the player's list.</summary>
     internal static void Happened(
-        VariableStore variables,
+        EventStateStore state,
         ContentSnapshot content,
         EntityKey character,
         EventTrigger trigger,
@@ -79,7 +78,7 @@ public static class EventTriggers
                 if (page.Matches(trigger, about))
                 {
                     Add(
-                        variables,
+                        state,
                         character,
                         string.Create(CultureInfo.InvariantCulture, $"t:{definition.Id.Value:N}:{(int)trigger}:{about}")
                     );
@@ -111,41 +110,41 @@ public static class EventTriggers
     }
 
     /// <summary>The oldest waiting entry, without taking it.</summary>
-    internal static bool TryPeek(VariableStore variables, EntityKey character, out string entry)
+    internal static bool TryPeek(EventStateStore state, EntityKey character, out string entry)
     {
         entry = string.Empty;
-        if (variables.GetCharacterNumber(character, Count) <= 0)
+        if (state.GetNumber(character.Value, Count) <= 0)
         {
             return false;
         }
 
-        entry = variables.GetText(VariableScope.Character, character.Value, Slots[HeadSlot(variables, character)]);
+        entry = state.GetText(character.Value, Slots[HeadSlot(state, character)]);
         return true;
     }
 
     /// <summary>Takes the oldest waiting entry off the list.</summary>
-    internal static void Pop(VariableStore variables, EntityKey character)
+    internal static void Pop(EventStateStore state, EntityKey character)
     {
-        var count = variables.GetCharacterNumber(character, Count);
+        var count = state.GetNumber(character.Value, Count);
         if (count <= 0)
         {
             return;
         }
 
-        var head = HeadSlot(variables, character);
-        variables.SetText(VariableScope.Character, character.Value, Slots[head], string.Empty);
-        variables.SetNumber(VariableScope.Character, character.Value, Head, (head + 1) % Capacity);
-        variables.SetNumber(VariableScope.Character, character.Value, Count, count - 1);
+        var head = HeadSlot(state, character);
+        state.Remove(character.Value, Slots[head]);
+        state.SetNumber(character.Value, Head, (head + 1) % Capacity);
+        state.SetNumber(character.Value, Count, count - 1);
     }
 
     /// <summary>Keeps a run that was refused, to try it again when the player's bag changes.</summary>
-    internal static void Hold(VariableStore variables, EntityKey character, string run)
+    internal static void Hold(EventStateStore state, EntityKey character, string run)
     {
-        var held = variables.GetCharacterNumber(character, HeldCount);
+        var held = state.GetNumber(character.Value, HeldCount);
         if (held is >= 0 and < HeldCapacity)
         {
-            variables.SetText(VariableScope.Character, character.Value, Held[held], run);
-            variables.SetNumber(VariableScope.Character, character.Value, HeldCount, held + 1);
+            state.SetText(character.Value, Held[held], run);
+            state.SetNumber(character.Value, HeldCount, held + 1);
         }
         else
         {
@@ -154,30 +153,34 @@ public static class EventTriggers
     }
 
     /// <summary>Puts what was held back on the list, as far as the list has room.</summary>
-    internal static void Retry(VariableStore variables, EntityKey character)
+    internal static void Retry(EventStateStore state, EntityKey character)
     {
-        var held = Math.Min(variables.GetCharacterNumber(character, HeldCount), HeldCapacity);
+        var held = Math.Min(state.GetNumber(character.Value, HeldCount), HeldCapacity);
         if (held <= 0)
         {
             return;
         }
 
         var moved = 0;
-        while (moved < held && variables.GetCharacterNumber(character, Count) < Capacity)
+        while (moved < held && state.GetNumber(character.Value, Count) < Capacity)
         {
-            Add(variables, character, variables.GetText(VariableScope.Character, character.Value, Held[moved++]));
+            Add(state, character, state.GetText(character.Value, Held[moved++]));
         }
 
         for (var index = 0; index < held; index++)
         {
-            var rest =
-                index + moved < held
-                    ? variables.GetText(VariableScope.Character, character.Value, Held[index + moved])
-                    : string.Empty;
-            variables.SetText(VariableScope.Character, character.Value, Held[index], rest);
+            var rest = index + moved < held ? state.GetText(character.Value, Held[index + moved]) : string.Empty;
+            if (rest.Length == 0)
+            {
+                state.Remove(character.Value, Held[index]);
+            }
+            else
+            {
+                state.SetText(character.Value, Held[index], rest);
+            }
         }
 
-        variables.SetNumber(VariableScope.Character, character.Value, HeldCount, held - moved);
+        state.SetNumber(character.Value, HeldCount, held - moved);
     }
 
     /// <summary>Tells whoever watches the server that something a player was due will not happen.</summary>
@@ -186,22 +189,22 @@ public static class EventTriggers
             FormattableString.Invariant($"The event '{entry}' of character {character.Value} was dropped: {reason}.")
         );
 
-    private static void Add(VariableStore variables, EntityKey character, string entry)
+    private static void Add(EventStateStore state, EntityKey character, string entry)
     {
-        var count = variables.GetCharacterNumber(character, Count);
+        var count = state.GetNumber(character.Value, Count);
         if (count is < 0 or >= Capacity)
         {
             Dropped(character, entry, "too many are waiting");
             return;
         }
 
-        var slot = (HeadSlot(variables, character) + count) % Capacity;
-        variables.SetText(VariableScope.Character, character.Value, Slots[slot], entry);
-        variables.SetNumber(VariableScope.Character, character.Value, Count, count + 1);
+        var slot = (HeadSlot(state, character) + count) % Capacity;
+        state.SetText(character.Value, Slots[slot], entry);
+        state.SetNumber(character.Value, Count, count + 1);
     }
 
-    private static int HeadSlot(VariableStore variables, EntityKey character) =>
-        (int)((ulong)variables.GetCharacterNumber(character, Head) % Capacity);
+    private static int HeadSlot(EventStateStore state, EntityKey character) =>
+        (int)((ulong)state.GetNumber(character.Value, Head) % Capacity);
 
     private static string[] Names(string prefix, int count) =>
         [.. Enumerable.Range(0, count).Select(index => prefix + index.ToString(CultureInfo.InvariantCulture))];

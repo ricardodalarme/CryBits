@@ -20,6 +20,7 @@ using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Death;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Inventory;
@@ -54,7 +55,7 @@ internal static class BuiltInEffectHandlers
             .AddEffectHandler(new TakeItemEffectHandler())
             .AddEffectHandler(new GiveExperienceEffectHandler())
             .AddEffectHandler(new WarpEffectHandler())
-            .AddEffectHandler(new SetRespawnEffectHandler())
+            .AddEffectHandler(new SetRespawnEffectHandler(), writes: [typeof(RespawnLocation)])
             .AddEffectHandler(new ApplyStatusEffectHandler())
             .AddEffectHandler(new RemoveStatusEffectHandler())
             .AddEffectHandler(new SetVariableEffectHandler())
@@ -71,6 +72,7 @@ internal static class BuiltInEffectHandlers
     private static EffectHandlerRegistry Create()
     {
         var game = new GameBuilder();
+        game.Add<DeathModule>();
         Configure(game.Part<ServerBuilder>());
         return game.Build().Part<ServerModel>().EffectHandlers;
     }
@@ -588,8 +590,7 @@ internal sealed class SetRespawnEffectHandler : IEffectHandler<SetRespawnEffect>
     public bool Apply(EffectContext context, SetRespawnEffect effect)
     {
         if (
-            context.Variables is null
-            || !context.World.Has<PlayerProfile>(context.Target)
+            !context.World.Has<PlayerProfile>(context.Target)
             || !context.Content.Maps.TryGet(effect.Map, out var map)
             || !map.Definition.Contains(effect.Position)
             || !map.Definition.Copy.IsShared
@@ -598,12 +599,7 @@ internal sealed class SetRespawnEffectHandler : IEffectHandler<SetRespawnEffect>
             return false;
         }
 
-        return RespawnPlace.Record(
-            context.Variables,
-            context.World.Entities.Key(context.Target),
-            effect.Map,
-            effect.Position
-        );
+        return RespawnPlace.Record(context.World, context.Target, effect.Map, effect.Position);
     }
 }
 

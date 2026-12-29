@@ -313,7 +313,7 @@ public sealed partial class EventTriggerTests
             var player = World.AddPlayer(key, Start, level: level);
             if (saved is not null)
             {
-                World.Variables.TryRestoreCharacterSection(World.World.Entities.Key(player), saved.Data);
+                World.EventState.TryRestoreCharacterSection(World.World.Entities.Key(player), saved.Data);
             }
 
             Whole(35);
@@ -321,10 +321,10 @@ public sealed partial class EventTriggerTests
         }
 
         public ModuleSaveSection Save(EntityHandle player) =>
-            World.Variables.CaptureCharacterSection(World.World.Entities.Key(player))!;
+            World.EventState.CaptureCharacterSection(World.World.Entities.Key(player))!;
 
         public void LogIn(EntityHandle player, bool isNew) =>
-            EventTriggers.LoggedIn(World.Variables, World.Content, World.World.Entities.Key(player), isNew);
+            EventTriggers.LoggedIn(World.EventState, World.Content, World.World.Entities.Key(player), isNew);
 
         public void Whole(int ticks)
         {

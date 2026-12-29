@@ -1,5 +1,4 @@
 using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Simulation.Scheduling;
 
@@ -12,7 +11,7 @@ namespace CryBits.Gameplay.Server.Maps;
     Reads = [typeof(Position), typeof(PlayerProfile)],
     Writes = []
 )]
-public sealed class ExploreSystem(VariableStore? variables = null) : ISystem
+public sealed class ExploreSystem(ExploredStore? explored = null) : ISystem
 {
     // Nobody crosses the reach of the uncovered ground in a third of a second.
     private const int Every = 10;
@@ -22,7 +21,7 @@ public sealed class ExploreSystem(VariableStore? variables = null) : ISystem
     {
         var world = context.World;
         if (
-            variables is null
+            explored is null
             || context.Tick.Tick.Value % Every != 0
             || !world.Components.TryGet<PlayerProfile>(out _)
             || !world.Components.TryGet<Position>(out _)
@@ -40,7 +39,7 @@ public sealed class ExploreSystem(VariableStore? variables = null) : ISystem
             )
             {
                 Explored.Reveal(
-                    variables,
+                    explored,
                     world.Entities.Key(handle),
                     position.Map,
                     map.Definition.Bounds,

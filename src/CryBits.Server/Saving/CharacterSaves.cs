@@ -1,6 +1,11 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Cutscenes;
+using CryBits.Gameplay.Server.Events;
+using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Persistence.Models;
@@ -97,6 +102,18 @@ public static class CharacterSaves
             updatedAt
         );
 
+    private static readonly HashSet<string> ReplacedSections =
+    [
+        with(StringComparer.Ordinal),
+        VariableStore.CharacterSectionName,
+        MapNotesStore.SectionNameValue,
+        ExploredStore.SectionNameValue,
+        QuestHistoryStore.SectionNameValue,
+        CutsceneHistoryStore.SectionNameValue,
+        ChatCooldownStore.SectionNameValue,
+        EventStateStore.SectionNameValue,
+    ];
+
     // A stored section nothing captured stays, so removing a module keeps its data. So does a property of a
     // stored object that the component no longer writes, such as a stat the content no longer defines.
     private static ImmutableArray<ModuleSaveSection> Sections(
@@ -108,9 +125,9 @@ public static class CharacterSaves
         foreach (var section in captured)
         {
             var data = section.Data;
-            // Variables keep their own unread data, and a variable that was removed must stay removed.
+            // Key-value stores keep their own unread data, and removed entries must stay removed.
             if (
-                section.Name != VariableStore.CharacterSectionName
+                !ReplacedSections.Contains(section.Name)
                 && merged.TryGetValue(section.Name, out var old)
                 && !string.Equals(old.Data, data, StringComparison.Ordinal)
             )

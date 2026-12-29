@@ -1,9 +1,13 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Cutscenes;
 using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Events;
 using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Registration;
@@ -18,6 +22,7 @@ using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.State;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 
@@ -127,6 +132,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// <param name="itemHistory">The item and money history port, or <see langword="null"/> when history is off.</param>
     /// <param name="bankVaults">Where banks are kept, or <see langword="null"/> for memory only.</param>
     /// <param name="variables">The world's variable store, or <see langword="null"/> for a fresh one.</param>
+    /// <param name="characterStates">The per-character saved state stores, or <see langword="null"/> for fresh defaults.</param>
     /// <exception cref="ArgumentNullException"><paramref name="zones"/> or <paramref name="saveSink"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="zones"/> is empty, names an empty identity, or declares a zone twice.
@@ -151,7 +157,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         IServiceProvider? services = null,
         IItemHistoryJournal? itemHistory = null,
         VariableStore? variables = null,
-        IBankVaults? bankVaults = null
+        IBankVaults? bankVaults = null,
+        IReadOnlyList<ICharacterSaveState>? characterStates = null
     )
     {
         ArgumentNullException.ThrowIfNull(zones);
@@ -198,8 +205,18 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         }
 
         var parties = partyRegistry ?? new PartyRegistry(PartyRules.Default);
-        var world = variables ?? new VariableStore();
+        var world = variables ?? characterStates?.OfType<VariableStore>().FirstOrDefault() ?? new VariableStore();
         var banks = bankVaults ?? new MemoryBankVaults();
+        IReadOnlyList<ICharacterSaveState> states =
+        [
+            world,
+            characterStates?.OfType<MapNotesStore>().FirstOrDefault() ?? new MapNotesStore(),
+            characterStates?.OfType<ExploredStore>().FirstOrDefault() ?? new ExploredStore(),
+            characterStates?.OfType<QuestHistoryStore>().FirstOrDefault() ?? new QuestHistoryStore(),
+            characterStates?.OfType<CutsceneHistoryStore>().FirstOrDefault() ?? new CutsceneHistoryStore(),
+            characterStates?.OfType<ChatCooldownStore>().FirstOrDefault() ?? new ChatCooldownStore(),
+            characterStates?.OfType<EventStateStore>().FirstOrDefault() ?? new EventStateStore(),
+        ];
         var definitions = new ZoneDefinition[ids.Count];
         var trades = new TradeRegistry[ids.Count];
 
@@ -224,7 +241,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
                 itemHistory,
                 world,
                 copy,
-                banks
+                banks,
+                states
             );
 
             return (
@@ -402,6 +420,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// <param name="itemHistory">The item and money history port, or <see langword="null"/> when history is off.</param>
     /// <param name="bankVaults">Where banks are kept, or <see langword="null"/> for memory only.</param>
     /// <param name="variables">The world's variable store, or <see langword="null"/> for a fresh one.</param>
+    /// <param name="characterStates">The per-character saved state stores, or <see langword="null"/> for fresh defaults.</param>
     /// <returns>The configured layout.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A configured zone identity is not a non-empty GUID.</exception>
@@ -426,7 +445,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         IItemCustodyJournal? itemCustody = null,
         IItemHistoryJournal? itemHistory = null,
         VariableStore? variables = null,
-        IBankVaults? bankVaults = null
+        IBankVaults? bankVaults = null,
+        IReadOnlyList<ICharacterSaveState>? characterStates = null
     )
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -483,7 +503,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
             services: services,
             itemHistory: itemHistory,
             variables: variables,
-            bankVaults: bankVaults
+            bankVaults: bankVaults,
+            characterStates: characterStates
         );
     }
 
@@ -540,7 +561,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         IItemHistoryJournal? history,
         VariableStore variables,
         ZoneCopy? copy,
-        IBankVaults bankVaults
+        IBankVaults bankVaults,
+        IReadOnlyList<ICharacterSaveState>? characterStates
     )
     {
         var moderation = services?.GetService(typeof(ModerationCache)) as IChatModerationQuery;
@@ -558,7 +580,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
             fallback: services,
             variables: variables,
             copy: copy,
-            bankVaults: bankVaults
+            bankVaults: bankVaults,
+            characterStates: characterStates
         );
 
         if (modules is null)

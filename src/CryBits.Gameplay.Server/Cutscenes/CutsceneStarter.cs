@@ -4,7 +4,6 @@ using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Gameplay.Shared.Vitals;
@@ -21,9 +20,9 @@ public static class CutsceneStarter
     /// <summary>How near to the player, in tiles, a party member must be to be brought into a scene.</summary>
     public const int GatherTiles = 6;
 
-    // A character variable naming the scene and map of one still being watched, so that who leaves in the
+    // A per-character entry naming the scene and map of one still being watched, so that who leaves in the
     // middle comes back where it ends.
-    internal const string Unfinished = "rpg.cutscene.unfinished";
+    internal const string Unfinished = "unfinished";
 
     /// <summary>
     /// Starts a scene for a player, and for their party members near them when the scene is made for one.
@@ -35,7 +34,7 @@ public static class CutsceneStarter
     /// <param name="player">Who the scene starts for.</param>
     /// <param name="cutscene">The scene.</param>
     /// <param name="parties">Who is partied with whom.</param>
-    /// <param name="variables">
+    /// <param name="history">
     /// Where to remember who is watching and who has seen it; <see langword="null"/> remembers neither.
     /// </param>
     /// <param name="once">Whether a character who has seen it is left out.</param>
@@ -47,7 +46,7 @@ public static class CutsceneStarter
         EntityHandle player,
         ContentId<CutsceneDefinition> cutscene,
         IPartyQuery? parties = null,
-        VariableStore? variables = null,
+        CutsceneHistoryStore? history = null,
         bool once = true
     )
     {
@@ -65,7 +64,7 @@ public static class CutsceneStarter
         var starter = world.Entities.Key(player);
         var at = world.Read<Position>(player);
         var watch = new CutsceneWatch(cutscene, starter, tick, at.Map) { Exposed = definition.EndsWhenHit };
-        var started = Watch(world, player, watch, variables, once);
+        var started = Watch(world, player, watch, history, once);
         if (definition.Audience != CutsceneAudience.Party || parties is null)
         {
             return started;
@@ -81,7 +80,7 @@ public static class CutsceneStarter
                 && IsNear(at, world.Read<Position>(other))
             )
             {
-                started |= Watch(world, other, watch, variables, once);
+                started |= Watch(world, other, watch, history, once);
             }
         }
 
@@ -113,7 +112,7 @@ public static class CutsceneStarter
         World world,
         EntityHandle player,
         in CutsceneWatch watch,
-        VariableStore? variables,
+        CutsceneHistoryStore? history,
         bool once
     )
     {
@@ -128,21 +127,16 @@ public static class CutsceneStarter
 
         // Marked as it starts, so leaving in the middle does not play it again.
         var owner = world.Entities.Key(player).Value;
-        if (variables is not null)
+        if (history is not null)
         {
-            var seen = $"rpg.cutscene.{watch.Cutscene.Value:N}";
-            if (once && variables.GetSwitch(VariableScope.Character, owner, seen))
+            var seen = $"seen.{watch.Cutscene.Value:N}";
+            if (once && history.GetSwitch(owner, seen))
             {
                 return false;
             }
 
-            variables.SetSwitch(VariableScope.Character, owner, seen, true);
-            variables.SetText(
-                VariableScope.Character,
-                owner,
-                Unfinished,
-                $"{watch.Cutscene.Value:N}:{watch.Map.Value:N}"
-            );
+            history.SetSwitch(owner, seen, true);
+            history.SetText(owner, Unfinished, $"{watch.Cutscene.Value:N}:{watch.Map.Value:N}");
         }
 
         using var write = world.Write<CutsceneWatch>(player);

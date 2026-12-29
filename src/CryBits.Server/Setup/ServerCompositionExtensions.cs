@@ -1,8 +1,13 @@
 using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Cutscenes;
 using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Events;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Trade;
@@ -376,6 +381,49 @@ public static class ServerCompositionExtensions
         // One store for the world: every zone ticks on the same thread, and a character keeps its variables
         // when it changes zones.
         services.TryAddSingleton(static _ => new VariableStore());
+        services.TryAddSingleton(static _ => new MapNotesStore());
+        services.TryAddSingleton(static _ => new ExploredStore());
+        services.TryAddSingleton(static _ => new QuestHistoryStore());
+        services.TryAddSingleton(static _ => new CutsceneHistoryStore());
+        services.TryAddSingleton(static _ => new ChatCooldownStore());
+        services.TryAddSingleton(static _ => new EventStateStore());
+
+        // Per-character saved stores (captured/restored/undone without naming features in the save loop).
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<ICharacterSaveState, VariableStore>(static provider =>
+                provider.GetRequiredService<VariableStore>()
+            )
+        );
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<ICharacterSaveState, MapNotesStore>(static provider =>
+                provider.GetRequiredService<MapNotesStore>()
+            )
+        );
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<ICharacterSaveState, ExploredStore>(static provider =>
+                provider.GetRequiredService<ExploredStore>()
+            )
+        );
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<ICharacterSaveState, QuestHistoryStore>(static provider =>
+                provider.GetRequiredService<QuestHistoryStore>()
+            )
+        );
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<ICharacterSaveState, CutsceneHistoryStore>(static provider =>
+                provider.GetRequiredService<CutsceneHistoryStore>()
+            )
+        );
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<ICharacterSaveState, ChatCooldownStore>(static provider =>
+                provider.GetRequiredService<ChatCooldownStore>()
+            )
+        );
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<ICharacterSaveState, EventStateStore>(static provider =>
+                provider.GetRequiredService<EventStateStore>()
+            )
+        );
 
         // The state that belongs to no entity: saved, hashed and replayed through one contract.
         // Each is added once by its own type, so composing twice does not save it twice.
@@ -405,7 +453,8 @@ public static class ServerCompositionExtensions
                 itemCustody: provider.GetRequiredService<IItemCustodyJournal>(),
                 bankVaults: provider.GetRequiredService<BankLedger>(),
                 itemHistory: provider.GetRequiredService<IItemHistoryJournal>(),
-                variables: provider.GetRequiredService<VariableStore>()
+                variables: provider.GetRequiredService<VariableStore>(),
+                characterStates: [.. provider.GetServices<ICharacterSaveState>()]
             )
         );
         services.TryAddSingleton<IZoneLayout>(provider => provider.GetRequiredService<ProductionServerZoneLayout>());
@@ -432,7 +481,8 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton<ICharacterSpawner>(provider => new CharacterSpawner(
             CharacterSpawnHooks.Create(
                 provider.GetRequiredService<PartyRegistry>(),
-                provider.GetRequiredService<VariableStore>()
+                provider.GetRequiredService<VariableStore>(),
+                [.. provider.GetServices<ICharacterSaveState>()]
             ),
             provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CharacterSpawner>>(),
             provider.GetRequiredService<IOptions<ServerOptions>>().Value.CreateTickRate()
@@ -474,7 +524,8 @@ public static class ServerCompositionExtensions
                 deletedCharacters: provider.GetRequiredService<DeletedCharacters>(),
                 online: provider.GetRequiredService<OnlinePlayers>(),
                 staffProfiles: provider.GetRequiredService<StaffProfileRefreshQueue>(),
-                moderation: provider.GetRequiredService<ModerationCache>()
+                moderation: provider.GetRequiredService<ModerationCache>(),
+                characterStates: [.. provider.GetServices<ICharacterSaveState>()]
             );
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<TickLoop>());

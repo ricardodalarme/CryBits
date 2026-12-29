@@ -1,16 +1,21 @@
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Cutscenes;
 using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Events;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
+using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Bank;
+using CryBits.Simulation.State;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Gameplay.Server.Registration;
@@ -36,6 +41,7 @@ public sealed record ZoneServices
     /// <param name="variables">The variable store for character and world variables, or <see langword="null"/> for a new store.</param>
     /// <param name="copy">The map the zone is a copy of; <see langword="null"/> for a shared zone.</param>
     /// <param name="bankVaults">Where banks are kept, or <see langword="null"/> to keep them in memory.</param>
+    /// <param name="characterStates">The per-character saved stores, or <see langword="null"/> for fresh defaults.</param>
     public ZoneServices(
         TradeRegistry trades,
         PartyRegistry parties,
@@ -50,7 +56,8 @@ public sealed record ZoneServices
         IServiceProvider? fallback = null,
         VariableStore? variables = null,
         ZoneCopy? copy = null,
-        IBankVaults? bankVaults = null
+        IBankVaults? bankVaults = null,
+        IReadOnlyList<ICharacterSaveState>? characterStates = null
     )
     {
         ArgumentNullException.ThrowIfNull(trades);
@@ -68,7 +75,15 @@ public sealed record ZoneServices
         GroundItemOptions = groundItemOptions ?? new GroundItemOptions();
         SaveOptions = saveOptions;
         Fallback = fallback;
-        Variables = variables ?? new VariableStore();
+        Variables = variables ?? characterStates?.OfType<VariableStore>().FirstOrDefault() ?? new VariableStore();
+        MapNotes = characterStates?.OfType<MapNotesStore>().FirstOrDefault() ?? new MapNotesStore();
+        Explored = characterStates?.OfType<ExploredStore>().FirstOrDefault() ?? new ExploredStore();
+        QuestHistory = characterStates?.OfType<QuestHistoryStore>().FirstOrDefault() ?? new QuestHistoryStore();
+        CutsceneHistory = characterStates?.OfType<CutsceneHistoryStore>().FirstOrDefault()
+            ?? new CutsceneHistoryStore();
+        ChatCooldowns = characterStates?.OfType<ChatCooldownStore>().FirstOrDefault() ?? new ChatCooldownStore();
+        EventState = characterStates?.OfType<EventStateStore>().FirstOrDefault() ?? new EventStateStore();
+        CharacterStates = [Variables, MapNotes, Explored, QuestHistory, CutsceneHistory, ChatCooldowns, EventState];
         Copy = copy;
         BankVaults = bankVaults ?? new MemoryBankVaults();
         EventStage = new EventStage();
@@ -110,6 +125,27 @@ public sealed record ZoneServices
 
     /// <summary>Gets the variable store for character and world variables.</summary>
     public VariableStore Variables { get; }
+
+    /// <summary>Gets the per-character map notes store.</summary>
+    public MapNotesStore MapNotes { get; }
+
+    /// <summary>Gets the per-character explored map fog store.</summary>
+    public ExploredStore Explored { get; }
+
+    /// <summary>Gets the per-character quest history store.</summary>
+    public QuestHistoryStore QuestHistory { get; }
+
+    /// <summary>Gets the per-character cutscene history store.</summary>
+    public CutsceneHistoryStore CutsceneHistory { get; }
+
+    /// <summary>Gets the per-character chat cooldown store.</summary>
+    public ChatCooldownStore ChatCooldowns { get; }
+
+    /// <summary>Gets the per-character event runtime state store.</summary>
+    public EventStateStore EventState { get; }
+
+    /// <summary>Gets every per-character saved state store for this zone.</summary>
+    public IReadOnlyList<ICharacterSaveState> CharacterStates { get; }
 
     /// <summary>Gets the map the zone is a copy of, or <see langword="null"/> for a shared zone.</summary>
     public ZoneCopy? Copy { get; }
@@ -166,6 +202,7 @@ public sealed class ZoneServiceProvider : IServiceProvider
     /// <param name="variables">The variable store for character and world variables, or <see langword="null"/> for a new store.</param>
     /// <param name="copy">The map the zone is a copy of; <see langword="null"/> for a shared zone.</param>
     /// <param name="bankVaults">Where banks are kept, or <see langword="null"/> to keep them in memory.</param>
+    /// <param name="characterStates">The per-character saved stores, or <see langword="null"/> for fresh defaults.</param>
     public ZoneServiceProvider(
         TradeRegistry trades,
         PartyRegistry parties,
@@ -180,7 +217,8 @@ public sealed class ZoneServiceProvider : IServiceProvider
         IServiceProvider? fallback = null,
         VariableStore? variables = null,
         ZoneCopy? copy = null,
-        IBankVaults? bankVaults = null
+        IBankVaults? bankVaults = null,
+        IReadOnlyList<ICharacterSaveState>? characterStates = null
     )
         : this(
             new ZoneServices(
@@ -197,7 +235,8 @@ public sealed class ZoneServiceProvider : IServiceProvider
                 fallback,
                 variables,
                 copy,
-                bankVaults
+                bankVaults,
+                characterStates
             )
         ) { }
 
@@ -230,6 +269,13 @@ public sealed class ZoneServiceProvider : IServiceProvider
             _ when serviceType == typeof(GroundItemOptions) => Services.GroundItemOptions,
             _ when serviceType == typeof(CharacterSaveOptions) => Services.SaveOptions,
             _ when serviceType == typeof(VariableStore) => Services.Variables,
+            _ when serviceType == typeof(MapNotesStore) => Services.MapNotes,
+            _ when serviceType == typeof(ExploredStore) => Services.Explored,
+            _ when serviceType == typeof(QuestHistoryStore) => Services.QuestHistory,
+            _ when serviceType == typeof(CutsceneHistoryStore) => Services.CutsceneHistory,
+            _ when serviceType == typeof(ChatCooldownStore) => Services.ChatCooldowns,
+            _ when serviceType == typeof(EventStateStore) => Services.EventState,
+            _ when serviceType == typeof(IReadOnlyList<ICharacterSaveState>) => Services.CharacterStates,
             _ when serviceType == typeof(ZoneCopy) => Services.Copy,
             _ when serviceType == typeof(EventStage) => Services.EventStage,
             _ => Services.Fallback?.GetService(serviceType),

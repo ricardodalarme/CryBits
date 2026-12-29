@@ -114,20 +114,23 @@ public sealed partial class ChatSystem : ISystem
     private readonly IGameDay? _day;
     private readonly IChatModerationQuery? _moderation;
     private readonly IChatRoutingQuery? _routing;
+    private readonly ChatCooldownStore? _cooldowns;
     private readonly List<EntityHandle> _acceptedSenders = [];
 
     /// <summary>Initializes the chat system.</summary>
     /// <param name="moderation">The mute and ban seam, or <see langword="null"/> when none is attached.</param>
     /// <param name="routing">The party and trade audience seam, or <see langword="null"/> until W4-J.</param>
-    /// <param name="variables">Where waits between lines are kept.</param>
+    /// <param name="variables">The variables for channel conditions.</param>
     /// <param name="parties">The parties, for channel conditions.</param>
     /// <param name="day">The calendar, for channel conditions.</param>
+    /// <param name="cooldowns">Where waits between lines are kept.</param>
     public ChatSystem(
         IChatModerationQuery? moderation = null,
         IChatRoutingQuery? routing = null,
         VariableStore? variables = null,
         IPartyQuery? parties = null,
-        IGameDay? day = null
+        IGameDay? day = null,
+        ChatCooldownStore? cooldowns = null
     )
     {
         _variables = variables;
@@ -135,6 +138,7 @@ public sealed partial class ChatSystem : ISystem
         _day = day;
         _moderation = moderation;
         _routing = routing;
+        _cooldowns = cooldowns;
     }
 
     /// <inheritdoc />
@@ -303,12 +307,12 @@ public sealed partial class ChatSystem : ISystem
         }
 
         var now = context.Tick.Tick.Value;
-        var waitKey = channel is { WaitSeconds: > 0 } ? "rpg.chat.wait." + channel.Command : null;
+        var waitKey = channel is { WaitSeconds: > 0 } ? channel.Command : null;
         var wait = (long)(channel?.WaitSeconds ?? 0) * context.Tick.Rate.Hertz;
-        if (waitKey is not null && _variables is not null)
+        if (waitKey is not null && _cooldowns is not null)
         {
             // Ticks start again with the server, so a time further off than the wait is from before.
-            var ready = _variables.GetCharacterNumber(sender, waitKey);
+            var ready = _cooldowns.GetNumber(sender.Value, waitKey);
             if (ready > now && ready - now <= wait)
             {
                 Reject(context, actor, command.Sequence, CommandRejectionReason.OnCooldown);
@@ -332,7 +336,7 @@ public sealed partial class ChatSystem : ISystem
         var message = FixedString256.From(line);
         if (waitKey is not null)
         {
-            _variables?.SetNumber(VariableScope.Character, sender.Value, waitKey, now + wait);
+            _cooldowns?.SetNumber(sender.Value, waitKey, now + wait);
         }
 
         var profile = world.Read<PlayerProfile>(actor);

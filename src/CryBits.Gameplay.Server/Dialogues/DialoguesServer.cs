@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Party;
@@ -24,7 +25,8 @@ public sealed class DialoguesServer : IServerModule
                 ZoneServiceLookup.Optional<VariableStore>(services),
                 ZoneServiceLookup.Require<PartyRegistry>(services),
                 ZoneServiceLookup.Optional<IGameDay>(services),
-                server.Registry<PlaceRegistrations>().Resolve(services)
+                server.Registry<PlaceRegistrations>().Resolve(services),
+                ZoneServiceLookup.Optional<QuestHistoryStore>(services)
             ))
             .SendEvent(
                 static (in DialogueShownEvent f, IEventViewer viewer) =>

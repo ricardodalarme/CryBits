@@ -1,6 +1,7 @@
 using CryBits.Gameplay.Server.Services;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Simulation.Modules;
+using CryBits.Simulation.State;
 
 namespace CryBits.Gameplay.Server.Saving;
 
@@ -14,7 +15,8 @@ public sealed class SavingServer : IServerModule
         server.AddSystem(services => new CharacterSaveSystem(
             ZoneServiceLookup.Require<ICharacterSaveSink>(services),
             ZoneServiceLookup.OptionalValue<CharacterSaveOptions>(services),
-            variables: ZoneServiceLookup.Optional<VariableStore>(services)
+            variables: ZoneServiceLookup.Optional<VariableStore>(services),
+            characterStates: ZoneServiceLookup.Optional<IReadOnlyList<ICharacterSaveState>>(services)
         ));
     }
 }

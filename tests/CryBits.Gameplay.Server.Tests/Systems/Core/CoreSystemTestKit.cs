@@ -330,6 +330,8 @@ internal static class CoreSystemTestKit
         world.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCycleTicks));
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         world.Add(handle, PathFollow.Empty);
+        world.Add(handle, default(Shared.Death.DeathLocation));
+        world.Add(handle, default(Shared.Death.RespawnLocation));
 
         zone.Spatial.Add(handle, new Position(CoreZone.Map, tile.ToWorldCenter(), Direction.Down), collidable: false);
         return handle;

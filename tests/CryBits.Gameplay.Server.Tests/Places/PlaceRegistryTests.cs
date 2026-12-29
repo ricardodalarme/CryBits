@@ -75,6 +75,7 @@ public sealed class PlaceRegistryTests
         );
 
         var variables = new VariableStore();
+        var eventState = new EventStateStore();
         var world = RpgWorld.Create();
         var spatial = new ZoneSpatialIndex();
         var boundary = new BuffersPhaseBoundary(world);
@@ -87,7 +88,8 @@ public sealed class PlaceRegistryTests
             ),
             new Party.PartyRegistry(Party.PartyRules.Default),
             new Domain.RecordingSaveSink(),
-            variables: variables
+            variables: variables,
+            characterStates: [variables, eventState]
         );
 
         // First EventSystem starts the command and waits with saved state.
@@ -100,7 +102,7 @@ public sealed class PlaceRegistryTests
         boundary.Commands.Clear();
 
         Assert.Equal([""], seenStates);
-        var saved = variables.GetText(VariableScope.Character, world.Entities.Key(player).Value, "rpg.event");
+        var saved = eventState.GetText(world.Entities.Key(player).Value, "run");
         Assert.Contains("ready", saved, StringComparison.Ordinal);
         Assert.True(world.Read<EventViews>(player).Prompt.IsOpen);
 
@@ -115,10 +117,7 @@ public sealed class PlaceRegistryTests
 
         Assert.Equal(["", "ready"], seenStates);
         Assert.False(world.Read<EventViews>(player).Prompt.IsOpen);
-        Assert.Equal(
-            string.Empty,
-            variables.GetText(VariableScope.Character, world.Entities.Key(player).Value, "rpg.event")
-        );
+        Assert.Equal(string.Empty, eventState.GetText(world.Entities.Key(player).Value, "run"));
     }
 
     [Fact]

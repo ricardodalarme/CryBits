@@ -86,6 +86,7 @@ public sealed class DialogueSystem : IDescribedSystem
     private readonly VariableStore? _variables;
     private readonly IPartyQuery? _parties;
     private readonly PlaceRegistry _places;
+    private readonly QuestHistoryStore? _questHistory;
 
     /// <summary>Initializes the system.</summary>
     /// <param name="reservations">The trade reservations, so a hand-in cannot take an offered item.</param>
@@ -94,13 +95,15 @@ public sealed class DialogueSystem : IDescribedSystem
     /// <param name="parties">Optional party query for dialogue conditions.</param>
     /// <param name="day">The game day, for conditions that read it.</param>
     /// <param name="places">Optional place registry for opening shops, banks, crafting and game places.</param>
+    /// <param name="questHistory">Optional quest history store for repeatable quest prerequisites.</param>
     public DialogueSystem(
         IInventoryReservationQuery? reservations = null,
         IItemHistoryJournal? history = null,
         VariableStore? variables = null,
         IPartyQuery? parties = null,
         IGameDay? day = null,
-        PlaceRegistry? places = null
+        PlaceRegistry? places = null,
+        QuestHistoryStore? questHistory = null
     )
     {
         _day = day;
@@ -109,6 +112,7 @@ public sealed class DialogueSystem : IDescribedSystem
         _variables = variables;
         _parties = parties;
         _places = places ?? PlaceRegistry.Empty;
+        _questHistory = questHistory;
     }
 
     /// <inheritdoc />
@@ -409,7 +413,8 @@ public sealed class DialogueSystem : IDescribedSystem
                     out nextLog,
                     out experience,
                     out reason,
-                    _day
+                    _day,
+                    _questHistory
                 )
             )
             {
@@ -432,7 +437,8 @@ public sealed class DialogueSystem : IDescribedSystem
                     _parties,
                     out nextLog,
                     out reason,
-                    _day
+                    _day,
+                    _questHistory
                 )
             )
             {
@@ -483,7 +489,8 @@ public sealed class DialogueSystem : IDescribedSystem
                 _variables,
                 _parties,
                 context.Tick,
-                _day
+                _day,
+                _questHistory
             )
         )
         {
@@ -503,7 +510,8 @@ public sealed class DialogueSystem : IDescribedSystem
             parties: _parties,
             random: ConditionRandom.For(context, actor, 0),
             tick: context.Tick,
-            day: _day
+            day: _day,
+            questHistory: _questHistory
         );
         return ConditionEvaluator.EvaluateAll(in condCtx, node.Conditions).Passed;
     }
@@ -521,7 +529,8 @@ public sealed class DialogueSystem : IDescribedSystem
                 _variables,
                 _parties,
                 context.Tick,
-                _day
+                _day,
+                _questHistory
             )
         )
         {
@@ -541,7 +550,8 @@ public sealed class DialogueSystem : IDescribedSystem
             parties: _parties,
             random: DeterministicRandom.Create(seed),
             tick: context.Tick,
-            day: _day
+            day: _day,
+            questHistory: _questHistory
         );
         return ConditionEvaluator.EvaluateAll(in condCtx, choice.Conditions).Passed;
     }

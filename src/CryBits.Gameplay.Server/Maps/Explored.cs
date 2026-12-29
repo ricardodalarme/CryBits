@@ -1,42 +1,37 @@
 using System.Globalization;
-using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Maps;
 
 namespace CryBits.Gameplay.Server.Maps;
 
 /// <summary>
-/// What characters have explored of maps, kept with their variables so it is saved and moved with them.
+/// What characters have explored of maps, stored in their own <see cref="ExploredStore"/> save section.
 /// </summary>
 public static class Explored
 {
-    /// <summary>The start of the variable keys that hold it.</summary>
-    public const string KeyPrefix = "sys.seen.";
-
     /// <summary>One chunk of a map as text, empty when nothing in it was explored.</summary>
-    public static string Chunk(VariableStore variables, EntityKey character, MapId map, int chunkX, int chunkY)
+    public static string Chunk(ExploredStore explored, EntityKey character, MapId map, int chunkX, int chunkY)
     {
-        ArgumentNullException.ThrowIfNull(variables);
-        return variables.GetText(VariableScope.Character, character.Value, Key(map, chunkX, chunkY));
+        ArgumentNullException.ThrowIfNull(explored);
+        return explored.GetText(character.Value, Key(map, chunkX, chunkY));
     }
 
     /// <summary>Whether a character has explored a tile.</summary>
-    public static bool Has(VariableStore variables, EntityKey character, MapId map, TilePosition tile)
+    public static bool Has(ExploredStore explored, EntityKey character, MapId map, TilePosition tile)
     {
         var x = ExploredCells.CellOf(tile.X);
         var y = ExploredCells.CellOf(tile.Y);
         return ExploredCells.IsSet(
-            Chunk(variables, character, map, ExploredCells.ChunkOf(x), ExploredCells.ChunkOf(y)),
+            Chunk(explored, character, map, ExploredCells.ChunkOf(x), ExploredCells.ChunkOf(y)),
             ExploredCells.IndexOf(x, y)
         );
     }
 
     /// <summary>Uncovers the cells around a tile, inside the map.</summary>
-    public static void Reveal(VariableStore variables, EntityKey character, MapId map, TileRect bounds, TilePosition at)
+    public static void Reveal(ExploredStore explored, EntityKey character, MapId map, TileRect bounds, TilePosition at)
     {
-        ArgumentNullException.ThrowIfNull(variables);
+        ArgumentNullException.ThrowIfNull(explored);
         const int Reach = ExploredCells.RevealTiles;
         var left = ExploredCells.CellOf(Math.Max(bounds.X, at.X - Reach));
         var right = ExploredCells.CellOf(Math.Min(bounds.X + bounds.Width - 1, at.X + Reach));
@@ -48,7 +43,7 @@ public static class Explored
             for (var chunkX = ExploredCells.ChunkOf(left); chunkX <= ExploredCells.ChunkOf(right); chunkX++)
             {
                 var key = Key(map, chunkX, chunkY);
-                var stored = variables.GetText(VariableScope.Character, character.Value, key);
+                var stored = explored.GetText(character.Value, key);
                 if (stored.Length == ExploredCells.TextLength)
                 {
                     stored.CopyTo(chunk);
@@ -83,14 +78,14 @@ public static class Explored
 
                 if (changed)
                 {
-                    _ = variables.SetText(VariableScope.Character, character.Value, key, new string(chunk));
+                    _ = explored.SetText(character.Value, key, new string(chunk));
                 }
             }
         }
     }
 
     private static string Key(MapId map, int chunkX, int chunkY) =>
-        string.Create(CultureInfo.InvariantCulture, $"{KeyPrefix}{map.Value:N}.{Part(chunkX)}.{Part(chunkY)}");
+        string.Create(CultureInfo.InvariantCulture, $"{map.Value:N}.{Part(chunkX)}.{Part(chunkY)}");
 
     // A key holds no minus sign.
     private static string Part(int value) =>

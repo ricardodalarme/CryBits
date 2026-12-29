@@ -1,8 +1,6 @@
 using System.Globalization;
-using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Maps;
 
 namespace CryBits.Gameplay.Server.Maps;
@@ -13,21 +11,17 @@ namespace CryBits.Gameplay.Server.Maps;
 public readonly record struct MapNote(WorldPosition Position, string Text);
 
 /// <summary>
-/// The notes players write on maps. They are kept with the character's variables, so they are saved, loaded
-/// and moved between zones with the character.
+/// The notes players write on maps, stored in their own <see cref="MapNotesStore"/> save section.
 /// </summary>
 public static class MapNotes
 {
-    /// <summary>The start of the variable keys that hold them.</summary>
-    public const string KeyPrefix = "sys.note.";
-
     /// <summary>The notes a character has on a map.</summary>
-    public static IEnumerable<MapNote> On(VariableStore variables, EntityKey character, MapId map)
+    public static IEnumerable<MapNote> On(MapNotesStore notes, EntityKey character, MapId map)
     {
-        ArgumentNullException.ThrowIfNull(variables);
+        ArgumentNullException.ThrowIfNull(notes);
         for (var slot = 0; slot < SetMapNote.MaxPerMap; slot++)
         {
-            if (TryRead(variables, character, Key(map, slot), out var note))
+            if (TryRead(notes, character, Key(map, slot), out var note))
             {
                 yield return note;
             }
@@ -36,14 +30,14 @@ public static class MapNotes
 
     /// <summary>Writes a note, replacing the one at the same place.</summary>
     /// <returns><see langword="false"/> when the map holds as many notes as it may.</returns>
-    public static bool Add(VariableStore variables, EntityKey character, MapId map, WorldPosition at, string text)
+    public static bool Add(MapNotesStore notes, EntityKey character, MapId map, WorldPosition at, string text)
     {
-        ArgumentNullException.ThrowIfNull(variables);
+        ArgumentNullException.ThrowIfNull(notes);
         string? free = null;
         for (var slot = 0; slot < SetMapNote.MaxPerMap; slot++)
         {
             var key = Key(map, slot);
-            if (!TryRead(variables, character, key, out var note))
+            if (!TryRead(notes, character, key, out var note))
             {
                 free ??= key;
             }
@@ -55,8 +49,7 @@ public static class MapNotes
         }
 
         return free is not null
-            && variables.SetText(
-                VariableScope.Character,
+            && notes.SetText(
                 character.Value,
                 free,
                 string.Create(CultureInfo.InvariantCulture, $"{at.X} {at.Y} {Clean(text)}")
@@ -65,15 +58,15 @@ public static class MapNotes
 
     /// <summary>Takes away the note at a place.</summary>
     /// <returns><see langword="false"/> when there is none there.</returns>
-    public static bool Remove(VariableStore variables, EntityKey character, MapId map, WorldPosition at)
+    public static bool Remove(MapNotesStore notes, EntityKey character, MapId map, WorldPosition at)
     {
-        ArgumentNullException.ThrowIfNull(variables);
+        ArgumentNullException.ThrowIfNull(notes);
         for (var slot = 0; slot < SetMapNote.MaxPerMap; slot++)
         {
             var key = Key(map, slot);
-            if (TryRead(variables, character, key, out var note) && note.Position == at)
+            if (TryRead(notes, character, key, out var note) && note.Position == at)
             {
-                _ = variables.SetText(VariableScope.Character, character.Value, key, string.Empty);
+                notes.Remove(character.Value, key);
                 return true;
             }
         }
@@ -82,7 +75,7 @@ public static class MapNotes
     }
 
     private static string Key(MapId map, int slot) =>
-        string.Create(CultureInfo.InvariantCulture, $"{KeyPrefix}{map.Value:N}.{slot}");
+        string.Create(CultureInfo.InvariantCulture, $"{map.Value:N}.{slot}");
 
     // Line breaks and other controls would break the window that shows the note.
     private static string Clean(string text)
@@ -91,9 +84,9 @@ public static class MapNotes
         return clean.Length <= SetMapNote.MaxTextLength ? clean : clean[..SetMapNote.MaxTextLength];
     }
 
-    private static bool TryRead(VariableStore variables, EntityKey character, string key, out MapNote note)
+    private static bool TryRead(MapNotesStore notes, EntityKey character, string key, out MapNote note)
     {
-        var parts = variables.GetText(VariableScope.Character, character.Value, key).Split(' ', 3);
+        var parts = notes.GetText(character.Value, key).Split(' ', 3);
         if (
             parts.Length == 3
             && int.TryParse(parts[0], CultureInfo.InvariantCulture, out var x)

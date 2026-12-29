@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Cutscenes;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Movement;
@@ -33,9 +35,15 @@ public sealed class EventsServer : IServerModule
                 ZoneServiceLookup.Optional<IGameDay>(services),
                 ZoneServiceLookup.Optional<ZoneCopy>(services),
                 server.Registry<EventCommandRegistrations>().Handlers,
-                server.Registry<PlaceRegistrations>().Resolve(services)
+                server.Registry<PlaceRegistrations>().Resolve(services),
+                ZoneServiceLookup.Optional<EventStateStore>(services),
+                ZoneServiceLookup.Optional<CutsceneHistoryStore>(services),
+                ZoneServiceLookup.Optional<QuestHistoryStore>(services)
             ))
-            .AddSystem(services => new EventTriggerSystem(ZoneServiceLookup.Optional<VariableStore>(services)))
+            .AddSystem(services => new EventTriggerSystem(
+                ZoneServiceLookup.Optional<VariableStore>(services),
+                ZoneServiceLookup.Optional<EventStateStore>(services)
+            ))
             .SendEvent<EventCueEvent, EventShown>(ShowCue);
     }
 

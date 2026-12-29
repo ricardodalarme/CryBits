@@ -61,6 +61,7 @@ public static class TickLoopBuilder
     /// <param name="staffProfiles">The tick-boundary queue that refreshes online staff profiles, or <see langword="null"/>.</param>
     /// <param name="moderation">The tick-local mute view that advances with each tick, or <see langword="null"/>.</param>
     /// <param name="tuning">Bounds and policies, or <see langword="null"/> for the defaults.</param>
+    /// <param name="characterStates">The per-character saved state stores, or <see langword="null"/>.</param>
     /// <returns>The tick loop, not yet started.</returns>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
@@ -96,7 +97,8 @@ public static class TickLoopBuilder
         OnlinePlayers? online,
         StaffProfileRefreshQueue? staffProfiles,
         ModerationCache? moderation,
-        TickTuning? tuning = null
+        TickTuning? tuning = null,
+        IReadOnlyList<ICharacterSaveState>? characterStates = null
     )
     {
         ArgumentNullException.ThrowIfNull(persistence);
@@ -135,7 +137,12 @@ public static class TickLoopBuilder
         var observers = new ObserverDirectory();
         var router = new EventRouter(sessions, content, tickSessions, observers, sends, metrics, moduleEvents);
         var partyNotices = new PartyNotices(parties, new PartyObserverPort(observers, router, world, logger));
-        var mapViews = new MapViews(new MapObserverPort(observers, router, world, content), variables, parties);
+        var mapViews = new MapViews(
+            new MapObserverPort(observers, router, world, content),
+            parties,
+            characterStates?.OfType<MapNotesStore>().FirstOrDefault(),
+            characterStates?.OfType<ExploredStore>().FirstOrDefault()
+        );
         var groups = parties is null ? null : new PartyMapCopyGroups(parties);
         var replicator = new Replicator(
             tickSessions,
@@ -235,6 +242,18 @@ public static class TickLoopBuilder
             protocolErrors: router
         );
 
+        var undoable = new List<ITickUndo>(states.Undoable);
+        if (characterStates is not null)
+        {
+            foreach (var store in characterStates)
+            {
+                if (store is ITickUndo undo && !undoable.Any(existing => ReferenceEquals(existing, undo)))
+                {
+                    undoable.Add(undo);
+                }
+            }
+        }
+
         var pipeline = new ServerTickPipeline(
             ingress,
             directory,
@@ -246,7 +265,7 @@ public static class TickLoopBuilder
             replicator,
             router,
             spawnStep: placement,
-            shared: states.Undoable
+            shared: undoable
         )
         {
             ClockOffset = server.ClockOffset,

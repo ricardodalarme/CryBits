@@ -1,5 +1,4 @@
 using CryBits.Gameplay.Server.Services;
-using CryBits.Gameplay.Server.Variables;
 using CryBits.Simulation.Modules;
 
 namespace CryBits.Gameplay.Server.Cutscenes;
@@ -11,6 +10,6 @@ public sealed class CutscenesServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server.AddSystem(services => new CutsceneSystem(ZoneServiceLookup.Optional<VariableStore>(services)));
+        server.AddSystem(services => new CutsceneSystem(ZoneServiceLookup.Optional<CutsceneHistoryStore>(services)));
     }
 }

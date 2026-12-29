@@ -4,7 +4,6 @@ using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Requests;
-using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
@@ -28,13 +27,13 @@ namespace CryBits.Gameplay.Server.Cutscenes;
 )]
 public sealed class CutsceneSystem : ISystem
 {
-    private readonly VariableStore? _variables;
+    private readonly CutsceneHistoryStore? _history;
 
     /// <summary>Creates the system.</summary>
-    /// <param name="variables">Where scenes left in the middle are remembered.</param>
-    public CutsceneSystem(VariableStore? variables = null)
+    /// <param name="history">Where scenes left in the middle are remembered.</param>
+    public CutsceneSystem(CutsceneHistoryStore? history = null)
     {
-        _variables = variables;
+        _history = history;
     }
 
     /// <inheritdoc />
@@ -148,8 +147,8 @@ public sealed class CutsceneSystem : ISystem
     {
         var owner = context.World.Entities.Key(player).Value;
         if (
-            _variables is null
-            || !_variables.TryGet(VariableScope.Character, owner, CutsceneStarter.Unfinished, out var left)
+            _history is null
+            || !_history.TryGet(owner, CutsceneStarter.Unfinished, out var left)
             || left.TextValue is not { Length: > 0 } text
             || !context.World.Has<Position>(player)
         )
@@ -157,7 +156,7 @@ public sealed class CutsceneSystem : ISystem
             return;
         }
 
-        _variables.SetText(VariableScope.Character, owner, CutsceneStarter.Unfinished, string.Empty);
+        _history.Remove(owner, CutsceneStarter.Unfinished);
         var parts = text.Split(':');
         if (
             parts.Length == 2
@@ -190,12 +189,7 @@ public sealed class CutsceneSystem : ISystem
 
     private void Clear(World world, EntityHandle watcher)
     {
-        _variables?.SetText(
-            VariableScope.Character,
-            world.Entities.Key(watcher).Value,
-            CutsceneStarter.Unfinished,
-            string.Empty
-        );
+        _history?.Remove(world.Entities.Key(watcher).Value, CutsceneStarter.Unfinished);
         using var write = world.Write<CutsceneWatch>(watcher);
         write.Value = default;
     }

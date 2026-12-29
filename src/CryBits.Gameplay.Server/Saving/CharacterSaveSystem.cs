@@ -20,6 +20,7 @@ using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.State;
 
 namespace CryBits.Gameplay.Server.Saving;
 
@@ -349,7 +350,7 @@ public sealed class CharacterSaveSystem : ISystem
 {
     private readonly ICharacterSaveSink _sink;
     private readonly ICharacterSaveDiagnostics? _diagnostics;
-    private readonly VariableStore? _variables;
+    private readonly IReadOnlyList<ICharacterSaveState> _characterStates;
     private readonly TrackedCharacter[] _tracked;
 
     // Scratch for the lists of one character, so a list that did not change costs no allocation.
@@ -366,14 +367,18 @@ public sealed class CharacterSaveSystem : ISystem
     /// </param>
     /// <param name="variables">
     /// The variable store whose character variables are captured into the <c>rpg.variables</c> save section,
-    /// or <see langword="null"/> when variables are unused.
+    /// or <see langword="null"/> when variables are unused or supplied through <paramref name="characterStates"/>.
+    /// </param>
+    /// <param name="characterStates">
+    /// Every per-character saved state store whose section is captured alongside the entity's saved components.
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <see langword="null"/>.</exception>
     public CharacterSaveSystem(
         ICharacterSaveSink sink,
         CharacterSaveOptions? options = null,
         ICharacterSaveDiagnostics? diagnostics = null,
-        VariableStore? variables = null
+        VariableStore? variables = null,
+        IReadOnlyList<ICharacterSaveState>? characterStates = null
     )
     {
         ArgumentNullException.ThrowIfNull(sink);
@@ -383,7 +388,7 @@ public sealed class CharacterSaveSystem : ISystem
         _sink = sink;
         Options = resolved;
         _diagnostics = diagnostics;
-        _variables = variables;
+        _characterStates = characterStates ?? (variables is not null ? [variables] : []);
         _tracked = new TrackedCharacter[resolved.TrackedPlayerCapacity];
     }
 
@@ -750,9 +755,12 @@ public sealed class CharacterSaveSystem : ISystem
         _sections.Clear();
         var scope = new SaveScope(context.Content, context.Tick.Tick);
         world.Components.CaptureSaved(world, handle, in scope, _sections);
-        if (_variables?.CaptureCharacterSection(key) is { } variables)
+        for (var index = 0; index < _characterStates.Count; index++)
         {
-            _sections.Add(variables);
+            if (_characterStates[index].CaptureCharacterSection(key) is { } section)
+            {
+                _sections.Add(section);
+            }
         }
 
         var equipment = world.Read<EquipmentState>(handle);

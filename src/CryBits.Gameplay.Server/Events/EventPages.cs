@@ -17,16 +17,26 @@ namespace CryBits.Gameplay.Server.Events;
 internal sealed class EventPages
 {
     private readonly VariableStore _variables;
+    private readonly EventStateStore _state;
     private readonly IPartyQuery? _parties;
     private readonly IGameDay? _day;
+    private readonly QuestHistoryStore? _questHistory;
     private readonly Dictionary<(Guid Placement, EventPage Page), ImmutableArray<Condition>> _conditions = [];
     private readonly List<EventView> _views = [];
 
-    internal EventPages(VariableStore variables, IPartyQuery? parties, IGameDay? day)
+    internal EventPages(
+        VariableStore variables,
+        EventStateStore state,
+        IPartyQuery? parties,
+        IGameDay? day,
+        QuestHistoryStore? questHistory = null
+    )
     {
         _variables = variables;
+        _state = state;
         _parties = parties;
         _day = day;
+        _questHistory = questHistory;
     }
 
     internal void Reset() => _conditions.Clear();
@@ -145,16 +155,14 @@ internal sealed class EventPages
             parties: _parties,
             random: random,
             tick: context.Tick,
-            day: _day
+            day: _day,
+            questHistory: _questHistory
         );
         return ConditionEvaluator.EvaluateAll(in condition, conditions).Passed;
     }
 
     internal bool TryParked(EntityKey key, EventPlacement placement, EventDefinition definition, out EventRun run) =>
-        EventRun.TryRead(
-            _variables.GetText(VariableScope.Character, key.Value, EventRun.ParkedKey(placement.Key)),
-            out run
-        )
+        EventRun.TryRead(_state.GetText(key.Value, EventRun.ParkedKey(placement.Key)), out run)
         && run.Event == definition.Id.Value
         && run.Page < definition.Pages.Length;
 

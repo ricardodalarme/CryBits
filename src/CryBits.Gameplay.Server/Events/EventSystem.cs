@@ -13,6 +13,8 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Cutscenes;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
@@ -106,6 +108,9 @@ public sealed partial class EventSystem : IDescribedSystem
     internal const int SettleTicks = TickRate.DefaultHertz;
 
     private readonly VariableStore _variables;
+    private readonly EventStateStore _state;
+    private readonly CutsceneHistoryStore? _cutscenes;
+    private readonly QuestHistoryStore? _questHistory;
     private readonly IPartyQuery? _parties;
     private readonly EventStage _stage;
     private readonly PressurePlates _plates;
@@ -123,7 +128,7 @@ public sealed partial class EventSystem : IDescribedSystem
     private readonly IGameDay? _day;
 
     /// <summary>Initializes the system.</summary>
-    /// <param name="variables">Where switches, variables and running events are kept.</param>
+    /// <param name="variables">Where game maker switches and variables are kept.</param>
     /// <param name="parties">Optional party query for conditions.</param>
     /// <param name="stage">What other systems read to walk characters and keep shops open for events.</param>
     /// <param name="reservations">The trade reservations, so finishing a quest cannot take an offered item.</param>
@@ -132,6 +137,9 @@ public sealed partial class EventSystem : IDescribedSystem
     /// <param name="copy">The map this zone is a private or party copy of, or <see langword="null"/> for a shared zone.</param>
     /// <param name="commands">The handlers of the game's event commands, or <see langword="null"/> for the built-in ones.</param>
     /// <param name="places">The registered places a command can open, or <see langword="null"/> for none.</param>
+    /// <param name="state">Where running/parked events, trigger queues, and chat command cooldowns are kept.</param>
+    /// <param name="cutscenes">Where cutscenes remember who has seen them and which one is unfinished.</param>
+    /// <param name="questHistory">Where completed and repeatable quest history is kept.</param>
     public EventSystem(
         VariableStore? variables = null,
         IPartyQuery? parties = null,
@@ -141,10 +149,16 @@ public sealed partial class EventSystem : IDescribedSystem
         IGameDay? day = null,
         Simulation.Zones.ZoneCopy? copy = null,
         EventCommandHandlers? commands = null,
-        PlaceRegistry? places = null
+        PlaceRegistry? places = null,
+        EventStateStore? state = null,
+        CutsceneHistoryStore? cutscenes = null,
+        QuestHistoryStore? questHistory = null
     )
     {
         _variables = variables ?? new VariableStore();
+        _state = state ?? new EventStateStore();
+        _cutscenes = cutscenes;
+        _questHistory = questHistory;
         _parties = parties;
         _stage = stage ?? new EventStage();
         _reservations = reservations;
@@ -152,7 +166,7 @@ public sealed partial class EventSystem : IDescribedSystem
         _day = day;
         _commands = commands ?? EventCommandHandlers.BuiltIn;
         _places = places ?? PlaceRegistry.Empty;
-        Pages = new EventPages(_variables, _parties, _day);
+        Pages = new EventPages(_variables, _state, _parties, _day, _questHistory);
         _plates = new PressurePlates(_variables, copy);
     }
 
@@ -238,10 +252,10 @@ public sealed partial class EventSystem : IDescribedSystem
         var dead = world.Has<VitalPools>(actor) && world.Read<VitalPools>(actor).IsDead;
 
         // A player who is back to a character that stayed in the world has just joined too.
-        if (_variables.GetSwitch(VariableScope.Character, key.Value, EventTriggers.Fresh))
+        if (_state.GetSwitch(key.Value, EventTriggers.Fresh))
         {
             session.Entered = context.Tick.Tick.Value;
-            _variables.SetSwitch(VariableScope.Character, key.Value, EventTriggers.Fresh, false);
+            _state.SetSwitch(key.Value, EventTriggers.Fresh, false);
         }
 
         if (session.Sighted != actor)
@@ -262,7 +276,7 @@ public sealed partial class EventSystem : IDescribedSystem
             && views.Count == 0
             && !views.Prompt.IsOpen
             && !HasRun(key)
-            && !EventTriggers.TryPeek(_variables, key, out _)
+            && !EventTriggers.TryPeek(_state, key, out _)
             && (context.Commands is not { } typed || typed.Get<PlayerCommand<SendChat>>().IsEmpty)
         )
         {
@@ -441,19 +455,19 @@ public sealed partial class EventSystem : IDescribedSystem
         if (parked)
         {
             run = stopped;
-            _variables.SetText(VariableScope.Character, key.Value, EventRun.ParkedKey(placement.Key), string.Empty);
+            _state.Remove(key.Value, EventRun.ParkedKey(placement.Key));
         }
 
-        return _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, run.Write());
+        return _state.SetText(key.Value, EventRun.Key, run.Write());
     }
 
     // Starts the oldest thing waiting for this player that still has a page for it.
     private bool TryNext(in SystemContext context, EntityHandle actor, EntityKey key, out EventRun run)
     {
         run = default;
-        while (EventTriggers.TryPeek(_variables, key, out var entry))
+        while (EventTriggers.TryPeek(_state, key, out var entry))
         {
-            EventTriggers.Pop(_variables, key);
+            EventTriggers.Pop(_state, key);
             var found = false;
             if (!EventTriggers.TryReadOccurrence(entry, out var id, out var trigger, out var about))
             {
@@ -511,7 +525,7 @@ public sealed partial class EventSystem : IDescribedSystem
             return TryPage(context, run, out _, out var page) && page.Trigger == EventTrigger.Death;
         }
 
-        return EventTriggers.TryPeek(_variables, key, out var entry)
+        return EventTriggers.TryPeek(_state, key, out var entry)
             && EventTriggers.TryReadOccurrence(entry, out _, out var trigger, out _)
             && trigger == EventTrigger.Death;
     }
@@ -560,6 +574,7 @@ public sealed partial class EventSystem : IDescribedSystem
             key,
             definition,
             _variables,
+            _state,
             _parties,
             _stage,
             _day,
@@ -572,7 +587,9 @@ public sealed partial class EventSystem : IDescribedSystem
             views,
             this,
             session,
-            _places
+            _places,
+            _cutscenes,
+            _questHistory
         );
         if (!_commands.TryAnswer(in commandContext, answered, command.Command, out var next))
         {
@@ -755,6 +772,7 @@ public sealed partial class EventSystem : IDescribedSystem
                 key,
                 definition,
                 _variables,
+                _state,
                 _parties,
                 _stage,
                 _day,
@@ -767,7 +785,9 @@ public sealed partial class EventSystem : IDescribedSystem
                 views,
                 this,
                 session,
-                _places
+                _places,
+                _cutscenes,
+                _questHistory
             );
             if (!_commands.TryRun(in commandContext, command, out var result))
             {
@@ -916,18 +936,16 @@ public sealed partial class EventSystem : IDescribedSystem
     private bool TryRun(EntityKey key, out EventRun run)
     {
         run = default;
-        return _variables.TryGet(VariableScope.Character, key.Value, EventRun.Key, out var value)
-            && EventRun.TryRead(value.TextValue, out run);
+        return _state.TryGet(key.Value, EventRun.Key, out var value) && EventRun.TryRead(value.TextValue, out run);
     }
 
-    private void Save(EntityKey key, in EventRun run) =>
-        _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, run.Write());
+    private void Save(EntityKey key, in EventRun run) => _state.SetText(key.Value, EventRun.Key, run.Write());
 
     private void Remember(EntityKey key, bool marksShown)
     {
         if (marksShown)
         {
-            _variables.SetSwitch(VariableScope.Character, key.Value, ChatCommands.Shown, true);
+            _state.SetSwitch(key.Value, ChatCommands.Shown, true);
         }
     }
 
@@ -938,7 +956,7 @@ public sealed partial class EventSystem : IDescribedSystem
         session.TakenSince = -1;
         session.HeldSince = -1;
         session.Looped = false;
-        _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, string.Empty);
+        _state.Remove(key.Value, EventRun.Key);
         session.Taken = 0;
         session.SceneStep = -1;
         session.Dirty = true;

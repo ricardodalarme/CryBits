@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Services;
@@ -16,7 +17,8 @@ public sealed class QuestsServer : IServerModule
         server.AddSystem(services => new QuestSystem(
             ZoneServiceLookup.Require<PartyRegistry>(services),
             ZoneServiceLookup.Optional<VariableStore>(services),
-            ZoneServiceLookup.Optional<IGameDay>(services)
+            ZoneServiceLookup.Optional<IGameDay>(services),
+            ZoneServiceLookup.Optional<QuestHistoryStore>(services)
         ));
     }
 }

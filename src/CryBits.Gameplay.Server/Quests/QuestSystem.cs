@@ -37,16 +37,24 @@ public sealed class QuestSystem : ISystem
 
     private readonly VariableStore? _variables;
     private readonly IGameDay? _day;
+    private readonly QuestHistoryStore? _history;
 
     /// <summary>Creates the system.</summary>
     /// <param name="parties">The parties, whose members share kills.</param>
-    /// <param name="variables">The variables that variable goals read and that remember repeats.</param>
+    /// <param name="variables">The variables that variable goals read.</param>
     /// <param name="day">What day it is, which brings daily quests back.</param>
-    public QuestSystem(PartyRegistry? parties = null, VariableStore? variables = null, IGameDay? day = null)
+    /// <param name="history">Where completed and repeatable quest history is kept.</param>
+    public QuestSystem(
+        PartyRegistry? parties = null,
+        VariableStore? variables = null,
+        IGameDay? day = null,
+        QuestHistoryStore? history = null
+    )
     {
         _day = day;
         _parties = parties;
         _variables = variables;
+        _history = history;
     }
 
     /// <inheritdoc />
@@ -153,7 +161,7 @@ public sealed class QuestSystem : ISystem
     // A finished quest that repeats leaves the log when it is due, so it is offered and taken as if new.
     private void Reopen(in SystemContext context)
     {
-        if (_variables is null)
+        if (_history is null)
         {
             return;
         }
@@ -180,16 +188,16 @@ public sealed class QuestSystem : ISystem
 
                 // The first sight only notes the day, so the player sees the quest finished before it goes.
                 var finished = QuestRules.FinishedKey(entry.Quest);
-                var day = _variables.GetNumber(VariableScope.Character, owner, finished);
+                var day = _history.GetNumber(owner, finished);
                 if (day == 0)
                 {
-                    _variables.SetNumber(VariableScope.Character, owner, finished, _day?.Today ?? 1);
+                    _history.SetNumber(owner, finished, _day?.Today ?? 1);
                 }
                 else if (quest.Repeat == QuestRepeat.Always || (_day is not null && _day.Today > day))
                 {
                     // Quests that require this one still find that it was finished.
-                    _variables.SetNumber(VariableScope.Character, owner, QuestRules.EverKey(entry.Quest), 1);
-                    _variables.SetNumber(VariableScope.Character, owner, finished, 0);
+                    _history.SetNumber(owner, QuestRules.EverKey(entry.Quest), 1);
+                    _history.Remove(owner, finished);
                     next = next.With(slot, default);
                 }
             }

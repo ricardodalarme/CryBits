@@ -67,7 +67,8 @@ public readonly ref struct ConditionContext
         IPartyQuery? parties = null,
         DeterministicRandom? random = null,
         TickContext? tick = null,
-        IGameDay? day = null
+        IGameDay? day = null,
+        QuestHistoryStore? questHistory = null
     )
         : this(
             world,
@@ -79,6 +80,7 @@ public readonly ref struct ConditionContext
             random is { } generator ? new StrongBox<DeterministicRandom>(generator) : null,
             tick,
             day,
+            questHistory,
             evaluation: null
         ) { }
 
@@ -92,6 +94,7 @@ public readonly ref struct ConditionContext
         StrongBox<DeterministicRandom>? random,
         TickContext? tick,
         IGameDay? day,
+        QuestHistoryStore? questHistory,
         ConditionEvaluation? evaluation
     )
     {
@@ -104,6 +107,7 @@ public readonly ref struct ConditionContext
         Random = random;
         Tick = tick;
         Day = day;
+        QuestHistory = questHistory;
         Evaluation = evaluation;
     }
 
@@ -137,10 +141,13 @@ public readonly ref struct ConditionContext
     /// <summary>Optional game day provider for daily formulas.</summary>
     public IGameDay? Day { get; }
 
+    /// <summary>Optional quest history store for repeatable quest prerequisites.</summary>
+    public QuestHistoryStore? QuestHistory { get; }
+
     internal ConditionEvaluation? Evaluation { get; }
 
     internal ConditionContext WithEvaluation(ConditionEvaluation evaluation) =>
-        new(World, Content, Actor, Target, Variables, Parties, Random, Tick, Day, evaluation);
+        new(World, Content, Actor, Target, Variables, Parties, Random, Tick, Day, QuestHistory, evaluation);
 }
 
 /// <summary>Evaluates one concrete <see cref="Condition"/> record type.</summary>

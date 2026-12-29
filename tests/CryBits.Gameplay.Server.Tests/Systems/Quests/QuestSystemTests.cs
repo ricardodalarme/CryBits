@@ -521,7 +521,7 @@ public sealed class QuestSystemTests
         zone.AcceptQuest(player, chore);
         MarkDone(zone, player, chore);
         var day = new Day { Today = 100 };
-        var system = new QuestSystem(variables: zone.Variables, day: day);
+        var system = new QuestSystem(variables: zone.Variables, day: day, history: zone.QuestHistory);
 
         bool Run()
         {
@@ -534,7 +534,10 @@ public sealed class QuestSystemTests
         Assert.Equal(sameDay, Run());
         day.Today = 101;
         Assert.Equal(nextDay, Run());
-        Assert.Equal(QuestState.Available, QuestRules.State(zone.World, zone.Content, player, after, zone.Variables));
+        Assert.Equal(
+            QuestState.Available,
+            QuestRules.State(zone.World, zone.Content, player, after, zone.Variables, questHistory: zone.QuestHistory)
+        );
     }
 
     private sealed class Day : IGameDay

@@ -15,10 +15,10 @@ namespace CryBits.Gameplay.Server.Events;
 internal static class ChatCommands
 {
     // Whether the running command has done something its player could see, which keeps its cooldown.
-    internal const string Shown = "rpg.cmd.shown";
+    internal const string Shown = "cmd.shown";
 
     internal static string CooldownKey(Guid definition) =>
-        string.Create(CultureInfo.InvariantCulture, $"rpg.cd.{definition:N}");
+        string.Create(CultureInfo.InvariantCulture, $"cd.{definition:N}");
 }
 
 // The commands a maker adds to the chat.
@@ -80,7 +80,7 @@ public sealed partial class EventSystem
 
                 var now = context.Tick.Tick.Value;
                 var wait = (long)page.CooldownSeconds * context.Tick.Rate.Hertz;
-                var ready = _variables.GetCharacterNumber(key, ChatCommands.CooldownKey(id));
+                var ready = _state.GetNumber(key.Value, ChatCommands.CooldownKey(id));
 
                 // Ticks start again with the server, so a time further off than the wait is from before.
                 if (ready > now && ready - now <= wait)
@@ -91,10 +91,10 @@ public sealed partial class EventSystem
 
                 if (wait > 0)
                 {
-                    _variables.SetNumber(VariableScope.Character, key.Value, ChatCommands.CooldownKey(id), now + wait);
+                    _state.SetNumber(key.Value, ChatCommands.CooldownKey(id), now + wait);
                 }
 
-                _variables.SetSwitch(VariableScope.Character, key.Value, ChatCommands.Shown, false);
+                _state.SetSwitch(key.Value, ChatCommands.Shown, false);
                 Save(key, new EventRun(id, id, index, 0, Applied: false));
                 return;
             }

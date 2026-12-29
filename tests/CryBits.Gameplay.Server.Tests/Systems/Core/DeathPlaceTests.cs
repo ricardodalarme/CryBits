@@ -21,12 +21,11 @@ public sealed class DeathPlaceTests
             additional: [new LevelingSystem(), new DeathSystem(variables: variables)]
         );
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(9, 9), hp: 0);
-        var key = zone.World.Entities.Key(player);
         long respawnAt = 16 + (Content.Rules.DeathRules.DefaultRespawnSeconds * 30);
 
         zone.RunPhase(SystemPhase.PostSimulation, 16);
 
-        Assert.True(DeathPlace.TryGet(variables, key, out var map, out var tile));
+        Assert.True(DeathPlace.TryGet(zone.World, player, out var map, out var tile));
         Assert.Equal(CoreZone.Map, map);
         Assert.Equal(new TilePosition(9, 9), tile);
 
@@ -34,7 +33,7 @@ public sealed class DeathPlaceTests
         zone.RunPhase(SystemPhase.PostSimulation, respawnAt);
         zone.RunPhase(SystemPhase.PostSimulation, respawnAt + 8);
         Assert.NotEqual(new TilePosition(9, 9), zone.World.Read<Position>(player).Tile);
-        Assert.True(DeathPlace.TryGet(variables, key, out _, out _));
+        Assert.True(DeathPlace.TryGet(zone.World, player, out _, out _));
 
         using (var write = zone.World.Write<Position>(player))
         {
@@ -46,6 +45,6 @@ public sealed class DeathPlaceTests
             zone.RunPhase(SystemPhase.PostSimulation, tick);
         }
 
-        Assert.False(DeathPlace.TryGet(variables, key, out _, out _));
+        Assert.False(DeathPlace.TryGet(zone.World, player, out _, out _));
     }
 }

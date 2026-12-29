@@ -216,7 +216,8 @@ internal sealed class QuestStateConditionHandler : IConditionHandler<QuestStateC
             context.Variables,
             context.Parties,
             context.Tick,
-            context.Day
+            context.Day,
+            context.QuestHistory
         ) == condition.State;
 }
 

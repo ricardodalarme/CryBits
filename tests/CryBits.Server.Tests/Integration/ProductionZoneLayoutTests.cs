@@ -1148,6 +1148,8 @@ public sealed class ProductionZoneLayoutTests
             RpgShared.Model.Components.NumberOf<AreaView>(),
             RpgShared.Model.Components.NumberOf<AreaFriends>(),
             RpgShared.Model.Components.NumberOf<Gameplay.Shared.Summons.SummonState>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Death.DeathLocation>(),
+            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Death.RespawnLocation>(),
         ];
 
     /// <summary>Creates a player with every component the production systems read.</summary>

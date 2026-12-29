@@ -1,7 +1,5 @@
 using CryBits.Content.Definitions;
-using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Characters;
 
 namespace CryBits.Gameplay.Server.Variables;
 
@@ -30,23 +28,5 @@ public static class CharacterVariables
                     + " could not all be read. What was read is used, the saved data is kept as it is, and changes made to variables in this session are not saved."
             );
         }
-    }
-
-    /// <summary>The name style a character saved in its variables.</summary>
-    /// <param name="variables">The world variable store, or <see langword="null"/>.</param>
-    /// <param name="characterId">The character identity.</param>
-    /// <returns>The saved title and colour, or a blank style.</returns>
-    public static NameStyle ReadNameStyle(VariableStore? variables, Guid characterId)
-    {
-        if (variables is null)
-        {
-            return default;
-        }
-
-        var character = new EntityKey(characterId);
-        return new NameStyle(
-            FixedString64.From(variables.GetText(VariableScope.Character, characterId, NameStyle.TitleVariable)),
-            (uint)variables.GetCharacterNumber(character, NameStyle.ColorVariable)
-        );
     }
 }

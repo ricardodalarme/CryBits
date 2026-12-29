@@ -449,12 +449,20 @@ public sealed class EventSceneTests
 
         var style = game.World.World.Read<NameStyle>(player);
         Assert.Equal(("event.title", 0xFFFFD700u), (style.Title.ToString(), style.Color));
-        var character = game.World.World.Entities.Key(player);
+        var saved = new List<ModuleSaveSection>();
+        var scope = new SaveScope(game.World.Content, new CryBits.Core.Time.Tick(1));
+        game.World.World.Components.CaptureSaved(game.World.World, player, in scope, saved);
+        var section = Assert.Single(saved, s => s.Name == "rpg.name_style");
+        using (var write = game.World.World.Write<NameStyle>(player))
+        {
+            write.Value = default;
+        }
+
+        Assert.True(game.World.World.Components.TryRestoreSaved(game.World.World, player, in scope, section));
         Assert.Equal(
-            "event.title",
-            game.World.Variables.GetText(VariableScope.Character, character.Value, NameStyle.TitleVariable)
+            ("event.title", 0xFFFFD700u),
+            (game.World.World.Read<NameStyle>(player).Title.ToString(), game.World.World.Read<NameStyle>(player).Color)
         );
-        Assert.Equal(0xFFFFD700L, game.World.Variables.GetCharacterNumber(character, NameStyle.ColorVariable));
     }
 
     [Fact]

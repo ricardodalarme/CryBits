@@ -24,7 +24,8 @@ public static class QuestRules
         VariableStore? variables = null,
         IPartyQuery? parties = null,
         TickContext? tick = null,
-        IGameDay? day = null
+        IGameDay? day = null,
+        QuestHistoryStore? questHistory = null
     )
     {
         if (!content.Definitions.Get<QuestDefinition>().TryGet(id, out var quest))
@@ -56,7 +57,8 @@ public static class QuestRules
                     variables: variables,
                     parties: parties,
                     tick: tick,
-                    day: day
+                    day: day,
+                    questHistory: questHistory
                 );
                 if (!ConditionEvaluator.EvaluateAll(in condCtx, quest.CompleteConditions).Passed)
                 {
@@ -70,7 +72,7 @@ public static class QuestRules
         var required =
             quest.Requires is not { } before
             || (log.IndexOf(before) is >= 0 and var index && log[index].Done)
-            || variables?.GetNumber(VariableScope.Character, world.Entities.Key(actor).Value, EverKey(before)) > 0;
+            || questHistory?.GetNumber(world.Entities.Key(actor).Value, EverKey(before)) > 0;
         if (!required || Level(world, actor) < quest.MinLevel)
         {
             return QuestState.Locked;
@@ -85,7 +87,8 @@ public static class QuestRules
                 variables: variables,
                 parties: parties,
                 tick: tick,
-                day: day
+                day: day,
+                questHistory: questHistory
             );
             if (!ConditionEvaluator.EvaluateAll(in condCtx, quest.StartConditions).Passed)
             {
@@ -149,10 +152,10 @@ public static class QuestRules
 
     // The day a repeatable quest was handed in, and whether it ever was.
     internal static string FinishedKey(ContentId<QuestDefinition> quest) =>
-        FormattableString.Invariant($"rpg.quest.{quest.Value:N}.day");
+        FormattableString.Invariant($"{quest.Value:N}.day");
 
     internal static string EverKey(ContentId<QuestDefinition> quest) =>
-        FormattableString.Invariant($"rpg.quest.{quest.Value:N}.done");
+        FormattableString.Invariant($"{quest.Value:N}.done");
 
     public static bool Holds(
         World world,
@@ -162,12 +165,13 @@ public static class QuestRules
         VariableStore? variables = null,
         IPartyQuery? parties = null,
         TickContext? tick = null,
-        IGameDay? day = null
+        IGameDay? day = null,
+        QuestHistoryStore? questHistory = null
     ) =>
         Level(world, actor) >= condition.MinLevel
         && (
             condition.Quest is not { } quest
-            || State(world, content, actor, quest, variables, parties, tick, day) == condition.Is
+            || State(world, content, actor, quest, variables, parties, tick, day, questHistory) == condition.Is
         );
 
     /// <summary>How many of an item an entity carries.</summary>
