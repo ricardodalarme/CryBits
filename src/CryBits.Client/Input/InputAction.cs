@@ -123,9 +123,6 @@ public readonly record struct InputAction(string Name)
     /// <summary>Press to open or close the list of gestures.</summary>
     public static InputAction Emotes { get; } = new(nameof(Emotes));
 
-    /// <summary>Press to look at the targeted player, or at one's own card.</summary>
-    public static InputAction Profile { get; } = new(nameof(Profile));
-
     /// <summary>Press to put a link to the item under the pointer in the chat box.</summary>
     public static InputAction LinkItem { get; } = new(nameof(LinkItem));
 
@@ -181,7 +178,6 @@ public static class InputActions
         InputAction.TargetClear,
         InputAction.Map,
         InputAction.Emotes,
-        InputAction.Profile,
         InputAction.LinkItem,
         InputAction.Crafting,
     ];

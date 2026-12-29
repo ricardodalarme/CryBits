@@ -2,6 +2,7 @@ using CryBits.Client.Interface;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Shared.Progression;
 
 namespace CryBits.Client.Combat;
 
@@ -46,9 +47,6 @@ public sealed class TargetWindow(ScreenContext context) : ClientWindow(context)
         return Context.Names.Of(target.Key);
     }
 
-    // Zero is unknown: a player is never told another player's level.
     private static int Level(ReplicaEntity target) =>
-        target.Progression is { Level: > 0 } progression ? progression.Level
-        : target.Kind == EntityKind.Player ? 0
-        : 1;
+        target.Kind == EntityKind.Player ? target.Get<ShownLevel>().Level : 1;
 }

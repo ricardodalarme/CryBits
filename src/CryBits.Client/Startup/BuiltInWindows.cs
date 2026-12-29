@@ -14,7 +14,6 @@ using CryBits.Client.Modules;
 using CryBits.Client.Party;
 using CryBits.Client.Progression;
 using CryBits.Client.Quests;
-using CryBits.Client.Screens;
 using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Settings;
 using CryBits.Client.Shops;
@@ -155,8 +154,6 @@ public sealed class BuiltInWindows : IClientModule
             .AddWindow("rpg.settings", context => new SettingsWindow(context))
             .AddWindow("rpg.dialogue", context => new DialogueWindow(context))
             .AddWindow("rpg.key_bindings", context => new KeyBindingsWindow(context))
-            // Before the heads-up display, so Enter in the profile's box does not open the chat.
-            .AddWindow("rpg.profile", context => new ProfileWindow(context, new ProfileTarget(context)))
             .AddWindow("rpg.emotes", context => new EmoteWindow(context))
             // Before the heads-up display, so Enter in the map's boxes does not open the chat.
             .AddWindow("rpg.map", context => new MapWindow(context))
@@ -174,14 +171,5 @@ public sealed class BuiltInWindows : IClientModule
             .AddWindow("rpg.shop", context => new ShopWindow(context))
             .AddWindow("rpg.hotbar", context => new HotbarWindow(context))
             .AddWindow("rpg.minimap", context => new MinimapWindow(context));
-    }
-
-    // The profile asks only for the targeted player's key, so it never names the combat feature.
-    private sealed class ProfileTarget(ScreenContext context) : ITargetedPlayer
-    {
-        public EntityKey Key =>
-            context.State<PlayerTarget>() is { Entity: { Kind: EntityKind.Player } target }
-                ? target.Key
-                : EntityKey.Empty;
     }
 }

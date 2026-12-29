@@ -63,6 +63,23 @@ public sealed class WhatClientsSeeTests
     }
 
     [Fact]
+    public void A_client_sees_another_players_level_as_it_changes()
+    {
+        var seen = new Seen();
+
+        Assert.Equal(3, seen.Other.Get<ShownLevel>().Level);
+
+        seen.Change(zone =>
+        {
+            using var progression = zone.World.Write<ProgressionState>(seen.OtherHandle);
+            progression.Value = progression.Value with { Level = 4 };
+        });
+
+        Assert.Equal(4, seen.Other.Get<ShownLevel>().Level);
+        Assert.Null(seen.Other.Progression);
+    }
+
+    [Fact]
     public void A_client_sees_only_the_worn_items_that_change_another_players_look()
     {
         var seen = new Seen();
@@ -216,7 +233,7 @@ public sealed class WhatClientsSeeTests
     private static readonly Dictionary<string, int> Limits = new()
     {
         ["self spawn"] = 220,
-        ["other spawn"] = 157,
+        ["other spawn"] = 162,
         ["npc spawn"] = 108,
         ["ground item spawn"] = 77,
         ["move"] = 13,

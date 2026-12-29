@@ -225,6 +225,7 @@ internal static class ReplicationTestKit
         _ = zone.World.Add(handle, EquipmentState.Empty);
         _ = zone.World.Add(handle, HotbarState.Empty);
         _ = zone.World.Add(handle, AreaFriends.Empty);
+        _ = zone.World.Add(handle, default(ShownLevel));
         Index(zone, handle);
         return handle;
     }

@@ -1,6 +1,4 @@
-using CryBits.Client.Events;
 using CryBits.Client.Modules;
-using CryBits.Gameplay.Shared.Social;
 
 namespace CryBits.Client.Social;
 
@@ -8,14 +6,5 @@ namespace CryBits.Client.Social;
 public sealed class SocialClient : IClientModule
 {
     /// <inheritdoc />
-    public void Configure(ClientBuilder client) =>
-        client
-            .AddState(context => new PlayerNames(context))
-            .HandleEvent<InspectionNotice>(
-                static (seen, events) => events.Publish(PlayerInspectedRaised.Create(events.KeyOf(seen.Viewer), seen))
-            )
-            .HandleClientEvent<PlayerInspectedRaised>(
-                (inspected, context) => context.Window<ProfileWindow>().Read(inspected)
-            )
-            .HandleClientEvent<ReplicaResetRaised>((_, context) => context.Window<ProfileWindow>().ResetFromReplica());
+    public void Configure(ClientBuilder client) => client.AddState(context => new PlayerNames(context));
 }

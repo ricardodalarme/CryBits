@@ -26,7 +26,6 @@ using CryBits.Gameplay.Server.Quests;
 using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Services;
 using CryBits.Gameplay.Server.Shops;
-using CryBits.Gameplay.Server.Social;
 using CryBits.Gameplay.Server.Spawning;
 using CryBits.Gameplay.Server.Spells;
 using CryBits.Gameplay.Server.Statuses;
@@ -129,7 +128,6 @@ public sealed class RpgServer : IServerModule
             static s => s.Game.AddServer<CutscenesServer>(),
             static s => s.Game.AddServer<QuestsServer>(),
             static s => s.Game.AddServer<ChatServer>(),
-            static s => s.Game.AddServer<SocialServer>(),
             static s => s.Game.AddServer<SpawningServer>(),
             static s => s.Game.AddServer<ProgressionServer>(),
             static s => s.Game.AddServer<DeathServer>(),

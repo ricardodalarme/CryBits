@@ -1,6 +1,5 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Content.Definitions.Items;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
@@ -20,7 +19,7 @@ using CryBits.Gameplay.Shared.Spells;
 
 namespace CryBits.Gameplay.Server.Tests.Social;
 
-/// <summary>Gestures and what players may see of each other.</summary>
+/// <summary>Gestures.</summary>
 public sealed class SocialTests
 {
     private static readonly ContentId<EmoteDefinition> Wave = new(new Guid("e0000000-0000-4000-8000-000000000001"));
@@ -28,7 +27,6 @@ public sealed class SocialTests
     private static readonly ContentId<VisualEffectDefinition> Balloon = new(
         new Guid("e0000000-0000-4000-8000-0000000000e1")
     );
-    private static readonly ContentId<ItemDefinition> Sword = new(new Guid("e0000000-0000-4000-8000-0000000000f1"));
 
     private static ChatZone NewZone() =>
         new(
@@ -64,11 +62,10 @@ public sealed class SocialTests
         zone.World.Add(player, new Appearance(CoreSystemTestKit.Asset, 0, 0, 0, 0));
         zone.World.Add(player, Emote.None);
         zone.World.Add(player, default(Casting));
-        zone.World.Add(player, default(ProfileCard));
         zone.World.Add(player, default(CutsceneWatch));
-        zone.World.Add(player, new ProgressionState() with { Level = 4 });
+        zone.World.Add(player, new ProgressionState());
         zone.World.Add(player, InventoryState.Empty);
-        zone.World.Add(player, EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(Sword, 1)));
+        zone.World.Add(player, EquipmentState.Empty);
         return player;
     }
 
@@ -116,75 +113,6 @@ public sealed class SocialTests
         zone.Run(200);
         Assert.Equal(CommandRejectionReason.InCombat, Refused(zone));
         Assert.Empty(zone.Events<VisualCueEvent>().ToArray());
-    }
-
-    /// <summary>Another player sees only what is open; the words about oneself are kept and saved.</summary>
-    [Fact]
-    public void Looking_at_a_player_shows_only_what_is_open()
-    {
-        var zone = NewZone();
-        var alice = Player(zone, 1, "Alice");
-        var bruna = Player(zone, 2, "Bruna");
-
-        zone.Boundary.Commands.Add(new PlayerCommand<InspectPlayer>(alice, 1, new InspectPlayer(bruna)));
-        zone.Run(100);
-        var seen = Assert.Single(zone.Events<PlayerInspectedEvent>().ToArray());
-        Assert.Equal((alice, "Bruna", 4, true), (seen.Viewer, seen.Name.ToString(), seen.Level, seen.ShowsEquipment));
-        Assert.Equal(Sword, seen.Items[(int)EquipmentSlot.Weapon]);
-
-        zone.Boundary.Commands.Add(
-            new PlayerCommand<SetProfile>(bruna, 2, new SetProfile("  I  like fires ", true, true))
-        );
-        zone.Run(101);
-        zone.Boundary.Commands.Add(new PlayerCommand<InspectPlayer>(alice, 3, new InspectPlayer(bruna)));
-        zone.Run(102);
-        seen = Assert.Single(zone.Events<PlayerInspectedEvent>().ToArray());
-        Assert.Equal(("I like fires", 0, false), (seen.About.ToString(), seen.Level, seen.ShowsEquipment));
-        Assert.True(seen.Items[(int)EquipmentSlot.Weapon].IsEmpty);
-
-        var card = zone.World.Read<ProfileCard>(bruna);
-        var scope = new SaveScope(zone.Content, default);
-        Assert.Equal(card, ProfileCard.Load(ProfileCard.Save(card, scope), default, scope));
-    }
-
-    /// <summary>Words longer than the card holds are refused and nothing changes.</summary>
-    [Fact]
-    public void Words_that_are_too_long_are_refused()
-    {
-        var zone = NewZone();
-        var player = Player(zone, 1, "Alice");
-
-        zone.Boundary.Commands.Add(
-            new PlayerCommand<SetProfile>(
-                player,
-                1,
-                new SetProfile(new string('a', ProfileCard.MaxAbout + 1), false, false)
-            )
-        );
-        zone.Run(100);
-
-        Assert.Equal(CommandRejectionReason.InvalidMessage, Refused(zone));
-        Assert.True(zone.World.Read<ProfileCard>(player).About.IsEmpty);
-    }
-
-    /// <summary>Characters that need more room than the card has are refused, and hidden ones are dropped.</summary>
-    [Fact]
-    public void Words_are_kept_whole_or_refused_and_hidden_characters_are_dropped()
-    {
-        var zone = NewZone();
-        var player = Player(zone, 1, "Alice");
-
-        zone.Boundary.Commands.Add(
-            new PlayerCommand<SetProfile>(player, 1, new SetProfile(new string('\u706B', 110), false, false))
-        );
-        zone.Run(100);
-        Assert.Equal(CommandRejectionReason.InvalidMessage, Refused(zone));
-
-        zone.Boundary.Commands.Add(
-            new PlayerCommand<SetProfile>(player, 2, new SetProfile("fi\u202Ere\u200Bs", false, false))
-        );
-        zone.Run(101);
-        Assert.Equal("fires", zone.World.Read<ProfileCard>(player).About.ToString());
     }
 
     /// <summary>Nobody gestures during a cutscene, and ending a pose does not shorten the wait.</summary>

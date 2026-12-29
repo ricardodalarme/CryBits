@@ -23,10 +23,21 @@ public sealed class ProgressionServer : IServerModule
             ))
             .AddSystem<LevelingSystem>()
             .View(Effective)
+            .View(Level)
+            .ResendWhenChanged<ProgressionState, ShownLevel>()
             // The stats a player sees include what is equipped, so new equipment is a new progression.
             .ResendWhenChanged<EquipmentState, ProgressionState>()
             .SendEvent(static (in ExperienceAwardedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity))
             .SendEvent(static (in LevelUpEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
+    }
+
+    private static ShownLevel? Level(in ViewContext context)
+    {
+        var world = context.Zone.World;
+        // The owner already has its whole progression.
+        return !context.IsOwner && world.Has<ProgressionState>(context.Entity)
+            ? new ShownLevel(world.Read<ProgressionState>(context.Entity).Level)
+            : null;
     }
 
     // Each attribute is the class base plus spent points plus equipment, which is what combat and the vital

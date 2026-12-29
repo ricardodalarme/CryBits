@@ -1128,7 +1128,7 @@ public sealed class ProductionZoneLayoutTests
             RpgShared.Model.Components.NumberOf<GroundItem>(),
             RpgShared.Model.Components.NumberOf<DialogueSession>(),
             RpgShared.Model.Components.NumberOf<QuestLog>(),
-            RpgShared.Model.Components.NumberOf<Gameplay.Shared.Social.ProfileCard>(),
+            RpgShared.Model.Components.NumberOf<ShownLevel>(),
             RpgShared.Model.Components.NumberOf<CustomVitals>(),
             RpgShared.Model.Components.NumberOf<MapAreaContact>(),
             RpgShared.Model.Components.NumberOf<Gameplay.Shared.Statuses.ActiveStatuses>(),

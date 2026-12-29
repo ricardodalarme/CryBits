@@ -26,7 +26,6 @@ using CryBits.Gameplay.Shared.Professions;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Shared.Social;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Summons;
@@ -348,17 +347,6 @@ public sealed class EventContractTests
             new CraftingOpenedEvent(Entity, default, Tick),
             new CraftingClosedEvent(Entity, Tick),
             new ItemCraftedEvent(Entity, default, Tick),
-            new PlayerInspectedEvent(
-                Entity,
-                FixedString64.From("Hero"),
-                default,
-                default,
-                1,
-                true,
-                default,
-                default,
-                Tick
-            ),
             new DialogueShownEvent(Entity, default, default, 0, 0, Tick),
             new DialogueClosedEvent(Entity, Tick),
             new EventCueEvent(Entity, default, 0, 0, Tick),

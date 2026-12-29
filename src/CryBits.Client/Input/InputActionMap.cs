@@ -117,7 +117,6 @@ public sealed class InputActionMap
         Spells = B
         Map = N
         Emotes = G, GamepadStickLeft
-        Profile = V, GamepadBack
         """;
 
     /// <summary>Gets the controls bound to one action.</summary>
@@ -182,7 +181,6 @@ public sealed class InputActionMap
                     InputAction.TargetAlly,
                     InputAction.TargetClear,
                     InputAction.Emotes,
-                    InputAction.Profile,
                     InputAction.LinkItem,
                     InputAction.Crafting,
                 ]

@@ -14,7 +14,6 @@ using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Equipment;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Movement;
-using CryBits.Gameplay.Server.Social;
 using CryBits.Gameplay.Server.Tests.Ai;
 using CryBits.Gameplay.Server.Tests.Registration;
 using CryBits.Gameplay.Server.Vitals;
@@ -491,13 +490,7 @@ internal sealed class ChatZone
             SystemDescriptor.FromInstance(new InventorySystem()),
             SystemDescriptor.FromInstance(new EquipmentSystem()),
             descriptor,
-            .. emotes
-                ?
-                [
-                    SystemDescriptor.FromInstance(new EmoteSystem()),
-                    SystemDescriptor.FromInstance(new ProfileSystem(moderation)),
-                ]
-                : Array.Empty<SystemDescriptor>(),
+            .. emotes ? [SystemDescriptor.FromInstance(new EmoteSystem())] : Array.Empty<SystemDescriptor>(),
         ];
 
         Graph = SystemGraph.Build(World.Components, descriptors, Boundary);

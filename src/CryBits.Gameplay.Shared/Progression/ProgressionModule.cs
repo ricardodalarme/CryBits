@@ -14,6 +14,7 @@ public sealed class ProgressionModule : IGameModule
         ArgumentNullException.ThrowIfNull(game);
         game.AddComponent<ProgressionState>("rpg.progression", ProgressionNumber)
             .AddComponent<PendingLevelReward>()
+            .AddComponent<ShownLevel>()
             .AddCommand<AllocateStat>()
             .AddEvent<ExperienceAwardedEvent>()
             .AddEvent<LevelUpEvent>()
