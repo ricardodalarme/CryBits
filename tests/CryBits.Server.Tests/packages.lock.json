@@ -321,12 +321,12 @@
       "crybits.client": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Gameplay.Shared": "[1.0.0, )",
-          "CryBits.Networking": "[1.0.0, )",
-          "CryBits.Rendering": "[1.0.0, )",
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )",
+          "CryBits.Gameplay.Shared": "[0.8.0, )",
+          "CryBits.Networking": "[0.8.0, )",
+          "CryBits.Rendering": "[0.8.0, )",
           "Gum.MonoGame": "[2026.12.2.1, )",
           "MonoGame.Framework.DesktopGL": "[3.8.6.1, )",
           "NVorbis": "[0.10.4, )"
@@ -335,14 +335,14 @@
       "crybits.content": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "crybits.content.pipeline": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )",
           "HarfBuzzSharp": "[8.3.1.3, )",
           "HarfBuzzSharp.NativeAssets.Linux": "[8.3.1.3, )",
           "Microsoft.CodeAnalysis.CSharp": "[5.12.0, )",
@@ -353,8 +353,8 @@
       "crybits.contracts": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "crybits.core": {
@@ -363,34 +363,34 @@
       "crybits.gameplay.server": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Gameplay.Shared": "[1.0.0, )",
-          "CryBits.Simulation": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )",
+          "CryBits.Gameplay.Shared": "[0.8.0, )",
+          "CryBits.Simulation": "[0.8.0, )"
         }
       },
       "crybits.gameplay.shared": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "crybits.networking": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )",
           "LiteNetLib": "[2.1.5, )"
         }
       },
       "crybits.persistence": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )",
           "Microsoft.EntityFrameworkCore": "[11.0.1, )",
           "Microsoft.EntityFrameworkCore.Sqlite": "[11.0.1, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )"
@@ -399,59 +399,59 @@
       "crybits.rendering": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Gameplay.Shared": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )",
+          "CryBits.Gameplay.Shared": "[0.8.0, )"
         }
       },
       "crybits.server": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Gameplay.Server": "[1.0.0, )",
-          "CryBits.Gameplay.Shared": "[1.0.0, )",
-          "CryBits.Networking": "[1.0.0, )",
-          "CryBits.Persistence": "[1.0.0, )",
-          "CryBits.Simulation": "[1.0.0, )",
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )",
+          "CryBits.Gameplay.Server": "[0.8.0, )",
+          "CryBits.Gameplay.Shared": "[0.8.0, )",
+          "CryBits.Networking": "[0.8.0, )",
+          "CryBits.Persistence": "[0.8.0, )",
+          "CryBits.Simulation": "[0.8.0, )",
           "Konscious.Security.Cryptography.Argon2": "[1.3.1, )"
         }
       },
       "crybits.server.app": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Server": "[1.0.0, )"
+          "CryBits.Server": "[0.8.0, )"
         }
       },
       "crybits.simulation": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "mining.client": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Client": "[1.0.0, )",
-          "Mining.Shared": "[1.0.0, )"
+          "CryBits.Client": "[0.8.0, )",
+          "Mining.Shared": "[0.8.0, )"
         }
       },
       "mining.server": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Gameplay.Server": "[1.0.0, )",
-          "CryBits.Simulation": "[1.0.0, )",
-          "Mining.Shared": "[1.0.0, )"
+          "CryBits.Gameplay.Server": "[0.8.0, )",
+          "CryBits.Simulation": "[0.8.0, )",
+          "Mining.Shared": "[0.8.0, )"
         }
       },
       "mining.shared": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Contracts": "[1.0.0, )"
+          "CryBits.Contracts": "[0.8.0, )"
         }
       },
       "Gum.MonoGame": {

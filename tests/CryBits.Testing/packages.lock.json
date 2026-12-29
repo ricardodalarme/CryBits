@@ -5,14 +5,14 @@
       "crybits.content": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "crybits.contracts": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "crybits.core": {
@@ -21,27 +21,27 @@
       "crybits.gameplay.server": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Gameplay.Shared": "[1.0.0, )",
-          "CryBits.Simulation": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )",
+          "CryBits.Gameplay.Shared": "[0.8.0, )",
+          "CryBits.Simulation": "[0.8.0, )"
         }
       },
       "crybits.gameplay.shared": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "crybits.simulation": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )"
         }
       }
     }

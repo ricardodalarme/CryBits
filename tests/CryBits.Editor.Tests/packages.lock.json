@@ -313,14 +313,14 @@
       "crybits.content": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "crybits.content.pipeline": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )",
           "HarfBuzzSharp": "[8.3.1.3, )",
           "HarfBuzzSharp.NativeAssets.Linux": "[8.3.1.3, )",
           "Microsoft.CodeAnalysis.CSharp": "[5.12.0, )",
@@ -331,8 +331,8 @@
       "crybits.contracts": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "crybits.core": {
@@ -346,12 +346,12 @@
           "Avalonia.Fonts.Inter": "[12.2.2, )",
           "Avalonia.Headless": "[12.2.2, )",
           "Avalonia.Skia": "[12.2.2, )",
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Content.Pipeline": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Gameplay.Shared": "[1.0.0, )",
-          "CryBits.Rendering": "[1.0.0, )",
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Content.Pipeline": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )",
+          "CryBits.Gameplay.Shared": "[0.8.0, )",
+          "CryBits.Rendering": "[0.8.0, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.1, )",
           "Nox.Avalonia": "[1.1.1, )",
           "Nox.Avalonia.PropertyGrid": "[1.1.1, )",
@@ -362,25 +362,24 @@
       "crybits.gameplay.shared": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )"
         }
       },
       "crybits.rendering": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Gameplay.Shared": "[1.0.0, )"
+          "CryBits.Content": "[0.8.0, )",
+          "CryBits.Contracts": "[0.8.0, )",
+          "CryBits.Core": "[0.8.0, )",
+          "CryBits.Gameplay.Shared": "[0.8.0, )"
         }
       },
       "mining.shared": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Gameplay.Shared": "[1.0.0, )"
+          "CryBits.Contracts": "[0.8.0, )"
         }
       },
       "Avalonia": {
