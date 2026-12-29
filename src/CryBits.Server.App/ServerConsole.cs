@@ -25,28 +25,26 @@ public sealed class ServerConsole : BackgroundService
     private readonly IHostApplicationLifetime? _lifetime;
     private readonly bool _exitOnEof;
 
-    /// <summary>Creates the console service for tests.</summary>
+    /// <summary>Creates the console service.</summary>
     /// <param name="admin">The administrative command service.</param>
+    /// <param name="options">The console settings, or <see langword="null"/> for defaults.</param>
+    /// <param name="lifetime">The host lifetime to stop when standard input closes, or <see langword="null"/>.</param>
     /// <param name="input">The input reader, or <see langword="null"/> for the process standard input.</param>
     /// <param name="output">The output writer, or <see langword="null"/> for the process standard output.</param>
     /// <exception cref="ArgumentNullException"><paramref name="admin"/> is <see langword="null"/>.</exception>
-    public ServerConsole(IAdminService admin, TextReader? input = null, TextWriter? output = null)
+    public ServerConsole(
+        IAdminService admin,
+        ServerConsoleOptions? options = null,
+        IHostApplicationLifetime? lifetime = null,
+        TextReader? input = null,
+        TextWriter? output = null
+    )
     {
         _admin = admin ?? throw new ArgumentNullException(nameof(admin));
         _input = input ?? Console.In;
         _output = output ?? Console.Out;
-    }
-
-    /// <summary>Creates the console service from the host services.</summary>
-    /// <param name="admin">The administrative command service.</param>
-    /// <param name="options">The console settings.</param>
-    /// <param name="lifetime">The host lifetime to stop when standard input closes.</param>
-    public ServerConsole(IAdminService admin, ServerConsoleOptions options, IHostApplicationLifetime lifetime)
-        : this(admin, input: null, output: null)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-        _lifetime = lifetime ?? throw new ArgumentNullException(nameof(lifetime));
-        _exitOnEof = options.ExitOnEof;
+        _lifetime = lifetime;
+        _exitOnEof = options?.ExitOnEof ?? false;
     }
 
     /// <inheritdoc />

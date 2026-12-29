@@ -29,7 +29,7 @@ public sealed class AdminConsoleTests
         var admin = TestAdmin.Create(new FakeSessionManager(), new RecordingWorldRuntime());
         var input = new StringReader("status\nkick Nobody\n");
         var output = new StringWriter();
-        var console = new ServerConsole(admin, input, output);
+        var console = new ServerConsole(admin, input: input, output: output);
 
         await console.StartAsync(TestContext.Current.CancellationToken);
         await console.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
@@ -46,7 +46,7 @@ public sealed class AdminConsoleTests
         var store = new FakePersistenceStoreFactory(new FakeAccountRepository(), new FakeCharacterRepository());
         var admin = TestAdmin.Create(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
         var output = new StringWriter();
-        var console = new ServerConsole(admin, new StringReader("status\n"), output);
+        var console = new ServerConsole(admin, input: new StringReader("status\n"), output: output);
 
         await console.StartAsync(TestContext.Current.CancellationToken);
         await console.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
@@ -64,7 +64,7 @@ public sealed class AdminConsoleTests
         var ct = TestContext.Current.CancellationToken;
         var admin = TestAdmin.Create(new FakeSessionManager(), new RecordingWorldRuntime());
         using var input = new BlockingReader();
-        var console = new ServerConsole(admin, input, new StringWriter());
+        var console = new ServerConsole(admin, input: input, output: new StringWriter());
 
         // Like the process console, this reader blocks the calling thread inside ReadLineAsync.
         await Task.Run(() => console.StartAsync(ct), ct).WaitAsync(TimeSpan.FromSeconds(1), ct);

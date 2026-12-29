@@ -42,22 +42,29 @@ if (!builder.Configuration.GetValue<bool>($"{ServerOptions.SectionName}:{nameof(
 
 builder.Services.AddCryBitsServer(builder.Configuration);
 builder.Services.AddSingleton(new ServerConsoleOptions(exitOnEof));
-builder.Services.AddHostedService(provider => new ServerConsole(
-    provider.GetRequiredService<CryBits.Server.Admin.IAdminService>(),
-    provider.GetRequiredService<ServerConsoleOptions>(),
-    provider.GetRequiredService<IHostApplicationLifetime>()
-));
+builder.Services.AddHostedService<ServerConsole>();
 builder.Services.AddHealthChecks().AddCheck<ServerHealthCheck>("server");
 
 // The host owns the graceful-shutdown budget; the server options feed it so one value governs both.
 var shutdownTimeoutSeconds = builder.Configuration.GetValue<int?>(
     $"{ServerOptions.SectionName}:{nameof(ServerOptions.ShutdownTimeoutSeconds)}"
 ) ?? new ServerOptions().ShutdownTimeoutSeconds;
+if (shutdownTimeoutSeconds <= 0)
+{
+    await Console
+        .Error.WriteLineAsync(
+            $"{ServerOptions.SectionName}:{nameof(ServerOptions.ShutdownTimeoutSeconds)} must be positive."
+        )
+        .ConfigureAwait(false);
+    Environment.ExitCode = 1;
+    return;
+}
+
 builder.Services.Configure<HostOptions>(options =>
     options.ShutdownTimeout = TimeSpan.FromSeconds(shutdownTimeoutSeconds)
 );
 
-var app = builder.Build();
+await using var app = builder.Build();
 
 var startupOptions = app.Services.GetRequiredService<IOptions<ServerOptions>>().Value;
 if (migrate)
@@ -116,7 +123,11 @@ await PersistenceBootstrapper.CreateIfMissingAsync(startupOptions);
 var schema = await PersistenceBootstrapper.VerifyAsync(startupOptions);
 if (schema.IsFailure)
 {
-    throw new InvalidOperationException("The database schema is not compatible with this build: " + schema.Error.Code);
+    await Console
+        .Error.WriteLineAsync("The database schema is not compatible with this build: " + schema.Error.Code)
+        .ConfigureAwait(false);
+    Environment.ExitCode = 1;
+    return;
 }
 
 ServerEndpoints.Map(app);
