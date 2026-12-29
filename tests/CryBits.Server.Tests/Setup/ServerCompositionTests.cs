@@ -3,6 +3,7 @@ using CryBits.Networking.Messages;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin;
+using CryBits.Server.Admin.Commands;
 using CryBits.Server.Metrics;
 using CryBits.Server.Options;
 using CryBits.Server.Replication;
@@ -24,6 +25,25 @@ namespace CryBits.Server.Tests.Setup;
 /// <summary>Verifies the composition root resolves the full graph with no ambient state.</summary>
 public sealed class ServerCompositionTests
 {
+    [Fact]
+    public async Task Container_validates_on_build_with_scopes_and_resolves_the_full_graph()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddCryBitsServer(BuildConfiguration());
+
+        await using var provider = services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }
+        );
+
+        Assert.NotNull(provider.GetRequiredService<ServerRuntime>());
+        Assert.NotNull(provider.GetRequiredService<IAdminService>());
+        Assert.NotNull(provider.GetRequiredService<TickLoop>());
+        Assert.NotNull(provider.GetRequiredService<IServerLoginEndpoint>());
+        Assert.NotNull(provider.GetRequiredService<ISessionActorFactory>());
+        Assert.NotEmpty(provider.GetServices<AdminCommandHandler>());
+    }
+
     [Fact]
     public async Task Resolves_the_full_graph()
     {
