@@ -1,4 +1,10 @@
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Services;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Simulation.Modules;
 
@@ -12,6 +18,16 @@ public sealed class GroundItemsServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
+            .AddSystem(services => new GroundItemSystem(
+                ZoneServiceLookup.Require<TradeRegistry>(services),
+                ZoneServiceLookup.Optional<GroundItemOptions>(services)?.DespawnTicks
+                    ?? GroundItemSystem.DefaultDespawnTicks,
+                ZoneServiceLookup.Optional<IItemCustodyJournal>(services),
+                ZoneServiceLookup.Optional<IItemHistoryJournal>(services),
+                ZoneServiceLookup.Require<PartyRegistry>(services),
+                ZoneServiceLookup.Optional<VariableStore>(services),
+                ZoneServiceLookup.Optional<IGameDay>(services)
+            ))
             .SendEvent(
                 static (in ItemDroppedEvent f, IEventViewer viewer) =>
                     viewer.Sees(f.Entity) && viewer.Sees(f.GroundItem)

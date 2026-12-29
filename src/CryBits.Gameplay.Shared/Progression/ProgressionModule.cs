@@ -2,13 +2,19 @@ using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Progression;
 
-/// <summary>The shared part of this feature: the commands and events that cross the network.</summary>
+/// <summary>The shared part of this feature: the components, commands and events that cross the network.</summary>
 public sealed class ProgressionModule : IGameModule
 {
+    private const ushort ProgressionNumber = 4;
+
     /// <inheritdoc />
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddCommand<AllocateStat>().AddEvent<ExperienceAwardedEvent>().AddEvent<LevelUpEvent>();
+        game.AddComponent<ProgressionState>("rpg.progression", ProgressionNumber)
+            .AddComponent<PendingLevelReward>()
+            .AddCommand<AllocateStat>()
+            .AddEvent<ExperienceAwardedEvent>()
+            .AddEvent<LevelUpEvent>();
     }
 }

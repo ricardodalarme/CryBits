@@ -1,3 +1,5 @@
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Services;
 using CryBits.Gameplay.Shared.Trade;
 using CryBits.Simulation.Modules;
 
@@ -11,6 +13,10 @@ public sealed class TradeServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
+            .AddSystem(services => new TradeSystem(
+                ZoneServiceLookup.Require<TradeRegistry>(services),
+                ZoneServiceLookup.Optional<IItemHistoryJournal>(services)
+            ))
             .SendEvent<TradeUpdatedEvent, TradeUpdatedEvent>(ShowTrade)
             .SendEvent(
                 static (in TradeCommittedEvent f, IEventViewer viewer) =>

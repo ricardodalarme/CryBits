@@ -12,6 +12,7 @@ public sealed class SummonsServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
+            .AddSystem<SummonSystem>()
             .SendEvent<SummonSpawnedEvent, SummonSpawnedEvent>(ShowSpawn)
             .SendEvent<SummonEndedEvent, SummonEndedEvent>(ShowEnded);
     }

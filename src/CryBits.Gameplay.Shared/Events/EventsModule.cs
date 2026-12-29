@@ -1,4 +1,5 @@
 using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Shared.Spawning;
 
 namespace CryBits.Gameplay.Shared.Events;
 
@@ -9,6 +10,11 @@ public sealed class EventsModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddCommand<Interact>().AddCommand<UseEvent>().AddCommand<AnswerEvent>().AddEvent<EventShown>();
+        game.AddComponent<EventViews>()
+            .AddComponent<HiddenNpcs>()
+            .AddCommand<Interact>()
+            .AddCommand<UseEvent>()
+            .AddCommand<AnswerEvent>()
+            .AddEvent<EventShown>();
     }
 }

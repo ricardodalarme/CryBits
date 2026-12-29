@@ -1,4 +1,7 @@
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
+using CryBits.Gameplay.Server.Services;
 using CryBits.Gameplay.Shared.Areas;
 using CryBits.Simulation.Modules;
 
@@ -16,6 +19,11 @@ public sealed class AreasServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
+            .AddVisibilityRule(new TrapVisibility())
+            .AddSystem(services => new AreaSystem(
+                ZoneServiceLookup.Require<PartyRegistry>(services),
+                server.Registry<PlaceRegistrations>().Resolve(services)
+            ))
             .View(ShowFriends)
             .SendEvent<AreaSpawnedEvent, AreaSpawnedEvent>(ShowSpawn)
             .SendEvent<AreaEffectEvent, AreaEffectEvent>(ShowEffect);

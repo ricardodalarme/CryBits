@@ -1,3 +1,10 @@
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
+using CryBits.Gameplay.Server.Services;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Simulation.Modules;
 
@@ -11,6 +18,14 @@ public sealed class CraftingServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
+            .AddPlace(new CraftingPlaceHandler())
+            .AddSystem(services => new CraftingSystem(
+                ZoneServiceLookup.Require<TradeRegistry>(services),
+                ZoneServiceLookup.Optional<IItemHistoryJournal>(services),
+                ZoneServiceLookup.Optional<VariableStore>(services),
+                ZoneServiceLookup.Require<PartyRegistry>(services),
+                ZoneServiceLookup.Optional<IGameDay>(services)
+            ))
             .SendEvent(
                 static (in CraftingOpenedEvent f, IEventViewer viewer) =>
                     f.Entity == viewer.Player && viewer.Sees(f.Entity)

@@ -1,8 +1,11 @@
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Services;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Simulation.Modules;
+using CryBits.Simulation.Zones;
 
 namespace CryBits.Gameplay.Server.Spawning;
 
@@ -13,7 +16,14 @@ public sealed class SpawningServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server.View(Drawn).SendEvent(static (in EntityRespawnedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
+        server
+            .AddSystem(services => new NpcSpawnSystem(
+                ZoneServiceLookup.Optional<ZoneCopy>(services),
+                ZoneServiceLookup.Optional<EventStage>(services)
+            ))
+            .AddSystem<NpcRespawnSystem>()
+            .View(Drawn)
+            .SendEvent(static (in EntityRespawnedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
     }
 
     // An NPC and a ground item store no appearance (ADR-050): it comes from their definition.

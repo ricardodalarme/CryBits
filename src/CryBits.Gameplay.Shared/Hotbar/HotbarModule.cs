@@ -9,6 +9,6 @@ public sealed class HotbarModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddCommand<UseHotbar>().AddCommand<BindHotbar>();
+        game.AddComponent<HotbarState>().AddCommand<UseHotbar>().AddCommand<BindHotbar>();
     }
 }

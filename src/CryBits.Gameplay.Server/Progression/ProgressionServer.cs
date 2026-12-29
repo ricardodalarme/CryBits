@@ -1,3 +1,6 @@
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Services;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
@@ -14,6 +17,11 @@ public sealed class ProgressionServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
+            .AddSystem(services => new LevelRewardSystem(
+                ZoneServiceLookup.Require<TradeRegistry>(services),
+                ZoneServiceLookup.Optional<IItemHistoryJournal>(services)
+            ))
+            .AddSystem<LevelingSystem>()
             .View(Effective)
             // The stats a player sees include what is equipped, so new equipment is a new progression.
             .ResendWhenChanged<EquipmentState, ProgressionState>()

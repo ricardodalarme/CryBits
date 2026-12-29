@@ -9,6 +9,6 @@ public sealed class ChatModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddCommand<SendChat>().AddEvent<ChatLine>();
+        game.AddComponent<Emote>().AddCommand<SendChat>().AddEvent<ChatLine>();
     }
 }

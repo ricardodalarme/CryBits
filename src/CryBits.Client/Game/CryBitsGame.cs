@@ -537,7 +537,8 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
             _graph.Runtime.Events,
             _world,
             _graph.World,
-            () => _graph.Game.Snapshot
+            () => _graph.Game.Snapshot,
+            _graph.Modules.Client.Cue
         );
     }
 

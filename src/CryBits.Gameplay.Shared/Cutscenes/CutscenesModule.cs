@@ -9,6 +9,6 @@ public sealed class CutscenesModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddCommand<SkipCutscene>();
+        game.AddComponent<CutsceneWatch>().AddCommand<SkipCutscene>();
     }
 }

@@ -20,6 +20,7 @@ internal sealed class GameSounds : IDisposable
     private readonly WorldView _world;
     private readonly ReplicaWorld _worldState;
     private readonly Func<ContentSnapshot> _content;
+    private readonly Func<ClientEvent, EntityKey, string?> _cue;
     private readonly StepTracker _steps = new();
     private readonly List<(float Wait, AssetId Sound, EntityKey Subject, WorldPosition At)> _effectSounds = [];
     private readonly List<(float Wait, ClientEvent Raised, string Cue)> _blows = [];
@@ -37,7 +38,8 @@ internal sealed class GameSounds : IDisposable
         ClientEventStream events,
         WorldView world,
         ReplicaWorld worldState,
-        Func<ContentSnapshot> content
+        Func<ContentSnapshot> content,
+        Func<ClientEvent, EntityKey, string?>? cue = null
     )
     {
         _sound = new SoundBoard(folder, volume, trackBytes);
@@ -45,6 +47,7 @@ internal sealed class GameSounds : IDisposable
         _world = world;
         _worldState = worldState;
         _content = content;
+        _cue = cue ?? (static (_, _) => null);
     }
 
     /// <summary>Changes the master, music, sound and ambient volumes and the mute state.</summary>
@@ -137,7 +140,7 @@ internal sealed class GameSounds : IDisposable
                 continue;
             }
 
-            var cue = SoundBoard.Cue(raised, self);
+            var cue = _cue(raised, self);
             if (cue is null)
             {
                 continue;

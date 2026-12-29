@@ -1,3 +1,5 @@
+using CryBits.Gameplay.Server.Services;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Simulation.Modules;
 
@@ -11,6 +13,7 @@ public sealed class EquipmentServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
+            .AddSystem(services => new EquipmentSystem(ZoneServiceLookup.Require<TradeRegistry>(services)))
             .View(VisibleEquipment)
             .SendEvent(static (in ItemEquippedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity))
             .SendEvent(static (in ItemUnequippedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));

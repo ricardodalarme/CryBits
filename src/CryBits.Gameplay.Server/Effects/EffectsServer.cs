@@ -1,4 +1,11 @@
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
+using CryBits.Gameplay.Server.Services;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Simulation.Modules;
 
@@ -14,7 +21,18 @@ public sealed class EffectsServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server.SendEvent<VisualCueEvent, VisualCueEvent>(ShowCue, maxPerTick: MaxCuesPerTick);
+        BuiltInEffectHandlers.Configure(server);
+        server
+            .AddSystem(services => new EffectSystem(
+                ZoneServiceLookup.Require<TradeRegistry>(services),
+                ZoneServiceLookup.Optional<EffectHandlerRegistry>(services),
+                variables: ZoneServiceLookup.Optional<VariableStore>(services),
+                parties: ZoneServiceLookup.Require<PartyRegistry>(services),
+                day: ZoneServiceLookup.Optional<IGameDay>(services),
+                history: ZoneServiceLookup.Optional<IItemHistoryJournal>(services),
+                places: server.Registry<PlaceRegistrations>().Resolve(services)
+            ))
+            .SendEvent<VisualCueEvent, VisualCueEvent>(ShowCue, maxPerTick: MaxCuesPerTick);
     }
 
     // The place is always sent, because the cue can arrive before the character or after it left. Someone the

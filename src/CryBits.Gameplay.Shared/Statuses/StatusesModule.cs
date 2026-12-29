@@ -9,6 +9,6 @@ public sealed class StatusesModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddCommand<CancelStatus>();
+        game.AddComponent<ActiveStatuses>().AddComponent<StatusImmunity>().AddCommand<CancelStatus>();
     }
 }

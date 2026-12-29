@@ -25,6 +25,6 @@ public sealed class ProfessionModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddEvent<ProfessionLevelEvent>();
+        game.AddComponent<ProfessionBook>().AddEvent<ProfessionLevelEvent>();
     }
 }

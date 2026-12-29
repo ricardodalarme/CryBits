@@ -9,6 +9,6 @@ public sealed class SummonsModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddEvent<SummonSpawnedEvent>().AddEvent<SummonEndedEvent>();
+        game.AddComponent<SummonState>().AddEvent<SummonSpawnedEvent>().AddEvent<SummonEndedEvent>();
     }
 }

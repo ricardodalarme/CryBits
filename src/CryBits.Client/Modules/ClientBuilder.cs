@@ -260,6 +260,34 @@ internal sealed class ModuleClientEventReader<TEvent>(string module, Action<TEve
     }
 }
 
+/// <summary>Maps a client event to a named sound cue file.</summary>
+public abstract class ModuleEventCue(string name, string module)
+{
+    /// <summary>The cue mapping's namespaced name.</summary>
+    public string Name { get; } = name;
+
+    /// <summary>The module that added the cue mapping.</summary>
+    public string Module { get; } = module;
+
+    /// <summary>The client event type this mapping listens to.</summary>
+    public abstract Type EventType { get; }
+
+    /// <summary>Returns the sound cue name for the event, or <see langword="null"/> for silence.</summary>
+    /// <param name="raised">The raised client event.</param>
+    /// <param name="self">The local player's entity key.</param>
+    public abstract string? Select(ClientEvent raised, EntityKey self);
+}
+
+internal sealed class ModuleEventCue<TEvent>(string name, string module, Func<TEvent, EntityKey, string?> select)
+    : ModuleEventCue(name, module)
+    where TEvent : ClientEvent
+{
+    public override Type EventType => typeof(TEvent);
+
+    public override string? Select(ClientEvent raised, EntityKey self) =>
+        raised is TEvent typed ? select(typed, self) : null;
+}
+
 /// <summary>Collects the values and bindings of a game.</summary>
 public sealed class ClientBuilder : GamePartBuilder
 {
@@ -267,6 +295,7 @@ public sealed class ClientBuilder : GamePartBuilder
     private readonly Dictionary<string, CommandBinding> _bindings = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, EntityVisual> _visuals = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, ModuleEventSound> _eventSounds = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, ModuleEventCue> _eventCues = [with(StringComparer.Ordinal)];
     private readonly List<ModuleEventHandler> _eventHandlers = [];
     private readonly List<ModuleClientEventReader> _clientEventReaders = [];
     private readonly List<ModuleWindow> _windows = [];
@@ -369,6 +398,23 @@ public sealed class ClientBuilder : GamePartBuilder
         return this;
     }
 
+    /// <summary>Maps a client event to a named sound cue file.</summary>
+    /// <typeparam name="TEvent">The client event type.</typeparam>
+    /// <param name="name">The cue mapping's namespaced name.</param>
+    /// <param name="select">Returns the sound cue name to play, or <see langword="null"/> for silence.</param>
+    public ClientBuilder AddEventSound<TEvent>(string name, Func<TEvent, EntityKey, string?> select)
+        where TEvent : ClientEvent
+    {
+        ArgumentNullException.ThrowIfNull(select);
+        ModuleNames.Check("sound", name, Game.CurrentModule);
+        if (!_eventCues.TryAdd(name, new ModuleEventCue<TEvent>(name, Module, select)))
+        {
+            throw new ModuleException($"{Module}: sound '{name}' is already added by {_eventCues[name].Module}.");
+        }
+
+        return this;
+    }
+
     /// <summary>
     /// Adds a window: a class with its own state, the names its screen file binds, and its keys. The
     /// built-in windows are added the same way.
@@ -451,7 +497,8 @@ public sealed class ClientBuilder : GamePartBuilder
             [.. _windows.OrderByDescending(w => w.BuiltIn)],
             [.. _states],
             [.. _actions],
-            [.. _clientEventReaders]
+            [.. _clientEventReaders],
+            [.. _eventCues.Values.OrderBy(s => s.Name, StringComparer.Ordinal)]
         );
 
         foreach (var value in client.Values)

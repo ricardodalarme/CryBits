@@ -1,4 +1,5 @@
 using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Services;
 using CryBits.Gameplay.Shared.Social;
 using CryBits.Simulation.Modules;
 
@@ -12,9 +13,7 @@ public sealed class SocialServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .AddSystem(services => new ProfileSystem(
-                (IChatModerationQuery?)services.GetService(typeof(IChatModerationQuery))
-            ))
+            .AddSystem(services => new ProfileSystem(ZoneServiceLookup.Optional<IChatModerationQuery>(services)))
             .SendEvent<PlayerInspectedEvent, InspectionNotice>(Show);
     }
 

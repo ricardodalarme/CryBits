@@ -12,6 +12,10 @@ public sealed class SpellsModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddCommand<CastSpell>().AddCommand<BindSpell>().AddEvent<SpellEvent>();
+        game.AddComponent<Spellbook>()
+            .AddComponent<Casting>()
+            .AddCommand<CastSpell>()
+            .AddCommand<BindSpell>()
+            .AddEvent<SpellEvent>();
     }
 }

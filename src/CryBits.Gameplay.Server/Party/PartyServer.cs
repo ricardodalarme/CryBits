@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using CryBits.Gameplay.Server.Services;
 using CryBits.Gameplay.Shared.Party;
 using CryBits.Simulation.Modules;
 
@@ -12,6 +13,7 @@ public sealed class PartyServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
+            .AddSystem(services => new PartySystem(ZoneServiceLookup.Require<PartyRegistry>(services)))
             .SendEvent(static (in PartyChangedEvent f, IEventViewer viewer) => true)
             .SendEvent<PartyRosterEvent, PartyRosterNotice>(ShowRoster);
     }

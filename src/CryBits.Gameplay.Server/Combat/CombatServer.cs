@@ -1,3 +1,7 @@
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
+using CryBits.Gameplay.Server.Services;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Simulation.Modules;
 
@@ -11,6 +15,15 @@ public sealed class CombatServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
+            .AddSystem(services => new ProjectileSystem(
+                ZoneServiceLookup.Require<PartyRegistry>(services),
+                server.Registry<PlaceRegistrations>().Resolve(services)
+            ))
+            .AddSystem(services => new CombatSystem(
+                ZoneServiceLookup.Require<PartyRegistry>(services),
+                ZoneServiceLookup.Optional<VariableStore>(services),
+                server.Registry<PlaceRegistrations>().Resolve(services)
+            ))
             .SendEvent<DamageDealtEvent, DamageDealtEvent>(ShowDamage)
             .SendEvent(static (in SwungEvent f, IEventViewer viewer) => viewer.Sees(f.Attacker));
     }

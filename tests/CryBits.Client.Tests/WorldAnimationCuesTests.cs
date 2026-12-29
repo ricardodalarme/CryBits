@@ -1,6 +1,7 @@
 using CryBits.Client.Combat;
 using CryBits.Client.Events;
 using CryBits.Client.Spells;
+using CryBits.Client.Startup;
 using CryBits.Client.World;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -50,9 +51,10 @@ public sealed class WorldAnimationCuesTests
         cues.Record(SwungRaised.Create(1, Spider), tick: 10);
 
         Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Attack, 10), cues.CueFor(Spider));
-        Assert.Equal("swing", Client.Audio.SoundBoard.Cue(SwungRaised.Create(1, Spider), Self));
+        var sounds = BuiltInWindows.Alone();
+        Assert.Equal("swing", sounds.Cue(SwungRaised.Create(1, Spider), Self));
         // Its own player heard it on the key press.
-        Assert.Null(Client.Audio.SoundBoard.Cue(SwungRaised.Create(1, Self), Self));
+        Assert.Null(sounds.Cue(SwungRaised.Create(1, Self), Self));
     }
 
     /// <summary>A cast spell and an animation started by name reach the character.</summary>

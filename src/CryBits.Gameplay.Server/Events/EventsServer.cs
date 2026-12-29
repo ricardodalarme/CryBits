@@ -1,6 +1,16 @@
 using System.Runtime.InteropServices;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
+using CryBits.Gameplay.Server.Services;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Simulation.Modules;
+using CryBits.Simulation.Zones;
 
 namespace CryBits.Gameplay.Server.Events;
 
@@ -11,7 +21,22 @@ public sealed class EventsServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server.SendEvent<EventCueEvent, EventShown>(ShowCue);
+        BuiltInEventCommands.Configure(server);
+        server
+            .AddVisibilityRule(new HiddenNpcVisibility())
+            .AddSystem(services => new EventSystem(
+                ZoneServiceLookup.Optional<VariableStore>(services),
+                ZoneServiceLookup.Require<PartyRegistry>(services),
+                ZoneServiceLookup.Optional<EventStage>(services),
+                ZoneServiceLookup.Require<TradeRegistry>(services),
+                ZoneServiceLookup.Optional<IItemHistoryJournal>(services),
+                ZoneServiceLookup.Optional<IGameDay>(services),
+                ZoneServiceLookup.Optional<ZoneCopy>(services),
+                server.Registry<EventCommandRegistrations>().Handlers,
+                server.Registry<PlaceRegistrations>().Resolve(services)
+            ))
+            .AddSystem(services => new EventTriggerSystem(ZoneServiceLookup.Optional<VariableStore>(services)))
+            .SendEvent<EventCueEvent, EventShown>(ShowCue);
     }
 
     // A cue concerns only the player the event runs for.

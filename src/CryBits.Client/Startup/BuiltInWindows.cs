@@ -23,6 +23,7 @@ using CryBits.Client.Spells;
 using CryBits.Client.Statuses;
 using CryBits.Client.Trade;
 using CryBits.Client.World;
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
@@ -111,6 +112,40 @@ public sealed class BuiltInWindows : IClientModule
             .HandleClientEvent<ExperienceRaised>((experience, context) => context.Window<HudWindow>().Read(experience))
             .HandleClientEvent<EntityDiedRaised>((died, context) => context.Window<HudWindow>().Read(died))
             .HandleClientEvent<ReplicaResetRaised>((_, context) => context.Window<HotbarWindow>().ResetFromReplica())
+            .AddEventSound<SwungRaised>("rpg.swing", static (swung, self) => swung.Subject != self ? "swing" : null)
+            .AddEventSound<DamageRaised>("rpg.damage", static (damage, self) =>
+                damage.Target != self && damage.Subject != self
+                    ? null
+                    : damage.Outcome switch
+                    {
+                        HitOutcome.Miss or HitOutcome.Dodge => "miss",
+                        HitOutcome.Block => "block",
+                        HitOutcome.Absorbed => "shield",
+                        HitOutcome.Immune => "immune",
+                        HitOutcome.Heal => "heal",
+                        _ => damage.Target == self ? "hurt" : "hit",
+                    }
+            )
+            .AddEventSound<EntityDiedRaised>("rpg.death", static (died, self) =>
+                died.Subject == self ? "death" : "kill"
+            )
+            .AddEventSound<LevelUpRaised>("rpg.levelup", static (level, self) =>
+                level.Subject == self ? "levelup" : null
+            )
+            .AddEventSound<ShopRaised>("rpg.shop", static (shop, self) => shop.Subject == self ? "coin" : null)
+            .AddEventSound<BankShownRaised>("rpg.bank", static (bank, self) => bank.Subject == self ? "pickup" : null)
+            .AddEventSound<CraftedRaised>("rpg.crafted", static (crafted, self) =>
+                crafted.Subject == self ? "pickup" : null
+            )
+            .AddEventSound<RecipeLearnedRaised>("rpg.recipe_learned", static (recipe, self) =>
+                recipe.Subject == self ? "levelup" : null
+            )
+            .AddEventSound<GatheredRaised>("rpg.gathered", static (gathered, self) =>
+                gathered.Subject == self ? "pickup" : null
+            )
+            .AddEventSound<ProfessionLevelRaised>("rpg.profession_level", static (profession, self) =>
+                profession.Subject == self ? "levelup" : null
+            )
             .AddWindow("rpg.cutscene", context => new CutsceneWindow(context))
             .AddWindow("rpg.menus", context => new MenusWindow(context))
             .AddWindow("rpg.combat_log", context => new CombatLogWindow(context))

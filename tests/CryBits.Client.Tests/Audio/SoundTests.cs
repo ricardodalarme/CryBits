@@ -1,7 +1,9 @@
 using CryBits.Client.Audio;
 using CryBits.Client.Combat;
 using CryBits.Client.Events;
+using CryBits.Client.Modules;
 using CryBits.Client.Progression;
+using CryBits.Client.Startup;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
@@ -11,14 +13,15 @@ public sealed class SoundTests
 {
     private static readonly EntityKey Self = new(new Guid("11111111-1111-1111-1111-111111111111"));
     private static readonly EntityKey Other = new(new Guid("22222222-2222-2222-2222-222222222222"));
+    private static readonly ClientModel Sounds = BuiltInWindows.Alone();
 
     [Fact]
     public void Events_name_their_sounds()
     {
-        Assert.Equal("hit", SoundBoard.Cue(DamageRaised.Create(1, Self, Other, 3, false), Self));
-        Assert.Equal("hurt", SoundBoard.Cue(DamageRaised.Create(1, Other, Self, 3, false), Self));
-        Assert.Equal("death", SoundBoard.Cue(EntityDiedRaised.Create(1, Self, Other), Self));
-        Assert.Null(SoundBoard.Cue(LevelUpRaised.Create(1, Other, 2), Self));
+        Assert.Equal("hit", Sounds.Cue(DamageRaised.Create(1, Self, Other, 3, false), Self));
+        Assert.Equal("hurt", Sounds.Cue(DamageRaised.Create(1, Other, Self, 3, false), Self));
+        Assert.Equal("death", Sounds.Cue(EntityDiedRaised.Create(1, Self, Other), Self));
+        Assert.Null(Sounds.Cue(LevelUpRaised.Create(1, Other, 2), Self));
     }
 
     [Theory]
@@ -85,7 +88,7 @@ public sealed class SoundTests
         var mine = DamageRaised.Create(1, Self, Other, 3, false, outcome);
         var theirs = DamageRaised.Create(1, Other, Other, 3, false, outcome);
 
-        Assert.Equal(cue, SoundBoard.Cue(mine, Self));
-        Assert.Null(SoundBoard.Cue(theirs, Self));
+        Assert.Equal(cue, Sounds.Cue(mine, Self));
+        Assert.Null(Sounds.Cue(theirs, Self));
     }
 }

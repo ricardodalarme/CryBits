@@ -9,7 +9,10 @@ public sealed class CraftingModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddCommand<CraftRecipe>()
+        game.AddComponent<CraftingSession>()
+            .AddComponent<CraftingJob>()
+            .AddComponent<RecipeBook>()
+            .AddCommand<CraftRecipe>()
             .AddCommand<StopCrafting>()
             .AddCommand<CheckRecipes>()
             .AddCommand<CloseCrafting>()

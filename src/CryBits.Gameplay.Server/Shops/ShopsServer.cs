@@ -1,3 +1,11 @@
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
+using CryBits.Gameplay.Server.Services;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Shops;
 using CryBits.Simulation.Modules;
 
@@ -11,6 +19,20 @@ public sealed class ShopsServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
+            .AddPlace(services => new ShopPlaceHandler(
+                ZoneServiceLookup.Optional<VariableStore>(services),
+                ZoneServiceLookup.Optional<PartyRegistry>(services),
+                ZoneServiceLookup.Optional<IGameDay>(services),
+                ZoneServiceLookup.Optional<EventStage>(services)
+            ))
+            .AddSystem(services => new ShopSystem(
+                ZoneServiceLookup.Require<TradeRegistry>(services),
+                ZoneServiceLookup.Optional<IItemHistoryJournal>(services),
+                ZoneServiceLookup.Optional<VariableStore>(services),
+                ZoneServiceLookup.Require<PartyRegistry>(services),
+                ZoneServiceLookup.Optional<EventStage>(services),
+                ZoneServiceLookup.Optional<IGameDay>(services)
+            ))
             .SendEvent(
                 static (in ShopOpenedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity)
             )

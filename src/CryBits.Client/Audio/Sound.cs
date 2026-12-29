@@ -1,11 +1,4 @@
-using CryBits.Client.Bank;
-using CryBits.Client.Combat;
-using CryBits.Client.Crafting;
-using CryBits.Client.Events;
-using CryBits.Client.Progression;
 using CryBits.Client.Settings;
-using CryBits.Client.Shops;
-using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using Microsoft.Xna.Framework.Audio;
 
@@ -85,35 +78,6 @@ public sealed class SoundBoard : IDisposable
     public AssetId? ActiveWeatherSound => _weatherFade.Track;
 
     private bool Silenced => Muted || !IsWindowActive;
-
-    /// <summary>The sound an event makes, or <see langword="null"/>.</summary>
-    /// <param name="raised">What happened.</param>
-    /// <param name="self">The player's character.</param>
-    public static string? Cue(in ClientEvent raised, EntityKey self) =>
-        raised switch
-        {
-            // Its own player heard the swing on the key press.
-            SwungRaised when raised.Subject != self => "swing",
-            DamageRaised damage when damage.Target != self && damage.Subject != self => null,
-            DamageRaised damage => damage.Outcome switch
-            {
-                HitOutcome.Miss or HitOutcome.Dodge => "miss",
-                HitOutcome.Block => "block",
-                HitOutcome.Absorbed => "shield",
-                HitOutcome.Immune => "immune",
-                HitOutcome.Heal => "heal",
-                _ => damage.Target == self ? "hurt" : "hit",
-            },
-            EntityDiedRaised => raised.Subject == self ? "death" : "kill",
-            LevelUpRaised when raised.Subject == self => "levelup",
-            ShopRaised when raised.Subject == self => "coin",
-            BankShownRaised when raised.Subject == self => "pickup",
-            CraftedRaised when raised.Subject == self => "pickup",
-            RecipeLearnedRaised when raised.Subject == self => "levelup",
-            GatheredRaised when raised.Subject == self => "pickup",
-            ProfessionLevelRaised when raised.Subject == self => "levelup",
-            _ => null,
-        };
 
     /// <summary>Plays one sound, if the game has it.</summary>
     /// <param name="name">The sound file name without extension.</param>

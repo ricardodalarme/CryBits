@@ -1,4 +1,5 @@
 using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 
 namespace CryBits.Gameplay.Shared.GroundItems;
 
@@ -9,6 +10,11 @@ public sealed class GroundItemsModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddCommand<DropItem>().AddCommand<PickUpItem>().AddEvent<ItemDroppedEvent>().AddEvent<ItemPickedUpEvent>();
+        game.AddComponent<GroundItem>()
+            .AddCommand<DropItem>()
+            .AddCommand<PickUpItem>()
+            .AddEvent<ItemDroppedEvent>()
+            .AddEvent<ItemPickedUpEvent>();
+        game.AddEntityKind<GroundItem>(EntityKind.GroundItem, typeof(Position));
     }
 }

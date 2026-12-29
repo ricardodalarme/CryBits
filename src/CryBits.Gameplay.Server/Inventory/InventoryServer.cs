@@ -1,3 +1,8 @@
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Services;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Simulation.Modules;
 
@@ -10,6 +15,14 @@ public sealed class InventoryServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server.SendEvent(static (in ItemUsedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
+        server
+            .AddSystem(services => new InventorySystem(
+                ZoneServiceLookup.Require<IInventoryReservationQuery>(services),
+                ZoneServiceLookup.Optional<IItemHistoryJournal>(services),
+                ZoneServiceLookup.Optional<VariableStore>(services),
+                ZoneServiceLookup.Require<PartyRegistry>(services),
+                ZoneServiceLookup.Optional<IGameDay>(services)
+            ))
+            .SendEvent(static (in ItemUsedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
     }
 }

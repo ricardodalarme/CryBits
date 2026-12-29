@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
 
 namespace CryBits.Client.Modules;
 
@@ -14,6 +15,7 @@ public sealed class ClientModel
     private readonly Dictionary<string, EntityVisual> _visuals;
     private readonly Dictionary<string, ModuleEventSound> _eventSounds;
     private readonly Dictionary<Type, ModuleClientEventReader[]> _clientEventReaders;
+    private readonly Dictionary<Type, ModuleEventCue[]> _eventCues;
 
     internal ClientModel(
         ImmutableArray<NamedValue> values,
@@ -24,7 +26,8 @@ public sealed class ClientModel
         ImmutableArray<ModuleWindow> windows = default,
         ImmutableArray<ModuleState> states = default,
         ImmutableArray<ModuleAction> actions = default,
-        ImmutableArray<ModuleClientEventReader> clientEventReaders = default
+        ImmutableArray<ModuleClientEventReader> clientEventReaders = default,
+        ImmutableArray<ModuleEventCue> eventCues = default
     )
     {
         Values = values.IsDefault ? [] : values;
@@ -47,6 +50,8 @@ public sealed class ClientModel
         _clientEventReaders = (clientEventReaders.IsDefault ? [] : clientEventReaders)
             .GroupBy(reader => reader.EventType)
             .ToDictionary(group => group.Key, group => group.ToArray());
+        EventCues = eventCues.IsDefault ? [] : eventCues;
+        _eventCues = EventCues.GroupBy(cue => cue.EventType).ToDictionary(group => group.Key, group => group.ToArray());
     }
 
     /// <summary>Every value, in name order.</summary>
@@ -63,6 +68,9 @@ public sealed class ClientModel
 
     /// <summary>Every event-to-sound mapping, in name order.</summary>
     public ImmutableArray<ModuleEventSound> EventSounds { get; }
+
+    /// <summary>Every client event-to-cue mapping, in name order.</summary>
+    public ImmutableArray<ModuleEventCue> EventCues { get; }
 
     /// <summary>Every window: the engine's first, then the modules', each in registration order.</summary>
     public ImmutableArray<ModuleWindow> Windows { get; }
@@ -84,6 +92,28 @@ public sealed class ClientModel
 
     /// <summary>The event-sound mapping with a name, or <see langword="null"/>.</summary>
     public ModuleEventSound? EventSound(string name) => _eventSounds.GetValueOrDefault(name);
+
+    /// <summary>The sound cue for a client event, or <see langword="null"/> when no mapping selects one.</summary>
+    /// <param name="raised">What happened.</param>
+    /// <param name="self">The local player's entity key.</param>
+    public string? Cue(ClientEvent raised, EntityKey self)
+    {
+        ArgumentNullException.ThrowIfNull(raised);
+        if (!_eventCues.TryGetValue(raised.GetType(), out var cues))
+        {
+            return null;
+        }
+
+        foreach (var cue in cues)
+        {
+            if (cue.Select(raised, self) is { } name)
+            {
+                return name;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>Lets each feature registered for the event's type read it.</summary>
     /// <param name="raised">What happened.</param>

@@ -1,4 +1,5 @@
 using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 
 namespace CryBits.Gameplay.Shared.Areas;
 
@@ -9,6 +10,12 @@ public sealed class AreasModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddEvent<AreaSpawnedEvent>().AddEvent<AreaEffectEvent>();
+        game.AddComponent<AreaState>()
+            .AddComponent<AreaContact>()
+            .AddComponent<AreaView>()
+            .AddComponent<AreaFriends>()
+            .AddEvent<AreaSpawnedEvent>()
+            .AddEvent<AreaEffectEvent>();
+        game.AddEntityKind<AreaView>(EntityKind.Area, typeof(Position));
     }
 }

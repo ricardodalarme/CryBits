@@ -1,4 +1,8 @@
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Services;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Simulation.Modules;
 
@@ -11,7 +15,20 @@ public sealed class ChatServer : IServerModule
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        server.SendEvent<ChatMessageEvent, ChatLine>(ShowChat);
+        server
+            .AddSystem(services => new ChatSystem(
+                ZoneServiceLookup.Optional<IChatModerationQuery>(services),
+                ZoneServiceLookup.Optional<IChatRoutingQuery>(services),
+                ZoneServiceLookup.Optional<VariableStore>(services),
+                ZoneServiceLookup.Optional<PartyRegistry>(services),
+                ZoneServiceLookup.Optional<IGameDay>(services)
+            ))
+            .AddSystem(services => new EmoteSystem(
+                ZoneServiceLookup.Optional<VariableStore>(services),
+                ZoneServiceLookup.Require<PartyRegistry>(services),
+                ZoneServiceLookup.Optional<IGameDay>(services)
+            ))
+            .SendEvent<ChatMessageEvent, ChatLine>(ShowChat);
     }
 
     // A line for one player never turns into a broadcast. A party or trade line is one fact for each member.

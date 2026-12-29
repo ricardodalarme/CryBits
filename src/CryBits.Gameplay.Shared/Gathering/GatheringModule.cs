@@ -9,6 +9,6 @@ public sealed class GatheringModule : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddEvent<GatheredEvent>();
+        game.AddComponent<GatheringJob>().AddComponent<GatheringNode>().AddEvent<GatheredEvent>();
     }
 }
