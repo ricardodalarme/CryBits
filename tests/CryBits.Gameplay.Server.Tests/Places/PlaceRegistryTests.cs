@@ -12,8 +12,8 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Events;
 using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Registration;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
-using CryBits.Gameplay.Server.Tests.Systems.Dialogues;
+using CryBits.Gameplay.Server.Tests.Dialogues;
+using CryBits.Gameplay.Server.Tests.Registration;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Events;
@@ -81,13 +81,13 @@ public sealed class PlaceRegistryTests
         var boundary = new BuffersPhaseBoundary(world);
         var random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
         var services = new ZoneServiceProvider(
-            new Trade.TradeRegistry(
-                Trade.TradeRules.Default,
+            new Server.Trade.TradeRegistry(
+                Server.Trade.TradeRules.Default,
                 CoreSystemTestKit.Zone,
-                new Domain.RecordingTradeJournal()
+                new RecordingTradeJournal()
             ),
-            new Party.PartyRegistry(Party.PartyRules.Default),
-            new Domain.RecordingSaveSink(),
+            new Server.Party.PartyRegistry(Server.Party.PartyRules.Default),
+            new RecordingSaveSink(),
             variables: variables,
             characterStates: [variables, eventState]
         );
@@ -131,13 +131,13 @@ public sealed class PlaceRegistryTests
             .Build();
 
         var services = new ZoneServiceProvider(
-            new Trade.TradeRegistry(
-                Trade.TradeRules.Default,
+            new Server.Trade.TradeRegistry(
+                Server.Trade.TradeRules.Default,
                 CoreSystemTestKit.Zone,
-                new Domain.RecordingTradeJournal()
+                new RecordingTradeJournal()
             ),
-            new Party.PartyRegistry(Party.PartyRules.Default),
-            new Domain.RecordingSaveSink()
+            new Server.Party.PartyRegistry(Server.Party.PartyRules.Default),
+            new RecordingSaveSink()
         );
         var places = model.Server().ResolvePlaces(services);
         var content = CoreSystemTestKit.NewContent(

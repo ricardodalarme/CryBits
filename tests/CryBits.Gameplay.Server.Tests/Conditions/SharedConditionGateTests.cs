@@ -12,7 +12,7 @@ using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Services;
 using CryBits.Gameplay.Server.Shops;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
+using CryBits.Gameplay.Server.Tests.Registration;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Quests;
@@ -164,8 +164,8 @@ public sealed class SharedConditionGateTests
             withSystems: true,
             additional:
             [
-                new Inventory.InventorySystem(),
-                new Equipment.EquipmentSystem(),
+                new Server.Inventory.InventorySystem(),
+                new Server.Equipment.EquipmentSystem(),
                 new ShopSystem(variables: variables, parties: parties),
             ]
         );

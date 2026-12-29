@@ -5,7 +5,7 @@ using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Conditions;
-using CryBits.Gameplay.Server.Tests.Systems.Inventory;
+using CryBits.Gameplay.Server.Tests.Inventory;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Inventory;
 

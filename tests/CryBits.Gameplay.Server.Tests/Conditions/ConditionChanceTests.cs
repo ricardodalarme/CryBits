@@ -2,7 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Determinism;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Conditions;
-using CryBits.Gameplay.Server.Tests.Systems.Inventory;
+using CryBits.Gameplay.Server.Tests.Inventory;
 
 namespace CryBits.Gameplay.Server.Tests.Conditions;
 

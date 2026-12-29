@@ -2,7 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Effects;
 using CryBits.Gameplay.Server.Requests;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
+using CryBits.Gameplay.Server.Tests.Registration;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Scheduling;
 
@@ -102,12 +102,12 @@ public sealed class DelayedRepeatingEffectTests
             withSystems: true,
             additional:
             [
-                new Inventory.InventorySystem(),
-                new Equipment.EquipmentSystem(),
-                new Shops.ShopSystem(),
-                new Dialogues.DialogueSystem(),
+                new Server.Inventory.InventorySystem(),
+                new Server.Equipment.EquipmentSystem(),
+                new Server.Shops.ShopSystem(),
+                new Server.Dialogues.DialogueSystem(),
                 new EffectSystem(),
-                new Chat.ChatSystem(),
+                new Server.Chat.ChatSystem(),
             ]
         );
     }
