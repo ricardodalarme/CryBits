@@ -1,8 +1,8 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using CryBits.Content.Rules;
+using CryBits.Content.Definitions;
 
-namespace CryBits.Content.Definitions;
+namespace CryBits.Content.Rules;
 
 /// <summary>Inputs to one deterministic integer damage resolution.</summary>
 public readonly record struct DamageInput

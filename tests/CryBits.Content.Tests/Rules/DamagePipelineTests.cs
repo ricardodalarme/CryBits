@@ -1,7 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 
-namespace CryBits.Content.Tests.Definitions;
+namespace CryBits.Content.Tests.Rules;
 
 /// <summary>Proves the integer-only DamagePipeline steps, toggles, resistances, and shields.</summary>
 public sealed class DamagePipelineTests

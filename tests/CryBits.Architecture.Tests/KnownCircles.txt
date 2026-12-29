@@ -16,7 +16,6 @@ CryBits.Content: Catalogs -> Rules
 CryBits.Content: Definitions -> Assets
 CryBits.Content: Definitions -> Catalogs
 CryBits.Content: Definitions -> Maps
-CryBits.Content: Definitions -> Rules
 CryBits.Content: Maps -> Definitions
 CryBits.Content: Rules -> Catalogs
 CryBits.Content: Rules -> Definitions

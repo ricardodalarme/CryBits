@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
+using CryBits.Content.Definitions;
 
-namespace CryBits.Content.Definitions;
+namespace CryBits.Content.Rules;
 
 /// <summary>
 /// Applies a damage type and an actor's resistance to a hit.
