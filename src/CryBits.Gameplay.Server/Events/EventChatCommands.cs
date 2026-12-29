@@ -6,6 +6,7 @@ using CryBits.Contracts.Modules;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Simulation.Scheduling;
@@ -22,10 +23,17 @@ internal static class ChatCommands
         string.Create(CultureInfo.InvariantCulture, $"cd.{definition:N}");
 }
 
-// The commands a maker adds to the chat.
-public sealed partial class EventSystem
+/// <summary>Handles slash commands authored as event pages.</summary>
+internal static class EventChatCommands
 {
-    private void Typed(in SystemContext context, in PlayerCommand<SendChat> command, EntityKey key)
+    internal static void Typed(
+        in SystemContext context,
+        in PlayerCommand<SendChat> command,
+        EntityKey key,
+        EventStateStore state,
+        VariableStore variables,
+        EventPages pages
+    )
     {
         if (
             !ChatSystem.TrySanitize(FixedString256.From(command.Command.Message), out var line)
@@ -38,7 +46,7 @@ public sealed partial class EventSystem
         var actor = command.Actor;
         if (name == SlashLine.Help)
         {
-            ListCommands(context, actor);
+            ListCommands(context, actor, pages);
             return;
         }
 
@@ -53,21 +61,21 @@ public sealed partial class EventSystem
                     continue;
                 }
 
-                if (HasRun(key))
+                if (state.TryGet(key.Value, EventRun.Key, out var active) && EventRun.TryRead(active.TextValue, out _))
                 {
                     Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
                     return;
                 }
 
                 // What was typed is set before the conditions are looked at, as they may be about it.
-                if (!TryTake(key, page, rest))
+                if (!TryTake(variables, key, page, rest))
                 {
                     refusal ??= CommandRejectionReason.InvalidMessage;
                     continue;
                 }
 
                 var id = definition.Id.Value;
-                if (!Pages.PageHolds(in context, actor, id, page))
+                if (!pages.PageHolds(in context, actor, id, page))
                 {
                     refusal = CommandRejectionReason.Unauthorized;
                     continue;
@@ -81,7 +89,7 @@ public sealed partial class EventSystem
 
                 var now = context.Tick.Tick.Value;
                 var wait = (long)page.CooldownSeconds * context.Tick.Rate.Hertz;
-                var ready = _state.GetNumber(key.Value, ChatCommands.CooldownKey(id));
+                var ready = state.GetNumber(key.Value, ChatCommands.CooldownKey(id));
 
                 // Ticks start again with the server, so a time further off than the wait is from before.
                 if (ready > now && ready - now <= wait)
@@ -92,11 +100,11 @@ public sealed partial class EventSystem
 
                 if (wait > 0)
                 {
-                    _state.SetNumber(key.Value, ChatCommands.CooldownKey(id), now + wait);
+                    state.SetNumber(key.Value, ChatCommands.CooldownKey(id), now + wait);
                 }
 
-                _state.SetSwitch(key.Value, ChatCommands.Shown, false);
-                Save(key, new EventRun(id, id, index, 0, Applied: false));
+                state.SetSwitch(key.Value, ChatCommands.Shown, false);
+                state.SetText(key.Value, EventRun.Key, new EventRun(id, id, index, 0, Applied: false).Write());
                 return;
             }
         }
@@ -108,7 +116,7 @@ public sealed partial class EventSystem
     }
 
     // Tells the player's program which commands would do something for them now, one cue for each.
-    private void ListCommands(in SystemContext context, EntityHandle actor)
+    private static void ListCommands(in SystemContext context, EntityHandle actor, EventPages pages)
     {
         var listed = new SortedDictionary<string, (ContentId<EventDefinition> Event, int Page)>(StringComparer.Ordinal);
         var decided = new HashSet<string>(StringComparer.Ordinal);
@@ -124,7 +132,7 @@ public sealed partial class EventSystem
 
                 // Conditions about what is typed cannot be judged before it is typed.
                 var typed = page.Conditions.Any(AsksWhatWasTyped);
-                if (typed ? page.Commands.IsEmpty : !Pages.PageHolds(in context, actor, definition.Id.Value, page))
+                if (typed ? page.Commands.IsEmpty : !pages.PageHolds(in context, actor, definition.Id.Value, page))
                 {
                     continue;
                 }
@@ -161,7 +169,7 @@ public sealed partial class EventSystem
         };
 
     // The words after the name, one to each value and the rest to the last.
-    private bool TryTake(EntityKey key, EventPage page, string rest)
+    private static bool TryTake(VariableStore variables, EntityKey key, EventPage page, string rest)
     {
         if (page.Values.IsEmpty)
         {
@@ -181,14 +189,21 @@ public sealed partial class EventSystem
                 long.TryParse(words[index], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number)
             )
             {
-                _variables.SetNumber(VariableScope.Character, key.Value, variable, number);
+                variables.SetNumber(VariableScope.Character, key.Value, variable, number);
             }
             else
             {
-                _variables.SetText(VariableScope.Character, key.Value, variable, words[index]);
+                variables.SetText(VariableScope.Character, key.Value, variable, words[index]);
             }
         }
 
         return true;
     }
+
+    private static void Reject(
+        in SystemContext context,
+        EntityHandle actor,
+        uint sequence,
+        CommandRejectionReason reason
+    ) => context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
 }

@@ -87,7 +87,7 @@ namespace CryBits.Gameplay.Server.Events;
     RunsBefore = ["rpg.effects"],
     Cadence = 1
 )]
-public sealed partial class EventSystem : IDescribedSystem
+public sealed class EventSystem : IDescribedSystem
 {
     /// <summary>How close to an event a player must be to use it, in world units.</summary>
     public const int InteractionRange = WorldUnits.PerTile + (WorldUnits.PerTile / 2);
@@ -350,7 +350,7 @@ public sealed partial class EventSystem : IDescribedSystem
                         continue;
                     }
 
-                    Typed(context, lines[index], key);
+                    EventChatCommands.Typed(context, lines[index], key, _state, _variables, Pages);
                 }
             }
         }
