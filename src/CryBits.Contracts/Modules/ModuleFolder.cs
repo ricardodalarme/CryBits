@@ -131,38 +131,30 @@ public static class ModuleFolder
     }
 
     /// <summary>
-    /// The effect kinds of a game folder: the engine's plus those its shared module parts register. Server
-    /// and client parts are left alone, so tools that run neither can read the game's content.
+    /// The content a game folder's modules add: their effect kinds and their definition types. Server and
+    /// client parts are left alone, so tools that run neither can read the game's content.
     /// </summary>
     /// <param name="gameFolder">The folder that holds <c>modules</c>.</param>
     /// <param name="builtIn">The shared part of the built-in gameplay, which game modules build on.</param>
+    /// <returns>The registered content; the built-in vocabulary and no types when there are no modules.</returns>
     /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
-    public static ContentVocabulary LoadEffects(string gameFolder, IGameModule builtIn)
+    public static ContentModules LoadContent(string gameFolder, IGameModule builtIn)
     {
         ArgumentException.ThrowIfNullOrEmpty(gameFolder);
-        return LoadEffectsFrom(Path.Combine(gameFolder, Name), builtIn);
+        return LoadContentFrom(Path.Combine(gameFolder, Name), builtIn);
     }
 
     /// <summary>
-    /// <see cref="LoadEffects"/> for a folder that holds the module assemblies itself, under any name.
+    /// <see cref="LoadContent"/> for a folder that holds the module assemblies itself, under any name.
     /// </summary>
     /// <param name="modulesFolder">The folder of module DLLs.</param>
     /// <param name="builtIn">The shared part of the built-in gameplay, which game modules build on.</param>
+    /// <returns>The registered content; the built-in vocabulary and no types when there are no modules.</returns>
     /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
-    public static ContentVocabulary LoadEffectsFrom(string modulesFolder, IGameModule builtIn) =>
-        LoadSharedFrom(modulesFolder, builtIn)?.Effects ?? ContentVocabulary.BuiltIn;
-
-    /// <summary>
-    /// The content definition types the game's modules register, in number order.
-    /// </summary>
-    /// <param name="gameFolder">The folder that holds <c>modules</c>.</param>
-    /// <param name="builtIn">The shared part of the built-in gameplay, which game modules build on.</param>
-    /// <returns>The definition types; empty when the game has no modules.</returns>
-    /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
-    public static IReadOnlyList<Type> LoadDefinitionTypes(string gameFolder, IGameModule builtIn)
+    public static ContentModules LoadContentFrom(string modulesFolder, IGameModule builtIn)
     {
-        ArgumentException.ThrowIfNullOrEmpty(gameFolder);
-        return LoadSharedFrom(Path.Combine(gameFolder, Name), builtIn)?.Definitions.Types ?? [];
+        var shared = LoadSharedFrom(modulesFolder, builtIn);
+        return shared is null ? ContentModules.BuiltIn : new ContentModules(shared.Effects, shared.Definitions.Types);
     }
 
     /// <summary>

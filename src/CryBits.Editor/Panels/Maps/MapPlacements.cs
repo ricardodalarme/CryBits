@@ -1,5 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
@@ -20,13 +21,13 @@ public sealed class MapPlacements
     /// <returns><see langword="true"/> when the spawn was removed.</returns>
     public bool RemoveSpawn(TilePosition tile)
     {
-        if (_draft.Map is null || MapEditFactory.FindSpawn(_draft.Map.Definition, tile) is not { } spawn)
+        if (_draft.Map is null || MapEditing.FindSpawn(_draft.Map.Definition, tile) is not { } spawn)
         {
             _draft.Report("No spawn is authored on that tile.");
             return false;
         }
 
-        return _draft.ApplySequence(MapEditFactory.RemoveSpawn(_draft.Map, spawn));
+        return _draft.ApplySequence(MapEditing.RemoveSpawn(_draft.Map, spawn));
     }
 
     /// <summary>Removes the NPC placement authored on a tile and its mirror.</summary>
@@ -34,13 +35,13 @@ public sealed class MapPlacements
     /// <returns><see langword="true"/> when the placement was removed.</returns>
     public bool RemoveNpc(TilePosition tile)
     {
-        if (_draft.Map is null || MapEditFactory.FindNpc(_draft.Map.Definition, tile) is not { } placement)
+        if (_draft.Map is null || MapEditing.FindNpc(_draft.Map.Definition, tile) is not { } placement)
         {
             _draft.Report("No NPC placement is authored on that tile.");
             return false;
         }
 
-        return _draft.ApplySequence(MapEditFactory.RemoveNpc(_draft.Map, placement));
+        return _draft.ApplySequence(MapEditing.RemoveNpc(_draft.Map, placement));
     }
 
     /// <summary>Moves the NPC placement authored on one tile to another tile.</summary>
@@ -54,7 +55,7 @@ public sealed class MapPlacements
             return false;
         }
 
-        if (MapEditFactory.FindNpc(_draft.Map.Definition, from) is null)
+        if (MapEditing.FindNpc(_draft.Map.Definition, from) is null)
         {
             _draft.Report("No NPC placement is authored on that tile.");
             return false;
@@ -67,15 +68,15 @@ public sealed class MapPlacements
         }
 
         if (
-            MapEditFactory.FindNpc(_draft.Map.Definition, to) is not null
-            || MapEditFactory.FindSpawn(_draft.Map.Definition, to) is not null
+            MapEditing.FindNpc(_draft.Map.Definition, to) is not null
+            || MapEditing.FindSpawn(_draft.Map.Definition, to) is not null
         )
         {
             _draft.Report("The destination tile already hosts a placement or spawn.");
             return false;
         }
 
-        return _draft.ApplySequence(MapEditFactory.MoveNpc(_draft.Map, from, to));
+        return _draft.ApplySequence(MapEditing.MoveNpc(_draft.Map, from, to));
     }
 
     /// <summary>Adds a warp edge and its tile mirror.</summary>
@@ -95,13 +96,13 @@ public sealed class MapPlacements
             return false;
         }
 
-        if (MapEditFactory.FindWarp(_draft.Map.Definition, from) is not null)
+        if (MapEditing.FindWarp(_draft.Map.Definition, from) is not null)
         {
             _draft.Report("A warp already starts on that tile.");
             return false;
         }
 
-        return _draft.ApplySequence(MapEditFactory.AddWarp(_draft.Map, new WarpEdge(from, target)));
+        return _draft.ApplySequence(MapEditing.AddWarp(_draft.Map, new WarpEdge(from, target)));
     }
 
     /// <summary>Removes the warp that starts on a tile and its mirror.</summary>
@@ -109,13 +110,13 @@ public sealed class MapPlacements
     /// <returns><see langword="true"/> when the warp was removed.</returns>
     public bool RemoveWarp(TilePosition from)
     {
-        if (_draft.Map is null || MapEditFactory.FindWarp(_draft.Map.Definition, from) is null)
+        if (_draft.Map is null || MapEditing.FindWarp(_draft.Map.Definition, from) is null)
         {
             _draft.Report("No warp starts on that tile.");
             return false;
         }
 
-        return _draft.ApplySequence(MapEditFactory.RemoveWarp(_draft.Map, from));
+        return _draft.ApplySequence(MapEditing.RemoveWarp(_draft.Map, from));
     }
 
     /// <summary>Adds a named spawn and its tile mirror.</summary>
@@ -136,13 +137,13 @@ public sealed class MapPlacements
             return false;
         }
 
-        if (MapEditFactory.FindSpawn(_draft.Map.Definition, tile) is not null)
+        if (MapEditing.FindSpawn(_draft.Map.Definition, tile) is not null)
         {
             _draft.Report("A spawn already exists on that tile.");
             return false;
         }
 
-        if (MapEditFactory.FindNpc(_draft.Map.Definition, tile) is not null)
+        if (MapEditing.FindNpc(_draft.Map.Definition, tile) is not null)
         {
             _draft.Report("An NPC placement hosts that tile; the spawn mirror would overwrite it.");
             return false;
@@ -154,8 +155,8 @@ public sealed class MapPlacements
             return false;
         }
 
-        var spawn = new SpawnPoint(MapEditFactory.NextSpawnId(_draft.Map.Definition), tile, facing, kind);
-        return _draft.ApplySequence(MapEditFactory.AddSpawn(_draft.Map, spawn));
+        var spawn = new SpawnPoint(MapEditing.NextSpawnId(_draft.Map.Definition), tile, facing, kind);
+        return _draft.ApplySequence(MapEditing.AddSpawn(_draft.Map, spawn));
     }
 
     /// <summary>Adds an NPC placement and its tile mirror.</summary>
@@ -176,18 +177,18 @@ public sealed class MapPlacements
             return false;
         }
 
-        if (MapEditFactory.FindNpc(_draft.Map.Definition, tile) is not null)
+        if (MapEditing.FindNpc(_draft.Map.Definition, tile) is not null)
         {
             _draft.Report("An NPC placement already exists on that tile.");
             return false;
         }
 
-        if (MapEditFactory.FindSpawn(_draft.Map.Definition, tile) is not null)
+        if (MapEditing.FindSpawn(_draft.Map.Definition, tile) is not null)
         {
             _draft.Report("A spawn already hosts that tile; the NPC mirror would overwrite it.");
             return false;
         }
 
-        return _draft.ApplySequence(MapEditFactory.AddNpc(_draft.Map, new NpcPlacement(npc, tile, world: world)));
+        return _draft.ApplySequence(MapEditing.AddNpc(_draft.Map, new NpcPlacement(npc, tile, world: world)));
     }
 }

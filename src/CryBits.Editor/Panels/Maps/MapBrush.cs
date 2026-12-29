@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Folders;
+using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
-using CryBits.Editor.Panels.Text;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.ViewModels;
 using CryBits.Rendering.Assets;

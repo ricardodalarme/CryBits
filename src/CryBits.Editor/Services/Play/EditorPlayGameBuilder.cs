@@ -79,12 +79,10 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
         }
 
         ct.ThrowIfCancellationRequested();
-        ContentVocabulary effects;
-        IReadOnlyList<Type> definitionTypes;
+        ContentModules modules;
         try
         {
-            effects = ModuleFolder.LoadEffects(request.ProjectFolder, new RpgShared());
-            definitionTypes = ModuleFolder.LoadDefinitionTypes(request.ProjectFolder, new RpgShared());
+            modules = ModuleFolder.LoadContent(request.ProjectFolder, new RpgShared());
         }
         catch (ModuleException exception)
         {
@@ -99,8 +97,8 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
                 ContentSchemaVersion.Current,
                 Strict: true,
                 Path.Combine(gameFolder, "content.cbz"),
-                effects,
-                ModuleDefinitionTypes: definitionTypes
+                modules.Effects,
+                ModuleDefinitionTypes: modules.DefinitionTypes
             )
         );
         if (!result.Success)
@@ -129,7 +127,7 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
             CopyDirectory(request.ProjectFolder, preparedRoot);
             var folder = EditorProjects.Open(
                 preparedRoot,
-                ModuleFolder.LoadEffects(request.ProjectFolder, new RpgShared())
+                ModuleFolder.LoadContent(request.ProjectFolder, new RpgShared()).Effects
             );
             if (!folder.Snapshot.Maps.TryGet(startMap, out var map))
             {

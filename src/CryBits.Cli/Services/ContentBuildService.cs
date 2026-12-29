@@ -268,9 +268,9 @@ public sealed class ContentBuildService
 
         try
         {
-            var model = ModuleFolder.LoadSharedFrom(modulesDirectory, new RpgShared());
-            effects = model?.Effects ?? ContentVocabulary.BuiltIn;
-            definitionTypes = model?.Definitions.Types ?? [];
+            var content = ModuleFolder.LoadContentFrom(modulesDirectory, new RpgShared());
+            effects = content.Effects;
+            definitionTypes = content.DefinitionTypes;
             return true;
         }
         catch (ModuleException exception)

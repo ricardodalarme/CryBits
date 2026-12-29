@@ -1,14 +1,12 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Assets;
+using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Pipeline.Workspace.Validation;
-using CryBits.Content.Validation;
-using CryBits.Core.Ids;
 
 namespace CryBits.Content.Pipeline.Tools;
 
@@ -66,37 +64,37 @@ public sealed partial class ContentProject : IDisposable
     /// <inheritdoc />
     public void Dispose() => _session.Dispose();
 
-    /// <summary>Opens an existing project folder.</summary>
+    /// <summary>Opens an existing project folder with the content its modules add.</summary>
     /// <param name="path">The project folder path.</param>
-    /// <param name="effects">
-    /// The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.
+    /// <param name="modules">
+    /// The effect kinds and definition types the game's modules register, or <see langword="null"/> for none.
     /// </param>
     /// <returns>A session over the opened project.</returns>
     /// <exception cref="ProjectFolderException">The folder cannot be opened as a valid project.</exception>
-    public static ContentProject Open(string path, ContentVocabulary? effects = null)
+    public static ContentProject Open(string path, ContentModules? modules = null)
     {
-        var registry = effects ?? ContentVocabulary.BuiltIn;
-        return new ContentProject(ProjectFolder.Open(path, registry), registry);
+        var content = modules ?? ContentModules.BuiltIn;
+        return new ContentProject(ProjectFolder.Open(path, content), content.Effects);
     }
 
     /// <summary>Creates a new project folder from a template and opens it.</summary>
     /// <param name="path">The new or empty folder path.</param>
     /// <param name="template">Whether to write the starter game or a minimal empty project.</param>
-    /// <param name="effects">
-    /// The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.
+    /// <param name="modules">
+    /// The effect kinds and definition types the game's modules register, or <see langword="null"/> for none.
     /// </param>
     /// <returns>A session over the new project.</returns>
     /// <exception cref="ProjectFolderException">The folder is not empty or cannot be compiled.</exception>
-    public static ContentProject Create(string path, ContentProjectTemplate template, ContentVocabulary? effects = null)
+    public static ContentProject Create(string path, ContentProjectTemplate template, ContentModules? modules = null)
     {
-        var registry = effects ?? ContentVocabulary.BuiltIn;
+        var content = modules ?? ContentModules.BuiltIn;
         var folder = template switch
         {
-            ContentProjectTemplate.Empty => ProjectFolder.CreateEmpty(path, registry),
-            ContentProjectTemplate.Starter => ProjectFolder.Create(path, registry),
+            ContentProjectTemplate.Empty => ProjectFolder.CreateEmpty(path, content),
+            ContentProjectTemplate.Starter => ProjectFolder.Create(path, content),
             _ => throw new ArgumentOutOfRangeException(nameof(template), template, "Unknown project template."),
         };
-        return new ContentProject(folder, registry);
+        return new ContentProject(folder, content.Effects);
     }
 
     /// <summary>Checks the draft, the interface project included.</summary>
@@ -107,105 +105,11 @@ public sealed partial class ContentProject : IDisposable
     public WorkspaceValidationResult Validate(CancellationToken cancellationToken) =>
         _session.Validate(cancellationToken);
 
-    /// <summary>Reads the asset manifest with the same lenient JSON rules the folder writer uses.</summary>
-    /// <returns>The manifest entries in file order.</returns>
-    /// <exception cref="ContentToolException">
-    /// The manifest cannot be read, is not a JSON object, or has a non-string identity, path, or kind.
-    /// </exception>
-    public IReadOnlyList<ManifestAssetEntry> ReadAssetManifest()
-    {
-        var manifestPath = ContentPaths.ResolveInsideProject(Root, "assets.json");
-        if (!File.Exists(manifestPath))
-        {
-            return [];
-        }
-
-        byte[] bytes;
-        try
-        {
-            bytes = File.ReadAllBytes(manifestPath);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            throw new ContentToolException(
-                "content.asset.manifest-read-failed",
-                FormattableString.Invariant($"assets.json could not be read: {exception.Message}"),
-                exception
-            );
-        }
-
-        ReadOnlySpan<byte> text = bytes;
-        if (text.StartsWith("\uFEFF"u8))
-        {
-            text = text[3..];
-        }
-
-        JsonObject root;
-        try
-        {
-            root =
-                JsonNode.Parse(
-                    text,
-                    documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip }
-                ) as JsonObject
-                ?? throw new ContentToolException(
-                    "content.asset.manifest-invalid",
-                    "assets.json must be a JSON object."
-                );
-        }
-        catch (JsonException exception)
-        {
-            throw new ContentToolException(
-                "content.asset.manifest-invalid",
-                FormattableString.Invariant($"assets.json is not valid JSON: {exception.Message}"),
-                exception
-            );
-        }
-
-        if (root["assets"] is not JsonArray list)
-        {
-            return [];
-        }
-
-        var entries = new List<ManifestAssetEntry>();
-        foreach (var node in list)
-        {
-            if (node is not JsonObject entry)
-            {
-                continue;
-            }
-
-            var idText = ManifestString(entry, "id");
-            var path = ManifestString(entry, "path");
-            var kind = ManifestString(entry, "kind");
-            if (idText is null || path is null || !Guid.TryParse(idText, out var id) || id == Guid.Empty)
-            {
-                continue;
-            }
-
-            entries.Add(new ManifestAssetEntry(new AssetId(id), path, kind));
-        }
-
-        return entries;
-    }
-
-    private static string? ManifestString(JsonObject entry, string field)
-    {
-        if (entry[field] is not { } node)
-        {
-            return null;
-        }
-
-        if (node is JsonValue value && value.TryGetValue<string>(out var text))
-        {
-            return text;
-        }
-
-        throw new ContentToolException(
-            "content.asset.manifest-invalid",
-            FormattableString.Invariant($"assets.json field '{field}' must be a string.")
-        );
-    }
+    /// <summary>Reads the manifest entries as the tools list them.</summary>
+    /// <returns>The entries in file order.</returns>
+    /// <exception cref="ContentToolException">The manifest cannot be read or has invalid fields.</exception>
+    public IReadOnlyList<AssetManifestEntry> ReadAssetManifest() =>
+        AssetManifestLoader.ReadEntries(ContentPaths.ResolveInsideProject(Root, AssetManifestLoader.ManifestFileName));
 
     /// <summary>Applies edits as one undo step and saves when the draft has no errors.</summary>
     /// <param name="edits">The edits.</param>
@@ -229,7 +133,7 @@ public sealed partial class ContentProject : IDisposable
 
         if (_session.UndoDepth == depth)
         {
-            return new ContentEditResult(false, [], ValidateContent());
+            return new ContentEditResult(false, [], _session.Validate());
         }
 
         return Finish(rollback: _session.Undo);
@@ -259,7 +163,7 @@ public sealed partial class ContentProject : IDisposable
         }
 
         Repeat(_session.Undo, steps);
-        if (ValidateContent().HasErrors)
+        if (_session.Validate().HasErrors)
         {
             Repeat(_session.Redo, steps);
             throw new ContentToolException(
@@ -277,7 +181,7 @@ public sealed partial class ContentProject : IDisposable
         var steps = _session.UndoDepth;
         if (steps == 0)
         {
-            return new ContentEditResult(false, [], ValidateContent());
+            return new ContentEditResult(false, [], _session.Validate());
         }
 
         Repeat(_session.Undo, steps);
@@ -292,9 +196,6 @@ public sealed partial class ContentProject : IDisposable
         }
     }
 
-    private WorkspaceValidationResult ValidateContent() =>
-        WorkspaceValidationResult.FromReport(ContentValidator.Validate(Snapshot, _effects));
-
     // A draft with errors is kept unsaved; a save that fails takes the step back.
     private ContentEditResult Finish(Action rollback)
     {
@@ -302,11 +203,11 @@ public sealed partial class ContentProject : IDisposable
         switch (saved.Outcome)
         {
             case SaveOutcome.Saved:
-                return new ContentEditResult(true, _store.WrittenFiles, ValidateContent());
+                return new ContentEditResult(true, _store.WrittenFiles, _session.Validate());
             case SaveOutcome.NothingToSave:
-                return new ContentEditResult(true, [], ValidateContent());
+                return new ContentEditResult(true, [], _session.Validate());
             case SaveOutcome.ValidationBlocked:
-                return new ContentEditResult(false, [], ValidateContent());
+                return new ContentEditResult(false, [], _session.Validate());
         }
 
         rollback();
@@ -318,12 +219,6 @@ public sealed partial class ContentProject : IDisposable
             : new ContentToolException("project.save-failed", saved.Message);
     }
 }
-
-/// <summary>One asset entry read from the project's assets.json manifest.</summary>
-/// <param name="Id">The asset identity.</param>
-/// <param name="Path">The asset path relative to the assets folder.</param>
-/// <param name="Kind">The manifest kind text, when present.</param>
-public sealed record ManifestAssetEntry(AssetId Id, string Path, string? Kind);
 
 /// <summary>The template used to create a new project folder.</summary>
 public enum ContentProjectTemplate

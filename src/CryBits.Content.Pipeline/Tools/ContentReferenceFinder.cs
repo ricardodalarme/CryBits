@@ -1,15 +1,11 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Content.Pipeline.References;
 using CryBits.Core.Ids;
+using static CryBits.Content.Pipeline.References.ContentReferences;
 
 namespace CryBits.Content.Pipeline.Tools;
-
-/// <summary>One place in the content that references a definition, map, asset, or text key.</summary>
-/// <param name="Source">The referencing document and field path, such as <c>class/{id}.startingItems[0].item</c>.</param>
-/// <param name="Kind">The referencing root kind, such as <c>item</c> or <c>map</c>.</param>
-/// <param name="Id">The referencing root identity.</param>
-public sealed record ReferenceUsage(string Source, string Kind, string Id);
 
 public sealed partial class ContentProject
 {
@@ -17,39 +13,15 @@ public sealed partial class ContentProject
     /// <param name="snapshot">The content to search.</param>
     /// <param name="key">The localization key looked for.</param>
     /// <returns>One use for each root document that references the key.</returns>
-    public static IReadOnlyList<ReferenceUsage> UsesOfLocalizationKey(ContentSnapshot snapshot, LocalizationKey key)
-    {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        if (key.IsEmpty)
-        {
-            return [];
-        }
-
-        var references = new List<ReferenceUsage>();
-        foreach (var root in Roots(snapshot))
-        {
-            Walk(root, value => value is LocalizationKey candidate && candidate == key, references);
-        }
-
-        return [.. references.DistinctBy(static usage => (usage.Kind, usage.Id))];
-    }
+    public static IReadOnlyList<ReferenceUsage> UsesOfLocalizationKey(ContentSnapshot snapshot, LocalizationKey key) =>
+        ContentReferences.UsesOfLocalizationKey(snapshot, key);
 
     /// <summary>Finds every built-in definition of a snapshot that names one definition.</summary>
     /// <param name="snapshot">The content to search.</param>
     /// <param name="id">The definition looked for.</param>
     /// <returns>One use for each definition that names it.</returns>
     public static IReadOnlyList<ReferenceUsage> UsesOfDefinition<T>(ContentSnapshot snapshot, ContentId<T> id)
-        where T : Definition<T>
-    {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        var references = new List<ReferenceUsage>();
-        foreach (var root in Roots(snapshot))
-        {
-            Walk(root, value => MatchesContentId(value, typeof(T), id.Value), references);
-        }
-
-        return [.. references.DistinctBy(static usage => (usage.Kind, usage.Id))];
-    }
+        where T : Definition<T> => ContentReferences.UsesOfDefinition(snapshot, id);
 
     /// <summary>Finds every reference to one definition, map, asset, or localization key.</summary>
     /// <remarks>
@@ -196,56 +168,4 @@ public sealed partial class ContentProject
         formula is not null
         && StatFormula.TryValidate(formula, out var identifiers, out _)
         && identifiers.Contains(key);
-
-    private static IEnumerable<RootDocument> Roots(ContentSnapshot snapshot)
-    {
-        foreach (var catalog in snapshot.Definitions.Catalogs)
-        {
-            var type = ContentType.Of(catalog.DefinitionType);
-            foreach (var definition in catalog.Definitions)
-            {
-                yield return new RootDocument(type.Name, type.IdOf(definition), definition);
-            }
-        }
-
-        foreach (var map in snapshot.Maps.Items)
-        {
-            yield return new RootDocument("map", map.Definition.Id.Value, map.Definition);
-        }
-    }
-
-    private static void Walk(RootDocument root, Func<object, bool> match, List<ReferenceUsage> references) =>
-        ContentWalk.Visit(root.Value, site =>
-        {
-            if (!match(site.Value))
-            {
-                return true;
-            }
-
-            references.Add(new ReferenceUsage($"{root.Label}.{site.Field}", root.Kind, root.IdText));
-            return false;
-        });
-
-    private static bool MatchesContentId(object value, Type targetDefinitionType, Guid targetId) =>
-        ContentWalk.IsDefinitionReference(value, out var target, out var id)
-        && target == targetDefinitionType
-        && id == targetId;
-
-    private static bool MatchesStructId<TId>(object value, Guid targetId)
-        where TId : struct
-    {
-        if (value.GetType() != typeof(TId))
-        {
-            return false;
-        }
-
-        return value.GetType().GetProperty("Value")?.GetValue(value) is Guid valueId && valueId == targetId;
-    }
-
-    private sealed record RootDocument(string Kind, Guid Id, object Value)
-    {
-        public string IdText { get; } = Id.ToString("D");
-
-        public string Label { get; } = FormattableString.Invariant($"{Kind}/{Id:D}");
-    }
 }

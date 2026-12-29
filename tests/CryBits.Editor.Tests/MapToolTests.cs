@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Maps;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
@@ -87,13 +88,13 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(2, 2);
 
-        Assert.Equal(0, MapEditFactory.FindEmptyPaletteIndex(Map(session).Definition));
+        Assert.Equal(0, MapEditing.FindEmptyPaletteIndex(Map(session).Definition));
         Assert.True(module.Tiles.Paint(tile, continueStroke: false));
         Assert.Equal((ushort)2, Chunk(session).Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
 
         Assert.True(module.Tiles.Erase(tile, continueStroke: false));
         var erased = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
-        Assert.Equal(MapEditFactory.EmptyTile, erased);
+        Assert.Equal(MapEditing.EmptyTile, erased);
         Assert.Equal(0, erased.AssetIndex);
         Assert.True(Map(session).Definition.AssetPalette[erased.AssetIndex].IsEmpty);
     }
@@ -105,13 +106,13 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(2, 2);
 
-        Assert.Null(MapEditFactory.FindEmptyPaletteIndex(Map(session).Definition));
+        Assert.Null(MapEditing.FindEmptyPaletteIndex(Map(session).Definition));
         Assert.True(module.Tiles.Paint(tile, continueStroke: false));
 
         Assert.True(module.Tiles.Erase(tile, continueStroke: false));
 
         var ground = Chunk(session).Ground;
-        Assert.True(ground.IsEmpty || ground[TileGeometry.LocalIndex(tile)] == MapEditFactory.EmptyTile);
+        Assert.True(ground.IsEmpty || ground[TileGeometry.LocalIndex(tile)] == MapEditing.EmptyTile);
     }
 
     [Fact]
@@ -390,13 +391,13 @@ public sealed class MapToolTests
     {
         using var session = Session(out _);
         using var module = Module(session);
-        var valid = MapEditFactory.Paint(
+        var valid = MapEditing.Paint(
             EditorTestData.MapId,
             new TilePosition(1, 1),
             MapTileLayer.Ground,
             new MapTile(1, 0, 0, TileFlags.None)
         );
-        var invalid = MapEditFactory.Paint(
+        var invalid = MapEditing.Paint(
             MapId.Empty,
             new TilePosition(2, 2),
             MapTileLayer.Ground,
@@ -703,7 +704,7 @@ public sealed class MapToolTests
         module.Brush.SelectedIndex = 2;
         var tile = new TilePosition(2, 2);
 
-        Assert.Equal(1, MapEditFactory.FindEmptyPaletteIndex(Map(session).Definition));
+        Assert.Equal(1, MapEditing.FindEmptyPaletteIndex(Map(session).Definition));
         Assert.True(module.Tiles.Paint(tile, continueStroke: false));
         Assert.Equal((ushort)2, Chunk(session).Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
 

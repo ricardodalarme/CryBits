@@ -1,5 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Maps;
 using CryBits.Core.Math;
 using CryBits.Editor.ViewModels;
 
@@ -145,7 +146,7 @@ public sealed class MapAttributeTool : ViewModelBase
 
         // Merge into the authored attribute: Spawn, Warp, and the NPC mirror are authored data, so a
         // blocked/light/trigger edit must not erase them.
-        var current = MapEditFactory.ReadAttribute(_draft.Map, tile) ?? TileAttribute.Empty;
+        var current = MapEditing.ReadAttribute(_draft.Map, tile) ?? TileAttribute.Empty;
         var merged = current with
         {
             Blocked = Blocked,
@@ -161,7 +162,7 @@ public sealed class MapAttributeTool : ViewModelBase
         };
 
         var value = merged.IsEmpty ? null : merged;
-        return _draft.Apply(MapEditFactory.SetAttribute(_draft.Map.Definition.Id, tile, value), coalesce: false);
+        return _draft.Apply(MapEditing.SetAttribute(_draft.Map.Definition.Id, tile, value), coalesce: false);
     }
 
     /// <summary>Shows the values authored on a tile.</summary>

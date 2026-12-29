@@ -12,7 +12,6 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
-using CryBits.Editor.Panels.Text;
 using CryBits.Editor.ViewModels;
 
 namespace CryBits.Editor.Panels.Definitions;

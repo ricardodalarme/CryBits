@@ -1,6 +1,7 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -134,9 +135,9 @@ public sealed record MapSelection(
             fringe,
             blocked,
             attribute,
-            MapEditFactory.FindSpawn(definition, position),
-            MapEditFactory.FindNpc(definition, position),
-            MapEditFactory.FindWarp(definition, position)
+            MapEditing.FindSpawn(definition, position),
+            MapEditing.FindNpc(definition, position),
+            MapEditing.FindWarp(definition, position)
         );
     }
 

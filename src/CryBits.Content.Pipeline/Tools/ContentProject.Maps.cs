@@ -4,6 +4,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Folders;
+using CryBits.Content.Pipeline.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
@@ -242,7 +243,6 @@ public sealed partial class ContentProject
             );
         }
 
-        var edits = new List<WorkspaceEdit>();
         var palette = definition.AssetPalette;
         if (palette.Length > 0 && !IsBlankPaletteSlot(palette[0]))
         {
@@ -253,139 +253,28 @@ public sealed partial class ContentProject
         }
 
         var slot = IndexOfAsset(palette, tileset.Texture);
-        if (slot < 0)
+        if (slot < 0 && palette.Length >= MapDefinition.MaxAssetPaletteLength)
         {
-            if (palette.Length >= MapDefinition.MaxAssetPaletteLength)
-            {
-                throw new ContentToolException("content.map.palette-full", "The map asset palette is full.");
-            }
-
-            if (palette.Length == 0)
-            {
-                palette = [AssetId.Empty];
-                slot = 1;
-            }
-            else
-            {
-                slot = palette.Length;
-            }
-
-            edits.Add(new SetMapEdit(mapId, definition with { AssetPalette = palette.Add(tileset.Texture) }));
+            throw new ContentToolException("content.map.palette-full", "The map asset palette is full.");
         }
 
-        var rules = BuildRules(snapshot.Definitions.Tilesets.Items);
-        var planned = new Dictionary<TilePosition, MapTile>();
-        var area = new HashSet<TilePosition>();
-        var ordered = new List<TilePosition>(checked(width * height));
-        for (var row = 0; row < height; row++)
+        AutotileDefinition? rule = null;
+        ushort sourceX = 0;
+        ushort sourceY = 0;
+        var flags = TileFlags.None;
+        if (hasAutotile)
         {
-            for (var column = 0; column < width; column++)
-            {
-                var position = new TilePosition(x + column, y + row);
-                area.Add(position);
-                ordered.Add(position);
-            }
-        }
-
-        var targetRule = hasAutotile ? FindRule(rules, tileset, autotile!) : null;
-        if (hasAutotile && targetRule is null)
-        {
-            var names = string.Join(", ", tileset.Autotiles.Select(static rule => rule.Name));
-            throw new ContentToolException(
-                "content.map.autotile-not-found",
-                FormattableString.Invariant(
-                    $"Tileset '{tilesetId:D}' has no autotile named '{autotile}'. Autotiles: {(names.Length == 0 ? "(none)" : names)}."
-                )
-            );
-        }
-
-        // Re-evaluate cells of autotile rules overwritten by this paint so their edges stay correct.
-        var overwritten = new Dictionary<(AutotileRuleView Rule, int Slot), HashSet<TilePosition>>();
-        foreach (var position in ordered)
-        {
-            var current = MapToolEdits.ReadTile(map, position, layer);
-            if (FindRuleOfTile(rules, definition, current) is not { } old)
-            {
-                continue;
-            }
-
-            if (targetRule is not null && ReferenceEquals(old.Rule, targetRule) && old.Slot == slot)
-            {
-                continue;
-            }
-
-            var key = (old.Rule, old.Slot);
-            if (!overwritten.TryGetValue(key, out var removed))
-            {
-                removed = [];
-                overwritten.Add(key, removed);
-            }
-
-            removed.Add(position);
-        }
-
-        var affectedOld = new SortedSet<TilePosition>();
-        var orderedOverwritten = overwritten
-            .OrderBy(static entry => entry.Key.Rule.Tileset.Id.Value)
-            .ThenBy(static entry => entry.Key.Rule.Rule.Name, StringComparer.Ordinal)
-            .ThenBy(static entry => entry.Key.Slot)
-            .ToArray();
-        foreach (var (key, removed) in orderedOverwritten)
-        {
-            var oldRule = key.Rule;
-            var oldSlot = key.Slot;
-            foreach (var position in removed)
-            {
-                foreach (var (dx, dy) in NeighborOffsets)
-                {
-                    var neighbour = new TilePosition(position.X + dx, position.Y + dy);
-                    if (
-                        !area.Contains(neighbour)
-                        && definition.Contains(neighbour)
-                        && IsRuleMember(map, definition, neighbour, layer, oldRule, oldSlot)
+            rule = MapEditing.FindAutotile(tileset, autotile!)
+                ?? throw new ContentToolException(
+                    "content.map.autotile-not-found",
+                    FormattableString.Invariant(
+                        $"Tileset '{tilesetId:D}' has no autotile named '{autotile}'. Autotiles: {(tileset.Autotiles.IsDefaultOrEmpty ? "(none)" : string.Join(", ", tileset.Autotiles.Select(static rule => rule.Name)))}."
                     )
-                    {
-                        affectedOld.Add(neighbour);
-                    }
-                }
-            }
-
-            foreach (var position in affectedOld)
-            {
-                if (!IsRuleMember(map, definition, position, layer, oldRule, oldSlot))
-                {
-                    continue;
-                }
-
-                var mask = AutotileRules.NeighborMask(
-                    (dx, dy) =>
-                    {
-                        var neighbour = new TilePosition(position.X + dx, position.Y + dy);
-                        return neighbour != position
-                            && !area.Contains(neighbour)
-                            && definition.Contains(neighbour)
-                            && IsRuleMember(map, definition, neighbour, layer, oldRule, oldSlot);
-                    }
                 );
-                var resolved = ResolvePattern(oldRule, mask);
-                planned[position] = new MapTile(
-                    checked((ushort)oldSlot),
-                    checked((ushort)resolved.SourceX),
-                    checked((ushort)resolved.SourceY),
-                    TileFlags.Autotile
-                );
-            }
-
-            affectedOld.Clear();
+            flags = TileFlags.Autotile;
         }
-
-        if (targetRule is null)
+        else if (tile is { } tileIndex)
         {
-            if (tile is not { } tileIndex)
-            {
-                throw new ContentToolException("content.map.paint-choice", "A tile index is required.");
-            }
-
             TilesetTile? chosen = null;
             foreach (var candidate in tileset.Tiles)
             {
@@ -412,83 +301,33 @@ public sealed partial class ContentProject
                 );
             }
 
-            var value = new MapTile(
-                checked((ushort)slot),
-                checked((ushort)source.SourceX),
-                checked((ushort)source.SourceY),
-                source.Flags
-            );
-            foreach (var position in ordered)
-            {
-                planned[position] = value;
-            }
+            (sourceX, sourceY, flags) = ((ushort)source.SourceX, (ushort)source.SourceY, source.Flags);
         }
         else
         {
-            bool IsTargetMember(TilePosition position) =>
-                area.Contains(position)
-                || (definition.Contains(position) && IsRuleMember(map, definition, position, layer, targetRule, slot));
+            throw new ContentToolException("content.map.paint-choice", "A tile index is required.");
+        }
 
-            var affectedTarget = new HashSet<TilePosition>(area);
-            foreach (var position in ordered)
+        var positions = new List<TilePosition>(checked(width * height));
+        for (var row = 0; row < height; row++)
+        {
+            for (var column = 0; column < width; column++)
             {
-                foreach (var (dx, dy) in NeighborOffsets)
-                {
-                    var neighbour = new TilePosition(position.X + dx, position.Y + dy);
-                    if (
-                        definition.Contains(neighbour)
-                        && IsRuleMember(map, definition, neighbour, layer, targetRule, slot)
-                    )
-                    {
-                        affectedTarget.Add(neighbour);
-                    }
-                }
-            }
-
-            var orderedTarget = affectedTarget.ToArray();
-            Array.Sort(orderedTarget, static (left, right) =>
-            {
-                var result = left.Y.CompareTo(right.Y);
-                return result != 0 ? result : left.X.CompareTo(right.X);
-            });
-            foreach (var position in orderedTarget)
-            {
-                var mask = AutotileRules.NeighborMask(
-                    (dx, dy) =>
-                    {
-                        var neighbour = new TilePosition(position.X + dx, position.Y + dy);
-                        return neighbour != position && IsTargetMember(neighbour);
-                    }
-                );
-                var resolved = ResolvePattern(targetRule, mask);
-                planned[position] = new MapTile(
-                    checked((ushort)slot),
-                    checked((ushort)resolved.SourceX),
-                    checked((ushort)resolved.SourceY),
-                    TileFlags.Autotile
-                );
+                positions.Add(new TilePosition(x + column, y + row));
             }
         }
 
-        var positions = planned.Keys.ToArray();
-        Array.Sort(positions, static (left, right) =>
+        var paint = new MapPaint(slot, tileset.Texture, sourceX, sourceY, flags, rule is null ? null : tileset, rule)
         {
-            var result = left.Y.CompareTo(right.Y);
-            return result != 0 ? result : left.X.CompareTo(right.X);
-        });
-        foreach (var position in positions)
+            ReserveEmptyPaletteSlot = palette.Length == 0,
+        };
+        var painted = MapEditing.PaintTiles(map, snapshot.Definitions.Tilesets.Items, layer, positions, paint);
+        if (painted.Problem is { } problem)
         {
-            var value = planned[position];
-            var current = MapToolEdits.ReadTile(map, position, layer);
-            if (current == value)
-            {
-                continue;
-            }
-
-            edits.Add(MapToolEdits.Paint(mapId, position, layer, value));
+            throw new ContentToolException(problem.Code, problem.Message);
         }
 
-        return edits.Count == 0 ? new ContentEditResult(false, [], ValidateContent()) : ApplyEdits(edits);
+        return ApplyEdits([.. painted.Edits]);
     }
 
     /// <summary>Marks the tiles of a rectangle as bridge, stairs or neither.</summary>
@@ -525,22 +364,8 @@ public sealed partial class ContentProject
             throw new ContentToolException("content.map.paint-choice", "A tile is a bridge or stairs, not both.");
         }
 
-        var edits = new List<WorkspaceEdit>();
-        for (var row = y; row < y + height; row++)
-        {
-            for (var column = x; column < x + width; column++)
-            {
-                var tile = new TilePosition(column, row);
-                var current = MapToolEdits.ReadAttribute(map, tile) ?? TileAttribute.Empty;
-                var next = current with { Bridge = bridge, Stairs = stairs };
-                if (next != current)
-                {
-                    edits.Add(MapToolEdits.SetAttribute(mapId, tile, next.IsEmpty ? null : next));
-                }
-            }
-        }
-
-        return edits.Count == 0 ? new ContentEditResult(false, [], ValidateContent()) : ApplyEdits(edits);
+        var edits = MapEditing.SetFloor(map, x, y, width, height, bridge, stairs);
+        return edits.IsEmpty ? new ContentEditResult(false, [], _session.Validate()) : ApplyEdits([.. edits]);
     }
 
     /// <summary>Puts a copy of an event on a map.</summary>
@@ -584,7 +409,7 @@ public sealed partial class ContentProject
             width,
             height
         );
-        return ApplyEdits([new SetEventPlacementEdit(mapId, placement)]);
+        return ApplyEdits([MapEditing.PlaceEvent(mapId, placement)]);
     }
 
     /// <summary>Removes the event copies that cover a tile.</summary>
@@ -595,23 +420,13 @@ public sealed partial class ContentProject
     /// <exception cref="ContentToolException">No event covers the tile.</exception>
     public ContentEditResult RemoveEvent(MapId mapId, int x, int y)
     {
-        ImmutableArray<WorkspaceEdit> edits =
-        [
-            .. RequireMap(mapId)
-                .Definition.Events.Where(placement =>
-                    x >= placement.Position.X
-                    && x < placement.Position.X + placement.Width
-                    && y >= placement.Position.Y
-                    && y < placement.Position.Y + placement.Height
-                )
-                .Select(placement => (WorkspaceEdit)new RemoveEventPlacementEdit(mapId, placement.Key)),
-        ];
-        return edits.IsEmpty
+        var placements = MapEditing.EventsAt(RequireMap(mapId).Definition, new TilePosition(x, y));
+        return placements.IsEmpty
             ? throw new ContentToolException(
                 "content.event.not-found",
                 FormattableString.Invariant($"No event covers {x},{y}.")
             )
-            : ApplyEdits(edits);
+            : ApplyEdits([.. MapEditing.RemoveEvents(mapId, placements)]);
     }
 
     /// <summary>Places an NPC definition on a free map tile and writes its tile mirror.</summary>
@@ -665,7 +480,7 @@ public sealed partial class ContentProject
             );
         }
 
-        if (MapToolEdits.FindNpc(map.Definition, position) is not null)
+        if (MapEditing.FindNpc(map.Definition, position) is not null)
         {
             throw new ContentToolException(
                 "content.map.tile-occupied",
@@ -673,7 +488,7 @@ public sealed partial class ContentProject
             );
         }
 
-        if (MapToolEdits.FindSpawn(map.Definition, position) is not null)
+        if (MapEditing.FindSpawn(map.Definition, position) is not null)
         {
             throw new ContentToolException(
                 "content.map.tile-occupied",
@@ -731,7 +546,7 @@ public sealed partial class ContentProject
             throw new ContentToolException("content.map.respawn-invalid", exception.Message, exception);
         }
 
-        return ApplyEdits(MapToolEdits.AddNpc(map, placement));
+        return ApplyEdits(MapEditing.AddNpc(map, placement));
     }
 
     /// <summary>Places a player or event spawn on a free map tile and writes its tile mirror.</summary>
@@ -775,7 +590,7 @@ public sealed partial class ContentProject
             );
         }
 
-        if (MapToolEdits.FindSpawn(map.Definition, position) is not null)
+        if (MapEditing.FindSpawn(map.Definition, position) is not null)
         {
             throw new ContentToolException(
                 "content.map.tile-occupied",
@@ -783,7 +598,7 @@ public sealed partial class ContentProject
             );
         }
 
-        if (MapToolEdits.FindNpc(map.Definition, position) is not null)
+        if (MapEditing.FindNpc(map.Definition, position) is not null)
         {
             throw new ContentToolException(
                 "content.map.tile-occupied",
@@ -791,7 +606,7 @@ public sealed partial class ContentProject
             );
         }
 
-        var id = spawnId ?? MapToolEdits.NextSpawnId(map.Definition);
+        var id = spawnId ?? MapEditing.NextSpawnId(map.Definition);
         if (id < 0)
         {
             throw new ContentToolException("content.map.spawn-id", "A spawn identifier must be non-negative.");
@@ -806,7 +621,7 @@ public sealed partial class ContentProject
         }
 
         var spawn = new SpawnPoint(id, position, facing, kind);
-        return ApplyEdits(MapToolEdits.AddSpawn(map, spawn));
+        return ApplyEdits(MapEditing.AddSpawn(map, spawn));
     }
 
     /// <summary>Chooses whether each party or player gets their own copy of a map.</summary>
@@ -825,7 +640,7 @@ public sealed partial class ContentProject
         }
 
         _ = RequireMap(mapId);
-        return ApplyEdits([new SetMapCopyEdit(mapId, new MapCopyRule(copies, resetSeconds))]);
+        return ApplyEdits([MapEditing.SetMapCopy(mapId, new MapCopyRule(copies, resetSeconds))]);
     }
 
     /// <summary>Sets whether a map shows the corner minimap, and optionally an image to draw instead of its tiles.</summary>
@@ -838,7 +653,7 @@ public sealed partial class ContentProject
     {
         var map = RequireMap(mapId);
         var updated = map.Definition with { Minimap = new MapMinimap(enabled, picture, fog) };
-        return ApplyEdits([new SetMapEdit(mapId, updated)]);
+        return ApplyEdits([MapEditing.SetMap(updated)]);
     }
 
     /// <summary>Adds a directed warp from one map tile to a tile on another map.</summary>
@@ -896,7 +711,7 @@ public sealed partial class ContentProject
             );
         }
 
-        if (MapToolEdits.FindWarp(map.Definition, from) is not null)
+        if (MapEditing.FindWarp(map.Definition, from) is not null)
         {
             throw new ContentToolException(
                 "content.map.tile-occupied",
@@ -905,7 +720,7 @@ public sealed partial class ContentProject
         }
 
         var warp = new WarpEdge(from, new WarpTarget(targetMapId, destination, facing));
-        return ApplyEdits(MapToolEdits.AddWarp(map, warp));
+        return ApplyEdits(MapEditing.AddWarp(map, warp));
     }
 
     /// <summary>Removes the NPC placement on one tile and clears its mirror.</summary>
@@ -918,12 +733,12 @@ public sealed partial class ContentProject
     {
         var map = RequireMap(mapId);
         var position = new TilePosition(x, y);
-        var placement = MapToolEdits.FindNpc(map.Definition, position)
+        var placement = MapEditing.FindNpc(map.Definition, position)
             ?? throw new ContentToolException(
                 "content.map.npc-not-found",
                 FormattableString.Invariant($"No NPC placement exists at {x},{y}.")
             );
-        return ApplyEdits(MapToolEdits.RemoveNpc(map, placement));
+        return ApplyEdits(MapEditing.RemoveNpc(map, placement));
     }
 
     /// <summary>Removes a named spawn point and clears its mirror.</summary>
@@ -952,7 +767,7 @@ public sealed partial class ContentProject
             );
         }
 
-        return ApplyEdits(MapToolEdits.RemoveSpawn(map, found));
+        return ApplyEdits(MapEditing.RemoveSpawn(map, found));
     }
 
     /// <summary>Removes the warp starting on one tile and clears its mirror.</summary>
@@ -965,7 +780,7 @@ public sealed partial class ContentProject
     {
         var map = RequireMap(mapId);
         var position = new TilePosition(x, y);
-        if (MapToolEdits.FindWarp(map.Definition, position) is null)
+        if (MapEditing.FindWarp(map.Definition, position) is null)
         {
             throw new ContentToolException(
                 "content.map.warp-not-found",
@@ -973,7 +788,7 @@ public sealed partial class ContentProject
             );
         }
 
-        return ApplyEdits(MapToolEdits.RemoveWarp(map, position));
+        return ApplyEdits(MapEditing.RemoveWarp(map, position));
     }
 
     private MapContent RequireMap(MapId mapId)
@@ -1094,154 +909,5 @@ public sealed partial class ContentProject
         }
 
         return -1;
-    }
-
-    private static readonly (int X, int Y)[] NeighborOffsets =
-    [
-        (0, -1),
-        (1, -1),
-        (1, 0),
-        (1, 1),
-        (0, 1),
-        (-1, 1),
-        (-1, 0),
-        (-1, -1),
-    ];
-
-    private sealed record AutotileRuleView(
-        TilesetDefinition Tileset,
-        AutotileDefinition Rule,
-        Dictionary<int, TilesetTile> PatternTiles,
-        HashSet<(int X, int Y)> PatternCells
-    );
-
-    private static List<AutotileRuleView> BuildRules(IEnumerable<TilesetDefinition> tilesets)
-    {
-        var views = new List<AutotileRuleView>();
-        foreach (var tileset in tilesets)
-        {
-            if (tileset.Autotiles.IsDefaultOrEmpty)
-            {
-                continue;
-            }
-
-            var patternTiles = new Dictionary<int, TilesetTile>();
-            foreach (var tile in tileset.Tiles)
-            {
-                patternTiles.TryAdd(tile.Index, tile);
-            }
-
-            foreach (var rule in tileset.Autotiles)
-            {
-                if (!rule.HasValidTileCount())
-                {
-                    continue;
-                }
-
-                var cells = new HashSet<(int X, int Y)>();
-                foreach (var index in rule.Tiles)
-                {
-                    if (patternTiles.TryGetValue(index, out var tile))
-                    {
-                        cells.Add((tile.SourceX, tile.SourceY));
-                    }
-                }
-
-                if (cells.Count > 0)
-                {
-                    views.Add(new AutotileRuleView(tileset, rule, patternTiles, cells));
-                }
-            }
-        }
-
-        return views;
-    }
-
-    private static AutotileRuleView? FindRule(List<AutotileRuleView> rules, TilesetDefinition tileset, string name)
-    {
-        foreach (var view in rules)
-        {
-            if (view.Tileset.Id == tileset.Id && string.Equals(view.Rule.Name, name, StringComparison.Ordinal))
-            {
-                return view;
-            }
-        }
-
-        return null;
-    }
-
-    private static (AutotileRuleView Rule, int Slot)? FindRuleOfTile(
-        List<AutotileRuleView> rules,
-        MapDefinition definition,
-        MapTile? tile
-    )
-    {
-        if (
-            tile is not { } value
-            || (value.Flags & TileFlags.Autotile) == 0
-            || value.AssetIndex >= definition.AssetPalette.Length
-        )
-        {
-            return null;
-        }
-
-        var asset = definition.AssetPalette[value.AssetIndex];
-        foreach (var view in rules)
-        {
-            if (view.Tileset.Texture != asset)
-            {
-                continue;
-            }
-
-            if (view.PatternCells.Contains((value.SourceX, value.SourceY)))
-            {
-                return (view, value.AssetIndex);
-            }
-        }
-
-        return null;
-    }
-
-    private static bool IsRuleMember(
-        MapContent map,
-        MapDefinition definition,
-        TilePosition position,
-        MapTileLayer layer,
-        AutotileRuleView rule,
-        int slot
-    )
-    {
-        if (!definition.Contains(position))
-        {
-            return false;
-        }
-
-        var tile = MapToolEdits.ReadTile(map, position, layer);
-        return tile is { } value
-            && value.AssetIndex == slot
-            && (value.Flags & TileFlags.Autotile) != 0
-            && rule.PatternCells.Contains((value.SourceX, value.SourceY));
-    }
-
-    private static TilesetTile ResolvePattern(AutotileRuleView rule, byte mask)
-    {
-        int index;
-        try
-        {
-            index = rule.Rule.ResolveTileIndex(mask);
-        }
-        catch (InvalidOperationException exception)
-        {
-            throw new ContentToolException("content.map.autotile-invalid", exception.Message, exception);
-        }
-
-        return rule.PatternTiles.TryGetValue(index, out var tile)
-            ? tile
-            : throw new ContentToolException(
-                "content.map.autotile-missing-tile",
-                FormattableString.Invariant(
-                    $"Autotile '{rule.Rule.Name}' references tileset tile index {index}, which the tileset does not define."
-                )
-            );
     }
 }

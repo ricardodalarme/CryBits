@@ -505,8 +505,8 @@ public sealed class DialogueGraphTests : IDisposable
                 Path.Combine(_game, "assets"),
                 revision,
                 ContentSchemaVersion.Current,
-                Effects: ModuleFolder.LoadEffects(_game, new RpgShared()),
-                ModuleDefinitionTypes: ModuleFolder.LoadDefinitionTypes(_game, new RpgShared())
+                Effects: ModuleFolder.LoadContent(_game, new RpgShared()).Effects,
+                ModuleDefinitionTypes: ModuleFolder.LoadContent(_game, new RpgShared()).DefinitionTypes
             )
         );
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics));

@@ -5,7 +5,6 @@ using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editor.Panels.Text;
 using CryBits.Editor.ViewModels;
 
 namespace CryBits.Editor.Panels.Maps;

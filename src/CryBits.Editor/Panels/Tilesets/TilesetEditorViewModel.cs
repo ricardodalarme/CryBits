@@ -13,7 +13,6 @@ using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
-using CryBits.Editor.Panels.Text;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.ViewModels;
 

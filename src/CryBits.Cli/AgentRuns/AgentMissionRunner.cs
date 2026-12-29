@@ -4,7 +4,9 @@ using CryBits.Cli.Mcp.Play;
 using CryBits.Cli.Replay;
 using CryBits.Cli.Services;
 using CryBits.Content.Pipeline.Tools;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Registration;
 
 namespace CryBits.Cli.AgentRuns;
 
@@ -278,7 +280,7 @@ public sealed class AgentMissionRunner(Repository repository)
 
             CheckBudget(watch, budget, steps.Count, 0m);
             steps.Add("Open project and check initial validation");
-            var project = ContentProject.Open(copy);
+            var project = ContentProject.Open(copy, ModuleFolder.LoadContent(copy, new RpgShared()));
             var initialCheck = project.Validate(budgetCts.Token);
             if (initialCheck.HasErrors)
             {

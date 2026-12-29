@@ -42,7 +42,7 @@ public sealed class ContentSession
         await entry.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            entry.Project ??= ContentProject.Open(key, LoadEffects(key));
+            entry.Project ??= ContentProject.Open(key, LoadModules(key));
             return RunLocked(entry, action);
         }
         finally
@@ -120,15 +120,15 @@ public sealed class ContentSession
     }
 
     /// <summary>
-    /// The effect kinds the project's <c>modules/*.dll</c> register. The assemblies run with full trust, so
-    /// none that a link leads outside the project is loaded.
+    /// The content the project's <c>modules/*.dll</c> register. The assemblies run with full trust, so none
+    /// that a link leads outside the project is loaded.
     /// </summary>
-    private static ContentVocabulary LoadEffects(string root)
+    private static ContentModules LoadModules(string root)
     {
         var folder = ContentPaths.ResolveInsideProject(root, ModuleFolder.Name);
         if (!Directory.Exists(folder))
         {
-            return ContentVocabulary.BuiltIn;
+            return ContentModules.BuiltIn;
         }
 
         foreach (var file in Directory.EnumerateFiles(folder, "*.dll"))
@@ -141,7 +141,7 @@ public sealed class ContentSession
 
         try
         {
-            return ModuleFolder.LoadEffects(root, new RpgShared());
+            return ModuleFolder.LoadContent(root, new RpgShared());
         }
         catch (ModuleException exception)
         {

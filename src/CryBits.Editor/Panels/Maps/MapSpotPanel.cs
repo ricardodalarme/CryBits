@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editor.ViewModels;
@@ -190,7 +191,7 @@ public sealed class MapSpotPanel : ViewModelBase
             return;
         }
 
-        _draft.ApplySequence(MapEditFactory.RemoveNpc(map, npc).AddRange(MapEditFactory.AddNpc(map, change(npc))));
+        _draft.ApplySequence(MapEditing.RemoveNpc(map, npc).AddRange(MapEditing.AddNpc(map, change(npc))));
     }
 
     private static NpcPlacement Copy(NpcPlacement npc, int respawn, ImmutableArray<SpawnChoice> others) =>

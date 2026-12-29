@@ -16,18 +16,21 @@ public static class EditorProjects
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var root = Path.GetFullPath(path);
-        ContentVocabulary registry;
-        IReadOnlyList<Type> definitionTypes;
+        ContentModules modules;
         try
         {
-            registry = effects ?? ModuleFolder.LoadEffects(root, new RpgShared());
-            definitionTypes = ModuleFolder.LoadDefinitionTypes(root, new RpgShared());
+            modules = ModuleFolder.LoadContent(root, new RpgShared());
         }
         catch (ModuleException exception)
         {
             throw new ProjectFolderException(exception.Message, exception);
         }
 
-        return ProjectFolder.Open(path, registry, definitionTypes);
+        if (effects is { } registry)
+        {
+            modules = modules with { Effects = registry };
+        }
+
+        return ProjectFolder.Open(path, modules);
     }
 }

@@ -3,135 +3,16 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Content.Pipeline.Tools;
+using CryBits.Content.Pipeline.References;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editor.Panels.Text;
 
-namespace CryBits.Editor.Panels.Maps;
-
-/// <summary>The things a game maker can place on a map without writing commands.</summary>
-public enum ReadyObjectKind
-{
-    /// <summary>Gives each player its item once; optionally locked with a key item.</summary>
-    Chest = 0,
-
-    /// <summary>Says a line when read.</summary>
-    Sign = 1,
-
-    /// <summary>Hurts whoever steps on it.</summary>
-    Spikes = 2,
-
-    /// <summary>Blocks the way until the player brings the key item; opens for that player only.</summary>
-    LockedDoor = 3,
-
-    /// <summary>Turns a switch on for the whole world.</summary>
-    Lever = 4,
-
-    /// <summary>Blocks the way for everyone until its switch is on.</summary>
-    Gate = 5,
-
-    /// <summary>Unseen: gives each player its item the first time they arrive at the map.</summary>
-    Welcome = 6,
-
-    /// <summary>Gives each player its item once per game day; optionally locked with a key item.</summary>
-    DailyChest = 7,
-
-    /// <summary>Gives its item once to the first player in the world who opens it; optionally locked with a key.</summary>
-    SharedChest = 8,
-
-    /// <summary>Moves whoever steps on it to a chosen map and tile.</summary>
-    Teleporter = 9,
-
-    /// <summary>A bed or campfire that restores health and mana when used.</summary>
-    Rest = 10,
-
-    /// <summary>Binds where the player returns after dying.</summary>
-    RespawnShrine = 11,
-
-    /// <summary>An item on the ground that disappears when picked up and reappears after a delay.</summary>
-    Pickup = 12,
-
-    /// <summary>Holds its switch on for the whole world while someone stands on it.</summary>
-    PressurePlate = 13,
-
-    /// <summary>Gives each player its item again a while after they gathered it.</summary>
-    GatheringSpot = 14,
-
-    /// <summary>Offers up to three quests to choose from.</summary>
-    QuestBoard = 15,
-
-    /// <summary>Another copy of an event the game already has; changing the event changes every copy.</summary>
-    MyObject = 16,
-
-    /// <summary>Blocks the way until every monster on the map is defeated.</summary>
-    MonsterGate = 17,
-
-    /// <summary>Climbs to a chosen map and tile when the player interacts with it.</summary>
-    Ladder = 18,
-
-    /// <summary>Covers a secret walkable tile until a player steps into it.</summary>
-    HiddenPassage = 19,
-}
-
-/// <summary>What the form of a ready object was filled in with. A kind reads only the fields it needs.</summary>
-public sealed record ReadyObject(ReadyObjectKind Kind)
-{
-    /// <summary>The chest's content, the pickup's item, or the door's key.</summary>
-    public ContentId<ItemDefinition> Item { get; init; }
-
-    /// <summary>An optional key item required to open a chest.</summary>
-    public ContentId<ItemDefinition> Key { get; init; }
-
-    /// <summary>How many items are given, or how much damage spikes do.</summary>
-    public int Amount { get; init; } = 1;
-
-    /// <summary>The quests a board offers; the first is needed.</summary>
-    public ContentId<QuestDefinition> Quest { get; init; }
-
-    /// <summary>The second quest of a board.</summary>
-    public ContentId<QuestDefinition> SecondQuest { get; init; }
-
-    /// <summary>The third quest of a board.</summary>
-    public ContentId<QuestDefinition> ThirdQuest { get; init; }
-
-    /// <summary>The event another copy is placed of.</summary>
-    public ContentId<EventDefinition> Event { get; init; }
-
-    /// <summary>How many seconds pass before a pickup reappears or a spot can be gathered again.</summary>
-    public int Seconds { get; init; } = 30;
-
-    /// <summary>The destination map of a teleporter or ladder.</summary>
-    public MapId TargetMap { get; init; }
-
-    /// <summary>The destination tile of a teleporter or ladder.</summary>
-    public TilePosition TargetPosition { get; init; }
-
-    /// <summary>The line said: by a sign, a locked door, a closed gate, a shrine, a bed, or a chest.</summary>
-    public string Text { get; init; } = string.Empty;
-
-    /// <summary>The name a lever and its gate share.</summary>
-    public string Switch { get; init; } = string.Empty;
-
-    /// <summary>How it looks before it is used.</summary>
-    public AssetId Picture { get; init; }
-
-    /// <summary>How it looks after it is used.</summary>
-    public AssetId PictureAfter { get; init; }
-}
+namespace CryBits.Content.Pipeline.Maps;
 
 /// <summary>Turns a ready object into an ordinary event placed on a tile.</summary>
-public static partial class ReadyObjects
+public static class ReadyObjects
 {
-    private static readonly Direction[] RespawnSearchOrder =
-    [
-        Direction.Down,
-        Direction.Left,
-        Direction.Right,
-        Direction.Up,
-    ];
-
     /// <summary>Whether <paramref name="kind"/> asks for a primary item.</summary>
     public static bool UsesItem(ReadyObjectKind kind) =>
         kind
@@ -265,14 +146,7 @@ public static partial class ReadyObjects
         };
 
     /// <summary>Whether <paramref name="placement"/> covers <paramref name="tile"/>.</summary>
-    public static bool Covers(EventPlacement placement, TilePosition tile)
-    {
-        ArgumentNullException.ThrowIfNull(placement);
-        return tile.X >= placement.Position.X
-            && tile.X < placement.Position.X + placement.Width
-            && tile.Y >= placement.Position.Y
-            && tile.Y < placement.Position.Y + placement.Height;
-    }
+    public static bool Covers(EventPlacement placement, TilePosition tile) => MapEditing.Covers(placement, tile);
 
     /// <summary>
     /// The edits that create the event, its lines and its place, to be applied as one step. A problem
@@ -387,7 +261,7 @@ public static partial class ReadyObjects
         }
 
         var name = Line(string.Empty, Title(form.Kind), "name");
-        var pages = BuildPages(content, map, tile, form, Line);
+        var pages = ReadyObjectPages.Build(content, map, tile, form, Line);
         var definition = new EventDefinition
         {
             Id = new ContentId<EventDefinition>(Guid.NewGuid()),
@@ -486,7 +360,7 @@ public static partial class ReadyObjects
         };
         edits.Add(new AddDefinitionEdit<GatheringDefinition>(spot));
         edits.Add(new AddDefinitionEdit<NpcDefinition>(npc));
-        edits.AddRange(MapEditFactory.AddNpc(mapContent, new NpcPlacement(npc.Id, tile)));
+        edits.AddRange(MapEditing.AddNpc(mapContent, new NpcPlacement(npc.Id, tile)));
     }
 
     // Takes the spot off the map. What the tool made for it goes too, unless something else uses it.
@@ -510,7 +384,7 @@ public static partial class ReadyObjects
             return [];
         }
 
-        edits.AddRange(MapEditFactory.RemoveNpc(mapContent, map.Npcs.First(placed => placed.Position == tile)));
+        edits.AddRange(MapEditing.RemoveNpc(mapContent, map.Npcs.First(placed => placed.Position == tile)));
         var others = content
             .Maps.Items.SelectMany(static other => other.Definition.Npcs)
             .Count(placed => placed.Includes(npc.Id));
@@ -613,7 +487,7 @@ public static partial class ReadyObjects
             && chunk.Collision.IsBlocked(TileGeometry.LocalX(local), TileGeometry.LocalY(local));
     }
 
-    private static bool IsTileBlocked(
+    internal static bool IsTileBlocked(
         ContentSnapshot content,
         MapDefinition map,
         MapContent? mapContent,
@@ -726,7 +600,7 @@ public static partial class ReadyObjects
             content.Localization
         );
         var selfId = removedPlacement.Event.Value.ToString("D");
-        return ContentProject
+        return ContentReferences
             .UsesOfDefinition(withoutPlacement, removedPlacement.Event)
             .Any(usage =>
                 !(usage.Kind == "event" && string.Equals(usage.Id, selfId, StringComparison.OrdinalIgnoreCase))
@@ -747,6 +621,6 @@ public static partial class ReadyObjects
                 ),
             }
         );
-        return ContentProject.UsesOfLocalizationKey(withoutRemoved, key).Count > 0;
+        return ContentReferences.UsesOfLocalizationKey(withoutRemoved, key).Count > 0;
     }
 }

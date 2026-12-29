@@ -41,3 +41,9 @@ internal sealed record AssetRequest(
 /// <param name="LoopStart">The loop start frame.</param>
 /// <param name="LoopEnd">The loop end frame, exclusive.</param>
 internal sealed record AudioRequest(long? LoopStart, long? LoopEnd);
+
+/// <summary>One asset entry read from the project's assets.json manifest.</summary>
+/// <param name="Id">The asset identity.</param>
+/// <param name="Path">The asset path relative to the assets folder.</param>
+/// <param name="Kind">The manifest kind text, when present.</param>
+public sealed record AssetManifestEntry(AssetId Id, string Path, string? Kind);

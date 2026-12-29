@@ -8,7 +8,6 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
-using CryBits.Editor.Panels.Text;
 using CryBits.Editor.ViewModels;
 
 namespace CryBits.Editor.Panels.Definitions;

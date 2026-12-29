@@ -48,7 +48,7 @@ public sealed partial class ShellViewModel
 
     /// <summary>Writes a starter game into an empty folder and opens it.</summary>
     public Task NewProjectAsync(string path, CancellationToken ct = default) =>
-        LoadProjectAsync(path, ProjectFolder.Create, ct);
+        LoadProjectAsync(path, static found => ProjectFolder.Create(found), ct);
 
     /// <summary>
     /// Saves the open project folder, asking before writing into files another program changed.

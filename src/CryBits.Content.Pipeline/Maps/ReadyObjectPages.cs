@@ -4,15 +4,23 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editor.Panels.Text;
 
-namespace CryBits.Editor.Panels.Maps;
+namespace CryBits.Content.Pipeline.Maps;
 
-public static partial class ReadyObjects
+internal static class ReadyObjectPages
 {
-    private static ImmutableArray<EventPage> BuildPages(
+    private static readonly Direction[] RespawnSearchOrder =
+    [
+        Direction.Down,
+        Direction.Left,
+        Direction.Right,
+        Direction.Up,
+    ];
+
+    internal static ImmutableArray<EventPage> Build(
         ContentSnapshot content,
         MapDefinition map,
         TilePosition tile,
@@ -471,7 +479,7 @@ public static partial class ReadyObjects
             }
 
             var candidate = new TilePosition((int)x, (int)y);
-            if (map.Contains(candidate) && !IsTileBlocked(content, map, mapContent, candidate))
+            if (map.Contains(candidate) && !ReadyObjects.IsTileBlocked(content, map, mapContent, candidate))
             {
                 return candidate;
             }

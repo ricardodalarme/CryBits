@@ -1,13 +1,12 @@
 using System.Text;
 using CryBits.Content.Localization;
-using CryBits.Content.Pipeline.Workspace.Editing;
 
-namespace CryBits.Editor.Panels.Text;
+namespace CryBits.Content.Pipeline.Workspace.Editing;
 
 /// <summary>
 /// The names and sentences a game maker types. The game stores them under keys, which the editor makes.
 /// </summary>
-internal static class GameText
+public static class GameText
 {
     /// <summary>The text of a key in the game's main language, or the key itself when it has none.</summary>
     public static string Read(LocalizationSet text, LocalizationKey key) =>

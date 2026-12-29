@@ -65,7 +65,7 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
         var decoded = ContentBundleSnapshotReader.Read(
             bundle,
             schema,
-            effects: ModuleFolder.LoadEffects(Path.GetDirectoryName(file)!, new RpgShared())
+            effects: ModuleFolder.LoadContent(Path.GetDirectoryName(file)!, new RpgShared()).Effects
         );
         if (decoded.Snapshot is null)
         {

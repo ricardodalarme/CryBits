@@ -69,32 +69,18 @@ public sealed class ProjectFolder
     /// <summary>The effect registry used to compile, read, validate, and write this project.</summary>
     public ContentVocabulary Effects { get; }
 
-    /// <summary>Opens a project folder.</summary>
+    /// <summary>Opens a project folder with the content its modules add.</summary>
     /// <param name="path">The project folder path.</param>
-    /// <exception cref="ProjectFolderException">The folder has problems that stop it from loading.</exception>
-    public static ProjectFolder Open(string path) => Open(path, null);
-
-    /// <summary>Opens a project folder with an effect registry.</summary>
-    /// <param name="path">The project folder path.</param>
-    /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
-    /// <exception cref="ProjectFolderException">The folder has problems that stop it from loading.</exception>
-    public static ProjectFolder Open(string path, ContentVocabulary? effects) => Open(path, effects, null);
-
-    /// <summary>Opens a project folder with an effect registry and the definition types its modules add.</summary>
-    /// <param name="path">The project folder path.</param>
-    /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
-    /// <param name="moduleDefinitionTypes">
-    /// The definition types the game's modules register, or <see langword="null"/> for none.
+    /// <param name="modules">
+    /// The effect kinds and definition types the game's modules register, or <see langword="null"/> for none.
     /// </param>
     /// <exception cref="ProjectFolderException">The folder has problems that stop it from loading.</exception>
-    public static ProjectFolder Open(
-        string path,
-        ContentVocabulary? effects,
-        IReadOnlyList<Type>? moduleDefinitionTypes
-    )
+    public static ProjectFolder Open(string path, ContentModules? modules = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var registry = effects ?? ContentVocabulary.BuiltIn;
+        var content = modules ?? ContentModules.BuiltIn;
+        var registry = content.Effects;
+        var moduleDefinitionTypes = content.DefinitionTypes;
         var root = System.IO.Path.GetFullPath(path);
         if (!File.Exists(System.IO.Path.Combine(root, "rules.json")))
         {
@@ -149,7 +135,7 @@ public sealed class ProjectFolder
 
             var snapshot = read.Snapshot!;
             var moduleFiles = new Dictionary<(Type Type, Guid Id), string>();
-            if (moduleDefinitionTypes is { Count: > 0 })
+            if (moduleDefinitionTypes.Count > 0)
             {
                 snapshot = LoadModuleDefinitions(root, snapshot, moduleDefinitionTypes, moduleFiles);
             }
@@ -164,14 +150,11 @@ public sealed class ProjectFolder
 
     /// <summary>Writes a minimal project with no definitions or maps into a new or empty folder and opens it.</summary>
     /// <param name="path">The project folder path.</param>
+    /// <param name="modules">
+    /// The effect kinds and definition types the game's modules register, or <see langword="null"/> for none.
+    /// </param>
     /// <exception cref="ProjectFolderException">The folder already has files in it.</exception>
-    public static ProjectFolder CreateEmpty(string path) => CreateEmpty(path, null);
-
-    /// <summary>Writes a minimal project with no definitions or maps and opens it with an effect registry.</summary>
-    /// <param name="path">The project folder path.</param>
-    /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
-    /// <exception cref="ProjectFolderException">The folder already has files in it.</exception>
-    public static ProjectFolder CreateEmpty(string path, ContentVocabulary? effects)
+    public static ProjectFolder CreateEmpty(string path, ContentModules? modules = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var root = System.IO.Path.GetFullPath(path);
@@ -181,19 +164,16 @@ public sealed class ProjectFolder
         }
 
         ProjectTemplate.WriteEmpty(root);
-        return Open(root, effects);
+        return Open(root, modules);
     }
 
     /// <summary>Writes a starter game into a new or empty folder and opens it.</summary>
     /// <param name="path">The project folder path.</param>
+    /// <param name="modules">
+    /// The effect kinds and definition types the game's modules register, or <see langword="null"/> for none.
+    /// </param>
     /// <exception cref="ProjectFolderException">The folder already has files in it.</exception>
-    public static ProjectFolder Create(string path) => Create(path, null);
-
-    /// <summary>Writes a starter game into a new or empty folder and opens it with an effect registry.</summary>
-    /// <param name="path">The project folder path.</param>
-    /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
-    /// <exception cref="ProjectFolderException">The folder already has files in it.</exception>
-    public static ProjectFolder Create(string path, ContentVocabulary? effects)
+    public static ProjectFolder Create(string path, ContentModules? modules = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var root = System.IO.Path.GetFullPath(path);
@@ -203,7 +183,7 @@ public sealed class ProjectFolder
         }
 
         ProjectTemplate.Write(root);
-        return Open(root, effects);
+        return Open(root, modules);
     }
 
     /// <summary>Saves a draft of <see cref="Snapshot"/>.</summary>
@@ -309,76 +289,25 @@ public sealed class ProjectFolder
         Dictionary<(Type Type, Guid Id), string> moduleFiles
     )
     {
-        var errors = new List<string>();
-        var definitions = snapshot.Definitions;
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (
-            var type in moduleDefinitionTypes
-                .Distinct()
-                .OrderBy(static candidate => candidate.FullName, StringComparer.Ordinal)
-        )
-        {
-            var name = ContentType.Of(type).Name;
-            if (!names.Add(name))
-            {
-                errors.Add(
-                    FormattableString.Invariant(
-                        $"definitions/{name}: more than one module definition type uses this name."
-                    )
-                );
-                continue;
-            }
-
-            var items = new List<object>();
-            var ids = new HashSet<Guid>();
-            var directory = System.IO.Path.Combine(root, "definitions", name);
-            string[] files;
-            try
-            {
-                files = Directory.Exists(directory)
-                    ? [.. Directory.GetFiles(directory, "*.json").Order(StringComparer.Ordinal)]
-                    : [];
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                errors.Add($"definitions/{name}: {exception.Message}");
-                continue;
-            }
-
-            foreach (var file in files)
-            {
-                var relative = $"definitions/{name}/{System.IO.Path.GetFileName(file)}";
-                var definition = ModuleDefinitionJson.Read(file, relative, type, errors);
-                if (definition is null)
-                {
-                    continue;
-                }
-
-                var id = ContentType.Of(definition.GetType()).IdOf(definition);
-                if (id == Guid.Empty)
-                {
-                    errors.Add($"{relative}: field 'id' is empty. Give it a new UUID.");
-                    continue;
-                }
-
-                if (!ids.Add(id))
-                {
-                    errors.Add($"{relative}: field 'id' repeats the id of another file. Give it a new UUID.");
-                    continue;
-                }
-
-                moduleFiles[(type, id)] = relative;
-                items.Add(definition);
-            }
-
-            definitions = definitions.WithCatalog(ContentType.Of(type).CreateCatalog(items));
-        }
-
-        if (errors.Count > 0)
+        var read = ModuleDefinitions.Read([root], moduleDefinitionTypes);
+        if (read.Errors.Length > 0)
         {
             throw new ProjectFolderException(
-                $"The module definitions have problems:{Environment.NewLine}{string.Join(Environment.NewLine, errors)}"
+                $"The module definitions have problems:{Environment.NewLine}{string.Join(Environment.NewLine, read.Errors.Select(static error => error.Message))}"
             );
+        }
+
+        var definitions = snapshot.Definitions;
+        foreach (var typeFiles in read.Types)
+        {
+            var items = new List<object>();
+            foreach (var file in typeFiles.Files)
+            {
+                moduleFiles[(file.Type, ContentType.Of(file.Definition.GetType()).IdOf(file.Definition))] = file.File;
+                items.Add(file.Definition);
+            }
+
+            definitions = definitions.WithCatalog(ContentType.Of(typeFiles.Type).CreateCatalog(items));
         }
 
         return snapshot.WithDefinitions(definitions);

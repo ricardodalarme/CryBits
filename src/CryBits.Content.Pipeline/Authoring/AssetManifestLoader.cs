@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
+using System.Text.Json;
 using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Assets;
 using CryBits.Content.Pipeline.Diagnostics;
@@ -128,6 +129,104 @@ internal static class AssetManifestLoader
         byId.Values.CopyTo(ordered, 0);
         Array.Sort(ordered, static (left, right) => left.Id.CompareTo(right.Id));
         return ImmutableArray.Create(ordered);
+    }
+
+    /// <summary>Reads the manifest entries leniently, as the tools list them.</summary>
+    /// <param name="manifestPath">The absolute path of assets.json.</param>
+    /// <returns>The entries in file order, skipping entries without an identity or path.</returns>
+    /// <exception cref="ContentToolException">The file cannot be read or is not a valid manifest.</exception>
+    internal static IReadOnlyList<AssetManifestEntry> ReadEntries(string manifestPath)
+    {
+        if (!File.Exists(manifestPath))
+        {
+            return [];
+        }
+
+        byte[] bytes;
+        try
+        {
+            bytes = File.ReadAllBytes(manifestPath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new ContentToolException(
+                "content.asset.manifest-read-failed",
+                FormattableString.Invariant($"assets.json could not be read: {exception.Message}"),
+                exception
+            );
+        }
+
+        ReadOnlySpan<byte> text = bytes;
+        if (text.StartsWith("\uFEFF"u8))
+        {
+            text = text[3..];
+        }
+
+        System.Text.Json.Nodes.JsonObject root;
+        try
+        {
+            root =
+                System.Text.Json.Nodes.JsonNode.Parse(
+                    text,
+                    documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip }
+                ) as System.Text.Json.Nodes.JsonObject
+                ?? throw new ContentToolException(
+                    "content.asset.manifest-invalid",
+                    "assets.json must be a JSON object."
+                );
+        }
+        catch (JsonException exception)
+        {
+            throw new ContentToolException(
+                "content.asset.manifest-invalid",
+                FormattableString.Invariant($"assets.json is not valid JSON: {exception.Message}"),
+                exception
+            );
+        }
+
+        if (root["assets"] is not System.Text.Json.Nodes.JsonArray list)
+        {
+            return [];
+        }
+
+        var entries = new List<AssetManifestEntry>();
+        foreach (var node in list)
+        {
+            if (node is not System.Text.Json.Nodes.JsonObject entry)
+            {
+                continue;
+            }
+
+            var idText = ManifestString(entry, "id");
+            var path = ManifestString(entry, "path");
+            var kind = ManifestString(entry, "kind");
+            if (idText is null || path is null || !Guid.TryParse(idText, out var id) || id == Guid.Empty)
+            {
+                continue;
+            }
+
+            entries.Add(new AssetManifestEntry(new AssetId(id), path, kind));
+        }
+
+        return entries;
+    }
+
+    private static string? ManifestString(System.Text.Json.Nodes.JsonObject entry, string field)
+    {
+        if (entry[field] is not { } node)
+        {
+            return null;
+        }
+
+        if (node is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var text))
+        {
+            return text;
+        }
+
+        throw new ContentToolException(
+            "content.asset.manifest-invalid",
+            FormattableString.Invariant($"assets.json field '{field}' must be a string.")
+        );
     }
 
     /// <summary>Maps one manifest entry to an asset request.</summary>
