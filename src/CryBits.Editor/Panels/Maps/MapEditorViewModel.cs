@@ -4,8 +4,8 @@ using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
-using CryBits.Editor.ViewModels;
 using CryBits.Rendering.Assets;
 
 namespace CryBits.Editor.Panels.Maps;

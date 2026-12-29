@@ -13,7 +13,7 @@ internal static class Program
     {
         if (args.Contains("--agent", StringComparer.Ordinal))
         {
-            return await Agent.EditorAgentHost.RunAsync(args).ConfigureAwait(false);
+            return await Panels.Agent.EditorAgentHost.RunAsync(args).ConfigureAwait(false);
         }
 
         return EditorApplication.Run(args);

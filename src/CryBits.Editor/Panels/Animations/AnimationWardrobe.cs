@@ -5,7 +5,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
-using CryBits.Editor.ViewModels;
+using CryBits.Editor.Panels.Shell;
 
 namespace CryBits.Editor.Panels.Animations;
 

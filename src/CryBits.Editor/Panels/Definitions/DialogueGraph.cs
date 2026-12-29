@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using Avalonia;
 using CryBits.Content.Definitions;
 using CryBits.Editor.Panels.Graph;
-using CryBits.Editor.ViewModels;
+using CryBits.Editor.Panels.Shell;
 
 namespace CryBits.Editor.Panels.Definitions;
 

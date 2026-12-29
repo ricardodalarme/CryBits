@@ -6,7 +6,7 @@ using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Time;
-using CryBits.Editor.ViewModels;
+using CryBits.Editor.Panels.Shell;
 using CryBits.Rendering.Animation;
 
 namespace CryBits.Editor.Panels.Animations;

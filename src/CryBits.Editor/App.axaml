@@ -2,18 +2,17 @@
   x:Class="CryBits.Editor.App"
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:views="using:CryBits.Editor.Views"
   xmlns:maps="using:CryBits.Editor.Panels.Maps"
   xmlns:defs="using:CryBits.Editor.Panels.Definitions"
   xmlns:tiles="using:CryBits.Editor.Panels.Tilesets"
   xmlns:loc="using:CryBits.Editor.Panels.Localization"
-  xmlns:vm="using:CryBits.Editor.ViewModels"
+  xmlns:validation="using:CryBits.Editor.Panels.Validation"
   xmlns:rules="using:CryBits.Editor.Panels.Rules"
   xmlns:assets="using:CryBits.Editor.Panels.Assets"
   xmlns:animations="using:CryBits.Editor.Panels.Animations"
   xmlns:nox="clr-namespace:Nox.Avalonia;assembly=Nox.Avalonia"
   xmlns:noxpg="clr-namespace:Nox.Avalonia.PropertyGrid;assembly=Nox.Avalonia.PropertyGrid"
-  xmlns:conv="using:CryBits.Editor.Converters"
+  xmlns:conv="using:CryBits.Editor"
   RequestedThemeVariant="Dark"
 >
   <Application.Resources>
@@ -21,46 +20,46 @@
   </Application.Resources>
   <Application.DataTemplates>
     <DataTemplate DataType="{x:Type maps:MapEditorViewModel}" x:DataType="maps:MapEditorViewModel">
-      <views:MapModuleView />
+      <maps:MapModuleView />
     </DataTemplate>
     <DataTemplate
       DataType="{x:Type defs:DefinitionEditorViewModel}"
       x:DataType="defs:DefinitionEditorViewModel"
     >
-      <views:DefinitionModuleView />
+      <defs:DefinitionModuleView />
     </DataTemplate>
     <DataTemplate
       DataType="{x:Type tiles:TilesetEditorViewModel}"
       x:DataType="tiles:TilesetEditorViewModel"
     >
-      <views:TilesetModuleView />
+      <tiles:TilesetModuleView />
     </DataTemplate>
     <DataTemplate
       DataType="{x:Type loc:LocalizationEditorViewModel}"
       x:DataType="loc:LocalizationEditorViewModel"
     >
-      <views:LocalizationModuleView />
+      <loc:LocalizationModuleView />
     </DataTemplate>
     <DataTemplate
       DataType="{x:Type rules:RulesEditorViewModel}"
       x:DataType="rules:RulesEditorViewModel"
     >
-      <views:RulesModuleView />
+      <rules:RulesModuleView />
     </DataTemplate>
     <DataTemplate DataType="{x:Type assets:AssetsViewModel}" x:DataType="assets:AssetsViewModel">
-      <views:AssetsModuleView />
+      <assets:AssetsModuleView />
     </DataTemplate>
     <DataTemplate
       DataType="{x:Type animations:AnimationsViewModel}"
       x:DataType="animations:AnimationsViewModel"
     >
-      <views:AnimationsModuleView />
+      <animations:AnimationsModuleView />
     </DataTemplate>
     <DataTemplate
-      DataType="{x:Type vm:ValidationModuleViewModel}"
-      x:DataType="vm:ValidationModuleViewModel"
+      DataType="{x:Type validation:ValidationModuleViewModel}"
+      x:DataType="validation:ValidationModuleViewModel"
     >
-      <views:ValidationModuleView />
+      <validation:ValidationModuleView />
     </DataTemplate>
   </Application.DataTemplates>
   <Application.Styles>

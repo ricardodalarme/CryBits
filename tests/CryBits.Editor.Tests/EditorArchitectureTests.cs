@@ -1,4 +1,4 @@
-using CryBits.Editor.ViewModels;
+using CryBits.Editor.Panels.Shell;
 
 namespace CryBits.Editor.Tests;
 

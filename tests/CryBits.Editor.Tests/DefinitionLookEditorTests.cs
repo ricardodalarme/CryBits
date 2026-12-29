@@ -13,7 +13,6 @@ using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
-using CryBits.Editor.Views;
 
 namespace CryBits.Editor.Tests;
 

@@ -9,7 +9,7 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Rules;
 using CryBits.Core.Diagnostics;
 using CryBits.Editor.Panels.Localization;
-using CryBits.Editor.ViewModels;
+using CryBits.Editor.Panels.Shell;
 
 namespace CryBits.Editor.Tests;
 

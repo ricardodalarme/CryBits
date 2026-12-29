@@ -11,12 +11,10 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;
-using CryBits.Editor.Composition;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Properties;
+using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Services;
-using CryBits.Editor.ViewModels;
-using CryBits.Editor.Views;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CryBits.Editor.Tests;

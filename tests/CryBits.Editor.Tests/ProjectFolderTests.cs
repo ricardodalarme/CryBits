@@ -7,9 +7,8 @@ using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Services;
-using CryBits.Editor.ViewModels;
-using CryBits.Editor.Views;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
 

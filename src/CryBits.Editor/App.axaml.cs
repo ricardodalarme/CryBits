@@ -1,8 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using CryBits.Editor.Composition;
-using CryBits.Editor.Views;
+using CryBits.Editor.Panels.Shell;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CryBits.Editor;

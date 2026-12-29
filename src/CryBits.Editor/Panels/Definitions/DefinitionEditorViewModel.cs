@@ -14,8 +14,8 @@ using CryBits.Editor.Panels.Cutscenes;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Effects;
 using CryBits.Editor.Panels.Properties;
+using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
-using CryBits.Editor.ViewModels;
 
 namespace CryBits.Editor.Panels.Definitions;
 

@@ -3,8 +3,8 @@ using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
+using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
-using CryBits.Editor.ViewModels;
 using CryBits.Rendering.Assets;
 
 namespace CryBits.Editor.Panels.Maps;

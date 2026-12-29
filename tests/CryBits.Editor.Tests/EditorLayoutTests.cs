@@ -6,11 +6,9 @@ using Avalonia.Headless;
 using Avalonia.PropertyGrid.Controls;
 using Avalonia.VisualTree;
 using CryBits.Content.Pipeline.Session;
-using CryBits.Editor.Composition;
 using CryBits.Editor.Panels.Maps;
+using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Rendering;
-using CryBits.Editor.ViewModels;
-using CryBits.Editor.Views;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CryBits.Editor.Tests;

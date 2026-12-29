@@ -7,7 +7,6 @@ using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Services;
-using CryBits.Editor.Views;
 using Mining.Shared;
 
 namespace CryBits.Editor.Tests;

@@ -5,9 +5,9 @@ using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Services;
-using CryBits.Editor.ViewModels;
 
 namespace CryBits.Editor.Tests;
 

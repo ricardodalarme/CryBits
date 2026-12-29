@@ -1,7 +1,7 @@
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Editor.Panels.Maps;
-using CryBits.Editor.ViewModels;
+using CryBits.Editor.Panels.Shell;
 
 namespace CryBits.Editor.Tests;
 

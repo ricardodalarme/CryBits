@@ -15,13 +15,11 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using CryBits.Editor.Agent;
-using CryBits.Editor.Composition;
+using CryBits.Editor.Panels.Agent;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Graph;
+using CryBits.Editor.Panels.Shell;
 using CryBits.Editor.Services;
-using CryBits.Editor.ViewModels;
-using CryBits.Editor.Views;
 using CryBits.Gameplay.Shared.Registration;
 using Microsoft.Extensions.DependencyInjection;
 
