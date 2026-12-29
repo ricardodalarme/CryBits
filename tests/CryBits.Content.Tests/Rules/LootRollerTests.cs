@@ -94,11 +94,11 @@ public sealed class LootRollerTests
         var results = new List<LootResult>();
         var random = DeterministicRandom.Create(1);
 
-        LootRoller.Roll(chain[0], new(chain), ref random, 1000, null, results);
+        LootRoller.Roll(chain[0], new DefinitionCatalog<LootTableDefinition>(chain), ref random, 1000, null, results);
         Assert.InRange(results.Count, 1, LootRoller.MaxStacks);
 
         results.Clear();
-        LootRoller.Roll(self, new([self]), ref random, 1000, null, results);
+        LootRoller.Roll(self, new DefinitionCatalog<LootTableDefinition>([self]), ref random, 1000, null, results);
         Assert.InRange(results.Count, 0, LootRoller.MaxStacks);
     }
 

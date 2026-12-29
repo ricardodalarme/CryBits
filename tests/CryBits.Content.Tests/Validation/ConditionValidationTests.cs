@@ -119,6 +119,26 @@ public sealed class ConditionValidationTests
         );
     }
 
+    [Fact]
+    public void Custom_condition_Describe_with_content_dispatches_polymorphically()
+    {
+        var item = ValidationTestData.CreateItem();
+        var snapshot = ValidationTestData.CreateSnapshot(items: [item]);
+        Condition custom = new CustomLookupCondition(item.Id);
+
+        Assert.Equal($"Needs {snapshot.Localization.Get(item.Name)}", custom.Describe(snapshot));
+    }
+
+    private sealed record CustomLookupCondition(ContentId<ItemDefinition> Item) : Condition
+    {
+        public override string Type => "test.custom_lookup";
+
+        public override string Describe() => $"Needs {Item.Value}";
+
+        public override string Describe(IContentLookup content) =>
+            content.TryGetDefinition(Item, out var item) ? $"Needs {content.Localization.Get(item.Name)}" : Describe();
+    }
+
     private sealed record ValidatedCondition : Condition, IValidatedDefinition
     {
         public override string Type => "test.condition";

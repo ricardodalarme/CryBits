@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Dialogues;
 using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Quests;
@@ -38,8 +37,8 @@ public sealed record ClassCondition(ContentId<ClassDefinition> ClassId) : Condit
     public override string Describe() => $"Class is {ClassId.Value}";
 
     /// <inheritdoc />
-    public override string Describe(ContentSnapshot content) =>
-        content.Definitions.Classes.TryGet(ClassId, out var character)
+    public override string Describe(IContentLookup content) =>
+        content.TryGetDefinition(ClassId, out var character)
             ? $"Class is {content.Localization.Get(character.Name)}"
             : Describe();
 }
@@ -87,8 +86,8 @@ public sealed record HasItemCondition(ContentId<ItemDefinition> Item, int Amount
     public override bool ReadsVariables => false;
 
     /// <inheritdoc />
-    public override string Describe(ContentSnapshot content) =>
-        content.Definitions.Items.TryGet(Item, out var item)
+    public override string Describe(IContentLookup content) =>
+        content.TryGetDefinition(Item, out var item)
             ? $"Has {Amount.ToString(CultureInfo.InvariantCulture)}x {content.Localization.Get(item.Name)}"
             : Describe();
 
@@ -106,8 +105,8 @@ public sealed record ItemEquippedCondition(ContentId<ItemDefinition> Item) : Con
     public override bool ReadsVariables => false;
 
     /// <inheritdoc />
-    public override string Describe(ContentSnapshot content) =>
-        content.Definitions.Items.TryGet(Item, out var item)
+    public override string Describe(IContentLookup content) =>
+        content.TryGetDefinition(Item, out var item)
             ? $"{content.Localization.Get(item.Name)} is equipped"
             : Describe();
 
@@ -140,8 +139,8 @@ public sealed record QuestStateCondition(ContentId<QuestDefinition> Quest, Quest
     public override bool ReadsVariables => false;
 
     /// <inheritdoc />
-    public override string Describe(ContentSnapshot content) =>
-        content.Definitions.Get<QuestDefinition>().TryGet(Quest, out var quest)
+    public override string Describe(IContentLookup content) =>
+        content.TryGetDefinition(Quest, out var quest)
             ? $"Quest {content.Localization.Get(quest.Name)} is {State}"
             : Describe();
 
@@ -186,8 +185,8 @@ public sealed record MapCondition(MapId Map) : Condition
     public override bool ReadsVariables => false;
 
     /// <inheritdoc />
-    public override string Describe(ContentSnapshot content) =>
-        content.Maps.TryGet(Map, out var map) ? $"On map {content.Localization.Get(map.Definition.Name)}" : Describe();
+    public override string Describe(IContentLookup content) =>
+        content.TryGetMapName(Map, out var mapName) ? $"On map {content.Localization.Get(mapName)}" : Describe();
 
     /// <inheritdoc />
     public override string Describe() => $"On map {Map.Value}";

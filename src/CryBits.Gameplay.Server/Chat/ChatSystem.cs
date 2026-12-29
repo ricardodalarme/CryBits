@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;

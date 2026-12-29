@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 
@@ -81,24 +80,6 @@ public sealed record ChatChannelDefinition : Definition<ChatChannelDefinition>
         Fixed(3, "p", "ui.chat.channel.party", ChatRange.Party, new LookTint(120, 200, 255, 255)),
         Fixed(4, "t", "ui.chat.channel.trade", ChatRange.Trade, new LookTint(150, 230, 140, 255)),
     ];
-
-    /// <summary>The channels of a game, in the order of its content.</summary>
-    /// <param name="content">The loaded content.</param>
-    public static ImmutableArray<ChatChannelDefinition> Of(ContentSnapshot content)
-    {
-        ArgumentNullException.ThrowIfNull(content);
-        var defined = content.Definitions.Get<ChatChannelDefinition>().All;
-        return defined.IsEmpty ? BuiltIn : [.. defined];
-    }
-
-    /// <summary>The channel a line without a command goes to: the first nearby one that can be written.</summary>
-    /// <param name="content">The loaded content.</param>
-    public static ChatChannelDefinition? Default(ContentSnapshot content)
-    {
-        var channels = Of(content);
-        return channels.FirstOrDefault(static c => c is { Range: ChatRange.Near, ReadOnly: false })
-            ?? channels.FirstOrDefault(static c => !c.ReadOnly);
-    }
 
     private static ChatChannelDefinition Fixed(
         int number,

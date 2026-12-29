@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Assets;
+using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
@@ -25,7 +27,7 @@ namespace CryBits.Content.Catalogs;
 /// across ticks.
 /// </para>
 /// </remarks>
-public sealed class ContentSnapshot
+public sealed class ContentSnapshot : IContentLookup
 {
     /// <summary>
     /// An empty snapshot: no definitions, maps, assets, or localization, the current schema version,
@@ -140,6 +142,23 @@ public sealed class ContentSnapshot
     /// <summary>Returns the same content with other assets.</summary>
     public ContentSnapshot WithAssets(AssetCatalog assets) =>
         new(Revision, SchemaVersion, Definitions, Maps, assets, Rules, Localization);
+
+    /// <inheritdoc />
+    public bool TryGetDefinition<T>(ContentId<T> id, [NotNullWhen(true)] out T? definition)
+        where T : Definition<T> => Definitions.Get<T>().TryGet(id, out definition);
+
+    /// <inheritdoc />
+    public bool TryGetMapName(MapId id, out LocalizationKey name)
+    {
+        if (Maps.TryGet(id, out var map))
+        {
+            name = map.Definition.Name;
+            return true;
+        }
+
+        name = default;
+        return false;
+    }
 
     private static bool HasContent(
         DefinitionSet definitions,

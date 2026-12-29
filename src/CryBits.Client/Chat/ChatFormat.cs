@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using CryBits.Client.Screens;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;

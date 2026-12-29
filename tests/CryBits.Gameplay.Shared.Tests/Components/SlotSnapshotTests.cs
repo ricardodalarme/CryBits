@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Equipment;

@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Npcs;
@@ -36,7 +35,7 @@ public static class LootRoller
     /// <param name="results">Receives the dropped stacks.</param>
     public static void Roll(
         LootTableDefinition table,
-        DefinitionCatalog<LootTableDefinition> tables,
+        IDefinitionLookup<LootTableDefinition> tables,
         ref DeterministicRandom random,
         int chanceMultiplierPerMille,
         Func<ImmutableArray<Condition>, bool>? holds,
@@ -63,7 +62,7 @@ public static class LootRoller
     /// <param name="results">Receives the dropped stacks.</param>
     public static void Roll(
         NpcDefinition npc,
-        DefinitionCatalog<LootTableDefinition> tables,
+        IDefinitionLookup<LootTableDefinition> tables,
         ref DeterministicRandom random,
         int chanceMultiplierPerMille,
         Func<ImmutableArray<Condition>, bool>? holds,
@@ -99,7 +98,7 @@ public static class LootRoller
 
     private static void Roll(
         LootTableDefinition table,
-        DefinitionCatalog<LootTableDefinition> tables,
+        IDefinitionLookup<LootTableDefinition> tables,
         ref DeterministicRandom random,
         int multiplier,
         Func<ImmutableArray<Condition>, bool>? holds,
@@ -170,7 +169,7 @@ public static class LootRoller
 
     private static void Give(
         LootTableEntry entry,
-        DefinitionCatalog<LootTableDefinition> tables,
+        IDefinitionLookup<LootTableDefinition> tables,
         ref DeterministicRandom random,
         int multiplier,
         Func<ImmutableArray<Condition>, bool>? holds,

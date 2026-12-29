@@ -1,7 +1,6 @@
-using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Events;
 
-namespace CryBits.Content.Definitions;
+namespace CryBits.Content.Catalogs;
 
 /// <summary>
 /// What a chat line that starts with <c>/</c> names. A game's own commands come before everything else; what

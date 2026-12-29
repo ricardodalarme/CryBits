@@ -1,8 +1,8 @@
 using System.Collections.Immutable;
-using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Definitions.Items;
+namespace CryBits.Content.Catalogs;
 
 /// <summary>
 /// Answers the tree questions of item categories, such as whether a rule for <c>weapon</c> covers

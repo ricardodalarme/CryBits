@@ -20,7 +20,7 @@ namespace CryBits.Content.Catalogs;
 /// </para>
 /// </remarks>
 /// <typeparam name="T">The definition type held by the catalog.</typeparam>
-public sealed class DefinitionCatalog<T> : IDefinitionCatalog
+public sealed class DefinitionCatalog<T> : IDefinitionCatalog, IDefinitionLookup<T>
     where T : Definition<T>
 {
     private readonly T[] _sorted;

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using CryBits.Client.Screens;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Spells;

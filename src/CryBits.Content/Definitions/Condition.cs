@@ -112,7 +112,7 @@ public abstract record Condition
 
     /// <summary>Returns the summary with the names of what it checks, when the condition can read them.</summary>
     /// <param name="content">The content that holds the names.</param>
-    public virtual string Describe(Catalogs.ContentSnapshot content) => Describe();
+    public virtual string Describe(IContentLookup content) => Describe();
 
     /// <summary>
     /// Whether the answer can change when another action in the same tick changes a variable. Such a

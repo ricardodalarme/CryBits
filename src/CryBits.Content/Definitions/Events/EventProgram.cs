@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using CryBits.Content.Catalogs;
 
 namespace CryBits.Content.Definitions.Events;
 
@@ -26,7 +25,7 @@ public static class EventProgram
     /// <summary>Lays out a page's commands. A position at the length of the result means the end.</summary>
     public static ImmutableArray<EventStep> Compile(
         ImmutableArray<EventCommand> commands,
-        DefinitionCatalog<EventDefinition>? events = null
+        IDefinitionLookup<EventDefinition>? events = null
     )
     {
         var steps = new List<EventStep>();
@@ -39,7 +38,7 @@ public static class EventProgram
         List<EventStep> steps,
         ImmutableArray<EventCommand> commands,
         List<int>? breaks,
-        DefinitionCatalog<EventDefinition>? events,
+        IDefinitionLookup<EventDefinition>? events,
         int calls
     )
     {

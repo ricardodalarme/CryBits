@@ -1,4 +1,5 @@
 using CryBits.Client.Screens;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Items;
 using CryBits.Core.Ids;
 

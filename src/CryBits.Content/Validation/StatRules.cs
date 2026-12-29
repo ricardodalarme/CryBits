@@ -1,5 +1,5 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions.Combat;
-using CryBits.Content.Definitions.Items;
 using CryBits.Content.Definitions.Stats;
 
 namespace CryBits.Content.Validation;
@@ -419,7 +419,7 @@ internal static class StatRules
         }
     }
 
-    private static bool HasStatKey(Catalogs.DefinitionSet definitions, string key)
+    private static bool HasStatKey(DefinitionSet definitions, string key)
     {
         foreach (var definition in definitions.Stats.All)
         {

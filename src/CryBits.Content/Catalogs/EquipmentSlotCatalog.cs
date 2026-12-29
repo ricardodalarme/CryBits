@@ -1,6 +1,6 @@
-using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions.Items;
 
-namespace CryBits.Content.Definitions.Items;
+namespace CryBits.Content.Catalogs;
 
 /// <summary>
 /// Maps content-defined equipment slots onto the fixed slot indexes of <c>EquipmentState</c>.
