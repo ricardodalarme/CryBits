@@ -112,9 +112,10 @@ internal sealed class CryBitsGame : Microsoft.Xna.Framework.Game, IScriptTarget
             _screens.Get<SettingsWindow>().SetMasterVolume(_options.Volume);
         }
 
-        // The compiled bundle carries the game's interface; a game without one uses the client's default.
+        // The compiled bundle carries the game's interface; a game without one loads loose files from its folder.
+        var ownUi = Path.Combine(_graph.Game.Root, "ui");
         var interfaceFiles = _graph.Game.UiFiles.IsDefaultOrEmpty
-            ? InterfaceFiles.FromFolder(Path.Combine(AppContext.BaseDirectory, "ui"))
+            ? InterfaceFiles.FromFolder(Directory.Exists(ownUi) ? ownUi : Path.Combine(AppContext.BaseDirectory, "ui"))
             : InterfaceFiles.FromBundle(_graph.Game.UiFiles, _graph.Game.Snapshot.Revision);
         interfaceFiles.Mount();
         _icons = new InterfaceIconCache(GraphicsDevice, id => _graph.Game.TryGet(id, out var image) ? image : null);

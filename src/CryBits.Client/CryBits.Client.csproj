@@ -6,19 +6,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None
-      Include="../../samples/StarterGame/ui/**/*"
-      Link="ui/%(RecursiveDir)%(Filename)%(Extension)"
-      CopyToOutputDirectory="PreserveNewest"
-    />
-    <None
-      Include="../../samples/StarterGame/audio/*.wav;../../samples/StarterGame/audio/*.ogg"
-      Link="audio/%(Filename)%(Extension)"
-      CopyToOutputDirectory="PreserveNewest"
-    />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="../CryBits.Gameplay.Shared/CryBits.Gameplay.Shared.csproj" />
     <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../CryBits.Contracts/CryBits.Contracts.csproj" />

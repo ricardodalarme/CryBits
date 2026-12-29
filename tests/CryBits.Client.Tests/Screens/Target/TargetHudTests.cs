@@ -40,7 +40,7 @@ public sealed class TargetHudTests
     public void Hud_file_binds_the_target_display_by_name()
     {
         using var document = JsonDocument.Parse(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj"))
+            File.ReadAllText(Path.Combine(StarterGameContentTests.SampleRoot(), "ui", "Screens", "Hud.gusj"))
         );
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (

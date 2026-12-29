@@ -36,7 +36,7 @@ public sealed class SoundTests
     [InlineData("death")]
     [InlineData("music")]
     public void The_client_ships_every_sound(string name) =>
-        Assert.True(File.Exists(Path.Combine(AppContext.BaseDirectory, "audio", name + ".wav")));
+        Assert.True(File.Exists(Path.Combine(StarterGameContentTests.SampleRoot(), "audio", name + ".wav")));
 
     [Fact]
     public void Ambient_and_music_switch_on_map_change_and_ignore_missing_assets()

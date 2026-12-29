@@ -26,7 +26,7 @@ public sealed class ScreenFileTests
         );
 
         using var file = JsonDocument.Parse(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", screen + ".gusj"))
+            File.ReadAllText(Path.Combine(StarterGameContentTests.SampleRoot(), "ui", "Screens", screen + ".gusj"))
         );
         var unknown = new List<string>();
         var bound = 0;
@@ -54,7 +54,7 @@ public sealed class ScreenFileTests
     public void The_default_screens_type_every_unit_as_a_gum_unit(string screen)
     {
         using var file = JsonDocument.Parse(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", screen + ".gusj"))
+            File.ReadAllText(Path.Combine(StarterGameContentTests.SampleRoot(), "ui", "Screens", screen + ".gusj"))
         );
 
         // Gum throws while showing a screen whose unit variable is typed as a plain number.

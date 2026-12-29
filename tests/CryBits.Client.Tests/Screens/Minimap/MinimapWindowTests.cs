@@ -131,7 +131,7 @@ public sealed class MinimapWindowTests
     public void Minimap_fits_hud_corner_without_overlapping_fixed_hud_or_its_own_buttons(int width, int height)
     {
         using var file = JsonDocument.Parse(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj"))
+            File.ReadAllText(Path.Combine(StarterGameContentTests.SampleRoot(), "ui", "Screens", "Hud.gusj"))
         );
         var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         foreach (var variable in file.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray())

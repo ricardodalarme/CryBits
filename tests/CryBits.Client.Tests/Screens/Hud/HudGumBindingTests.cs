@@ -23,7 +23,7 @@ public sealed class HudGumBindingTests
     public void Hud_contains_party_trade_settings_and_key_binding_windows()
     {
         using var document = JsonDocument.Parse(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj"))
+            File.ReadAllText(Path.Combine(StarterGameContentTests.SampleRoot(), "ui", "Screens", "Hud.gusj"))
         );
         var instances = document
             .RootElement.GetProperty("Instances")
@@ -103,7 +103,7 @@ public sealed class HudGumBindingTests
             )
         );
         using var document = JsonDocument.Parse(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj"))
+            File.ReadAllText(Path.Combine(StarterGameContentTests.SampleRoot(), "ui", "Screens", "Hud.gusj"))
         );
 
         var rows = screens.Bindings.Lists[Variables(document)["VitalBars.ListName"]]();
@@ -131,7 +131,7 @@ public sealed class HudGumBindingTests
         );
 
         using var document = JsonDocument.Parse(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj"))
+            File.ReadAllText(Path.Combine(StarterGameContentTests.SampleRoot(), "ui", "Screens", "Hud.gusj"))
         );
         foreach (
             var variable in document.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray()

@@ -10,7 +10,7 @@ public sealed class ScreenLayoutTypeTests
     public void Layout_units_and_origins_are_declared_with_their_own_types(string screen)
     {
         using var file = JsonDocument.Parse(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "Screens", screen + ".gusj"))
+            File.ReadAllText(Path.Combine(StarterGameContentTests.SampleRoot(), "ui", "Screens", screen + ".gusj"))
         );
         var wrong = file
             .RootElement.GetProperty("States")[0]

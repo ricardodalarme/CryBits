@@ -150,7 +150,7 @@ public sealed class StarterGameContentTests
         }
     }
 
-    private static string SampleRoot()
+    internal static string SampleRoot()
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
         {
