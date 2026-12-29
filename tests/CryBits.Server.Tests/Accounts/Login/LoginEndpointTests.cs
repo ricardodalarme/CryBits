@@ -717,7 +717,7 @@ public sealed class LoginEndpointTests
             ct
         );
         var login = new TlsLoginClient(
-            new CryBits.Client.Login.LoginOptions { LoginPort = ((IPEndPoint)listener.LocalEndpoint).Port },
+            new LoginOptions { LoginPort = ((IPEndPoint)listener.LocalEndpoint).Port },
             new LoginTrustStore(),
             NetworkContract.HashFor(RpgShared.Model),
             "test-client"

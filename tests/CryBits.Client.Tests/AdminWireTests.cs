@@ -80,7 +80,7 @@ public sealed class AdminWireTests
         Assert.True(selected.Succeeded, selected.Error);
 
         var map = Guid.Parse("44444444-4444-4444-8444-444444444444");
-        var sent = await session.Commands.SendAdminCommandAsync(
+        var sent = await new StaffSender(session.Commands).SendAdminCommandAsync(
             AdminActionKind.Teleport,
             "Alice",
             string.Empty,
@@ -124,7 +124,7 @@ public sealed class AdminWireTests
         Assert.NotNull(observed);
         Assert.Contains("not allowed", observed, StringComparison.OrdinalIgnoreCase);
 
-        var moderation = await session.Commands.SendModerationCommandAsync(
+        var moderation = await new StaffSender(session.Commands).SendModerationCommandAsync(
             AdminActionKind.Ban,
             "Alice",
             "cheating",

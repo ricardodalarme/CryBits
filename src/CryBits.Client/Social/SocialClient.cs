@@ -10,7 +10,7 @@ public sealed class SocialClient : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client) =>
         client
-            .AddState<PlayerNames>(context => new PlayerNames(context))
+            .AddState(context => new PlayerNames(context))
             .HandleEvent<InspectionNotice>(
                 static (seen, events) => events.Publish(PlayerInspectedRaised.Create(events.KeyOf(seen.Viewer), seen))
             )

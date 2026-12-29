@@ -1,10 +1,12 @@
 using System.Text.Json.Nodes;
+using CryBits.Client.Party;
 using CryBits.Client.Session;
 using CryBits.Client.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Server.Content;
 
 namespace CryBits.EndToEnd.Tests;
@@ -35,10 +37,10 @@ public sealed partial class OnlineTwoPlayerTests
                 int Pump() => alice.Pump() + bruno.Pump() + carla.Pump();
                 await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice) && Sees(carla, alice), Pump, ct);
 
-                await alice.Commands.PartyInviteAsync(bruno.LocalPlayer.Key, ct);
+                await new PartySender(alice.Commands).PartyInviteAsync(bruno.LocalPlayer.Key, ct);
                 await Task.Delay(200, ct);
                 Pump();
-                await bruno.Commands.PartyAcceptAsync(alice.LocalPlayer.Key, ct);
+                await new PartySender(bruno.Commands).PartyAcceptAsync(alice.LocalPlayer.Key, ct);
                 await Task.Delay(200, ct);
                 Pump();
                 var village = alice.Replication.Zone;
@@ -88,7 +90,7 @@ public sealed partial class OnlineTwoPlayerTests
                 );
 
                 // Leaving the party sends him out to a door of the cave. A party of one ends, so Alice goes too.
-                await again.Commands.PartyLeaveAsync(ct);
+                await new PartySender(again.Commands).PartyLeaveAsync(ct);
                 await WaitUntilAsync(
                     () =>
                         again.Runtime.Synchronizer.World.CurrentMap == WildsMap
@@ -203,7 +205,7 @@ public sealed partial class OnlineTwoPlayerTests
                 ContentSchemaVersion.Current,
                 Strict: true,
                 Path.Combine(output.FullName, GameContent.BundleName),
-                Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
+                Effects: RpgShared.Model.Effects
             )
         );
         source.Delete(recursive: true);

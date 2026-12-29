@@ -10,7 +10,7 @@ public sealed class BankClient : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client) =>
         client
-            .AddState<BankState>(context => new BankState(context))
+            .AddState(context => new BankState(context))
             .HandleEvent<BankShownEvent>(
                 static (shown, events) => events.Publish(BankShownRaised.Create(events.KeyOf(shown.Entity), shown))
             )

@@ -1,5 +1,6 @@
 using CryBits.Client.Chat;
 using CryBits.Client.Events;
+using CryBits.Client.Session;
 using CryBits.Networking.Messages;
 using CryBits.Server.Admin;
 
@@ -72,7 +73,15 @@ public sealed partial class OnlineTwoPlayerTests
 
         await WaitUntilAsync(() => Self(helper).Profile is { Mark: "[Helper]" }, PumpBoth, ct);
 
-        AssertOk(await helper.Commands.SendModerationCommandAsync(AdminActionKind.Mute, "Bram", "spam chat", "1h", ct));
+        AssertOk(
+            await new StaffSender(helper.Commands).SendModerationCommandAsync(
+                AdminActionKind.Mute,
+                "Bram",
+                "spam chat",
+                "1h",
+                ct
+            )
+        );
         await WaitUntilAsync(
             () =>
                 helperLines.Any(line =>
@@ -83,7 +92,7 @@ public sealed partial class OnlineTwoPlayerTests
             ct
         );
 
-        AssertOk(await target.Commands.SendChatAsync("hello there", ct));
+        AssertOk(await new ChatSender(target.Commands).SendChatAsync("hello there", ct));
         await WaitUntilAsync(
             () =>
                 targetRaised.Any(raised =>
@@ -95,7 +104,7 @@ public sealed partial class OnlineTwoPlayerTests
         );
 
         AssertOk(
-            await target.Commands.SendAdminCommandAsync(
+            await new StaffSender(target.Commands).SendAdminCommandAsync(
                 AdminActionKind.Report,
                 "Selene",
                 "rude in chat",
@@ -109,7 +118,7 @@ public sealed partial class OnlineTwoPlayerTests
         );
 
         AssertOk(
-            await helper.Commands.SendAdminCommandAsync(
+            await new StaffSender(helper.Commands).SendAdminCommandAsync(
                 AdminActionKind.Reports,
                 string.Empty,
                 string.Empty,
@@ -129,7 +138,15 @@ public sealed partial class OnlineTwoPlayerTests
             ct
         );
 
-        AssertOk(await helper.Commands.SendModerationCommandAsync(AdminActionKind.Ban, "Bram", "rude", "1h", ct));
+        AssertOk(
+            await new StaffSender(helper.Commands).SendModerationCommandAsync(
+                AdminActionKind.Ban,
+                "Bram",
+                "rude",
+                "1h",
+                ct
+            )
+        );
         await WaitUntilAsync(
             () =>
                 helperLines.Any(line =>

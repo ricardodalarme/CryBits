@@ -65,7 +65,7 @@ public sealed class EmoteWindow(ScreenContext context) : ClientWindow(context)
     /// <summary>Makes a gesture and closes the list, so the character is seen.</summary>
     public void Make(ContentId<EmoteDefinition> emote)
     {
-        Context.Requests.Send(() => Context.Session.Commands.UseEmoteAsync(emote));
+        Context.Requests.Send(() => new SocialSender(Context.Session.Commands).UseEmoteAsync(emote));
         IsOpen = false;
     }
 

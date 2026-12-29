@@ -4,6 +4,7 @@ using CryBits.Content.Localization;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Reading;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Registration;
 
 namespace CryBits.Client.Tests;
 
@@ -35,7 +36,7 @@ public sealed class StarterGameContentTests
                     ContentSchemaVersion.Current,
                     Strict: true,
                     Path.Combine(output, "content.cbz"),
-                    Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
+                    Effects: RpgShared.Model.Effects
                 )
             );
 
@@ -131,7 +132,7 @@ public sealed class StarterGameContentTests
                     ContentSchemaVersion.Current,
                     Strict: true,
                     bundle,
-                    Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
+                    Effects: RpgShared.Model.Effects
                 )
             );
             Assert.True(result.Success);

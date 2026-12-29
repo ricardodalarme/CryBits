@@ -1,7 +1,7 @@
 using CryBits.Client.Chat;
+using CryBits.Client.Commands;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
-using CryBits.Client.Session;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Items;
@@ -126,7 +126,9 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context), IGri
             return false;
         }
 
-        return Send([ItemGridKind.Inventory, ItemGridKind.Equipment], () => Context.Session.Commands.EquipAsync(index));
+        return Send([ItemGridKind.Inventory, ItemGridKind.Equipment], () =>
+            new ItemSender(Context.Session.Commands).EquipAsync(index)
+        );
     }
 
     /// <summary>Reads one bag slot, if the bag has it.</summary>

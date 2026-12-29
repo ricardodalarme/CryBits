@@ -57,7 +57,7 @@ public sealed class ProfileWindow(ScreenContext context, ITargetedPlayer target)
     public void Look(EntityKey player)
     {
         _asked = player;
-        Context.Requests.Send(() => Context.Session.Commands.InspectAsync(player));
+        Context.Requests.Send(() => new SocialSender(Context.Session.Commands).InspectAsync(player));
     }
 
     /// <inheritdoc />
@@ -206,7 +206,9 @@ public sealed class ProfileWindow(ScreenContext context, ITargetedPlayer target)
     {
         (_hideLevel, _hideEquipment) = (level, equipment);
         var about = _about?.Text ?? Card.About.ToString() ?? string.Empty;
-        Context.Requests.Send(() => Context.Session.Commands.SetProfileAsync(about, level, equipment));
+        Context.Requests.Send(() =>
+            new SocialSender(Context.Session.Commands).SetProfileAsync(about, level, equipment)
+        );
         Context.Changed();
     }
 

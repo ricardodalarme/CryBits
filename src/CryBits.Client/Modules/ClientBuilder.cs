@@ -435,7 +435,7 @@ public sealed class ClientBuilder : GamePartBuilder
         where TState : class
     {
         ArgumentNullException.ThrowIfNull(create);
-        return AddState<TState>(_ => create());
+        return AddState(_ => create());
     }
 
     /// <inheritdoc />

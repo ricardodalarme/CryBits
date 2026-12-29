@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using CryBits.Client.Combat;
 using CryBits.Client.Events;
 using CryBits.Client.Session;
 using CryBits.Contracts.Common;
@@ -57,7 +58,7 @@ public sealed partial class OnlineTwoPlayerTests
                 Assert.Equal(1, alice.Position.Floor);
                 var health = alice.Vitals.Hp;
                 var heard = below.Runtime.Events.Subscribe();
-                await below.Commands.AttackAsync(alice.Key, ct);
+                await new CombatSender(below.Commands).AttackAsync(alice.Key, ct);
                 var refused = await NextAsync<CommandRejectedRaised>(below, heard, ct);
                 Assert.Equal(CommandRejectionReason.NotVisible, refused.Reason);
                 Assert.Equal(health, Other(below, above).Vitals.Hp);

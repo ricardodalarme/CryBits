@@ -1,6 +1,8 @@
 using System.Buffers;
+using CryBits.Client.Commands;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
+using CryBits.Client.Inventory;
 using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;
@@ -83,7 +85,11 @@ public sealed class MovementFastChannelTests
 
         Assert.True(
             (
-                await session.Commands.SendMoveAsync(Heading.Right, run: false, TestContext.Current.CancellationToken)
+                await new MovementSender(session.Commands).SendMoveAsync(
+                    Heading.Right,
+                    run: false,
+                    TestContext.Current.CancellationToken
+                )
             ).Succeeded
         );
         var first = Assert.Single(connection.RawSends, send => send.Channel == ChannelKind.Movement);
@@ -95,7 +101,11 @@ public sealed class MovementFastChannelTests
         // The first input is still unconfirmed: the next packet repeats it with the new input.
         Assert.True(
             (
-                await session.Commands.SendMoveAsync(Heading.Down, run: false, TestContext.Current.CancellationToken)
+                await new MovementSender(session.Commands).SendMoveAsync(
+                    Heading.Down,
+                    run: false,
+                    TestContext.Current.CancellationToken
+                )
             ).Succeeded
         );
         var second = connection.RawSends.Last(send => send.Channel == ChannelKind.Movement);
@@ -133,7 +143,11 @@ public sealed class MovementFastChannelTests
 
         Assert.True(
             (
-                await session.Commands.SendMoveAsync(Heading.Left, run: false, TestContext.Current.CancellationToken)
+                await new MovementSender(session.Commands).SendMoveAsync(
+                    Heading.Left,
+                    run: false,
+                    TestContext.Current.CancellationToken
+                )
             ).Succeeded
         );
         var third = connection.RawSends.Last(send => send.Channel == ChannelKind.Movement);
@@ -146,7 +160,7 @@ public sealed class MovementFastChannelTests
         {
             Assert.True(
                 (
-                    await session.Commands.SendMoveAsync(
+                    await new MovementSender(session.Commands).SendMoveAsync(
                         Heading.Left,
                         run: false,
                         TestContext.Current.CancellationToken
@@ -159,7 +173,11 @@ public sealed class MovementFastChannelTests
         Assert.Equal([3u, 4u, 5u, 6u], capped.Select(static move => move.Sequence));
 
         // Actions keep using the reliable command channel, not the movement channel.
-        Assert.True((await session.Commands.UseItemAsync(0, TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True(
+            (
+                await new InventorySender(session.Commands).UseItemAsync(0, TestContext.Current.CancellationToken)
+            ).Succeeded
+        );
         var action = connection.RawSends.Last();
         Assert.Equal(ChannelKind.Commands, action.Channel);
         var frame = FrameCodec.Read(new ReadOnlySequence<byte>(action.Payload));

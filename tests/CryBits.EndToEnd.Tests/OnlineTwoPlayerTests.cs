@@ -1,9 +1,12 @@
 using System.Diagnostics;
 using CryBits.Client.Chat;
+using CryBits.Client.Combat;
+using CryBits.Client.Commands;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Events;
+using CryBits.Client.Hotbar;
 using CryBits.Client.Inventory;
 using CryBits.Client.Login;
 using CryBits.Client.Menus;
@@ -173,7 +176,7 @@ public sealed partial class OnlineTwoPlayerTests
                 }
                 else if (ticks % 6 == 0)
                 {
-                    await client.Commands.AttackAsync(spider.Key, ct);
+                    await new CombatSender(client.Commands).AttackAsync(spider.Key, ct);
                 }
             }
 
@@ -200,7 +203,7 @@ public sealed partial class OnlineTwoPlayerTests
                     }
                     else if (ticks % 6 == 0)
                     {
-                        await client.Commands.PickUpAsync(drop.Key, ct);
+                        await new InventorySender(client.Commands).PickUpAsync(drop.Key, ct);
                     }
                 }
             }
@@ -447,7 +450,7 @@ public sealed partial class OnlineTwoPlayerTests
                     var (keeper, dialogue) = await TalkToShopkeeperAsync(client, events, ct);
                     Assert.Equal(0b101111, dialogue.Choices);
                     var before = Count(client, potion);
-                    await client.Commands.ChooseDialogueAsync(dialogue.Node, 2, ct);
+                    await new DialogueSender(client.Commands).ChooseDialogueAsync(dialogue.Node, 2, ct);
                     await WaitUntilAsync(() => Count(client, potion) == before + 2, client.Pump, ct);
                     AssertOk(await client.DisconnectAsync(ct));
                 }
@@ -504,7 +507,7 @@ public sealed partial class OnlineTwoPlayerTests
 
                     await WalkToAsync(client, new TilePosition(15, 21), ct);
                     await FaceAsync(client, new TilePosition(15, 22).ToWorldCenter(), ct);
-                    await client.Commands.UseEventAsync(Lever, ct);
+                    await new DialogueSender(client.Commands).UseEventAsync(Lever, ct);
                     await WaitUntilAsync(() => PageOf(client, Gate) == 1, client.Pump, ct);
                     await WaitUntilAsync(() => PageOf(other, Gate) == 1, other.Pump, ct);
                     AssertOk(await client.DisconnectAsync(ct));
@@ -579,7 +582,7 @@ public sealed partial class OnlineTwoPlayerTests
             }
             else if (Self(client).Movement is { Moving: true })
             {
-                await client.Commands.SendMoveAsync(Heading.None, run: false, deadline.Token);
+                await new MovementSender(client.Commands).SendMoveAsync(Heading.None, run: false, deadline.Token);
             }
             else if (arrived(from))
             {
@@ -598,19 +601,19 @@ public sealed partial class OnlineTwoPlayerTests
     /// <summary>One step, then stand.</summary>
     private static async Task TapAsync(LiveClientSession client, Heading heading, CancellationToken ct)
     {
-        await client.Commands.SendMoveAsync(heading, run: false, ct);
-        await client.Commands.SendMoveAsync(Heading.None, run: false, ct);
+        await new MovementSender(client.Commands).SendMoveAsync(heading, run: false, ct);
+        await new MovementSender(client.Commands).SendMoveAsync(Heading.None, run: false, ct);
     }
 
     private static async Task UseAsync(LiveClientSession client, int placement, CancellationToken ct)
     {
-        await client.Commands.UseEventAsync(placement, ct);
+        await new DialogueSender(client.Commands).UseEventAsync(placement, ct);
         await WaitUntilAsync(() => Self(client).Events.Asks, client.Pump, ct);
     }
 
     private static async Task AnswerAsync(LiveClientSession client, CancellationToken ct)
     {
-        await client.Commands.AnswerEventAsync(Self(client).Events.PromptStep, -1, ct);
+        await new DialogueSender(client.Commands).AnswerEventAsync(Self(client).Events.PromptStep, -1, ct);
         await WaitUntilAsync(() => !Self(client).Events.Asks, client.Pump, ct);
     }
 
@@ -642,7 +645,7 @@ public sealed partial class OnlineTwoPlayerTests
             ct
         );
         await FaceAsync(client, keeper.Position.World, ct);
-        await client.Commands.InteractAsync(keeper.Key, ct);
+        await new InteractionSender(client.Commands).InteractAsync(keeper.Key, ct);
         return (keeper, await NextAsync<DialogueShownRaised>(client, events, ct));
     }
 
@@ -672,34 +675,34 @@ public sealed partial class OnlineTwoPlayerTests
             ct
         );
         await FaceAsync(client, keeper.Position.World, ct);
-        await client.Commands.InteractAsync(keeper.Key, ct);
+        await new InteractionSender(client.Commands).InteractAsync(keeper.Key, ct);
         var dialogue = await NextAsync<DialogueShownRaised>(client, events, ct);
         Assert.Equal(0, dialogue.Node);
         Assert.Equal(0b101111, dialogue.Choices);
 
         // The merchant offers Trade, Ask about the ring, a newcomer gift and Goodbye; Trade opens the shop.
-        await client.Commands.ChooseDialogueAsync(dialogue.Node, 0, ct);
+        await new DialogueSender(client.Commands).ChooseDialogueAsync(dialogue.Node, 0, ct);
         var shop = (await NextAsync<ShopOpenedRaised>(client, events, ct)).ShopId;
         var potion = new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"));
         var gold = new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"));
         var potions = Count(client, potion);
         Assert.Equal(50, Count(client, gold));
 
-        await client.Commands.BuyAsync(shop, potion, 1, ct);
+        await new ShopSender(client.Commands).BuyAsync(shop, potion, 1, ct);
         await WaitUntilAsync(() => Count(client, potion) == potions + 1, client.Pump, ct);
         await WaitUntilAsync(() => Count(client, gold) == 35, client.Pump, ct);
 
         // Bind the potion to the hotbar and move its stack to a later slot.
         var from = SlotOf(client, potion);
-        await client.Commands.BindHotbarAsync(0, from, ct);
-        await client.Commands.MoveItemAsync(from, 20, int.MaxValue, ct);
+        await new HotbarSender(client.Commands).BindHotbarAsync(0, from, ct);
+        await new InventorySender(client.Commands).MoveItemAsync(from, 20, int.MaxValue, ct);
         await WaitUntilAsync(() => SlotOf(client, potion) == 20, client.Pump, ct);
 
-        await client.Commands.SellAsync(shop, potion, 1, ct);
+        await new InventorySender(client.Commands).SellAsync(shop, potion, 1, ct);
         await WaitUntilAsync(() => Count(client, potion) == potions, client.Pump, ct);
         await WaitUntilAsync(() => Count(client, gold) == 42, client.Pump, ct);
 
-        await client.Commands.BuyAsync(shop, potion, 10, ct);
+        await new ShopSender(client.Commands).BuyAsync(shop, potion, 10, ct);
         var refused = await NextAsync<CommandRejectedRaised>(client, events, ct);
         Assert.Equal(CommandRejectionReason.NotEnoughCurrency, refused.Reason);
 
@@ -858,7 +861,7 @@ public sealed partial class OnlineTwoPlayerTests
         await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
 
         var events = second.Runtime.Events.Subscribe();
-        AssertOk(await first.Commands.SendChatAsync("TopSecretChatNine", ct));
+        AssertOk(await new ChatSender(first.Commands).SendChatAsync("TopSecretChatNine", ct));
         var sawChat = false;
         await WaitUntilAsync(
             () =>
@@ -1030,7 +1033,11 @@ public sealed partial class OnlineTwoPlayerTests
     private static Task<ClientCommandResult> StepAsync(LiveClientSession client, WorldPosition to, CancellationToken ct)
     {
         var from = Self(client).Position.World;
-        return client.Commands.SendMoveAsync(Heading.FromVector(to.X - from.X, to.Y - from.Y), run: true, ct);
+        return new MovementSender(client.Commands).SendMoveAsync(
+            Heading.FromVector(to.X - from.X, to.Y - from.Y),
+            run: true,
+            ct
+        );
     }
 
     private static async Task TickAsync(LiveClientSession first, LiveClientSession second, CancellationToken ct)
@@ -1050,7 +1057,7 @@ public sealed partial class OnlineTwoPlayerTests
             // Line up with the doorway first, then walk through it.
             if (Self(client).Position.Tile.Y == 14)
             {
-                await client.Commands.SendMoveAsync(Heading.Right, run: true, deadline.Token);
+                await new MovementSender(client.Commands).SendMoveAsync(Heading.Right, run: true, deadline.Token);
                 await Task.Delay(33, deadline.Token);
                 client.Pump();
             }
@@ -1265,13 +1272,13 @@ public sealed partial class OnlineTwoPlayerTests
                     shopDeadline.Token
                 );
                 await FaceAsync(alice, keeper.Position.World, shopDeadline.Token);
-                await alice.Commands.InteractAsync(keeper.Key, shopDeadline.Token);
+                await new InteractionSender(alice.Commands).InteractAsync(keeper.Key, shopDeadline.Token);
                 var dialogue = await NextAsync<DialogueShownRaised>(alice, events, shopDeadline.Token);
-                await alice.Commands.ChooseDialogueAsync(dialogue.Node, 0, shopDeadline.Token);
+                await new DialogueSender(alice.Commands).ChooseDialogueAsync(dialogue.Node, 0, shopDeadline.Token);
                 var shop = (await NextAsync<ShopOpenedRaised>(alice, events, shopDeadline.Token)).ShopId;
                 var potionsBefore = Count(alice, potion);
                 var goldBefore = Count(alice, gold);
-                await alice.Commands.BuyAsync(shop, potion, 1, shopDeadline.Token);
+                await new ShopSender(alice.Commands).BuyAsync(shop, potion, 1, shopDeadline.Token);
                 await WaitUntilAsync(
                     () => Count(alice, potion) == potionsBefore + 1 && Count(alice, gold) < goldBefore,
                     alice.Pump,
@@ -1328,7 +1335,7 @@ public sealed partial class OnlineTwoPlayerTests
                         }
                         else if (swing)
                         {
-                            await client.Commands.AttackAsync(enemy.Key, fightDeadline.Token);
+                            await new CombatSender(client.Commands).AttackAsync(enemy.Key, fightDeadline.Token);
                         }
                     }
 
@@ -1408,7 +1415,7 @@ public sealed partial class OnlineTwoPlayerTests
                         }
                         else if (ticks % 6 == 0)
                         {
-                            await client.Commands.PickUpAsync(drop.Key, lootDeadline.Token);
+                            await new InventorySender(client.Commands).PickUpAsync(drop.Key, lootDeadline.Token);
                         }
                     }
 
@@ -1588,7 +1595,11 @@ public sealed partial class OnlineTwoPlayerTests
             var from = self.Position.World;
             if (from.ToTile().Y == door.Y)
             {
-                await client.Commands.SendMoveAsync(Heading.FromVector(east ? 1 : -1, 0), run: true, ct);
+                await new MovementSender(client.Commands).SendMoveAsync(
+                    Heading.FromVector(east ? 1 : -1, 0),
+                    run: true,
+                    ct
+                );
             }
             else if (from.DistanceSquared(approach) > 3072L * 3072L)
             {
@@ -1721,7 +1732,7 @@ public sealed partial class OnlineTwoPlayerTests
                 ContentSchemaVersion.Current,
                 Strict: true,
                 Path.Combine(output, GameContent.BundleName),
-                Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
+                Effects: RpgShared.Model.Effects
             )
         );
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));

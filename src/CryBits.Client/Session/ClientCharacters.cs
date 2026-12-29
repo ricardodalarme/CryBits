@@ -1,12 +1,14 @@
+using CryBits.Client.Commands;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
+using CryBits.Client.Login;
 using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
 
 namespace CryBits.Client.Session;
 
 /// <summary>The characters of the signed-in account, and entering the game with one.</summary>
-public sealed class ClientCharacters
+public sealed class ClientCharacters : ICharacterActions
 {
     private readonly ClientLink _link;
     private readonly ClientSession _session;
@@ -340,8 +342,3 @@ public sealed class ClientCharacters
         PendingStaffLogin = null;
     }
 }
-
-/// <summary>A selected staff character waiting for the player's extra login confirmation.</summary>
-/// <param name="CharacterId">The selected character identity.</param>
-/// <param name="RoleName">The localized staff role name the player enters as.</param>
-public sealed record StaffLoginPending(string CharacterId, string RoleName);

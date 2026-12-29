@@ -1,6 +1,6 @@
 using CryBits.Client.Chat;
+using CryBits.Client.Commands;
 using CryBits.Client.Screens;
-using CryBits.Client.Session;
 using CryBits.Client.Social;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -146,7 +146,7 @@ public sealed class TradeState(ScreenContext context, PlayerNames names) : Scree
         _tradeMessage = Context.Texts.Format("ui.trade.inviting", "Inviting {0} to trade...", _names.Name(target));
         _ = Context.Requests.Run(() =>
             CompleteTradeCommandAsync(TradePending.Invite, target, () =>
-                Context.Session.Commands.TradeInviteAsync(target)
+                new TradeSender(Context.Session.Commands).TradeInviteAsync(target)
             )
         );
         return true;
@@ -238,7 +238,7 @@ public sealed class TradeState(ScreenContext context, PlayerNames names) : Scree
         var target = Partner;
         _ = Context.Requests.Run(() =>
             CompleteTradeCommandAsync(TradePending.Offer, target, () =>
-                Context.Session.Commands.TradeOfferAsync(target, inventorySlot, amount)
+                new TradeSender(Context.Session.Commands).TradeOfferAsync(target, inventorySlot, amount)
             )
         );
         return true;
@@ -275,7 +275,7 @@ public sealed class TradeState(ScreenContext context, PlayerNames names) : Scree
         var offerVersion = Version;
         _ = Context.Requests.Run(() =>
             CompleteTradeCommandAsync(TradePending.Confirm, target, () =>
-                Context.Session.Commands.TradeConfirmAsync(target, offerVersion)
+                new TradeSender(Context.Session.Commands).TradeConfirmAsync(target, offerVersion)
             )
         );
         return true;
@@ -308,7 +308,7 @@ public sealed class TradeState(ScreenContext context, PlayerNames names) : Scree
         var target = Partner;
         _ = Context.Requests.Run(() =>
             CompleteTradeCommandAsync(TradePending.Cancel, target, () =>
-                Context.Session.Commands.TradeCancelAsync(target)
+                new TradeSender(Context.Session.Commands).TradeCancelAsync(target)
             )
         );
         return true;

@@ -14,8 +14,8 @@ public sealed class CombatClient : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client) =>
         client
-            .AddState<PlayerTarget>(context => new PlayerTarget(context, context.State<PartyRoster>()))
-            .AddState<CombatState>(context => new CombatState(context))
+            .AddState(context => new PlayerTarget(context, context.State<PartyRoster>()))
+            .AddState(context => new CombatState(context))
             .HandleEvent<DamageDealtEvent>(
                 static (hit, events) =>
                     events.Publish(

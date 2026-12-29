@@ -14,7 +14,7 @@ public sealed class TradeClient : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client) =>
         client
-            .AddState<TradeState>(context => new TradeState(context, context.State<PlayerNames>()))
+            .AddState(context => new TradeState(context, context.State<PlayerNames>()))
             // The server puts the receiver first.
             .HandleEvent<TradeUpdatedEvent>(
                 static (trade, events) =>

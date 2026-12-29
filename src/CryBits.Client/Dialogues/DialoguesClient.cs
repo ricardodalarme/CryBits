@@ -11,7 +11,7 @@ public sealed class DialoguesClient : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client) =>
         client
-            .AddState<DialogueState>(context => new DialogueState(context))
+            .AddState(context => new DialogueState(context))
             .HandleEvent<DialogueShownEvent>(
                 static (shown, events) =>
                     events.Publish(

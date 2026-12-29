@@ -1,5 +1,6 @@
 using System.Globalization;
 using CryBits.Client.Interface;
+using CryBits.Client.Inventory;
 using CryBits.Client.Items;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
@@ -140,7 +141,7 @@ public sealed class ShopWindow : ClientWindow
         }
 
         return _grids.Send([ItemGridKind.Inventory, ItemGridKind.Shop], () =>
-            Context.Session.Commands.SellAsync(shop, slot.Item, 1)
+            new InventorySender(Context.Session.Commands).SellAsync(shop, slot.Item, 1)
         );
     }
 
@@ -161,7 +162,7 @@ public sealed class ShopWindow : ClientWindow
 
         var item = shop.Items[drop.FromIndex].Item;
         return _grids.Send([ItemGridKind.Shop, ItemGridKind.Inventory], () =>
-            Context.Session.Commands.BuyAsync(id, item, 1)
+            new ShopSender(Context.Session.Commands).BuyAsync(id, item, 1)
         );
     }
 
@@ -173,7 +174,7 @@ public sealed class ShopWindow : ClientWindow
         }
 
         return _grids.Send([ItemGridKind.Shop, ItemGridKind.Inventory], () =>
-            Context.Session.Commands.BuyAsync(shop, stock.Item, 1)
+            new ShopSender(Context.Session.Commands).BuyAsync(shop, stock.Item, 1)
         );
     }
 }

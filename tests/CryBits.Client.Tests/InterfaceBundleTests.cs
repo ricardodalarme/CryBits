@@ -3,6 +3,7 @@ using CryBits.Client.Interface;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Registration;
 
 namespace CryBits.Client.Tests;
 
@@ -24,7 +25,7 @@ public sealed class InterfaceBundleTests
                     ContentSchemaVersion.Current,
                     Strict: true,
                     Path.Combine(output, "content.cbz"),
-                    Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
+                    Effects: RpgShared.Model.Effects
                 )
             );
             Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
@@ -94,7 +95,7 @@ public sealed class InterfaceBundleTests
                     ContentSchemaVersion.Current,
                     Strict: true,
                     Path.Combine(output, "content.cbz"),
-                    Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
+                    Effects: RpgShared.Model.Effects
                 )
             );
             Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));

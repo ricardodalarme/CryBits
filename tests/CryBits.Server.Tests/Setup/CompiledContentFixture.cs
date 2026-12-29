@@ -2,6 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Registration;
 
 namespace CryBits.Server.Tests.Setup;
 
@@ -96,7 +97,7 @@ internal sealed class CompiledContentFixture : IDisposable
                 ContentSchemaVersion.Current,
                 Strict: true,
                 output,
-                Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
+                Effects: RpgShared.Model.Effects
             )
         );
 

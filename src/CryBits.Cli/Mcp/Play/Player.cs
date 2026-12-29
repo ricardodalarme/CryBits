@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CryBits.Client.Bank;
+using CryBits.Client.Commands;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Crafting;

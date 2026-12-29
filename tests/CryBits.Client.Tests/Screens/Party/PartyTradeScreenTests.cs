@@ -219,7 +219,7 @@ public sealed class PartyTradeScreenTests
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             runtime,
             world,
-            new Session.ClientUiLocalPlayer { Key = SocialScreenFixture.Local, Name = "Hero" },
+            new ClientUiLocalPlayer { Key = SocialScreenFixture.Local, Name = "Hero" },
             ClientContentFixture.ItemSnapshot
         );
 

@@ -1,3 +1,4 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Combat;
 using CryBits.Client.Content;
 using CryBits.Client.Dialogues;
@@ -188,8 +189,16 @@ public sealed class LiveSessionTests
 
         Assert.Equal(new EntityKey(CharacterId), session.LocalPlayer.Key);
 
-        Assert.True((await session.Commands.SendChatAsync("one", TestContext.Current.CancellationToken)).Succeeded);
-        Assert.True((await session.Commands.SendChatAsync("two", TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True(
+            (
+                await new ChatSender(session.Commands).SendChatAsync("one", TestContext.Current.CancellationToken)
+            ).Succeeded
+        );
+        Assert.True(
+            (
+                await new ChatSender(session.Commands).SendChatAsync("two", TestContext.Current.CancellationToken)
+            ).Succeeded
+        );
 
         var chats = connection.Sends.Where(frame => frame.MessageId == MessageIds.ModuleCommand).ToArray();
 

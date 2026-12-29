@@ -205,7 +205,7 @@ public sealed class CharacterWindow : ClientWindow
 
     // The server spends one point per request and refuses once none is left, so a fast second press is safe.
     private void Spend(string statKey) =>
-        Context.Requests.Send(() => Context.Session.Commands.AllocateNamedStatAsync(statKey));
+        Context.Requests.Send(() => new ProgressionSender(Context.Session.Commands).AllocateNamedStatAsync(statKey));
 
     private (int Flat, int Percent, int GearFlat, int ClassFlat, int LevelFlat) ModifierTotals(string key, int level)
     {
@@ -357,7 +357,7 @@ public sealed class CharacterWindow : ClientWindow
     {
         b.Values["player." + name] = () => StatWithSources(name, kind, read);
         b.Actions["rpg.spend_" + name] = () =>
-            Context.Requests.Send(() => Context.Session.Commands.AllocateStatAsync(kind));
+            Context.Requests.Send(() => new ProgressionSender(Context.Session.Commands).AllocateStatAsync(kind));
     }
 
     private string StatWithSources(string name, AttributeKind kind, Func<ProgressionView, int> read)

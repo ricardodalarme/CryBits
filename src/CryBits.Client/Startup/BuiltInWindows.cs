@@ -54,12 +54,12 @@ public sealed class BuiltInWindows : IClientModule
         // The fog count outlives the world, so a picture of it always sees a new number.
         var fog = new FogVersion();
         client
-            .AddState<MapMarkBook>(context => new MapMarkBook(context, fog))
+            .AddState(context => new MapMarkBook(context, fog))
             .HandleClientEvent<MapMarksRaised>((marks, context) => context.State<MapMarkBook>().ShowMarks(marks))
             .HandleClientEvent<MapExploredRaised>(
                 (explored, context) => context.State<MapMarkBook>().ShowExplored(explored)
             );
-        client.Game.AddClient(new Chat.ChatClient());
+        client.Game.AddClient(new ChatClient());
         client.Game.AddClient(new DialoguesClient());
         client.Game.AddClient(new InventoryClient());
         client.Game.AddClient(new ProgressionClient());

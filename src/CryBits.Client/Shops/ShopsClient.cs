@@ -10,7 +10,7 @@ public sealed class ShopsClient : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client) =>
         client
-            .AddState<ShopSession>(context => new ShopSession(context))
+            .AddState(context => new ShopSession(context))
             .HandleEvent<ShopOpenedEvent>(
                 static (opened, events) =>
                     events.Publish(

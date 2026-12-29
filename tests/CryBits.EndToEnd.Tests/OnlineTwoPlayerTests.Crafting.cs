@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using CryBits.Client.Crafting;
+using CryBits.Client.Inventory;
 using CryBits.Client.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -7,6 +8,7 @@ using CryBits.Content.Pipeline;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Professions;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Server.Content;
 
 namespace CryBits.EndToEnd.Tests;
@@ -122,7 +124,7 @@ public sealed partial class OnlineTwoPlayerTests
             }
 
             var told = false;
-            await client.Commands.UseItemAsync(slot, ct);
+            await new InventorySender(client.Commands).UseItemAsync(slot, ct);
             await WaitUntilAsync(
                 () =>
                 {
@@ -175,7 +177,7 @@ public sealed partial class OnlineTwoPlayerTests
                     ContentSchemaVersion.Current,
                     Strict: true,
                     Path.Combine(output, GameContent.BundleName),
-                    Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
+                    Effects: RpgShared.Model.Effects
                 )
             );
             Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));

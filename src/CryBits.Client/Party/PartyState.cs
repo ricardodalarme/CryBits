@@ -1,6 +1,6 @@
 using CryBits.Client.Chat;
+using CryBits.Client.Commands;
 using CryBits.Client.Screens;
-using CryBits.Client.Session;
 using CryBits.Client.Social;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Party;
@@ -89,7 +89,7 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
         _partyMessage = Context.Texts.Format("ui.party.inviting", "Inviting {0}...", _names.Name(target));
         _ = Context.Requests.Run(() =>
             CompletePartyCommandAsync(PartyPending.Invite, target, () =>
-                Context.Session.Commands.PartyInviteAsync(target)
+                new PartySender(Context.Session.Commands).PartyInviteAsync(target)
             )
         );
         return true;
@@ -119,7 +119,7 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
         _partyMessage = Context.Texts.Format("ui.party.accepting", "Accepting {0}'s invite...", _names.Name(leader));
         _ = Context.Requests.Run(() =>
             CompletePartyCommandAsync(PartyPending.Accept, leader, () =>
-                Context.Session.Commands.PartyAcceptAsync(leader)
+                new PartySender(Context.Session.Commands).PartyAcceptAsync(leader)
             )
         );
         return true;
@@ -150,7 +150,7 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
         _partyMessage = Context.Texts.Local("ui.party.leaving", "Leaving the party...");
         _ = Context.Requests.Run(() =>
             CompletePartyCommandAsync(PartyPending.Leave, EntityKey.Empty, () =>
-                Context.Session.Commands.PartyLeaveAsync()
+                new PartySender(Context.Session.Commands).PartyLeaveAsync()
             )
         );
         return true;
@@ -177,7 +177,9 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
             _names.Name(leader)
         );
         _ = Context.Requests.Run(() =>
-            CompletePartyCommandAsync(PartyPending.Decline, leader, () => Context.Session.Commands.PartyLeaveAsync())
+            CompletePartyCommandAsync(PartyPending.Decline, leader, () =>
+                new PartySender(Context.Session.Commands).PartyLeaveAsync()
+            )
         );
         return true;
     }

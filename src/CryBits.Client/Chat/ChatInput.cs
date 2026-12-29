@@ -150,8 +150,8 @@ public sealed class ChatInput(ScreenContext context) : ScreenPart(context)
 
         Context.Requests.Send(() =>
             to.Length > 0
-                ? Context.Session.Commands.SendWhisperAsync(to, text)
-                : Context.Session.Commands.SendChatAsync(text)
+                ? new ChatSender(Context.Session.Commands).SendWhisperAsync(to, text)
+                : new ChatSender(Context.Session.Commands).SendChatAsync(text)
         );
     }
 }

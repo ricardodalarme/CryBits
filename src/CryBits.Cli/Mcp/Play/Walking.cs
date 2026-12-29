@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using CryBits.Client.Commands;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Modules;
@@ -217,12 +218,16 @@ public static class Walking
             return;
         }
 
-        await game.SendAsync(() => player.Session.Commands.SendMoveAsync(heading, run: false, cancellationToken))
+        await game.SendAsync(() =>
+                new MovementSender(player.Session.Commands).SendMoveAsync(heading, run: false, cancellationToken)
+            )
             .ConfigureAwait(false);
         await PlaySession
             .UntilAsync(() => game.With(() => player.Self!.Position.Facing == heading.Facing), 1, cancellationToken)
             .ConfigureAwait(false);
-        await game.SendAsync(() => player.Session.Commands.SendMoveAsync(Heading.None, run: false, cancellationToken))
+        await game.SendAsync(() =>
+                new MovementSender(player.Session.Commands).SendMoveAsync(Heading.None, run: false, cancellationToken)
+            )
             .ConfigureAwait(false);
     }
 
@@ -359,7 +364,9 @@ public static class Walking
                 }
 
                 var heading = Heading.FromVector(aim.X - here.X, aim.Y - here.Y);
-                await game.SendAsync(() => player.Session.Commands.SendMoveAsync(heading, run, cancellationToken))
+                await game.SendAsync(() =>
+                        new MovementSender(player.Session.Commands).SendMoveAsync(heading, run, cancellationToken)
+                    )
                     .ConfigureAwait(false);
                 await Task.Delay(33, cancellationToken).ConfigureAwait(false);
             }
@@ -370,7 +377,11 @@ public static class Walking
             if (game.With(() => player.Self is not null))
             {
                 await game.SendAsync(() =>
-                        player.Session.Commands.SendMoveAsync(Heading.None, run: false, CancellationToken.None)
+                        new MovementSender(player.Session.Commands).SendMoveAsync(
+                            Heading.None,
+                            run: false,
+                            CancellationToken.None
+                        )
                     )
                     .ConfigureAwait(false);
                 await PlaySession

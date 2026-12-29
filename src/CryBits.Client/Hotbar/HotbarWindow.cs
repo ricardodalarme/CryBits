@@ -1,8 +1,8 @@
 using System.Globalization;
+using CryBits.Client.Commands;
 using CryBits.Client.Interface;
 using CryBits.Client.Items;
 using CryBits.Client.Screens;
-using CryBits.Client.Session;
 using CryBits.Client.Spells;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -210,7 +210,7 @@ public sealed class HotbarWindow : ClientWindow
         return !EffectiveHotbarSlot(drop.ToIndex).Equals(bound)
             && _grids.Send(
                 [ItemGridKind.Hotbar],
-                () => Context.Session.Commands.BindSpellAsync(drop.ToIndex, spell),
+                () => new SpellSender(Context.Session.Commands).BindSpellAsync(drop.ToIndex, spell),
                 onSent: () => _pending[drop.ToIndex] = bound
             );
     }
@@ -256,13 +256,20 @@ public sealed class HotbarWindow : ClientWindow
     {
         if (binding.IsEmpty)
         {
-            return () => Context.Session.Commands.BindHotbarAsync(hotbarSlot, Gameplay.Shared.Hotbar.BindHotbar.Clear);
+            return () =>
+                new HotbarSender(Context.Session.Commands).BindHotbarAsync(
+                    hotbarSlot,
+                    Gameplay.Shared.Hotbar.BindHotbar.Clear
+                );
         }
 
         if (binding.Type == SlotType.Spell)
         {
             return () =>
-                Context.Session.Commands.BindSpellAsync(hotbarSlot, new ContentId<SpellDefinition>(binding.Item.Value));
+                new SpellSender(Context.Session.Commands).BindSpellAsync(
+                    hotbarSlot,
+                    new ContentId<SpellDefinition>(binding.Item.Value)
+                );
         }
 
         // The server binds an item from the bag slot that holds it.
@@ -277,7 +284,7 @@ public sealed class HotbarWindow : ClientWindow
             if (!inventory[index].IsEmpty && inventory[index].Item == binding.Item)
             {
                 var found = index;
-                return () => Context.Session.Commands.BindHotbarAsync(hotbarSlot, found);
+                return () => new HotbarSender(Context.Session.Commands).BindHotbarAsync(hotbarSlot, found);
             }
         }
 
@@ -293,7 +300,7 @@ public sealed class HotbarWindow : ClientWindow
 
         return _grids.Send(
             [ItemGridKind.Hotbar],
-            () => Context.Session.Commands.BindHotbarAsync(hotbarSlot, inventorySlot),
+            () => new HotbarSender(Context.Session.Commands).BindHotbarAsync(hotbarSlot, inventorySlot),
             onSent: () => _pending[hotbarSlot] = bound
         );
     }
@@ -332,6 +339,8 @@ public sealed class HotbarWindow : ClientWindow
             return true;
         }
 
-        return _grids.Send([ItemGridKind.Hotbar], () => Context.Session.Commands.UseHotbarAsync(slot));
+        return _grids.Send([ItemGridKind.Hotbar], () =>
+            new HotbarSender(Context.Session.Commands).UseHotbarAsync(slot)
+        );
     }
 }

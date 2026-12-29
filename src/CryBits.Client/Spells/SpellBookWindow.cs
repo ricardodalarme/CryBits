@@ -137,7 +137,7 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
         var spell = Selected;
         if (!spell.IsEmpty)
         {
-            Context.Requests.Send(() => Context.Session.Commands.BindSpellAsync(slot, spell));
+            Context.Requests.Send(() => new SpellSender(Context.Session.Commands).BindSpellAsync(slot, spell));
         }
     }
 

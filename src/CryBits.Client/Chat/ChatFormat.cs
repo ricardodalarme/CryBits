@@ -9,7 +9,7 @@ using CryBits.Gameplay.Shared.Chat;
 namespace CryBits.Client.Chat;
 
 /// <summary>How a chat line reads.</summary>
-internal static partial class ChatFormat
+internal static class ChatFormat
 {
     public static readonly LookTint PrivateColor = new(230, 140, 230, 255);
 
@@ -22,7 +22,7 @@ internal static partial class ChatFormat
             if (item == Guid.Empty)
             {
                 // Angle brackets are what a link looks like, so typed ones are not kept.
-                var plain = TypedLink().Replace(text.Replace('[', '(').Replace(']', ')'), "($1)");
+                var plain = TypedLink.Replace(text.Replace('[', '(').Replace(']', ')'), "($1)");
                 words.Append(
                     filtered && !context.Options.Current.UnfilteredChat
                         ? Masked(plain, context.Texts.Local("ui.chat.blocked_words", string.Empty))
@@ -45,8 +45,7 @@ internal static partial class ChatFormat
         return words.ToString();
     }
 
-    [GeneratedRegex("<([^<>]*)>")]
-    private static partial Regex TypedLink();
+    private static readonly Regex TypedLink = new("<([^<>]*)>", RegexOptions.Compiled);
 
     // Whole words only, however they are capitalised.
     internal static string Masked(string text, string blocked)

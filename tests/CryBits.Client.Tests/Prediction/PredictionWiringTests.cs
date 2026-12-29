@@ -113,7 +113,7 @@ public sealed class PredictionWiringTests
         await using var fixture = await SessionFixture.StartAsync();
         await fixture.WaitForLocalPlayerAsync();
 
-        var sent = await fixture.Session.Commands.SendMoveAsync(
+        var sent = await new MovementSender(fixture.Session.Commands).SendMoveAsync(
             Heading.Right,
             run: false,
             TestContext.Current.CancellationToken
@@ -144,7 +144,7 @@ public sealed class PredictionWiringTests
 
         Assert.True(
             (
-                await fixture.Session.Commands.SendMoveAsync(
+                await new MovementSender(fixture.Session.Commands).SendMoveAsync(
                     Heading.Right,
                     run: false,
                     TestContext.Current.CancellationToken
@@ -181,7 +181,7 @@ public sealed class PredictionWiringTests
         // The next input is predicted and then refused; it is retired and the picture returns to the server.
         Assert.True(
             (
-                await fixture.Session.Commands.SendMoveAsync(
+                await new MovementSender(fixture.Session.Commands).SendMoveAsync(
                     Heading.Right,
                     run: false,
                     TestContext.Current.CancellationToken

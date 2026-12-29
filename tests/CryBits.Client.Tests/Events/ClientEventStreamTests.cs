@@ -147,9 +147,7 @@ public sealed class ClientEventStreamTests
     public void ClientEvent_KeepsKindSpecificPayloads()
     {
         var item = Guid.Parse("12345678-1234-4234-8234-123456789abc");
-        var shop = Assert.IsType<ShopRaised>(
-            ShopRaised.Create(7, Local, new ContentId<CryBits.Content.Definitions.ItemDefinition>(item), 3, 90)
-        );
+        var shop = Assert.IsType<ShopRaised>(ShopRaised.Create(7, Local, new ContentId<ItemDefinition>(item), 3, 90));
         var damage = Assert.IsType<DamageRaised>(
             DamageRaised.Create(8, Local, SnapshotFactory.NewKey(0x02), 12, critical: true)
         );

@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using CryBits.Client.Session;
+using CryBits.Client.Commands;
 
 namespace CryBits.Client.Screens;
 

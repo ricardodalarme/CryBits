@@ -9,7 +9,7 @@ public sealed class GatheringClient : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client) =>
         client
-            .AddState<GatheringState>(context => new GatheringState(context))
+            .AddState(context => new GatheringState(context))
             .HandleEvent<GatheredEvent>(
                 static (got, events) =>
                     events.Publish(

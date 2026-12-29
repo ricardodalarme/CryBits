@@ -24,7 +24,7 @@ public sealed class SpellCasting(ScreenContext context)
     public void Cast(ContentId<SpellDefinition> spell)
     {
         var target = Target.Key;
-        Context.Requests.Send(() => Context.Session.Commands.CastSpellAsync(spell, target));
+        Context.Requests.Send(() => new SpellSender(Context.Session.Commands).CastSpellAsync(spell, target));
     }
 
     /// <summary>The hotbar cell of a bound spell.</summary>

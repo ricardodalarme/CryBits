@@ -1,3 +1,4 @@
+using CryBits.Client.Commands;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Desktop;
@@ -11,6 +12,7 @@ using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Rendering.Views;
 using CryBits.Server.Content;
 using CryBits.Server.Setup;
@@ -76,7 +78,7 @@ public sealed class SinglePlayerTests
             moving.CancelAfter(TimeSpan.FromSeconds(10));
             while (Self(client).Position.Tile == start)
             {
-                await client.Commands.SendMoveAsync(
+                await new MovementSender(client.Commands).SendMoveAsync(
                     Contracts.Movement.Free.Heading.FromVector(0, 1024 * 4),
                     run: false,
                     moving.Token
@@ -216,7 +218,7 @@ public sealed class SinglePlayerTests
                 var start = Self(client).Position.Tile;
                 while (Self(client).Position.Tile == start)
                 {
-                    await client.Commands.SendMoveAsync(
+                    await new MovementSender(client.Commands).SendMoveAsync(
                         Contracts.Movement.Free.Heading.FromVector(0, 1024 * 4),
                         run: false,
                         deadline.Token
@@ -325,7 +327,7 @@ public sealed class SinglePlayerTests
                 ContentSchemaVersion.Current,
                 Strict: true,
                 Path.Combine(output, GameContent.BundleName),
-                Effects: CryBits.Gameplay.Shared.Registration.RpgShared.Model.Effects
+                Effects: RpgShared.Model.Effects
             )
         );
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));

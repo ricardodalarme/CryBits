@@ -153,7 +153,7 @@ public sealed class WornItems : ScreenPart
         }
 
         return _grids.Send([ItemGridKind.Equipment, ItemGridKind.Inventory], () =>
-            Context.Session.Commands.UnequipSlotAsync(index)
+            new ItemSender(Context.Session.Commands).UnequipSlotAsync(index)
         );
     }
 
@@ -165,7 +165,7 @@ public sealed class WornItems : ScreenPart
         }
 
         return _grids.Send([ItemGridKind.Equipment, ItemGridKind.Inventory], () =>
-            Context.Session.Commands.UnequipAsync(place)
+            new ItemSender(Context.Session.Commands).UnequipAsync(place)
         );
     }
 

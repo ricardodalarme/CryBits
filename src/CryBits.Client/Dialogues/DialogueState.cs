@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Client.Chat;
+using CryBits.Client.Commands;
 using CryBits.Client.Screens;
-using CryBits.Client.Session;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
@@ -379,7 +379,9 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
 
         Waiting = true;
         var step = _event.PromptStep;
-        _ = Context.Requests.Run(() => CompleteAsync(() => Context.Session.Commands.AnswerEventAsync(step, choice)));
+        _ = Context.Requests.Run(() =>
+            CompleteAsync(() => new DialogueSender(Context.Session.Commands).AnswerEventAsync(step, choice))
+        );
     }
 
     /// <summary>Takes the conversation off screen without asking the server.</summary>
@@ -404,7 +406,9 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
         }
 
         Waiting = true;
-        _ = Context.Requests.Run(() => CompleteAsync(() => Context.Session.Commands.ChooseDialogueAsync(node, choice)));
+        _ = Context.Requests.Run(() =>
+            CompleteAsync(() => new DialogueSender(Context.Session.Commands).ChooseDialogueAsync(node, choice))
+        );
     }
 
     private async Task CompleteAsync(Func<Task<ClientCommandResult>> send)

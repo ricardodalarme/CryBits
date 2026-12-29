@@ -185,7 +185,7 @@ public sealed class InventoryWindow : ClientWindow
         else if (OpenShop.Current is { } shop)
         {
             _grids.Send([ItemGridKind.Inventory, ItemGridKind.Shop], () =>
-                Context.Session.Commands.SellAsync(shop, slot.Item, 1)
+                new InventorySender(Context.Session.Commands).SellAsync(shop, slot.Item, 1)
             );
         }
         else if (Context.Content.Definitions.Items.TryGet(slot.Item, out var item) && item.EquipSlot is not null)
@@ -194,7 +194,9 @@ public sealed class InventoryWindow : ClientWindow
         }
         else
         {
-            _grids.Send([ItemGridKind.Inventory], () => Context.Session.Commands.UseItemAsync(index));
+            _grids.Send([ItemGridKind.Inventory], () =>
+                new InventorySender(Context.Session.Commands).UseItemAsync(index)
+            );
         }
     }
 
@@ -215,7 +217,9 @@ public sealed class InventoryWindow : ClientWindow
             return false;
         }
 
-        return _grids.Send([ItemGridKind.Inventory], () => Context.Session.Commands.DropItemAsync(slot, amount));
+        return _grids.Send([ItemGridKind.Inventory], () =>
+            new InventorySender(Context.Session.Commands).DropItemAsync(slot, amount)
+        );
     }
 
     private bool MoveInventory(ItemGridDrop drop)
@@ -236,7 +240,7 @@ public sealed class InventoryWindow : ClientWindow
 
         var amount = drop.Split ? Math.Max(1, slot.Amount / 2) : slot.Amount;
         return _grids.Send([ItemGridKind.Inventory], () =>
-            Context.Session.Commands.MoveItemAsync(drop.FromIndex, drop.ToIndex, amount)
+            new InventorySender(Context.Session.Commands).MoveItemAsync(drop.FromIndex, drop.ToIndex, amount)
         );
     }
 

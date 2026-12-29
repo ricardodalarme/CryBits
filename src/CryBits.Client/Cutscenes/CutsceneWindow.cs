@@ -78,7 +78,7 @@ public sealed class CutsceneWindow(ScreenContext context) : ClientWindow(context
     private void Skip() =>
         _ = Context.Requests.Run(async () =>
         {
-            var result = await Context.Session.Commands.SkipCutsceneAsync();
+            var result = await new CutsceneSender(Context.Session.Commands).SkipCutsceneAsync();
             if (!result.Succeeded)
             {
                 Context.State<ChatLog>().Add(result.Error!);

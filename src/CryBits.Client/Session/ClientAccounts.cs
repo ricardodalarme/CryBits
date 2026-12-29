@@ -1,3 +1,4 @@
+using CryBits.Client.Commands;
 using CryBits.Client.Connection;
 using CryBits.Client.Login;
 using CryBits.Core.Hashing;
@@ -12,7 +13,7 @@ namespace CryBits.Client.Session;
 /// Signing in, and creating, recovering, changing and deleting accounts. All of it goes to the server's TLS
 /// login endpoint; the game connection only takes the single-use token that signing in returns.
 /// </summary>
-public sealed class ClientAccounts
+public sealed class ClientAccounts : IAccountActions
 {
     private readonly ClientLink _link;
     private readonly ClientSession _session;

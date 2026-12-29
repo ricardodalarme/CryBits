@@ -1,5 +1,5 @@
 using CryBits.Client.Connection;
-using CryBits.Client.Session;
+using CryBits.Client.Login;
 using CryBits.Core.Hashing;
 using CryBits.Networking.Messages;
 
