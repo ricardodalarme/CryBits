@@ -131,7 +131,7 @@ own uses `RegisterComponents` and `CreateDescriptors` to build one graph from bo
 | Builder | Members |
 |---|---|
 | `GameBuilder` | `Add`, `AddComponent<T>`, `AddCommand<T>`, `AddEvent<T>`, `AddDefinition<T>`, `AddEffect<T>`, `AddCondition<T>`, `AddEventCommand<T>`, `AddWindowValue`, `AddWindowAction`, `AddServer`, `AddClient`, `Build` |
-| `ServerBuilder` | `AddSystem<TSystem>`, with no argument, a factory for settings, or a factory that takes the zone's services; `AddEffectHandler`, `AddConditionHandler`, `AddEventCommandHandler` |
+| `ServerBuilder` | `AddSystem<TSystem>`, with no argument, a factory for settings, or a factory that takes the zone's services; `AddEffectHandler`, `AddConditionHandler`, `AddEventCommandHandler`, `AddPlace` |
 | `ClientBuilder` | `AddValue`, `BindCommand`, `HandleEvent`, `AddWindow`, `AddEntityVisual`, `AddEventSound` |
 | `GameModel` | `Components`, `Commands`, `Events`, `Definitions` (names and numbers), `ContractHash`, `Warnings`, `VisitComponents`, `LoadDefinitions`, `Server()`, `Client()` |
 
@@ -158,7 +158,15 @@ declared there once and never in an engine list.
 | Client event | nothing | a record derived from `ClientEvent`, published from `HandleEvent` |
 
 An event command handler names the components it writes. A module system that writes one of them
-too needs an order against `rpg.events`, or a place in the pre-simulation phase.
+too needs an order against `rpg.events`, or a place in the pre-simulation phase. An event command
+handler returns an `EventCommandResult`: `Next`, `End`, `Ask`, or `Wait(state)` to pause with a
+small state string saved in the character's variables so it resumes across a reconnect or restart.
+
+Effects, conditions and event commands can implement `IValidatedDefinition` to report their own
+content problems in `crybits validate`, `crybits build` and the editor. A place a player can open
+at an NPC or from an event (a shop, bank, crafting station or a game's own counter) implements
+`IPlaceHandler` and is registered with `ServerBuilder.AddPlace`; `FightRules`, `DialogueSystem`
+and the event commands ask that registry instead of naming session components directly.
 
 The server checks a command once, as it arrives: a command record that implements `ICheckedCommand`
 refuses bad input there, and systems read `PlayerCommand<T>`.
@@ -296,8 +304,10 @@ module the program did not load.
 | Command | Number, serializer, decoder, ownership check, sequence, target aliases, rate limit, dead check | |
 | Event | Number, serializer, audience, observer alias filtering, client handler | Phase visibility |
 | System | Order, checked writes, zone service factory | Timing metrics |
-| Effect | Serialization, editor picker, handler lookup | |
-| Condition | Nothing | Serialization, editor picker, handler lookup |
+| Effect | Serialization, validation, editor picker and rows, handler lookup | |
+| Condition | Serialization, validation, editor picker and rows, handler lookup | |
+| Event command | Serialization, validation, editor picker and forms, handler lookup, waiting state | |
+| Place | Open/close at NPCs or events, busy protection in `FightRules` | |
 
 ## Startup
 
