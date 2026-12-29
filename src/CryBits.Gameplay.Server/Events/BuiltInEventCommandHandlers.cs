@@ -8,17 +8,13 @@ using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Gameplay.Server.Bank;
-using CryBits.Gameplay.Server.Crafting;
 using CryBits.Gameplay.Server.Cutscenes;
 using CryBits.Gameplay.Server.Quests;
 using CryBits.Gameplay.Server.Requests;
-using CryBits.Gameplay.Server.Shops;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Events;
-using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Modules;
@@ -489,24 +485,15 @@ internal sealed class ShopCommandHandler : IEventCommandHandler<ShopCommand>
     public EventCommandResult Run(in EventCommandContext context, ShopCommand command)
     {
         if (
-            ShopSystem.TryOpenCounter(
-                context.World,
-                context.Content,
+            !context.Places.TryOpen(
+                "shop",
+                context.SystemContext,
                 context.Actor,
-                command.Shop,
-                context.Stage,
-                out var reason,
-                context.Hour,
-                context.Variables,
-                context.Parties,
-                context.Tick,
-                context.Day
+                command.Shop.Value,
+                EntityHandle.None,
+                out var reason
             )
         )
-        {
-            context.Events?.Emit(new ShopOpenedEvent(context.Actor, command.Shop, context.Tick.Tick));
-        }
-        else
         {
             EventRefusals.Reject(in context, 0, reason);
         }
@@ -519,7 +506,14 @@ internal sealed class CraftingCommandHandler : IEventCommandHandler<CraftingComm
 {
     public EventCommandResult Run(in EventCommandContext context, CraftingCommand command)
     {
-        _ = CraftingSystem.Open(context.World, context.Content, context.Actor, command.Station);
+        _ = context.Places.TryOpen(
+            "crafting",
+            context.SystemContext,
+            context.Actor,
+            command.Station.Value,
+            EntityHandle.None,
+            out _
+        );
         return EventCommandResult.Next;
     }
 }
@@ -528,7 +522,14 @@ internal sealed class BankCommandHandler : IEventCommandHandler<BankCommand>
 {
     public EventCommandResult Run(in EventCommandContext context, BankCommand command)
     {
-        _ = BankSystem.Open(context.World, context.Content, context.Actor, command.Bank);
+        _ = context.Places.TryOpen(
+            "bank",
+            context.SystemContext,
+            context.Actor,
+            command.Bank.Value,
+            EntityHandle.None,
+            out _
+        );
         return EventCommandResult.Next;
     }
 }

@@ -7,6 +7,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
@@ -104,6 +105,7 @@ public static class Targeting
     /// <param name="parties">The parties, or <see langword="null"/> when the host has none.</param>
     /// <param name="rule">Which feature asks, and so which answer it keeps.</param>
     /// <param name="reason">Why the harm is refused; meaningful when the method returns <see langword="false"/>.</param>
+    /// <param name="places">The registered places used to check whether the target is protected while busy.</param>
     /// <returns><see langword="true"/> when the target may be hurt.</returns>
     public static bool MayHarm(
         ContentSnapshot content,
@@ -113,7 +115,8 @@ public static class Targeting
         EntityHandle target,
         IPartyQuery? parties,
         HarmRule rule,
-        out CommandRejectionReason reason
+        out CommandRejectionReason reason,
+        PlaceRegistry? places = null
     )
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -152,7 +155,7 @@ public static class Targeting
                 return world.Has<NpcState>(target)
                     || (
                         world.Has<PlayerProfile>(target)
-                        && FightRules.MayHurt(content, world, tick, source, target, parties, out _)
+                        && FightRules.MayHurt(content, world, tick, source, target, parties, out _, places)
                     );
 
             case HarmRule.Sourceless:
@@ -170,7 +173,7 @@ public static class Targeting
                     return true;
                 }
 
-                if (!FightRules.MayHurt(content, world, tick, source, target, parties, out var refusal))
+                if (!FightRules.MayHurt(content, world, tick, source, target, parties, out var refusal, places))
                 {
                     reason = refusal;
                     return false;
@@ -196,7 +199,7 @@ public static class Targeting
                     return false;
                 }
 
-                return FightRules.MayHurt(content, world, tick, source, target, parties, out reason);
+                return FightRules.MayHurt(content, world, tick, source, target, parties, out reason, places);
 
             case HarmRule.Shot:
                 if (
@@ -210,10 +213,10 @@ public static class Targeting
                     return false;
                 }
 
-                return FightRules.MayHurt(content, world, tick, source, target, parties, out reason);
+                return FightRules.MayHurt(content, world, tick, source, target, parties, out reason, places);
 
             case HarmRule.FightRulesOnly:
-                return FightRules.MayHurt(content, world, tick, source, target, parties, out reason);
+                return FightRules.MayHurt(content, world, tick, source, target, parties, out reason, places);
 
             default:
                 return false;

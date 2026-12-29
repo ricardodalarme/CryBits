@@ -678,11 +678,12 @@ internal sealed class InventoryZone
         Spatial = new ZoneSpatialIndex();
         Boundary = new BuffersPhaseBoundary(World);
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
+        var places = RpgServer.CreateBuiltInPlaces(vaults: Banks);
 
         ISystem[] systems =
         [
             new MovementSystem(),
-            new CombatSystem(),
+            new CombatSystem(places: places),
             new VitalsRegenSystem(),
             new CustomVitalsSystem(),
             new LevelingSystem(),
@@ -690,10 +691,17 @@ internal sealed class InventoryZone
             new DeathSystem(),
             new HotbarSystem(),
             new InventorySystem(reservations, history),
-            new EffectSystem(reservations, handlers, maxChainDepth, maxApplicationsPerTick, history: history),
+            new EffectSystem(
+                reservations,
+                handlers,
+                maxChainDepth,
+                maxApplicationsPerTick,
+                history: history,
+                places: places
+            ),
             new EquipmentSystem(reservations),
             new ShopSystem(reservations, history),
-            new DialogueSystem(reservations, history),
+            new DialogueSystem(reservations, history, places: places),
             new GatheringSystem(reservations, history),
             new ChatSystem(),
             new EventsStandIn(),
@@ -704,7 +712,9 @@ internal sealed class InventoryZone
         var descriptors = new SystemDescriptor[systems.Length];
         for (var index = 0; index < systems.Length; index++)
         {
-            descriptors[index] = SystemDescriptor.FromInstance(systems[index]);
+            descriptors[index] = systems[index] is IDescribedSystem described
+                ? described.CreateDescriptor()
+                : SystemDescriptor.FromInstance(systems[index]);
         }
 
         Graph = SystemGraph.Build(World.Components, descriptors, Boundary);

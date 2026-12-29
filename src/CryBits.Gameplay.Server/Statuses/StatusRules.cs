@@ -5,6 +5,7 @@ using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
@@ -265,7 +266,8 @@ public static class StatusRules
         ref DeterministicRandom random,
         Action<EffectRequest>? enqueueEffect,
         EventBuffer? events,
-        out CommandRejectionReason refusal
+        out CommandRejectionReason refusal,
+        PlaceRegistry? places = null
     )
     {
         refusal = CommandRejectionReason.InvalidState;
@@ -283,7 +285,7 @@ public static class StatusRules
 
         if (definition.Polarity == StatusPolarity.Negative)
         {
-            if (!FightRules.MayHurt(content, world, tick, source, target, parties, out refusal))
+            if (!FightRules.MayHurt(content, world, tick, source, target, parties, out refusal, places))
             {
                 return false;
             }

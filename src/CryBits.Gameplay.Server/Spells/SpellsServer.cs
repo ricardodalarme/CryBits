@@ -1,6 +1,7 @@
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Simulation.Modules;
@@ -19,7 +20,8 @@ public sealed class SpellsServer : IServerModule
             Find<VariableStore>(services),
             Find<TradeRegistry>(services),
             Find<IGameDay>(services),
-            Find<IItemHistoryJournal>(services)
+            Find<IItemHistoryJournal>(services),
+            server.Registry<PlaceRegistrations>().Resolve(services)
         ));
     }
 

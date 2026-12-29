@@ -17,6 +17,7 @@ using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Progression;
 using CryBits.Gameplay.Server.Quests;
 using CryBits.Gameplay.Server.Saving;
@@ -235,14 +236,48 @@ public sealed class RpgServer : IServerModule
     /// <summary>Builds the default engine-only <see cref="GameModel"/> with <see cref="RpgShared"/> and <see cref="RpgServer"/>.</summary>
     public static GameModel CreateDefaultGame() => new GameBuilder().Add<RpgShared>().AddServer<RpgServer>().Build();
 
+    /// <summary>Creates a <see cref="PlaceRegistry"/> populated with the built-in shop, bank and crafting handlers.</summary>
+    /// <param name="variables">Optional variable store for shop conditions.</param>
+    /// <param name="parties">Optional party registry for shop conditions.</param>
+    /// <param name="day">Optional game day clock.</param>
+    /// <param name="stage">Optional event stage for shops opened by events.</param>
+    /// <param name="vaults">Optional bank vault coordinator released on close.</param>
+    public static PlaceRegistry CreateBuiltInPlaces(
+        VariableStore? variables = null,
+        PartyRegistry? parties = null,
+        IGameDay? day = null,
+        EventStage? stage = null,
+        IBankVaults? vaults = null
+    )
+    {
+        var registry = new PlaceRegistry();
+        registry.Add(new ShopPlaceHandler(variables, parties, day, stage));
+        registry.Add(new BankPlaceHandler(vaults));
+        registry.Add(new Crafting.CraftingPlaceHandler());
+        return registry;
+    }
+
     /// <inheritdoc />
     public void Configure(ServerBuilder server)
     {
         ArgumentNullException.ThrowIfNull(server);
 
+        server.AddPlace(services => new ShopPlaceHandler(
+            Optional<VariableStore>(services),
+            Optional<PartyRegistry>(services),
+            Optional<IGameDay>(services),
+            Optional<EventStage>(services)
+        ));
+        server.AddPlace(services => new BankPlaceHandler(Optional<IBankVaults>(services)));
+        server.AddPlace(new Crafting.CraftingPlaceHandler());
+
         Action<ServerBuilder>[] registrations =
         [
-            static s => s.AddSystem(services => new StatusSystem(Require<PartyRegistry>(services))),
+            static s =>
+                s.AddSystem(services => new StatusSystem(
+                    Require<PartyRegistry>(services),
+                    s.Registry<PlaceRegistrations>().Resolve(services)
+                )),
             static s =>
                 s.AddSystem(services => new MovementSystem(
                     Optional<VariableStore>(services),
@@ -265,20 +300,34 @@ public sealed class RpgServer : IServerModule
                     Optional<IItemHistoryJournal>(services),
                     Optional<IGameDay>(services),
                     Optional<ZoneCopy>(services),
-                    s.Registry<EventCommandRegistrations>().Handlers
+                    s.Registry<EventCommandRegistrations>().Handlers,
+                    s.Registry<PlaceRegistrations>().Resolve(services)
                 )),
             static s => s.AddSystem(services => new Cutscenes.CutsceneSystem(Optional<VariableStore>(services))),
             static s => s.AddSystem(services => new EventTriggerSystem(Optional<VariableStore>(services))),
-            static s => s.AddSystem(services => new ProjectileSystem(Require<PartyRegistry>(services))),
+            static s =>
+                s.AddSystem(services => new ProjectileSystem(
+                    Require<PartyRegistry>(services),
+                    s.Registry<PlaceRegistrations>().Resolve(services)
+                )),
             static s =>
                 s.AddSystem(services => new CombatSystem(
                     Require<PartyRegistry>(services),
-                    Optional<VariableStore>(services)
+                    Optional<VariableStore>(services),
+                    s.Registry<PlaceRegistrations>().Resolve(services)
                 )),
             static s => s.Game.AddServer<SpellsServer>(),
-            static s => s.AddSystem(services => new AreaSystem(Require<PartyRegistry>(services))),
+            static s =>
+                s.AddSystem(services => new AreaSystem(
+                    Require<PartyRegistry>(services),
+                    s.Registry<PlaceRegistrations>().Resolve(services)
+                )),
             static s => s.AddSystem<AggroSystem>(),
-            static s => s.AddSystem(services => new NpcBrainSystem(Require<PartyRegistry>(services))),
+            static s =>
+                s.AddSystem(services => new NpcBrainSystem(
+                    Require<PartyRegistry>(services),
+                    s.Registry<PlaceRegistrations>().Resolve(services)
+                )),
             static s => s.AddSystem<ThreatSystem>(),
             static s => s.AddSystem<SummonSystem>(),
             static s => s.AddSystem<VitalsRegenSystem>(),
@@ -306,7 +355,8 @@ public sealed class RpgServer : IServerModule
                     variables: Optional<VariableStore>(services),
                     parties: Require<PartyRegistry>(services),
                     day: Optional<IGameDay>(services),
-                    history: Optional<IItemHistoryJournal>(services)
+                    history: Optional<IItemHistoryJournal>(services),
+                    places: s.Registry<PlaceRegistrations>().Resolve(services)
                 )),
             static s => s.AddSystem(services => new EquipmentSystem(Require<TradeRegistry>(services))),
             static s =>
@@ -345,7 +395,8 @@ public sealed class RpgServer : IServerModule
                     Optional<IItemHistoryJournal>(services),
                     Optional<VariableStore>(services),
                     Require<PartyRegistry>(services),
-                    Optional<IGameDay>(services)
+                    Optional<IGameDay>(services),
+                    s.Registry<PlaceRegistrations>().Resolve(services)
                 )),
             static s =>
                 s.AddSystem(services => new QuestSystem(
@@ -407,9 +458,9 @@ public sealed class RpgServer : IServerModule
         server.AddVisibilityRule(new HiddenNpcVisibility());
 
         // The engine's own handlers go through the same public registration route a game uses.
-        Effects.BuiltInEffectHandlers.Configure(server);
+        BuiltInEffectHandlers.Configure(server);
         Conditions.BuiltInConditionHandlers.Configure(server);
-        Events.BuiltInEventCommands.Configure(server);
+        BuiltInEventCommands.Configure(server);
 
         // What each feature receives and tells.
         server.Game.AddServer<ChatServer>();

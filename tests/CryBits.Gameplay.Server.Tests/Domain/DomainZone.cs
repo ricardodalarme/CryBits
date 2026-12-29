@@ -12,6 +12,7 @@ using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Progression;
+using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Shops;
 using CryBits.Gameplay.Server.Spawning;
@@ -60,10 +61,12 @@ internal sealed class DomainZone
         TradeSystem = new TradeSystem(Trade, History);
         Sink = saveSink ?? new RecordingSaveSink();
 
+        var places = RpgServer.CreateBuiltInPlaces(parties: Party);
+
         ISystem[] systems =
         [
             new MovementSystem(),
-            new CombatSystem(),
+            new CombatSystem(places: places),
             new VitalsRegenSystem(),
             new HotbarSystem(),
             new InventorySystem(Trade, History),
@@ -81,7 +84,9 @@ internal sealed class DomainZone
         var descriptors = new SystemDescriptor[systems.Length];
         for (var index = 0; index < systems.Length; index++)
         {
-            descriptors[index] = SystemDescriptor.FromInstance(systems[index]);
+            descriptors[index] = systems[index] is IDescribedSystem described
+                ? described.CreateDescriptor()
+                : SystemDescriptor.FromInstance(systems[index]);
         }
 
         Graph = SystemGraph.Build(World.Components, descriptors, Boundary);

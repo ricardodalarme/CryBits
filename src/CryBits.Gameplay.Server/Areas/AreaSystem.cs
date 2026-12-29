@@ -7,18 +7,16 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Areas;
-using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
@@ -70,18 +68,16 @@ namespace CryBits.Gameplay.Server.Areas;
         typeof(NpcMind),
         typeof(HiddenNpcs),
         typeof(DialogueSession),
-        typeof(ShopSession),
-        typeof(BankSession),
-        typeof(CraftingSession),
     ],
     Writes = [typeof(Position), typeof(AreaState), typeof(AreaContact), typeof(AreaView), typeof(AreaFriends)],
     RunsAfter = ["rpg.spells", "rpg.dialogue", "rpg.cutscenes", "rpg.level_rewards"],
     RunsBefore = ["rpg.effects", "rpg.events"],
     Cadence = 1
 )]
-public sealed class AreaSystem : ISystem
+public sealed class AreaSystem : IDescribedSystem
 {
     private readonly IPartyQuery? _parties;
+    private readonly PlaceRegistry _places;
     private readonly List<EntityHandle> _removing = [];
     private readonly List<EntityHandle> _staged = [];
     private readonly List<EntityHandle> _candidates = [];
@@ -93,10 +89,23 @@ public sealed class AreaSystem : ISystem
 
     /// <summary>Initializes the area system.</summary>
     /// <param name="parties">The parties used to decide who an area affects, or <see langword="null"/> for no parties.</param>
-    public AreaSystem(IPartyQuery? parties = null)
+    /// <param name="places">Optional place registry for open-counter protection checks.</param>
+    public AreaSystem(IPartyQuery? parties = null, PlaceRegistry? places = null)
     {
         _parties = parties;
+        _places = places ?? PlaceRegistry.Empty;
     }
+
+    /// <inheritdoc />
+    public SystemDescriptor CreateDescriptor(
+        bool enforceWrites = false,
+        string? name = null,
+        string? stage = null,
+        IReadOnlyList<string>? afterNames = null
+    ) =>
+        SystemDescriptor
+            .FromInstance(this, name, stage, enforceWrites, afterNames)
+            .WithAdditionalAccess(alsoReads: _places.SessionComponents);
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -671,7 +680,8 @@ public sealed class AreaSystem : ISystem
                 target,
                 _parties,
                 HarmRule.FightRulesOnly,
-                out _
+                out _,
+                _places
             );
     }
 
@@ -957,7 +967,8 @@ public sealed class AreaSystem : ISystem
                 target,
                 _parties,
                 source.IsNone ? HarmRule.Sourceless : HarmRule.Spell,
-                out _
+                out _,
+                _places
             ),
             AreaTargets.Allies => Targeting.MayHelp(world, source, target, _parties, HelpRule.Area),
             _ => true,

@@ -17,6 +17,7 @@ using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Summons;
@@ -31,7 +32,6 @@ using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Summons;
@@ -64,7 +64,6 @@ namespace CryBits.Gameplay.Server.Spells;
         typeof(ActiveStatuses),
         typeof(AttackState),
         typeof(DialogueSession),
-        typeof(ShopSession),
         typeof(Spellbook),
         typeof(Casting),
         typeof(HotbarState),
@@ -85,7 +84,7 @@ namespace CryBits.Gameplay.Server.Spells;
 )]
 [Handles(typeof(CastSpell))]
 [Handles(typeof(BindSpell))]
-public sealed class SpellSystem : ISystem
+public sealed class SpellSystem : IDescribedSystem
 {
     private const int LevelCheckTicks = 10;
     private const int HitRadius = WorldUnits.PerTile / 2;
@@ -94,6 +93,7 @@ public sealed class SpellSystem : ISystem
     private readonly IPartyQuery? _parties;
     private readonly VariableStore? _variables;
     private readonly TradeRegistry? _trades;
+    private readonly PlaceRegistry _places;
     private readonly ItemChanges _items;
     private readonly List<EntityHandle> _found = [];
     private MapCatalogCollision? _collision;
@@ -105,20 +105,34 @@ public sealed class SpellSystem : ISystem
     /// <param name="trades">The trades whose offered items cannot be spent.</param>
     /// <param name="day">The game day, for conditions that read it.</param>
     /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
+    /// <param name="places">Optional place registry for open-counter protection checks.</param>
     public SpellSystem(
         IPartyQuery? parties = null,
         VariableStore? variables = null,
         TradeRegistry? trades = null,
         IGameDay? day = null,
-        IItemHistoryJournal? history = null
+        IItemHistoryJournal? history = null,
+        PlaceRegistry? places = null
     )
     {
         _day = day;
         _parties = parties;
         _variables = variables;
         _trades = trades;
+        _places = places ?? PlaceRegistry.Empty;
         _items = new ItemChanges(trades, history);
     }
+
+    /// <inheritdoc />
+    public SystemDescriptor CreateDescriptor(
+        bool enforceWrites = false,
+        string? name = null,
+        string? stage = null,
+        IReadOnlyList<string>? afterNames = null
+    ) =>
+        SystemDescriptor
+            .FromInstance(this, name, stage, enforceWrites, afterNames)
+            .WithAdditionalAccess(alsoReads: _places.SessionComponents);
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -573,7 +587,8 @@ public sealed class SpellSystem : ISystem
                     target,
                     _parties,
                     HarmRule.SpellTarget,
-                    out var refusal
+                    out var refusal,
+                    _places
                 )
             )
             {
@@ -968,7 +983,8 @@ public sealed class SpellSystem : ISystem
                             other,
                             _parties,
                             HarmRule.Spell,
-                            out _
+                            out _,
+                            _places
                         )
                         : Targeting.MayHelp(world, caster, other, _parties, HelpRule.SpellArea)
                 )

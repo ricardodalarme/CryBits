@@ -493,26 +493,30 @@ internal sealed class DialogueQuestZone
     /// <param name="reservations">The trade reservation stub, or <see langword="null"/>.</param>
     /// <param name="day">The optional game day provider.</param>
     /// <param name="commands">The handlers of a game's event commands.</param>
+    /// <param name="registerComponents">Registers extra game components before the system graph is built.</param>
     internal DialogueQuestZone(
         ContentSnapshot content,
         IInventoryReservationQuery? reservations = null,
         IGameDay? day = null,
-        Server.Events.EventCommandHandlers? commands = null
+        Server.Events.EventCommandHandlers? commands = null,
+        Action<ComponentRegistry>? registerComponents = null
     )
     {
         Content = content;
         World = NewWorld();
+        registerComponents?.Invoke(World.Components);
         Spatial = new ZoneSpatialIndex();
         Boundary = new BuffersPhaseBoundary(World);
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
         Parties = new PartyRegistry(PartyRules.Default);
         Variables = new VariableStore();
         var stage = new EventStage();
+        var places = RpgServer.CreateBuiltInPlaces(Variables, Parties, day, stage);
 
         ISystem[] systems =
         [
             new MovementSystem(stage: stage),
-            new CombatSystem(),
+            new CombatSystem(places: places),
             new VitalsRegenSystem(),
             new CustomVitalsSystem(),
             new LevelRewardSystem(),
@@ -523,9 +527,9 @@ internal sealed class DialogueQuestZone
             new EquipmentSystem(reservations),
             new ShopSystem(reservations, stage: stage),
             new MapAreaSystem(Variables, Parties),
-            new Server.Events.EventSystem(Variables, Parties, stage, day: day, commands: commands),
-            new DialogueSystem(reservations, variables: Variables, parties: Parties),
-            new EffectSystem(reservations, variables: Variables, parties: Parties, day: day),
+            new Server.Events.EventSystem(Variables, Parties, stage, day: day, commands: commands, places: places),
+            new DialogueSystem(reservations, variables: Variables, parties: Parties, places: places),
+            new EffectSystem(reservations, variables: Variables, parties: Parties, day: day, places: places),
             new Server.Events.EventTriggerSystem(Variables),
             new QuestSystem(Parties, Variables, day),
             new Trade.TradeSystem(
@@ -544,7 +548,9 @@ internal sealed class DialogueQuestZone
         var descriptors = new SystemDescriptor[systems.Length];
         for (var index = 0; index < systems.Length; index++)
         {
-            descriptors[index] = SystemDescriptor.FromInstance(systems[index]);
+            descriptors[index] = systems[index] is IDescribedSystem described
+                ? described.CreateDescriptor()
+                : SystemDescriptor.FromInstance(systems[index]);
         }
 
         Graph = SystemGraph.Build(World.Components, descriptors, Boundary);

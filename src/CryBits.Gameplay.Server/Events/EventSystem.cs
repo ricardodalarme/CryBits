@@ -18,12 +18,11 @@ using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
-using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Events;
@@ -31,7 +30,6 @@ using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
@@ -66,9 +64,6 @@ namespace CryBits.Gameplay.Server.Events;
         typeof(ZoneTransfer),
         typeof(NpcState),
         typeof(MovementState),
-        typeof(ShopSession),
-        typeof(BankSession),
-        typeof(CraftingSession),
         typeof(Appearance),
         typeof(NameStyle),
         typeof(TextValues),
@@ -77,9 +72,6 @@ namespace CryBits.Gameplay.Server.Events;
     Writes = [
         typeof(EventViews),
         typeof(Position),
-        typeof(ShopSession),
-        typeof(BankSession),
-        typeof(CraftingSession),
         typeof(HiddenNpcs),
         typeof(QuestLog),
         typeof(InventoryState),
@@ -118,6 +110,7 @@ public sealed partial class EventSystem : IDescribedSystem
     private readonly EventStage _stage;
     private readonly PressurePlates _plates;
     private readonly EventCommandHandlers _commands;
+    private readonly PlaceRegistry _places;
     private readonly Dictionary<EntityKey, EventSession> _sessions = [];
     private readonly Dictionary<EventPage, ImmutableArray<EventStep>> _programs =
     [
@@ -138,6 +131,7 @@ public sealed partial class EventSystem : IDescribedSystem
     /// <param name="day">Optional game day provider for daily event conditions.</param>
     /// <param name="copy">The map this zone is a private or party copy of, or <see langword="null"/> for a shared zone.</param>
     /// <param name="commands">The handlers of the game's event commands, or <see langword="null"/> for the built-in ones.</param>
+    /// <param name="places">The registered places a command can open, or <see langword="null"/> for none.</param>
     public EventSystem(
         VariableStore? variables = null,
         IPartyQuery? parties = null,
@@ -146,7 +140,8 @@ public sealed partial class EventSystem : IDescribedSystem
         IItemHistoryJournal? history = null,
         IGameDay? day = null,
         Simulation.Zones.ZoneCopy? copy = null,
-        EventCommandHandlers? commands = null
+        EventCommandHandlers? commands = null,
+        PlaceRegistry? places = null
     )
     {
         _variables = variables ?? new VariableStore();
@@ -156,6 +151,7 @@ public sealed partial class EventSystem : IDescribedSystem
         _items = new ItemChanges(reservations, history);
         _day = day;
         _commands = commands ?? EventCommandHandlers.BuiltIn;
+        _places = places ?? PlaceRegistry.Empty;
         Pages = new EventPages(_variables, _parties, _day);
         _plates = new PressurePlates(_variables, copy);
     }
@@ -171,7 +167,10 @@ public sealed partial class EventSystem : IDescribedSystem
     ) =>
         SystemDescriptor
             .FromInstance(this, name, stage, enforceWrites, afterNames)
-            .WithAdditionalAccess(alsoWrites: _commands.Writes);
+            .WithAdditionalAccess(
+                alsoReads: _places.SessionComponents,
+                alsoWrites: [.. _commands.Writes, .. _places.SessionComponents]
+            );
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -572,7 +571,8 @@ public sealed partial class EventSystem : IDescribedSystem
             program[run.Step],
             views,
             this,
-            session
+            session,
+            _places
         );
         if (!_commands.TryAnswer(in commandContext, answered, command.Command, out var next))
         {
@@ -766,7 +766,8 @@ public sealed partial class EventSystem : IDescribedSystem
                 step,
                 views,
                 this,
-                session
+                session,
+                _places
             );
             if (!_commands.TryRun(in commandContext, command, out var result))
             {
@@ -939,7 +940,6 @@ public sealed partial class EventSystem : IDescribedSystem
         session.Looped = false;
         _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, string.Empty);
         session.Taken = 0;
-        session.WaitStep = -1;
         session.SceneStep = -1;
         session.Dirty = true;
     }

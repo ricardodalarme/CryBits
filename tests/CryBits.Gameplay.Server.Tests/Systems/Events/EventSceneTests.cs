@@ -22,6 +22,7 @@ using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Shops;
+using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using Mining.Server;
@@ -536,8 +537,12 @@ public sealed class EventSceneTests
         var command = Assert.Single(read.Commands);
         Assert.Equal(written.Commands[0], command);
 
-        var game = new Game(holds: false, model.Server().EventCommandHandlers, command);
-        game.World.World.Components.Register<MiningSkill>(model.Components.NumberOf<MiningSkill>());
+        var game = new Game(
+            holds: false,
+            model.Server().EventCommandHandlers,
+            components => components.Register<MiningSkill>(model.Components.NumberOf<MiningSkill>()),
+            command
+        );
         game.World.World.Share(model.Server().ConditionHandlers);
         var player = game.Join(1);
         game.World.World.Add(player, new MiningSkill(1, 0));
@@ -556,9 +561,17 @@ public sealed class EventSceneTests
         private long _tick;
 
         public Game(bool holds, params EventCommand[] commands)
-            : this(holds, null, commands) { }
+            : this(holds, null, null, commands) { }
 
         public Game(bool holds, EventCommandHandlers? handlers, params EventCommand[] commands)
+            : this(holds, handlers, null, commands) { }
+
+        public Game(
+            bool holds,
+            EventCommandHandlers? handlers,
+            Action<ComponentRegistry>? registerComponents,
+            params EventCommand[] commands
+        )
         {
             var content = DialogueQuestTestKit.NewContent();
             var map = content.Maps.Items.Single(one => one.Definition.Id == CoreSystemTestKit.Map);
@@ -605,7 +618,8 @@ public sealed class EventSceneTests
                     content.Rules,
                     Words
                 ),
-                commands: handlers
+                commands: handlers,
+                registerComponents: registerComponents
             );
         }
 

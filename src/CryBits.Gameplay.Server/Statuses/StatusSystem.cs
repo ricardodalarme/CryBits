@@ -4,13 +4,13 @@ using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
@@ -34,22 +34,35 @@ namespace CryBits.Gameplay.Server.Statuses;
         typeof(Position),
         typeof(AttackState),
         typeof(DialogueSession),
-        typeof(ShopSession),
     ],
     Writes = [typeof(ActiveStatuses), typeof(StatusImmunity), typeof(VitalPools), typeof(AttackState)],
     RunsBefore = ["rpg.movement", "rpg.aggro", "rpg.npc_brain"],
     Cadence = 1
 )]
-public sealed class StatusSystem : ISystem
+public sealed class StatusSystem : IDescribedSystem
 {
     private readonly IPartyQuery? _parties;
+    private readonly PlaceRegistry _places;
 
     /// <summary>Initializes the status system.</summary>
     /// <param name="parties">The parties, or <see langword="null"/> when the host has none.</param>
-    public StatusSystem(IPartyQuery? parties = null)
+    /// <param name="places">Optional place registry for open-counter protection checks.</param>
+    public StatusSystem(IPartyQuery? parties = null, PlaceRegistry? places = null)
     {
         _parties = parties;
+        _places = places ?? PlaceRegistry.Empty;
     }
+
+    /// <inheritdoc />
+    public SystemDescriptor CreateDescriptor(
+        bool enforceWrites = false,
+        string? name = null,
+        string? stage = null,
+        IReadOnlyList<string>? afterNames = null
+    ) =>
+        SystemDescriptor
+            .FromInstance(this, name, stage, enforceWrites, afterNames)
+            .WithAdditionalAccess(alsoReads: _places.SessionComponents);
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -313,7 +326,7 @@ public sealed class StatusSystem : ISystem
     private bool MayPulse(in SystemContext context, World world, EntityHandle caster, EntityHandle target) =>
         caster.IsNone
             ? !FightRules.IsInShelter(context.Content, world, context.Tick, target)
-            : FightRules.MayHurt(context.Content, world, context.Tick, caster, target, _parties, out _);
+            : FightRules.MayHurt(context.Content, world, context.Tick, caster, target, _parties, out _, _places);
 
     private static EntityHandle ResolveCaster(World world, EntityKey key)
     {

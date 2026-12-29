@@ -5,14 +5,13 @@ using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Server.Bank;
 using CryBits.Gameplay.Server.Conditions;
-using CryBits.Gameplay.Server.Crafting;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.Gathering;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Quests;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Shops;
@@ -20,9 +19,7 @@ using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Events;
@@ -31,7 +28,6 @@ using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
@@ -61,9 +57,6 @@ namespace CryBits.Gameplay.Server.Dialogues;
         typeof(Position),
         typeof(NpcState),
         typeof(ZoneTransfer),
-        typeof(ShopSession),
-        typeof(BankSession),
-        typeof(CraftingSession),
         typeof(GatheringJob),
         typeof(ActiveStatuses),
         typeof(TextValues),
@@ -73,16 +66,13 @@ namespace CryBits.Gameplay.Server.Dialogues;
         typeof(DialogueSession),
         typeof(QuestLog),
         typeof(InventoryState),
-        typeof(ShopSession),
-        typeof(BankSession),
-        typeof(CraftingSession),
         typeof(GatheringJob),
     ],
     RunsAfter = ["rpg.shops"],
     RunsBefore = ["rpg.chat"],
     Cadence = 1
 )]
-public sealed class DialogueSystem : ISystem
+public sealed class DialogueSystem : IDescribedSystem
 {
     /// <summary>The distance, in world units, at which a conversation can start.</summary>
     public const int InteractionRange = ShopSystem.InteractionRange;
@@ -95,6 +85,7 @@ public sealed class DialogueSystem : ISystem
     private readonly ItemChanges _items;
     private readonly VariableStore? _variables;
     private readonly IPartyQuery? _parties;
+    private readonly PlaceRegistry _places;
 
     /// <summary>Initializes the system.</summary>
     /// <param name="reservations">The trade reservations, so a hand-in cannot take an offered item.</param>
@@ -102,12 +93,14 @@ public sealed class DialogueSystem : ISystem
     /// <param name="variables">Optional variable store for dialogue conditions.</param>
     /// <param name="parties">Optional party query for dialogue conditions.</param>
     /// <param name="day">The game day, for conditions that read it.</param>
+    /// <param name="places">Optional place registry for opening shops, banks, crafting and game places.</param>
     public DialogueSystem(
         IInventoryReservationQuery? reservations = null,
         IItemHistoryJournal? history = null,
         VariableStore? variables = null,
         IPartyQuery? parties = null,
-        IGameDay? day = null
+        IGameDay? day = null,
+        PlaceRegistry? places = null
     )
     {
         _day = day;
@@ -115,7 +108,19 @@ public sealed class DialogueSystem : ISystem
         _items = new ItemChanges(reservations, history);
         _variables = variables;
         _parties = parties;
+        _places = places ?? PlaceRegistry.Empty;
     }
+
+    /// <inheritdoc />
+    public SystemDescriptor CreateDescriptor(
+        bool enforceWrites = false,
+        string? name = null,
+        string? stage = null,
+        IReadOnlyList<string>? afterNames = null
+    ) =>
+        SystemDescriptor
+            .FromInstance(this, name, stage, enforceWrites, afterNames)
+            .WithAdditionalAccess(_places.SessionComponents, _places.SessionComponents);
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -202,24 +207,7 @@ public sealed class DialogueSystem : ISystem
             return;
         }
 
-        var refusal = CommandRejectionReason.InvalidState;
-        var opened = speaker.Shop is not null && OpenShop(context, actor, npc, out refusal);
-        if (
-            speaker.Bank is { } bank
-            && !NpcSight.Apart(context.World, actor, npc)
-            && context.World.Read<Position>(actor).Floor == context.World.Read<Position>(npc).Floor
-            && context.World.Read<Position>(actor).World.DistanceSquared(context.World.Read<Position>(npc).World)
-                <= (long)InteractionRange * InteractionRange
-        )
-        {
-            opened |= BankSystem.Open(context.World, context.Content, actor, bank);
-        }
-
-        if (speaker.Station is { } station && !NpcSight.Apart(context.World, actor, npc))
-        {
-            opened |= CraftingSystem.Open(context.World, context.Content, actor, station);
-        }
-
+        var opened = _places.TryOpenFromNpc(in context, actor, npc, speaker, out var refusal);
         if (speaker.Gathering is not null && !NpcSight.Apart(context.World, actor, npc))
         {
             opened |= GatheringSystem.Start(context.World, context.Content, actor, npc);
@@ -319,9 +307,17 @@ public sealed class DialogueSystem : ISystem
         }
 
         var speaker = session.Speaker;
-        if (choice.OpensShop)
+        if (
+            choice.OpensShop
+            && world.Has<NpcState>(speaker)
+            && context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(speaker).Definition, out var shopNpc)
+            && shopNpc.Shop is { } shopId
+        )
         {
-            if (!OpenShop(context, actor, speaker, out var closed) && closed == CommandRejectionReason.ShopClosed)
+            if (
+                !_places.TryOpen("shop", in context, actor, shopId.Value, speaker, out var closed)
+                && closed == CommandRejectionReason.ShopClosed
+            )
             {
                 Reject(context, actor, command.Sequence, closed);
             }
@@ -373,37 +369,6 @@ public sealed class DialogueSystem : ISystem
         }
 
         context.Events?.Emit(new DialogueShownEvent(actor, speaker, dialogue.Id, node, offered, context.Tick.Tick));
-    }
-
-    private bool OpenShop(
-        in SystemContext context,
-        EntityHandle actor,
-        EntityHandle npc,
-        out CommandRejectionReason reason
-    )
-    {
-        if (
-            !ShopSystem.TryOpen(
-                context.World,
-                context.Content,
-                actor,
-                npc,
-                out reason,
-                WorldTime.Hour(context),
-                _variables,
-                _parties,
-                context.Tick,
-                _day
-            )
-        )
-        {
-            return false;
-        }
-
-        context.Events?.Emit(
-            new ShopOpenedEvent(actor, context.World.Read<ShopSession>(actor).Shop, context.Tick.Tick)
-        );
-        return true;
     }
 
     private bool TryPrepareChoice(

@@ -11,6 +11,7 @@ using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Simulation.Buffers;
@@ -46,7 +47,8 @@ public readonly ref struct EventCommandContext
         EventStep step,
         EventViews views,
         EventSystem owner,
-        EventSession session
+        EventSession session,
+        PlaceRegistry places
     )
     {
         _system = system;
@@ -66,7 +68,13 @@ public readonly ref struct EventCommandContext
         Views = views;
         Owner = owner;
         Session = session;
+        Places = places;
     }
+
+    internal SystemContext SystemContext => _system;
+
+    /// <summary>The registered places a command can open (shops, banks, crafting and game places).</summary>
+    public PlaceRegistry Places { get; }
 
     /// <summary>The world the event changes.</summary>
     public World World => _system.World;

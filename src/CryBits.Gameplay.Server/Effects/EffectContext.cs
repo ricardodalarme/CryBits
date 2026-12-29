@@ -3,6 +3,7 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Simulation.Buffers;
@@ -85,13 +86,15 @@ public readonly ref struct EffectContext
         IPartyQuery? parties,
         VariableStore? variables = null,
         ulong randomSeed = 0,
-        IGameDay? day = null
+        IGameDay? day = null,
+        PlaceRegistry? places = null
     )
     {
         Day = day;
         Parties = parties;
         Variables = variables;
         RandomSeed = randomSeed;
+        Places = places ?? PlaceRegistry.Empty;
         World = world;
         Content = content;
         Tick = tick;
@@ -108,6 +111,9 @@ public readonly ref struct EffectContext
 
     /// <summary>The parties, or <see langword="null"/> when the host has none.</summary>
     public IPartyQuery? Parties { get; }
+
+    /// <summary>The registered places used to check whether a target is protected while busy.</summary>
+    public PlaceRegistry Places { get; }
 
     /// <summary>The game day, or <see langword="null"/> when the host has none.</summary>
     public IGameDay? Day { get; }

@@ -12,6 +12,7 @@ using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Ai;
@@ -25,7 +26,6 @@ using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
@@ -89,7 +89,6 @@ namespace CryBits.Gameplay.Server.Effects;
         typeof(AttackState),
         typeof(PlayerProfile),
         typeof(DialogueSession),
-        typeof(ShopSession),
         typeof(EquipmentState),
         typeof(NpcState),
         typeof(ActiveStatuses),
@@ -134,6 +133,7 @@ public sealed class EffectSystem : IDescribedSystem
     private readonly ItemChanges _items;
     private readonly IPartyQuery? _parties;
     private readonly EffectHandlerRegistry _handlers;
+    private readonly PlaceRegistry _places;
     private readonly EffectDispatch _dispatch;
     private readonly VariableStore? _variables;
     private readonly IGameDay? _day;
@@ -170,6 +170,7 @@ public sealed class EffectSystem : IDescribedSystem
     /// <param name="parties">The parties: who a party-wide effect reaches and who may not be hurt.</param>
     /// <param name="day">Optional game day provider for daily formulas.</param>
     /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
+    /// <param name="places">Optional place registry for open-counter protection checks.</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="maxChainDepth"/> is negative or <paramref name="maxApplicationsPerTick"/> is not positive.
     /// </exception>
@@ -181,7 +182,8 @@ public sealed class EffectSystem : IDescribedSystem
         VariableStore? variables = null,
         IPartyQuery? parties = null,
         IGameDay? day = null,
-        IItemHistoryJournal? history = null
+        IItemHistoryJournal? history = null,
+        PlaceRegistry? places = null
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxChainDepth);
@@ -193,6 +195,7 @@ public sealed class EffectSystem : IDescribedSystem
         _parties = parties;
         _day = day;
         _handlers = handlers ?? EffectHandlerRegistry.BuiltIn;
+        _places = places ?? PlaceRegistry.Empty;
         _dispatch = new EffectDispatch(maxChainDepth, maxApplicationsPerTick);
     }
 
@@ -224,7 +227,7 @@ public sealed class EffectSystem : IDescribedSystem
     ) =>
         SystemDescriptor
             .FromInstance(this, name, stage, enforceWrites, afterNames)
-            .WithAdditionalAccess(_handlers.Reads, _handlers.Writes);
+            .WithAdditionalAccess([.. _handlers.Reads, .. _places.SessionComponents], _handlers.Writes);
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -609,7 +612,8 @@ public sealed class EffectSystem : IDescribedSystem
             _parties,
             _variables,
             seed,
-            _day
+            _day,
+            _places
         );
 
         if (!handler.Apply(effectContext, effect))

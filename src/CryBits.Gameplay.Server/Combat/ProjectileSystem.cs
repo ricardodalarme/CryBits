@@ -5,15 +5,13 @@ using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Statuses;
@@ -53,22 +51,31 @@ namespace CryBits.Gameplay.Server.Combat;
         typeof(ProgressionState),
         typeof(HiddenNpcs),
         typeof(DialogueSession),
-        typeof(ShopSession),
-        typeof(BankSession),
-        typeof(CraftingSession),
     ],
     Writes = [typeof(Casting)],
     RunsAfter = ["rpg.movement", "rpg.map_area"],
     RunsBefore = ["rpg.combat"],
     Cadence = 1
 )]
-public sealed class ProjectileSystem(IPartyQuery? parties = null) : ISystem
+public sealed class ProjectileSystem(IPartyQuery? parties = null, PlaceRegistry? places = null) : IDescribedSystem
 {
     private const int Step = WorldUnits.PerTile / 4;
 
     private readonly IPartyQuery? _parties = parties;
+    private readonly PlaceRegistry _places = places ?? PlaceRegistry.Empty;
     private MapCatalogCollision? _collision;
     private ContentSnapshot? _content;
+
+    /// <inheritdoc />
+    public SystemDescriptor CreateDescriptor(
+        bool enforceWrites = false,
+        string? name = null,
+        string? stage = null,
+        IReadOnlyList<string>? afterNames = null
+    ) =>
+        SystemDescriptor
+            .FromInstance(this, name, stage, enforceWrites, afterNames)
+            .WithAdditionalAccess(alsoReads: _places.SessionComponents);
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -307,7 +314,8 @@ public sealed class ProjectileSystem(IPartyQuery? parties = null) : ISystem
                     target,
                     _parties,
                     HarmRule.Shot,
-                    out _
+                    out _,
+                    _places
                 )
                 || !Targeting.InShape(
                     context.Content,
@@ -364,7 +372,8 @@ public sealed class ProjectileSystem(IPartyQuery? parties = null) : ISystem
                     other,
                     _parties,
                     HarmRule.Spell,
-                    out _
+                    out _,
+                    _places
                 )
             )
             {

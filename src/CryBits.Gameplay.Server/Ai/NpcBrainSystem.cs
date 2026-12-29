@@ -10,6 +10,7 @@ using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Summons;
 using CryBits.Gameplay.Shared.Ai;
@@ -58,7 +59,7 @@ namespace CryBits.Gameplay.Server.Ai;
     RunsBefore = ["rpg.movement"],
     Cadence = 1
 )]
-public sealed class NpcBrainSystem : ISystem
+public sealed class NpcBrainSystem : IDescribedSystem
 {
     /// <summary>The farthest tile offset a wander goal is chosen at.</summary>
     public const int WanderRadiusTiles = 3;
@@ -91,14 +92,28 @@ public sealed class NpcBrainSystem : ISystem
     private MapCatalogCollision? _sight;
     private ContentSnapshot? _collisionContent;
     private readonly IPartyQuery? _parties;
+    private readonly PlaceRegistry _places;
     private long _tick;
 
     /// <summary>Initializes the brain system.</summary>
     /// <param name="parties">The parties used by the PvP rules of summoned creatures, or <see langword="null"/>.</param>
-    public NpcBrainSystem(IPartyQuery? parties = null)
+    /// <param name="places">The registered places used to check whether a target is protected while busy.</param>
+    public NpcBrainSystem(IPartyQuery? parties = null, PlaceRegistry? places = null)
     {
         _parties = parties;
+        _places = places ?? PlaceRegistry.Empty;
     }
+
+    /// <inheritdoc />
+    public SystemDescriptor CreateDescriptor(
+        bool enforceWrites = false,
+        string? name = null,
+        string? stage = null,
+        IReadOnlyList<string>? afterNames = null
+    ) =>
+        SystemDescriptor
+            .FromInstance(this, name, stage, enforceWrites, afterNames)
+            .WithAdditionalAccess(_places.SessionComponents, []);
 
     /// <summary>Rejects a heading count the 64-bit chase slot mask cannot represent.</summary>
     static NpcBrainSystem()
@@ -452,7 +467,8 @@ public sealed class NpcBrainSystem : ISystem
                 target,
                 _parties,
                 HarmRule.FightRulesOnly,
-                out _
+                out _,
+                _places
             );
     }
 

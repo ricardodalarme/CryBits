@@ -134,7 +134,8 @@ internal sealed class DamageEffectHandler : IEffectHandler<DamageEffect>
                 context.Source,
                 context.Target,
                 context.Parties,
-                out _
+                out _,
+                context.Places
             )
         )
         {
@@ -238,7 +239,8 @@ internal sealed class ChangeVitalEffectHandler : IEffectHandler<ChangeVitalEffec
                     context.Source,
                     context.Target,
                     context.Parties,
-                    out _
+                    out _,
+                    context.Places
                 )
             )
             {
@@ -633,7 +635,8 @@ internal sealed class ApplyStatusEffectHandler : IEffectHandler<ApplyStatusEffec
             ref random,
             enqueueEffect: req => (followUps ??= []).Add(req),
             context.Events,
-            out _
+            out _,
+            context.Places
         );
 
         if (!applied)

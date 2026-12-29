@@ -13,6 +13,7 @@ using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Summons;
@@ -24,7 +25,6 @@ using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Summons;
@@ -70,7 +70,6 @@ namespace CryBits.Gameplay.Server.Combat;
         typeof(PlayerProfile),
         typeof(EquipmentState),
         typeof(DialogueSession),
-        typeof(ShopSession),
         typeof(ActiveStatuses),
         typeof(Casting),
         typeof(SummonState),
@@ -79,7 +78,7 @@ namespace CryBits.Gameplay.Server.Combat;
     RunsAfter = ["rpg.movement"],
     Cadence = 1
 )]
-public sealed class CombatSystem : ISystem
+public sealed class CombatSystem : IDescribedSystem
 {
     /// <summary>The parts-per-thousand denominator used by the combat rules.</summary>
     public const int PerMille = 1000;
@@ -90,6 +89,7 @@ public sealed class CombatSystem : ISystem
     private readonly List<(long Distance, EntityHandle Target)> _struck = [];
     private readonly IPartyQuery? _parties;
     private readonly VariableStore? _variables;
+    private readonly PlaceRegistry _places;
     private MapCatalogCollision? _collision;
     private string? _formulaText;
     private Formula? _formula;
@@ -98,11 +98,24 @@ public sealed class CombatSystem : ISystem
     /// <summary>Initializes the combat system.</summary>
     /// <param name="parties">The parties, or <see langword="null"/> when the host has none.</param>
     /// <param name="variables">The variable store for <c>var.*</c> and <c>world.*</c> in damage formulas, or <see langword="null"/>.</param>
-    public CombatSystem(IPartyQuery? parties = null, VariableStore? variables = null)
+    /// <param name="places">Optional place registry for open-counter protection checks.</param>
+    public CombatSystem(IPartyQuery? parties = null, VariableStore? variables = null, PlaceRegistry? places = null)
     {
         _parties = parties;
         _variables = variables;
+        _places = places ?? PlaceRegistry.Empty;
     }
+
+    /// <inheritdoc />
+    public SystemDescriptor CreateDescriptor(
+        bool enforceWrites = false,
+        string? name = null,
+        string? stage = null,
+        IReadOnlyList<string>? afterNames = null
+    ) =>
+        SystemDescriptor
+            .FromInstance(this, name, stage, enforceWrites, afterNames)
+            .WithAdditionalAccess(alsoReads: _places.SessionComponents);
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -257,7 +270,8 @@ public sealed class CombatSystem : ISystem
                     command.Command.Target,
                     _parties,
                     HarmRule.FightRulesOnly,
-                    out var refusal
+                    out var refusal,
+                    _places
                 )
             )
             {
@@ -483,7 +497,8 @@ public sealed class CombatSystem : ISystem
                 aimed,
                 _parties,
                 HarmRule.FightRulesOnly,
-                out _
+                out _,
+                _places
             )
         )
         {
@@ -559,7 +574,8 @@ public sealed class CombatSystem : ISystem
                     target,
                     _parties,
                     HarmRule.Swing,
-                    out _
+                    out _,
+                    _places
                 ) || !Targeting.InShape(_collision!, shape, position, other, reach)
             )
             {

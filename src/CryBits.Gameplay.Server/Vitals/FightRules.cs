@@ -5,14 +5,12 @@ using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Places;
 using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Summons;
 using CryBits.Simulation.Ecs;
 
@@ -68,6 +66,7 @@ public static class FightRules
     /// <param name="target">The entity that would take it.</param>
     /// <param name="parties">The parties, or <see langword="null"/> when the host has none.</param>
     /// <param name="reason">Why the harm is refused.</param>
+    /// <param name="places">Optional place registry to check whether the target is busy at a counter.</param>
     public static bool MayHurt(
         ContentSnapshot content,
         World world,
@@ -75,7 +74,8 @@ public static class FightRules
         EntityHandle attacker,
         EntityHandle target,
         IPartyQuery? parties,
-        out CommandRejectionReason reason
+        out CommandRejectionReason reason,
+        PlaceRegistry? places = null
     )
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -138,7 +138,7 @@ public static class FightRules
         }
 
         // Talking or shopping protects only someone who is not fighting.
-        if (rules.ProtectWhileBusy && IsBusy(world, creditedTarget) && !InCombat(world, tick, creditedTarget))
+        if (rules.ProtectWhileBusy && IsBusy(world, creditedTarget, places) && !InCombat(world, tick, creditedTarget))
         {
             return false;
         }
@@ -314,11 +314,9 @@ public static class FightRules
         return since != 0 && tick.Tick.Value - since < (long)rules.PlayerCombatSeconds * tick.Rate.Hertz;
     }
 
-    private static bool IsBusy(World world, EntityHandle entity) =>
+    private static bool IsBusy(World world, EntityHandle entity, PlaceRegistry? places) =>
         (world.Has<DialogueSession>(entity) && world.Read<DialogueSession>(entity).IsOpen)
-        || (world.Has<ShopSession>(entity) && world.Read<ShopSession>(entity).IsOpen)
-        || (world.Has<BankSession>(entity) && world.Read<BankSession>(entity).IsOpen)
-        || (world.Has<CraftingSession>(entity) && world.Read<CraftingSession>(entity).IsOpen);
+        || (places is not null && places.HasOpenPlace(world, entity));
 
     private static bool IsPlayer(World world, EntityHandle entity) =>
         !entity.IsNone

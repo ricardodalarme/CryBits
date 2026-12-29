@@ -368,14 +368,28 @@ internal static class CoreSystemTestKit
 
     /// <summary>Creates the standard five-system graph descriptors.</summary>
     /// <returns>The descriptors in declaration order.</returns>
-    internal static SystemDescriptor[] Descriptors() =>
+    internal static SystemDescriptor[] Descriptors()
+    {
+        var places = RpgServer.CreateBuiltInPlaces();
+        ISystem[] systems =
         [
-            SystemDescriptor.FromInstance(new MovementSystem()),
-            SystemDescriptor.FromInstance(new CombatSystem()),
-            SystemDescriptor.FromInstance(new VitalsRegenSystem()),
-            SystemDescriptor.FromInstance(new LevelingSystem()),
-            SystemDescriptor.FromInstance(new DeathSystem()),
+            new MovementSystem(),
+            new CombatSystem(places: places),
+            new VitalsRegenSystem(),
+            new LevelingSystem(),
+            new DeathSystem(),
         ];
+
+        var descriptors = new SystemDescriptor[systems.Length];
+        for (var i = 0; i < systems.Length; i++)
+        {
+            descriptors[i] = systems[i] is IDescribedSystem described
+                ? described.CreateDescriptor()
+                : SystemDescriptor.FromInstance(systems[i]);
+        }
+
+        return descriptors;
+    }
 }
 
 /// <summary>
