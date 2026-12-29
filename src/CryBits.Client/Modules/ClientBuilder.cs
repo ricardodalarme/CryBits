@@ -240,6 +240,7 @@ public sealed class ClientBuilder : GamePartBuilder
     private readonly List<ModuleEventHandler> _eventHandlers = [];
     private readonly List<ModuleWindow> _windows = [];
     private readonly List<ModuleState> _states = [];
+    private readonly List<ModuleAction> _actions = [];
 
     private string Module => Game.CurrentModule?.Name ?? "(program)";
 
@@ -346,6 +347,21 @@ public sealed class ClientBuilder : GamePartBuilder
         return this;
     }
 
+    /// <summary>Adds a named input action with a default key, which the player can rebind in settings.</summary>
+    /// <param name="action">The action name.</param>
+    /// <param name="key">The default key or button.</param>
+    public ClientBuilder AddInputAction(string action, InputControl key)
+    {
+        ModuleNames.Check("action", action, Game.CurrentModule);
+        if (_bindings.ContainsKey(action) || _actions.Exists(existing => existing.Name == action))
+        {
+            throw new ModuleException($"{Module}: action '{action}' is already added.");
+        }
+
+        _actions.Add(new ModuleAction(action, key, Module));
+        return this;
+    }
+
     /// <summary>
     /// Adds a state the feature's windows read: a <see cref="ScreenPart"/> or plain class made fresh on entering
     /// the world and thrown away on leaving, so nothing has to be cleared by hand. A window reaches it with
@@ -391,7 +407,8 @@ public sealed class ClientBuilder : GamePartBuilder
             [.. _visuals.Values.OrderBy(v => v.Name, StringComparer.Ordinal)],
             [.. _eventSounds.Values.OrderBy(s => s.Name, StringComparer.Ordinal)],
             [.. _windows.OrderByDescending(w => w.BuiltIn)],
-            [.. _states]
+            [.. _states],
+            [.. _actions]
         );
 
         foreach (var value in client.Values)

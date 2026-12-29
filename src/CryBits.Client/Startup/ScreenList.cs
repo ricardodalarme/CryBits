@@ -55,16 +55,25 @@ public sealed class ScreenList
         var actions = new List<InputAction>(InputActions.All);
         foreach (var binding in model.Bindings)
         {
-            var action = new InputAction(binding.Name);
+            AddAction(new InputAction(binding.Name), binding.Key);
+        }
+
+        foreach (var binding in model.Actions)
+        {
+            AddAction(new InputAction(binding.Name), binding.Key);
+        }
+
+        void AddAction(InputAction action, InputControl control)
+        {
             if (actions.Contains(action))
             {
-                continue;
+                return;
             }
 
             actions.Add(action);
             if (!defaultBindings.IsBound(action))
             {
-                defaultBindings = defaultBindings.WithBinding(action, binding.Key);
+                defaultBindings = defaultBindings.WithBinding(action, control);
             }
         }
 

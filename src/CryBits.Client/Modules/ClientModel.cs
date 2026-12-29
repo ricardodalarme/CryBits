@@ -19,7 +19,8 @@ public sealed class ClientModel
         ImmutableArray<EntityVisual> visuals = default,
         ImmutableArray<ModuleEventSound> eventSounds = default,
         ImmutableArray<ModuleWindow> windows = default,
-        ImmutableArray<ModuleState> states = default
+        ImmutableArray<ModuleState> states = default,
+        ImmutableArray<ModuleAction> actions = default
     )
     {
         Values = values.IsDefault ? [] : values;
@@ -30,6 +31,7 @@ public sealed class ClientModel
 
         Windows = windows.IsDefault ? [] : windows;
         States = states.IsDefault ? [] : states;
+        Actions = actions.IsDefault ? [] : actions;
 
         _values = Values.ToDictionary(v => v.Name, StringComparer.Ordinal);
         _bindings = Bindings.ToDictionary(b => b.Name, StringComparer.Ordinal);
@@ -60,6 +62,9 @@ public sealed class ClientModel
 
     /// <summary>Every per-world state, in registration order.</summary>
     public ImmutableArray<ModuleState> States { get; }
+
+    /// <summary>Every module input action, in registration order.</summary>
+    public ImmutableArray<ModuleAction> Actions { get; }
 
     /// <summary>The value with a name, or <see langword="null"/>.</summary>
     public NamedValue? Value(string name) => _values.GetValueOrDefault(name);
